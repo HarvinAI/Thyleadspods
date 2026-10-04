@@ -23,8 +23,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Thyleads",
-  description: "Thyleads portal",
+  title: "Harvin",
+  description: "Harvin portal",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

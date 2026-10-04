@@ -1,16 +1,3 @@
-// Google Sheets reader. The platform doesn't authenticate to a user's Google
-// account — instead the Data Team shares the sheet as "anyone with the link
-// can view" and pastes the URL or sheet ID. We fetch the public CSV export.
-//
-// The sheet is expected to have a header row. Recognized column names
-// (case-insensitive, ignores spaces/underscores):
-//   company / company_name / account
-//   first_name / firstname
-//   last_name / lastname / last
-//   job_title / title / position / role
-//   linkedin / linkedin_url / linkedin_profile
-//   email
-//   notes
 
 export interface SheetContactRow {
   rowNumber: number;
@@ -29,11 +16,6 @@ export interface SheetParseResult {
   warnings: string[];
 }
 
-// Accepts:
-//   https://docs.google.com/spreadsheets/d/<id>/edit#gid=<gid>
-//   https://docs.google.com/spreadsheets/d/<id>/edit?gid=<gid>
-//   <id> (44-char alphanumeric)
-// Returns { id, gid }.
 export function parseSheetSource(input: string): { id: string; gid: string } | null {
   const trimmed = input.trim();
   const urlMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
@@ -59,7 +41,6 @@ export async function fetchSheetCsv(id: string, gid: string): Promise<string> {
   return await res.text();
 }
 
-// Minimal CSV parser — handles quoted fields with embedded commas + escaped quotes.
 function parseCsvLine(line: string): string[] {
   const out: string[] = [];
   let cur = "";
@@ -133,7 +114,6 @@ export function parseCsv(csv: string): SheetParseResult {
       email: cols.email >= 0 ? (cells[cols.email] || "") : "",
       notes: cols.notes >= 0 ? (cells[cols.notes] || "") : "",
     };
-    // Skip rows that are completely empty across our columns of interest.
     if (!row.companyName && !row.firstName && !row.lastName && !row.linkedinUrl) continue;
     rows.push(row);
   }

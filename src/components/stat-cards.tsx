@@ -11,6 +11,7 @@ import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import { getExpectedMeetingsToDate } from "@/lib/week-range";
 import { useAuth } from "@/lib/auth-context";
+import { countsAsAchieved } from "@/lib/client-data";
 
 interface StatCardsProps {
   selectedMonths: string[];
@@ -21,8 +22,6 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
   const { pods } = usePods();
   const { projects, details } = useData();
   const { user } = useAuth();
-  // Pods are an agency construct; a company's headcount is simply its own people, one
-  // per project row. Counting pod membership showed an enterprise the agency's staff.
   const isEnterprise = user?.accountType === "enterprise";
 
   const totalMembers = useMemo(() => {
@@ -36,19 +35,17 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
   const projectStats = useMemo(() => {
     if (selectedMonths.length === 0) return null;
     const stats: Record<string, { completed: number; booked: number }> = {};
+    const nameById = new Map(projects.map((p) => [p.id, p.clientName]));
     for (const [projectId, list] of Object.entries(details)) {
       const filtered = list.filter((d) => selectedMonths.includes(d.month) && d.year === selectedYear);
       stats[projectId] = {
-        completed: filtered.filter((d) => d.meetingStatus === "done").length,
+        completed: filtered.filter((d) => countsAsAchieved(d.meetingStatus, nameById.get(projectId), projectId)).length,
         booked: filtered.filter((d) => d.meetingStatus === "scheduled").length,
       };
     }
     return stats;
-  }, [details, selectedMonths, selectedYear]);
+  }, [details, selectedMonths, selectedYear, projects]);
 
-  // Which clients count for the selected month(s): past months → those with activity
-  // that month; current/future month → every active (non-archived) client, since an
-  // active client may not have booked a meeting this month yet.
   const monthScope = useMemo(() => {
     if (selectedMonths.length === 0) return null;
     const hasData = new Set<string>();

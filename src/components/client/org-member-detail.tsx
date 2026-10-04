@@ -93,7 +93,7 @@ export default function OrgMemberDetail({ actorEmail, memberEmail, memberName, o
                 <th className="px-5 py-3 border-b border-slate-200">Account</th>
                 <th className="px-3 py-3 border-b border-slate-200">Contact</th>
                 <th className="px-3 py-3 border-b border-slate-200">Geo</th>
-                <th className="px-3 py-3 border-b border-slate-200">Thyleads Rep</th>
+                <th className="px-3 py-3 border-b border-slate-200">Harvin Rep</th>
                 <th className="px-3 py-3 border-b border-slate-200">Meeting Date</th>
                 <th className="px-3 py-3 border-b border-slate-200">Assigned On</th>
                 <th className="px-3 py-3 border-b border-slate-200">Outcome</th>

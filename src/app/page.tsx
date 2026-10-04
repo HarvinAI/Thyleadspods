@@ -50,9 +50,6 @@ export default function Dashboard() {
     return Array.from(years).sort((a, b) => b - a);
   }, [details]);
 
-  // Enterprise users see their own team, not the agency's client roster. The table and
-  // every downstream screen are the same ones the agency uses — an SDR is simply a
-  // project whose "client" is a person.
   const isEnterprise = user?.accountType === "enterprise";
 
   const dashboardHidden = !!user && !isEnterprise && !hasTabAccess(user.role, user.accessTabs, "dashboard");
@@ -63,12 +60,6 @@ export default function Dashboard() {
   if (!user) return null;
   if (dashboardHidden) return null;
 
-  // Every member (pod role) gets the member dashboard — only their assigned
-  // projects, with an empty state if none — never the admin Project Overview.
-  // Members without a pod assignment still land here (not the admin view).
-  // Enterprise members carry role "pod" so that signing up never implies an agency
-  // grant — but their dashboard is the full project view, scoped to their own company,
-  // not the agency's member workspace.
   if (user.role === "pod" && !isEnterprise) {
     return <PodDashboard podId={user.podId || ""} userName={user.name} />;
   }

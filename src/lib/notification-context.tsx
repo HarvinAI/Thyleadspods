@@ -52,9 +52,9 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const notifyDesktop = useCallback((message?: string) => {
     try {
       if (typeof window !== "undefined" && "Notification" in window && window.Notification.permission === "granted" && document.hidden) {
-        new window.Notification("Thyleads — Notification", {
+        new window.Notification("Harvin — Notification", {
           body: message || "You have a new notification",
-          icon: "/logo.png",
+          icon: "/harvin-logo.png",
           tag: "thyleads-notification",
         });
       }
@@ -166,7 +166,6 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       const mine = (filterRole === "admin" && (n.forRole === "admin" || n.forRole === "superadmin"))
         || (filterRole === "pod" && n.forRole === "pod" && (!n.forPodId || n.forPodId === filterPodId));
       if (!mine) return true;
-      // Unresolved important notifications must persist until "Solve the Problem".
       if (n.important && !n.resolved) return true;
       return false;
     }));

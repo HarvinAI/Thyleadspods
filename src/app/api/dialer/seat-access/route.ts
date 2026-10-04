@@ -8,18 +8,9 @@ import { resolveDialerScope } from "@/lib/dialer-scope";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/**
- * Who looks at whose calling seat.
- *
- * There are a handful of calling seats and a great many portal members, so most people
- * have no seat of their own and would open the Dialer to an empty page. A grant points
- * one of them at somebody else's seat: they see those calls, that number, that dashboard,
- * and nothing else. It is a view, not a licence — it does not let them dial.
- */
 export async function GET(req: NextRequest) {
   const scope = await resolveDialerScope(req.nextUrl.searchParams.get("actor") || "", "");
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
-  // Only somebody who can see the whole account can decide who sees what.
   if (scope.scope !== "all") return NextResponse.json({ manageable: false, members: [], seats: [] });
 
   await connectDB();
@@ -39,8 +30,6 @@ export async function GET(req: NextRequest) {
     numbers: (u.virtual_numbers || []).map((n) => `${String(n.country_code || "")}${String(n.number || "")}`),
   }));
 
-  // The lines themselves are what gets handed out — a seat is a licence, a line is the
-  // thing two people can share.
   const lines = seatRows.flatMap((u) =>
     (u.virtual_numbers || []).map((n) => {
       const nn = n as { virtual_number_id?: string; number?: string | number; country_code?: string; name?: string };
@@ -68,9 +57,6 @@ export async function GET(req: NextRequest) {
           email,
           name: u.name || email.split("@")[0],
           role: u.role || "",
-          // A superadmin or admin sees the whole account regardless — a grant cannot
-          // narrow that. It can still say which line they call out on, so the control is
-          // offered; only the "sees" half is fixed.
           accountWide: ["superadmin", "admin"].includes(u.role || ""),
           hasSeat: seatEmails.has(email),
           viewsSeat: (grantBy.get(email)?.seatEmail || "").toLowerCase(),
@@ -82,7 +68,6 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/** Point a member at a seat, or send them back to their own by clearing it. */
 export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const scope = await resolveDialerScope(String(body.actor || ""), "");
@@ -95,7 +80,6 @@ export async function PATCH(req: NextRequest) {
   const seatEmail = String(body.seatEmail || "").toLowerCase().trim();
   if (!memberEmail) return NextResponse.json({ error: "Which member?" }, { status: 400 });
 
-  // Toggling calling rights on an existing grant, without restating which seat it is for.
   if (typeof body.canCall === "boolean" && !seatEmail) {
     const existing = await (async () => { await connectDB(); return DialerSeatGrant.findOne({ memberEmail }).lean<{ seatEmail?: string } | null>(); })();
     if (!existing?.seatEmail) return NextResponse.json({ error: "Give them a seat first." }, { status: 400 });
@@ -103,10 +87,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, memberEmail, seatEmail: existing.seatEmail, canCall: body.canCall });
   }
 
-  // Naming your own seat with no line is a no-op and probably a mistake. Naming a LINE on
-  // your own seat is not — it is exactly how somebody is put on one of several numbers
-  // their seat holds, and how a pair sharing a line is described when one of them owns the
-  // seat it sits on.
   if (seatEmail === memberEmail && !String(body.numberId || "").trim()) {
     return NextResponse.json({ error: "That is already their own seat." }, { status: 400 });
   }
@@ -117,14 +97,11 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, cleared: true });
   }
 
-  // Only a real seat can be granted — a typo would otherwise silently show nothing.
   const users = await listUsers();
   if (users.ok && !users.data.some((u) => (u.email || "").toLowerCase() === seatEmail)) {
     return NextResponse.json({ error: "That is not a calling seat on the account." }, { status: 400 });
   }
 
-  // A line implies its seat: the caller picks a number, we work out whose licence it
-  // rides on. Two members can name the same line — that is the point.
   let numberId = String(body.numberId || "").trim();
   let number = String(body.number || "").trim();
   if (numberId && users.ok) {
@@ -143,9 +120,6 @@ export async function PATCH(req: NextRequest) {
     {
       $set: {
         memberEmail, seatEmail, numberId, number,
-        // Changing which seat somebody looks at drops calling rights back to off: they
-        // were granted for a particular seat, and carrying them silently onto a different
-        // one is not something anybody asked for.
         canCall: typeof body.canCall === "boolean" ? body.canCall : false,
         grantedBy: String(body.actor || "").toLowerCase(),
       },

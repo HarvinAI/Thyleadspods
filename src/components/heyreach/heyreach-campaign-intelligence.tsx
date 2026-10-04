@@ -63,7 +63,7 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
         const r = await fetch(`/api/heyreach/campaign/${campaignId}/intelligence?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}&days=${days}`, { cache: "no-store" });
         const j = (await r.json()) as Intel;
         if (!off) setData(j);
-      } catch { /* keep last */ } finally { if (!off) setLoading(false); }
+      } catch {  } finally { if (!off) setLoading(false); }
     })();
     return () => { off = true; };
   }, [projectId, actorEmail, campaignId, days]);
@@ -127,8 +127,6 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
   );
 
   if (isPage) {
-    // Full-page (route) — full width, no client sections sidebar, like the email
-    // Campaign Intelligence page.
     return (
       <div className="bg-[#F8F8F7] min-h-screen">
         {header}
@@ -181,8 +179,6 @@ function IntelCheck({ ok, label }: { ok: boolean; label: string }) {
   return <div className="flex items-center gap-2 text-[12px]"><UserCheck size={14} className={ok ? "text-emerald-500" : "text-slate-300"} /><span className={ok ? "text-slate-700" : "text-slate-400"}>{label}</span></div>;
 }
 
-// Mirrors the email campaign Performance tab exactly: completion + lead breakdown,
-// Reach & outcomes, sending efficiency, then a sender-accounts table.
 function PerformanceTab({ data }: { data: Intel }) {
   const k = data.kpis;
   const c = data.campaign;
@@ -199,7 +195,6 @@ function PerformanceTab({ data }: { data: Intel }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Completion + lead breakdown */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="text-[26px] font-extrabold text-slate-900">{completion}%<span className="text-[13px] font-medium text-slate-500"> of Campaign Completed</span></div>
           <div className="mt-2 h-2.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-400 rounded-full" style={{ width: `${completion}%` }} /></div>
@@ -212,7 +207,6 @@ function PerformanceTab({ data }: { data: Intel }) {
             <IntelRow label="In Progress" value={(c?.inProgress ?? 0).toLocaleString()} />
           </div>
         </div>
-        {/* Reach & outcomes */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="text-sm font-bold text-slate-900 mb-3">Reach &amp; outcomes</h3>
           <div className="space-y-2.5">
@@ -223,7 +217,6 @@ function PerformanceTab({ data }: { data: Intel }) {
             <IntelRow label="Failed" value={(c?.failed ?? 0).toLocaleString()} />
           </div>
         </div>
-        {/* Sending efficiency */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex items-baseline gap-1"><span className="text-[26px] font-extrabold text-emerald-600">{efficiency}</span><span className="text-[13px] text-slate-500">/10 sending efficiency</span></div>
           <div className="mt-3 space-y-2">
@@ -234,7 +227,6 @@ function PerformanceTab({ data }: { data: Intel }) {
         </div>
       </div>
 
-      {/* Sender accounts */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="px-4 py-2.5 border-b border-slate-100 text-sm font-bold text-slate-900">Sender Accounts {senders.length > 0 && <span className="text-slate-400 font-normal">({senders.length})</span>}</div>
         {senders.length === 0 ? (

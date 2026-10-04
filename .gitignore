@@ -48,3 +48,6 @@ service-account*.json
 
 # Claude Code local state
 /.claude/
+
+# Accounts Finder run exports — generated, not source
+exports/

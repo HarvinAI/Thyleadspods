@@ -47,7 +47,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const notifyAdmins = (message: string) => {
     if (!isPod) return;
     addNotification(message, "admin");
-    // Record the member's action in their work log (members only).
     if (user?.email) {
       void fetch("/api/activity", {
         method: "POST",
@@ -61,16 +60,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [projects]);
 
   const fetchAll = useCallback(async () => {
-    // Nothing is loaded until we know WHO is asking. The actor decides which tenancy's
-    // projects come back, so fetching first and identifying afterwards raced: the
-    // anonymous response could land last and leave an enterprise workspace showing the
-    // agency's client list.
     if (!user?.email) return -1;
     const who = `?actor=${encodeURIComponent(user.email)}`;
     const [pRes, dRes, mRes] = await Promise.all([
       fetch(`/api/projects${who}`, { cache: "no-store" }),
-      // The actor matters here too: these are meeting records and their numbers, and
-      // which tenancy's they are is exactly the question `who` answers.
       fetch(`/api/details${who}`, { cache: "no-store" }),
       fetch(`/api/metrics${who}`, { cache: "no-store" }),
     ]);
@@ -91,9 +84,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const count = await fetchAll();
       if (cancelled) return;
-      // count === -1 means "not signed in yet", which is not an empty workspace.
-      // Seeding demo CLIENTS is an agency-only fallback — a company that has simply not
-      // added its first SDR must never have the agency's sample clients written into it.
       const isEnterprise = user?.accountType === "enterprise";
       if (count === 0 && !isEnterprise && !seededRef.current) {
         seededRef.current = true;
@@ -107,8 +97,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!document.hidden) { lastFetchAt = Date.now(); void fetchAll(); }
     }, REFRESH_INTERVAL_MS);
 
-    // Refresh on focus, but throttle so rapid tab-switching can't burst the
-    // dashboard endpoints (these change slowly).
     const onFocus = () => {
       if (document.visibilityState !== "visible") return;
       if (Date.now() - lastFetchAt < 30_000) return;
@@ -221,7 +209,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     void fetch("/api/metrics", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, date, month, year, leads, accounts }),
+      body: JSON.stringify({ projectId, date, month, year, leads, accounts, actor: user?.email || "" }),
     });
     notifyAdmins(`${podPrefix()} logged ${leads} leads / ${accounts} accounts on ${date} for ${projectName(projectId)}`);
   }
@@ -238,7 +226,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     void fetch("/api/metrics", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, month, year, date, data }),
+      body: JSON.stringify({ projectId, month, year, date, data, actor: user?.email || "" }),
     });
     notifyAdmins(`${podPrefix()} edited metrics for ${date} on ${projectName(projectId)}`);
   }
@@ -252,7 +240,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           : m
       ),
     }));
-    const qs = new URLSearchParams({ projectId, month, year: String(year), date });
+    const qs = new URLSearchParams({ projectId, month, year: String(year), date, actor: user?.email || "" });
     void fetch(`/api/metrics?${qs.toString()}`, { method: "DELETE" });
     notifyAdmins(`${podPrefix()} deleted metrics for ${date} on ${projectName(projectId)}`);
   }

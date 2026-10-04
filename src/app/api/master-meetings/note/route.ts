@@ -7,15 +7,6 @@ import { tenantScope, detailScope } from "@/lib/meeting-scope";
 
 export const maxDuration = 30;
 
-/**
- * Write a note onto a meeting.
- *
- * The permission question is deliberately not a new one: you may write a note on a
- * meeting exactly when you may see it. Reusing `tenantScope` rather than inventing a
- * second rule means an AE cannot annotate a meeting outside their region, and cannot
- * discover one exists by trying — the update simply matches nothing, and a caller who
- * may not see the row gets the same answer as one asking about a row that is not there.
- */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").trim().toLowerCase();
@@ -33,10 +24,6 @@ export async function POST(req: NextRequest) {
 
   const note = { by: actor, byName: me.name || actor.split("@")[0], text, at: new Date() };
 
-  // A meeting lives in one of two places: ClientDetail (booked in the product, which is
-  // where every enterprise meeting is) or MasterMeeting (imported from a sheet). The
-  // caller knows an id, not a collection, so try the record's own home first and fall
-  // back — each guarded by the scope that decides whether they may see it at all.
   const detailFilter = await detailScope(actor);
   if (detailFilter) {
     const r = await ClientDetail.updateOne(

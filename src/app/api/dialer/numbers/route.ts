@@ -12,20 +12,11 @@ export async function GET(req: NextRequest) {
   if (!dialerConfigured()) return NextResponse.json({ configured: false, numbers: [] });
   const scope = await resolveDialerScope(req.nextUrl.searchParams.get("actor") || "", "", req.nextUrl.searchParams.get("view") || "");
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
-  // Virtual numbers belong to the agency's account; a client has no view of them.
   if (scope.scope === "client") return NextResponse.json({ configured: true, numbers: [] });
 
   const res = await listNumbers();
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, numbers: [] }, { status: res.status });
 
-  /**
-   * Everything the numbers list shows that the numbers endpoint does not send.
-   *
-   * Where the line is and what kind it is ride on the *users* payload, not this one — the
-   * same number, described twice by the platform, more fully in the other place. And who
-   * is on a line is ours to answer, not the platform's: it knows which seats hold the
-   * number, we know which people were put on it.
-   */
   const [allUsers, grants] = await Promise.all([
     listUsers().catch(() => null),
     (async () => {
@@ -61,8 +52,6 @@ export async function GET(req: NextRequest) {
 
   const decorate = (n: (typeof res.data)[number]) => {
     const d = detail.get(n.virtual_number_id) || { location: "", type: "" };
-    // "Bengaluru, India" is a place and a region in one string; split so each column says
-    // one thing.
     const bits = d.location.split(",").map((x) => x.trim()).filter(Boolean);
     const people = assigned.get(n.virtual_number_id) || [];
     const holders = (n as unknown as { outbound_user_ids?: unknown[] }).outbound_user_ids?.length || 0;
@@ -72,16 +61,10 @@ export async function GET(req: NextRequest) {
       region: bits.length > 1 ? bits[bits.length - 1] : "",
       lineType: d.type || "",
       assignedTo: people,
-      // The numbers endpoint sends no status field. What is knowable is that the line is
-      // provisioned on the account — which is exactly what the platform's own interface
-      // means by "Active" — so that is what this says, and "Assigned to" carries whether
-      // anybody is actually working it.
       status: holders > 0 || people.length > 0 ? "Active" : "Idle",
     };
   };
 
-  // A member sees the numbers assigned to them and no others — the same line they call
-  // from, not the account's inventory.
   if (scope.scope === "seat") {
     const users = await listUsers();
     const mine = new Set(
@@ -90,15 +73,12 @@ export async function GET(req: NextRequest) {
         .flatMap((u) => (u.virtual_numbers || []).map((n) => String((n as { virtual_number_id?: string }).virtual_number_id || "")))
         .filter(Boolean),
     );
-    // Pinned to one line, that is the only one they get — sharing a seat is not the same
-    // as having the run of it.
     const visible = res.data
       .filter((n) => mine.has(n.virtual_number_id))
       .filter((n) => !scope.numberId || n.virtual_number_id === scope.numberId);
     return NextResponse.json({ configured: true, scope: "seat", numbers: visible.map(decorate) });
   }
 
-  // An admin put on a line sees that line's number and no other.
   if (scope.numberId) {
     return NextResponse.json({ configured: true, numbers: res.data.filter((n) => n.virtual_number_id === scope.numberId).map(decorate) });
   }

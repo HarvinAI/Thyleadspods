@@ -89,7 +89,6 @@ async function probeCoreSignal(): Promise<ProbeResult> {
   if (!key) return { ok: false, error: "CORESIGNAL_API_KEY missing" };
   const overrideBase = (process.env.CORESIGNAL_BASE_URL || "").replace(/\/+$/, "");
 
-  // 1. Try RapidAPI proxy (different host + headers)
   const rapidApiHosts = [
     "coresignal-coresignal-default.p.rapidapi.com",
     "coresignal.p.rapidapi.com",
@@ -115,7 +114,6 @@ async function probeCoreSignal(): Promise<ProbeResult> {
     } catch {}
   }
 
-  // 2. Key-validity probes against direct CoreSignal
   const validityProbes = [
     "https://api.coresignal.com/cdapi/v2/credits",
     "https://api.coresignal.com/cdapi/v1/credits",
@@ -142,7 +140,6 @@ async function probeCoreSignal(): Promise<ProbeResult> {
     } catch {}
   }
 
-  // Each entry: [url, body]. Try es_dsl-shaped body for /search/es_dsl, plain filter for /search/filter.
   const esDslBody = { query: { bool: { must: [{ match: { website: "google.com" } }] } } };
   const filterBody: Record<string, unknown> = { website: "google.com" };
   const candidatesWithBody: Array<{ url: string; body: Record<string, unknown> }> = [
@@ -164,7 +161,6 @@ async function probeCoreSignal(): Promise<ProbeResult> {
   ].filter(Boolean) as Array<{ url: string; body: Record<string, unknown> }>;
   const candidates = candidatesWithBody.map((c) => c.url);
 
-  // Try each path with EACH single auth header in isolation (some gateways reject ambiguous multi-auth)
   const authHeaderSets: Array<Record<string, string>> = [
     { "apikey": key },
     { "Authorization": `Bearer ${key}` },

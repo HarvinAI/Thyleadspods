@@ -1,8 +1,3 @@
-// Shared shelf/persona/segment derivation for the template library.
-//
-// The campaign wizard's template picker shows the same left rail as the Templates
-// tab, so both import from here — otherwise the two would drift and the same
-// template would sit under a different category depending on where you opened it.
 
 export type GroupableTemplate = {
   name: string;
@@ -12,8 +7,6 @@ export type GroupableTemplate = {
   segment?: string;
 };
 
-// Persona/category rules — derive a "shelf" from the template's tags or name so
-// the library groups templates the way a bookshelf groups books (e.g. CEO).
 export const CATEGORY_RULES: Array<{ label: string; re: RegExp }> = [
   { label: "CEO", re: /\bceo\b|chief executive/i },
   { label: "Founder", re: /\bfounders?\b|co-?founder/i },
@@ -50,8 +43,6 @@ export function shelfOf(t: GroupableTemplate): string {
   return personaFromText(`${t.name} ${t.subject}`) || "General";
 }
 
-// Explicit persona/segment fields take priority; otherwise fall back to the
-// heuristic shelf so older templates still slot somewhere sensible.
 export function personaOf(t: GroupableTemplate): string {
   const p = (t.persona || "").trim();
   if (p && !HIDDEN_LABEL.test(p)) return titleCaseTag(p);
@@ -65,7 +56,6 @@ export function segmentOf(t: GroupableTemplate): string {
 
 export const isCatchAllShelf = (label: string) => /general|not linked|uncategor|unassigned|unfiled/i.test(label);
 
-// Catch-all shelves sink to the bottom; everything else is ordered by size.
 export function sortShelves<T>(entries: Array<[string, T[]]>): Array<[string, T[]]> {
   return [...entries].sort((a, b) => {
     const aLast = isCatchAllShelf(a[0]) ? 1 : 0;

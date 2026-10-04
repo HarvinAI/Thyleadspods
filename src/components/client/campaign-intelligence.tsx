@@ -95,8 +95,6 @@ type LeadStatSplit = { total: number; notStarted: number; inProgress: number; co
 type SenderHealth = { total: number; high: number; mid: number; low: number };
 type SeqData = { configured: boolean; sequenceBreakup: SeqRow[]; dailyReach?: DailyRow[]; dailyCapacity?: number; totals?: SeqTotals; leadStats?: LeadStatSplit; senderHealth?: SenderHealth; statsSampled: boolean; syncing?: boolean };
 
-// Per-campaign client caches so re-opening a campaign/tab is instant (the data
-// is also shared-cached server-side; this avoids even the round-trip on revisit).
 const CAMP_SL_CACHE = new Map<string, SmartleadDetail>();
 const CAMP_SEQ_CACHE = new Map<string, SeqData>();
 const CAMP_AUD_CACHE = new Map<string, Audience>();
@@ -149,11 +147,6 @@ export default function CampaignIntelligence({
   const [rangeDays, setRangeDays] = useState<number>(14);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  // The background poll gets its own key.
-  //
-  // It used to share refreshKey with the manual refresh, so every tick also dropped the
-  // per-campaign caches and nulled the audience — collapsing the Lead List while somebody
-  // was reading it. A poll should top the data up, not reset the page.
   const [pollKey, setPollKey] = useState(0);
   const [audience, setAudience] = useState<Audience | null>(() => (resolvedId && CAMP_AUD_CACHE.get(resolvedId)) || null);
   const [audienceLoading, setAudienceLoading] = useState(false);
@@ -183,8 +176,6 @@ export default function CampaignIntelligence({
     return () => { cancelled = true; };
   }, [resolvedId, rangeDays, refreshKey, pollKey]);
 
-  // While the campaign snapshot is refreshing from Smartlead (server flagged syncing),
-  // re-poll so the Performance numbers converge to Smartlead without a manual refresh.
   useEffect(() => {
     if (!detail?.syncing) return;
     const t = setInterval(() => setPollKey((k) => k + 1), 8000);
@@ -192,7 +183,6 @@ export default function CampaignIntelligence({
     return () => { clearInterval(t); clearTimeout(stop); };
   }, [detail?.syncing]);
 
-  // On a manual refresh, drop the per-campaign client caches so everything re-fetches.
   const didMountRef = useRef(false);
   useEffect(() => {
     if (!didMountRef.current) { didMountRef.current = true; return; }
@@ -200,9 +190,6 @@ export default function CampaignIntelligence({
     setSl(null); setSeqData(null); setAudience(null);
   }, [refreshKey, resolvedId]);
 
-  // Fast detail (sender accounts) for Performance + Analytics tabs.
-  // NOTE: the loading flag must NOT be in the deps — setting it true would re-run
-  // the effect, whose cleanup cancels the in-flight fetch → stuck "Loading…".
   useEffect(() => {
     if (!resolvedId || sl) return;
     if (!["performance", "analytics"].includes(tab)) return;
@@ -213,12 +200,11 @@ export default function CampaignIntelligence({
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/smartlead-detail`, { cache: "no-store" });
         const data = await res.json();
         if (!cancelled && res.ok) { setSl(data); CAMP_SL_CACHE.set(resolvedId, data); }
-      } catch { /* ignore */ } finally { if (!cancelled) setSlLoading(false); }
+      } catch {  } finally { if (!cancelled) setSlLoading(false); }
     })();
     return () => { cancelled = true; };
   }, [resolvedId, tab, sl]);
 
-  // Heavy per-step sequence breakup — only on the Analytics tab.
   useEffect(() => {
     if (!resolvedId || seqData || tab !== "analytics") return;
     let cancelled = false;
@@ -228,13 +214,11 @@ export default function CampaignIntelligence({
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/sequence-breakup`, { cache: "no-store" });
         const data = await res.json();
         if (!cancelled && res.ok) { setSeqData(data); CAMP_SEQ_CACHE.set(resolvedId, data); }
-      } catch { /* ignore */ } finally { if (!cancelled) setSeqLoading(false); }
+      } catch {  } finally { if (!cancelled) setSeqLoading(false); }
     })();
     return () => { cancelled = true; };
   }, [resolvedId, tab, seqData]);
 
-  // Templates tab: fetch the LIVE Smartlead sequence (same source as the Settings
-  // panel) so the step count is always in sync with Smartlead — not the snapshot.
   const [liveSeq, setLiveSeq] = useState<SeqStep[] | null>(null);
   const slCampaignId = (detail?.campaign as LocalCampaign | undefined)?.smartleadCampaignId || campaign?.smartleadCampaignId || null;
   useEffect(() => {
@@ -245,21 +229,12 @@ export default function CampaignIntelligence({
         const res = await fetch(`/api/smartlead/campaigns/${Number(slCampaignId)}/sequences?actor=${encodeURIComponent(user?.email || "")}`, { cache: "no-store" });
         const data = await res.json();
         if (cancelled || !res.ok) return;
-        const raw: Array<Record<string, unknown>> = Array.isArray(data.sequences) ? data.sequences : [];
-        const mapped: SeqStep[] = raw.map((s, i) => {
-          const variants = (s.sequence_variants || s.seq_variants) as Array<{ subject?: string; email_body?: string }> | undefined;
-          const v = Array.isArray(variants) ? variants[0] : undefined;
-          const dd = s.seq_delay_details as { delay_in_days?: number; delayInDays?: number } | undefined;
-          const delay = dd?.delay_in_days ?? dd?.delayInDays ?? 0;
-          return { step: Number(s.seq_number) || i + 1, delayDays: Number(delay) || 0, subject: String(v?.subject ?? s.subject ?? "").trim(), body: String(v?.email_body ?? s.email_body ?? "").trim() };
-        }).sort((a, b) => a.step - b.step);
-        setLiveSeq(mapped);
-      } catch { /* keep snapshot fallback */ }
+        setLiveSeq(toSeqSteps(Array.isArray(data.sequences) ? data.sequences : []));
+      } catch {  }
     })();
     return () => { cancelled = true; };
   }, [tab, slCampaignId, user?.email, refreshKey]);
 
-  // Campaign audience (leads → accounts → signals) for Lead List + Signals.
   useEffect(() => {
     if (!resolvedId || audience) return;
     if (!["leads", "signals"].includes(tab)) return;
@@ -270,7 +245,7 @@ export default function CampaignIntelligence({
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/audience`, { cache: "no-store" });
         const data = await res.json();
         if (!cancelled && res.ok) { setAudience(data); CAMP_AUD_CACHE.set(resolvedId, data); }
-      } catch { /* ignore */ } finally { if (!cancelled) setAudienceLoading(false); }
+      } catch {  } finally { if (!cancelled) setAudienceLoading(false); }
     })();
     return () => { cancelled = true; };
   }, [resolvedId, tab, audience]);
@@ -383,9 +358,6 @@ export default function CampaignIntelligence({
 
   const bodyContent = (
     <div className="px-6 py-5">
-      {/* Only the first load takes the page. A refresh that already has something to show
-          keeps showing it — swapping the body for a loader every eight seconds threw away
-          whichever tab was chosen and closed the lead somebody had open. */}
       {loading && !detail ? (
         <PageLoader label="Loading campaign intelligence" sublabel="Crunching performance, leads & signals" />
       ) : error ? (
@@ -397,7 +369,7 @@ export default function CampaignIntelligence({
       ) : tab === "analytics" ? (
         <AnalyticsTab seqData={seqData} seqLoading={seqLoading} trend={detail?.derived.trend} analytics={{ sent, uniqueOpens, uniqueReplies, positive, bounces, total }} />
       ) : tab === "templates" ? (
-        <TemplatesTab sequences={(liveSeq && liveSeq.length ? liveSeq : (detail?.smartleadSequences as SeqStep[] | undefined)) || []} fallback={resolvedCampaign.sequenceSteps || []} syncing={!!detail?.syncing && !liveSeq} />
+        <TemplatesTab sequences={(liveSeq && liveSeq.length ? liveSeq : toSeqSteps((detail?.smartleadSequences as Array<Record<string, unknown>> | undefined) || [])) || []} fallback={resolvedCampaign.sequenceSteps || []} syncing={!!detail?.syncing && !liveSeq} />
       ) : tab === "leads" ? (
         <LeadListTab
           audience={audience}
@@ -875,7 +847,6 @@ function SyntheticSequenceTable({ analytics }: { analytics: { sent: number; open
   );
 }
 
-// ── Sequences: the email-step flow (how many steps, the cadence) ──
 function SequencesTab({ campaign }: { campaign: LocalCampaign }) {
   const steps = (campaign.sequenceSteps || []).slice().sort((a, b) => a.step - b.step);
   return (
@@ -909,7 +880,21 @@ function SequencesTab({ campaign }: { campaign: LocalCampaign }) {
   );
 }
 
-// ── Templates: the actual email templates running in the campaign ──
+function toSeqSteps(raw: Array<Record<string, unknown>>): SeqStep[] {
+  return raw.map((s, i) => {
+    const variants = (s.sequence_variants || s.seq_variants) as Array<{ subject?: string; email_body?: string }> | undefined;
+    const v = Array.isArray(variants) ? variants[0] : undefined;
+    const dd = s.seq_delay_details as { delay_in_days?: number; delayInDays?: number } | undefined;
+    const delay = dd?.delay_in_days ?? dd?.delayInDays ?? 0;
+    return {
+      step: Number(s.seq_number ?? s.step) || i + 1,
+      delayDays: Number(delay) || Number(s.delayDays) || 0,
+      subject: String(v?.subject ?? s.subject ?? "").trim(),
+      body: String(v?.email_body ?? s.email_body ?? s.body ?? "").trim(),
+    };
+  }).sort((a, b) => a.step - b.step);
+}
+
 function TemplatesTab({ sequences, fallback, syncing }: { sequences: SeqStep[]; fallback: SeqStep[]; syncing: boolean }) {
   const src = (sequences && sequences.length ? sequences : fallback) || [];
   const steps = src.slice().sort((a, b) => a.step - b.step);
@@ -932,8 +917,6 @@ function TemplatesTab({ sequences, fallback, syncing }: { sequences: SeqStep[]; 
   );
 }
 
-// ── Performance: the full funnel + rates + deliverability ──
-// ── Performance: campaign completion + lead breakdown + sender accounts ──
 function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadDetail | null; slLoading: boolean; campaign: LocalCampaign; analytics: { sent: number; uniqueOpens: number; uniqueReplies: number; positive: number; bounces: number; total: number; meetingsBooked: number; signups: number } }) {
   const a = analytics;
   const isCompleted = campaign.status === "completed" || campaign.status === "archived";
@@ -948,7 +931,6 @@ function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadD
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Completion + lead breakdown */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="text-[26px] font-extrabold text-slate-900">{completion}%<span className="text-[13px] font-medium text-slate-500"> of Campaign Completed</span></div>
           <div className="mt-2 h-2.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-400 rounded-full" style={{ width: `${completion}%` }} /></div>
@@ -961,7 +943,6 @@ function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadD
             <Row label="Yet to be Contacted" value={(isCompleted ? 0 : Math.max(0, total - contacted)).toLocaleString()} />
           </div>
         </div>
-        {/* Email reach */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="text-sm font-bold text-slate-900 mb-3">Reach &amp; outcomes</h3>
           <div className="space-y-2.5">
@@ -972,7 +953,6 @@ function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadD
             <Row label="Signups" value={a.signups.toLocaleString()} />
           </div>
         </div>
-        {/* Sending efficiency */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex items-baseline gap-1"><span className="text-[26px] font-extrabold text-emerald-600">{efficiency}</span><span className="text-[13px] text-slate-500">/10 sending efficiency</span></div>
           <div className="mt-3 space-y-2">
@@ -983,7 +963,6 @@ function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadD
         </div>
       </div>
 
-      {/* Sender email accounts */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="px-4 py-2.5 border-b border-slate-100 text-sm font-bold text-slate-900">Sender Email Accounts {accts.length > 0 && <span className="text-slate-400 font-normal">({accts.length})</span>}</div>
         {slLoading && !sl ? <TabLoading /> : accts.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-slate-400">{sl?.syncing ? "Syncing sender mailboxes — they appear within ~30s." : "No sender mailboxes found for this campaign."}</div> : (
@@ -1010,15 +989,12 @@ function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadD
   );
 }
 
-// ── Analytics: overall reach, per-day reach, sequence breakup, lead + sender health ──
 const REACH_SERIES = [
   { key: "sent" as const, label: "Sent", color: "#7c6cf5" },
   { key: "opened" as const, label: "Opened", color: "#c026d3" },
   { key: "clicked" as const, label: "Clicked", color: "#eab308" },
   { key: "replied" as const, label: "Replied", color: "#14b8a6" },
   { key: "bounced" as const, label: "Bounced", color: "#ef4444" },
-  // Forecast, not history — drawn in its own colour so a projection is never mistaken
-  // for something that already happened.
   { key: "prediction" as const, label: "Send Prediction", color: "#38bdf8" },
 ];
 
@@ -1093,8 +1069,6 @@ function ReachTile({ value, label, pct, hint, color, bg }: {
 
 function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqData | null; seqLoading: boolean; trend?: Trend; analytics: { sent: number; uniqueOpens: number; uniqueReplies: number; positive: number; bounces: number; total: number } }) {
   const t = seqData?.totals;
-  // Snapshot totals when present; the already-loaded campaign figures otherwise, so the
-  // tab renders immediately instead of waiting on the breakup call.
   const sent = t?.sent ?? analytics.sent;
   const opened = t?.opened ?? analytics.uniqueOpens;
   const clicked = t?.clicked ?? 0;
@@ -1105,14 +1079,8 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
   const seq = seqData?.sequenceBreakup || [];
   const rate = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
   const pctOf = (n: number, d: number) => (d > 0 ? `${((n / d) * 100).toFixed(2).replace(/\.00$/, "")}%` : "0%");
-  // Leads contacted, not emails sent: a three-step sequence sends the same person three
-  // times, and a reply rate measured against sends reads a third of its real value.
   const contacted = t?.uniqueSent || sent;
-  // Out-of-office replies are counted by the platform as replies; the plain figure excludes
-  // them where we know which were automatic, so both are shown rather than one silently
-  // standing for the other.
   const repliedWithOoo = (t as { repliedWithOoo?: number } | undefined)?.repliedWithOoo ?? replied;
-  // "from <first send> till now" — the window the numbers actually cover.
   const firstSendLabel = (() => {
     const first = (seqData?.dailyReach || []).find((d) => (d.sent || 0) > 0)?.date;
     if (!first) return "";
@@ -1120,15 +1088,11 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
     return Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
   })();
 
-  // Per-day series from the snapshot; fall back to the campaign trend (sent/replied only).
   const daily = (seqData?.dailyReach && seqData.dailyReach.length > 0)
     ? seqData.dailyReach
     : (trend?.isoDates || []).map((date, i) => ({ date, sent: trend?.sent[i] || 0, opened: 0, clicked: 0, replied: trend?.replies[i] || 0, bounced: 0 }));
   const ls = seqData?.leadStats;
 
-  // What the campaign can still send tomorrow: whatever is left to contact, capped by the
-  // mailboxes' combined daily allowance. Nothing left, or nowhere to send from, forecasts
-  // nothing rather than drawing a bar out of an assumption.
   const dailyCapacity = Number(seqData?.dailyCapacity) || 0;
   const remainingLeads = Math.max(0, (ls?.notStarted || 0) + (ls?.inProgress || 0));
   const predictedNext = dailyCapacity > 0 ? Math.min(remainingLeads, dailyCapacity) : 0;
@@ -1138,7 +1102,6 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
     : daily;
   const activeDaily = withPrediction.filter((d) => REACH_SERIES.some((s) => (d[s.key] || 0) > 0));
   const maxDay = Math.max(1, ...activeDaily.map((d) => Math.max(...REACH_SERIES.map((s) => d[s.key] || 0))));
-  // Round the axis up to a "nice" number so the gridlines land on readable values.
   const axisMax = niceAxisMax(maxDay);
   const yTicks = Array.from({ length: 5 }, (_, i) => Math.round((axisMax / 4) * i));
   const PLOT_H = 230;
@@ -1149,15 +1112,11 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
 
   return (
     <div className="space-y-4">
-      {/* Overall Email Reach */}
       <div className="rounded-xl border border-slate-200 bg-white p-5">
         <h3 className="text-[16px] font-bold text-slate-900">Overall Email Reach</h3>
         <p className="text-[12px] text-slate-500 mt-0.5">
           {firstSendLabel ? <>The data is from {firstSendLabel} till now</> : <>Lifetime totals for this campaign</>}
         </p>
-        {/* Reply rates are against leads contacted; the positive rate is against replies —
-            "1 in 5 people who answered were interested" is the number that means something,
-            not one-in-every-lead-we-emailed. */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
           <ReachTile value={contacted.toLocaleString()} label="Total Leads Contacted" color="#7c6cf5" bg="bg-[#F0EEFF]/70" />
           <ReachTile
@@ -1178,7 +1137,6 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
         </div>
       </div>
 
-      {/* Campaign Reach and Sequencing Distribution */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100">
           <h3 className="text-[15px] font-bold text-slate-900">Campaign Reach and Sequencing Distribution</h3>
@@ -1196,13 +1154,11 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
               <p className="text-[13px] text-slate-400 py-12 text-center">No send activity yet.</p>
             ) : (
               <div className="flex">
-                {/* Y axis */}
                 <div className="relative shrink-0 w-9 pr-1.5" style={{ height: PLOT_H }}>
                   {yTicks.map((t) => (
                     <span key={t} className="absolute right-1.5 -translate-y-1/2 text-[10px] tabular-nums text-slate-400" style={{ top: `${100 - (t / axisMax) * 100}%` }}>{t}</span>
                   ))}
                 </div>
-                {/* Plot */}
                 <div className="flex-1 min-w-0 overflow-x-auto">
                   <div style={{ minWidth: Math.max(280, activeDaily.length * 108) }}>
                     <div className="relative border-l border-b border-slate-200 bg-white" style={{ height: PLOT_H }}>
@@ -1236,7 +1192,6 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
                         ))}
                       </div>
                     </div>
-                    {/* X axis */}
                     <div className="flex">
                       {activeDaily.map((d) => (
                         <div key={d.date} className="flex-1 text-center pt-2">
@@ -1252,7 +1207,6 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
         </div>
       </div>
 
-      {/* Sequence Breakup */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-100 text-[15px] font-bold text-slate-900">
           Sequence Breakup{seqData?.statsSampled && <span className="ml-2 text-[10px] font-normal text-amber-600">(sampled — large campaign)</span>}
@@ -1290,7 +1244,6 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Lead Stats */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="text-[15px] font-bold text-slate-900">Lead Stats ({leadTotal.toLocaleString()})</h3>
           {leadSegments.length === 0 ? (
@@ -1312,7 +1265,6 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
           )}
         </div>
 
-        {/* Campaign Reach */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="text-[15px] font-bold text-slate-900">Campaign Reach</h3>
           <div className="mt-6 grid grid-cols-2 gap-4 items-center">
@@ -1332,7 +1284,6 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Sender Email Health Breakdown */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="text-[15px] font-bold text-slate-900">Sender Email Health Breakdown</h3>
           {!sh || sh.total === 0 ? (
@@ -1366,7 +1317,6 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
           )}
         </div>
 
-        {/* Lead Quality */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="text-[15px] font-bold text-slate-900">Lead Quality</h3>
           <div className="mt-5 flex flex-col items-center">
@@ -1403,7 +1353,6 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
   );
 }
 
-// ── Lead List: the leads running in the campaign (rich cards) ──
 const LEAD_CAT_META: Record<string, { label: string; pill: string; bar: string }> = {
   active: { label: "Active", pill: "bg-blue-50 text-blue-700", bar: "bg-blue-500" },
   not_contacted: { label: "Not Contacted", pill: "bg-slate-100 text-slate-600", bar: "bg-slate-300" },
@@ -1586,8 +1535,6 @@ type ThreadMessage = { messageId?: string; time?: string | null; type?: string; 
 function LeadDetailPanel({ lead, campaignId, sequences, senders, steps, onClose }: { lead: CampaignLead; campaignId: string; sequences: AudienceSequence[]; senders: AudienceSender[]; steps: number; onClose: () => void }) {
   const repliedHint = !!lead.replied || (lead.repliedCount || 0) > 0;
   const [tab, setTab] = useState<"reply" | "timeline" | "sequence" | "log" | "senders">(repliedHint ? "reply" : "timeline");
-  // Asked for on open regardless of what the snapshot claims: the snapshot is a periodic
-  // sync and a reply that landed since then would otherwise be invisible here.
   const [thread, setThread] = useState<{ messages: ThreadMessage[] } | null>(null);
   const [threadLoading, setThreadLoading] = useState(true);
   useEffect(() => {
@@ -1600,7 +1547,7 @@ function LeadDetailPanel({ lead, campaignId, sequences, senders, steps, onClose 
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(campaignId)}/lead-thread?${qs}`, { cache: "no-store" });
         const data = await res.json();
         if (!cancelled && res.ok) setThread({ messages: Array.isArray(data.messages) ? data.messages : [] });
-      } catch { /* a missing thread simply reads as no reply */ } finally { if (!cancelled) setThreadLoading(false); }
+      } catch {  } finally { if (!cancelled) setThreadLoading(false); }
     })();
     return () => { cancelled = true; };
   }, [campaignId, lead.email, lead.leadId]);
@@ -1617,8 +1564,6 @@ function LeadDetailPanel({ lead, campaignId, sequences, senders, steps, onClose 
   const seqPct = steps > 0 ? Math.min(100, Math.round((reached / steps) * 100)) : (done ? 100 : 0);
   const sender = senders[0];
   const tabs = [
-    // The reply leads, when there is one — it is the only part of the conversation the
-    // lead wrote, and the reason anyone opens a lead in the first place.
     ...(hasReply ? [{ k: "reply" as const, label: `Reply${replies.length > 1 ? ` (${replies.length})` : ""}` }] : []),
     { k: "timeline" as const, label: "Activity Timeline" },
     { k: "sequence" as const, label: "Sequence Details" },
@@ -1738,7 +1683,6 @@ function LeadDetailPanel({ lead, campaignId, sequences, senders, steps, onClose 
   );
 }
 
-/** One message the lead wrote back, rendered with the inbox's own normalisation. */
 function ReplyCard({ m, name, fmtTs }: { m: ThreadMessage; name: string; fmtTs: (iso: string) => string }) {
   const [open, setOpen] = useState(true);
   const body = normalizeInboxHtml(m.body || "");
@@ -1797,7 +1741,6 @@ function Row({ label, value }: { label: string; value: string }) { return <div c
 function Check({ ok, label }: { ok: boolean; label: string }) { return <div className="flex items-center gap-2 text-[12px]"><CheckCircle2 size={14} className={ok ? "text-emerald-500" : "text-slate-300"} /><span className={ok ? "text-slate-700" : "text-slate-400"}>{label}</span></div>; }
 function Legend2({ c, l }: { c: string; l: string }) { return <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: c }} />{l}</span>; }
 
-// ── Account Coverage: which accounts (companies) this campaign touches ──
 function CoverageTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
   if (loading || !audience) return <TabLoading />;
   if (!audience.configured) return <Empty text="Link a campaign to see account coverage." />;
@@ -1841,7 +1784,6 @@ function CoverageTab({ audience, loading }: { audience: Audience | null; loading
   );
 }
 
-// ── Signals & Angles: the account intelligence for this campaign's accounts ──
 function SignalsTab({ audience, loading, campaign }: { audience: Audience | null; loading: boolean; campaign: LocalCampaign }) {
   if (loading || !audience) return <TabLoading />;
   const scored = (audience.accounts || []).filter((a) => (a.signalScore || 0) > 0);
@@ -1892,7 +1834,6 @@ function SignalsTab({ audience, loading, campaign }: { audience: Audience | null
   );
 }
 
-// ── shared bits ──
 function stripHtml(s: string): string { return (s || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim(); }
 function Empty({ text }: { text: string }) { return <div className="bg-white border border-slate-200 rounded-xl px-5 py-12 text-center text-[13px] text-slate-500">{text}</div>; }
 function TabLoading() { return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>; }

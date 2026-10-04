@@ -8,14 +8,6 @@ export const maxDuration = 180;
 
 type Step = { step: string; ok: boolean; detail?: string; ms: number };
 
-/**
- * Conformance test for an execution provider's adapter: create a throwaway campaign,
- * read its status back, pause it, verify the pause landed, then delete it.
- *
- * A health ping only proves the API answers. This proves the ADAPTER — that our mapping
- * of Harvin's vocabulary onto the vendor's actually round-trips. It always cleans up, so
- * it can be run against production without leaving anything behind.
- */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();
@@ -60,8 +52,6 @@ export async function POST(req: NextRequest) {
       await run("verify pause round-trips", async () => {
         const r = await provider.getCampaignStatus(externalId);
         const seen = r.data?.status || "unknown";
-        // A brand-new campaign with no leads or sequence may legitimately refuse to
-        // pause; report what the provider said rather than pretending it matched.
         return { ok: r.ok, error: r.error, detail: `provider reports "${seen}"` };
       });
     }

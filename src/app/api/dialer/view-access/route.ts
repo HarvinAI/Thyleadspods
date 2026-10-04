@@ -6,13 +6,6 @@ import { resolveDialerScope, viewableMembers } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Who may look at whose calling.
- *
- * Separate from a seat grant on purpose: that hands somebody a line to work, this only
- * lets them read a colleague's. It is additive — a person keeps their own line and can be
- * given a view of any number of others — and always read-only.
- */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const actor = (sp.get("actor") || "").toLowerCase().trim();
@@ -21,7 +14,6 @@ export async function GET(req: NextRequest) {
 
   await connectDB();
 
-  // Anyone can ask what THEY are allowed to see — that is what fills their own picker.
   if (sp.get("mine") === "1") {
     const subjects = scope.scope === "all" ? [] : await viewableMembers(actor);
     const people = await UserModel.find(
@@ -36,7 +28,6 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // The full map is an admin's business.
   if (scope.scope !== "all") return NextResponse.json({ manageable: false, members: [], grants: [] });
 
   const [staff, grants] = await Promise.all([
@@ -53,14 +44,12 @@ export async function GET(req: NextRequest) {
       email: (u.email || "").toLowerCase(),
       name: u.name || (u.email || "").split("@")[0],
       role: u.role || "",
-      // An admin already sees the whole account, so a grant would add nothing.
       accountWide: ["superadmin", "admin"].includes(u.role || ""),
     })),
     grants: grants.map((g) => ({ viewer: g.viewerEmail, subject: g.subjectEmail })),
   });
 }
 
-/** Allow or withdraw one person's view of another. */
 export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();

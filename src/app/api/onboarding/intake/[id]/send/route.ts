@@ -68,9 +68,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "At least one notification email is required" }, { status: 400 });
   }
 
-  // Clear any legacy notificationEmails persisted on the project. The send
-  // dialog now collects recipients fresh every time — saved values are
-  // misleading and we want them gone (e.g. infeedo's pavuluri1999@gmail.com).
   if (intake.projectId) {
     await Project.updateOne({ id: intake.projectId }, { $unset: { notificationEmails: "" } });
   }
@@ -82,8 +79,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const portalUser = await UserModel.findOne({ projectId: project.id, role: "client" }).select("email password portalPasswordPlain").lean<{ email?: string; password?: string; portalPasswordPlain?: string }>();
     if (portalUser?.email) {
       portalEmail = portalUser.email;
-      // Reuse the existing shared password if one was already issued, so a re-send
-      // never invalidates credentials already given out; only mint one the first time.
       const existingPlain = (portalUser.portalPasswordPlain || "").trim();
       if (existingPlain) {
         portalPassword = existingPlain;
@@ -115,13 +110,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const bodyHtml = `
     <div style="font-family:Inter,Arial,sans-serif;color:#0f172a;max-width:560px;line-height:1.55;">
       <p>Hi team,</p>
-      <p>Welcome to <strong>Thyleads</strong>. To kick off your engagement we&rsquo;ve prepared an onboarding form for <strong>${escapeHtml(intake.clientName)}</strong>.</p>
+      <p>Welcome to <strong>Harvin</strong>. To kick off your engagement we&rsquo;ve prepared an onboarding form for <strong>${escapeHtml(intake.clientName)}</strong>.</p>
       <p>You&rsquo;ll see the form in your portal dashboard as soon as you log in. It takes about 30 minutes for Section A; Sections B &amp; C can be filled over the next 1-2 weeks.</p>
       ${credentialsBlock}
       <p><a href="${portalUrl}" style="display:inline-block;background:#C94C1E;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Open my portal</a></p>
       <p style="font-size:12px;color:#64748b;">Or paste this link: <a href="${portalUrl}">${portalUrl}</a></p>
       <p style="font-size:12px;color:#64748b;">This email is sent for notifications only — log in to your portal with the credentials above.</p>
-      <p>— Thyleads</p>
+      <p>— Harvin</p>
     </div>`;
   const result = await sendEmail({
     to: recipients,

@@ -25,9 +25,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "SMARTLEAD_API_KEY missing on server" }, { status: 503 });
   }
 
-  // Inbox sync is disabled by default. Allow only the two recovery actions
-  // (cancel + force-unlock) so we can clear any in-flight state. Block
-  // sync starts entirely until INBOX_SYNC_ENABLED is set true.
   const action = String(body.action || req.nextUrl.searchParams.get("action") || "").toLowerCase();
   if (process.env.INBOX_SYNC_ENABLED !== "true" && action !== "cancel" && action !== "force-unlock") {
     await requestSyncCancel();

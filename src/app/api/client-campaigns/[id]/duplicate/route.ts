@@ -18,9 +18,6 @@ import {
 
 export const maxDuration = 120;
 
-// Duplicate a campaign like the sending platform's "clone": creates a NEW campaign and
-// copies the sequence template, schedule, settings and sender accounts — NOT the leads
-// or analytics. The copy starts paused/planning so nothing sends until the user starts it.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
@@ -40,7 +37,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const copyName = `${src.name} (Copy)`;
 
-  // 1) Create the new sending-platform campaign.
   let newSmartleadId: number | null = null;
   try {
     const created = await createSmartleadCampaign(copyName);
@@ -50,7 +46,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   if (!newSmartleadId) return NextResponse.json({ error: "Couldn't create the duplicate campaign" }, { status: 502 });
 
-  // 2) Copy sequence template (variants + delays preserved verbatim).
   try {
     if (src.smartleadCampaignId) {
       const seqs = await fetchCampaignSequences(String(src.smartleadCampaignId), { force: true });
@@ -75,9 +70,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         .filter((s) => s.subject || s.body);
       if (steps.length > 0) await addSmartleadSequences(newSmartleadId, steps);
     }
-  } catch { /* best-effort — the copy still exists, user can edit */ }
+  } catch {  }
 
-  // 3) Copy schedule + 4) settings + 5) sender accounts — all best-effort.
   if (src.smartleadCampaignId) {
     try {
       const sched = await fetchCampaignSchedule(String(src.smartleadCampaignId), { force: true });
@@ -91,19 +85,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           max_new_leads_per_day: sched.max_new_leads_per_day,
         });
       }
-    } catch { /* ignore */ }
+    } catch {  }
     try {
       const settings = await fetchCampaignGeneralSettings(String(src.smartleadCampaignId), { force: true });
       if (settings && Object.keys(settings).length) await updateCampaignGeneralSettings(newSmartleadId, settings);
-    } catch { /* ignore */ }
+    } catch {  }
     try {
       const accts = await fetchCampaignEmailAccounts(String(src.smartleadCampaignId));
       const ids = (accts as SmartleadEmailAccount[]).map((a) => Number(a.id)).filter((n) => Number.isFinite(n) && n > 0);
       if (ids.length > 0) await setCampaignEmailAccounts(newSmartleadId, ids);
-    } catch { /* ignore */ }
+    } catch {  }
   }
 
-  // 6) Create the local campaign record for the copy (planning; no leads copied).
   const newId = (typeof crypto !== "undefined" && "randomUUID" in crypto) ? `cmp_${crypto.randomUUID()}` : `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   await ClientCampaign.create({
     id: newId,

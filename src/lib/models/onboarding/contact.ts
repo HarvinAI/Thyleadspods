@@ -4,7 +4,6 @@ const modelName = "OnboardingContact";
 
 const OnboardingContactSchema = new Schema({
   clientId: { type: String, required: true, index: true },
-  // Soft link — accountId is set when we can match the contact's company to an account row.
   accountId: { type: String, default: "" },
   companyName: { type: String, default: "" },
   firstName: { type: String, default: "" },
@@ -12,7 +11,7 @@ const OnboardingContactSchema = new Schema({
   jobTitle: { type: String, default: "" },
   linkedinUrl: { type: String, default: "" },
   email: { type: String, default: "" },
-  source: { type: String, default: "manual" }, // manual | sheet | apollo
+  source: { type: String, default: "manual" },
   sheetRow: { type: Number, default: 0 },
   notes: { type: String, default: "" },
   createdBy: { type: String, default: "" },

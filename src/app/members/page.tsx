@@ -16,30 +16,17 @@ const ROLE_LABEL: Record<string, string> = {
   client: "Client",
 };
 
-// The same vocabulary as everywhere else in the product. Someone who owns a workspace is
-// its Super Admin; everyone else in it is a Member. "Head of SDR" describes what they do,
-// which belongs on the team screens, not in a column that means standing.
 const ENT_ROLE_LABEL: Record<string, string> = {
   ent_admin: "Super Admin",
   sdr: "Member",
   ae: "Account Executive",
 };
 
-/**
- * What to call someone.
- *
- * An enterprise account carries the agency role "pod" — a deliberate default, so that
- * signing up for a workspace of your own never implies any standing on ours. But "pod"
- * reads as "Member" everywhere a role is shown, which is how the person who created a
- * company and owns it was described as a member of it. For those accounts the standing
- * that means anything is entRole, so that is what gets displayed.
- */
 function roleLabelFor(m: { role: string; accountType?: string; entRole?: string }): string {
   if (m.accountType === "enterprise") return ENT_ROLE_LABEL[m.entRole || "sdr"] || "SDR";
   return ROLE_LABEL[m.role] || m.role;
 }
 
-/** Agency roles are ours to assign; a company's own roles are not. */
 const isEnterpriseRow = (m: { accountType?: string }) => m.accountType === "enterprise";
 
 interface MemberRow {
@@ -54,19 +41,10 @@ interface MemberRow {
   createdAt: string;
   accountType?: string;
   entRole?: string;
-  /** A team member with no account yet — listed, but nothing to act on. */
   rosterOnly?: boolean;
   region?: string;
 }
 
-/**
- * Set a member's photo by clicking their face.
- *
- * Downscaled to a 256px square in the browser before it is sent: the original off a phone
- * is several megabytes and none of that survives being drawn at 30 pixels. What goes to
- * the server is a few tens of KB, which is what makes it reasonable to keep on the account
- * rather than in a file store.
- */
 const AVATAR_PX = 256;
 
 async function squareDataUrl(file: File): Promise<string> {
@@ -77,7 +55,6 @@ async function squareDataUrl(file: File): Promise<string> {
   canvas.height = AVATAR_PX;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no canvas");
-  // Centre crop, so a portrait is not squashed into a square.
   ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, AVATAR_PX, AVATAR_PX);
   bitmap.close?.();
   return canvas.toDataURL("image/jpeg", 0.82);
@@ -142,15 +119,11 @@ export default function MembersPage() {
   const [q, setQ] = useState("");
   const [busyId, setBusyId] = useState<string>("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string>("");
-  // Set when the account being removed is a client rather than a teammate, so the second
-  // confirmation can name what is actually about to be destroyed.
   const [confirmPurge, setConfirmPurge] = useState<{ member: MemberRow; clientName: string } | null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"admin" | "pod" | "client">("pod");
-  // The enterprise side has its own two roles and a region, because an AE's region is
-  // what decides which meetings they can open.
   const [inviteEntRole, setInviteEntRole] = useState<"sdr" | "ae">("ae");
   const [inviteRegion, setInviteRegion] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
@@ -162,17 +135,10 @@ export default function MembersPage() {
     window.setTimeout(() => setToast(null), 3500);
   }
 
-  // The enterprise workspace head administers their own company's people, which is the
-  // same job the superadmin does for the agency — scoped to their tenant server-side.
   const isEnterprise = user?.accountType === "enterprise";
   const isEntAdmin = isEnterprise && user?.entRole === "ent_admin";
-  // An SDR gets this page too, to add and re-region the AEs who work their meetings. The
-  // list itself is scoped server-side, so what they see is their company, not the agency.
   const isEntSdr = isEnterprise && user?.entRole === "sdr";
   const isSuperadmin = user?.role === "superadmin" || isEntAdmin || isEntSdr;
-  // Opening the page and emptying it are different rights. The delete endpoint requires
-  // an agency superadmin or the workspace's own admin, so an SDR pressing this could only
-  // ever get a 403 — the button is removed rather than left to fail.
   const canRemoveMembers = user?.role === "superadmin" || isEntAdmin;
 
   async function fetchMembers() {
@@ -212,8 +178,6 @@ export default function MembersPage() {
     setInviteBusy(true);
     setInviteResult(null);
     try {
-      // An enterprise workspace adds its own people, not Thyleads employees. Posting these
-      // to /api/users/invite filed them as agency staff with no company against their name.
       const res = isEnterprise
         ? await fetch(`/api/enterprise/invite`, {
             method: "POST",
@@ -329,8 +293,6 @@ export default function MembersPage() {
       const res = await fetch(url, { method: "DELETE" });
       const data = await res.json();
 
-      // The account IS the client, not one of its team members — removing it removes the
-      // client. Say so and ask again rather than doing it quietly, or doing half of it.
       if (res.status === 409 && data.needsClientPurge) {
         setBusyId("");
         setConfirmPurge({ member, clientName: data.clientName || member.name || member.email });
@@ -376,13 +338,6 @@ export default function MembersPage() {
     setBusyId("");
   }
 
-  /**
-   * Set a company member's standing inside their own company.
-   *
-   * Separate from changeRole because it writes a different field for a different reason:
-   * `role` is where somebody stands on our side of the product, `entRole` is where they
-   * stand in theirs. An enterprise account keeps role "pod" whatever happens here.
-   */
   async function changeEntRole(member: MemberRow, newEntRole: string) {
     if (!user?.email) return;
     setBusyId(member.id);
@@ -474,7 +429,7 @@ export default function MembersPage() {
       {showInvite && (
         <div className="bg-white rounded-2xl border border-[#C94C1E]/30 ring-1 ring-[#C94C1E]/10 p-4 space-y-3 max-w-2xl">
           <p className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
-            <UserPlus size={14} className="text-[#C94C1E]" /> {isEnterprise ? "Add someone to your team" : "Invite a Thyleads employee"}
+            <UserPlus size={14} className="text-[#C94C1E]" /> {isEnterprise ? "Add someone to your team" : "Invite a Harvin employee"}
           </p>
           <p className="text-[11px] text-slate-500">
             {isEnterprise
@@ -495,7 +450,6 @@ export default function MembersPage() {
               {isEnterprise ? (
                 <select value={inviteEntRole} onChange={(e) => setInviteEntRole(e.target.value as "sdr" | "ae")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]">
                   <option value="ae">Account Executive</option>
-                  {/* Only the head of sales adds SDRs; an SDR adds the AEs who work their meetings. */}
                   {isEntAdmin && <option value="sdr">SDR</option>}
                 </select>
               ) : (
@@ -551,7 +505,7 @@ export default function MembersPage() {
               <span className={`ml-2 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${pending.length > 0 ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-600"}`}>{pending.length}</span>
             </p>
           </div>
-          {pending.length > 0 && <span className="text-[11px] text-amber-800">Approve verified Thyleads employees · reject anyone you don&apos;t recognize</span>}
+          {pending.length > 0 && <span className="text-[11px] text-amber-800">Approve verified Harvin employees · reject anyone you don&apos;t recognize</span>}
         </div>
         {pending.length === 0 ? (
           <p className="px-4 py-6 text-xs text-slate-500 text-center">No pending requests. New signups will appear here for you to approve.</p>
@@ -641,9 +595,6 @@ export default function MembersPage() {
                   </td>
                   <td className="px-3 py-2">
                     {isEntAdmin && isEnterpriseRow(m) && !m.rosterOnly && !isMe ? (
-                      // Inside a company, its own Super Admin sets who else is one. These
-                      // are the company's roles — the agency roles below are not offered
-                      // here, and the API refuses them for this actor either way.
                       <select
                         value={m.entRole || "sdr"}
                         onChange={(e) => changeEntRole(m, e.target.value)}
@@ -655,14 +606,9 @@ export default function MembersPage() {
                       >
                         <option value="ent_admin">Super Admin</option>
                         <option value="sdr">Member</option>
-                        {/* Without this the browser has nothing matching "ae" to select
-                            and falls back to showing the first option, which read as
-                            "Super Admin" against every account executive in the list. */}
                         <option value="ae">Account Executive</option>
                       </select>
                     ) : isMe || isEnterpriseRow(m) || m.rosterOnly ? (
-                      // An enterprise account's role is the company's to set, not ours —
-                      // shown, never offered as a dropdown of agency roles.
                       <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
                         isEnterpriseRow(m) ? "bg-violet-50 text-violet-700" :
                         m.role === "superadmin" ? "bg-[#FEF3EE] text-[#C94C1E]" :
@@ -735,8 +681,6 @@ export default function MembersPage() {
                             <UserMinus size={11} /> Remove from pod
                           </button>
                         )}
-                        {/* Nothing to delete for a roster row — there is no account behind
-                            it. It is removed by removing the SDR from the team screen. */}
                         {!m.rosterOnly && canRemoveMembers && (
                           <button
                             onClick={() => setConfirmDeleteId(m.id)}

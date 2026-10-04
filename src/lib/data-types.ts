@@ -41,9 +41,6 @@ export const ALL_PORTAL_TABS = [
 
 export type PortalTab = (typeof ALL_PORTAL_TABS)[number];
 
-// The superadmin toggles which tabs a client sees — including the org "Dashboard"
-// (team) and "settings". "orgmembers" is auto-shown alongside "team" to the Org
-// Admin, so it is not itself a toggle.
 export const CONFIGURABLE_PORTAL_TABS: PortalTab[] = ALL_PORTAL_TABS.filter((t) => t !== "orgmembers");
 
 export const PORTAL_TAB_DEFAULTS: PortalTab[] = ["meetings", "onboarding"];

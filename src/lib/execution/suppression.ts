@@ -1,20 +1,11 @@
 import { connectDB } from "@/lib/mongodb";
 import Suppression from "@/lib/models/suppression";
 
-// The one gate every enrolment passes through, whichever provider is executing.
-//
-// Enforcing this in Harvin rather than in a provider is the point: the promise not to
-// email someone has to outlive the vendor that happened to record it.
-
 export type SuppressionReason =
   | "unsubscribed" | "hard_bounce" | "spam_complaint" | "manual" | "competitor" | "imported";
 
 const norm = (e: string): string => String(e || "").trim().toLowerCase();
 
-/**
- * Suppress an address. Idempotent — re-suppressing updates the reason rather than
- * creating a second row, so a webhook that fires twice cannot corrupt the list.
- */
 export async function suppress(input: {
   email: string;
   projectId?: string;
@@ -67,15 +58,10 @@ export async function suppressMany(
   }
   if (!ops.length) return 0;
   await connectDB();
-  // Unordered so one malformed row cannot abort the rest of the batch.
   const res = await Suppression.bulkWrite(ops, { ordered: false }).catch(() => null);
   return res ? (res.upsertedCount || 0) + (res.modifiedCount || 0) : 0;
 }
 
-/**
- * Which of these addresses must not be contacted, checking both the client's own list
- * and the account-wide one.
- */
 export async function suppressedAmong(emails: string[], projectId?: string): Promise<Set<string>> {
   const wanted = [...new Set(emails.map(norm).filter(Boolean))];
   if (!wanted.length) return new Set();
@@ -87,7 +73,6 @@ export async function suppressedAmong(emails: string[], projectId?: string): Pro
   return new Set(rows.map((r) => norm(r.email)));
 }
 
-/** Split a lead list into what may be contacted and what must not. */
 export async function filterSuppressed<T extends { email: string }>(
   leads: T[],
   projectId?: string,

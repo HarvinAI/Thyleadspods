@@ -6,9 +6,6 @@ import { isDemoCampaignLocalId, demoCampaignSeqBreakup } from "@/lib/demo-data";
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
-// DB-only: everything the Analytics tab plots — per-step sequence breakup, the per-day
-// reach series, the lead-status split and the sender reputations — all from the
-// worker-maintained snapshot, so the tab never touches the sending platform.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (isDemoCampaignLocalId(id)) return NextResponse.json(demoCampaignSeqBreakup(id));
@@ -30,7 +27,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const a = (snap?.analytics || {}) as Record<string, unknown>;
   const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-  // Smartlead reports warm-up reputation as "67%" — parse to a number for bucketing.
   const reputations = (snap?.emailAccounts || [])
     .map((acct) => {
       const raw = acct.warmupReputation;
@@ -49,9 +45,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     syncing: !snap?.syncedAt,
     sequenceBreakup: snap?.sequenceBreakup || [],
     dailyReach: snap?.dailyReach || [],
-    // What the mailboxes on this campaign can send in a day — the input to the chart's
-    // send-forecast bar. Sent as one number rather than the whole mailbox list, which the
-    // Analytics tab has no other use for.
     dailyCapacity: (snap?.emailAccounts || []).reduce((n, acct) => n + num((acct as Record<string, unknown>).dailyLimit), 0),
     statsSampled: !!snap?.statsSampled,
     totals: {

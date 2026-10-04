@@ -42,9 +42,6 @@ export async function PUT(req: NextRequest) {
   const weights = mergeWeights(incoming);
   await setProjectWeights(projectId, weights);
 
-  // When the Account Intelligence view sends the exact per-account scores it is
-  // showing, persist those verbatim so Data Building + Verified show the same
-  // number. Otherwise re-score from already-stored signals.
   const accountScores = Array.isArray(body.accountScores)
     ? (body.accountScores as Array<{ domain?: unknown; score?: unknown }>)
         .map((s) => ({ domain: String(s.domain || "").trim(), score: Number(s.score) || 0 }))
@@ -54,7 +51,6 @@ export async function PUT(req: NextRequest) {
     const applied = await applyAccountScores(projectId, accountScores);
     return NextResponse.json({ ok: true, weights, rescored: applied, source: "explicit" });
   }
-  // Re-score every account from already-stored news — cheap, no external API.
   const { updated, withSignals } = await rescoreProjectSignals(projectId, weights);
   return NextResponse.json({ ok: true, weights, rescored: updated, withSignals });
 }

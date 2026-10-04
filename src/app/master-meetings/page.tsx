@@ -7,6 +7,7 @@ import { hasTabAccess } from "@/lib/admin-tabs";
 import { useData } from "@/lib/data-context";
 import { MEETING_STATUS_LABELS, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { isDemoProject } from "@/lib/demo-data";
+import { meetingMonthYear } from "@/lib/meeting-month";
 import { CalendarClock, Search, Download, ChevronLeft, ChevronRight, Upload, X, Loader2, CheckCircle2, AlertTriangle, StickyNote } from "lucide-react";
 
 const STATUS_BADGE: Record<string, string> = {
@@ -62,6 +63,26 @@ function shiftDay(key: string, delta: number): string {
   return `${dt.getFullYear()}-${mo}-${da}`;
 }
 
+function monthKey(dayOrMonth: string): string {
+  return String(dayOrMonth || "").slice(0, 7);
+}
+
+function thisMonthKey(): string {
+  return monthKey(todayKey());
+}
+
+function shiftMonth(key: string, delta: number): string {
+  const [y, m] = key.split("-").map(Number);
+  const dt = new Date(y || 1970, (m || 1) - 1 + delta, 1);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function prettyMonth(key: string): string {
+  const [y, m] = key.split("-").map(Number);
+  if (!y) return key;
+  return new Date(y, (m || 1) - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+}
+
 function prettyDay(key: string): string {
   const [y, m, d] = key.split("-").map(Number);
   if (!y) return key;
@@ -81,14 +102,13 @@ type ImportedRow = {
 
 export default function MasterMeetingsPage() {
   const { user, hydrated } = useAuth();
-  // Inside a company's own workspace this screen is their meetings, not a cross-client
-  // view, and the person who booked one is their SDR — not a rep of ours. Our name has no
-  // business appearing in a column header a customer reads.
   const isEnterprise = user?.accountType === "enterprise";
-  const repLabel = isEnterprise ? "SDR" : "Thyleads Rep";
+  const repLabel = isEnterprise ? "SDR" : "Harvin Rep";
   const { projects, details, refresh } = useData();
   const router = useRouter();
   const [day, setDay] = useState<string>(todayKey());
+  const [scope, setScope] = useState<"day" | "month">("day");
+  const [month, setMonth] = useState<string>(thisMonthKey());
   const [importOpen, setImportOpen] = useState(false);
   const [importUrl, setImportUrl] = useState("");
   const [importing, setImporting] = useState(false);
@@ -108,8 +128,6 @@ export default function MasterMeetingsPage() {
   useEffect(() => { void loadImported(); }, [loadImported]);
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  // The meeting whose notes are open. An AE's job on a meeting is to write down what
-  // happened on it, so this is the one write the page offers.
   const [noteFor, setNoteFor] = useState<MasterMeeting | null>(null);
   const [noteText, setNoteText] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
@@ -132,13 +150,28 @@ export default function MasterMeetingsPage() {
       const clientLabel = clientNameById.get(projectId) || (list[0]?.clientName ?? projectId);
       for (const d of list) out.push({ ...(d as ClientDetail), projectId, clientLabel });
     }
-    for (const im of importedMeetings) {
-      out.push({ ...(im as unknown as ClientDetail), projectId: "", clientLabel: im.clientName || "—", imported: true });
+    const projectIdByName = new Map<string, string>();
+    for (const [pid, name] of clientNameById) {
+      const key = String(name || "").trim().toLowerCase();
+      if (key && !projectIdByName.has(key)) projectIdByName.set(key, pid);
     }
-    return out;
+    for (const im of importedMeetings) {
+      const pid = projectIdByName.get(String(im.clientName || "").trim().toLowerCase());
+      if (!pid) continue;
+      out.push({ ...(im as unknown as ClientDetail), projectId: pid, clientLabel: clientNameById.get(pid) || im.clientName || "—", imported: true });
+    }
+    return out.filter((m) => m.meetingStatus !== "pipeline");
   }, [details, clientNameById, importedMeetings]);
 
-  const forDay = useMemo(() => allMeetings.filter((m) => dayKey(m.meetingDate) === day), [allMeetings, day]);
+  const forDay = useMemo(() => allMeetings.filter((m) => {
+    const k = dayKey(m.meetingDate);
+    if (scope === "month" ? monthKey(k) !== month : k !== day) return false;
+    if (!m.imported) return true;
+    const claimed = String(m.month || "").trim().toLowerCase().slice(0, 3);
+    if (!claimed) return true;
+    const actual = meetingMonthYear(m.meetingDate, m.month, m.year).month.toLowerCase().slice(0, 3);
+    return claimed === actual;
+  }), [allMeetings, day, month, scope]);
 
   const clientOptions = useMemo(() => Array.from(new Set(forDay.map((m) => m.clientLabel))).sort((a, b) => a.localeCompare(b)), [forDay]);
   const statusOptions = useMemo(() => Array.from(new Set(forDay.map((m) => m.meetingStatus))).sort(), [forDay]);
@@ -155,8 +188,11 @@ export default function MasterMeetingsPage() {
         if (!hay.includes(q)) return false;
       }
       return true;
-    }).sort((a, b) => (a.meetingTime || "").localeCompare(b.meetingTime || "") || a.clientLabel.localeCompare(b.clientLabel));
-  }, [forDay, clientFilter, statusFilter, repFilter, search]);
+    }).sort((a, b) =>
+      (scope === "month" ? dayKey(a.meetingDate).localeCompare(dayKey(b.meetingDate)) : 0)
+      || (a.meetingTime || "").localeCompare(b.meetingTime || "")
+      || a.clientLabel.localeCompare(b.clientLabel));
+  }, [forDay, clientFilter, statusFilter, repFilter, search, scope]);
 
   const counts = useMemo(() => {
     const done = filtered.filter((m) => m.meetingStatus === "done").length;
@@ -197,13 +233,9 @@ export default function MasterMeetingsPage() {
       });
       const data = await res.json();
       if (!res.ok) { setNoteErr(data.error || `Failed (${res.status})`); return; }
-      // Show it straight away rather than re-reading the whole day to learn one thing we
-      // already know.
       const appended: MeetingNote[] = [...(noteFor.notes || []), data.note];
       setImportedMeetings((prev) => prev.map((r) => (r.id === noteFor.id ? { ...r, notes: appended } : r)));
       setNoteFor({ ...noteFor, notes: appended });
-      // A ClientDetail row lives in the shared data context, so refresh it there too —
-      // otherwise the count on the row reverts the moment the page re-renders from it.
       if (!noteFor.imported) void refresh();
       setNoteText("");
     } catch (e) {
@@ -216,7 +248,7 @@ export default function MasterMeetingsPage() {
   function exportCsv() {
     const headers = ["Client", "Company", "Month", "Meeting Date", "Meeting Time", "Geo", repLabel, "Source", "Meeting Status", "Meeting Link", "Contact Name", "Contact Title", "Contact Email", "Contact Number"];
     const rows = filtered.map((m) => [
-      m.clientLabel, m.companyName, m.month, m.meetingDate, m.meetingTime, m.geo, m.salesRep,
+      m.clientLabel, m.companyName, (m.imported ? (m.month || meetingMonthYear(m.meetingDate, m.month, m.year).month) : meetingMonthYear(m.meetingDate, m.month, m.year).month), m.meetingDate, m.meetingTime, m.geo, m.salesRep,
       OUTREACH_STATUS_LABELS[(m.outreachStatus || "email") as OutreachStatus] || m.outreachStatus || "",
       MEETING_STATUS_LABELS[m.meetingStatus as MeetingStatus] || m.meetingStatus,
       m.meetingLink, m.contactName, m.contactTitle, m.contactEmail, m.contactNumber,
@@ -225,7 +257,7 @@ export default function MasterMeetingsPage() {
     const csv = [headers, ...rows].map((r) => r.map(esc).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
-    a.href = url; a.download = `master-meetings-${day}.csv`; a.click();
+    a.href = url; a.download = `master-meetings-${scope === "month" ? month : day}.csv`; a.click();
     URL.revokeObjectURL(url);
   }
 
@@ -245,12 +277,49 @@ export default function MasterMeetingsPage() {
 
         <div className="mt-4 flex items-center gap-2 flex-wrap">
           <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-1 py-0.5">
-            <button onClick={() => setDay((d) => shiftDay(d, -1))} className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100" title="Previous day"><ChevronLeft size={15} /></button>
-            <span className="inline-flex items-center gap-1.5 px-2 text-[13px] font-semibold text-slate-700"><CalendarClock size={14} className="text-[#C94C1E]" /> {prettyDay(day)}</span>
-            <button onClick={() => setDay((d) => shiftDay(d, 1))} className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100" title="Next day"><ChevronRight size={15} /></button>
+            <button
+              onClick={() => (scope === "month" ? setMonth((m) => shiftMonth(m, -1)) : setDay((d) => shiftDay(d, -1)))}
+              className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100"
+              title={scope === "month" ? "Previous month" : "Previous day"}
+            ><ChevronLeft size={15} /></button>
+            <span className="inline-flex items-center gap-1.5 px-2 text-[13px] font-semibold text-slate-700">
+              <CalendarClock size={14} className="text-[#C94C1E]" /> {scope === "month" ? prettyMonth(month) : prettyDay(day)}
+            </span>
+            <button
+              onClick={() => (scope === "month" ? setMonth((m) => shiftMonth(m, 1)) : setDay((d) => shiftDay(d, 1)))}
+              className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100"
+              title={scope === "month" ? "Next month" : "Next day"}
+            ><ChevronRight size={15} /></button>
           </div>
-          <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="px-2.5 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#C94C1E]" />
-          <button onClick={() => setDay(todayKey())} className="px-2.5 py-1.5 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">Today</button>
+
+          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
+            {(["day", "month"] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => {
+                  if (s === scope) return;
+                  if (s === "month") setMonth(monthKey(day));
+                  else setDay(monthKey(day) === month ? day : `${month}-01`);
+                  setScope(s);
+                }}
+                className={`px-2.5 py-1 text-[12.5px] font-semibold rounded-md transition-colors ${
+                  scope === s ? "bg-[#FEF3EE] text-[#C94C1E]" : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                {s === "day" ? "Day" : "Month"}
+              </button>
+            ))}
+          </div>
+
+          {scope === "month" ? (
+            <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="px-2.5 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#C94C1E]" />
+          ) : (
+            <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="px-2.5 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#C94C1E]" />
+          )}
+          <button
+            onClick={() => (scope === "month" ? setMonth(thisMonthKey()) : setDay(todayKey()))}
+            className="px-2.5 py-1.5 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg"
+          >{scope === "month" ? "This month" : "Today"}</button>
           <div className="flex-1" />
           <button onClick={() => { setImportOpen(true); setImportResult(null); setImportError(""); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"><Upload size={14} /> Import from Sheet</button>
           <button onClick={exportCsv} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg"><Download size={14} /> Export CSV</button>
@@ -272,7 +341,7 @@ export default function MasterMeetingsPage() {
 
       <div className="flex-1 overflow-auto p-6">
         {filtered.length === 0 ? (
-          <div className="text-center py-24 text-sm text-slate-400"><CalendarClock size={30} className="text-slate-300 mx-auto mb-3" />No meetings {anyFilter ? "match your filters" : "on this day"}.</div>
+          <div className="text-center py-24 text-sm text-slate-400"><CalendarClock size={30} className="text-slate-300 mx-auto mb-3" />No meetings {anyFilter ? "match your filters" : scope === "month" ? "in this month" : "on this day"}.</div>
         ) : (
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
@@ -306,7 +375,7 @@ export default function MasterMeetingsPage() {
                     >
                       <td><span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold text-[#C94C1E] bg-[#FEF3EE]">{m.clientLabel}</span></td>
                       <td className="font-medium text-slate-900 max-w-[200px] truncate" title={m.companyName}>{m.companyName || "—"}</td>
-                      <td className="text-slate-600">{m.month || "—"}</td>
+                      <td className="text-slate-600">{(m.imported ? (m.month || meetingMonthYear(m.meetingDate, m.month, m.year).month) : meetingMonthYear(m.meetingDate, m.month, m.year).month) || "—"}</td>
                       <td className="text-slate-600 tabular-nums">{m.meetingDate || "—"}</td>
                       <td className="text-slate-700 tabular-nums">{m.meetingTime || "—"}</td>
                       <td className="text-slate-600">{m.geo || "—"}</td>
@@ -341,8 +410,6 @@ export default function MasterMeetingsPage() {
         )}
       </div>
 
-      {/* Notes. Read what is there, add to it — never overwrite, because two people's
-          accounts of the same call are both worth keeping. */}
       {noteFor && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setNoteFor(null)}>
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg" onClick={(e) => e.stopPropagation()}>

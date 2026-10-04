@@ -40,18 +40,6 @@ function cacheSet<T>(key: string, value: T): void {
   schedulePersist();
 }
 
-/**
- * Keep the object we already have when the server sends back the same thing.
- *
- * Every revalidation — the 30-second poll, the refetch after a save, the refresh on tab
- * focus — produced a brand-new object graph, so React saw new props for every row and
- * re-rendered the entire table even though nothing had changed. That full replacement is
- * what reads as a flicker: avatars remount, cards recount, and anything mid-interaction
- * is rebuilt underneath you.
- *
- * Comparing serialised payloads costs a few milliseconds; re-rendering thousands of rows
- * for no reason costs considerably more, and is visible.
- */
 function sameShape(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a == null || b == null) return false;
@@ -83,8 +71,6 @@ function fetchAndStore<T>(key: string, force = false): Promise<T> {
   return p.then((json) => {
     INFLIGHT.delete(key);
     const prev = CACHE.get(key);
-    // Unchanged payload: hand back the reference the UI is already rendering, so nothing
-    // downstream is told it has new data.
     if (prev !== undefined && sameShape(prev, json)) return prev as T;
     cacheSet(key, json);
     return json;
@@ -102,13 +88,6 @@ export function prefetch(keys: Array<string | null | undefined>): void {
   }
 }
 
-/**
- * Stale-while-revalidate fetch hook.
- * - Returns cached data instantly (loading=false) when available, then revalidates in the background.
- * - Dedupes concurrent requests for the same key across components.
- * - Persists the cache to sessionStorage so reloads render instantly.
- * - `key` of null disables fetching (e.g. while auth is resolving).
- */
 export function useCachedFetch<T = unknown>(key: string | null, opts?: { enabled?: boolean }) {
   const enabled = (opts?.enabled ?? true) && !!key;
   const [data, setData] = useState<T | null>(() => (key && CACHE.has(key) ? (CACHE.get(key) as T) : null));

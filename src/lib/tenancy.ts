@@ -3,26 +3,11 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
-// One rule for "whose data is this?", applied wherever a query would otherwise sweep the
-// whole database.
-//
-// The agency and each enterprise company are separate tenants that happen to share the
-// same collections. Every list endpoint therefore needs the same filter, and writing it
-// per-route is how one gets forgotten — which is exactly what happened: the Members page
-// listed another company's SDRs alongside the agency's own staff.
 
 export type Tenancy =
   | { kind: "agency" }
   | { kind: "enterprise"; companyId: string };
 
-/**
- * Which tenant the acting user belongs to. Unknown/absent actors are treated as agency.
- *
- * A platform admin who has explicitly switched into a company is answered AS that
- * company. Resolving it here rather than per-route is the whole point: every query that
- * already goes through this — projects, members, inbox, templates, infra, reports —
- * follows the switch without being touched, so none can be forgotten and left leaking.
- */
 export async function tenancyOf(actorEmail: string): Promise<Tenancy> {
   const e = String(actorEmail || "").trim().toLowerCase();
   if (!e) return { kind: "agency" };
@@ -46,7 +31,6 @@ export async function tenancyOf(actorEmail: string): Promise<Tenancy> {
     : { kind: "agency" };
 }
 
-/** Whether this actor is currently working inside someone else's workspace. */
 export async function activeImpersonation(actorEmail: string): Promise<{ companyId: string; until: string } | null> {
   const e = String(actorEmail || "").trim().toLowerCase();
   if (!e) return null;
@@ -59,13 +43,6 @@ export async function activeImpersonation(actorEmail: string): Promise<{ company
   return { companyId: u.impersonatingCompanyId, until: new Date(until).toISOString() };
 }
 
-/**
- * Mongo fragment restricting a collection that carries `companyId`.
- *
- * Agency rows predate the field, so "no companyId" and "empty companyId" both mean the
- * agency — matching on absence alone would hide every record written before enterprise
- * existed.
- */
 export function companyScope(t: Tenancy): Record<string, unknown> {
   return t.kind === "enterprise"
     ? { companyId: t.companyId }
@@ -76,7 +53,6 @@ export async function scopeFor(actorEmail: string): Promise<Record<string, unkno
   return companyScope(await tenancyOf(actorEmail));
 }
 
-/** The project ids this actor may see — the basis for every cross-project "master" view. */
 export async function visibleProjectIds(actorEmail: string): Promise<string[]> {
   const t = await tenancyOf(actorEmail);
   await connectDB();
@@ -84,24 +60,12 @@ export async function visibleProjectIds(actorEmail: string): Promise<string[]> {
   return rows.map((r) => r.id).filter(Boolean);
 }
 
-/**
- * Project ids owned by an enterprise company.
- *
- * companyScope filters on the field a document carries, which is not enough on its own: a
- * client portal login is auto-provisioned for every project that looks like a client's,
- * and an enterprise company's SDR rows look exactly like that. Those logins were written
- * with no companyId, so they read as agency clients — which is how ABC Technologies' four
- * SDRs kept appearing on the agency's Members page under @thyleads.com addresses.
- *
- * Ownership lives on the project, so anything that lists people has to be able to ask.
- */
 export async function enterpriseProjectIds(): Promise<Set<string>> {
   await connectDB();
   const rows = await Project.find({ companyId: { $nin: [null, ""] } }).select("id").lean<Array<{ id: string }>>();
   return new Set(rows.map((r) => r.id).filter(Boolean));
 }
 
-/** Mongo fragment excluding people who belong to an enterprise, however they are marked. */
 export async function agencyPeopleFilter(): Promise<Record<string, unknown>> {
   const entProjects = Array.from(await enterpriseProjectIds());
   return {
@@ -112,7 +76,6 @@ export async function agencyPeopleFilter(): Promise<Record<string, unknown>> {
   };
 }
 
-/** True when this actor may see a specific project. */
 export async function canSeeProject(actorEmail: string, projectId: string): Promise<boolean> {
   const t = await tenancyOf(actorEmail);
   await connectDB();

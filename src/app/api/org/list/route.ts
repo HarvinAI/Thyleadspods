@@ -9,19 +9,6 @@ import { ensureOrganization, orgUsedSeats } from "@/lib/org";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Every paying account on the platform, with its plan and its seats.
- *
- * "Account" is the unit here, and it is deliberately not "user". This endpoint used to
- * create one Organization per client LOGIN and list the result, which meant an enterprise
- * company's four SDRs — Rahul Verma, Arjun Mehta, Priya Sharma, Lena Fischer — each got
- * their own row and the page read as a list of people you could sell seats to. Seats are
- * sold to a company; the company is the row.
- *
- * Two kinds of account exist and both belong here, because both hold a plan:
- *   - client     — a company the agency runs outbound for. Its seats are portal viewers.
- *   - enterprise — a company running its own outbound. Its seats are SDRs.
- */
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -39,11 +26,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // ── Client accounts ───────────────────────────────────────────────────────
-  // An enterprise company's SDRs are modelled as projects so they can reuse the client
-  // dashboard, and each got a portal login with it. That makes them look exactly like
-  // agency clients from here, so the company marker is what separates them — and it is
-  // read before anything is created, not after.
   const projects = await Project.find({}).select("id clientName clientId archived companyId")
     .lean<{ id: string; clientName?: string; clientId?: string; archived?: boolean; companyId?: string }[]>();
   const projById = new Map(projects.map((p) => [p.id, p]));
@@ -66,8 +48,6 @@ export async function GET(req: NextRequest) {
 
   const clientRows = await Promise.all(
     orgs
-      // Rows written before the split above still exist for SDR projects; they are not
-      // accounts and must not reappear just because they are in the collection.
       .filter((o) => agencyProjectIds.has(o.projectId))
       .map(async (o) => {
         const used = await orgUsedSeats(o.orgId);
@@ -92,7 +72,6 @@ export async function GET(req: NextRequest) {
       }),
   );
 
-  // ── Enterprise accounts ───────────────────────────────────────────────────
   const companies = await EnterpriseCompany.find({}).sort({ createdAt: -1 })
     .lean<Array<{ companyId: string; name: string; domain?: string; logoUrl?: string; ownerEmail?: string; seats?: number; plan?: string; createdAt?: Date }>>();
 

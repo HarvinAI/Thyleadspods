@@ -37,12 +37,6 @@ export async function POST(req: NextRequest) {
 
   await connectDB();
 
-  // Persist verified leads as a source-of-truth list on the sheet (like
-  // verifiedDomains for accounts). buildAccountLeadLinks re-derives each link's
-  // `verified` from this list, so the background delete+reinsert map can never
-  // wipe a verification — the bug this fixes.
-  // A DNC lead (unsubscribed / opted out) can never be in the Verified DB — skip
-  // any row that's flagged dnc when verifying.
   const dncRows = verified
     ? new Set((await AccountLeadLink.find({ projectId, leadRowId: { $in: rowIds }, dnc: true }).select("leadRowId").lean<{ leadRowId?: string }[]>()).map((l) => String(l.leadRowId || "")))
     : new Set<string>();
@@ -53,11 +47,6 @@ export async function POST(req: NextRequest) {
   for (const r of applyRowIds) { if (verified) set.add(r); else set.delete(r); }
 
   const sheetSet: Record<string, unknown> = { verifiedLeadRowIds: Array.from(set) };
-  // The Verified DB IS the Final Lead List: the verified derivation requires
-  // stage === "final" AND membership in verifiedLeadRowIds. Adding a row to the
-  // list is not enough — if its stage is anything else it silently never appears
-  // in the Verified DB. So verifying a lead also forces it to the "final" stage,
-  // guaranteeing every non-DNC selected lead actually transfers.
   if (verified && applyRowIds.length > 0) {
     const stages: Record<string, string> = { ...(sheet?.leadStages || {}) };
     for (const r of applyRowIds) { stages[r] = "final"; }
@@ -69,7 +58,6 @@ export async function POST(req: NextRequest) {
     { upsert: true },
   );
 
-  // Immediate flag update so the current view is correct without waiting for a rebuild.
   const res = applyRowIds.length > 0
     ? await AccountLeadLink.updateMany(
         { projectId, leadRowId: { $in: applyRowIds } },

@@ -15,9 +15,9 @@ export interface AgentInput {
 export interface AgentResult {
   kind: AgentKind;
   status: "complete" | "failed";
-  output: string;        // markdown body
-  data?: unknown;        // structured payload (e.g. apollo rows)
-  model: string;         // e.g. "claude-sonnet-4-6" or "mock"
+  output: string;
+  data?: unknown;
+  model: string;
   isLive: boolean;
   inputTokens: number;
   outputTokens: number;
@@ -30,26 +30,18 @@ export function isAnthropicLive(): boolean {
   return isLlmLive();
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Public entry: runs the four agents and returns the four results.
-// ─────────────────────────────────────────────────────────────────────────────
 export async function runAllAgents(input: AgentInput): Promise<AgentResult[]> {
-  // Agents 1-3 are independent — fan out in parallel.
   const [research, demand, icp] = await Promise.all([
     runResearchAgent(input),
     runDemandAgent(input),
     runIcpAgent(input),
   ]);
 
-  // Agent 4 needs the outputs of 1-3.
   const synthesis = await runSynthesisAgent(input, { research, demand, icp });
 
   return [research, demand, icp, synthesis];
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Agent 1 — General client research
-// ─────────────────────────────────────────────────────────────────────────────
 async function runResearchAgent(input: AgentInput): Promise<AgentResult> {
   const startedAt = new Date().toISOString();
   const system = `You are a B2B research analyst. Produce a concise, factual brief about a company we're about to run cold-outbound for. Output well-structured markdown with sections: Overview, Product, Funding & Stage, Recent News, Pain Points (the kind of pain the client likely solves for buyers), Notable Customers (if known). Keep it under 400 words. If you don't know something, say so — do not fabricate.`;
@@ -66,9 +58,6 @@ async function runResearchAgent(input: AgentInput): Promise<AgentResult> {
   return callOrMock("research", { system, user, startedAt }, () => mockResearch(input));
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Agent 2 — Product-demand research (via MCP server)
-// ─────────────────────────────────────────────────────────────────────────────
 async function runDemandAgent(input: AgentInput): Promise<AgentResult> {
   const startedAt = new Date().toISOString();
   const system = `You are a market-demand analyst. Use the connected MCP tools to look up signals of demand for the client's product in the buyer segments described. Return markdown with: Demand Signals (job posts, hiring spikes, recent funding in the buyer segment, conference activity), Buying Triggers, Seasonality, and a Demand Score 1-10 with one sentence justifying the score.`;
@@ -82,21 +71,13 @@ async function runDemandAgent(input: AgentInput): Promise<AgentResult> {
     },
   });
 
-  // When you wire a real MCP server, pass mcp_servers in the request body.
-  // Anthropic's MCP connector expects: { mcp_servers: [{ type: "url", url, name, authorization_token? }] }
-  // Until then, mock returns realistic demand signals.
   const mcpServers = parseMcpServers();
   return callOrMock("demand", { system, user, startedAt, mcpServers }, () => mockDemand(input));
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Agent 3 — ICP discovery (Apollo + Claude reasoning)
-// ─────────────────────────────────────────────────────────────────────────────
 async function runIcpAgent(input: AgentInput): Promise<AgentResult> {
   const startedAt = new Date().toISOString();
 
-  // Step 1 — pull a candidate set from Apollo (already env-gated for live/mock).
-  // Use the LLM-backed ICP extractor to translate the form into structured Apollo filters.
   let apolloRows: ApolloAccountResult[] = [];
   let resolvedFilter: Awaited<ReturnType<typeof buildApolloFiltersFromForm>> | null = null;
   try {
@@ -115,8 +96,6 @@ async function runIcpAgent(input: AgentInput): Promise<AgentResult> {
     apolloRows = [];
   }
 
-  // Step 2 — Claude reasons over the candidates and the form answers to
-  // describe the cleaned ICP and rank the candidates.
   const system = `You are an ICP analyst. Given a list of candidate accounts from Apollo and a client's onboarding form, produce: 1) a refined ICP definition (firmographics, technographics, buyer pain), 2) a ranked Top-10 from the candidates with one-line rationale each, 3) Disqualifiers — kinds of accounts to exclude. Markdown only.`;
   const user = renderUser({
     title: "ICP discovery",
@@ -140,9 +119,6 @@ async function runIcpAgent(input: AgentInput): Promise<AgentResult> {
   return result;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Agent 4 — Synthesis + template generation + data verification
-// ─────────────────────────────────────────────────────────────────────────────
 async function runSynthesisAgent(
   input: AgentInput,
   ctx: { research: AgentResult; demand: AgentResult; icp: AgentResult },
@@ -166,9 +142,6 @@ async function runSynthesisAgent(
   return callOrMock("synthesis", { system, user, startedAt }, () => mockSynthesis(input));
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Provider-agnostic call wrapper — falls back to mock when no key
-// ─────────────────────────────────────────────────────────────────────────────
 interface CallOpts {
   system: string;
   user: string;
@@ -214,8 +187,6 @@ function renderUser(args: { title: string; payload: unknown }): string {
   return `# ${args.title}\n\nInputs:\n\n\`\`\`json\n${JSON.stringify(args.payload, null, 2)}\n\`\`\``;
 }
 
-// MCP servers are read from env: ONBOARDING_MCP_URL (+ optional ONBOARDING_MCP_TOKEN, ONBOARDING_MCP_NAME).
-// Empty array means "no MCP" — mock path is used instead.
 function parseMcpServers(): McpServer[] {
   const url = process.env.ONBOARDING_MCP_URL;
   if (!url) return [];
@@ -226,10 +197,6 @@ function parseMcpServers(): McpServer[] {
     ...(process.env.ONBOARDING_MCP_TOKEN ? { authorization_token: process.env.ONBOARDING_MCP_TOKEN } : {}),
   }];
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Mock outputs — realistic enough that the UI feels real during dev.
-// ─────────────────────────────────────────────────────────────────────────────
 
 function mockResearch(input: AgentInput): string {
   return `## ${input.clientName} — Research Brief *(mock)*

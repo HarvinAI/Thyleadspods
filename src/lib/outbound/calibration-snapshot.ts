@@ -1,6 +1,3 @@
-// Single source of truth for "what calibration is active right now."
-// Used by: campaign-outcome persistence (snapshot at run start), audit routes (sign-off + diff),
-// and the operator review loop runner.
 
 export interface CalibrationSnapshot {
   skillVersion: string;
@@ -59,15 +56,15 @@ export function buildCalibrationSnapshot(args: { sellerName?: string }): Calibra
     skillVersion: "v7",
     sellerName: args.sellerName || "VWO",
     apifyDisabled: isVwo,
-    coreSignalTierAOnly: true, // top 20%, min 3
+    coreSignalTierAOnly: true,
     coreSignalCreditsBudget: budget,
     bucketThresholds: [95, 75, 55, 35],
     competitorPenaltyDirect: 0.2,
     competitorPenaltyAdjacent: 0.5,
     fiscalCalendarMultiplier: fc.multiplier,
     fiscalCalendarWindow: fc.window,
-    socialProofLibrarySize: 30, // 9 segments × ~3 brands + default
-    exclusionGroupCount: 15,    // HDFC/ICICI/Andaaz/POSist + 11 conglomerates
+    socialProofLibrarySize: 30,
+    exclusionGroupCount: 15,
     intentSignalWeights: VWO_INTENT_WEIGHTS,
     capturedAt: new Date().toISOString(),
   };

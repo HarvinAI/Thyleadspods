@@ -115,9 +115,6 @@ export async function POST(req: NextRequest) {
   try {
     const result = await addLeadsToCampaign(smartleadCampaignId, leads);
 
-    // Mark the matched accounts + leads as in-campaign so the Lead Building tabs
-    // reflect real launches (not just a sheet column). Stored durably so a sheet
-    // re-sync keeps it (account-lead-map preserves the per-lead campaign data).
     const campaignName = String(body.campaignName || "").trim();
     const nameSet = campaignName ? { [`campaignNames.${smartleadCampaignId}`]: campaignName } : {};
     await Promise.all([

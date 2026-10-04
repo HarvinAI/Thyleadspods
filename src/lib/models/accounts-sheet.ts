@@ -20,9 +20,6 @@ const ColumnConfigSchema = new Schema({
   sourceHeader: { type: String, default: "" },
 }, { _id: false });
 
-// A row kept OUT of the accounts tab for missing a mandatory column. `extras` holds the
-// row exactly as uploaded so the rejected view can show every field (and export them),
-// which is what tells the user what to fill in before re-uploading.
 const RejectedRowSchema = new Schema({
   company: { type: String, default: "" },
   domain: { type: String, required: true },
@@ -42,6 +39,8 @@ const SheetSchema = new Schema({
   },
   columns: { type: [ColumnConfigSchema], default: [] },
   mandatoryColumns: { type: [String], default: [] },
+  mandatoryColumnsSet: { type: Boolean, default: false },
+
   mandatoryUpdatedBy: { type: String, default: "" },
   hiddenDefaultKeys: { type: [String], default: [] },
   columnOverrides: { type: Schema.Types.Mixed, default: {} },
@@ -77,11 +76,13 @@ const SheetSchema = new Schema({
     companyColumn: { type: String, default: "" },
   },
   updatedAt: { type: Date, default: null },
-  // Columns the user excluded in the "Required Format" import modal — persisted
-  // per project (global for all users), so unselected columns stay unselected.
   templateExcludedAccountsCols: { type: [String], default: [] },
   templateExcludedLeadsCols: { type: [String], default: [] },
   templateCustomAccountsCols: { type: Array, default: undefined },
+  templateAccountsColOrder: { type: [String], default: [] },
+  templateLeadsColOrder: { type: [String], default: [] },
+  templateDeletedAccountsCols: { type: [String], default: [] },
+  templateDeletedLeadsCols: { type: [String], default: [] },
 }, { strict: false, timestamps: true });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];

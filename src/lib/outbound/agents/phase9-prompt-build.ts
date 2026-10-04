@@ -27,8 +27,6 @@ function joinList(items: string[] | undefined, sep = ", "): string {
   return items.join(sep);
 }
 
-// VWO_CLIENT_SKILL.md per-archetype subject defaults.
-// Used as suggestion list to guide Claude's subject 1 selection when icpRole is known.
 const VWO_SUBJECT_DEFAULTS: Record<string, string[]> = {
   "Founder/CEO": ["your homepage", "your demo button", "your launch page", "your pricing page"],
   "VP Marketing": ["your homepage hero", "your demo form", "your checkout flow", "your category page", "your meta ads", "your signup funnel"],
@@ -40,8 +38,6 @@ const VWO_SUBJECT_DEFAULTS: Record<string, string[]> = {
   "Other": ["your homepage", "your funnel"],
 };
 
-// VWO_CLIENT_SKILL.md capability rotation table.
-// Body 1 capability → Body 2 must use a DIFFERENT capability from the matched pair.
 const VWO_CAPABILITY_PAIRS: Array<{ body1: string; body2: string }> = [
   { body1: "A/B test on hero personalisation", body2: "form analytics + heatmaps on demo/checkout" },
   { body1: "A/B test on hero personalisation", body2: "session recordings + funnel reports on signup/onboarding" },
@@ -50,8 +46,6 @@ const VWO_CAPABILITY_PAIRS: Array<{ body1: string; body2: string }> = [
   { body1: "session recordings", body2: "on-page surveys + visitor segmentation" },
 ];
 
-// Sibling-lead capability rotation pool — used when multiple leads land on the same account.
-// Each sibling gets a different body-2 capability. Index by sibling order (0-indexed).
 const SIBLING_CAPABILITY_ROTATION: string[] = [
   "form analytics + heatmaps on demo/pricing form",
   "session recordings + funnel reports on signup/onboarding",
@@ -152,12 +146,10 @@ export function buildLeadPrompt(args: {
     lines.push("- BANNED subject vocabulary (V-VWO-5): \"VWO\", \"Wingify\", \"experimentation\", \"A/B test\", \"AB test\", \"CRO\", \"conversion\", \"optimisation\", \"optimization\". Subject lines must NOT contain any of these.");
     lines.push("- BANNED metric quotes (V-VWO-2): only these percentages may appear in body 1 / body 2 — Andaaz Fashion 125%, Attrangi 50%, HDFC ERGO 47%, ICICI Lombard 44%, Yuppiechef 100%, POSist (Restroworks) 52%, Billund Airport 49.85%. Do NOT invent any other metric.");
     lines.push("- BANNED social proof: any brand NOT in the social-proof line above. (V-VWO-1)");
-    // V-VWO-4 capability rotation — sibling-lead differentiation.
     if (typeof args.siblingTotal === "number" && args.siblingTotal > 1 && typeof args.siblingIndex === "number") {
       const cap = SIBLING_CAPABILITY_ROTATION[args.siblingIndex % SIBLING_CAPABILITY_ROTATION.length];
       lines.push(`- V-VWO-4 sibling-lead capability rotation: this lead is sibling ${args.siblingIndex + 1} of ${args.siblingTotal} at the same company. Use THIS specific VWO capability in body 2 (different from siblings): ${cap}.`);
     }
-    // Capability rotation pairs reference for body 1 → body 2 selection
     const pairList = VWO_CAPABILITY_PAIRS.map((p) => `(${p.body1} → ${p.body2})`).join(" | ");
     lines.push(`- VWO body-1→body-2 capability pairs: ${pairList}. Pick whichever pair fits the OPENER OBSERVATION best, and use the body-2 side for body 2.`);
   } else {
@@ -172,8 +164,6 @@ export function buildLeadPrompt(args: {
 export function promptBuildAgent(input: PromptBuildInput): { output: PromptBuildOutput; state: Pick<PhaseState, "log" | "metrics" | "inputCount" | "outputCount"> } {
   const prompts: CompiledPrompt[] = [];
 
-  // Compute sibling index per (account.domain) so leads at the same company
-  // get different capability rotations in body 2 (V-VWO-4 sibling differentiation).
   const siblingTotalsByDomain = new Map<string, number>();
   for (const row of input.rows) {
     const dom = (row.account.domain || "").toLowerCase();

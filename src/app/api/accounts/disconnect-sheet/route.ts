@@ -40,7 +40,6 @@ export async function POST(req: NextRequest) {
   const conns: SheetConn[] = (doc?.googleSheets && doc.googleSheets.length > 0)
     ? doc.googleSheets
     : (doc?.googleSheet?.spreadsheetId ? [doc.googleSheet] : []);
-  // With a sheetKey, unlink just that sheet; without one, unlink all.
   const remaining = sheetKey ? conns.filter((s) => keyOf(s) !== sheetKey) : [];
   const primary = remaining[0];
   const emptyGoogleSheet = { sheetUrl: "", spreadsheetId: "", tabTitle: "", tabSheetId: null, connectedAt: null, connectedBy: "", lastSyncAt: null, lastSyncError: "", domainColumn: "", companyColumn: "" };
@@ -56,7 +55,6 @@ export async function POST(req: NextRequest) {
     updatedAt: new Date(),
   };
   if (remaining.length === 0) $set.source = "upload";
-  // Removing the rows a sheet brought in is a deletion — superadmin only, and off by default (append-only).
   if (body.alsoClearRows && role === "superadmin") {
     $set.rows = [];
     $set.totals = { uploaded: 0, dnc: 0, net: 0, uniqueDomains: 0 };

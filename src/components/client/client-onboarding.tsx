@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Send, Save, CheckCircle2, ClipboardCheck, Clock, Mail, AlertTriangle, Plus, RefreshCw, X } from "lucide-react";
+import { Loader2, Send, Save, CheckCircle2, ClipboardCheck, Clock, Mail, AlertTriangle, Plus, RefreshCw, X, Download } from "lucide-react";
 import IntakeForm, { emptyAnswers, useIntakeDocuments, type IntakeAnswers } from "@/components/onboarding/intake-form";
+import { intakeToCsv } from "@/lib/onboarding/intake-csv";
 import EmailChipInput from "@/components/onboarding/email-chip-input";
 
 type IntakeStatus = "draft" | "sent" | "in_progress" | "submitted";
@@ -147,6 +148,18 @@ export default function ClientOnboarding({ projectId, clientName, actorEmail, ca
     }
   }
 
+  function downloadCsv() {
+    const name = draftClientName || clientName || "client";
+    const csv = intakeToCsv(answers, name);
+    const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${name.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "")}_onboarding_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   if (loading && !intake) {
     return (
       <section className="bg-white border border-slate-200 rounded-xl p-10 flex items-center justify-center text-sm text-slate-400">
@@ -230,6 +243,13 @@ export default function ClientOnboarding({ projectId, clientName, actorEmail, ca
           {flash && <span className="text-[11px] font-semibold text-emerald-700">{flash}</span>}
           <button onClick={fetchData} disabled={loading} title="Refresh — see latest client edits" className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg disabled:opacity-60">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+          </button>
+          <button
+            onClick={downloadCsv}
+            title="Download every question and answer as a CSV"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
+          >
+            <Download size={12} /> CSV
           </button>
           {canEdit && (
             <>

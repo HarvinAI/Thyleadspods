@@ -3,33 +3,12 @@ import DialerIdentity from "@/lib/models/dialer-identity";
 import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
 import { listUsers } from "@/lib/dialer";
 
-/**
- * The browser-calling half of the integration.
- *
- * Two different credentials do two different jobs here, and conflating them is the
- * mistake to avoid: the account-wide API key reads call logs and places network calls,
- * while a softphone — the thing that actually carries audio in the browser — must
- * authenticate as a *person*, which the key cannot do. Hence OAuth.
- */
-
 const AUTH_BASE = "https://product.frejun.com/oauth/authorize/";
 const API = "https://api.frejun.com/api/v2";
 const TIMEOUT_MS = 15_000;
-/** Refresh a little early; a token that expires mid-call is a dropped call. */
 const REFRESH_MARGIN_MS = 5 * 60_000;
 
-/**
- * The address the outside world reaches us on.
- *
- * `nextUrl.origin` is the address the *container* was addressed on — behind the load
- * balancer that is 0.0.0.0:3000, which is useless as a redirect target and wrong as the
- * URL a webhook signature is computed over. So the configured public URL wins, and the
- * forwarded headers are the fallback.
- */
 export function publicOrigin(req: { headers: Headers; nextUrl: URL }): string {
-  // DIALER_PUBLIC_URL first and deliberately: it must match the URL registered with the
-  // calling platform character for character — a stray "www." makes a redirect fail and a
-  // webhook signature mismatch, and APP_URL is not always the canonical host.
   const configured = (process.env.DIALER_PUBLIC_URL || process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/$/, "");
   if (configured) return configured;
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
@@ -41,7 +20,6 @@ export function oauthConfigured(): boolean {
   return !!(process.env.DIALER_OAUTH_CLIENT_ID || "").trim() && !!(process.env.DIALER_OAUTH_CLIENT_SECRET || "").trim();
 }
 
-/** The token endpoints authenticate the APP, as base64(client id:secret). */
 function appAuth(): string {
   const id = (process.env.DIALER_OAUTH_CLIENT_ID || "").trim();
   const secret = (process.env.DIALER_OAUTH_CLIENT_SECRET || "").trim();
@@ -51,8 +29,6 @@ function appAuth(): string {
 export function authorizeUrl(redirectUri: string, state: string): string {
   const p = new URLSearchParams({
     client_id: (process.env.DIALER_OAUTH_CLIENT_ID || "").trim(),
-    // Passed explicitly so one registered app can serve both environments — the platform
-    // preserves it and hands the user back here rather than to the fixed one.
     redirect_uri: redirectUri,
     state,
   });
@@ -75,21 +51,15 @@ async function tokenCall(path: string, body: Record<string, unknown>): Promise<T
       cache: "no-store",
     });
     const j = (await res.json().catch(() => null)) as TokenResponse | null;
-    // A failure body carries the reason; returning null threw it away and left every
-    // caller guessing.
     if (!res.ok) return j?.message ? ({ message: j.message } as TokenResponse) : null;
     return j;
   } catch { return null; }
 }
 
-/** Exchange the one-time code (valid ten minutes) for a token pair, and remember it. */
 export async function exchangeCode(code: string, email: string, linkedBy: string): Promise<{ ok: boolean; error?: string }> {
   if (!oauthConfigured()) return { ok: false, error: "Browser calling is not configured." };
   const t = await tokenCall("/oauth/token/", { code });
   if (!t?.access_token) {
-    // The platform's own wording, carried through. "That could not be completed" told
-    // nobody anything — an expired code, a mismatched redirect and a rejected app all
-    // looked identical, and the page said nothing at all.
     return { ok: false, error: t?.message || "The calling platform rejected the authorisation." };
   }
   await connectDB();
@@ -112,12 +82,6 @@ export async function exchangeCode(code: string, email: string, linkedBy: string
   return { ok: true };
 }
 
-/**
- * A usable access token for this person, refreshed if it is close to expiring.
- *
- * Returns "" rather than throwing when there is nothing usable — the caller's job is then
- * to show a "connect calling" prompt, which is a normal state, not an error.
- */
 export async function accessTokenFor(email: string): Promise<{ token: string; email: string } | null> {
   if (!oauthConfigured()) return null;
   await connectDB();
@@ -127,16 +91,6 @@ export async function accessTokenFor(email: string): Promise<{ token: string; em
   if (!row?.accessToken) return null;
 
   const stale = !row.expiresAt || new Date(row.expiresAt).getTime() - Date.now() < REFRESH_MARGIN_MS;
-  // A token that has not expired is used.
-  //
-  // It was briefly checked against the platform's verify-token endpoint first, to catch
-  // one revoked early. That endpoint rejects tokens that are demonstrably good — minted
-  // seconds earlier, hours from expiry — so every fresh authorisation was declared invalid,
-  // pushed into a refresh, and reported as needing to reconnect. Reconnecting produced
-  // another token it rejected just as fast.
-  //
-  // The softphone is the honest judge: if a token will not register, it says so, and the
-  // badge shows that. Guessing beforehand cost everybody their calling.
   if (!stale) return { token: row.accessToken, email: row.email };
 
   if (!row.refreshToken) {
@@ -146,10 +100,6 @@ export async function accessTokenFor(email: string): Promise<{ token: string; em
   const t = await tokenCall("/oauth/token/refresh/", { refresh: row.refreshToken });
   if (!t?.access_token) {
     await DialerIdentity.updateOne({ email: e }, { $set: { lastError: "Could not refresh — reconnect calling." } });
-    // Returning the old token here was the bug: the refresh had definitively failed, so it
-    // is dead, and handing it over produced a badge that said "audio unavailable" and a
-    // retry that could never succeed. Saying "not connected" is what leads somewhere —
-    // reconnecting works.
     return null;
   }
   await DialerIdentity.updateOne({ email: e }, {
@@ -164,22 +114,6 @@ export async function accessTokenFor(email: string): Promise<{ token: string; em
   return { token: t.access_token, email: row.email };
 }
 
-/**
- * Which calling account this person's softphone should register as.
- *
- * Resolved from the *seat*, never from who happened to authorise it.
- *
- * There is one stored authorisation per platform account — that is what the softphone
- * needs — and it carries a `linkedBy` recording who set it up. Reading the answer out of
- * `linkedBy` made the connection belong to that one person: when a second colleague on
- * the same line authorised the same account, `linkedBy` moved to them and the first one's
- * softphone went quiet, showing "Enable browser calling" again on the next page load.
- * Each would take it back in turn, forever.
- *
- * So the question asked here is "which account should this person be on?" — their own
- * seat if they have one, otherwise the seat their line sits on — and then simply "is that
- * account authorised?". Connecting once is enough, for everyone on the line, permanently.
- */
 export async function identityFor(actor: string): Promise<{ email: string; connectedAt: string | null; shared?: string } | null> {
   if (!oauthConfigured()) return null;
   await connectDB();
@@ -189,12 +123,9 @@ export async function identityFor(actor: string): Promise<{ email: string; conne
   const users = await listUsers().catch(() => null);
   const hasOwnSeat = !!users?.ok && users.data.some((u) => (u.email || "").toLowerCase() === me && u.is_active);
 
-  // A seat of your own is always the one to register as. Registering as a colleague
-  // instead knocks both of you off — a registration is single-occupancy.
   let target = hasOwnSeat ? me : "";
 
   if (!target) {
-    // No seat: the line's seat, if the grant carries calling rights.
     const grant = await DialerSeatGrant.findOne({ memberEmail: me, canCall: true })
       .select("seatEmail")
       .lean<{ seatEmail?: string } | null>()
@@ -203,7 +134,6 @@ export async function identityFor(actor: string): Promise<{ email: string; conne
   }
 
   if (!target) {
-    // Neither a seat nor a line — whatever they authorised themselves, if anything.
     const own = await DialerIdentity.findOne({ linkedBy: me })
       .sort({ updatedAt: -1 })
       .lean<{ email: string; updatedAt?: Date } | null>();
@@ -219,8 +149,6 @@ export async function identityFor(actor: string): Promise<{ email: string; conne
   return {
     email: row.email,
     connectedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null,
-    // Flagged when it is not their own seat: only one browser at a time can hold it, and
-    // the badge says so rather than reporting a fault.
     shared: target !== me ? target : undefined,
   };
 }

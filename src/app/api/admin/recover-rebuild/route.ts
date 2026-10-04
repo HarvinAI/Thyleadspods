@@ -44,16 +44,13 @@ export async function POST(req: NextRequest) {
   await connectDB();
   const out: Record<string, unknown> = {};
 
-  // 1. Recover the 38 campaigns from the surviving master-leads:p1 cache.
   const cache = await SmartleadCache.findOne({ path: `master-leads:${PROJECT_ID}` }).lean<{ data?: { campaigns?: Array<{ id?: number; name?: string; status?: string }> } }>();
   const campaigns = Array.isArray(cache?.data?.campaigns) ? cache!.data!.campaigns! : [];
   out.campaignsFromCache = campaigns.length;
 
-  // 2. Lift the tombstone on the portal login so it can be recreated.
   const del = await DeletedSeedEmail.deleteOne({ email: CLIENT_EMAIL });
   out.tombstoneRemoved = del.deletedCount || 0;
 
-  // 3. Recreate the project (upsert bypasses required-field validators).
   await Project.updateOne(
     { id: PROJECT_ID },
     {
@@ -64,7 +61,6 @@ export async function POST(req: NextRequest) {
   );
   out.projectRestored = true;
 
-  // 4. Recreate the portal login (org admin). Keep an existing password if present.
   const existing = await UserModel.findOne({ email: CLIENT_EMAIL }).select("_id password").lean<{ _id: unknown; password?: string }>();
   const pwHash = existing?.password || await bcrypt.hash(DEFAULT_PASSWORD, 10);
   await UserModel.updateOne(
@@ -77,7 +73,6 @@ export async function POST(req: NextRequest) {
   out.loginRestored = CLIENT_EMAIL;
   out.passwordSet = existing?.password ? "kept-existing" : DEFAULT_PASSWORD;
 
-  // 5. Re-link every campaign and queue a snapshot sync from Smartlead.
   let linked = 0;
   for (const c of campaigns) {
     const sid = Number(c.id);

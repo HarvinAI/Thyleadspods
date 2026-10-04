@@ -109,7 +109,7 @@ async function notifyAdminsOnSubmit(intakeId: string, actor: string): Promise<vo
       <p><strong>${escapeHtml(intake.clientName)}</strong> just submitted their v13 onboarding form${intake.submittedBy ? ` (${escapeHtml(intake.submittedBy)})` : ""}.</p>
       <p>Open the intake in the admin dashboard to review their answers and trigger the ingestion engine.</p>
       <p style="font-size:12px;color:#64748b;">Intake id: <code>${escapeHtml(intakeId)}</code> &middot; Triggered by: ${escapeHtml(actor || "client")}</p>
-      <p>— Thyleads</p>
+      <p>— Harvin</p>
     </div>`;
   await sendEmail({
     to: recipients,

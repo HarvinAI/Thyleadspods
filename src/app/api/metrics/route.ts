@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
+import { resolveTenant, projectScopedFilter, canWriteProject } from "@/lib/tenant";
 import ClientMetric from "@/lib/models/client-metric";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   await connectDB();
-  const docs = await ClientMetric.find({}).lean();
+  const tenant = await resolveTenant(req.nextUrl.searchParams.get("actor"));
+  if (tenant.kind === "none") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const docs = await ClientMetric.find(await projectScopedFilter(tenant)).lean();
   const map: Record<string, unknown[]> = {};
   for (const d of docs as unknown as Array<Record<string, unknown> & { projectId: string }>) {
     const { projectId, _id, __v, createdAt, updatedAt, ...rest } = d;
@@ -16,9 +19,12 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   await connectDB();
-  const { projectId, date, month, year, leads, accounts } = await req.json();
+  const { projectId, date, month, year, leads, accounts, actor } = await req.json();
   if (!projectId || !date || !month || typeof year !== "number") {
     return NextResponse.json({ error: "projectId, date, month, year required" }, { status: 400 });
+  }
+  if (!(await canWriteProject(await resolveTenant(actor), String(projectId)))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const existing = await ClientMetric.findOne({ projectId, month, year });
@@ -40,9 +46,12 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   await connectDB();
-  const { projectId, month, year, date, data } = await req.json();
+  const { projectId, month, year, date, data, actor } = await req.json();
   if (!projectId || !month || typeof year !== "number" || !date) {
     return NextResponse.json({ error: "projectId, month, year, date required" }, { status: 400 });
+  }
+  if (!(await canWriteProject(await resolveTenant(actor), String(projectId)))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const doc = await ClientMetric.findOne({ projectId, month, year });
   if (!doc) return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -63,6 +72,9 @@ export async function DELETE(req: NextRequest) {
   const date = req.nextUrl.searchParams.get("date");
   if (!projectId || !month || !yearStr || !date) {
     return NextResponse.json({ error: "projectId, month, year, date required" }, { status: 400 });
+  }
+  if (!(await canWriteProject(await resolveTenant(req.nextUrl.searchParams.get("actor")), projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const year = Number(yearStr);
   await ClientMetric.updateOne(

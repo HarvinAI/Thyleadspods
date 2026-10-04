@@ -2,8 +2,6 @@ import mongoose, { Schema } from "mongoose";
 
 const modelName = "OutboundCampaignOutcome";
 
-// Captures the run-level metrics + calibration snapshot for every pipeline run.
-// Used by the I-2 weekly diff + self-learning loops to measure calibration drift over time.
 const OutboundCampaignOutcomeSchema = new Schema({
   pilotId: { type: String, required: true, index: true },
   runId: { type: String, required: true, unique: true },
@@ -11,7 +9,6 @@ const OutboundCampaignOutcomeSchema = new Schema({
   completedAt: { type: Date, default: null },
   status: { type: String, enum: ["running", "complete", "failed", "cancelled"], default: "running" },
 
-  // Snapshot of the calibration overlay active during this run (V-VWO sign-off snapshot)
   calibrationSnapshot: {
     skillVersion: { type: String, default: "v7" },
     sellerName: { type: String, default: "" },
@@ -28,7 +25,6 @@ const OutboundCampaignOutcomeSchema = new Schema({
     intentSignalWeights: { type: Schema.Types.Mixed, default: {} },
   },
 
-  // Run inputs
   inputs: {
     targets: { type: Number, default: 0 },
     accountDomains: { type: [String], default: [] },
@@ -40,7 +36,6 @@ const OutboundCampaignOutcomeSchema = new Schema({
     forceRegenerate: { type: Boolean, default: false },
   },
 
-  // Phase metrics
   filterStats: {
     targetsIn: { type: Number, default: 0 },
     eligible: { type: Number, default: 0 },
@@ -90,7 +85,6 @@ const OutboundCampaignOutcomeSchema = new Schema({
     vwoIssues: { type: Number, default: 0 },
   },
 
-  // Post-campaign metrics — set later by operator/integration
   postCampaign: {
     emailsSent: { type: Number, default: 0 },
     replies: { type: Number, default: 0 },

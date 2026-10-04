@@ -19,9 +19,7 @@ export interface User {
   orgRole?: "org_admin" | "member" | "";
   canViewAllAttendance?: boolean;
 
-  /** "enterprise" users run their own outbound; everyone else is on the agency flow. */
   accountType?: "agency" | "enterprise";
-  /** True while a platform admin is switched into a customer workspace. */
   impersonating?: boolean;
   companyId?: string;
   entRole?: "ent_admin" | "sdr" | "";
@@ -89,10 +87,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!fresh) return;
         setUserState((prev) => {
           if (!prev) return prev;
-          // Compare the WHOLE identity rather than a hand-listed set of fields. The old
-          // allow-list silently omitted anything added later — which meant a tenancy
-          // switch never reached the interface: the server answered as the company while
-          // the client kept rendering as the agency.
           const merged: User = {
             ...prev,
             ...fresh,
@@ -100,7 +94,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             clientAccess: fresh.clientAccess ?? {},
             canViewAllAttendance: !!fresh.canViewAllAttendance,
           };
-          // Email is the identity the refresh was keyed on; never let it be rewritten.
           merged.email = prev.email;
           return JSON.stringify(merged) === JSON.stringify(prev) ? prev : merged;
         });

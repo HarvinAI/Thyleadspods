@@ -4,6 +4,8 @@ import ClientCampaign from "@/lib/models/client-campaign";
 import ClientDetail from "@/lib/models/client-detail";
 import Project from "@/lib/models/project";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import { externalRefOf } from "@/lib/provider-campaign-sync";
+import { patchInstantlyCampaign } from "@/lib/instantly";
 import Template from "@/lib/models/template";
 import {
   fetchCampaignAnalytics,
@@ -185,13 +187,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }));
   }
 
-  // DB-ONLY: read the worker-maintained snapshot — never call Smartlead here, so
-  // page traffic can never overload Smartlead or the server.
   let smartleadAnalytics: Record<string, unknown> | null = null;
   let smartleadSequences: unknown[] = [];
   let trend: TrendBuckets = emptyTrend(rangeDays);
   let syncing = false;
-  if (includeMetrics && campaign.smartleadCampaignId) {
+  if (includeMetrics && externalRefOf(campaign)) {
     const snap = await CampaignSnapshot.findOne({ localId: id })
       .select("analytics sequences dailyReach uniqueReplies positiveReplies syncedAt")
       .lean<{ analytics?: Record<string, unknown>; sequences?: unknown[]; dailyReach?: Array<{ date: string; sent: number; replied: number }>; uniqueReplies?: number; positiveReplies?: number; syncedAt?: Date } | null>();
@@ -209,9 +209,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         replies: isoDates.map((d) => reach.get(d)?.replied || 0),
         meetings: isoDates.map((d) => meetByDay.get(d) || 0),
       };
-      // Keep Performance in sync with Smartlead: if the snapshot is stale, queue a
-      // background refresh (worker pulls from Smartlead) and tell the UI to re-poll —
-      // we still return the current snapshot immediately, never blocking on Smartlead.
       const STALE_MS = 10 * 60_000;
       if (Date.now() - new Date(snap.syncedAt).getTime() > STALE_MS) {
         syncing = true;
@@ -223,10 +220,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
   }
 
-  // Fallback: if the Smartlead snapshot has no sequences yet (not synced, rate
-  // limited, or all steps filtered out), surface the templates the team linked to
-  // this campaign from the library so "Templates" never shows an empty 0 for a
-  // campaign that is actually running email steps.
   if (smartleadSequences.length === 0 && campaign.smartleadCampaignId) {
     const linkedTemplates = await Template.find({
       projectId: campaign.projectId,
@@ -271,6 +264,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     "targetLeads", "targetMeetings", "targetSignups",
     "angles", "workingNotes", "notWorkingNotes",
     "smartleadCampaignId", "sequenceSteps", "archived", "tags",
+    "privateInfra", "privateInfraAppliedAt",
   ];
   const update: Record<string, unknown> = {};
   for (const k of allowed) {
@@ -278,8 +272,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
 
-  // Resolved once and shared by the rename below and the push further down, both of
-  // which need it to build a name — the push previously had no client to fall back on.
   let ownerClientName: string | null = null;
   const clientNameForCampaign = async (): Promise<string> => {
     if (ownerClientName !== null) return ownerClientName;
@@ -293,8 +285,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return n;
   };
 
-  // A rename must keep the client prefix too, otherwise the convention only holds at
-  // creation time and drifts the first time someone edits a name.
   if ("name" in update) {
     update.name = enforceCampaignName(await clientNameForCampaign(), String(update.name || ""));
   }  if ("year" in update) update.year = Number(update.year) || 0;
@@ -305,10 +295,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     update.smartleadCampaignId = update.smartleadCampaignId ? Number(update.smartleadCampaignId) : null;
   }
 
-  // Push an unlinked campaign to the sending platform so it can open in the
-  // single create/edit wizard (no separate legacy form).
   if (body.pushToSmartlead) {
-    const existing = await ClientCampaign.findOne({ id }).select("smartleadCampaignId name").lean<{ smartleadCampaignId?: number | null; name?: string }>();
+    const existing = await ClientCampaign.findOne({ id }).select("smartleadCampaignId name activeProvider providerExternalId").lean<{ smartleadCampaignId?: number | null; name?: string; activeProvider?: string; providerExternalId?: string }>();
+    const ref = externalRefOf(existing);
+    if (ref && ref.provider !== "smartlead") {
+      return NextResponse.json({
+        error: `This campaign already runs on ${ref.provider}. Publishing it to another platform would create a duplicate.`,
+      }, { status: 409 });
+    }
     if (existing && !existing.smartleadCampaignId) {
       try {
         const created = await createSmartleadCampaign(String(update.name || existing.name || defaultCampaignName(await clientNameForCampaign())));
@@ -327,16 +321,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   ).lean<LeanCampaign | null>();
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  // Archiving a campaign takes it off the client, so the copy it auto-imported has to go
-  // with it — otherwise that campaign's templates keep ranking as this client's own.
   if (update.archived === true && updated.smartleadCampaignId) {
     void removeImportedTemplatesForCampaign(updated.projectId, updated.smartleadCampaignId)
       .catch(() => undefined);
   }
 
-  // Keep the sending-platform campaign name in sync so it isn't stuck as "Untitled".
-  if ("name" in update && updated.smartleadCampaignId && String(updated.name || "").trim()) {
-    void renameSmartleadCampaign(updated.smartleadCampaignId, String(updated.name)).catch(() => undefined);
+  const renamed = "name" in update ? String(updated.name || "").trim() : "";
+  if (renamed) {
+    const ref = externalRefOf(updated);
+    if (ref?.provider === "smartlead") {
+      void renameSmartleadCampaign(Number(ref.externalId), renamed).catch(() => undefined);
+    } else if (ref?.provider === "instantly") {
+      void patchInstantlyCampaign(ref.externalId, { name: renamed }).catch(() => undefined);
+    }
   }
 
   const { _id, __v, ...rest } = updated as Record<string, unknown>;

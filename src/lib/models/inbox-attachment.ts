@@ -2,9 +2,6 @@ import mongoose, { Schema } from "mongoose";
 
 const modelName = "InboxAttachment";
 
-// Temporary store for reply attachments. Smartlead's reply API requires a
-// publicly-fetchable file_url (not inline base64), so we persist the bytes here
-// and expose them at /api/inbox/attachment/[id]. Auto-expires after 7 days.
 const InboxAttachmentSchema = new Schema({
   id: { type: String, required: true, unique: true },
   name: { type: String, default: "attachment" },

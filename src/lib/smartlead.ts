@@ -111,9 +111,6 @@ export class SmartleadRateLimitedError extends Error {
 }
 
 const RATE_MAX_WAIT_MS = 1200;
-// A user-initiated action (send reply, set category, create campaign, add leads)
-// is allowed to WAIT patiently for rate budget instead of erroring out. It never
-// holds a concurrency slot while waiting, so it can't freeze other requests.
 const INTERACTIVE_MAX_WAIT_MS = 10_000;
 
 const SHARED_RATE_KEY = "sl:rate:global";
@@ -169,9 +166,6 @@ export async function sharedRateCount(): Promise<number | null> {
 
 export function sharedRateLimit(): number { return SHARED_RATE_LIMIT; }
 
-// Diagnostic: read Smartlead's own rate-limit headers from a single lightweight
-// call (bypasses our limiter — one request only). Lets us confirm the real
-// per-minute cap Smartlead enforces without probing/bursting the API.
 export async function probeSmartleadRateHeaders(path = "/campaigns?offset=0&limit=1"): Promise<{ status: number; headers: Record<string, string>; bodySnippet: string }> {
   const key = apiKey();
   const sep = path.includes("?") ? "&" : "?";
@@ -183,10 +177,6 @@ export async function probeSmartleadRateHeaders(path = "/campaigns?offset=0&limi
   return { status: res.status, headers, bodySnippet: body.slice(0, 800) };
 }
 
-// Diagnostic: a BOUNDED burst probe to empirically find the 429 threshold when
-// Smartlead exposes no rate headers. Fires `count` (capped) rapid requests and
-// reports how many succeeded before the first 429. Bypasses our limiter on
-// purpose. Superadmin-triggered only — it deliberately consumes budget.
 export async function probeSmartleadBurst(count: number): Promise<{ sent: number; ok: number; first429At: number | null; retryAfter: number | null; sampleHeaders: Record<string, string> }> {
   const key = apiKey();
   const url = `${BASE_URL}/campaigns?offset=0&limit=1&api_key=${encodeURIComponent(key)}`;
@@ -210,12 +200,6 @@ export async function probeSmartleadBurst(count: number): Promise<{ sent: number
 }
 
 async function waitForRateBudget(interactive = false) {
-  // Background/read calls must NEVER hang a request: on an active cooldown or a
-  // momentarily-full budget they fail fast so callers fall back to cached/stale
-  // data (the webhook keeps data fresh). Interactive (user-initiated) calls
-  // instead wait patiently up to INTERACTIVE_MAX_WAIT_MS so the action succeeds
-  // rather than showing a rate-limit error — they never hold a concurrency slot
-  // while waiting, so they can't freeze other requests.
   const deadline = Date.now() + (interactive ? INTERACTIVE_MAX_WAIT_MS : RATE_MAX_WAIT_MS);
   while (true) {
     const now = Date.now();
@@ -304,10 +288,6 @@ async function liveFetch<T>(path: string, opts?: { interactive?: boolean }): Pro
       const backoff = retryAfter > 0 ? retryAfter * 1000 : 10_000;
       const cooldown = Math.min(Math.max(backoff, 5_000), 60_000);
       tripGlobalCooldown(cooldown, `liveFetch ${path}`);
-      // Background/read calls must NOT sleep-and-retry on the request path — that
-      // is what froze the app. Throw immediately so cached/stale data is served
-      // and the background refresh retries once the cooldown clears. Interactive
-      // calls instead wait out the cooldown and retry so the user's action works.
       if (interactive && Date.now() < deadline) { await sleep(Math.min(cooldown, 1500)); continue; }
       throw new SmartleadRateLimitedError(cooldown);
     }
@@ -356,7 +336,6 @@ async function refreshInBackground<T>(path: string, ttl: number) {
       setMemory(path, data, ttl);
       await persistToCache(path, data);
     } catch {
-      // leave stale data in place
     } finally {
       inFlight.delete(path);
     }
@@ -368,7 +347,6 @@ async function smartleadFetch<T>(path: string, opts?: { force?: boolean; interac
   const ttl = ttlFor(path);
   const now = Date.now();
 
-  // L1 hot memory
   if (!opts?.force) {
     const mem = responseCache.get(path);
     if (mem && mem.expiresAt > now) return mem.value as T;
@@ -376,7 +354,6 @@ async function smartleadFetch<T>(path: string, opts?: { force?: boolean; interac
     if (pending) return pending as Promise<T>;
   }
 
-  // L2 durable mongo
   let stored: { data: unknown; fetchedAt: Date } | null = null;
   try {
     await connectDB();
@@ -388,14 +365,12 @@ async function smartleadFetch<T>(path: string, opts?: { force?: boolean; interac
     return stored.data as T;
   }
 
-  // Stale-while-revalidate: have something cached, just old — return it and refresh in background.
   if (!opts?.force && stored) {
     setMemory(path, stored.data, 30_000);
     void refreshInBackground<T>(path, ttl);
     return stored.data as T;
   }
 
-  // Cold cache — must fetch.
   const exec = (async () => {
     try {
       const data = await liveFetch<T>(path, { interactive: opts?.interactive });
@@ -403,8 +378,6 @@ async function smartleadFetch<T>(path: string, opts?: { force?: boolean; interac
       await persistToCache(path, data);
       return data;
     } catch (e) {
-      // A forced read (editor surfaces) must never silently serve the pre-edit copy —
-      // surface the error instead of masking it with stale cache.
       if (stored && !opts?.force) return stored.data as T;
       throw e;
     }
@@ -449,8 +422,6 @@ export interface SmartleadEmailAccount {
   reply_rate_percentage?: number;
   smtp_failure_reason?: string;
   imap_failure_reason?: string;
-  // What the API actually returns for a broken connection. The *_reason spellings
-  // above are never populated, so reading only those loses the vendor's message.
   smtp_failure_error?: string;
   imap_failure_error?: string;
   mailbox_issue?: string | null;
@@ -499,10 +470,6 @@ export interface SmartleadAnalyticsByDate {
   total_count?: number;
 }
 
-// The analytics-by-date endpoint returns a SINGLE aggregate object for one day
-// but a PER-DAY ARRAY when the window spans multiple days. Normalize both into
-// one aggregate: incremental counts are summed; total_count (running lead total)
-// is taken as the max so a multi-day range doesn't multiply it.
 function aggregateByDateRows(data: unknown): SmartleadAnalyticsByDate | null {
   const asRows = (d: unknown): Array<Record<string, unknown>> => {
     if (Array.isArray(d)) return d as Array<Record<string, unknown>>;
@@ -543,9 +510,6 @@ export async function fetchCampaignAnalyticsByDate(
   }
 }
 
-// The analytics-by-date endpoint caps the window (empirically ~30 days — a 90-day
-// request comes back empty), so split any longer range into ≤30-day chunks and
-// aggregate them into one window total.
 export async function fetchCampaignAnalyticsRange(
   campaignId: string,
   startDate: string,
@@ -575,22 +539,10 @@ export async function fetchCampaignAnalyticsRange(
   return aggregateByDateRows(rows);
 }
 
-/** One day of campaign activity, as the sending platform reports it. */
 export type SmartleadDailyRow = {
   date: string; sent: number; opened: number; clicked: number; replied: number; bounced: number;
 };
 
-/**
- * Per-day analytics, kept per-day.
- *
- * fetchCampaignAnalyticsRange asks the same endpoint and then sums every row into one
- * total, which is what a date-range summary needs and exactly wrong for a chart. The
- * Analytics tab was therefore plotting a different source entirely — a bounded sample of
- * message history — so a campaign that had sent 460 emails drew two bars, and opened,
- * clicked and bounced never appeared per-day at all.
- *
- * The window is chunked the same way, because the endpoint still caps at ~30 days.
- */
 export async function fetchCampaignDailyAnalytics(
   campaignId: string,
   startDate: string,
@@ -635,7 +587,6 @@ export async function fetchCampaignDailyAnalytics(
         })();
 
     for (const r of rows) {
-      // The date key is not consistently named across responses, so accept the ones seen.
       const raw = String(r.date ?? r.day ?? r.sent_date ?? r.created_at ?? "");
       const date = raw ? raw.slice(0, 10) : "";
       if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
@@ -643,8 +594,6 @@ export async function fetchCampaignDailyAnalytics(
       byDate.set(date, {
         date,
         sent: prev.sent + n(r.sent_count),
-        // Unique counts are what the campaign card and the totals report, so the chart
-        // uses them too — otherwise one lead opening twice lifts the bar above sent.
         opened: prev.opened + n(r.unique_open_count ?? r.open_count),
         clicked: prev.clicked + n(r.unique_click_count ?? r.click_count),
         replied: prev.replied + n(r.unique_reply_count ?? r.reply_count),
@@ -681,8 +630,6 @@ const ALL_ACCOUNTS_PAGE_SIZE = 100;
 const ALL_ACCOUNTS_DEADLINE_MS = 12_000;
 
 async function fetchEmailAccountsPage(offset: number): Promise<SmartleadEmailAccount[]> {
-  // Patient/interactive: this feeds the Choose-Sender-Accounts picker, so wait out
-  // a transient rate limit instead of failing fast (which returned an empty list).
   const data = await liveFetch<SmartleadEmailAccount[] | { email_accounts: SmartleadEmailAccount[] }>(
     `/email-accounts/?limit=${ALL_ACCOUNTS_PAGE_SIZE}&offset=${offset}`,
     { interactive: true },
@@ -698,10 +645,6 @@ async function refreshAllEmailAccounts(): Promise<SmartleadEmailAccount[]> {
   const out: SmartleadEmailAccount[] = [];
   const first = await fetchEmailAccountsPage(0);
   out.push(...first);
-  // Publish the first page immediately so callers that hit the deadline still get
-  // real accounts — but only if we actually got some (an empty result is almost
-  // always a transient rate-limit/error, not "0 mailboxes"; caching it would hide
-  // every sender for the full TTL).
   if (out.length > 0) setMemory(ALL_ACCOUNTS_PATH, [...out], 30_000);
   if (first.length >= ALL_ACCOUNTS_PAGE_SIZE) {
     const offsets: number[] = [];
@@ -714,7 +657,6 @@ async function refreshAllEmailAccounts(): Promise<SmartleadEmailAccount[]> {
       if (page.length < ALL_ACCOUNTS_PAGE_SIZE) stop = true;
     }
   }
-  // Never persist an empty list — keep retrying instead of hiding all mailboxes.
   if (out.length > 0) {
     setMemory(ALL_ACCOUNTS_PATH, out, ALL_ACCOUNTS_TTL_MS);
     await persistToCache(ALL_ACCOUNTS_PATH, out);
@@ -735,8 +677,6 @@ export async function fetchAllEmailAccounts(opts?: { force?: boolean }): Promise
     return Promise.race([refresh, deadline]);
   }
   const mem = responseCache.get(ALL_ACCOUNTS_PATH);
-  // Treat an empty cached value as a miss — a prior transient failure must not
-  // hide every mailbox for the whole TTL.
   if (mem && mem.expiresAt > now && (mem.value as SmartleadEmailAccount[])?.length > 0) return mem.value as SmartleadEmailAccount[];
 
   let stored: { data: unknown; fetchedAt: Date } | null = null;
@@ -782,14 +722,10 @@ export interface SmartleadCampaignSchedule {
 }
 
 export async function fetchCampaignSchedule(campaignId: string, opts?: { force?: boolean }): Promise<SmartleadCampaignSchedule | null> {
-  // Smartlead has NO working GET `/campaigns/{id}/schedule` endpoint (it returns
-  // null), so a saved schedule looked "lost" on reopen. The schedule actually lives
-  // ON the campaign object: `scheduler_cron_value` (tz/days/startHour/endHour) plus
-  // `min_time_btwn_emails` and `max_leads_per_day`. Derive it from there.
   try {
     const raw = await smartleadFetch<SmartleadCampaignSchedule>(`/campaigns/${encodeURIComponent(campaignId)}/schedule`, { force: opts?.force, interactive: opts?.force });
     if (raw && (raw.start_hour || (raw.days_of_the_week && raw.days_of_the_week.length) || raw.timezone)) return raw;
-  } catch { /* fall through to campaign-object derivation */ }
+  } catch {  }
 
   try {
     const camp = await fetchCampaign(campaignId, { force: opts?.force }) as unknown as Record<string, unknown>;
@@ -816,7 +752,6 @@ export async function fetchCampaignSchedule(campaignId: string, opts?: { force?:
       max_new_leads_per_day: maxLeads != null ? Number(maxLeads) : undefined,
       schedule_start_time: startTime ? String(startTime) : undefined,
     };
-    // Only return if we actually derived something meaningful.
     if (sched.start_hour || sched.end_hour || (sched.days_of_the_week && sched.days_of_the_week.length) || sched.timezone || sched.min_time_btw_emails != null || sched.max_new_leads_per_day != null) {
       return sched;
     }
@@ -844,7 +779,6 @@ export interface SmartleadLeadRow {
     total_replied_count?: number;
     lead_category_id?: number | null;
   };
-  // Some Smartlead responses inline these:
   last_replied_at?: string | null;
   total_replied_count?: number;
   lead_category_id?: number | null;
@@ -862,18 +796,11 @@ export async function fetchCampaignLeads(campaignId: string, opts: { limit?: num
   return smartleadFetch<SmartleadLeadsResponse>(path, { force: !!opts.force });
 }
 
-// Single-lead lookup that includes the campaign_lead_map (which holds the
-// current category id + status). Used by the inbox to pull the latest
-// category from Smartlead when the user opens a thread. Tries multiple
-// strategies because Smartlead's per-lead endpoint isn't reliable across
-// all account tiers.
 const strategyAUnavailable = new Set<string>();
 
 export async function fetchLeadInCampaign(campaignId: string, leadId: string, opts?: { force?: boolean }): Promise<SmartleadLeadRow | null> {
   const numericLeadId = Number(leadId);
 
-  // Strategy A: direct GET /campaigns/{id}/leads/{leadId}. Not available on
-  // every Smartlead tier — once we see a 404 for a campaign we skip retrying.
   if (!strategyAUnavailable.has(campaignId)) {
     try {
       const path = `/campaigns/${encodeURIComponent(campaignId)}/leads/${encodeURIComponent(leadId)}`;
@@ -896,8 +823,6 @@ export async function fetchLeadInCampaign(campaignId: string, leadId: string, op
     }
   }
 
-  // Strategy B: fetch the lead's email, then ask the campaign-leads endpoint
-  // with an email filter (cheap if Smartlead supports it; falls through if not).
   let email = "";
   try {
     const lead = await fetchLead(leadId);
@@ -919,10 +844,6 @@ export async function fetchLeadInCampaign(campaignId: string, leadId: string, op
     }
   }
 
-  // Strategy C: paginate campaign leads and find by ID. Last resort — tightly
-  // bounded (3 pages / 300 leads) so a category refresh can never fan out into
-  // dozens of Smartlead calls. Categories also arrive via the webhook, so this
-  // best-effort lookup does not need to scan the whole campaign.
   try {
     for (let page = 0; page < 3; page++) {
       const resp = await fetchCampaignLeads(campaignId, { limit: 100, offset: page * 100, force: !!opts?.force });
@@ -1002,8 +923,6 @@ export async function fetchLeadMessageHistory(campaignId: string, leadId: string
 
 export async function invalidateSmartleadCache(pathPrefix?: string): Promise<number> {
   await connectDB();
-  // Clear the in-memory L1 cache too, otherwise the same instance keeps serving
-  // stale data (e.g. old assigned sender accounts) until the memory TTL expires.
   for (const path of Array.from(responseCache.keys())) {
     if (!pathPrefix || path.startsWith(pathPrefix)) { responseCache.delete(path); inFlight.delete(path); }
   }
@@ -1115,10 +1034,6 @@ export async function fetchLead(leadId: string): Promise<SmartleadLead | null> {
   }
 }
 
-// Global lead lookup by email — Smartlead's `GET /leads/?email=` returns the lead
-// record (with its global id) regardless of which campaign it's in. Used to recover
-// a reply whose thread was never created (webhook missed it AND the lead sat beyond
-// the master-sync page cap). Forced/interactive so it never serves a stale null.
 export async function fetchLeadByEmail(email: string): Promise<{ id: number; first_name?: string; last_name?: string; email?: string } | null> {
   const e = (email || "").trim();
   if (!e) return null;
@@ -1177,8 +1092,6 @@ function n(v: unknown): number {
   return 0;
 }
 
-// Categories whose names suggest a positive outcome (interested, meeting,
-// qualified, etc). Matched against Smartlead's configured category names.
 const POSITIVE_CATEGORY_RE = /interest|meet|qualif|positiv|book/i;
 
 type ReplyMetrics = { uniqueReplyCount: number; positiveReplyCount: number };
@@ -1298,9 +1211,6 @@ export function aggregateAnalytics(rows: SmartleadAnalytics[]) {
 }
 
 async function smartleadPost<T>(path: string, body: unknown, opts?: { interactive?: boolean; method?: "POST" | "DELETE" | "PUT" }): Promise<T> {
-  // Mutations (reply, add leads, create/edit campaign, set status/category) are
-  // user-initiated, so they default to patient mode: wait out rate budget and
-  // retry a 429 instead of surfacing a rate-limit error to the user.
   const interactive = opts?.interactive !== false;
   const method = opts?.method || "POST";
   const key = apiKey();
@@ -1363,8 +1273,6 @@ export async function replyToEmailThread(campaignId: string, params: ReplyToThre
   const toOverride = (params.to || "").trim();
   if (toOverride) payload.to_email = toOverride;
   if (params.attachments && params.attachments.length) {
-    // Smartlead requires a publicly-fetchable file_url, not inline base64. Persist
-    // each file and hand Smartlead a URL it can pull from.
     await connectDB();
     const base = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://portal-thyleads.com").replace(/\/+$/, "");
     const materialized: Array<{ file_name: string; file_url: string }> = [];
@@ -1408,7 +1316,6 @@ export interface PushSequenceStep {
   delayDays: number;
   subject: string;
   body: string;
-  // Optional spintax-expanded variants; the platform rotates them across leads.
   variants?: Array<{ subject: string; body: string }>;
 }
 
@@ -1499,9 +1406,6 @@ export async function removeEmailAccountsFromCampaign(
   return { ok: true };
 }
 
-// Set a campaign's sender accounts to EXACTLY `emailAccountIds` — adds the ones
-// that are newly selected and removes the ones that were deselected, so changing
-// the sender actually replaces the previous one instead of stacking on top.
 export async function setCampaignEmailAccounts(
   campaignId: number | string,
   emailAccountIds: number[],
@@ -1517,10 +1421,6 @@ export async function setCampaignEmailAccounts(
   return { ok: true, added: toAdd, removed: toRemove };
 }
 
-// Update a mailbox's daily sending limit in Smartlead (the per-account "message per
-// day" cap). Writes `max_email_per_day` (Smartlead's update field; reads come back
-// as `message_per_day`) and invalidates the account caches so the next fetch reflects
-// the new value — giving a true 2-way sync with the Mailboxes tab.
 export async function updateEmailAccountDailyLimit(
   accountId: number | string,
   dailyLimit: number,
@@ -1566,9 +1466,6 @@ export interface CampaignGeneralSettings {
 export async function fetchCampaignGeneralSettings(campaignId: number | string, opts?: { force?: boolean }): Promise<CampaignGeneralSettings> {
   const c = await fetchCampaign(String(campaignId), { force: opts?.force }) as unknown as Record<string, unknown> | null;
   if (!c) return {};
-  // Smartlead READS back track settings in a different (shorter) enum than it WRITES:
-  // it returns DONT_EMAIL_OPEN / DONT_LINK_CLICK / DONT_REPLY_TO_AN_EMAIL, but accepts
-  // DONT_TRACK_*. Normalize to our canonical DONT_TRACK_* so the toggles reflect state.
   const rawTrack = Array.isArray(c.track_settings) ? (c.track_settings as unknown[]).map((t) => String(t)) : [];
   const trackMap: Record<string, TrackSetting> = {
     DONT_EMAIL_OPEN: "DONT_TRACK_EMAIL_OPEN",
@@ -1590,8 +1487,6 @@ export async function fetchCampaignGeneralSettings(campaignId: number | string, 
   };
 }
 
-// Rename the campaign on the sending platform so its dashboard name matches the
-// name the user chose (otherwise it stays "Untitled Campaign" on Smartlead).
 export async function renameSmartleadCampaign(campaignId: number | string, name: string): Promise<{ ok: boolean; error?: string }> {
   const nm = (name || "").trim();
   if (!nm) return { ok: false, error: "empty name" };
@@ -1687,6 +1582,21 @@ function smartleadResponseIsOk(status: number, json: unknown): boolean {
   return false;
 }
 
+const RECONNECT_REFUSALS = [
+  /cannot be consumed/i,
+  /more than \d+ times/i,
+  /limit (has been )?(reached|exceeded)/i,
+  /quota (exceeded|reached)/i,
+  /too many requests/i,
+];
+
+function reconnectRefusal(json: unknown): string {
+  if (!json || typeof json !== "object") return "";
+  const msg = String((json as { message?: unknown }).message ?? "").trim();
+  if (!msg) return "";
+  return RECONNECT_REFUSALS.some((re) => re.test(msg)) ? msg : "";
+}
+
 export async function unblockEmailAccount(emailAccountId: number | string): Promise<{ ok: true; via: string; message?: string; raw?: unknown }> {
   const numericId = Number(emailAccountId);
   const attempts: Array<{ path: string; body: unknown; label: string }> = [
@@ -1701,6 +1611,8 @@ export async function unblockEmailAccount(emailAccountId: number | string): Prom
   for (const a of attempts) {
     const { status, bodyText, bodyJson } = await rawSmartleadPost(a.path, a.body);
     if (smartleadResponseIsOk(status, bodyJson)) {
+      const refused = reconnectRefusal(bodyJson);
+      if (refused) { errors.push(`${a.label}: ${refused}`); continue; }
       const message = bodyJson && typeof bodyJson === "object"
         ? (bodyJson as { message?: string }).message
         : undefined;
@@ -1736,8 +1648,6 @@ export async function addSmartleadSequences(campaignId: number, steps: PushSeque
       const vs = (s.variants && s.variants.length ? s.variants : [{ subject: s.subject || "", body: s.body || "" }]).slice(0, LABELS.length);
       return {
         seq_number: s.step,
-        // Smartlead is asymmetric: it WRITES only snake_case `delay_in_days` (and
-        // rejects `delayInDays` with a 400) but READS back camelCase `delayInDays`.
         seq_delay_details: { delay_in_days: Math.max(0, s.delayDays || 0) },
         variant_distribution_type: "MANUAL_EQUAL",
         seq_variants: vs.map((v, i) => ({
@@ -1751,10 +1661,6 @@ export async function addSmartleadSequences(campaignId: number, steps: PushSeque
   await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/sequences`, payload);
 }
 
-
-
-// Remove one lead from a campaign. User-initiated write, so a bounded await here is
-// fine — unlike the read paths, which must never block on the sending platform.
 export async function deleteCampaignLead(campaignId: string, leadId: string): Promise<void> {
   const key = apiKey();
   const url = `${BASE_URL}/campaigns/${encodeURIComponent(campaignId)}/leads/${encodeURIComponent(leadId)}?api_key=${encodeURIComponent(key)}`;

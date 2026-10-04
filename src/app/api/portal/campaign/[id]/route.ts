@@ -10,15 +10,14 @@ import {
   getCampaignReplyMetrics,
 } from "@/lib/smartlead";
 import { isDemoProject, demoCampaignDetail } from "@/lib/demo-data";
+import ClientCampaign from "@/lib/models/client-campaign";
+import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import { isSurrogateId, portalCampaignId } from "@/lib/provider-ids";
 
 function normalize(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-// Client portal — full detail for a single campaign. Verifies the campaign
-// belongs to the requesting client's project either via explicit
-// smartleadCampaignIds or by client-name-match (same rule used by
-// /api/portal/smartlead). Returns 403 if the project doesn't own the campaign.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const projectId = req.nextUrl.searchParams.get("projectId") || "";
@@ -32,9 +31,44 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const project = await Project.findOne({ id: projectId }).lean<{ smartleadCampaignIds?: string[]; clientName?: string }>();
   if (!project) return NextResponse.json({ error: "project not found" }, { status: 404 });
 
-  // Authorization: campaignId must be in this project's configured list, or
-  // match by client-name normalization.
   const idStr = String(id);
+
+  if (isSurrogateId(Number(idStr))) {
+    const owned = await ClientCampaign.find({
+      projectId, archived: { $ne: true },
+      activeProvider: { $nin: ["", null, "smartlead"] },
+      providerExternalId: { $nin: ["", null] },
+    }).select("id name status createdAt")
+      .lean<Array<{ id: string; name?: string; status?: string; createdAt?: Date }>>();
+    const match = owned.find((c) => portalCampaignId(c.id) === Number(idStr));
+    if (!match) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const snap = await CampaignSnapshot.findOne({ localId: match.id })
+      .select("analytics sequences emailAccounts totalLeads uniqueReplies positiveReplies")
+      .lean<{ analytics?: Record<string, unknown> | null; sequences?: unknown[]; emailAccounts?: Array<{ fromEmail?: string; fromName?: string }>; totalLeads?: number; uniqueReplies?: number; positiveReplies?: number } | null>();
+    const a = (snap?.analytics || {}) as Record<string, unknown>;
+    const n = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+    return NextResponse.json({
+      campaign: {
+        id: Number(idStr),
+        name: match.name || "",
+        status: String(match.status || "").toUpperCase(),
+        created_at: match.createdAt ? new Date(match.createdAt).toISOString() : undefined,
+        start_date: match.createdAt ? new Date(match.createdAt).toISOString() : null,
+      },
+      analytics: {
+        ...a,
+        total_count: n(a.total_count) || (snap?.totalLeads || 0),
+        unique_reply_count: n(a.unique_reply_count) || (snap?.uniqueReplies || 0),
+        positive_reply_count: n(a.positive_reply_count) || (snap?.positiveReplies || 0),
+      },
+      sequences: snap?.sequences || [],
+      accounts: (snap?.emailAccounts || []).map((m, i) => ({
+        id: i + 1, from_email: m.fromEmail || "", from_name: m.fromName || "",
+      })),
+    });
+  }
+
   let allowed = (project.smartleadCampaignIds || []).map((s) => String(s).trim()).includes(idStr);
 
   if (!allowed) {

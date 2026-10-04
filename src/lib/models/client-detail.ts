@@ -12,6 +12,7 @@ const ClientDetailSchema = new Schema({
   year: { type: Number, default: 0 },
   clientName: { type: String, default: "" },
   geo: { type: String, default: "" },
+  headquarter: { type: String, default: "" },
   salesRep: { type: String, default: "" },
   accountManager: { type: String, default: "" },
   outreachStatus: { type: String, enum: ["coldCall", "email", "linkedin"], default: "email" },
@@ -28,31 +29,12 @@ const ClientDetailSchema = new Schema({
   remarks: { type: String, default: "" },
   additionalInfo: { type: String, default: "" },
   meetingSummary: { type: String, default: "" },
-  // Free-text follow-up notes kept against the meeting itself, so what was agreed and
-  // what happens next lives with the meeting rather than in someone's inbox.
   meetingFollowup: { type: String, default: "" },
   meetingFollowupAt: { type: Date, default: null },
   meetingFollowupBy: { type: String, default: "" },
-  /**
-   * Whether this follow-up came out of a meeting or a call.
-   *
-   * The column carries both now — a call the team made shows up here beside the meeting
-   * notes — and without saying which, the two read as one undifferentiated stream.
-   */
   meetingFollowupKind: { type: String, default: "meeting" },
-  /**
-   * The AE this meeting was handed to, and their name at the time.
-   *
-   * Assignment is what an AE can see — not their region. A region says which patch
-   * somebody works; this says which meetings are actually theirs, and an SDR booking
-   * into a region they share needs to be able to say which of two people takes the call.
-   * The name is denormalised so the table can render without joining every row to a user.
-   */
   assignedAe: { type: String, default: "" },
   assignedAeName: { type: String, default: "" },
-  // What happened on the call, as an append-only log. This is the AE's side of the
-  // record: they work the meeting the SDR booked, and writing down the outcome is the
-  // job. Appended rather than overwritten so one person's account never erases another's.
   notes: {
     type: [new Schema({
       by: { type: String, default: "" },

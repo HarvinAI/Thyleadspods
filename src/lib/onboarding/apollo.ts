@@ -1,8 +1,5 @@
-// Apollo wrapper. Real call when APOLLO_API_KEY is set; otherwise returns
-// mock results so the GTME UI is functional during dev.
 
 export interface ApolloSearchInput {
-  // Free-form ICP description from the client's onboarding form.
   industry?: string[];
   jobTitles?: string[];
   geos?: string[];
@@ -31,8 +28,6 @@ export async function searchAccounts(input: ApolloSearchInput): Promise<ApolloAc
   if (!isApolloLive()) return mockResults(input);
   const apiKey = process.env.APOLLO_API_KEY!;
 
-  // First attempt: include keyword tags from the ICP. If that returns nothing
-  // (common with free-form ICP descriptions), retry without filters.
   const tags = (input.industry || []).flatMap((s) => s.split(/[,;]/).map((x) => x.trim()).filter(Boolean));
   let rows = await fetchOrgs(apiKey, input, tags);
   if (rows.length === 0 && tags.length > 0) {
@@ -74,7 +69,6 @@ async function fetchOrgs(apiKey: string, input: ApolloSearchInput, tags: string[
     const errText = await res.text().catch(() => "");
     throw new Error(`apollo ${res.status}: ${errText.slice(0, 300) || res.statusText}`);
   }
-  // Defensive: accept either "organizations" or "accounts" depending on plan.
   const data = (await res.json()) as { organizations?: ApolloOrgRow[]; accounts?: ApolloOrgRow[] };
   const orgs = data.organizations || data.accounts || [];
   return orgs.map((o) => ({

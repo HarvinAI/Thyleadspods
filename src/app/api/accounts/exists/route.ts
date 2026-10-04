@@ -32,8 +32,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Meeting rows resolve to an account through several routes, not just their email
-  // domain — see lib/meeting-account-link for why the domain alone is not enough.
   const meetings: MeetingKey[] = Array.isArray(body.meetings)
     ? (body.meetings as Array<{ email?: unknown; companyName?: unknown }>).map((m) => ({
         email: String(m?.email || ""),
@@ -48,7 +46,6 @@ export async function POST(req: NextRequest) {
 
   const resolved = meetings.length ? await resolveMeetingAccounts(projectId, meetings) : {};
 
-  // The plain domain list stays, so anything still asking the old question keeps working.
   const rows = domains.length
     ? await ProjectAccount.find({ projectId, domain: { $in: domains } }).select("domain").lean<{ domain?: string }[]>()
     : [];

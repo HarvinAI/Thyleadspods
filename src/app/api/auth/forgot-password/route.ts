@@ -12,8 +12,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Email is required" }, { status: 400 });
   }
 
-  // No domain restriction: any existing account (incl. superadmin-invited
-  // external users) can reset. Unknown emails get the generic response below.
   const user = await UserModel.findOne({ email: email.toLowerCase() });
   if (!user) {
     return NextResponse.json({ message: "If that email exists, an OTP has been sent" });

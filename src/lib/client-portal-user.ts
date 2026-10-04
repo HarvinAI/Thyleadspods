@@ -6,11 +6,8 @@ import type { Types } from "mongoose";
 
 const DEFAULT_PORTAL_PASSWORD = "client123";
 
-// Client portal logins live on thyleads.com. /api/admin/migrate-portal-domain can
-// move them between domains, but note stage and prod share ONE database — a rename
-// there is visible in both, it cannot be scoped to an environment.
-export const PORTAL_EMAIL_DOMAIN = "thyleads.com";
-export const ALT_PORTAL_EMAIL_DOMAIN = "harvin.ai";
+export const PORTAL_EMAIL_DOMAIN = "harvin.ai";
+export const ALT_PORTAL_EMAIL_DOMAIN = "thyleads.com";
 
 async function isTombstoned(email: string): Promise<boolean> {
   const e = (email || "").toLowerCase().trim();
@@ -45,16 +42,9 @@ export async function ensureClientPortalUser(project: {
 }, opts: { reviveTombstoned?: boolean } = {}): Promise<{ created: boolean; email: string } | null> {
   if (!project?.id || !project.clientName) return null;
 
-  // An enterprise company's SDRs are modelled as projects so they can reuse the client
-  // dashboard, but they are not clients and must not get a client portal login. Provisioning
-  // one gave every SDR a second @thyleads.com account carrying no companyId, which then read
-  // as an agency client everywhere — ABC Technologies' four SDRs on our own Members page.
   const owner = await Project.findOne({ id: project.id }).select("companyId").lean<{ companyId?: string } | null>();
   if (owner?.companyId) return null;
 
-  // Only the Org Admin (or a legacy client without an orgRole) is the portal
-  // login. Invited team members are also role:"client" on this project — they
-  // must be excluded from the de-dupe or they'd be deleted as "duplicates".
   const linked = await UserModel.find({ projectId: project.id, role: "client", orgRole: { $ne: "member" } })
     .select("_id email role orgRole projectId")
     .lean<PortalUserRow[]>();
@@ -71,9 +61,6 @@ export async function ensureClientPortalUser(project: {
 
   const desired = desiredEmail(project);
 
-  // A superadmin-deleted client must stay deleted: never auto-reprovision a
-  // login whose email was tombstoned. Deliberate re-creation (project POST/PATCH)
-  // passes reviveTombstoned to clear the tombstone first so re-adding works.
   if (opts.reviveTombstoned) {
     await DeletedSeedEmail.deleteOne({ email: desired.toLowerCase() });
   } else if (await isTombstoned(desired)) {
@@ -106,18 +93,12 @@ async function createPortalUser(project: { id: string; clientName?: string; clie
   return { created: true, email };
 }
 
-/**
- * Try to free up `email` so the caller can claim it.
- * Returns `true` if the email is already free, or if a stale record can be
- * safely deleted. Returns `false` only when a real conflict remains.
- */
 async function tryClearCollision(email: string, projectId: string, selfId: Types.ObjectId | null): Promise<boolean> {
   const filter: Record<string, unknown> = { email };
   if (selfId) filter._id = { $ne: selfId };
   const conflict = await UserModel.findOne(filter).select("_id role orgRole projectId").lean<PortalUserRow>();
   if (!conflict) return true;
 
-  // Never delete an invited team member — they legitimately share the project.
   if (conflict.orgRole === "member") return false;
 
   const isClient = conflict.role === "client";

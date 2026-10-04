@@ -9,11 +9,6 @@ import { activeImpersonation } from "@/lib/tenancy";
 
 export const dynamic = "force-dynamic";
 
-// The platform owner's view OF the tenants — deliberately not a view INTO them.
-//
-// Listing companies here, rather than folding them back into the agency dashboard, is
-// what keeps the two separated: an enterprise's data still never appears in the agency's
-// own screens. Seeing inside one requires an explicit switch, which is recorded.
 
 const SWITCH_MINUTES = 120;
 
@@ -62,7 +57,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ ok: true, companies: rows, acting: await activeImpersonation(actor) });
 }
 
-/** Switch into a workspace. */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();
@@ -79,7 +73,6 @@ export async function POST(req: NextRequest) {
     $set: { impersonatingCompanyId: companyId, impersonatingUntil: until },
   });
 
-  // Recorded, because acting inside a customer's workspace should never be invisible.
   await ExecutionAudit.create({
     harvinId: companyId, projectId: "", actorEmail: actor,
     action: "enterWorkspace", provider: "harvin", outcome: "verified",
@@ -93,7 +86,6 @@ export async function POST(req: NextRequest) {
   });
 }
 
-/** Leave the workspace and go back to the agency view. */
 export async function DELETE(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   if (!(await platformAdmin(actor))) {

@@ -5,8 +5,6 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
 export const DEFAULT_SEATS = 3;
 
-// Resolve which org an actor may manage. Org Admins manage only their own org
-// (their projectId); superadmin/admin may manage any org via requestedOrgId.
 export async function resolveOrgForActor(
   actorEmail: string,
   requestedOrgId?: string,
@@ -66,17 +64,14 @@ export async function writeAudit(entry: {
       at: new Date(),
     });
   } catch {
-    /* audit is best-effort */
   }
 }
 
-// Count the members (seat holders) of an org. The Org Admin does not consume a seat.
 export async function orgUsedSeats(orgId: string): Promise<number> {
   if (!orgId) return 0;
   return UserModel.countDocuments({ orgId, orgRole: "member", status: { $ne: "rejected" } });
 }
 
-// Ensure an Organization exists for a client project and its client login is the Org Admin.
 export async function ensureOrganization(
   project: { id: string; clientName?: string; clientId?: string; adminEmail?: string },
   actor?: string,
@@ -86,14 +81,12 @@ export async function ensureOrganization(
 
   const existing = await Organization.findOne({ projectId }).lean<OrgDoc>();
 
-  // Resolve the org admin (the role:"client" login for this project).
   let adminEmail = (project.adminEmail || "").toLowerCase();
   if (!adminEmail) {
     const client = await UserModel.findOne({ projectId, role: "client" }).select("email").lean<{ email?: string }>();
     adminEmail = (client?.email || "").toLowerCase();
   }
 
-  // Make the client login the Org Admin.
   if (adminEmail) {
     await UserModel.updateOne(
       { projectId, role: "client" },

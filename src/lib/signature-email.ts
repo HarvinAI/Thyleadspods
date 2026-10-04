@@ -128,10 +128,6 @@ export function renderSignatureHtml(sig: SignatureRecord, assets: EmailAssets = 
   const websiteText = sig.websiteUrl ? sig.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "") : "";
   const formattedPhone = formatIndianPhone(sig.phone);
 
-  // Icon + text pairs are rendered as inline-block 2-cell tables so vertical
-  // alignment is exact across Gmail web, Gmail mobile, Apple Mail, and Outlook.
-  // Inline `vertical-align: middle` on <img> + <span> aligns to the text's
-  // x-height, not its visual middle, which is why the icon looked lifted.
   const iconTextPair = (iconHtml: string, textHtml: string, gap = 6) =>
     `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="display:inline-table;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">` +
       `<tr>` +
@@ -187,9 +183,6 @@ export function renderSignatureHtml(sig: SignatureRecord, assets: EmailAssets = 
     ? `<div style="margin-top:4px;color:#64748b;font-size:11px;line-height:1.3;font-family:Inter,Arial,sans-serif;">${THYLEADS_ADDRESS_LINES.map((line) => `<div>${line}</div>`).join("")}</div>`
     : "";
 
-  // Outer card wrapper. Forces a white surface that survives Gmail dark-mode
-  // partial inversion, with explicit border + radius + subtle shadow that
-  // common clients (Gmail web/iOS/Android, Apple Mail, Outlook 365) respect.
   const disclaimer = THYLEADS_DISCLAIMER
     ? `<div style="max-width:720px;margin-top:10px;padding:0 4px;font-family:Inter,Arial,sans-serif;font-size:10px;line-height:1.5;color:#94a3b8;font-style:italic;">${THYLEADS_DISCLAIMER}</div>`
     : "";

@@ -6,11 +6,6 @@ import { enterpriseActor, companyMembers } from "@/lib/enterprise";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Team Projects: one row per SDR, replacing the agency's Client Projects table.
-//
-// The agency asks "how is each CLIENT doing?"; an enterprise asks "how is each of MY
-// PEOPLE doing?" — same table, different unit. Meetings are attributed by salesRep,
-// which is the field the meeting record already carries.
 
 type Detail = {
   salesRep?: string;
@@ -24,9 +19,6 @@ type Detail = {
 
 const norm = (s: string): string => String(s || "").trim().toLowerCase();
 
-// Read against the meetingStatus enum the records actually use. Everything other than
-// "still to happen" and "didn't happen" implies the meeting took place, so later stages
-// (opportunity, contractSent, dealWon…) all count towards target rather than being lost.
 const PENDING = new Set(["scheduled"]);
 const MISSED = new Set(["noShow"]);
 const isAchieved = (s: string): boolean => {
@@ -46,8 +38,6 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const members = await companyMembers(actor.companyId);
 
-  // Meetings belonging to this company's people. Matching on salesRep by name keeps this
-  // working for meetings imported before the SDR had an account.
   const filter: Record<string, unknown> = { companyId: actor.companyId };
   if (month) filter.month = month;
   if (year) filter.year = year;
@@ -65,7 +55,6 @@ export async function GET(req: NextRequest) {
 
   const now = Date.now();
   const rows = members.map((m) => {
-    // An SDR is matched by full name or first name — whichever the meeting recorded.
     const keys = [norm(m.name), norm(m.name.split(" ")[0]), norm(m.email.split("@")[0])];
     const mine = keys.flatMap((k) => byRep.get(k) || []);
     const seen = new Set<Detail>();
@@ -78,8 +67,6 @@ export async function GET(req: NextRequest) {
     const monthlyTarget = m.monthlyTarget || 0;
     const completionPct = monthlyTarget > 0 ? Math.min(999, Math.round((achieved / monthlyTarget) * 100)) : null;
 
-    // Health reads the last 30 days rather than the whole month, so a strong start does
-    // not mask someone who has since gone quiet.
     const recent = meetings.filter((d) => {
       const t = Date.parse(String(d.meetingDate || ""));
       return Number.isFinite(t) && now - t <= 30 * 86_400_000;

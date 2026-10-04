@@ -46,7 +46,7 @@ async function notifyAdminsOnSubmit(intakeId: string, projectId: string, clientN
       <p><strong>${escapeHtml(clientName)}</strong> just submitted their v13 onboarding form from the client portal.</p>
       <p>Open the intake in the admin dashboard to review every answer.</p>
       <p style="font-size:12px;color:#64748b;">Intake id: <code>${escapeHtml(intakeId)}</code></p>
-      <p>— Thyleads</p>
+      <p>— Harvin</p>
     </div>`;
   await sendEmail({
     to: recipients,

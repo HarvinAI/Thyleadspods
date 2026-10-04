@@ -2,21 +2,16 @@ import mongoose, { Schema } from "mongoose";
 
 const modelName = "OnboardingClient";
 
-// Single status field tracks the linear journey:
-// new_client → form_pending → form_received → accounts_in_progress
-// → awaiting_approval → data_team_extracting → ready
 const OnboardingClientSchema = new Schema({
   name: { type: String, required: true },
-  contactEmail: { type: String, default: "" },           // client's email — receives the form + approval emails
+  contactEmail: { type: String, default: "" },
   status: { type: String, default: "new_client", index: true },
-  ownerEmail: { type: String, default: "" },             // GTM Engineer email
-  dataTeamEmail: { type: String, default: "" },          // Data Team email
-  // ICP captured from the form once it's submitted (denormalized for fast UI rendering)
+  ownerEmail: { type: String, default: "" },
+  dataTeamEmail: { type: String, default: "" },
   icp: { type: String, default: "" },
   jobTitles: { type: [String], default: [] },
   competitors: { type: [String], default: [] },
   notes: { type: String, default: "" },
-  // Timestamps for each milestone
   contractSignedAt: { type: Date, default: Date.now },
   formSentAt: { type: Date, default: null },
   formSubmittedAt: { type: Date, default: null },

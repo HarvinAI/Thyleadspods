@@ -26,12 +26,6 @@ function slug(s: string): string {
   return (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "").replace(/^-+|-+$/g, "");
 }
 
-// Moves the client portal logins between domains. `from`/`to` default to
-// harvin.ai -> thyleads.com (the revert); pass them explicitly to go the other way.
-//
-// IMPORTANT: stage and prod share ONE database, so this is never environment-scoped
-// — whatever it renames is what BOTH portals will show. Defaults to a dry run;
-// `apply: true` writes, and the old username stops working the moment it does.
 export async function POST(req: NextRequest) {
   let body: { actor?: string; apply?: boolean; from?: string; to?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
@@ -57,8 +51,6 @@ export async function POST(req: NextRequest) {
 
   const legacy = new RegExp(`@${fromDomain.replace(/\./g, "\\.")}$`, "i");
 
-  // Invited team members keep their own real addresses — only the org admin (or
-  // a legacy client with no orgRole) is the generated portal login.
   const clients = await UserModel.find({ role: "client", email: legacy })
     .select("_id email name projectId orgId orgRole")
     .lean<ClientRow[]>();
@@ -89,8 +81,6 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // A tombstone stops a deleted login being auto-reprovisioned. Mirror it onto the
-  // target domain or a deleted client would quietly come back under the new name.
   const projects = await Project.find({}).select("id clientName clientId").lean<{ id: string; clientName?: string; clientId?: string }[]>();
   const liveLocalParts = new Set(
     projects.map((p) => slug(p.clientName || "") || slug(p.clientId || "") || slug(p.id)).filter(Boolean),
@@ -139,9 +129,6 @@ export async function POST(req: NextRequest) {
     await DeletedSeedEmail.updateOne({ email }, { $set: { email } }, { upsert: true }).catch(() => undefined);
   }
 
-  // Drop the mirrors this endpoint previously created on the domain we are leaving:
-  // a tombstone there is only a mirror if the same local part is also tombstoned on
-  // the domain we are moving to. Anything else is left alone.
   const staleMirrors: string[] = [];
   for (const t of tombstones) {
     const local = (t.email || "").split("@")[0];

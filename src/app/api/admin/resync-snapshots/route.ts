@@ -15,8 +15,6 @@ async function isSuperadmin(email: string): Promise<boolean> {
   return (u?.role || "") === "superadmin";
 }
 
-// Force the background worker to re-sync a project's campaign snapshots (picks up
-// mapping fixes without waiting for the 20-min periodic re-sync).
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   if (!(await isSuperadmin(String(body.actor || "")))) {

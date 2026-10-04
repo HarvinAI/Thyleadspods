@@ -39,9 +39,6 @@ export async function GET(req: NextRequest) {
     ? await CampaignSnapshot.find({ localId: { $in: localIds } }).select("localId totalLeads leadStatusCounts analytics uniqueReplies positiveReplies syncedAt").lean<Array<{ localId: string; totalLeads?: number; leadStatusCounts?: Record<string, number>; analytics?: Record<string, unknown> | null; uniqueReplies?: number; positiveReplies?: number; syncedAt?: Date }>>()
     : [];
   const leadsByLocal = new Map(snaps.map((s) => [s.localId, s.totalLeads || 0]));
-  // Derive the live metrics the campaign card shows from the DB snapshot, so the new
-  // card design renders for EVERY linked campaign even when the live Smartlead list
-  // fetch is empty/rate-limited (which is why some clients showed the old design).
   const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const liveStatsByLocal = new Map<string, Record<string, number>>();
   for (const s of snaps) {
@@ -56,19 +53,16 @@ export async function GET(req: NextRequest) {
       unsub: num(a.unsubscribed_count),
     });
   }
-  // Bucket Smartlead's per-lead statuses into the 4 buckets shown on the card.
   const bucketOf = (raw: string): "completed" | "blocked" | "inProgress" | "notStarted" => {
     const s = String(raw || "").toLowerCase();
     if (/complet/.test(s)) return "completed";
     if (/block|bounce|stopped|revenue/.test(s)) return "blocked";
     if (/not.?start|pending|paused|^$/.test(s)) return "notStarted";
-    return "inProgress"; // started / inprogress / in_sequence / etc.
+    return "inProgress";
   };
   const statsByLocal = new Map<string, { total: number; notStarted: number; inProgress: number; completed: number; blocked: number }>();
   for (const s of snaps) {
     const total = s.totalLeads || 0;
-    // campaign_lead_stats is what the provider's own dashboard shows, and it is exact
-    // rather than a bounded sample, so use it whenever the sync captured it.
     const cls = (s.analytics as Record<string, unknown> | undefined)?.campaign_lead_stats as Record<string, unknown> | undefined;
     if (cls && Number(cls.total) > 0) {
       const t = num(cls.total);
@@ -90,18 +84,9 @@ export async function GET(req: NextRequest) {
       else if (b === "blocked") blocked += n;
       else if (b === "inProgress") inProgress += n;
     }
-    // Anything not surveyed / not started falls into "not started" so the buckets
-    // always sum to the real total (leadStatusCounts is a bounded sample).
     const notStarted = Math.max(0, total - completed - blocked - inProgress);
     statsByLocal.set(s.localId, { total, notStarted, inProgress, completed, blocked });
   }
-  // How far through the campaign each one actually is.
-  //
-  // Counting only leads who finished the WHOLE sequence is too coarse: a 4-step campaign
-  // that has delivered step 1 to everybody has genuinely done a quarter of its work, but
-  // reads 0% for days. Progress is measured per step — a lead on step 1 of 4 is 25% done
-  // — while a lead that stopped (replied, bounced, unsubscribed) counts as fully done,
-  // because no further email is coming for them.
   const TERMINAL = ["replied", "bounced", "unsubscribed", "stopped", "completed"];
   const stepsByLocal = new Map<string, number>();
   for (const c of campaigns) {
@@ -110,14 +95,6 @@ export async function GET(req: NextRequest) {
     stepsByLocal.set(c.id as string, own || (Array.isArray(snapSeq?.sequences) ? snapSeq!.sequences!.length : 0));
   }
 
-  // Emails delivered is the freshest measure of progress there is — it is the same
-  // number as "sequence steps completed", and it does not wait for the per-lead sync to
-  // catch up. Counting finished leads alone left a campaign that had emailed all five
-  // recipients reading 0%, because none had reached the end of a four-step sequence.
-  //
-  // The one thing the email count cannot see is that a lead who replied or bounced will
-  // never receive the rest of their sequence. Those undelivered steps are written off,
-  // which is what lets a genuinely finished campaign reach 100% instead of stalling.
   const terminalByLocal = new Map<string, { count: number; steps: number }>();
   if (localIds.length) {
     const agg = await CampaignEnrolment.aggregate([
@@ -139,7 +116,6 @@ export async function GET(req: NextRequest) {
     const completionPct = (() => {
       if (ended) return 100;
       if (!planned) return null;
-      // Steps that will never be delivered because the lead already stopped.
       const writtenOff = n ? Math.max(0, term.count * n - term.steps) : 0;
       const done = Math.min(planned, (live?.sent || 0) + writtenOff);
       const everyLeadDone = !!leadTotals && leadTotals.total > 0 && term.count >= leadTotals.total;
@@ -159,9 +135,6 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  // The demo client renders synthetic campaigns, so anything created here could never be
-  // displayed — but the create path still reached the provider, leaving a real campaign
-  // in the live account with no UI able to show or remove it.
   const demoGuard = await req.clone().json().catch(() => ({} as { projectId?: string }));
   if (isDemoProject(String((demoGuard as { projectId?: string }).projectId || ""))) {
     return NextResponse.json({ error: "Acme Demo is a synthetic dataset — campaigns cannot be created against it." }, { status: 400 });
@@ -177,8 +150,6 @@ export async function POST(req: NextRequest) {
   }
   const id = body.id || (typeof crypto !== "undefined" && "randomUUID" in crypto ? `cmp_${crypto.randomUUID()}` : `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
-  // Campaign names always carry their client. Resolved from the project rather than the
-  // request body so a caller cannot skip it by omitting clientName.
   const owningProject = await Project.findOne({ id: String(body.projectId) }).select("clientName").lean<{ clientName?: string } | null>();
   const resolvedClientName = owningProject?.clientName || String(body.clientName || "");
   const campaignName = enforceCampaignName(resolvedClientName, String(body.name || ""));
@@ -200,9 +171,6 @@ export async function POST(req: NextRequest) {
 
   if (wantsPush) {
     try {
-      // Through the engine: it creates the campaign on whichever provider is active and
-      // records the binding, so this route never names a vendor and the campaign can be
-      // repointed later without touching it.
       const created = await emailEngine.createCampaign({
         harvinId: id, projectId: String(body.projectId), actor: actor || undefined, name: campaignName,
       });

@@ -96,7 +96,6 @@ export default function AccountSignals({ projectId, actorEmail }: { projectId: s
 
   return (
     <div className="space-y-4">
-      {/* Weights editor */}
       <div className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2"><Sliders size={15} className="text-[#C94C1E]" /> Signal weights for this client</h3>
@@ -138,7 +137,6 @@ export default function AccountSignals({ projectId, actorEmail }: { projectId: s
         {msg && <p className="mt-2 text-[11px] font-medium text-[#C94C1E]">{msg}</p>}
       </div>
 
-      {/* Ranked accounts */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 gap-3 flex-wrap">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2"><TrendingUp size={15} className="text-[#C94C1E]" /> Accounts ranked by signal score</h3>

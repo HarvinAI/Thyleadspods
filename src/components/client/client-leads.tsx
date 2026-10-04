@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Compo
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil, FileText } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil, FileText } from "lucide-react";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import EditRowModal from "@/components/client/edit-row-modal";
 import { downloadCsv } from "@/lib/csv-download";
@@ -18,6 +18,7 @@ import { defaultCampaignName } from "@/lib/campaign-naming";
 import FlipStats from "@/components/flip-stats";
 import { LEAD_STAGES, stageLabel } from "@/lib/lead-stages";
 import { looksNumericColumn, valuesAreNumeric } from "@/lib/numeric-columns";
+import UploadScopePicker, { type UploadScope } from "@/components/client/upload-scope-picker";
 
 const STAGE_ACCENT: Record<string, string> = {
   amber: "bg-amber-100 text-amber-700 ring-amber-200",
@@ -59,9 +60,27 @@ const STATUS_TONE: Record<string, string> = {
 
 type LeadStatusView = { key: string; label: string; cls: string; dot: string };
 
-// The lead's tracked status, linked to the inbox. Priority: the lead's own inbox
-// reply wins; account-level "Inbox DNC" (a burned account) and manual account DNC are
-// shown distinctly so they're differentiable from a personal reply.
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function formatImported(raw: string | undefined | null): { primary: string; secondary: string; iso: string } | null {
+  const str = String(raw || "").trim();
+  if (!str) return null;
+  const d = new Date(str);
+  if (!Number.isFinite(d.getTime())) return { primary: str, secondary: "", iso: str };
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return {
+    primary: `${MONTH_ABBR[d.getMonth()]} ${d.getDate()}`,
+    secondary: sameYear ? "" : String(d.getFullYear()),
+    iso: d.toISOString().slice(0, 10),
+  };
+}
+
+function isNetNewLead(r: LeadRow): boolean {
+  if (r.leadVerified) return false;
+  if (r.leadDnc || r.accountDnc || r.inboxDnc) return false;
+  return (r.stage || "icp_in_progress") !== "junk";
+}
+
 function effectiveLeadStatus(r: LeadRow): LeadStatusView {
   if (r.leadDnc) return { key: "lead_dnc", label: "DNC", cls: "bg-rose-100 text-rose-700", dot: "bg-rose-500" };
   if (r.replyStatus?.key === "dnc") return { key: "inbox_dnc", label: "Inbox DNC", cls: "bg-rose-600 text-white", dot: "bg-white" };
@@ -93,24 +112,14 @@ const CARD_TONE: Record<string, { chip: string; bar: string }> = {
   rose: { chip: "bg-rose-100 text-rose-700", bar: "bg-rose-500" },
 };
 
-// The stages an operator actually works from. The intermediate enrichment steps
-// (Unverified ICP, Email Enrichment, Email Verified) were internal pipeline detail and
-// are no longer surfaced as filters; DNC is, because it is the one a user needs to see
-// and act on.
 const LEAD_CARDS: Array<{ key: string; label: string; tone: string; icon: ComponentType<{ size?: number; className?: string }>; clickable: boolean }> = [
-  { key: "icp_in_progress", label: "ICP Enrichment in progress", tone: "amber", icon: Sparkles, clickable: true },
-  { key: "final", label: "Final Lead List", tone: "emerald", icon: ListChecks, clickable: true },
-  { key: "junk", label: "Junk Leads", tone: "rose", icon: Trash2, clickable: true },
+  { key: "net_new", label: "Net New Leads", tone: "amber", icon: Sparkles, clickable: true },
+  { key: "junk", label: "Junk Leads", tone: "slate", icon: Trash2, clickable: true },
   { key: "dnc", label: "DNC Leads", tone: "rose", icon: Ban, clickable: true },
 ];
 
-// Where a bulk "Move to" can send a lead: the stages the pipeline above actually shows.
-// The cards were cut to four (ICP -> Final -> Junk, plus DNC), but the bar kept offering
-// every stage the model has ever had — so moving leads to Unverified ICP, Email
-// Enrichment or Email Verified filed them under a heading no card counts and no filter
-// lists, which is a place you cannot find them again. DNC stays out of this list on
-// purpose: it is a flag on a lead, not a stage, and has its own button.
-const MOVE_TO_STAGES = LEAD_STAGES.filter((s) => LEAD_CARDS.some((c) => c.key === s.key));
+const MOVE_TO_STAGE_KEYS = new Set(["icp_in_progress", "final", "junk"]);
+const MOVE_TO_STAGES = LEAD_STAGES.filter((s) => MOVE_TO_STAGE_KEYS.has(s.key));
 
 type LeadGoogleSheetMeta = {
   sheetUrl: string;
@@ -131,7 +140,6 @@ type LeadListResponse = {
   columns: LeadColumn[];
   accountColumns?: Array<{ key: string; label: string; type: string }>;
   hiddenDefaultKeys?: string[];
-  /** Headers in the file the Required Format does not ask for. */
   columnsOutsideFormat?: string[];
   columnOrder?: string[];
   syncedNow?: boolean;
@@ -148,8 +156,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const isSuperadmin = authUser?.role === "superadmin";
   const canManageSheets = ["pod", "admin", "superadmin"].includes(authUser?.role || "");
   const { data, loading, refreshing, error, refresh: fetchData, mutate } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
-  // All campaigns for this project (so the Campaign filter lists every campaign
-  // associated with the client's accounts/leads — not only those on loaded rows).
   const [projectCampaignNames, setProjectCampaignNames] = useState<string[]>([]);
   useEffect(() => {
     if (!projectId) return;
@@ -162,7 +168,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         if (cancelled) return;
         const names = Array.isArray(json?.campaigns) ? json.campaigns.map((c: { name?: string }) => String(c?.name || "").trim()).filter(Boolean) : [];
         setProjectCampaignNames(Array.from(new Set(names)));
-      } catch { /* filter still works off loaded rows */ }
+      } catch {  }
     })();
     return () => { cancelled = true; };
   }, [projectId]);
@@ -178,6 +184,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [campaignFilter, setCampaignFilter] = useState<Set<string>>(new Set());
   const [emailFilter, setEmailFilter] = useState<Set<string>>(new Set());
   const [addedFrom, setAddedFrom] = useState("");
+  const [uploadScope, setUploadScopeRaw] = useState<UploadScope | null>(null);
   const [addedTo, setAddedTo] = useState("");
   const toggleStatus = useCallback((v: string) => setStatusFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; }), []);
   const toggleEmail = useCallback((v: string) => setEmailFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; }), []);
@@ -206,7 +213,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const dragColIdx = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
-
   useEffect(() => {
     if (!focusLeadId || loading) return;
     const exists = (data?.rows || []).some((r) => r.id === focusLeadId);
@@ -224,8 +230,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusLeadId, loading]);
 
-  // Refresh when accounts change in the Accounts tab (verify/junk/DNC) so the lead
-  // statuses and the verification-gated "ICP Enrichment in progress" count stay in sync.
   useEffect(() => {
     const onAccountsChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ projectId?: string }>).detail;
@@ -263,6 +267,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }, [actorEmail, projectId, fetchData, verifiedOnly]);
 
   const rows = useMemo(() => data?.rows || [], [data?.rows]);
+  const bucketCounts = useMemo(() => {
+    let net_new = 0, junk = 0, dnc = 0;
+    for (const r of rows) {
+      if (r.leadDnc || r.accountDnc || r.inboxDnc) { dnc++; continue; }
+      if ((r.stage || "icp_in_progress") === "junk") { junk++; continue; }
+      if (isNetNewLead(r)) net_new++;
+    }
+    return { net_new, junk, dnc } as Record<string, number>;
+  }, [rows]);
   const columns = useMemo<LeadColumn[]>(() => {
     const all = (data?.columns || []).filter((c) => c.key !== "website");
     const hidden = new Set(data?.hiddenDefaultKeys || []);
@@ -307,9 +320,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     const q = search.trim().toLowerCase();
     const matchesStatus = (r: LeadRow): boolean => {
       if (statusFilter.size === 0) return true;
-      // Match the lead's single EFFECTIVE (displayed) status. "In Campaign" is exclusive
-      // (a lead that replied shows "Replied", not "In Campaign"), so selecting No reply +
-      // In Campaign never brings in Replied/Follow-up/Bounced rows.
       return statusFilter.has(effectiveLeadStatus(r).key);
     };
     const rowHasEmail = (r: LeadRow): boolean => {
@@ -327,15 +337,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     };
     const matchesStage = (r: LeadRow): boolean => {
       if (stageFilter === "all") return true;
-      // DNC is not an enrichment stage — it is a state reached from the lead, its
-      // account, or its replies, so it is matched the same way the badge decides it.
       if (stageFilter === "dnc") return !!(r.leadDnc || r.accountDnc || r.inboxDnc);
+      if (stageFilter === "net_new") return isNetNewLead(r);
       const s = r.stage || "icp_in_progress";
-      if (stageFilter === "icp_in_progress") return s === "icp_in_progress" && !!r.accountVerified;
-      // Leads whose account has not been verified yet: they sit before the pipeline
-      // starts, so no stage card claims them. Without this they were in the total and
-      // nowhere else, with no way to list them.
-      if (stageFilter === "pre_pipeline") return s === "icp_in_progress" && !r.accountVerified;
+      if (stageFilter === "junk") return s === "junk" && !(r.leadDnc || r.accountDnc || r.inboxDnc);
       return s === stageFilter;
     };
     const matchesTitle = (r: LeadRow): boolean => titleFilter.size === 0 || titleFilter.has(String(r.extras?.["job_title"] || "").trim());
@@ -344,7 +349,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       const cs = r.campaigns || [];
       const inSel = (campaignFilter.has("__none") && cs.length === 0) || cs.some((c) => campaignFilter.has(c));
       if (!inSel) return false;
-      // When filtering by campaign, never include DNC or Not Interested leads.
       if (r.leadDnc || r.accountDnc || r.inboxDnc || r.replyStatus?.key === "dnc" || r.replyStatus?.key === "not_interested") return false;
       return true;
     };
@@ -372,7 +376,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       if (addedTo && day > addedTo) return false;
       return true;
     };
-    const base = rows.filter((r) => (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesEmail(r) && matchesStage(r) && matchesTitle(r) && matchesCampaign(r) && matchesAccount(r) && matchesAdded(r));
+    const base = rows.filter((r) => (!uploadScope || uploadScope.ids.has(r.id)) && (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesEmail(r) && matchesStage(r) && matchesTitle(r) && matchesCampaign(r) && matchesAccount(r) && matchesAdded(r));
     if (!q) return base;
     return base.filter((r) => {
       for (const v of Object.values(r.extras || {})) {
@@ -380,24 +384,14 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       }
       return false;
     });
-  }, [rows, search, statusFilter, emailFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters, campaignFilter, addedFrom, addedTo]);
+  }, [rows, search, statusFilter, emailFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters, campaignFilter, addedFrom, addedTo, uploadScope]);
 
-  /**
-   * Apply a change to the rows it touched, then reconcile in the background.
-   *
-   * Every one of these actions used to await a full refetch of the list, so the whole
-   * table — every row object, every avatar, the stat cards — was replaced a beat after
-   * the click. That replacement is what reads as a flicker. The server is still the
-   * authority; it just stops being the thing the interface waits for.
-   */
   const patchRows = useCallback((ids: string[], patch: Partial<LeadRow>) => {
     const idSet = new Set(ids);
     mutate((prev) => {
       if (!prev) return prev as unknown as LeadListResponse;
       return { ...prev, rows: (prev.rows || []).map((r) => (idSet.has(r.id) ? { ...r, ...patch } : r)) };
     });
-    // Quietly re-sync once the write has settled, so derived counts catch up without the
-    // table being torn down while someone is still looking at it.
     window.setTimeout(() => { void fetchData(); }, 1200);
   }, [mutate, fetchData]);
 
@@ -412,7 +406,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, stage }),
       });
       if (res.ok) { setSelected(new Set()); patchRows(ids, { stage }); }
-    } catch { /* ignore */ } finally { setMovingStage(false); }
+    } catch {  } finally { setMovingStage(false); }
   }
 
   async function pushVerified(ids: string[]) {
@@ -425,13 +419,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified: true }),
       });
       if (res.ok) { setSelected(new Set()); setVerifyBlock(null); patchRows(ids, { leadVerified: true }); }
-    } catch { /* ignore */ } finally { setMovingStage(false); }
+    } catch {  } finally { setMovingStage(false); }
   }
 
   async function verifyLeads(verified: boolean) {
     const ids = filteredIds.filter((id) => selected.has(id));
     if (ids.length === 0) return;
-    // Un-verify (remove) has no eligibility rules — apply directly.
     if (!verified) {
       setMovingStage(true);
       try {
@@ -441,11 +434,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified: false }),
         });
         if (res.ok) { setSelected(new Set()); patchRows(ids, { leadVerified: false }); }
-      } catch { /* ignore */ } finally { setMovingStage(false); }
+      } catch {  } finally { setMovingStage(false); }
       return;
     }
-    // Partition the selection: DNC / Not-Interested leads can never enter the
-    // Verified Database. Surface exactly which ones (and why) before pushing.
     const selectedRows = filtered.filter((r) => selected.has(r.id));
     const blocked: Array<{ name: string; email: string; reason: string }> = [];
     const eligibleIds: string[] = [];
@@ -470,7 +461,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, dnc }),
       });
       if (res.ok) { setSelected(new Set()); patchRows(ids, { leadDnc: dnc }); }
-    } catch { /* ignore */ } finally { setMovingStage(false); }
+    } catch {  } finally { setMovingStage(false); }
   }
 
   const leadName = (r: LeadRow): string => {
@@ -494,8 +485,16 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     for (const v of Object.values(r.extras || {})) { const s = String(v || "").trim(); if (EMAIL_RE.test(s)) return s.toLowerCase(); }
     return "";
   };
-  // LinkedIn pick mode (HeyReach campaigns): leads are staged by their LinkedIn
-  // profile URL instead of email. Rows without one can't be added.
+
+  const leadsOfVerifiedAccounts = rows.filter((r) => r.accountVerified && !r.leadVerified && !verifyBlockReason(r));
+
+  async function verifyLeadsOfVerifiedAccounts() {
+    const ids = leadsOfVerifiedAccounts.map((r) => r.id);
+    if (ids.length === 0) return;
+    const accounts = new Set(leadsOfVerifiedAccounts.map((r) => r.accountDomain || "")).size;
+    if (!window.confirm(`Push ${ids.length} lead${ids.length === 1 ? "" : "s"} from ${accounts} verified account${accounts === 1 ? "" : "s"} to the Verified Database?`)) return;
+    await pushVerified(ids);
+  }
   const requireLinkedin = pickMode?.channel === "linkedin";
   const linkedinOfRow = (r: LeadRow): string => {
     const ex = r.extras || {};
@@ -602,8 +601,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     }
   }
 
-  // Distinct reply statuses present, for the filter chips. "dnc" is handled by the
-  // dedicated Inbox DNC / DNC chips below, so it is excluded from the auto list.
   const statusOptions = useMemo(() => {
     const seen = new Map<string, { key: string; label: string; tone: string }>();
     for (const r of rows) if (r.replyStatus && r.replyStatus.key !== "dnc") seen.set(r.replyStatus.key, { key: r.replyStatus.key, label: r.replyStatus.label, tone: r.replyStatus.tone });
@@ -614,7 +611,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const anyAccountDnc = useMemo(() => rows.some((r) => r.accountDnc && !r.leadDnc && !r.inboxDnc && !r.replyStatus), [rows]);
   const anyLeadDnc = useMemo(() => rows.some((r) => r.leadDnc), [rows]);
 
-  // Distinct job titles present, for the Job Title filter dropdown.
   const titleOptions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const r of rows) {
@@ -630,7 +626,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const campaignOptions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const r of rows) for (const c of (r.campaigns || [])) counts.set(c, (counts.get(c) || 0) + 1);
-    // Include every project campaign, even those with no leads in the current view.
     for (const name of projectCampaignNames) if (!counts.has(name)) counts.set(name, 0);
     return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
   }, [rows, projectCampaignNames]);
@@ -673,10 +668,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }, []);
 
   const accountFilterGroups = useMemo<AccountFilterGroup[]>(() => accountColumns.map((c) => {
-    // A quantity gets a range, whatever type was recorded against it. Columns surfaced
-    // from the Required Format are stored as text regardless of what they hold, so
-    // trusting the type alone left Employee Count and MAU offering a tick-list of every
-    // distinct number in the file.
     const numericByName = looksNumericColumn(c.label || c.key)
       && valuesAreNumeric((acctDistinct[c.key] || new Map<string, number>()).keys());
     if (c.type === "number" || numericByName) {
@@ -749,14 +740,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const appliedFilterCount = (titleFilter.size > 0 ? 1 : 0) + (statusFilter.size > 0 ? 1 : 0) + (emailFilter.size > 0 ? 1 : 0) + (campaignFilter.size > 0 ? 1 : 0) + acctAppliedCount;
   const clearAllLeadFilters = useCallback(() => { setTitleFilter(new Set()); setStatusFilter(new Set()); setEmailFilter(new Set()); setCampaignFilter(new Set()); setAcctFilters({}); setAcctNumFilters({}); }, []);
 
-  // Leads kept OUT of the tab for missing a mandatory column. Shown inside the Filters
-  // modal with every column so the user can see which field is blank, and exported so
-  // they can fill it in and re-upload.
   const rejectedLeadColumns = useMemo(() => {
     const out = (data?.columns || []).filter((c) => c.key !== "website").map((c) => ({ key: c.key, label: c.label }));
     const seen = new Set(out.map((c) => c.key));
-    // A key that exists only on rejected rows still needs a column, otherwise a file
-    // whose rows were ALL rejected would show nothing.
     for (const r of (data?.rejectedRows || [])) {
       for (const k of Object.keys(r.extras || {})) {
         if (seen.has(k)) continue;
@@ -788,8 +774,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }
 
   const filteredIds = useMemo(() => filtered.map((r) => r.id), [filtered]);
-  // Cap rendered DOM rows so switching to a 10k+ lead list stays snappy. Selection,
-  // export and counts still operate on the full filtered set, not just what's shown.
   const RENDER_CAP = 600;
   const orderedFiltered = useMemo(() => {
     if (!pickMode) return filtered;
@@ -800,7 +784,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }, [filtered, pickMode, selected]);
   const visibleRows = useMemo(() => orderedFiltered.slice(0, RENDER_CAP), [orderedFiltered]);
   const capped = filtered.length > RENDER_CAP;
-  // In LinkedIn pick mode, select-all and its counters only span rows with a LinkedIn URL.
   const selectableIds = useMemo(() => (requireLinkedin ? filtered.filter(rowPickable).map((r) => r.id) : filteredIds),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [filtered, filteredIds, requireLinkedin]);
@@ -831,12 +814,21 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     });
   }
   function clearSelection() { setSelected(new Set()); }
+  function setUploadScope(scope: UploadScope | null) {
+    setUploadScopeRaw(scope);
+    setSelected(new Set());
+  }
 
   function exportRows(scope: "selected" | "all") {
     const source = scope === "selected" ? filtered.filter((r) => selected.has(r.id)) : filtered;
     if (source.length === 0) return;
-    const headerRow = columns.map((c) => c.label);
-    const dataRows = source.map((r) => columns.map((c) => r.extras?.[c.key] || ""));
+    const headerRow = [...columns.map((c) => c.label), "Status", "Campaign", "Date Imported"];
+    const dataRows = source.map((r) => [
+      ...columns.map((c) => r.extras?.[c.key] || ""),
+      effectiveLeadStatus(r).label,
+      (r.campaigns || []).join(", "),
+      formatImported(r.addedAt)?.iso || "",
+    ]);
     const csv = [headerRow, ...dataRows].map((row) =>
       row.map((cell) => {
         const s = String(cell ?? "");
@@ -858,7 +850,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
   return (
     <div>
-      {/* Header (above cards) — mirrors the Accounts toolbar layout */}
       <div className="flex items-end justify-between gap-3 flex-wrap mb-3">
         <div className="min-w-0">
           <button
@@ -898,13 +889,16 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           </div>
           <div className="inline-flex items-center gap-1 h-9 px-2.5 bg-white border border-slate-200 rounded-lg shrink-0" title="Filter by the date leads were added">
             <CalendarDays size={13} className="text-slate-400 shrink-0" />
-            <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added from" />
+            <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Date imported from" />
             <span className="text-slate-300 text-xs">–</span>
-            <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added to" />
+            <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Date imported to" />
             {(addedFrom || addedTo) && (
               <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
             )}
           </div>
+          {!verifiedOnly && (
+            <UploadScopePicker projectId={projectId} actorEmail={actorEmail} kind="leads" value={uploadScope} onChange={setUploadScope} />
+          )}
           <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </button>
@@ -968,6 +962,37 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         </div>
       </div>
 
+      {!pickMode && (isAdmin || canDnc) && !readOnly && leadsOfVerifiedAccounts.length > 0 && (
+        <div className="mb-3 text-xs px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-900 flex items-center justify-between gap-3 flex-wrap">
+          <span>
+            <b>{leadsOfVerifiedAccounts.length.toLocaleString()}</b> lead{leadsOfVerifiedAccounts.length === 1 ? "" : "s"} belong to verified accounts but {leadsOfVerifiedAccounts.length === 1 ? "is" : "are"} not verified yet.
+          </span>
+          <button
+            onClick={() => void verifyLeadsOfVerifiedAccounts()}
+            disabled={movingStage}
+            className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md disabled:opacity-60"
+          >
+            <BadgeCheck size={12} /> Verify all {leadsOfVerifiedAccounts.length.toLocaleString()}
+          </button>
+        </div>
+      )}
+
+      {uploadScope && (
+        <div className="mb-3 text-xs px-3 py-2 rounded-lg border border-[#C94C1E]/25 bg-[#FEF3EE] text-slate-700 flex items-center justify-between gap-3 flex-wrap">
+          <span>
+            Showing <b>{filtered.length.toLocaleString()}</b> of {uploadScope.ids.size.toLocaleString()} lead{uploadScope.ids.size === 1 ? "" : "s"} from <b>{uploadScope.label}</b>
+            {filtered.length < uploadScope.ids.size ? " (the rest are hidden by other filters)" : ""}.
+            {!pickMode && (isAdmin || canDnc) && !readOnly ? " Select them and press Push to Verified DB." : ""}
+          </span>
+          <span className="flex items-center gap-2 shrink-0">
+            {selectableIds.length > 0 && !allVisibleSelected && (
+              <button onClick={toggleAllVisible} className="px-2.5 py-1 font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-md">Select all {selectableIds.length.toLocaleString()}</button>
+            )}
+            <button onClick={() => setUploadScope(null)} className="px-2.5 py-1 font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-md">Show every upload</button>
+          </span>
+        </div>
+      )}
+
       {(uploadError || uploadFlash) && (
         <div className={`mb-3 text-xs px-3 py-2 rounded-lg border flex items-center justify-between gap-3 ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
           <span>{uploadError || uploadFlash}</span>
@@ -981,17 +1006,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
       {!hideStats && (
       <FlipStats kind="leads" projectId={projectId} actor={actorEmail}>
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
-          {/* Total first, badged the way Accounts is.
-              The four cards after it describe the pipeline, which only starts once an
-              account is verified — so they never add up to the lead count, and the
-              difference used to be explained in a paragraph nobody could parse. Stating
-              the total and splitting it verified / not verified says the same thing in
-              the shape people already read on the Accounts tab. */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           {(() => {
             const totalLeads = rows.length;
-            const verifiedLeads = rows.filter((r) => r.accountVerified).length;
-            const waiting = Math.max(0, totalLeads - verifiedLeads);
+            const verifiedLeads = rows.filter((r) => r.leadVerified).length;
             const on = stageFilter === "all";
             return (
               <button
@@ -1005,29 +1023,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <p className="text-[26px] font-bold text-slate-900 mt-2 tabular-nums leading-none">{totalLeads.toLocaleString()}</p>
                 <p className="text-[11.5px] font-semibold text-slate-500 mt-1">Total leads</p>
                 <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                  <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700">
+                  <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700" title="Already pushed to the Verified Database">
                     <BadgeCheck size={10} /> {verifiedLeads.toLocaleString()} verified
                   </span>
-                  {waiting > 0 && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => { e.stopPropagation(); setStageFilter(stageFilter === "pre_pipeline" ? "all" : "pre_pipeline"); }}
-                      onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setStageFilter(stageFilter === "pre_pipeline" ? "all" : "pre_pipeline"); } }}
-                      title="Their account is not verified yet, so the pipeline has not started for them"
-                      className={`inline-flex items-center gap-1 text-[10.5px] font-semibold px-1 rounded cursor-pointer ${
-                        stageFilter === "pre_pipeline" ? "text-[#C94C1E] bg-[#C94C1E]/10" : "text-slate-500 hover:text-slate-700"
-                      }`}
-                    >
-                      {waiting.toLocaleString()} not verified
-                    </span>
-                  )}
                 </div>
               </button>
             );
           })()}
           {LEAD_CARDS.map((card) => {
-            const value = data?.stageCounts?.[card.key] ?? 0;
+            const value = bucketCounts[card.key] ?? 0;
             const pct = rows.length ? Math.round((value / rows.length) * 100) : 0;
             const t = CARD_TONE[card.tone] || CARD_TONE.slate;
             const Icon = card.icon;
@@ -1053,10 +1057,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       </FlipStats>
       )}
 
-
-
-    {/* The Required Format is the contract — a header outside it is not imported, and
-        saying so beats leaving somebody to hunt for a column that never arrived. */}
     {(data?.columnsOutsideFormat?.length || 0) > 0 && (
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] text-amber-900">
         <b>{data!.columnsOutsideFormat!.length}</b> column{data!.columnsOutsideFormat!.length === 1 ? "" : "s"} in the uploaded file {data!.columnsOutsideFormat!.length === 1 ? "was" : "were"} not imported — not part of the required format:{" "}
@@ -1066,13 +1066,13 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     )}
 
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-        <button onClick={() => setFiltersOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+      <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-nowrap">
+        <button onClick={() => setFiltersOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
           <Filter size={12} /> Filters
           {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#C94C1E] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
         </button>
-        <div className="flex items-center gap-2">
-          <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{filtered.length.toLocaleString()}</span> of {(verifiedOnly ? rows.filter((r) => r.leadVerified).length : rows.length).toLocaleString()}</span>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline whitespace-nowrap">Showing <span className="font-semibold text-slate-700">{filtered.length.toLocaleString()}</span> of {(verifiedOnly ? rows.filter((r) => r.leadVerified).length : rows.length).toLocaleString()}</span>
         </div>
       </div>
 
@@ -1104,9 +1104,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             ) : (
               <>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Move to</span>
-                {/* One segmented control rather than loose outlined buttons: the stages are a
-                    single choice, and giving each its own box made them read as heavy as the
-                    actions they sit beside. */}
                 <div className="inline-flex items-center rounded-lg border border-slate-200 divide-x divide-slate-200 overflow-hidden">
                   {MOVE_TO_STAGES.map((s) => (
                     <button key={s.key} disabled={movingStage} onClick={() => moveToStage(s.key)} className="px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 transition-colors" title={`Move to ${s.label}`}>
@@ -1136,8 +1133,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               )
             )}
             <span className="w-px h-5 bg-slate-200 mx-0.5" />
-            {/* Export is the one action here that changes nothing, so it carries the least
-                weight of the three. */}
             <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors" title="Download the selected leads as CSV">
               <Download size={12} /> Export CSV
             </button>
@@ -1247,13 +1242,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             const res = await fetch("/api/leads/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, rowId: editLead.id, updates }) });
             const j = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(j.error || "Save failed");
-            // Patch just the edited row from the server's response.
-            //
-            // Refetching the whole list here is what emptied the table: an edit kicks off
-            // an account re-link in the background, and a list read landing inside that
-            // window sees a half-rebuilt account set — so every column came back blank
-            // until the user hit refresh. The edit already returns the saved row, so
-            // there is nothing to go back for.
             const savedId = editLead.id;
             const savedExtras = (j.extras || {}) as Record<string, string>;
             mutate((prev) => {
@@ -1265,8 +1253,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 ),
               };
             });
-            // Only when the edit could change which ACCOUNT a lead belongs to is a
-            // reload warranted, and even then it waits for the re-link to settle.
             if (j.relinked) window.setTimeout(() => { void fetchData(); }, 2500);
           }}
           onClose={() => setEditLead(null)}
@@ -1372,6 +1358,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     </Fragment>
                   );
                 })}
+                <th className="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 w-[130px] min-w-[130px] whitespace-nowrap" title="When this lead was first imported into Data Building">Date Imported</th>
               </tr>
             </thead>
             <tbody>
@@ -1457,6 +1444,19 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       <td key={c.key} style={cwStyle} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-slate-700 truncate max-w-[280px]">{v}</td>
                     );
                   })}
+                  {(() => {
+                    const dt = formatImported(r.addedAt);
+                    return (
+                      <td className="px-3 py-2 border-b border-slate-100 text-slate-600 text-[11.5px] whitespace-nowrap" title={dt?.iso}>
+                        {dt ? (
+                          <span className="inline-flex items-baseline gap-1">
+                            <span className="font-medium text-slate-700">{dt.primary}</span>
+                            {dt.secondary && <span className="text-slate-400 text-[10px]">{dt.secondary}</span>}
+                          </span>
+                        ) : <span className="text-slate-300">—</span>}
+                      </td>
+                    );
+                  })()}
                 </tr>
                 );
               })}
@@ -1509,8 +1509,6 @@ type PreviewColumn = {
   custom?: boolean;
 };
 
-// One entry per column in the user's sheet — the user picks which to import,
-// their label/type, and optionally which is the Email / Website (account link).
 type LeadSheetField = { header: string; include: boolean; label: string; type: "text" | "url"; role: "email" | "website" | "none" };
 
 function guessLeadType(h: string): "text" | "url" {
@@ -2144,7 +2142,7 @@ function LeadsCampaignModal({ actor, projectId, emails, creating, onCreateNew, o
         const j = await res.json();
         const list: LeadCampaignLite[] = (Array.isArray(j.campaigns) ? j.campaigns : []).filter((c: LeadCampaignLite) => c.smartleadCampaignId);
         setCampaigns(list);
-      } catch { /* noop */ } finally { setLoading(false); }
+      } catch {  } finally { setLoading(false); }
     })();
   }, [projectId]);
 

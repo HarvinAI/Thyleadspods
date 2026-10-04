@@ -1,7 +1,3 @@
-// Adapted for this dashboard: reuse the app's existing mongoose connection pool instead
-// of opening a second MongoClient, and keep the scanner's collections in their own
-// database so they never collide with the dashboard's. The in-memory fallback below is
-// kept as-is, so the scanner still works if Mongo is unreachable.
 const mongoose = require('mongoose');
 
 const MONGO_URI = process.env.MONGO_URI;
@@ -53,7 +49,6 @@ class InMemoryCollection {
         continue;
       }
       if (v && typeof v === 'object' && !Array.isArray(v)) {
-        // Handle operators like $in, $exists, $nin, $regex
         if ('$in' in v && !v.$in.includes(doc[k])) return false;
         if ('$nin' in v && v.$nin.includes(doc[k])) return false;
         if ('$exists' in v && v.$exists && doc[k] === undefined) return false;
@@ -153,12 +148,9 @@ const inMemoryDb = new InMemoryDb();
 let lastRetry = 0;
 
 async function getDb() {
-  // If we have an active connection, verify it's still alive
   if (db && client) {
     try {
-      // Quick ping to verify connection is still alive
       if (client.topology && client.topology.isConnected()) return db;
-      // Topology lost — reset and reconnect
       db = null;
       client = null;
       mongoAvailable = null;
@@ -175,7 +167,6 @@ async function getDb() {
     return inMemoryDb;
   }
 
-  // If previously failed, retry every 10s instead of giving up forever
   if (mongoAvailable === false) {
     if (Date.now() - lastRetry < 10000) return inMemoryDb;
   }
@@ -189,7 +180,6 @@ async function getDb() {
     db = client.db(DB_NAME);
     mongoAvailable = true;
 
-    // Ensure indexes (fire-and-forget)
     db.collection('scan_logs').createIndex({ ts: 1 }, { expireAfterSeconds: 90 * 24 * 3600 }).catch(() => {});
     db.collection('scan_logs').createIndex({ domain: 1, ts: -1 }).catch(() => {});
     db.collection('company_meta').createIndex({ normalizedDomain: 1 }, { unique: true }).catch(() => {});

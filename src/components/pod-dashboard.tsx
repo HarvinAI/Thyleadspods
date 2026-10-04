@@ -1,5 +1,7 @@
 "use client";
 
+import { countsAsAchieved } from "@/lib/client-data";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -70,7 +72,7 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
   const completedByProject: Record<string, number> = {};
   for (const p of podProjects) {
     completedByProject[p.id] = (details[p.id] ?? []).filter(
-      (d) => d.meetingStatus === "done" && d.month === selectedMonth && d.year === selectedYear
+      (d) => countsAsAchieved(d.meetingStatus, p.clientName, p.id) && d.month === selectedMonth && d.year === selectedYear
     ).length;
   }
 

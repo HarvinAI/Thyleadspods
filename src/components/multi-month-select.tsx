@@ -5,8 +5,6 @@ import { Check, ChevronDown } from "lucide-react";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-// Multi-select month filter. `selected` is an array of month names; an empty
-// array means "All months". Reused across every dashboard month dropdown.
 export default function MultiMonthSelect({ selected, onChange, size = "md", align = "right" }: { selected: string[]; onChange: (months: string[]) => void; size?: "sm" | "md"; align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);

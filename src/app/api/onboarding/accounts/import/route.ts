@@ -3,7 +3,6 @@ import { connectDB } from "@/lib/mongodb";
 import OnboardingClient from "@/lib/models/onboarding/client";
 import OnboardingAccount from "@/lib/models/onboarding/account";
 
-// Bulk-paste import. Body: { clientId, rows: [{ companyName, domain?, linkedinUrl?, websiteUrl? }] }
 export async function POST(req: NextRequest) {
   await connectDB();
   const body = await req.json();

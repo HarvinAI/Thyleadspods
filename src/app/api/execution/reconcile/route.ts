@@ -5,7 +5,6 @@ import { canViewControlCenter } from "@/lib/execution/access";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-// Manual trigger; the worker also runs this on a schedule.
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();

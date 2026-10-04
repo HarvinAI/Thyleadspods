@@ -1,9 +1,5 @@
 const BASE_OVERRIDE = (process.env.CORESIGNAL_BASE_URL || "").replace(/\/+$/, "");
 
-// CoreSignal endpoint config.
-// MEMBER tier: multi-source primary (returns LinkedIn posts/shares/activities, recent_activity, full experience+education).
-// Falls back to employee_base only if multi_source returns 401/403/404 (subscription tier limitation).
-// Per-account spend at multi_source: 1 credit (company enrich) + N credits per member collected.
 const COMPANY_PATHS = [
   "/cdapi/v2/company_base",
 ];
@@ -11,7 +7,7 @@ const MEMBER_PATHS = [
   "/cdapi/v2/employee_multi_source",
   "/cdapi/v2/employee_base",
 ];
-const JOB_PATHS: string[] = []; // intentionally empty — jobs API is disabled to save credits.
+const JOB_PATHS: string[] = [];
 
 type SearchMode = "filter" | "es_dsl";
 const resolvedSearchMode = new Map<string, SearchMode>();
@@ -37,9 +33,6 @@ export function isCoreSignalLive(): boolean {
   return !!(process.env.CORESIGNAL_API_KEY || "").trim();
 }
 
-// Default budget upgraded to support per-lead multi_source lookups: 1 credit per company-enrich
-// + 1 credit per member-collect. For a 25-lead × 3-account run that's ~28 credits at peak.
-// Operator can override via CORESIGNAL_CREDITS_BUDGET in .env.local.
 const DEFAULT_CREDIT_BUDGET = 50;
 let creditsUsed = 0;
 function getCreditBudget(): number {
@@ -210,8 +203,6 @@ async function resolveCompanyBase(signal?: AbortSignal): Promise<string | null> 
 async function resolveMemberBase(signal?: AbortSignal): Promise<string | null> {
   if (resolvedMemberBase) return resolvedMemberBase;
   const root = rootBase();
-  // Try each member path in order — first one that responds without 401/403/404 wins.
-  // multi_source preferred (richer data), employee_base fallback for tier-limited accounts.
   for (const path of MEMBER_PATHS) {
     const base = `${root}${path}`;
     for (const mode of ["filter", "es_dsl"] as const) {
@@ -225,13 +216,11 @@ async function resolveMemberBase(signal?: AbortSignal): Promise<string | null> {
       } catch (e) {
         const status = (e as { status?: number }).status;
         if (status === 400) {
-          // 400 means schema disagreement but endpoint exists → endpoint is reachable.
           resolvedMemberBase = base;
           resolvedSearchMode.set(base, mode);
           return resolvedMemberBase;
         }
         if (status === 401 || status === 403 || status === 404) {
-          // Tier doesn't include this dataset — try next path.
           break;
         }
         continue;
@@ -242,7 +231,6 @@ async function resolveMemberBase(signal?: AbortSignal): Promise<string | null> {
 }
 
 async function resolveJobBase(_signal?: AbortSignal): Promise<string | null> {
-  // Jobs API is disabled in the cost-minimised config — always returns null so callers no-op.
   return null;
 }
 
@@ -264,14 +252,6 @@ export interface CompanyResolution {
   rejected: Array<{ id: string | number; website?: string; name?: string }>;
 }
 
-// Verified company-id resolver: CoreSignal's `website` search does fuzzy matching, so
-// "libas.in" returns IDs for "libaas.com", "libasify.com", etc. To prevent picking a wrong
-// company, we collect every candidate from the fuzzy search, then fetch each candidate's
-// `company_base/collect/{id}` and only accept the one whose `website` field matches the
-// target domain root EXACTLY. If no candidate matches, returns null (caller can decide
-// whether to fall back to a name-based search or skip the account).
-//
-// Cost: 1 credit per candidate verified (capped at 5). The first exact match short-circuits.
 export async function findCompanyIdVerified(domain: string, signal?: AbortSignal): Promise<CompanyResolution> {
   const result: CompanyResolution = { id: null, candidatesChecked: 0, candidatesTotal: 0, rejected: [] };
   const base = await resolveCompanyBase(signal);
@@ -282,7 +262,6 @@ export async function findCompanyIdVerified(domain: string, signal?: AbortSignal
 
   const ep = searchEndpoint(base);
 
-  // Collect candidates from multiple URL-variant searches.
   const allIds = new Set<string | number>();
   const variants = [targetRoot, `www.${targetRoot}`, `https://${targetRoot}`, `https://www.${targetRoot}`];
   for (const v of variants) {
@@ -295,8 +274,6 @@ export async function findCompanyIdVerified(domain: string, signal?: AbortSignal
   result.candidatesTotal = allIds.size;
   if (allIds.size === 0) return result;
 
-  // Verify each candidate by fetching and comparing the website field.
-  // Cap at 5 to bound credit cost; first exact match wins and short-circuits.
   const candidates = Array.from(allIds).slice(0, 5);
   for (const id of candidates) {
     result.candidatesChecked++;
@@ -313,7 +290,6 @@ export async function findCompanyIdVerified(domain: string, signal?: AbortSignal
   return result;
 }
 
-// Backward-compatible wrapper — used by the rest of the pipeline (Phase 8 research).
 async function findCompanyId(domain: string, signal?: AbortSignal): Promise<string | number | null> {
   const r = await findCompanyIdVerified(domain, signal);
   if (!r.id && r.rejected.length > 0) {
@@ -423,7 +399,6 @@ async function fetchCompanyMembers(companyId: string | number, titles: string[],
   }
   if (!Array.isArray(ids) || ids.length === 0) return [];
 
-  // Each /collect call = 1 credit. Cap members enriched per company to stay under budget.
   const remaining = Math.max(0, getCreditBudget() - creditsUsed);
   const perAccountCap = Math.min(5, remaining);
   const sample = ids.slice(0, perAccountCap);
@@ -489,12 +464,6 @@ async function fetchCompanyMembers(companyId: string | number, titles: string[],
   return out;
 }
 
-// Per-lead lookup: find an EXACT CoreSignal member matching an Apollo stakeholder.
-// Tries multiple search-filter shapes — CoreSignal's multi_source and base datasets accept
-// different field names (linkedin_url, professional_network_url, full_name+company, name+company,
-// active_experience_title+active_experience_company_id). We try them in order until one returns ids.
-// Returns the parsed MemberHit or null. Cost: 0-N free searches + 1 collect (1 credit) on hit.
-// On every failure path, console.warn the reason so the operator can see why this lead missed.
 export interface FetchMemberForLeadResult {
   member: MemberHit | null;
   triedFilters: string[];
@@ -537,7 +506,6 @@ export async function fetchMemberForLeadVerbose(
     return null;
   }
 
-  // 1) linkedin_url match — most precise. Try several URL formats and field-name variants.
   const url = (args.linkedinUrl || "").trim();
   if (url) {
     const cleaned = url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
@@ -551,7 +519,6 @@ export async function fetchMemberForLeadVerbose(
     }
   }
 
-  // 2) Resolve company_id (free) then try name+company combos.
   let cid = args.companyId;
   if (!cid && args.companyDomain) {
     try { cid = await findCompanyId(args.companyDomain, signal); }
@@ -560,7 +527,6 @@ export async function fetchMemberForLeadVerbose(
 
   const name = (args.fullName || `${args.firstName || ""} ${args.lastName || ""}`).trim();
   if (name && cid != null) {
-    // Try multiple field-name combos that different CoreSignal tiers use.
     const filterCombos: Array<[string, Record<string, unknown>]> = [
       [`full_name+active_experience_company_id`, { full_name: name, active_experience_company_id: cid }],
       [`name+active_experience_company_id`, { name, active_experience_company_id: cid }],
@@ -571,7 +537,6 @@ export async function fetchMemberForLeadVerbose(
       filterCombos.push([`name+title+company`, { full_name: name, active_experience_title: args.title, active_experience_company_id: cid }]);
     }
     for (const [label, filter] of filterCombos) {
-      // Skip combos with empty values
       if (Object.values(filter).some((v) => v === "" || v == null)) continue;
       const m = await trySearch(label, filter);
       if (m) { result.member = m; return result; }
@@ -580,7 +545,6 @@ export async function fetchMemberForLeadVerbose(
     searchErrors.push(`no company_id resolved for ${args.companyDomain || "(no domain)"} — skipping name+company search`);
   }
 
-  // 3) Last resort: name-only search (very broad, only works if the person has an unusual name).
   if (name && !result.member && (name.split(" ").length >= 2)) {
     const m = await trySearch(`full_name-only`, { full_name: name });
     if (m) { result.member = m; return result; }
@@ -589,7 +553,6 @@ export async function fetchMemberForLeadVerbose(
   return result;
 }
 
-// Backward-compatible wrapper that returns just the member (or null), warning to console on miss.
 export async function fetchMemberForLead(
   args: { linkedinUrl?: string; fullName?: string; firstName?: string; lastName?: string; title?: string; companyId?: string | number | null; companyDomain?: string },
   signal?: AbortSignal,
@@ -617,8 +580,6 @@ async function collectMember(base: string, id: string | number, signal?: AbortSi
   }
 }
 
-// Parse a CoreSignal member payload (multi_source OR base) into a MemberHit.
-// multi_source returns more fields (shares, activities, recent_activity, member_shares_collection).
 function parseMember(id: string | number, m: Record<string, unknown>): MemberHit {
   const fullName = str(m.full_name) || `${str(m.first_name) || ""} ${str(m.last_name) || ""}`.trim();
   const exp = (m.experience as Array<Record<string, unknown>> | undefined)
@@ -631,7 +592,6 @@ function parseMember(id: string | number, m: Record<string, unknown>): MemberHit
     const t = Date.parse(startedAt);
     if (!Number.isNaN(t)) months = Math.round((Date.now() - t) / (1000 * 60 * 60 * 24 * 30));
   }
-  // multi_source exposes shares/activities under multiple field names — try them all.
   const shares = (m.shares as Array<Record<string, unknown>> | undefined)
     || (m.activities as Array<Record<string, unknown>> | undefined)
     || (m.member_shares_collection as Array<Record<string, unknown>> | undefined)
@@ -681,13 +641,6 @@ function parseMember(id: string | number, m: Record<string, unknown>): MemberHit
   };
 }
 
-// Standalone "Lead intel" lookup: pull decision-makers + their full LinkedIn activity
-// for a single account. Different from coreSignalSnapshot (which is account-level for the
-// pipeline) — this one is purpose-built for the new Lead-intel tab where the operator wants
-// to inspect WHAT each decision-maker has actually been posting, NOT a synthesised social angle.
-//
-// Returns the raw, unfiltered shares/activity for each member so the operator can read them
-// and write a hand-tailored email per person.
 export interface LeadIntelMember {
   id: string | number;
   fullName?: string;
@@ -713,8 +666,6 @@ export interface LeadIntelAccount {
   errors: string[];
   triedFilters: string[];
   endpointUsed?: string;
-  // Strict-match diagnostics: which candidate companies were checked and rejected
-  // because their website didn't match the requested domain exactly.
   candidatesTotal?: number;
   candidatesChecked?: number;
   rejectedCandidates?: Array<{ id: string | number; website?: string; name?: string }>;
@@ -734,15 +685,12 @@ export async function fetchLeadIntelForAccount(
   };
   if (!isCoreSignalLive()) { result.errors.push("CORESIGNAL_API_KEY missing"); return result; }
 
-  // Strict company resolution — verifies the candidate's website matches the requested
-  // domain exactly. Prevents the "libas.in" → "libaas.com" / "libasify.com" misroute.
   let resolution: CompanyResolution = { id: null, candidatesChecked: 0, candidatesTotal: 0, rejected: [] };
   try { resolution = await findCompanyIdVerified(domain, signal); }
   catch (e) { result.errors.push(`findCompanyIdVerified(${domain}): ${e instanceof Error ? e.message.slice(0, 200) : "unknown"}`); }
   result.candidatesTotal = resolution.candidatesTotal;
   result.candidatesChecked = resolution.candidatesChecked;
   result.rejectedCandidates = resolution.rejected;
-  // Each verification call to /collect costs 1 credit — count them.
   if (resolution.candidatesChecked > 0) creditsUsed += resolution.candidatesChecked;
 
   if (resolution.id == null) {
@@ -755,7 +703,6 @@ export async function fetchLeadIntelForAccount(
   }
   result.companyId = resolution.id;
 
-  // Fetch company details (already paid for via the verification step — read-through cache).
   const company = await fetchCompany(resolution.id, signal);
   if (company) {
     result.companyName = company.name;
@@ -763,36 +710,28 @@ export async function fetchLeadIntelForAccount(
     result.companyEmployees = company.employees_count;
   }
 
-  // Resolve member endpoint (multi_source first, base fallback).
   const base = await resolveMemberBase(signal);
   if (!base) { result.errors.push("could not resolve CoreSignal member endpoint"); return result; }
   result.endpointUsed = base;
 
-  // Search decision-maker IDs at this company. Try several filter shapes.
   const titles = (opts.titles && opts.titles.length > 0)
     ? opts.titles
     : ["CEO", "Chief Executive Officer", "Founder", "Co-Founder", "Director", "VP", "Vice President", "Head", "Chief", "President", "Managing Director"];
   const ep = searchEndpoint(base);
   let memberIds: Array<string | number> = [];
 
-  // Coerce company_id to number when possible — CoreSignal's filter API typically expects integers.
   const verifiedCompanyId = resolution.id!;
   const cidNum = typeof verifiedCompanyId === "number" ? verifiedCompanyId : (Number.isFinite(Number(verifiedCompanyId)) ? Number(verifiedCompanyId) : verifiedCompanyId);
 
-  // Build attempts for BOTH /search/filter (key-value) AND /search/es_dsl (Elasticsearch query DSL).
-  // employee_base typically rejects nested-OR title syntax in filter mode → try first title alone,
-  // then ES_DSL bool/should query for multiple titles.
   const filterUrl = `${base}/search/filter`;
   const esDslUrl = `${base}/search/es_dsl`;
   const firstTitle = titles[0] || "";
 
   const attempts: Array<{ label: string; url: string; body: Record<string, unknown> }> = [
-    // /search/filter — try minimal field shapes first (the 422 we saw rejected the multi-field combo).
     { label: `filter: active_experience_company_id-only`, url: filterUrl, body: { active_experience_company_id: cidNum } },
     { label: `filter: experience_company_id-only`, url: filterUrl, body: { experience_company_id: cidNum } },
     { label: `filter: company_id`, url: filterUrl, body: { company_id: cidNum } },
     { label: `filter: active_experience_company_id + first_title`, url: filterUrl, body: { active_experience_company_id: cidNum, active_experience_title: firstTitle } },
-    // /search/es_dsl — Elasticsearch query DSL with bool/should for titles
     {
       label: `es_dsl: experience.company_id + experience.is_current`,
       url: esDslUrl,
@@ -863,7 +802,6 @@ export async function fetchLeadIntelForAccount(
       }
     } catch (e) {
       const status = (e as { status?: number }).status;
-      // Surface the FULL error message — the 422 detail tells us exactly what fields the API accepts.
       result.errors.push(`${a.label}: ${status ? `HTTP ${status} — ` : ""}${e instanceof Error ? e.message : "unknown"}`);
     }
   }
@@ -873,7 +811,6 @@ export async function fetchLeadIntelForAccount(
     return result;
   }
 
-  // Collect each member's full payload. Each /collect = 1 credit.
   const cap = Math.min(opts.maxMembers ?? 10, memberIds.length, Math.max(0, getCreditBudget() - creditsUsed));
   const sample = memberIds.slice(0, cap);
   const postCap = opts.postLimitPerMember ?? 10;
@@ -893,8 +830,6 @@ export async function fetchLeadIntelForAccount(
   return result;
 }
 
-// Variant of parseMember that returns the FULL recentActivity (no topic filtering, no length cap)
-// so the operator can read each post in full. Reads all known field-name variants.
 function parseMemberForLeadIntel(id: string | number, m: Record<string, unknown>, postCap: number): LeadIntelMember {
   const fullName = str(m.full_name) || `${str(m.first_name) || ""} ${str(m.last_name) || ""}`.trim();
   const exp = (m.experience as Array<Record<string, unknown>> | undefined)
@@ -988,7 +923,6 @@ export async function coreSignalSnapshot(domain: string, signal?: AbortSignal, o
 
   const remaining = budget - creditsUsed;
   const willFetchCompany = true;
-  // Jobs API is permanently disabled in cost-minimised config.
   const willFetchJobs = false;
   const wantsMembers = !opts.skipMembers && opts.championTitles && opts.championTitles.length > 0;
   const willFetchMembers = wantsMembers && remaining > 1;
@@ -1000,7 +934,6 @@ export async function coreSignalSnapshot(domain: string, signal?: AbortSignal, o
   ]);
 
   if (willFetchCompany && company) creditsUsed++;
-  // Each member.collect call = 1 credit. fetchCompanyMembers caps at 8 internally.
   if (willFetchMembers && members.length > 0) creditsUsed += members.length;
 
   if (creditsUsed >= budget) {

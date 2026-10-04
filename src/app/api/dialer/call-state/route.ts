@@ -4,13 +4,6 @@ import DialerCallState from "@/lib/models/dialer-call-state";
 
 export const dynamic = "force-dynamic";
 
-/**
- * The live state of a call to this number, if the platform has told us about one.
- *
- * DB-only and cheap, so the panel can ask often. Returns null rather than an error when
- * nothing has arrived yet — a call that has not reached the webhook is simply still
- * dialling, which is a state, not a failure.
- */
 export async function GET(req: NextRequest) {
   const number = (req.nextUrl.searchParams.get("number") || "").trim();
   const since = Number(req.nextUrl.searchParams.get("since")) || 0;

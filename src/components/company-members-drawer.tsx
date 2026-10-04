@@ -3,11 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { X, Loader2, Users, ShieldCheck, MapPin, Target, Clock, FolderKanban, AlertTriangle, Trash2 } from "lucide-react";
 
-// The people inside one enterprise company.
-//
-// Reached by opening the company, never by browsing a global list of users — an
-// enterprise's team is that company's business, and the agency's Members page is for the
-// agency's own staff and clients.
 
 type Member = {
   name: string; email: string; role: string; entRole: string;
@@ -58,8 +53,6 @@ export default function CompanyMembersDrawer({ actorEmail, companyId, canManage 
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // Both writes go through one call so the guards (last admin, last member) live in one
-  // place on the server and the drawer only has to render what it is told.
   const act = useCallback(async (email: string, body: Record<string, unknown>) => {
     setBusyEmail(email); setRowError(null);
     try {
@@ -163,9 +156,6 @@ export default function CompanyMembersDrawer({ actorEmail, companyId, canManage 
                         </div>
                         {canManage && (
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {/* Two roles, because two is what the company actually has: the
-                                Super Admin who runs the workspace and the members who work
-                                in it. */}
                             <select
                               value={m.entRole}
                               disabled={busyEmail === m.email}

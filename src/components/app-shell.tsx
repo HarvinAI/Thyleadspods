@@ -12,7 +12,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, hydrated } = useAuth();
   const pathname = usePathname();
 
-  const isPublic = pathname?.startsWith("/onboarding-form/") || pathname === "/privacy" || pathname === "/terms";
+  const isPublic = pathname?.startsWith("/onboarding-form/") || pathname === "/privacy" || pathname === "/terms"
+    || pathname === "/auth/magic";
   if (isPublic) {
     return <main className="flex-1 overflow-auto bg-slate-50">{children}</main>;
   }

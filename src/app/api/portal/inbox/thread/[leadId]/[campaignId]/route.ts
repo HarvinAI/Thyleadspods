@@ -114,9 +114,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lead
     }
   }
 
-  // Only block on the Smartlead refresh for an explicit ?force=1; otherwise
-  // fire-and-forget so the thread never waits on a rate-limited Smartlead call
-  // (categories arrive via the webhook).
   const force = req.nextUrl.searchParams.get("force") === "1";
   if (force) {
     await refreshThreadCategory(leadId, campaignId, { force: true }).catch(() => {});
@@ -189,9 +186,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     const target = (wantId && history.find((m) => m.message_id === wantId || m.stats_id === wantId))
       || [...history].reverse().find((m) => m.stats_id || m.message_id);
     if (!target) {
-      // The reply came from a colleague on the same account (not the lead itself), so
-      // it's not in the lead's Smartlead history. Fall back to a direct SMTP reply to
-      // the actual replier so it's still possible to respond.
       let recipient = toOverride;
       if (!recipient) {
         const lastReply = await InboxMessage.find({ threadKey, type: { $regex: /reply/i } })

@@ -51,45 +51,31 @@ export interface ResearchOutput {
   cacheHits: number;
 }
 
-// VWO_CLIENT_SKILL.md verified-metric library. Verified metrics (only these may be quoted):
-//   Andaaz Fashion 125%, Attrangi 50%, HDFC ERGO 47%, ICICI Lombard 44%,
-//   Yuppiechef 100%, POSist 52%, Billund Airport 49.85%
 const SOCIAL_PROOF_DEFAULTS: Record<string, string[]> = {
-  // D2C-Apparel / Fashion
   apparel: ["Andaaz Fashion", "Attrangi", "Utsav Fashion"],
   fashion: ["Andaaz Fashion", "Attrangi", "Utsav Fashion"],
-  // D2C-Beauty / Wellness / FMCG
   beauty: ["Amway", "Andaaz Fashion", "Indian D2C brands at your stage"],
   wellness: ["Amway", "Andaaz Fashion", "Indian D2C brands at your stage"],
   fmcg: ["Amway", "Andaaz Fashion", "Indian D2C brands at your stage"],
-  // Ecom / Marketplace / Retail
   retail: ["eBay", "BigBasket", "Yuppiechef"],
   ecommerce: ["eBay", "BigBasket", "Yuppiechef"],
   marketplace: ["eBay", "BigBasket", "Yuppiechef"],
-  // Fintech / Payments / Wallets
   fintech: ["HDFC Bank", "PayU", "Indian fintech players"],
-  // BFSI / Insurance / Banking — strongest single trio
   bfsi: ["HDFC ERGO", "ICICI Lombard", "HDFC Bank"],
   insurance: ["HDFC ERGO", "ICICI Lombard", "HDFC Bank"],
   banking: ["HDFC ERGO", "ICICI Lombard", "HDFC Bank"],
-  // EdTech
   edtech: ["Online Manipal", "UNext", "Indian EdTech players at your stage"],
-  // SaaS B2B
   saas: ["POSist (Restroworks)", "PayScale", "Indian SaaS players"],
-  // Health / Diagnostics / Hospitals — proxy via BFSI trio
   healthcare: ["HDFC ERGO", "ICICI Lombard", "Indian healthtech brands"],
   health: ["HDFC ERGO", "ICICI Lombard", "Indian healthtech brands"],
   diagnostics: ["HDFC ERGO", "ICICI Lombard", "Indian healthtech brands"],
   hospitals: ["HDFC ERGO", "ICICI Lombard", "Indian healthtech brands"],
-  // Travel / Mobility / Hospitality
   travel: ["Virgin Holidays", "Billund Airport", "Indian travel players"],
   mobility: ["Virgin Holidays", "Billund Airport", "Indian travel players"],
   hospitality: ["Virgin Holidays", "Billund Airport", "Indian travel players"],
-  // Default fallback — strongest universal trio
   default: ["HDFC ERGO", "ICICI Lombard", "HDFC Bank"],
 };
 
-// Verified-metric registry — used by Phase 9 prompt to enforce V-VWO-2 (no other metrics may be quoted).
 export const VWO_VERIFIED_METRICS: Record<string, string> = {
   "Andaaz Fashion": "125% conversion lift",
   "Attrangi": "50% RPV lift",
@@ -389,7 +375,6 @@ const CATEGORY_HINTS: Record<string, CategoryHint> = {
       "if your sales-cycle on the next quarter doesn't compress",
     ],
   },
-  // VWO_CLIENT_SKILL.md observation library — BFSI / Insurance / Banking
   bfsi: {
     primary: [
       "your quote-page form on {domain} runs 15+ fields in a single step before showing the indicative premium",
@@ -439,7 +424,6 @@ const CATEGORY_HINTS: Record<string, CategoryHint> = {
       "if your cross-sell rate from savings-to-MF stays flat after the next campaign",
     ],
   },
-  // VWO_CLIENT_SKILL.md observation library — Travel / Mobility / Hospitality
   travel: {
     primary: [
       "your search form on {domain} defaults to round-trip when most Indian queries are one-way",
@@ -488,7 +472,6 @@ const CATEGORY_HINTS: Record<string, CategoryHint> = {
       "if your weekend-vs-weekday CVR delta widens after the next pricing update",
     ],
   },
-  // VWO_CLIENT_SKILL.md observation library — Health / Diagnostics / Hospitals
   healthcare: {
     primary: [
       "your lead form on {domain} for B2B (insurer/corporate) and B2C (patient) uses identical fields",
@@ -686,7 +669,6 @@ async function researchOneLead(
   const coreSignalLive = isCoreSignalLive();
   const apifyLive = isApifyLive();
 
-  // ---- Stage 1: Claude as the brain — decide what to fetch ----
   const plannerInput = {
     seller: {
       name: sellerName || "VWO",
@@ -730,9 +712,6 @@ async function researchOneLead(
     prospect_specific_anchor_hint: string;
     rationale: string;
   };
-  // VWO_CLIENT_SKILL.md Tavily templates — full set of 8 query types (axis 2 articles, axis 3a hiring, axis 3c competitor, axis 3d press/funding/launch/leadership).
-  // We pick TWO queries per account from the most-relevant pair given what's known about the lead/account.
-  // The planner can override; if it doesn't, these defaults get used.
   const isVwoSeller = ((sellerName || "VWO") as string).toLowerCase().includes("vwo") || ((sellerName || "") as string).toLowerCase().includes("wingify");
   const leadName = row.stakeholder?.fullName || "";
   const vwoTavilyTemplates = {
@@ -745,8 +724,6 @@ async function researchOneLead(
     companyHiring: `"${row.account.name}" hires OR appoints OR hired site:economictimes.indiatimes.com OR site:livemint.com OR site:moneycontrol.com`,
     leadershipChange: `"${row.account.name}" "joined as" OR "appointed" OR "named" site:economictimes.indiatimes.com OR site:moneycontrol.com OR site:livemint.com`,
   };
-  // Pick the two highest-signal queries by default: leadership change (axis 3d, strong VWO signal per skill) + funding.
-  // If the lead has a known name, prepend their LinkedIn-post search (axis 2).
   const vwoQueries = isVwoSeller
     ? (leadName
         ? [vwoTavilyTemplates.leadPosts, vwoTavilyTemplates.leadershipChange].filter(Boolean)
@@ -780,7 +757,6 @@ async function researchOneLead(
     if (!Array.isArray(plan.tavily_queries) || plan.tavily_queries.length < 2) plan.tavily_queries = defaultPlan.tavily_queries;
   }
 
-  // ---- Stage 2: fire tools using Claude's plan ----
   const tavilyAndExternals = await Promise.allSettled([
     useTavily
       ? tavilySearch(plan.tavily_queries[0] || defaultPlan.tavily_queries[0], { searchDepth: "advanced", maxResults: 4, signal })
@@ -1009,10 +985,6 @@ export async function researchAgent(input: ResearchInput): Promise<{ output: Res
   const notes: { domain: string; research: LeadResearch }[] = [];
   const useAi = input.useAi === true;
   const csOnly = input.coreSignalOnly === true;
-  // SKILL doc said "Apify out of policy for VWO" — operator has overridden that constraint
-  // explicitly ("with using any api, atmost credits, just get me that detail"). Apify is
-  // now enabled for all sellers when the API key is set, because it's the only source that
-  // reliably returns ACTUAL LinkedIn post text per stakeholder.
   const sellerLc = (input.sellerName || "VWO").toLowerCase();
   const isVwoSeller = sellerLc.includes("vwo") || sellerLc.includes("wingify");
   const tavilyAvailable = useAi && !csOnly && isTavilyLive();

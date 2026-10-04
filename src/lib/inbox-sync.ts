@@ -16,6 +16,7 @@ import {
   type SmartleadLeadRow,
 } from "@/lib/smartlead";
 import { syncPipelineForCategory } from "@/lib/pipeline-leads";
+import { isSurrogateId } from "@/lib/provider-ids";
 
 const CATEGORY_REFRESH_TTL_MS = 30_000;
 let cachedCategories: { fetchedAt: number; map: Map<number, string> } | null = null;
@@ -35,9 +36,15 @@ async function getCategoryMap(): Promise<Map<number, string>> {
 
 const threadRefreshInFlight = new Map<string, Promise<{ changed: boolean; category: string }>>();
 
-// Pull the current category for a single (lead, campaign) pair from Smartlead
-// and update the InboxThread doc. Concurrent callers for the same thread share
-// one in-flight Smartlead call via threadRefreshInFlight.
+async function isForeignThread(leadId: number, campaignId: number): Promise<boolean> {
+  if (!isSurrogateId(leadId) && !isSurrogateId(campaignId)) return false;
+  await connectDB();
+  const t = await InboxThread.findOne({ threadKey: `${leadId}:${campaignId}` })
+    .select("provider").lean<{ provider?: string } | null>();
+  const p = String(t?.provider || "").trim();
+  return !!p && p !== "smartlead";
+}
+
 export async function refreshThreadCategory(
   leadId: number,
   campaignId: number,
@@ -59,6 +66,7 @@ async function doRefreshThreadCategory(
   opts?: { force?: boolean },
 ): Promise<{ changed: boolean; category: string }> {
   await connectDB();
+  if (await isForeignThread(leadId, campaignId)) return { changed: false, category: "" };
   const threadKey = `${leadId}:${campaignId}`;
   const existing = await InboxThread.findOne({ threadKey })
     .select("category categorySyncedAt")
@@ -120,17 +128,10 @@ async function doRefreshThreadCategory(
   return { changed, category: newCategory };
 }
 
-// Webhooks are the primary source of fresh data; the full poll-sync is only a
-// backstop in case a webhook is missed. So allow data to age 6h before the
-// next idle GET kicks one off.
 export const INBOX_STALE_MS = 6 * 60 * 60_000;
 const HEARTBEAT_TIMEOUT_MS = 2 * 60_000;
 const HEARTBEAT_INTERVAL_MS = 20_000;
 const LEADS_PAGE_SIZE = 100;
-// Cap on lead pages scanned per campaign. The loop already breaks early once a page
-// returns < LEADS_PAGE_SIZE, so this only bites on very large ("bulk") campaigns.
-// It was 50 (5,000 leads) — a 5,352-lead bulk campaign left ~350 leads unscanned, so
-// their replies were never ingested. Raise to cover realistic bulk sizes.
 const MAX_LEAD_PAGES_PER_CAMPAIGN = Number(process.env.INBOX_SYNC_MAX_LEAD_PAGES) || 300;
 const PER_CAMPAIGN_HISTORY_CONCURRENCY = 3;
 
@@ -187,7 +188,6 @@ function isReplyType(type: string | undefined): boolean {
   return t === "REPLY" || t === "RECEIVED" || t === "INBOUND" || t.includes("REPLY");
 }
 
-// Derive a person name from an email local part (e.g. shobhit.kumar@ -> "Shobhit Kumar").
 function humanizeLocalPart(email: string): { first: string; last: string } {
   const local = (email || "").split("@")[0] || "";
   const parts = local.split(/[._\-+]+/).filter((p) => p && /[a-zA-Z]/.test(p) && !/^\d+$/.test(p));
@@ -196,13 +196,28 @@ function humanizeLocalPart(email: string): { first: string; last: string } {
   return { first: f, last: r.join(" ") };
 }
 
-// Pull the sender's name from an email's sign-off (e.g. "Regards,\nShobhit Sharma").
-// Smartlead's message API strips the From display name, so the signature is the only
-// place the real name (e.g. a colleague replying for the lead) survives.
-function nameFromSignature(bodyHtml: string): { first: string; last: string } {
-  const text = (bodyHtml || "")
+function stripQuotedReply(text: string): string {
+  const markers = [
+    /^\s*On\s.{0,160}?\bwrote:\s*$/im,
+    /^\s*-{2,}\s*Original Message\s*-{2,}/im,
+    /^\s*-{2,}\s*Forwarded message\s*-{2,}/im,
+    /^\s*_{5,}\s*$/m,
+    /^\s*From:\s+.+$/im,
+    /^\s*>+\s?/m,
+  ];
+  let cut = text.length;
+  for (const re of markers) {
+    const m = re.exec(text);
+    if (m && m.index >= 0 && m.index < cut) cut = m.index;
+  }
+  return text.slice(0, cut);
+}
+
+function nameFromSignature(bodyHtml: string, rejectFirst?: Set<string>): { first: string; last: string } {
+  const raw = (bodyHtml || "")
     .replace(/<\/(p|div|br|tr)>/gi, "\n").replace(/<br\s*\/?>(?=)/gi, "\n")
     .replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+  const text = stripQuotedReply(raw);
   const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
   const signoff = /^(regards|thanks|thank you|thanks & regards|best|best regards|warm regards|kind regards|sincerely|cheers|warmly|br)[\s,!.]*$/i;
   const looksLikeName = (c: string) => /^[A-Za-z][A-Za-z.'-]*(\s+[A-Za-z][A-Za-z.'-]*){0,3}$/.test(c) && c.length <= 40 && !c.includes("@");
@@ -211,6 +226,7 @@ function nameFromSignature(bodyHtml: string): { first: string; last: string } {
       for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) {
         if (looksLikeName(lines[j])) {
           const [f = "", ...r] = lines[j].split(/\s+/);
+          if (rejectFirst && rejectFirst.has(f.toLowerCase())) return { first: "", last: "" };
           return { first: f, last: r.join(" ") };
         }
       }
@@ -340,16 +356,16 @@ async function persistThreadFromMessages(args: {
   const lastReply = replyMessages[replyMessages.length - 1];
   const lastReplyAt = parseDate(lastReply?.time) || new Date();
 
-  // Reflect the ACTUAL replier (may be a colleague of the lead — different email on the
-  // same account), with a name derived from the From display name / sign-off / local
-  // part. Never a sending mailbox, and fall back to the lead record when needed.
   const sentFroms = new Set(
     messages.filter((m) => !isReplyType(m.type)).map((m) => (parseFromAddress(m.from || "").email || "").toLowerCase()).filter(Boolean),
   );
   const replyFrom = parseFromAddress(replyMessages[0]?.from || lastReply?.from);
   const counterpartyEmail = (replyFrom.email || "").toLowerCase();
   const isExternalReplier = !!counterpartyEmail && !sentFroms.has(counterpartyEmail);
-  const sig = nameFromSignature(replyMessages[0]?.email_body || lastReply?.email_body || "");
+  const ourFirstNames = new Set(
+    [...sentFroms].map((a) => humanizeLocalPart(a).first.toLowerCase()).filter(Boolean),
+  );
+  const sig = nameFromSignature(replyMessages[0]?.email_body || lastReply?.email_body || "", ourFirstNames);
   const localName = humanizeLocalPart(counterpartyEmail);
   const displayEmail = isExternalReplier ? counterpartyEmail : (lead.email || lastReply?.from || "");
   const displayFirst = (isExternalReplier ? (replyFrom.first || sig.first || localName.first) : "") || lead.first_name || "";
@@ -481,9 +497,6 @@ export async function syncMasterInbox(opts?: { refreshExisting?: boolean }): Pro
     const active = campaigns.filter((c) => c.id !== undefined && (c.status || "").toLowerCase() !== "drafted");
     await heartbeat({ stage: "scanning", campaignsTotal: active.length, campaignsProcessed: 0 });
 
-    // Pre-load every threadKey we already have. Skipping these in the engaged
-    // loop eliminates the bulk of message-history calls (which is what
-    // dominates the sync time).
     await connectDB();
     const existingDocs = await InboxThread.find({}).select("threadKey").lean<{ threadKey: string }[]>();
     const existingKeys = new Set(existingDocs.map((d) => d.threadKey));
@@ -496,7 +509,6 @@ export async function syncMasterInbox(opts?: { refreshExisting?: boolean }): Pro
       const campaignName = campaign.name || `Campaign ${campaignId}`;
       const campaignStatus = campaign.status || "";
 
-      // Page through leads, collect engaged + new.
       const engagedNew: SmartleadLeadRow[] = [];
       let totalLeadsThisCampaign = 0;
       for (let page = 0; page < MAX_LEAD_PAGES_PER_CAMPAIGN; page++) {
@@ -515,7 +527,7 @@ export async function syncMasterInbox(opts?: { refreshExisting?: boolean }): Pro
           if (!isEngaged(row)) continue;
           const leadId = Number(row.lead?.id);
           if (!Number.isFinite(leadId)) continue;
-          if (existingKeys.has(makeThreadKey(leadId, campaignId))) continue; // already have it
+          if (existingKeys.has(makeThreadKey(leadId, campaignId))) continue;
           engagedNew.push(row);
         }
         if (rows.length < LEADS_PAGE_SIZE) break;
@@ -551,13 +563,10 @@ export async function syncMasterInbox(opts?: { refreshExisting?: boolean }): Pro
             await heartbeat({ threadsPersisted: totalThreads });
           }
         } catch {
-          // Skip this lead; sync continues.
         }
       });
     }
 
-    // Process campaigns in parallel — bounded by CAMPAIGN_PARALLELISM. Each
-    // worker also respects the global rate budget + 6-concurrency request cap.
     let cursor = 0;
     const workers = Array.from({ length: Math.min(CAMPAIGN_PARALLELISM, active.length) }, async () => {
       while (cursor < active.length) {
@@ -615,10 +624,9 @@ function parseFromAddress(raw: string | undefined): { email: string; first: stri
 
 export async function syncThreadMessages(leadId: number, campaignId: number, opts?: { force?: boolean }): Promise<{ messages: number; error?: string }> {
   try {
+    if (await isForeignThread(leadId, campaignId)) return { messages: 0 };
     const threadKey = makeThreadKey(leadId, campaignId);
     if (opts?.force) {
-      // Bust both L1 (memory) and L2 (Mongo) caches for this thread's history
-      // so the upcoming fetch hits Smartlead live and sees the new reply.
       await invalidateSmartleadCache(`/campaigns/${campaignId}/leads/${leadId}/message-history`).catch(() => {});
     }
     const history = await fetchLeadMessageHistory(String(campaignId), String(leadId), { force: !!opts?.force });
@@ -662,10 +670,6 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
     const replyMessages = history.filter((m) => isReplyType(m.type));
     const last = replyMessages[replyMessages.length - 1] || history[history.length - 1];
 
-    // Enrich whenever the thread is missing lead/campaign info — not only on
-    // first creation. The webhook handler upserts the thread with just the
-    // body + email, so by the time we get here the doc usually exists but
-    // has no leadFirstName / campaignName, which would render as "Unknown".
     const existing = await InboxThread.findOne({ threadKey }).lean<{
       leadEmail?: string;
       leadFirstName?: string;
@@ -684,11 +688,6 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
       syncedAt: new Date(),
     };
 
-    // The lead is the conversation COUNTERPARTY — never the campaign's own sending
-    // mailbox. Threads were sometimes labelled with the sender's address (e.g.
-    // deep@novahqops.com) instead of the actual replier (amit.gupta@…), which hid the
-    // reply under the wrong identity. Derive the lead's address from the messages: the
-    // replier's from-address (unambiguous), excluding any address we sent FROM.
     const sentFroms = new Set(
       history.filter((m) => !isReplyType(m.type)).map((m) => (parseFromAddress(m.from || "").email || "").toLowerCase()).filter(Boolean),
     );
@@ -696,47 +695,28 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
     const counterpartyEmail = (replyFrom.email || "").toLowerCase();
     const existingIsSenderMailbox = !!existing?.leadEmail && sentFroms.has(existing.leadEmail.toLowerCase());
 
-    // The person who actually replied is the counterparty — which can be a COLLEAGUE
-    // of the original lead (e.g. lead siddhanth@…, but shobhit@… replies). Reflect the
-    // real replier so the thread shows who engaged, matching the sending platform.
-    // Derive their name from: From display name → the reply's sign-off signature →
-    // the email local part — since the message API strips the From display name.
-    const sig = nameFromSignature(replyMessages[0]?.email_body || last?.email_body || "");
+    const ourFirstNames = new Set(
+      [...sentFroms].map((a) => humanizeLocalPart(a).first.toLowerCase()).filter(Boolean),
+    );
+    const sig = nameFromSignature(replyMessages[0]?.email_body || last?.email_body || "", ourFirstNames);
     const localName = humanizeLocalPart(counterpartyEmail);
     const replierFirst = replyFrom.first || sig.first || localName.first;
     const replierLast = replyFrom.last || sig.last || localName.last;
 
     if (counterpartyEmail && !sentFroms.has(counterpartyEmail)) {
-      // A real external replier — always label the thread with them + a non-blank name.
       setFields.leadEmail = counterpartyEmail;
       if (replierFirst) setFields.leadFirstName = replierFirst;
       if (replierLast) setFields.leadLastName = replierLast;
     }
 
-    // Everyone on the thread who is not us.
-    //
-    // This used to be the senders of replies only, which lost two kinds of person: the
-    // lead we originally wrote to, once a colleague replied from a different address and
-    // took over the thread's identity — we mailed chandu.potti@, ckp@ answered, and
-    // chandu.potti@ vanished from the portal while the sending platform still showed both
-    // — and anyone else addressed on a reply.
-    //
-    // So every address on every message is taken, from and to alike, minus our own
-    // mailboxes. It feeds the search index and the "also on this thread" line, so a thread
-    // can be found by whoever is on it rather than only by whoever spoke last.
     const everyone = new Map<string, string>();
     const noteAddress = (raw: string) => {
-      // A To/Cc header can carry several addresses; the platform sends them as one string.
       for (const piece of String(raw || "").split(/[,;]/)) {
         const p = parseFromAddress(piece);
         const email = (p.email || "").toLowerCase();
         if (!email || sentFroms.has(email)) continue;
-        // Never a system address. The Inbox decides what is an untracked reply by matching
-        // this very field, so filing a mailer-daemon here would push an ordinary thread out
-        // of the Inbox and into Untracked — a worse bug than the one being fixed.
         if (isUntrackedSender(email)) continue;
         const name = [p.first, p.last].filter(Boolean).join(" ");
-        // Keep the best name seen for an address rather than the last.
         if (!everyone.has(email) || (name && !everyone.get(email))) everyone.set(email, name);
       }
     };
@@ -765,15 +745,8 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
         setFields.campaignStatus = campaignMeta?.status || "";
       }
       if (needsLeadInfo) {
-        // Prefer the counterparty (from the actual reply); only fall back to Smartlead's
-        // lead record / existing value, and never overwrite with a sending mailbox.
         const metaEmail = (leadMeta?.email || "").toLowerCase();
         const safeMeta = metaEmail && !sentFroms.has(metaEmail) ? metaEmail : "";
-        // `leadFromAddr` is the first reply's From — but with no replies yet it falls back
-        // to the last message in the history, which is one of OUR sent mails. Using its
-        // display name labelled the thread (and the pipeline row it creates) with the
-        // sending mailbox's owner instead of the lead. Drop it when it is ours, and
-        // humanize the lead's own address instead.
         const fromIsOurs = !!leadFromAddr.email && sentFroms.has(leadFromAddr.email.toLowerCase());
         const safeFrom = fromIsOurs ? { first: "", last: "", email: "" } : leadFromAddr;
         setFields.leadEmail = counterpartyEmail && !sentFroms.has(counterpartyEmail) ? counterpartyEmail : (safeMeta || safeFrom.email || existing?.leadEmail || "");

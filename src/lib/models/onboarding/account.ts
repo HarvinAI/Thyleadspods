@@ -10,10 +10,8 @@ const OnboardingAccountSchema = new Schema({
   linkedinUrl: { type: String, default: "" },
   industry: { type: String, default: "" },
   employeeCount: { type: Number, default: 0 },
-  // How this account got into the list
-  source: { type: String, default: "manual" }, // manual | apollo | apollo-mock | sheet
-  // Client-approval state
-  approvalStatus: { type: String, default: "pending", index: true }, // pending | approved | rejected
+  source: { type: String, default: "manual" },
+  approvalStatus: { type: String, default: "pending", index: true },
   rejectionReason: { type: String, default: "" },
   notes: { type: String, default: "" },
   createdBy: { type: String, default: "" },

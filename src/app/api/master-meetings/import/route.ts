@@ -41,7 +41,36 @@ function toStatus(raw: unknown): MeetingStatus {
   return STATUS_LOOKUP[norm(raw)] || "scheduled";
 }
 
-function toIsoDay(dateRaw: unknown, yearRaw: unknown): string {
+const MONTH_IDX: Record<string, number> = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+};
+
+function numericIso(s: string, yearRaw: unknown, monthRaw: unknown): string {
+  const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
+  if (!m) return "";
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  let y = Number(m[3]);
+  if (y < 100) y += 2000;
+  if (!y || y < 1990 || y > 2100) {
+    const alt = Number(String(yearRaw ?? "").replace(/[^0-9]/g, ""));
+    if (alt >= 1990 && alt <= 2100) y = alt; else return "";
+  }
+
+  const dayFirst = { day: a, month: b };
+  const monthFirst = { day: b, month: a };
+  const hint = MONTH_IDX[String(monthRaw ?? "").trim().toLowerCase().slice(0, 3)];
+
+  const valid = (c: { day: number; month: number }) =>
+    c.month >= 1 && c.month <= 12 && c.day >= 1 && c.day <= new Date(y, c.month, 0).getDate();
+
+  const candidates = [dayFirst, monthFirst].filter(valid);
+  if (candidates.length === 0) return "";
+  const picked = (hint !== undefined ? candidates.find((c) => c.month - 1 === hint) : undefined) || candidates[0];
+  return `${y}-${String(picked.month).padStart(2, "0")}-${String(picked.day).padStart(2, "0")}`;
+}
+
+function toIsoDay(dateRaw: unknown, yearRaw: unknown, monthRaw?: unknown): string {
   let s = String(dateRaw ?? "").trim();
   if (!s) return "";
   s = s.replace(/(\d{1,2})(st|nd|rd|th)\b/gi, "$1").trim();
@@ -52,6 +81,9 @@ function toIsoDay(dateRaw: unknown, yearRaw: unknown): string {
     if (Number.isFinite(d.getTime()) && d.getFullYear() > 1990 && d.getFullYear() < 2100) return fmt(d);
     return "";
   };
+  const numeric = numericIso(s, yearRaw, monthRaw);
+  if (numeric) return numeric;
+
   const hasYear = /\b(19|20)\d{2}\b/.test(s);
   if (hasYear) { const iso = parse(s); if (iso) return iso; }
   if (yr) { const iso = parse(`${s} ${yr}`); if (iso) return iso; }
@@ -117,7 +149,7 @@ export async function POST(req: NextRequest) {
     if (!clientName && !companyName) continue;
     const yearRaw = pick(row, ["Year"]);
     const monthRaw = pick(row, ["Month"]);
-    let meetingDate = toIsoDay(pick(row, ["Meeting Date", "Date"]), yearRaw);
+    let meetingDate = toIsoDay(pick(row, ["Meeting Date", "Date"]), yearRaw, monthRaw);
     if (!meetingDate || meetingDate === todayIso()) meetingDate = monthYearIso(monthRaw, yearRaw) || (meetingDate === todayIso() ? "" : meetingDate);
     docs.push({
       clientName,

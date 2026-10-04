@@ -12,19 +12,10 @@ import type { ProviderId, ScheduleInput, SettingsInput } from "@/lib/execution/t
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-// The provider-neutral way to author a campaign.
-//
-// The wizard used to post its schedule, sequence and senders to /api/smartlead/... — so
-// the campaign could only ever be built by naming a vendor, and "switch provider" meant
-// rewriting the wizard. Here the campaign is written to Harvin FIRST and forwarded to
-// whichever provider it happens to be published on. A campaign that has not been
-// published yet is a perfectly valid campaign; it simply has nowhere to forward to.
 
 async function authorize(actor: string, harvinId: string): Promise<boolean> {
   await connectDB();
   const c = await ClientCampaign.findOne({ id: harvinId }).select("smartleadCampaignId").lean<{ smartleadCampaignId?: number } | null>();
-  // canActorWriteCampaign is keyed on the provider campaign id for legacy reasons; an
-  // unpublished campaign has none, so fall back to the Harvin id.
   return canActorWriteCampaign(actor, String(c?.smartleadCampaignId || harvinId));
 }
 
@@ -43,17 +34,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ harv
     published: !!binding,
     runningOn: binding?.provider || null,
     externalId: binding?.externalId || null,
-    /** Where it WOULD be published if published now. */
     wouldPublishTo: defaultProvider(),
     readyToPublish: specGaps(spec).length === 0,
     gaps: specGaps(spec),
   });
 }
 
-/**
- * Author part of the spec. Every field is optional; whatever is supplied is written to
- * Harvin and then, only if the campaign is already live somewhere, forwarded there.
- */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ harvinId: string }> }) {
   const { harvinId } = await params;
   const body = await req.json().catch(() => ({}));
@@ -98,8 +84,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ha
     .select("id").lean<{ id: string } | null>();
   if (!updated) return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
 
-  // Forward to the provider only if this campaign is actually running somewhere. An
-  // unpublished campaign is complete in Harvin and has nothing to push to yet.
   const binding = await activeBindingFor(harvinId);
   const pushed: string[] = [];
   const pushErrors: string[] = [];
@@ -143,7 +127,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ha
   });
 }
 
-/** Enrol leads. Suppression is applied in Harvin, before any provider is involved. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ harvinId: string }> }) {
   const { harvinId } = await params;
   const body = await req.json().catch(() => ({}));

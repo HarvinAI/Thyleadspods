@@ -143,22 +143,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await updateCampaignStatus(id, status);
     const mappedLocal = mapActionToLocal(status);
     const modifiedCount = await writeLocalStatus(id, mappedLocal);
-    // Both the per-campaign entries AND the campaign LIST have to go: the cards read
-    // their status from the list (`/campaigns`, 2-min TTL), so clearing only
-    // `/campaigns/{id}` left the badge showing the old status for up to two minutes.
     await Promise.all([
       invalidateSmartleadCache(`/campaigns/${id}`).catch(() => undefined),
       invalidateSmartleadCache("/campaigns").catch(() => undefined),
     ]);
-    // On start/pause, refresh the snapshot so Campaign Intelligence shows analytics
-    // and lead counts (sent / to-send) instead of an empty screen.
     try {
       const cc = await ClientCampaign.findOne({ smartleadCampaignId: Number(id) }).select("id projectId").lean<{ id?: string; projectId?: string } | null>();
       if (cc?.id) void syncCampaignSnapshot({ id: cc.id, smartleadCampaignId: Number(id), projectId: cc.projectId || "" }).catch(() => undefined);
-    } catch { /* best-effort */ }
-    // Deliberately NOT reading the status back from Smartlead here. We already know what
-    // we set, the read costs another rate-limited round trip, and their API can still
-    // report the previous value for a moment — which is what made this feel slow.
+    } catch {  }
     return NextResponse.json({
       ok: true,
       requested: status,

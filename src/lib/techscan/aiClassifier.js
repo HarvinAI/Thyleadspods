@@ -2,26 +2,6 @@ const https = require('https');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/**
- * AI business classifier.
- *
- * Primary engine: Google Gemini Flash (uses GEMINI_API_KEY).
- * Fallback engine: Groq llama-3.1-8b (uses GROQ_API_KEY) — used only if the
- * Gemini key is missing or the Gemini call fails.
- *
- * Called from extractCompanyMeta when the keyword classifier is unsure:
- *   - category is Unknown/empty, OR
- *   - categoryConfidence is 'low', OR
- *   - subCategory is vague ('General'/'Unknown').
- *
- * @param {string} domain   e.g. "olipop.com"
- * @param {string} html     whatever HTML was fetched (may be minimal)
- * @param {object} [opts]
- * @param {string[]} [opts.categories]      allowed top-level categories (AI must pick one)
- * @param {string|null} [opts.lockedCategory] if set, keep this category and only pick a subCategory
- * @param {string|null} [opts.currentCategory] the keyword classifier's current (uncertain) guess
- * @returns {Promise<{category: string, subCategory: string} | null>}
- */
 async function classifyWithAI(domain, html, opts = {}) {
   const categories = (opts.categories && opts.categories.length) ? opts.categories : DEFAULT_CATEGORIES;
   const lockedCategory = opts.lockedCategory || null;
@@ -31,35 +11,30 @@ async function classifyWithAI(domain, html, opts = {}) {
   const commerce = extractCommerceSignals(html);
   const prompt = buildPrompt({ domain, context, commerce, categories, lockedCategory, currentCategory });
 
-  // 1) Gemini (primary) — retry on transient rate-limit/overload with backoff
-  //    so we don't degrade to the weaker model just because the free tier is busy.
   if (process.env.GEMINI_API_KEY) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const out = await callGemini(prompt);
         const parsed = parseResult(out, { lockedCategory, categories });
         if (parsed) return parsed;
-        break; // got a (non-rate-limited) response but unparseable → fall to Groq
+        break;
       } catch (e) {
         if (e && e.retryable && attempt < 2) { await sleep(1500 * (attempt + 1)); continue; }
-        break; // non-retryable, or out of retries → fall to Groq
+        break;
       }
     }
   }
 
-  // 2) Groq (fallback)
   if (process.env.GROQ_API_KEY) {
     try {
       const out = await callGroq(prompt);
       const parsed = parseResult(out, { lockedCategory, categories });
       if (parsed) return parsed;
-    } catch { /* give up */ }
+    } catch {  }
   }
 
   return null;
 }
-
-/* ── Prompt building ────────────────────────────────────────────────────── */
 
 function extractContext(html) {
   if (!html || typeof html !== 'string') return '';
@@ -86,12 +61,6 @@ function extractContext(html) {
   return lines.join('\n').slice(0, 1200);
 }
 
-/**
- * Pull the concrete signals that decide REGION and BUSINESS MODEL straight
- * from the full page, so the model reasons over real evidence (currency,
- * contact address, phone codes, marketplace links, store locator, wholesale)
- * instead of guessing from the <head>.
- */
 function extractCommerceSignals(html) {
   if (!html || typeof html !== 'string') return '';
   const h = html;
@@ -100,7 +69,6 @@ function extractCommerceSignals(html) {
   const bodyLC = body.toLowerCase();
   const hrefs = (h.match(/href=["']([^"']+)["']/gi) || []).join(' ').toLowerCase();
 
-  // Currencies present on the page
   const cur = [];
   if (/₹|&#x20b9;|&#8377;|"pricecurrency":\s*"inr"|\bINR\b|\bRs\.?\s?\d|\bMRP\b/i.test(h)) cur.push('INR ₹');
   if (/"pricecurrency":\s*"usd"|\$\s?\d/i.test(h)) cur.push('USD $');
@@ -111,7 +79,6 @@ function extractCommerceSignals(html) {
   if (/"pricecurrency":\s*"aed"|\bAED\b|\bdirhams?\b/i.test(h)) cur.push('AED');
   if (/"pricecurrency":\s*"sgd"/i.test(h)) cur.push('SGD');
 
-  // Phone country codes in the page body (contact/footer)
   const phone = [];
   if (/\+91[\s-]?\d/.test(body)) phone.push('+91 India');
   if (/\+44[\s-]?\d/.test(body)) phone.push('+44 UK');
@@ -121,20 +88,16 @@ function extractCommerceSignals(html) {
   if (/\+65[\s-]?\d/.test(body)) phone.push('+65 Singapore');
   if (/\+49[\s-]?\d/.test(body)) phone.push('+49 Germany');
 
-  // Contact country from JSON-LD PostalAddress
   let addrCountry = '';
   const m = /"addresscountry"\s*:\s*(?:\{[^}]*?"name"\s*:\s*"([^"]+)"|"([^"]+)")/i.exec(h);
   if (m) addrCountry = (m[1] || m[2] || '').trim();
 
-  // Third-party marketplace presence (own site also sells on these)
   const MK = ['amazon.', 'flipkart.', 'myntra.', 'nykaa.', 'ajio.', 'meesho.', 'tatacliq', 'jiomart', 'etsy.', 'ebay.', 'walmart.', 'target.com', 'noon.', 'zalando.'];
   const marketplaces = [...new Set(MK.filter((k) => hrefs.includes(k)).map((k) => k.replace(/\.$/, '')))];
   const marketplaceText = /\b(?:also available on|buy (?:it |now )?on|shop (?:us )?on|find us on|available (?:on|at))\s+(?:amazon|flipkart|myntra|nykaa|ajio|meesho)\b/i.test(bodyLC);
 
-  // Own physical retail stores
   const storeLocator = /\b(?:store locator|find a store|locate (?:a )?store|our stores|visit (?:our|us at)|walk into|retail (?:store|outlet)|flagship store|experience (?:centre|center)|book an appointment)\b/i.test(bodyLC);
 
-  // B2B / wholesale
   const b2b = /\b(?:wholesale|bulk (?:order|enquiry|inquiry|purchase|pricing)|distributors?|become a (?:reseller|partner|dealer|distributor)|trade (?:enquiry|inquiry|account|program)|for businesses?|b2b|corporate (?:gifting|orders|sales)|min(?:imum)?\.?\s*order\s*quantity|\bmoq\b|sell in bulk)\b/i.test(bodyLC);
 
   const lines = [];
@@ -182,8 +145,6 @@ Rules:
 - Classify by what the company/site actually is and does for its users, not by its website technology.`;
 }
 
-/* ── Engine calls ───────────────────────────────────────────────────────── */
-
 function postJson({ hostname, path, headers, body, timeout = 8000 }) {
   return new Promise((resolve, reject) => {
     const payload = typeof body === 'string' ? body : JSON.stringify(body);
@@ -213,8 +174,6 @@ async function callGemini(prompt) {
       generationConfig: { temperature: 0, maxOutputTokens: 120, responseMimeType: 'application/json' },
     },
   });
-  // 429 (rate limit) / 503 (overloaded) are transient — signal a retry rather
-  // than silently degrading to the weaker fallback model.
   if (status === 429 || status === 503) { const e = new Error('gemini_rate_limited'); e.retryable = true; throw e; }
   const parsed = JSON.parse(data);
   return parsed?.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -237,8 +196,6 @@ async function callGroq(prompt) {
   return parsed?.choices?.[0]?.message?.content?.trim() || '';
 }
 
-/* ── Result parsing ─────────────────────────────────────────────────────── */
-
 function parseResult(text, { lockedCategory, categories }) {
   if (!text) return null;
   const start = text.indexOf('{');
@@ -258,28 +215,23 @@ function parseResult(text, { lockedCategory, categories }) {
   let businessModel = typeof parsed.businessModel === 'string' ? parsed.businessModel.trim() : '';
 
   if (lockedCategory) {
-    category = lockedCategory; // never let AI change a confident category
+    category = lockedCategory;
   } else {
     if (!category || category === 'Unknown') return null;
-    // Snap to the closest allowed category (case-insensitive) to keep the taxonomy clean.
     const match = categories.find((c) => c.toLowerCase() === category.toLowerCase());
     if (match) category = match;
-    else if (categories.length) return null; // AI returned a category outside the taxonomy
+    else if (categories.length) return null;
   }
 
-  // Reject vague subcategories so we don't reintroduce "General".
   if (!subCategory || /^(general|unknown|other|n\/?a)$/i.test(subCategory)) subCategory = '';
 
-  // Snap businessModel to an allowed value (else drop it).
   const BIZ = ['Pure D2C', 'Omnichannel', 'D2C + Marketplace', 'D2C + B2B'];
   const bizMatch = BIZ.find((b) => b.toLowerCase() === businessModel.toLowerCase());
   businessModel = bizMatch || '';
 
-  // Normalize region to a value the app recognizes (else drop → heuristic fallback).
   let region = typeof parsed.region === 'string' ? parsed.region.trim() : '';
   region = normalizeRegion(region);
 
-  // Clean the brand name; reject anything that leaked a domain/URL or is junk.
   let brandName = typeof parsed.brandName === 'string' ? parsed.brandName.trim() : '';
   brandName = cleanBrandName(brandName);
 
@@ -287,25 +239,17 @@ function parseResult(text, { lockedCategory, categories }) {
   return { category, subCategory: subCategory || 'General', businessModel: businessModel || null, region: region || null, brandName: brandName || null };
 }
 
-/* Reject a brand name that is really a domain/URL, an empty/placeholder, or
- * absurdly long — so we never display "zoak.co.in" as a company name. */
 function cleanBrandName(name) {
   if (!name) return '';
   let n = name.replace(/^https?:\/\//i, '').replace(/^www\d*\./i, '').trim();
-  // Strip leading/trailing separator junk that leaks from og:title, e.g.
-  // "3i Infotech |", "Zoak – ", "· Nykaa".
   n = n.replace(/^[\s|\-–—·:»«/]+/, '').replace(/[\s|\-–—·:»«/]+$/, '').trim();
   if (!n) return '';
-  // Looks like a bare domain (word.tld or word.tld.tld, no spaces) → reject.
   if (!/\s/.test(n) && /\.[a-z]{2,4}(\.[a-z]{2,4})?$/i.test(n)) return '';
   if (/^(unknown|n\/?a|none|null|general|company|website|home)$/i.test(n)) return '';
   if (n.length > 60) return '';
   return n;
 }
 
-/* Region normalization — map common spellings/synonyms to the app's canonical
- * region set (mirrors VALID_REGIONS in app/api/accounts/route.ts). Returns '' if
- * the value isn't a region we recognize, so the caller falls back to the heuristic. */
 const ALLOWED_REGIONS = new Set([
   'India', 'US', 'UK', 'Australia', 'Germany', 'France', 'Canada', 'Japan',
   'South Korea', 'Brazil', 'Mexico', 'Italy', 'Spain', 'Netherlands', 'Sweden',
@@ -333,7 +277,6 @@ function normalizeRegion(region) {
   return exact || '';
 }
 
-/* Default category list (used if the caller doesn't pass the live taxonomy). */
 const DEFAULT_CATEGORIES = [
   'Fashion & Apparel', 'Beauty & Personal Care', 'Food & Beverage', 'Electronics & Tech',
   'Home & Living', 'Health & Wellness', 'Jewelry', 'Sports & Outdoor', 'Baby & Kids',

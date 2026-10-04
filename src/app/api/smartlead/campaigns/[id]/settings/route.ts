@@ -29,8 +29,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const s = (body.settings || {}) as CampaignGeneralSettings;
   try {
     await updateCampaignGeneralSettings(id, s);
-    // Mirror the choice into Harvin's own spec. Smartlead expresses tracking as opt-OUT
-    // flags, so they are inverted back into Harvin's positive form here.
     const track = Array.isArray(s.track_settings) ? s.track_settings.map(String) : null;
     await persistSettings(id, {
       stopOn: s.stop_lead_settings === "CLICK_ON_A_LINK" ? "click"

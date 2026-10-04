@@ -78,16 +78,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "No valid leads (email is required)" }, { status: 400 });
   }
 
-  // Suppression is checked here, in Harvin, before anything reaches a provider — an
-  // unsubscribe has to be honoured whichever vendor is doing the sending.
   const owner = await harvinCampaignFor(id);
   const { allowed, blocked } = await filterSuppressed(leads, owner?.projectId);
   if (allowed.length === 0) {
     return NextResponse.json({ error: `All ${blocked.length} lead(s) are on the suppression list.`, suppressed: blocked.length }, { status: 400 });
   }
 
-  // Record the enrolment in Harvin first: if the provider call fails, or the provider is
-  // replaced tomorrow, Harvin still knows who belongs to this campaign.
   if (owner) {
     void seedEnrolments({
       harvinId: owner.id,
@@ -100,10 +96,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       })),
     }).catch(() => undefined);
   }
-  // Push to the sending platform in the BACKGROUND and return immediately, so
-  // importing thousands of leads is instant for the user and never times out
-  // (which previously returned an HTML 502 → "Unexpected token '<'" in the UI).
-  // addLeadsToCampaign batches by 1000 and retries through the rate limiter.
   const settings = body.settings || undefined;
   void addLeadsToCampaign(id, allowed, settings)
     .then((r) => console.log(`[import] campaign ${id}: pushed ${allowed.length} leads`, JSON.stringify(r).slice(0, 200)))

@@ -1,38 +1,10 @@
-/**
- * The calling platform behind the Dialer tab.
- *
- * Upstream is FreJun's v2 integrations API (https://api.frejun.com). That name belongs in
- * this file and nowhere else — the product presents calling as its own, exactly as it
- * does for the email engine, so no route path, response field or piece of UI copy repeats
- * it. Call it "the dialer" everywhere above this module.
- *
- * Everything here is read-mostly and fails fast. A calling API is a third party on the
- * far side of the internet, and a route handler that waits on one can hold a request open
- * long enough to starve the server of workers — the same failure the Smartlead split
- * exists to prevent. So every call carries a hard timeout and returns a typed failure
- * rather than throwing into a request.
- */
 
 import { splitE164 } from "@/lib/dialer-number";
 
 const BASE = "https://api.frejun.com/api/v2";
-/** Placing a call is the one v1 endpoint that has no v2 equivalent. */
 const BASE_V1 = "https://api.frejun.com/api/v1";
 
-/** How long any single upstream call may take before we give up on it. */
 const TIMEOUT_MS = 12_000;
-/**
- * Read a timestamp from the calling platform.
- *
- * Its timestamps carry no zone, and its own documentation says to treat those as
- * Asia/Kolkata. That is wrong, at least for call timestamps: a call placed at 23:50 IST
- * is stored as 18:20, and the vendor's own dashboard renders it back as 11:50 PM by
- * ADDING 5:30. So the naive value is UTC, and reading it as IST puts every call five and
- * a half hours in the past.
- *
- * Verified against a call visible in both interfaces at once — 2026-08-21T11:20:36 in the
- * API, "4:50 PM" in theirs.
- */
 export function parseDialerTs(iso: string | null | undefined): Date | null {
   if (!iso) return null;
   const raw = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${String(iso).replace(" ", "T")}Z`;
@@ -40,7 +12,6 @@ export function parseDialerTs(iso: string | null | undefined): Date | null {
   return Number.isFinite(d.getTime()) ? d : null;
 }
 
-/** The largest page the call log will serve; asking for more is a 400, not a truncation. */
 export const MAX_PAGE_SIZE = 100;
 
 export type DialerResult<T> = { ok: true; data: T } | { ok: false; error: string; status: number };
@@ -49,11 +20,6 @@ export function dialerConfigured(): boolean {
   return !!(process.env.DIALER_API_KEY || "").trim();
 }
 
-/**
- * The upstream accepts either a static API key or an OAuth bearer token, and the two use
- * different schemes. Rather than make the operator care, we look at the credential: a
- * JWT-shaped value is a bearer token, anything else is an API key.
- */
 function authHeader(): string {
   const key = (process.env.DIALER_API_KEY || "").trim();
   if (!key) return "";
@@ -85,7 +51,6 @@ async function call<T>(path: string, init: RequestInit = {}, base = BASE): Promi
     }
     return { ok: true, data: body as T };
   } catch (e) {
-    // A timeout and a DNS failure are the same thing to a caller: no answer.
     const aborted = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
     return { ok: false, error: aborted ? "The dialer did not respond in time." : "Could not reach the dialer.", status: 504 };
   }
@@ -101,19 +66,12 @@ function qs(params: Record<string, string | number | undefined | null>): string 
   return s ? `?${s}` : "";
 }
 
-// ── Call logs ────────────────────────────────────────────────────────────────
-
 export type DialerTag = { id: number; name: string };
 export type DialerCall = {
   id: number;
   call_id: string | null;
   candidate_name: string;
   candidate_number: string | null;
-  /**
-   * Who made the call. The published spec calls this `creator`; the live API returns
-   * `recruiter` (and `recruiter_notes`), which its own docs mark deprecated elsewhere.
-   * Normalised on the way through so nothing above this module has to know that.
-   */
   creator: string;
   virtual_number: string | null;
   call_reason: string | null;
@@ -131,10 +89,6 @@ export type DialerCall = {
 };
 export type DialerCallPage = { count: number; next: string | null; previous: string | null; results: DialerCall[] };
 
-/**
- * Dates go up in the upstream's own format (DD/MM/YY HH:MM:SS), which is not a format any
- * caller should have to know about — they pass ISO and this converts.
- */
 export function toDialerDate(iso: string, endOfDay = false): string {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "";
@@ -149,8 +103,6 @@ export async function listCalls(opts: {
   const res = await call<{ success: boolean; data: DialerCallPage }>(
     `/integrations/calls/${qs({
       page: opts.page || 1,
-      // The upstream rejects anything over 100 with "Invalid data - ['page_size']", so
-      // it is clamped here rather than trusted at each call site.
       page_size: Math.min(Math.max(1, opts.pageSize || 50), MAX_PAGE_SIZE),
       user_email: opts.userEmail,
       candidate_number: opts.number,
@@ -167,7 +119,6 @@ export async function listCalls(opts: {
   return { ok: true, data: { count: d?.count || 0, next: d?.next ?? null, previous: d?.previous ?? null, results } };
 }
 
-/** Reason, outcome and tags are ours to set — this is what makes those columns editable. */
 export async function updateCall(input: {
   callId: number | string; number?: string; callReason?: string; callOutcome?: string; notes?: string; tagIds?: number[];
 }): Promise<DialerResult<unknown>> {
@@ -182,8 +133,6 @@ export async function updateCall(input: {
   });
 }
 
-// ── Dispositions: the allowed values behind the Reason / Outcome / Tag pickers ──
-
 export type Dispositions = { call_reason: string[]; call_outcome: string[]; call_tag: DialerTag[] };
 
 export async function listDispositions(): Promise<DialerResult<Dispositions>> {
@@ -197,8 +146,6 @@ export async function listDispositions(): Promise<DialerResult<Dispositions>> {
   return { ok: true, data: { call_reason: norm(res.data?.call_reason), call_outcome: norm(res.data?.call_outcome), call_tag: tags } };
 }
 
-// ── Users, numbers, contact lists, analytics ─────────────────────────────────
-
 export type DialerUser = {
   first_name: string; last_name: string; email: string; is_active: boolean;
   user_id: string; phone: string; status: string | null; date_joined: string | null;
@@ -210,19 +157,10 @@ export async function listUsers(): Promise<DialerResult<DialerUser[]>> {
   return res.ok ? { ok: true, data: res.data?.data || [] } : res;
 }
 
-/**
- * The team a calling user belongs to.
- *
- * The platform has Teams in its own interface but exposes nothing for them in the API —
- * "team" does not appear anywhere in its schema. So the name is ours to state, and it is
- * the organisation's, not a pod: pods are how the agency splits its own staff across
- * clients, which has nothing to do with which telephony account a call went out on.
- */
 export function dialerTeamName(): string {
   return (process.env.DIALER_TEAM_NAME || "Thyleads Private Limited").trim();
 }
 
-/** Give a user a virtual number to call from, or take one away. */
 export async function assignNumbers(input: {
   userId: string;
   outbound?: string[];
@@ -240,7 +178,6 @@ export async function assignNumbers(input: {
   });
 }
 
-/** Change a calling user — their name, licence, browser calling, or whether they are on. */
 export async function updateDialerUser(email: string, patch: Record<string, unknown>): Promise<DialerResult<unknown>> {
   return call(`/integrations/user/${qs({ email })}`, { method: "PATCH", body: JSON.stringify(patch) });
 }
@@ -257,13 +194,6 @@ export type DialerNumber = {
   created_at: string; inbound_user_id: string | null; outbound_user_ids: unknown[];
 };
 
-/**
- * Real names for calling users, keyed by email.
- *
- * The call log identifies whoever made a call by email alone, so a name has to come from
- * the user list. Deriving one from the address instead ("akash@…" → "Akash") drops the
- * surname and quietly disagrees with what the platform's own screens show.
- */
 export async function namesByEmail(): Promise<Record<string, string>> {
   const res = await listUsers();
   if (!res.ok) return {};
@@ -294,17 +224,6 @@ export async function listContactLists(email: string, page = 1, pageSize = 50): 
 
 export type NewContact = { name: string; number: string; role?: string; company?: string };
 
-/**
- * Create a contact list.
- *
- * The platform wants each contact as `{ name, contact, country_code }` — the number split
- * in two — and rejects a whole E.164 string with `Invalid data - ['contact',
- * 'country_code']`, naming the fields it wanted rather than the one it got.
- *
- * Role and company ride along in `custom_data`, where `company_name` is a key the platform
- * recognises; the role has no home of its own there, so it goes in the note, which is
- * where a caller would look for it.
- */
 export async function createContactList(input: { user: string; title: string; contacts: NewContact[] }): Promise<DialerResult<unknown>> {
   const contacts = input.contacts
     .map((c) => {
@@ -333,13 +252,6 @@ export async function deleteContactList(email: string, listId: string): Promise<
   return call(`/integrations/contact-list/${qs({ email, list_id: listId })}`, { method: "DELETE" });
 }
 
-/**
- * Whose contact lists to show when nobody has been asked.
- *
- * Lists belong to a user rather than to the account, so reading them needs an owner. The
- * first active user is the sensible default for a single-operator account and is simply
- * the starting selection where there are several.
- */
 export async function defaultDialerUser(): Promise<string> {
   const users = await listUsers();
   if (!users.ok) return "";
@@ -348,8 +260,6 @@ export async function defaultDialerUser(): Promise<string> {
 
 export type DialerAnalyticsRow = { user: string; total_calls: number; answered_calls: number; total_minutes: string | null };
 
-/** Analytics dates are plain YYYY-MM-DD and both are required — unlike the call log,
- *  which wants DD/MM/YY HH:MM:SS. Two endpoints, two formats; callers pass ISO. */
 function ymd(iso: string): string {
   const d = new Date(iso);
   return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : "";
@@ -364,7 +274,6 @@ export async function callAnalytics(opts: { from?: string; to?: string } = {}): 
   return res.ok ? { ok: true, data: res.data?.data || [] } : res;
 }
 
-/** Place an outbound call. Two-legged: the platform rings the user first, then the contact. */
 export async function placeCall(input: {
   userEmail: string; number: string; virtualNumber?: string; name?: string;
 }): Promise<DialerResult<unknown>> {

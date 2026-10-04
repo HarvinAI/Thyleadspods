@@ -53,24 +53,37 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const sheet = await AccountsSheet.findOne({ projectId }).select("templateExcludedAccountsCols templateCustomAccountsCols mandatoryColumns").lean<{ templateExcludedAccountsCols?: string[]; templateCustomAccountsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[] }>();
+  const sheet = await AccountsSheet.findOne({ projectId }).select("templateDeletedAccountsCols templateAccountsColOrder templateExcludedAccountsCols templateCustomAccountsCols mandatoryColumns mandatoryColumnsSet").lean<{ templateDeletedAccountsCols?: string[]; templateAccountsColOrder?: string[]; templateExcludedAccountsCols?: string[]; templateCustomAccountsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean }>();
 
   const slugCol = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
-  const merged: Array<{ key: string; label: string; optional?: boolean }> = cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional }));
+  const merged: Array<{ key: string; label: string; optional?: boolean; custom?: boolean }> = cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional }));
   const present = new Set(merged.map((c) => c.key));
   for (const cc of (sheet?.templateCustomAccountsCols || [])) {
     const key = (cc?.key || slugCol(String(cc?.label || ""))).trim();
-    if (key && cc?.label && !present.has(key)) { merged.push({ key, label: String(cc.label), optional: true }); present.add(key); }
+    if (key && cc?.label && !present.has(key)) { merged.push({ key, label: String(cc.label), optional: true, custom: true }); present.add(key); }
   }
+  const deleted = new Set((sheet?.templateDeletedAccountsCols || []).map(String).filter(Boolean));
+  const kept = merged.filter((c) => !deleted.has(c.key));
+  merged.length = 0;
+  merged.push(...kept);
+
   const adminMandatory = new Set((sheet?.mandatoryColumns || []).map(String).filter(Boolean));
-  const useAdmin = adminMandatory.size > 0;
+  const useAdmin = sheet?.mandatoryColumnsSet === true;
   const columns = merged.map((c) => {
     const mandatory = useAdmin ? adminMandatory.has(c.key) : !c.optional;
-    return { key: c.key, label: c.label, optional: !mandatory, mandatory };
+    return { key: c.key, label: c.label, optional: !mandatory, mandatory, custom: !!c.custom };
   });
+
+  const savedOrder = (sheet?.templateAccountsColOrder || []).map(String).filter(Boolean);
+  if (savedOrder.length > 0) {
+    const rank = new Map(savedOrder.map((k, i) => [k, i]));
+    columns.sort((a, b) => (rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.key) ?? Number.MAX_SAFE_INTEGER));
+  }
 
   return NextResponse.json({
     columns,
+    colOrder: savedOrder,
+    deletedCols: Array.from(deleted).sort(),
     mandatoryColumns: columns.filter((c) => c.mandatory).map((c) => c.key),
     excludedCols: sheet?.templateExcludedAccountsCols || [],
     presetKey,
@@ -79,10 +92,8 @@ export async function GET(req: NextRequest) {
   });
 }
 
-// Mandatory columns are now fixed by the client's preset format (non-optional
-// columns), so there is nothing to save — this endpoint just echoes them back.
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; excludedCols?: string[]; customCols?: Array<{ label?: string }>; mandatoryCols?: string[] };
+  let body: { actor?: string; projectId?: string; excludedCols?: string[]; colOrder?: string[]; customCols?: Array<{ label?: string }>; removeCustomCols?: string[]; deleteCols?: string[]; restoreCols?: string[]; mandatoryCols?: string[] };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
@@ -93,11 +104,12 @@ export async function POST(req: NextRequest) {
   const slugCol = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
 
   const set: Record<string, unknown> = {};
-  // Excluded columns (any staff) — persisted per project, global for all users.
   if (Array.isArray(body.excludedCols)) {
     set.templateExcludedAccountsCols = Array.from(new Set(body.excludedCols.map((c) => String(c || "").trim()).filter(Boolean)));
   }
-  // Custom columns added by a member/admin — merged with any existing.
+  if (Array.isArray(body.colOrder)) {
+    set.templateAccountsColOrder = Array.from(new Set(body.colOrder.map((c) => String(c || "").trim()).filter(Boolean)));
+  }
   if (Array.isArray(body.customCols)) {
     const existing = await AccountsSheet.findOne({ projectId }).select("templateCustomAccountsCols").lean<{ templateCustomAccountsCols?: Array<{ key: string; label: string }> }>();
     const byKey = new Map<string, { key: string; label: string }>();
@@ -110,9 +122,29 @@ export async function POST(req: NextRequest) {
     }
     set.templateCustomAccountsCols = Array.from(byKey.values());
   }
-  // Mandatory columns — ADMIN/SUPERADMIN only.
+
+  if (Array.isArray(body.deleteCols) || Array.isArray(body.restoreCols)) {
+    const drop = new Set((body.deleteCols || []).map((c) => String(c || "").trim()).filter(Boolean));
+    const back = new Set((body.restoreCols || []).map((c) => String(c || "").trim()).filter(Boolean));
+    const cur = await AccountsSheet.findOne({ projectId })
+      .select("templateDeletedAccountsCols templateExcludedAccountsCols templateAccountsColOrder mandatoryColumns")
+      .lean<{ templateDeletedAccountsCols?: string[]; templateExcludedAccountsCols?: string[]; templateAccountsColOrder?: string[]; mandatoryColumns?: string[] } | null>();
+
+    const nextDeleted = new Set((cur?.templateDeletedAccountsCols || []).map(String).filter(Boolean));
+    for (const k of drop) nextDeleted.add(k);
+    for (const k of back) nextDeleted.delete(k);
+    set.templateDeletedAccountsCols = Array.from(nextDeleted).sort();
+
+    if (drop.size > 0) {
+      set.templateExcludedAccountsCols = (cur?.templateExcludedAccountsCols || []).filter((k) => !drop.has(String(k)));
+      set.templateAccountsColOrder = (cur?.templateAccountsColOrder || []).filter((k) => !drop.has(String(k)));
+      set.mandatoryColumns = (cur?.mandatoryColumns || []).filter((k) => !drop.has(String(k)));
+    }
+  }
+
   if (Array.isArray(body.mandatoryCols) && isAdmin) {
     set.mandatoryColumns = Array.from(new Set(body.mandatoryCols.map((c) => String(c || "").trim()).filter(Boolean)));
+    set.mandatoryColumnsSet = true;
   }
 
   if (Object.keys(set).length > 0) {

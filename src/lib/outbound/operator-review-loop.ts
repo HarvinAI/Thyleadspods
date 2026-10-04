@@ -1,17 +1,3 @@
-// VWO_CLIENT_SKILL.md operator review loop — root-cause implementation, not a patch.
-// Compares recent CampaignOutcome rows against the current calibration and produces a
-// digest the operator reviews before any change is applied.
-//
-// 6 sub-loops per the doc:
-//   Loop 1: ICP refinement (which industry buckets converted vs scoring expectations)
-//   Loop 2: Scoring calibration (which signals predicted conversion best)
-//   Loop 3: Observation angle effectiveness (which CATEGORY_HINT segments shipped vs flagged)
-//   Loop 4: Subject pattern A/B (top vs bottom subject lines by reply rate)
-//   Loop 5: Exclusion universe expansion (sister-brand hits trending up)
-//   Loop 6: Persona research ROI (Tier-A CoreSignal cost vs Tier-B baseline outcome diff)
-//
-// Each loop produces: input data, current expectation, observed gap, recommendation.
-// Recommendations are NOT auto-applied — they're surfaced for operator sign-off.
 
 import OutboundCampaignOutcome from "@/lib/models/outbound/campaign-outcome";
 
@@ -105,7 +91,6 @@ export async function runOperatorReviewLoop(opts: { windowDays?: number; pilotId
   const avgReplyRate = withPost.length === 0 ? 0 : avgBy(withPost, (r) => num(r.postCampaign?.replies) / Math.max(1, num(r.postCampaign?.emailsSent)));
   const avgMeetingRate = withPost.length === 0 ? 0 : avgBy(withPost, (r) => num(r.postCampaign?.meetingsBooked) / Math.max(1, num(r.postCampaign?.emailsSent)));
 
-  // Loop 1 — ICP refinement
   if (avgEligibleRate < 0.30) {
     findings.push({
       loop: 1,
@@ -126,7 +111,6 @@ export async function runOperatorReviewLoop(opts: { windowDays?: number; pilotId
     });
   }
 
-  // Loop 2 — Scoring calibration (correlation between avgScore and reply rate when postCampaign data available)
   if (withPost.length >= 3) {
     const correlation = simpleCorrelation(
       withPost.map((r) => num(r.scoreStats?.avgScore)),
@@ -155,7 +139,6 @@ export async function runOperatorReviewLoop(opts: { windowDays?: number; pilotId
     });
   }
 
-  // Loop 3 — Observation angle effectiveness (proxy via vwoIssues rate)
   const vwoIssueRate = avgShippablePerRun === 0 ? 0 : avgVwoIssuesPerRun / Math.max(1, avgShippablePerRun + avgVwoIssuesPerRun);
   if (vwoIssueRate > 0.10) {
     findings.push({
@@ -177,7 +160,6 @@ export async function runOperatorReviewLoop(opts: { windowDays?: number; pilotId
     });
   }
 
-  // Loop 4 — Subject patterns (placeholder — needs subject-level reply data we don't capture yet)
   findings.push({
     loop: 4,
     title: "Subject pattern A/B (data gap)",
@@ -187,7 +169,6 @@ export async function runOperatorReviewLoop(opts: { windowDays?: number; pilotId
     evidence: {},
   });
 
-  // Loop 5 — Exclusion universe expansion
   if (avgGroupHitsPerRun > 5) {
     findings.push({
       loop: 5,
@@ -217,7 +198,6 @@ export async function runOperatorReviewLoop(opts: { windowDays?: number; pilotId
     });
   }
 
-  // Loop 6 — Persona research ROI
   const csOnlyRuns = docs.filter((r) => r.inputs?.coreSignalOnly === true);
   const nonCsRuns = docs.filter((r) => !r.inputs?.coreSignalOnly);
   if (csOnlyRuns.length >= 2 && nonCsRuns.length >= 2) {

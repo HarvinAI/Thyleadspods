@@ -8,13 +8,6 @@ import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 
 export const dynamic = "force-dynamic";
 
-/**
- * The people inside one enterprise company.
- *
- * This is where an enterprise's users are looked at — not the Members page, which is the
- * agency's own staff and clients. Keeping the two apart is the whole point of the split:
- * a company's team is that company's business, and it is reached by opening the company.
- */
 
 async function platformAdmin(email: string): Promise<boolean> {
   const e = (email || "").toLowerCase().trim();
@@ -22,8 +15,6 @@ async function platformAdmin(email: string): Promise<boolean> {
   if (e === SUPERADMIN_EMAIL) return true;
   await connectDB();
   const u = await UserModel.findOne({ email: e }).select("role accountType").lean<{ role?: string; accountType?: string } | null>();
-  // A platform admin only — an enterprise user must never enumerate another tenant, or
-  // their own team through an admin endpoint.
   return u?.accountType !== "enterprise" && (u?.role === "superadmin" || u?.role === "admin");
 }
 
@@ -68,14 +59,11 @@ export async function GET(req: NextRequest) {
     members: members.map((m) => ({
       name: m.name || "",
       email: (m.email || "").toLowerCase(),
-      // Standing, in the product's own vocabulary — not a job title.
       role: m.entRole === "ent_admin" ? "Super Admin" : "Member",
       entRole: m.entRole || "sdr",
       region: m.region || "",
       monthlyTarget: Number(m.monthlyTarget) || 0,
       weeklyTarget: Number(m.weeklyTarget) || 0,
-      // An invited member who has not set a password yet is a seat that is spoken for but
-      // not in use, and reads very differently from an active one.
       pending: !m.verified,
       status: m.status || "approved",
       lastLoginAt: m.lastLoginAt ? new Date(m.lastLoginAt).toISOString() : null,
@@ -93,18 +81,6 @@ async function superadmin(email: string): Promise<boolean> {
   return u?.accountType !== "enterprise" && u?.role === "superadmin";
 }
 
-/**
- * Change a company member's standing, or remove them.
- *
- * Reading a company's team is enough for a platform admin; changing it is not. Promoting
- * somebody to Super Admin hands them the whole company, and removing somebody takes away
- * a login the customer is paying a seat for — both are the superadmin's call.
- *
- * Removing a person deletes their login, NOT their workspace. Their meetings, leads and
- * campaigns are the company's record of work that happened, and losing that because
- * somebody left the team would be destroying the customer's data to tidy up a list. The
- * workspace stays and shows as a roster row with no login against it.
- */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();
@@ -117,8 +93,6 @@ export async function POST(req: NextRequest) {
   if (email === SUPERADMIN_EMAIL) return NextResponse.json({ error: "Cannot modify the primary superadmin account" }, { status: 403 });
 
   await connectDB();
-  // Scoped to the company in the request, so an email from another tenant cannot be
-  // reached by passing the wrong pair.
   const target = await UserModel.findOne({ email, companyId, accountType: "enterprise" })
     .select("email name entRole").lean<{ email?: string; name?: string; entRole?: string } | null>();
   if (!target) return NextResponse.json({ error: "This person is not a member of that company" }, { status: 404 });
@@ -126,8 +100,6 @@ export async function POST(req: NextRequest) {
   if (action === "role") {
     const entRole = String(body.entRole || "").trim();
     if (!["ent_admin", "sdr"].includes(entRole)) return NextResponse.json({ error: "Unknown role" }, { status: 400 });
-    // A company with no admin has nobody who can invite, retarget or remove anyone — it
-    // would need one of us to fix it from the outside.
     if (target.entRole === "ent_admin" && entRole !== "ent_admin") {
       const otherAdmins = await UserModel.countDocuments({
         companyId, accountType: "enterprise", entRole: "ent_admin", email: { $ne: email },
@@ -155,7 +127,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "This is the company's only Super Admin — promote someone else first." }, { status: 409 });
       }
     }
-    // Blacklisted so the auto-provisioner does not put the account straight back.
     await DeletedSeedEmail.updateOne(
       { email },
       { $set: { email, deletedAt: new Date(), deletedBy: actor } },

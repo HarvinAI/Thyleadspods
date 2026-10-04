@@ -11,12 +11,9 @@ import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
 
-
-
 export default function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  // Pods still colour and label a member row; nothing here edits them any more.
   const { pods } = usePods();
   const { projects } = useData();
 
@@ -46,9 +43,6 @@ export default function Sidebar() {
     ? (user?.entRole === "ent_admin" ? "Super Admin" : "Member")
     : (user?.role === "superadmin" ? "Super Admin" : isAdmin ? "Admin" : user?.name || "");
 
-  // "Master X" is what these screens are called on our side, where they span every
-  // client. Inside one company they span nothing — they are simply that company's
-  // meetings, inbox and team, and reading "Master" implies a scope they do not have.
   const ENTERPRISE_LABELS: Record<string, string> = {
     dashboard: "Dashboard",
     "master-meetings": "Meeting Details",
@@ -56,7 +50,6 @@ export default function Sidebar() {
     members: "Team",
     attendance: "Team Attendance",
   };
-  // The platform side of the product — never an enterprise tenant.
   const isPlatformSide = user?.accountType !== "enterprise" || !!user?.impersonating;
   const isPod = user?.role === "pod";
   const [pendingCount, setPendingCount] = useState(0);
@@ -79,7 +72,6 @@ export default function Sidebar() {
     return () => { cancelled = true; clearInterval(t); };
   }, [isSuperadmin, user?.email]);
 
-
   const accessTabs = user?.accessTabs;
   const role = user?.role || "";
   const NAV_CATALOG: Array<{ key: string; href: string; icon: typeof Inbox; label: string; exact: boolean; roles: string[] }> = [
@@ -90,7 +82,7 @@ export default function Sidebar() {
     { key: "templates", href: "/templates", icon: FileText, label: "Template Library", exact: false, roles: ["superadmin", "admin"] },
     { key: "accounts", href: "/master-accounts", icon: Building2, label: "Master Accounts", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "mailboxes", href: "/mailboxes", icon: Mail, label: "Master Infra", exact: false, roles: ["superadmin", "admin"] },
-    { key: "execution", href: "/execution", icon: Activity, label: "Execution Health", exact: false, roles: ["superadmin", "admin"] },
+    { key: "execution", href: "/execution", icon: Activity, label: "Execution Health", exact: false, roles: ["superadmin"] },
     { key: "reports", href: "/reports", icon: BarChart3, label: "Master Report", exact: false, roles: ["superadmin", "admin"] },
     { key: "onboarding", href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false, roles: ["superadmin", "admin"] },
     { key: "dialer", href: "/dialer", icon: Phone, label: "Dialer", exact: false, roles: ["superadmin", "admin", "pod"] },
@@ -101,19 +93,15 @@ export default function Sidebar() {
     { key: "companies", href: "/companies", icon: Building2, label: "Companies", exact: false, roles: ["superadmin", "admin"] },
     { key: "members", href: "/members", icon: Shield, label: "Members", exact: false, roles: ["superadmin"] },
     { key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false, roles: ["superadmin"] },
-    // Everyone has an account, so everyone has settings for it. Kept out of the tab-grant
-    // system on purpose: a grant that could remove it would lock someone out of their own
-    // security controls.
     { key: "settings", href: "/settings", icon: Settings, label: "Settings", exact: false, roles: ["superadmin", "admin", "pod", "client"] },
   ];
   const navItems = NAV_CATALOG.map((it) => (
     isEnterprise && ENTERPRISE_LABELS[it.key] ? { ...it, label: ENTERPRISE_LABELS[it.key] } : it
   )).filter((it) => {
     if (it.key === "access") return isSuperadmin;
-    // Enterprise tenants are a platform-owner concern; an enterprise user must never be
-    // offered a list of the other companies on the platform.
     if (it.key === "companies") return isPlatformSide && it.roles.includes(role);
     if (it.key === "settings") return true;
+    if (it.key === "execution") return isSuperadmin && isPlatformSide;
     if (Array.isArray(accessTabs)) return accessTabs.includes(it.key);
     return it.roles.includes(role);
   });
@@ -161,10 +149,6 @@ export default function Sidebar() {
       <div className="p-4 flex items-center gap-3 border-b border-neutral-800 shrink-0">
         <img src="/harvin-logo.png" alt="Harvin" width={32} height={32} />
         <div className="flex-1 min-w-0">
-          {/* Inside a company's own workspace the header names the company, not the
-              product, and says what this person is in it. Their agency role is "pod" by
-              design — it exists so signing up implies nothing on our side — and reading
-              that back to them said "Member" of a workspace they own. */}
           <h1 className="text-base font-bold text-white tracking-wide truncate">{workspaceName}</h1>
           <p className="text-[11px] text-slate-400 truncate">{standing}</p>
         </div>
@@ -199,9 +183,6 @@ export default function Sidebar() {
           })}
         </nav>
 
-        {/* Pods are the agency's own teams — who of ours works which client. Inside a
-            company's workspace they describe nothing, and the names in them are our staff,
-            so listing them there put Thyleads people in a customer's sidebar. */}
         {isAdmin && !isEnterprise && (
           <div className="p-3 pt-1">
             <button onClick={() => setPodsOpen(!podsOpen)} className="flex items-center justify-between w-full px-3 py-2 group cursor-pointer">
@@ -228,12 +209,6 @@ export default function Sidebar() {
                   );
                 })}
 
-
-                {/* The pod editor that used to live here is gone. The agency is organised
-                    as people, not teams: every screen that reads a pod already falls back
-                    to the member, and the only thing this panel still did was let you
-                    build groupings nothing consumed. Members are managed on the Members
-                    page, which is where the accounts actually are. */}
               </div>
             )}
           </div>

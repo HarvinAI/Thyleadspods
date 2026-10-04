@@ -68,7 +68,6 @@ export async function PATCH(req: NextRequest) {
   const emailLower = (email || "").toLowerCase();
   if (!emailLower) return NextResponse.json({ error: "email required" }, { status: 400 });
 
-  // Resolve important notifications ("Solve the Problem") — also marks them read.
   if (Array.isArray(resolveIds) && resolveIds.length) {
     await Notification.updateMany({ _id: { $in: resolveIds } }, { $addToSet: { resolvedBy: emailLower, readBy: emailLower } });
     return NextResponse.json({ ok: true });
@@ -92,8 +91,6 @@ export async function DELETE(req: NextRequest) {
   const email = req.nextUrl.searchParams.get("email") || "";
   const emailLower = email.toLowerCase();
   const q = buildQuery(role, podId, emailLower);
-  // Keep important notifications the user hasn't resolved yet — they must stay
-  // in the bell until "Solve the Problem" is clicked.
   await Notification.deleteMany({ $and: [q, { $or: [{ important: { $ne: true } }, { resolvedBy: emailLower }] }] });
   return NextResponse.json({ ok: true });
 }

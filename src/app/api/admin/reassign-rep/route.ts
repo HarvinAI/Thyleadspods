@@ -15,8 +15,6 @@ async function isSuperadmin(email: string): Promise<boolean> {
   return u?.role === "superadmin";
 }
 
-// Filter by projectId when given, else by clientName (case-insensitive), and salesRep
-// case/whitespace-insensitive.
 function buildFilter(body: { projectId?: string; clientName?: string; from?: string }) {
   const f: Record<string, unknown> = { salesRep: { $regex: new RegExp(`^\\s*${(body.from || "").replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}\\s*$`, "i") } };
   if (body.projectId) f.projectId = body.projectId;

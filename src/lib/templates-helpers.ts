@@ -1,4 +1,5 @@
 import { normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
+import { spintaxFromInstantly } from "@/lib/template-dialects";
 
 export type Temperature = "hot" | "mild" | "cold" | "unknown";
 
@@ -42,21 +43,14 @@ export function parseEmailFile(content: string, ext: string): { subject: string;
   return { subject: "", body: content };
 }
 
-// Smartlead bodies embed "spintax": { option A | option B | option C }. Shown raw
-// it's unreadable, so we collapse each block to its first option. Double-brace
-// {{variables}} are protected first so they're never mistaken for spintax, using a
-// control-char sentinel so real digits in the surrounding text are never touched.
 const SENT = String.fromCharCode(1);
 const RESTORE_RE = new RegExp(SENT + "(\\d+)" + SENT, "g");
 
-// Collapse spintax with a caller-supplied option picker. A group with "|" is
-// resolved via pick(); a group WITHOUT a pipe (a stray/mismatched wrapper the
-// user pasted) just has its braces dropped so no literal { } ever reaches the
-// inbox. {{double-brace}} merge tags are protected first.
 function resolveSpintaxWith(text: string, pick: (opts: string[]) => string): string {
   if (!text) return text;
   const vars: string[] = [];
-  let s = text.replace(/\{\{[^{}]*\}\}/g, (m) => { vars.push(m); return SENT + (vars.length - 1) + SENT; });
+  let s = spintaxFromInstantly(text)
+    .replace(/\{\{[^{}]*\}\}/g, (m) => { vars.push(m); return SENT + (vars.length - 1) + SENT; });
   let prev = "";
   let guard = 0;
   while (prev !== s && guard < 100) {
@@ -73,14 +67,11 @@ export function expandSpintax(text: string): string {
   return resolveSpintaxWith(text, (opts) => opts[0] || "");
 }
 
-// Expand spintax into up to `max` DISTINCT variations so the sending platform can
-// rotate them across recipients — {Regards|Best|Warm Regards} yields a different
-// sign-off per lead instead of everyone getting the first option.
 export function expandSpintaxVariants(text: string, max = 6): string[] {
   if (!text) return [""];
   if (!/\{[^{}]*\|[^{}]*\}/.test(text)) return [expandSpintax(text)];
   const set = new Set<string>();
-  set.add(resolveSpintaxWith(text, (opts) => opts[0] || ""));   // first — deterministic
+  set.add(resolveSpintaxWith(text, (opts) => opts[0] || ""));
   let tries = 0;
   while (set.size < max && tries < max * 10) {
     tries++;
@@ -89,8 +80,6 @@ export function expandSpintaxVariants(text: string, max = 6): string[] {
   return Array.from(set);
 }
 
-// Smartlead-style time tokens {{sl_time_of_day}} / {{sl_day_of_week}} — resolve
-// them to real values so they never arrive literally in the inbox.
 export function resolveTimeTokens(text: string, when: Date): string {
   if (!text) return text;
   const h = when.getHours();
@@ -110,7 +99,6 @@ const SAMPLE_VALUES: Record<string, string> = {
   sl_time_of_day: "morning", sender_name: "the team", website: "acme.com", location: "New York",
 };
 
-// Replace {{variables}} with realistic sample values for a "preview" rendering.
 export function fillSampleVariables(text: string, overrides: Record<string, string> = {}): string {
   return expandSpintax(text).replace(/\{\{\s*([^{}|]+?)\s*\}\}/g, (full, raw: string) => {
     const key = raw.trim().toLowerCase().replace(/\s+/g, "_");
@@ -126,10 +114,6 @@ function sampleFor(rawKey: string): string {
 const VAR_CHIP = (label: string) =>
   `<span style="display:inline-block;padding:0 6px;border-radius:5px;background:#FEF3EE;color:#C94C1E;font-size:0.82em;font-weight:600;line-height:1.7;white-space:nowrap">${label}</span>`;
 
-// Turn a raw template body (HTML + spintax + {{vars}}/%vars%) into safe, READABLE
-// HTML. mode "chips" shows variables as pills; mode "sample" fills example values.
-// The body's own HTML (<div>, <br>, <b>…) is preserved so it renders as an email,
-// not as visible angle-bracket markup. Script/style/event handlers are stripped.
 export function templateBodyToHtml(body: string, mode: "chips" | "sample" = "chips"): string {
   if (!body) return "";
   let html = expandSpintax(body);
@@ -142,35 +126,65 @@ export function templateBodyToHtml(body: string, mode: "chips" | "sample" = "chi
   const replace = (key: string) => (mode === "sample" ? sampleFor(key) : VAR_CHIP(key.trim()));
   html = html.replace(/\{\{\s*([^{}|]+?)\s*\}\}/g, (_, k: string) => replace(k));
   html = html.replace(/%([a-zA-Z][a-zA-Z0-9_-]*)%/g, (_, k: string) => replace(k));
-  // Render with the same spacing the editor shows and the send path produces.
   return normalizeComposedBodyHtml(html);
 }
 
-// HTML body (Smartlead's <div>…</div><br> format) -> plain, readable text with
-// real line breaks. Variables ({{x}}, %x%) and spintax ({a|b}) are kept verbatim
-// so the user edits normal text and we can round-trip it back to HTML on save.
 export function htmlToReadableText(html: string): string {
   if (!html) return "";
   if (!/<[a-z][\s\S]*>/i.test(html)) return html.trim();
-  let s = html
+
+  const cleaned = html
     .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(div|p|h[1-6]|li|tr)>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<\/?[a-z][^>]*>/gi, "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "");
+
+  const BLOCK = /^(?:div|p|h[1-6]|tr|li|ul|ol|table|tbody|thead|blockquote|section|article|header|footer|pre|hr)$/;
+  const decode = (t: string) => t
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-  s = s.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
-  return s.trim();
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&");
+
+  let out = "";
+  let lineHasContent = false;
+  let awaitingBulletText = false;
+  const endLine = () => { out += "\n"; lineHasContent = false; };
+
+  const token = /<\/?([a-z][a-z0-9]*)\b[^>]*>|<!--[\s\S]*?-->|[^<]+/gi;
+  let m: RegExpExecArray | null;
+  while ((m = token.exec(cleaned)) !== null) {
+    const raw = m[0];
+    if (raw.startsWith("<!--")) continue;
+    if (raw[0] !== "<") {
+      let text = decode(raw).replace(/\s+/g, " ");
+      if (!lineHasContent) text = text.replace(/^ /, "");
+      if (!text) continue;
+      if (text === " ") { if (lineHasContent) out += " "; continue; }
+      out += text;
+      lineHasContent = true;
+      awaitingBulletText = false;
+      continue;
+    }
+    const tag = (m[1] || "").toLowerCase();
+    const closing = raw.startsWith("</");
+    if (tag === "br") { endLine(); awaitingBulletText = false; continue; }
+    if (tag === "li" && !closing) {
+      if (lineHasContent) endLine();
+      out += "• ";
+      lineHasContent = true;
+      awaitingBulletText = true;
+      continue;
+    }
+    if (BLOCK.test(tag)) {
+      if (lineHasContent && !awaitingBulletText) endLine();
+      awaitingBulletText = false;
+    }
+  }
+
+  return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-// Plain readable text -> Smartlead's <div>-wrapped HTML. Each line becomes a
-// <div>; blank lines become <div><br></div>. Variables/spintax pass through.
 export function readableTextToHtml(text: string): string {
   if (!text) return "";
   return text
@@ -185,38 +199,21 @@ export function readableTextToHtml(text: string): string {
     .join("");
 }
 
-// Normalize a subject/body before pushing to the sending platform. The platform
-// only fills standard {{merge_tags}} — it does NOT resolve spintax {a|b|c}, the
-// {{sl_time_of_day}} token, or %sender-name%, so those would otherwise arrive
-// literally in the recipient's inbox. Here we: collapse spintax to one clean
-// option, replace {{sl_time_of_day}} + %sender-name% with real values, strip any
-// other %tokens%, and keep {{first_name}} etc. for the platform to personalize.
 export function normalizeForSending(raw: string, opts: { senderName?: string; asHtml?: boolean } = {}): string {
   if (!raw) return "";
-  let s = htmlToReadableText(raw);            // flatten HTML so token processing is reliable
-  s = expandSpintax(s);                       // { a | b | c } -> "a" (robust, no literal braces)
-  s = resolveTimeTokens(s, new Date());       // {{sl_time_of_day}} / {{sl_day_of_week}}
+  let s = htmlToReadableText(raw);
+  s = expandSpintax(s);
+  s = resolveTimeTokens(s, new Date());
   s = s.replace(/%sender[-_ ]?name%/gi, (opts.senderName || "").trim());
   s = s.replace(/%[a-zA-Z][a-zA-Z0-9_-]*%/g, "");
   if (opts.asHtml) return readableTextToHtml(s);
   return s.replace(/\s*\n\s*/g, " ").trim();
 }
 
-// Build up to `max` send-ready {subject, body(HTML)} variants: each is a distinct
-// spintax resolution with time tokens resolved and line breaks as HTML. The sending
-// platform rotates these variants across leads, so spintax like {Regards|Best|Warm
-// Regards} actually varies from email to email.
-// `%sender-name%` is PRESERVED verbatim (not baked into a hard-coded name) so the
-// sending platform's template stays an exact two-way mirror of our editor. The platform
-// resolves the sender variable at send time. Only our in-app preview substitutes a real
-// name for display; what we push keeps the token.
 export function buildSendVariants(subject: string, body: string, opts: { senderName?: string } = {}, max = 6): Array<{ subject: string; body: string }> {
   void opts;
   const when = new Date();
   const finalize = (raw: string, asHtml: boolean): string => {
-    // Resolve time tokens only. We do NOT strip %…% tokens — that ate real percentages
-    // in the copy (e.g. "26%, while … 10%"). %sender-name% is preserved verbatim
-    // (two-way sync); no other %token% exists to strip.
     const t = resolveTimeTokens(raw, when);
     return asHtml ? readableTextToHtml(t) : t.replace(/\s*\n\s*/g, " ").trim();
   };

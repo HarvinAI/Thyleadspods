@@ -5,10 +5,6 @@ import { getEmailProvider } from "./provider";
 import { enqueue } from "./queue";
 import type { DesiredStatus, ProviderId } from "./types";
 
-// Webhooks and job results make things fast; reconciliation is what makes them CORRECT.
-// It answers "what should be happening vs what is actually happening" on a schedule,
-// instead of waiting for a customer to notice.
-
 const OP_FOR: Record<string, "startCampaign" | "pauseCampaign" | "stopCampaign"> = {
   running: "startCampaign", paused: "pauseCampaign", stopped: "stopCampaign",
 };
@@ -44,7 +40,6 @@ export async function reconcileCampaigns(opts: { limit?: number; apply?: boolean
       rows.push({ harvinId: b.harvinId, projectId: b.projectId || "", provider: b.provider, externalId: "", desiredStatus: desired, providerStatus: "unknown", syncStatus: b.syncStatus || "pending", action: "unbound" });
       continue;
     }
-    // Draft campaigns have nothing to enforce yet.
     if (!OP_FOR[desired]) continue;
 
     let observed = "unknown";

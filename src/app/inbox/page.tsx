@@ -30,7 +30,10 @@ type Thread = {
   starred?: boolean;
   archivedAt?: string | null;
   assignedTo?: string;
+  provider?: string;
 };
+
+type ProviderFacet = { key: string; threads: number; replies: number };
 
 type Member = { name: string; email: string; role: string };
 
@@ -60,7 +63,7 @@ type ListResponse = {
   total: number;
   unreadCount: number;
   folderCounts?: FolderCounts;
-  facets: { campaigns: CampaignFacet[]; categories: CategoryFacet[]; clients?: ClientFacet[] };
+  facets: { campaigns: CampaignFacet[]; categories: CategoryFacet[]; clients?: ClientFacet[]; providers?: ProviderFacet[] };
   availableCategories?: { id: number; name: string; description: string }[];
   sync: {
     lastSyncedAt: string | null;
@@ -158,10 +161,10 @@ const FOR_ME_FOLDERS: { key: FolderKey; label: string; Icon: FolderIcon }[] = [
 
 const INBOX_CACHE = new Map<string, ListResponse>();
 const THREAD_CACHE = new Map<string, ThreadResponse>();
-function inboxKey(p: { campaign: string; client: string; category: string; folder: string; q: string }): string {
-  return `${p.folder}|${p.campaign}|${p.client}|${p.category}|${p.q}`;
+function inboxKey(p: { campaign: string; client: string; category: string; folder: string; q: string; provider: string }): string {
+  return `${p.folder}|${p.campaign}|${p.client}|${p.category}|${p.q}|${p.provider}`;
 }
-const DEFAULT_INBOX_KEY = "inbox|all|all|all|";
+const DEFAULT_INBOX_KEY = "inbox|all|all|all||all";
 
 export default function MasterInboxPage() {
   const { user, hydrated } = useAuth();
@@ -180,6 +183,7 @@ export default function MasterInboxPage() {
   const [categories, setCategories] = useState<Set<string>>(new Set());
   const [expandedClients, setExpandedClients] = useState<Set<string>>(new Set());
   const [folder, setFolder] = useState<FolderKey>("inbox");
+  const [provider, setProvider] = useState<string>("all");
   const [members, setMembers] = useState<Member[]>([]);
   const [viewsOpen, setViewsOpen] = useState(true);
   const [viewSortAsc, setViewSortAsc] = useState(true);
@@ -209,7 +213,7 @@ export default function MasterInboxPage() {
     if (!user?.email) return;
     const cat = categories.size > 0 ? Array.from(categories).join(",") : "all";
     const q = appliedSearch.trim();
-    const key = inboxKey({ campaign, client, category: cat, folder, q });
+    const key = inboxKey({ campaign, client, category: cat, folder, q, provider });
     const cached = INBOX_CACHE.get(key);
     if (cached) setData(cached);
     if (!cached && !opts?.silent) setLoading(true);
@@ -217,13 +221,11 @@ export default function MasterInboxPage() {
     try {
       const params = new URLSearchParams({ actor: user.email, campaign, client, category: cat, folder });
       if (q) params.set("q", q);
+      if (provider !== "all") params.set("provider", provider);
       const res = await fetch(`/api/inbox?${params.toString()}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) { if (!cached) setError(json.error || "Failed to load inbox"); return; }
       lastFetchRef.current = Date.now();
-      // The list polls every 30 seconds. Replacing state with an identical payload
-      // re-rendered every thread row for nothing — and briefly undid a category the
-      // operator had just set, until the platform caught up. Unchanged means untouched.
       const prevCached = INBOX_CACHE.get(key);
       if (prevCached && JSON.stringify(prevCached) === JSON.stringify(json)) return;
       INBOX_CACHE.set(key, json);
@@ -233,7 +235,7 @@ export default function MasterInboxPage() {
     } finally {
       setLoading(false);
     }
-  }, [user?.email, campaign, client, categories, folder, appliedSearch]);
+  }, [user?.email, campaign, client, categories, folder, appliedSearch, provider]);
 
   useEffect(() => { if (canAccess) void fetchList(); }, [fetchList, canAccess]);
 
@@ -346,8 +348,6 @@ export default function MasterInboxPage() {
         threads: prev.threads.map((t) => t.threadKey === key
           ? {
               ...t,
-              // Merge the freshly-fetched thread fields (notably category, which
-              // may have been changed in Smartlead since the list was last polled).
               ...(json?.thread ? {
                 category: json.thread.category ?? t.category,
                 leadFirstName: json.thread.leadFirstName ?? t.leadFirstName,
@@ -438,8 +438,6 @@ export default function MasterInboxPage() {
   }, [user?.email]);
 
   const filteredThreads = data?.threads ?? [];
-  // Master inbox mixes every client's replies — map each thread's campaign to its
-  // client so we can show a client badge to tell them apart.
   const clientByCampaign = useMemo(() => {
     const m = new Map<string, string>();
     for (const c of (data?.facets.campaigns ?? [])) { if (c.name && c.client) m.set(c.name, c.client); }
@@ -450,8 +448,6 @@ export default function MasterInboxPage() {
     if (!selectedKey || !data) return null;
     const fromList = data.threads.find((t) => t.threadKey === selectedKey);
     const fromFetch = threadData?.thread;
-    // Prefer the freshly-fetched thread (has the latest category from Smartlead)
-    // but fall back to list data while the fetch is in-flight.
     if (fromFetch) return fromList ? { ...fromList, ...fromFetch } : fromFetch;
     return fromList || null;
   }, [selectedKey, data, threadData]);
@@ -594,6 +590,29 @@ export default function MasterInboxPage() {
                 })}
               </div>
             </div>
+
+            {(data?.facets.providers ?? []).length > 1 && (
+              <div>
+                <div className="px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Source</div>
+                <div className="space-y-0.5">
+                  <SidebarItem
+                    label="All sources"
+                    count={(data?.facets.providers ?? []).reduce((n, p) => n + p.replies, 0)}
+                    active={provider === "all"}
+                    onClick={() => setProvider("all")}
+                  />
+                  {[...(data?.facets.providers ?? [])].sort((a, b) => b.replies - a.replies).map((p) => (
+                    <SidebarItem
+                      key={p.key}
+                      label={`${p.key.charAt(0).toUpperCase()}${p.key.slice(1)} · ${p.threads} thread${p.threads === 1 ? "" : "s"}`}
+                      count={p.replies}
+                      active={provider === p.key}
+                      onClick={() => setProvider(provider === p.key ? "all" : p.key)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div>
               <div className="flex items-center justify-between mb-1.5 px-2">
@@ -885,6 +904,11 @@ export default function MasterInboxPage() {
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 truncate max-w-[200px]" title={t.campaignName}>
                                 <Megaphone size={10} className="text-slate-400 shrink-0" />
                                 <span className="truncate">{t.campaignName}</span>
+                              </span>
+                            )}
+                            {t.provider && t.provider !== "smartlead" && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8a6410] bg-[#D9A441]/15 border border-[#D9A441]/40 rounded-md px-2 py-0.5 capitalize" title={`Reply received via ${t.provider}`}>
+                                {t.provider}
                               </span>
                             )}
                           </div>

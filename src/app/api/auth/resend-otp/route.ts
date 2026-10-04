@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import OtpModel from "@/lib/models/otp";
 import { sendOtpEmail } from "@/lib/mailer";
+import { createChallenge, magicLinkUrl } from "@/lib/login-challenge";
 
 export async function POST(req: NextRequest) {
   await connectDB();
@@ -11,17 +11,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
   }
 
-  const otp = String(Math.floor(100000 + Math.random() * 900000));
-  await OtpModel.deleteMany({ email: email.toLowerCase(), type });
-  await OtpModel.create({
-    email: email.toLowerCase(),
-    otp,
-    type,
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-  });
+  const challenge = await createChallenge(email.toLowerCase(), type);
 
   try {
-    await sendOtpEmail(email.toLowerCase(), otp, type);
+    await sendOtpEmail(email.toLowerCase(), challenge.otp, type, type === "login" ? magicLinkUrl(challenge.token) : "");
   } catch {
     return NextResponse.json({ error: "Failed to send email" }, { status: 500 });
   }

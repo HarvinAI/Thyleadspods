@@ -30,7 +30,6 @@ function serialize(f: FolderDoc) {
   };
 }
 
-// GET — the actor's own folders for a project.
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
@@ -45,7 +44,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ folders: folders.map(serialize) });
 }
 
-// POST — create a folder owned by the actor.
 export async function POST(req: NextRequest) {
   let body: { actor?: string; projectId?: string; name?: string; color?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
@@ -76,7 +74,6 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true, folder: serialize(doc.toObject() as FolderDoc) });
 }
 
-// PUT — rename/recolour or add/remove templates. Owner-only.
 export async function PUT(req: NextRequest) {
   let body: {
     actor?: string; projectId?: string; id?: string;
@@ -116,7 +113,6 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({ ok: true, folder: serialize(folder.toObject() as FolderDoc) });
 }
 
-// DELETE — remove a folder (the templates themselves are untouched). Owner-only.
 export async function DELETE(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   const id = (req.nextUrl.searchParams.get("id") || "").trim();

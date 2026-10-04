@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 import * as XLSX from "xlsx";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
+import UploadBatch from "@/lib/models/upload-batch";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain, rootKeyFor, accountKeyFor } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
@@ -99,14 +101,12 @@ export async function POST(req: NextRequest) {
 
   await migrateLegacyGlobalSheet();
   type ParsedAcctRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> };
-  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows mandatoryColumns rejectedRows").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[]; mandatoryColumns?: string[]; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }> }>();
+  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows mandatoryColumns mandatoryColumnsSet rejectedRows manualDnc").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[]; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }>; manualDnc?: string[] }>();
   const slugKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
   const normLabel = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\boptional\b/g, "").trim();
 
-  // Authoritative ordered column set from the import modal (see leads upload for the
-  // rationale): map by exact label, keep the chosen order, no stale/unmapped columns.
   let presetCols: Array<{ label?: string; type?: string; optional?: boolean }> | null = null;
-  try { const raw = JSON.parse(String(formData.get("columnsJson") || "")); if (Array.isArray(raw) && raw.length) presetCols = raw; } catch { /* none */ }
+  try { const raw = JSON.parse(String(formData.get("columnsJson") || "")); if (Array.isArray(raw) && raw.length) presetCols = raw; } catch {  }
 
   let mandatoryKeys: string[];
   let resolvedCols: Array<AccountColumn & { sourceHeader: string }>;
@@ -126,8 +126,8 @@ export async function POST(req: NextRequest) {
       let key = slugKey(h); while (usedKeys.has(key)) key = `${key}_x`; usedKeys.add(key);
       resolvedCols.push({ key, label: h, type: "text", needles: [normLabel(h)], custom: true, system: false, sourceHeader: h } as AccountColumn & { sourceHeader: string });
     }
-    mandatoryKeys = (existingConfig?.mandatoryColumns && existingConfig.mandatoryColumns.length)
-      ? existingConfig.mandatoryColumns.map(String).filter(Boolean)
+    mandatoryKeys = existingConfig?.mandatoryColumnsSet === true
+      ? (existingConfig.mandatoryColumns || []).map(String).filter(Boolean)
       : presetCols.filter((c) => c.label && c.optional !== true).map((c) => slugKey(String(c.label)));
   } else {
     mandatoryKeys = (existingConfig?.mandatoryColumns || []).map(String).filter(Boolean);
@@ -152,18 +152,14 @@ export async function POST(req: NextRequest) {
   }
 
   const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }[] = [];
-  const seen = new Set<string>();
   let skippedNoDomain = 0;
-  // Admin-defined mandatory columns: rows missing ANY of them are rejected (not
-  // uploaded). A mandatory column's value = the row's domain/company (system) or
-  // its extras[key]. rejectedSample surfaces the first few in the UI.
+  const byDomain = new Map<string, { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }>();
+  let duplicateInFile = 0;
+  const duplicateSample: Array<{ company: string; domain: string }> = [];
   let rejectedMandatory = 0;
   const rejectedSample: Array<{ company: string; domain: string; missing: string[] }> = [];
   const rejectedByDomain = new Map<string, { company: string; domain: string; missing: string[]; extras: Record<string, string> }>();
   const labelByKey = new Map(resolvedCols.map((c) => [c.key, c.label]));
-  // Only enforce mandatory columns that actually mapped to a header (or are the
-  // domain/company system columns), so a config-mismatched required column can't
-  // reject every row despite the sheet clearly having the data.
   const mappedKeys = new Set<string>(resolvedCols.filter((c) => c.sourceHeader).map((c) => c.key));
   if (domainCol) mappedKeys.add("domain");
   if (companyCol) mappedKeys.add("company");
@@ -172,13 +168,34 @@ export async function POST(req: NextRequest) {
   for (const r of rawRows) {
     const rawDomain = String(r[domainCol] ?? "").trim();
     const domain = normalizeDomain(rawDomain);
-    if (!domain) { skippedNoDomain++; continue; }
-    if (seen.has(domain)) continue;
-    seen.add(domain);
+    if (!domain) {
+      skippedNoDomain++;
+      const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
+      const label = company || `Row ${skippedNoDomain}`;
+      const key = `nodomain:${(company || String(skippedNoDomain)).toLowerCase()}`;
+      rejectedByDomain.set(key, { company: label, domain: "", missing: [domainCol || "Domain"], extras: extractExtras(r, resolvedCols) });
+      if (rejectedSample.length < 20) rejectedSample.push({ company: label, domain: "", missing: [domainCol || "Domain"] });
+      continue;
+    }
 
     const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
     const extras = extractExtras(r, resolvedCols);
     const rawExtras = buildRawExtras(r, headers);
+
+    const already = byDomain.get(domain);
+    if (already) {
+      duplicateInFile++;
+      if (duplicateSample.length < 20) duplicateSample.push({ company: company || already.company || domain, domain });
+      if (!already.company && company) already.company = company;
+      for (const [k, v] of Object.entries(extras)) if (v && !already.extras[k]) already.extras[k] = v;
+      for (const [k, v] of Object.entries(rawExtras)) if (v && !already.rawExtras[k]) already.rawExtras[k] = v;
+      continue;
+    }
+    byDomain.set(domain, { domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });
+  }
+
+  for (const row of byDomain.values()) {
+    const { domain, company, extras } = row;
 
     if (enforceKeys.length > 0) {
       const valueFor = (k: string): string => k === "domain" ? domain : k === "company" ? company : String(extras[k] ?? "").trim();
@@ -192,7 +209,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });
+    parsed.push(row);
   }
 
   const uniqueDomains = new Set(parsed.map((r) => r.rootKey)).size;
@@ -210,9 +227,30 @@ export async function POST(req: NextRequest) {
     const key = accountKeyFor(r.domain, r.company);
     if (key) mergedMap.set(key, r);
   }
+  const keysBefore = new Set(mergedMap.keys());
+  const addedKeys: string[] = [];
+  const updatedBefore: Array<{ key: string; row: ParsedAcctRow }> = [];
+  let alreadyExisted = 0;
+  let newlyAdded = 0;
   for (const r of parsed) {
     const key = accountKeyFor(r.domain, r.company);
-    if (key) mergedMap.set(key, r);
+    if (!key) continue;
+    const prior = mergedMap.get(key);
+    if (prior && keysBefore.has(key)) {
+      alreadyExisted++;
+      updatedBefore.push({ key, row: prior });
+      mergedMap.set(key, {
+        ...prior,
+        company: r.company || prior.company || "",
+        rootKey: r.rootKey || prior.rootKey,
+        extras: { ...(prior.extras || {}), ...Object.fromEntries(Object.entries(r.extras || {}).filter(([, v]) => String(v ?? "").trim())) },
+        rawExtras: { ...(prior.rawExtras || {}), ...Object.fromEntries(Object.entries(r.rawExtras || {}).filter(([, v]) => String(v ?? "").trim())) },
+      });
+      continue;
+    }
+    newlyAdded++;
+    addedKeys.push(key);
+    mergedMap.set(key, r);
   }
   let mergedRows = Array.from(mergedMap.values());
   if (enforceKeys.length > 0) {
@@ -235,19 +273,28 @@ export async function POST(req: NextRequest) {
     }
     mergedRows = kept;
   }
+  const dncSet = new Set((existingConfig?.manualDnc || []).map((d) => normalizeDomain(String(d))).filter(Boolean));
+  const dncRoots = new Set(Array.from(dncSet).map(rootKeyFor).filter(Boolean));
+  const dncMatchedRows = parsed.filter((r) => dncSet.has(r.domain) || dncRoots.has(rootKeyFor(r.domain)));
+  const dncMatched = dncMatchedRows.length;
+  const dncSample = dncMatchedRows.slice(0, 20).map((r) => ({ company: r.company || r.domain, domain: r.domain }));
+
   const mergedDomainsList = Array.from(new Set(mergedRows.map((r) => r.rootKey)));
   const mergedUniqueDomains = mergedDomainsList.length;
 
-  // Persist the full list of rejected (mandatory-incomplete) accounts so it can be
-  // shown at any time, not just right after an import. Carry prior rejects forward,
-  // drop any domain that now made it into the accounts list (data was completed).
   const keptDomains = new Set(mergedRows.map((r) => r.domain));
+  const rejectedKey = (r: { company?: string; domain?: string }) =>
+    (r.domain || "").trim() || (r.company ? `nodomain:${r.company.toLowerCase()}` : "");
   const rejectedMerged = new Map<string, { company: string; domain: string; missing: string[]; extras: Record<string, string> }>();
   for (const r of existingConfig?.rejectedRows || []) {
-    if (r?.domain && !keptDomains.has(r.domain)) rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} });
+    const key = rejectedKey(r || {});
+    if (!key) continue;
+    if (r.domain && keptDomains.has(r.domain)) continue;
+    rejectedMerged.set(key, { company: r.company || r.domain || "", domain: r.domain || "", missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} });
   }
-  for (const [dom, r] of rejectedByDomain) {
-    if (!keptDomains.has(dom)) rejectedMerged.set(dom, r);
+  for (const [key, r] of rejectedByDomain) {
+    if (r.domain && keptDomains.has(r.domain)) continue;
+    rejectedMerged.set(key, r);
   }
   const rejectedRows = Array.from(rejectedMerged.values());
 
@@ -282,10 +329,34 @@ export async function POST(req: NextRequest) {
     allRows: mergedRows.map((r) => r.domain),
   });
 
+  const batchId = `upl_${randomUUID()}`;
+  await UploadBatch.create({
+    batchId,
+    projectId,
+    kind: "accounts",
+    fileName: (file as File).name || "accounts.xlsx",
+    uploadedBy: actor.toLowerCase(),
+    rowsInFile: rawRows.length,
+    added: newlyAdded,
+    updated: alreadyExisted,
+    headers,
+    addedKeys,
+    updatedBefore,
+  }).catch(() => undefined);
+
   void rebuildProjectAccounts(projectId).catch(() => {});
 
   return NextResponse.json({
     ok: true,
+    batchId,
+    rowsInFile: rawRows.length,
+    added: newlyAdded,
+    alreadyExisted,
+    duplicateInFile,
+    duplicateSample,
+    dncMatched,
+    dncSample,
+    totalAccounts: mergedRows.length,
     uploaded: parsed.length,
     uniqueDomains,
     skippedNoDomain,

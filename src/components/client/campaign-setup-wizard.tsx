@@ -8,16 +8,12 @@ import {
 } from "@/components/client/campaign-wizard-ui";
 
 export type { LeadInput };
-import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users, Folder, LayoutGrid, UserSquare } from "lucide-react";
+import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users, Folder, LayoutGrid, UserSquare, Network, Server, Ban, ExternalLink } from "lucide-react";
 import { personaOf, segmentOf, sortShelves } from "@/lib/template-grouping";
 import { sanitizeEmailHtml, normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
 import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens, templateBodyToHtml } from "@/lib/templates-helpers";
 import RichBody from "@/components/rich-body-editor";
 
-// Canonicalize to the <div> dialect the send path produces: pasted <p> paragraphs pick
-// up a margin in the preview and in real email clients that the editor never shows, and
-// stacked blank-line separators read as double spacing. Editor, preview and delivered
-// mail all have to agree with what was typed.
 const toBodyHtml = (b: string): string => normalizeComposedBodyHtml(b && !/<[a-z][\s\S]*>/i.test(b) ? readableTextToHtml(b) : (b || ""));
 
 type EmailAccount = {
@@ -30,7 +26,6 @@ type EmailAccount = {
   min_time_btwn_emails?: number;
   type?: string;
 };
-
 
 type LocalCampaignSummary = {
   id: string;
@@ -75,10 +70,9 @@ function isEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 }
 
-
 type SeqStep = { subject: string; body: string; delayDays: number };
 type ReviewLead = { email: string; first_name: string; last_name: string; company_name: string };
-type SetupState = { sender: boolean; schedule: boolean; settings: boolean };
+type SetupState = { sender: boolean; schedule: boolean; settings: boolean; infra?: boolean };
 type DraftShape = { step?: StepKey; name?: string; done?: StepKey[]; seqSteps?: SeqStep[] | null; importedLeads?: ReviewLead[]; setupDone?: SetupState };
 
 const MERGE_TAGS = [
@@ -109,19 +103,14 @@ function fillMergeTags(text: string, lead: ReviewLead | null): string {
 
 function renderPreview(text: string, lead: ReviewLead | null, senderName = "Your Name"): string {
   if (!text) return "";
-  let out = expandSpintax(text);                 // robustly collapse spintax { a | b | c }
-  out = fillMergeTags(out, lead);                // {{first_name}} etc. from the lead
-  out = resolveTimeTokens(out, new Date());      // {{sl_time_of_day}} / {{sl_day_of_week}}
+  let out = expandSpintax(text);
+  out = fillMergeTags(out, lead);
+  out = resolveTimeTokens(out, new Date());
   out = out.replace(/%sender[-_ ]?name%/gi, senderName);
-  // NOTE: do NOT strip arbitrary %…% — that ate the text between two percent signs
-  // (e.g. "26%, while … 10%"). %sender-name% is the only real %token%; it's resolved
-  // above, so everything else (real percentages) is left intact.
-  out = out.replace(/\{\{[^{}]+\}\}/g, "");       // drop any remaining unknown merge tags
+  out = out.replace(/\{\{[^{}]+\}\}/g, "");
   return out;
 }
 
-// Resolve %sender-name% in previews/tests to the campaign's actual sender account
-// name (the person the email sends from), falling back to "Your Name".
 function useSenderName(smartleadCampaignId: number, actorEmail: string): string {
   const [name, setName] = useState("Your Name");
   useEffect(() => {
@@ -133,15 +122,13 @@ function useSenderName(smartleadCampaignId: number, actorEmail: string): string 
         if (!r.ok) return;
         const d = await r.json();
         const accts = (Array.isArray(d.accounts) ? d.accounts : []) as Array<Record<string, unknown>>;
-        // Use the first mailbox that actually has a name (not just index 0, which can
-        // have a blank from_name), so the signature preview shows a real sender.
         let nm = "";
         for (const a of accts) {
           const cand = String(a.from_name || [a.first_name, a.last_name].filter(Boolean).join(" ") || "").trim();
           if (cand) { nm = cand; break; }
         }
         if (!cancel && nm) setName(nm);
-      } catch { /* keep fallback */ }
+      } catch {  }
     })();
     return () => { cancel = true; };
   }, [smartleadCampaignId, actorEmail]);
@@ -178,7 +165,7 @@ function spamCheck(subject: string, bodyHtml: string): { score: number; issues: 
   if (!text || text.length < 25) { penalty += 10; issues.push("Body is very short / empty."); }
   const wordCount = text ? text.split(" ").length : 0;
   if (wordCount > 220) { penalty += 8; issues.push(`Body is long (${wordCount} words) — short cold emails perform better.`); }
-  if (/unsubscribe/i.test(text)) { /* good, no penalty */ }
+  if (/unsubscribe/i.test(text)) {  }
   const score = Math.max(0, 100 - penalty);
   return { score, issues };
 }
@@ -199,7 +186,6 @@ export default function CampaignSetupWizard({
 }: {
   smartleadCampaignId: number;
   campaignName: string;
-  /** Only used to name an unnamed campaign; the server enforces the real name. */
   clientName?: string;
   localCampaignId?: string;
   projectId: string;
@@ -215,17 +201,12 @@ export default function CampaignSetupWizard({
   const isEdit = !!((initialSequences && initialSequences.length) || (initialLeads && initialLeads.length));
   const draftKey = isEdit ? `campaign-draft:v1:edit:${smartleadCampaignId}` : `campaign-draft:v1:new:${projectId}`;
   const draft = useMemo<DraftShape | null>(() => {
-    // Drafts are ONLY for new-campaign creation. When editing an existing campaign we
-    // must always reflect the LIVE Smartlead state — never a stale localStorage draft
-    // (which is what made a just-saved edit reappear as the old template on reopen).
     if (typeof window === "undefined" || isEdit) return null;
     try { const raw = window.localStorage.getItem(draftKey); return raw ? (JSON.parse(raw) as DraftShape) : null; } catch { return null; }
   }, [draftKey, isEdit]);
   const [step, setStep] = useState<StepKey>(() => draft?.step || "leads");
   const [name, setName] = useState(() => draft?.name ?? (campaignName || defaultCampaignName(clientName)));
   const [done, setDone] = useState<Set<StepKey>>(() => draft?.done ? new Set(draft.done) : (isEdit ? new Set(STEPS.map((s) => s.key)) : new Set()));
-  // For edit mode, always seed from the fresh LIVE Smartlead sequence — never a stale
-  // localStorage draft (which could hold an old, fewer-step version).
   const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(() => {
     if (isEdit && initialSequences && initialSequences.length) return initialSequences;
     return draft?.seqSteps !== undefined ? draft.seqSteps : (initialSequences && initialSequences.length ? initialSequences : null);
@@ -249,7 +230,6 @@ export default function CampaignSetupWizard({
     setSetupDone(isEdit ? { sender: true, schedule: true, settings: true } : { sender: false, schedule: false, settings: false });
   }, [clearDraft, campaignName, clientName, isEdit, initialSequences, initialLeads]);
   useEffect(() => {
-    // Never persist a draft while editing an existing campaign (see the draft memo).
     if (typeof window === "undefined" || isEdit) return;
     try {
       const payload: DraftShape = { step, name, done: Array.from(done), seqSteps, importedLeads, setupDone };
@@ -287,12 +267,8 @@ export default function CampaignSetupWizard({
           value={name}
           onChange={(e) => { setName(e.target.value); markDirty(); }}
           onBlur={() => {
-            // Persist the name so it survives reload / Start (it was only kept in
-            // local state before, so it reverted to "Untitled").
             const nm = name.trim();
             if (localCampaignId && nm) {
-              // Read the stored name back: the server prefixes it with the client, and the
-              // field should show what was actually saved rather than what was typed.
               void fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
@@ -337,13 +313,6 @@ export default function CampaignSetupWizard({
   );
 }
 
-
-
-
-
-
-
-
 function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedLeads, initialStagedLeads, onImported, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; importedLeads: ReviewLead[]; initialStagedLeads?: LeadInput[]; onImported: (rows: ReviewLead[]) => void; onNext: () => void }) {
   const [stagedLeads, setStagedLeads] = useState<LeadInput[]>(() => dedupeLeads(initialStagedLeads || []));
   const [pushing, setPushing] = useState(false);
@@ -351,8 +320,6 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
   const [source, setSource] = useState<"none" | "verified" | "watchlist">("none");
   const [pendingVerified, setPendingVerified] = useState<LeadInput[]>([]);
   const [q, setQ] = useState("");
-  // Which picker each staged lead came from, so re-opening a picker and unticking a lead
-  // removes it instead of the union silently re-adding it.
   const [sourceByEmail, setSourceByEmail] = useState<Record<string, "verified" | "watchlist">>({});
   const stagedCount = stagedLeads.length;
 
@@ -395,7 +362,6 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
   const stagedEmailSet = useMemo(() => new Set(stagedEmails), [stagedEmails]);
   const importedEmailSet = useMemo(() => new Set(importedLeads.map((l) => l.email)), [importedLeads]);
 
-  // Commit a picker's selection: replace everything previously taken from THAT source.
   const commitFrom = useCallback((src: "verified" | "watchlist", picked: LeadInput[]) => {
     setStagedLeads((prev) => {
       const kept = prev.filter((l) => sourceByEmail[l.email] !== src);
@@ -582,9 +548,6 @@ export type TemplateRow = {
 export type TemplateFolder = { id: string; name: string; color?: string; templateIds: string[] };
 type TplGroupBy = "persona" | "segment" | "campaign" | "folder";
 
-// Auto-imported templates carry vendor-named titles ("Smartlead Step 3"). The client
-// must never see the vendor name, so scrub it for DISPLAY — what gets applied to the
-// campaign is untouched.
 function scrubVendorName(s: string): string {
   return (s || "").replace(/smart\s*lead/gi, "Campaign").replace(/\s{2,}/g, " ").trim();
 }
@@ -607,9 +570,6 @@ function relativeDay(iso?: string): string {
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-// A searchable, previewable template browser. The old picker was a 320px dropdown of
-// names — unusable for a client with 100+ templates, many of which share a name and
-// differ only in subject or body.
 function TemplateRail({ groupBy, setGroupBy, shelves, activeShelf, setActiveShelf, overviewCount, folders, folderFilter, setFolderFilter, unfiledCount, totalCount }: {
   groupBy: TplGroupBy;
   setGroupBy: (g: TplGroupBy) => void;
@@ -702,7 +662,6 @@ export function TemplatePickerModal({ templates, folders, loading, onPick, onClo
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // templateId → folders containing it, for the folder grouping and filter.
   const folderOf = useMemo(() => {
     const m = new Map<string, TemplateFolder[]>();
     for (const f of folders) for (const tid of f.templateIds) {
@@ -903,8 +862,6 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
   const [tplLoaded, setTplLoaded] = useState(false);
   const [tplFolders, setTplFolders] = useState<TemplateFolder[]>([]);
 
-  // Personal folders power the "My folders" rail; a failure here just means the
-  // rail shows no folders — it must never block the picker from opening.
   async function loadFolders() {
     try {
       const res = await fetch(`/api/templates/folders?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
@@ -917,7 +874,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
           templateIds: Array.isArray(f.templateIds) ? f.templateIds.map(String) : [],
         })));
       }
-    } catch { /* rail degrades to no folders */ }
+    } catch {  }
   }
 
   useEffect(() => { onChange(steps); }, [steps, onChange]);
@@ -945,12 +902,10 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
         linkedCampaigns: t.linkedCampaigns || [],
       })));
       setTplLoaded(true);
-    } catch { /* ignore */ } finally { setTplLoading(false); }
+    } catch {  } finally { setTplLoading(false); }
   }
 
   function applyTemplate(t: TemplateRow) {
-    // Templates are stored as HTML; the body keeps its formatting in the rich
-    // editor, the subject is a plain input so we flatten it to readable text.
     update(active, { subject: htmlToReadableText(t.subject), body: toBodyHtml(t.body) });
     setBodySync((v) => v + 1);
     setTplOpen(false);
@@ -1139,8 +1094,6 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
   const lead = useMemo(() => leads.find((l) => l.email === selectedEmail) || leads[0] || null, [leads, selectedEmail]);
   const senderName = useSenderName(smartleadCampaignId, actorEmail);
   const renderedSubject = renderPreview(subject, lead, senderName);
-  // Body is edited as readable text (newlines) — render it to HTML so line breaks
-  // show as separate lines in the preview instead of collapsing into one block.
   const renderedBody = sanitizeEmailHtml(renderPreview(toBodyHtml(body), lead, senderName));
 
   async function sendTest() {
@@ -1218,6 +1171,93 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
   );
 }
 
+export type PrivateInfra = "multi" | "single" | "none";
+
+export const PRIVATE_INFRA_OPTIONS: { key: PrivateInfra; label: string; blurb: string; icon: typeof Network }[] = [
+  { key: "multi", label: "Multi SmartInfra", blurb: "3 dedicated SmartInfra", icon: Network },
+  { key: "single", label: "Single Server", blurb: "Only 1 dedicated IP", icon: Server },
+  { key: "none", label: "None", blurb: "No private infra", icon: Ban },
+];
+
+export function privateInfraLabel(v: string | undefined): string {
+  return PRIVATE_INFRA_OPTIONS.find((o) => o.key === (v || "none"))?.label || "None";
+}
+
+function PrivateInfraPicker({ value, onChange, smartleadCampaignId, appliedAt, onApplied }: {
+  value: PrivateInfra;
+  onChange: (v: PrivateInfra) => void;
+  smartleadCampaignId: number;
+  appliedAt: string | null;
+  onApplied: (v: boolean) => void;
+}) {
+  const campaignUrl = `https://app.smartlead.ai/app/email-campaign/${encodeURIComponent(String(smartleadCampaignId))}/analytics`;
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {PRIVATE_INFRA_OPTIONS.map((o) => {
+          const Icon = o.icon;
+          const on = value === o.key;
+          return (
+            <button
+              key={o.key}
+              type="button"
+              onClick={() => onChange(o.key)}
+              aria-pressed={on}
+              className={`text-left rounded-xl border p-4 transition-colors ${
+                on ? "border-[var(--primary)] bg-[var(--primary-light)]" : "border-slate-200 bg-white hover:border-slate-300"
+              }`}
+            >
+              <div className="flex items-start justify-between">
+                <span className={`w-9 h-9 rounded-lg grid place-items-center ${on ? "bg-white text-[var(--primary)]" : "bg-slate-100 text-slate-500"}`}>
+                  <Icon size={17} />
+                </span>
+                <span className={`w-[18px] h-[18px] rounded-full border-2 grid place-items-center shrink-0 ${on ? "border-[var(--primary)]" : "border-slate-300"}`}>
+                  {on && <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)]" />}
+                </span>
+              </div>
+              <p className="text-[15px] font-semibold text-slate-900 mt-3">{o.label}</p>
+              <p className="text-[12.5px] text-slate-500 mt-0.5">{o.blurb}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2.5">
+        <p className="text-[12.5px] text-amber-900">
+          <b>Recorded here, switched on in Smartlead.</b> Smartlead doesn&apos;t expose private
+          infrastructure through the API we connect with, so this saves the decision against the
+          campaign and shows it in Final Review — it doesn&apos;t change the sending setup on its own.
+          Open the campaign below, then set it under its own Settings.
+        </p>
+        <div className="flex items-center gap-3 flex-wrap">
+          <a
+            href={campaignUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg transition-opacity"
+          >
+            Open this campaign in Smartlead <ExternalLink size={12} />
+          </a>
+          <label className="inline-flex items-center gap-2 text-[12.5px] text-amber-900 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!!appliedAt}
+              onChange={(e) => onApplied(e.target.checked)}
+              className="w-3.5 h-3.5 accent-[var(--primary)]"
+            />
+            I&apos;ve applied it there
+          </label>
+          {appliedAt && (
+            <span className="text-[11.5px] text-amber-700">
+              marked applied {new Date(appliedAt).toLocaleDateString("en-US", { day: "numeric", month: "short" })}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, clientName, actorEmail, setupDone, setSetupDone, onDirty, onBack, onNext }: {
   smartleadCampaignId: number;
   localCampaignId?: string;
@@ -1231,7 +1271,9 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
   onBack: () => void;
   onNext: () => void;
 }) {
-  const [modal, setModal] = useState<null | "sender" | "schedule" | "settings">(null);
+  const [modal, setModal] = useState<null | "sender" | "schedule" | "settings" | "infra">(null);
+  const [infra, setInfra] = useState<PrivateInfra>("single");
+  const [infraAppliedAt, setInfraAppliedAt] = useState<string | null>(null);
   const [senders, setSenders] = useState<Array<{ fromEmail?: string; from_email?: string; fromName?: string; from_name?: string }>>([]);
   const [schedule, setSchedule] = useState<Record<string, unknown> | null>(null);
 
@@ -1248,10 +1290,39 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
         setSenders(accts);
         setSchedule(d.schedule || null);
         setSetupDone((p) => ({ ...p, sender: p.sender || accts.length > 0, schedule: p.schedule || !!d.schedule }));
-      } catch { /* DB-first read; ignore */ }
+      } catch {  }
     })();
     return () => { cancelled = true; };
   }, [localCampaignId, setSetupDone]);
+
+  useEffect(() => {
+    if (!localCampaignId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}?metrics=0`, { cache: "no-store" });
+        if (!res.ok) return;
+        const d = await res.json();
+        const c = d.campaign || d;
+        if (cancelled || !c) return;
+        if (c.privateInfra) setInfra(c.privateInfra as PrivateInfra);
+        setInfraAppliedAt(c.privateInfraAppliedAt || null);
+        setSetupDone((p) => ({ ...p, infra: p.infra || !!c.privateInfra }));
+      } catch {  }
+    })();
+    return () => { cancelled = true; };
+  }, [localCampaignId, setSetupDone]);
+
+  const saveInfra = useCallback(async (next: PrivateInfra, applied: string | null) => {
+    if (!localCampaignId) return;
+    try {
+      await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ privateInfra: next, privateInfraAppliedAt: applied }),
+      });
+    } catch {  }
+  }, [localCampaignId]);
 
   const senderSummary = senders.length
     ? `${senders.length} mailbox${senders.length === 1 ? "" : "es"}: ${senders.slice(0, 3).map((a) => a.fromEmail || a.from_email).filter(Boolean).join(", ")}${senders.length > 3 ? " …" : ""}`
@@ -1285,6 +1356,16 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
             action="Modify Settings"
             onClick={() => setModal("settings")}
           />
+          <div className="border-t border-slate-100" />
+          <SetupRow
+            done={!!infraAppliedAt}
+            title="Private Infrastructure"
+            subtitle={infra === "none"
+              ? "Shared sending infrastructure"
+              : `${privateInfraLabel(infra)}${infraAppliedAt ? " — applied in Smartlead" : " — not yet applied in Smartlead"}`}
+            action="Choose Infrastructure"
+            onClick={() => setModal("infra")}
+          />
         </div>
       </div>
 
@@ -1292,6 +1373,21 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
         <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
         <PrimaryBtn onClick={onNext} disabled={!setupDone.sender}>Save & Next <ChevronRight size={15} /></PrimaryBtn>
       </BottomBar>
+
+      {modal === "infra" && (
+        <Modal title="Private Infrastructure" onClose={() => setModal(null)} wide>
+          <PrivateInfraPicker
+            value={infra}
+            smartleadCampaignId={smartleadCampaignId}
+            appliedAt={infraAppliedAt}
+            onChange={(v) => { setInfra(v); void saveInfra(v, infraAppliedAt); setSetupDone((p) => ({ ...p, infra: true })); onDirty?.(); }}
+            onApplied={(yes) => {
+              const at = yes ? new Date().toISOString() : null;
+              setInfraAppliedAt(at); void saveInfra(infra, at); onDirty?.();
+            }}
+          />
+        </Modal>
+      )}
 
       {modal === "sender" && (
         <Modal title="Choose Sender Accounts" onClose={() => setModal(null)} wide>
@@ -1392,8 +1488,6 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
     const base = q
       ? accounts.filter((a) => (a.from_email || "").toLowerCase().includes(q) || (a.from_name || "").toLowerCase().includes(q))
       : accounts.slice();
-    // Selected mailboxes float to the top (stable within each group) so the chosen
-    // senders are always visible without scrolling.
     return base
       .map((a, i) => ({ a, i }))
       .sort((x, y) => {
@@ -1419,8 +1513,6 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
   }
 
   async function save() {
-    // Send the EXACT desired set so the server can add the newly-selected AND
-    // remove the deselected accounts — otherwise a deselected sender would stay.
     const desired = Array.from(selected);
     const toAdd = desired.filter((id) => !assignedIds.has(id));
     const toRemove = Array.from(assignedIds).filter((id) => !selected.has(id));
@@ -1517,8 +1609,6 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }:
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    // Always re-fetch the LIVE schedule (the `initial` prop is only an instant seed
-    // from a possibly-stale snapshot) so reopening after a save never shows old values.
     let cancelled = false;
     (async () => {
       try {
@@ -1683,7 +1773,7 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
         setFollowUpPct(typeof s.follow_up_percentage === "number" ? s.follow_up_percentage : 100);
         setAddUnsub(!!s.add_unsubscribe_tag || !!(s.unsubscribe_text || "").trim());
         setUnsubText(s.unsubscribe_text || "");
-      } catch { /* ignore */ }
+      } catch {  }
     })();
     return () => { ignore = true; };
   }, [smartleadCampaignId, actorEmail]);
@@ -1838,6 +1928,7 @@ function SettingRow({ title, sub, checked, onChange }: { title: string; sub?: st
 
 function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId, actorEmail, name, seqSteps, importedLeads, isRunning, dirty }: { smartleadCampaignId: number; localCampaignId?: string; actorEmail: string; name: string; seqSteps: SeqStep[]; importedLeads: ReviewLead[]; isRunning?: boolean; dirty?: boolean; onBack: () => void; onDone: () => void }) {
   const [fetchedLeads, setFetchedLeads] = useState<ReviewLead[]>([]);
+  const [infra, setInfra] = useState<{ choice: PrivateInfra; appliedAt: string | null }>({ choice: "none", appliedAt: null });
   const [loading, setLoading] = useState(importedLeads.length === 0);
   const [selectedEmail, setSelectedEmail] = useState<string>(importedLeads[0]?.email || "");
   const [stepIdx, setStepIdx] = useState(0);
@@ -1868,6 +1959,21 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
     })();
     return () => { cancelled = true; };
   }, [smartleadCampaignId, actorEmail, importedLeads.length]);
+
+  useEffect(() => {
+    if (!localCampaignId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}?metrics=0`, { cache: "no-store" });
+        if (!res.ok) return;
+        const d = await res.json();
+        const c = d.campaign || d;
+        if (!cancelled && c) setInfra({ choice: (c.privateInfra as PrivateInfra) || "none", appliedAt: c.privateInfraAppliedAt || null });
+      } catch {  }
+    })();
+    return () => { cancelled = true; };
+  }, [localCampaignId]);
 
   const leads = importedLeads.length > 0 ? importedLeads : fetchedLeads;
   const steps = seqSteps;
@@ -1913,16 +2019,12 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
     setConfirmOpen(false);
     setStarting(true);
     try {
-      // Make sure the chosen name is saved before starting (so it doesn't revert to Untitled).
       if (localCampaignId && name.trim()) {
         await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: name.trim() }),
         }).catch(() => undefined);
       }
-      // Persist the latest sequence template even if the user edited it and jumped
-      // straight here via the top nav (without clicking "Save & Next"). This is why
-      // wait-times / edits could appear to "not save".
       if (seqSteps && seqSteps.length) {
         const cleanedSteps = seqSteps.map((s, i) => ({ step: i + 1, delayDays: i === 0 ? 0 : Math.max(0, s.delayDays || 0), subject: (s.subject || "").trim(), body: (s.body || "").trim() }));
         if (cleanedSteps.some((s) => s.subject || s.body)) {
@@ -2041,6 +2143,16 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
                 </p>
               </div>
             </div>
+            {infra.choice !== "none" && !infra.appliedAt && (
+              <div className="mx-6 mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 flex items-start gap-2">
+                <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-[12px] text-amber-900 leading-relaxed">
+                  This campaign is marked for <b>{privateInfraLabel(infra.choice)}</b>, but nobody has
+                  confirmed it was switched on in Smartlead. It will send on shared infrastructure
+                  until that is done there.
+                </p>
+              </div>
+            )}
             <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
               <button onClick={() => setConfirmOpen(false)} className="px-4 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-200/60 rounded-lg">Cancel</button>
               <button onClick={() => void doUpdate()} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"><Zap size={14} /> {isRunning ? "Update Campaign" : "Start Campaign"}</button>

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
-import OtpModel from "@/lib/models/otp";
+import { consumeByCode } from "@/lib/login-challenge";
 import { reconcileRoleFromSeed } from "@/lib/seed-users";
 import { publicUserPayload } from "@/lib/auth-payload";
 
@@ -13,18 +13,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
   }
 
-  const record = await OtpModel.findOne({
-    email: email.toLowerCase(),
-    otp,
-    type,
-    expiresAt: { $gt: new Date() },
-  });
-
-  if (!record) {
+  const spent = await consumeByCode(String(email), String(otp), type);
+  if (!spent.ok) {
+    if (spent.reason === "locked") {
+      return NextResponse.json(
+        { error: "Too many incorrect codes. Request a new one to try again." },
+        { status: 429 },
+      );
+    }
     return NextResponse.json({ error: "Invalid or expired OTP" }, { status: 400 });
   }
-
-  await OtpModel.deleteMany({ email: email.toLowerCase(), type });
 
   if (type === "verify" || type === "login") {
     if (type === "verify") {

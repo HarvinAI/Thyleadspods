@@ -23,9 +23,6 @@ export type WarmupInfo = {
 const GOOGLE_HOST_HINTS = ["gmail", "google", "googlemail", "gws", "workspace"];
 const MICROSOFT_HOST_HINTS = ["outlook", "office365", "office", "microsoft", "hotmail", "live.com"];
 
-// A ban is the provider terminating the mailbox. Everything else — a lapsed token, an
-// off warmup, a daily cap — is recoverable and belongs under "needs attention"; lumping
-// them together told operators a working mailbox had been banned.
 const BLOCKED_LIKE_STATUSES = new Set([
   "banned", "blocked", "suspended", "rejected", "disabled", "deactivated", "terminated",
 ]);
@@ -35,6 +32,10 @@ const RECOVERABLE_STATUSES = new Set([
   "auth_failed", "auth-failed", "authfailed",
   "limit_reached", "limit-reached", "exhausted",
   "expired", "token_expired", "token-expired",
+]);
+
+const WARMUP_OFF_STATUSES = new Set([
+  "inactive", "disabled", "deactivated", "paused", "off", "stopped",
 ]);
 
 const ATTENTION_STATUSES = new Set([
@@ -51,7 +52,6 @@ const BAN_PATTERNS: { re: RegExp; provider: "google" | "microsoft" | "other"; re
   { re: /mailbox.*(full|over\s*quota)|quota\s*exceeded/i, provider: "other", reason: "Mailbox over quota" },
 ];
 
-/** Lapsed OAuth/MFA grant: the mailbox is healthy, its authorization is not. */
 const RECONNECT_RE = /disconnect|reconnect|reauth|re-auth|reauthorize|token.*expir|AADSTS\d+|interaction_required|invalid_grant/i;
 
 export function classifyProvider(host: string): "google" | "microsoft" | "other" {
@@ -83,7 +83,6 @@ function isExplicitFalse(v: unknown): boolean {
   return false;
 }
 
-/** Smartlead returns *_failure_error; accept the *_reason spelling too. */
 export function smtpFailure(a: SmartleadEmailAccount): string {
   return String(a.smtp_failure_error || a.smtp_failure_reason || "").trim();
 }
@@ -125,13 +124,8 @@ export function detectBan(a: SmartleadEmailAccount): BanInfo {
   const wStatusRaw = (w.status || "").toString().trim().toLowerCase();
   const wBlockedReason = summarizeReason(String(w.blocked_reason || ""));
 
-  // Helper: choose the most informative reason available.
   const bestReason = (fallback: string) => wBlockedReason || issueRaw || fallback;
 
-  // A lapsed grant is recoverable no matter which field it surfaces in — warmup's
-  // blocked_reason, the mailbox_issue text, or the SMTP/IMAP error. Check that before
-  // any ban branch, or the same token error reads as a ban from one field and a
-  // reconnect from another.
   const anyReason = `${wBlockedReason} ${issueRaw} ${smtpFailure(a)} ${imapFailure(a)}`.trim();
   if (anyReason && RECONNECT_RE.test(anyReason) && !truthy(a.is_banned) && !truthy(a.is_blocked)) {
     return { banned: false, provider: null, reason: "" };
@@ -142,7 +136,7 @@ export function detectBan(a: SmartleadEmailAccount): BanInfo {
   if (statusRaw && BLOCKED_LIKE_STATUSES.has(statusRaw)) {
     return { banned: true, provider: providerHint, reason: bestReason(`Status: ${statusRaw}`) };
   }
-  if (wStatusRaw && BLOCKED_LIKE_STATUSES.has(wStatusRaw) && wStatusRaw !== "disabled") {
+  if (wStatusRaw && !WARMUP_OFF_STATUSES.has(wStatusRaw) && BLOCKED_LIKE_STATUSES.has(wStatusRaw)) {
     return { banned: true, provider: providerHint, reason: bestReason(`Warmup ${wStatusRaw}`) };
   }
   if (wBlockedReason) {
@@ -186,7 +180,7 @@ export function buildIssues(a: SmartleadEmailAccount, w: WarmupInfo, ban: BanInf
   }
 
   const s = w.status.toLowerCase();
-  if (s === "paused" || s === "disabled" || s === "off") issues.push({ code: "warmup_paused", label: `Warmup ${s}`, severity: "warn" });
+  if (WARMUP_OFF_STATUSES.has(s)) issues.push({ code: "warmup_paused", label: `Warmup ${s}`, severity: "warn" });
   const repNum = Number(w.reputation);
   if (Number.isFinite(repNum) && repNum > 0 && repNum < 80) issues.push({ code: "warmup_reputation", label: `Low warmup reputation (${repNum}%)`, severity: "warn" });
   if (w.totalSpam > 0 && w.totalSent > 0) {

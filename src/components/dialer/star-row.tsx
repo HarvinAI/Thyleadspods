@@ -3,12 +3,6 @@
 import { useState } from "react";
 import { Star } from "lucide-react";
 
-/**
- * The rating asked for beside a call note.
- *
- * The same row of five whether it is asked the moment a call ends or added to the log
- * afterwards — one control, so a three-star call means the same thing in both places.
- */
 export function StarRow({ rating, onRate, label = "How did it go?" }: {
   rating: number;
   onRate: (n: number) => void;

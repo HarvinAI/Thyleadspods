@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AGENCY_PROJECTS } from "@/lib/agency-scope";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import UserModel from "@/lib/models/user";
@@ -27,19 +28,13 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
 
-  // An enterprise member sees their own company's people and nothing else; everyone on
-  // the agency side sees client projects only. Without this split the two tenancies
-  // would show up in each other's lists.
   const ent = actor ? await enterpriseActor(actor) : null;
   const filter = ent
     ? { companyId: ent.companyId }
-    : { $or: [{ companyId: "" }, { companyId: { $exists: false } }] };
+    : AGENCY_PROJECTS;
 
   let projects = await Project.find(filter).sort({ id: 1 }).lean<ProjectDoc[]>();
 
-  // The head of a workspace runs the team; they are not a territory in it. New signups no
-  // longer get an SDR row, but the ones written before that do — so they are left out here
-  // rather than deleted, which would take their meetings with them.
   if (ent) {
     const heads = await UserModel.find({ companyId: ent.companyId, entRole: "ent_admin" })
       .select("email").lean<Array<{ email?: string }>>();
@@ -49,9 +44,6 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Backfill: any project that's missing a portal user gets one provisioned now.
-  // Cheap when everything's already provisioned (single indexed lookup per project).
-  // Skipped for SDR projects — a teammate is not a client and gets no portal login.
   await Promise.all(
     projects
       .filter((p) => !(p as { companyId?: string }).companyId)
@@ -82,8 +74,6 @@ export async function PATCH(req: NextRequest) {
   const { id, data } = await req.json();
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
 
-  // Unpinning a campaign takes it off this client. Whatever copy it auto-imported must go
-  // too, or the templates linger and keep counting as this client's own performance.
   let unpinned: string[] = [];
   if (data && Array.isArray(data.smartleadCampaignIds)) {
     const before = await Project.findOne({ id }).select("smartleadCampaignIds")
@@ -93,9 +83,6 @@ export async function PATCH(req: NextRequest) {
     unpinned = [...was].filter((x) => !now.has(x));
   }
 
-  // A rename leaves the old name behind on everything imported under it — the master
-  // meeting sheet is labelled by hand and keys on the name alone, so renaming a client
-  // used to cut it off from its own contacts. Keep the trail so lookups can follow it.
   const rename: Record<string, unknown> = {};
   if (data && typeof data.clientName === "string" && data.clientName.trim()) {
     const before = await Project.findOne({ id }).select("clientName formerNames")

@@ -81,8 +81,6 @@ type HealthFilter = "all" | "ok" | "issues" | "banned" | "unassigned";
 
 const EMPTY_TOTALS = { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, attention: 0, warmupActive: 0, warmupComplete: 0, banned: 0, bannedGoogle: 0, bannedMicrosoft: 0, unassigned: 0, dailyCapacity: 0, dailySent: 0 };
 
-// Selection and expansion are keyed off this rather than the address alone, so two
-// accounts that somehow share a from-address never toggle as one.
 function rowKey(m: Mailbox): string {
   const id = m.id === undefined || m.id === null ? "" : String(m.id);
   return id || m.fromEmail;
@@ -109,8 +107,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
   const [sortAsc, setSortAsc] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  // Daily-limit edits live here rather than inside each row so a bulk update can
-  // reflect across every selected row without a full refetch.
   const [limitOverrides, setLimitOverrides] = useState<Record<string, number>>({});
   const [bulkLimit, setBulkLimit] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -177,7 +173,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
       return true;
     });
     const usage = (m: Mailbox) => { const lim = limitOf(m); return lim > 0 ? m.dailySent / lim : 0; };
-    // Lower score = worse, so ascending sort surfaces the mailboxes needing work first.
     const health = (m: Mailbox) => (m.ban?.banned ? 0 : (m.issues?.length ?? 0) > 0 ? 1 : m.smtpOk && m.imapOk ? 3 : 2);
     const sorted = [...rows].sort((a, b) => {
       switch (sortKey) {
@@ -215,8 +210,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
 
   const selectedRows = useMemo(() => filtered.filter((m) => selected.has(rowKey(m))), [filtered, selected]);
 
-  // Smartlead exposes one account at a time, so a bulk change is a sequence of
-  // single writes. Partial success is reported rather than swallowed.
   async function applyBulkLimit() {
     const n = Math.max(0, Math.floor(Number(bulkLimit)));
     if (!Number.isFinite(n) || !bulkLimit) { setBulkMsg("Enter a daily limit"); return; }
@@ -249,7 +242,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
 
   return (
     <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-      {/* ── Header ── */}
       <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
           <span className="w-10 h-10 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center shrink-0"><Mail size={18} /></span>
@@ -283,7 +275,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
         </div>
       </div>
 
-      {/* ── KPI strip — each card is also the fastest way to filter the table ── */}
       <div className="px-5 py-3.5 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatTab icon={Flame}        tone="violet"  label="Daily capacity" value={totals.dailyCapacity} sub={`${totals.dailySent.toLocaleString()} sent today`} />
         <StatTab icon={CheckCircle2} tone="emerald" label="Healthy"        value={healthyCount} active={healthFilter === "ok"} onClick={() => { setTab("mailboxes"); setHealthFilter(healthFilter === "ok" ? "all" : "ok"); }} />
@@ -291,7 +282,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
         <StatTab icon={Ban}          tone="rose"    label="Blocked / Banned" value={totals.banned} active={healthFilter === "banned"} onClick={() => { setTab("mailboxes"); setHealthFilter(healthFilter === "banned" ? "all" : "banned"); }} />
       </div>
 
-      {/* ── Tab nav ── */}
       <div className="px-5 py-2.5 border-b border-slate-100 flex items-center gap-1.5 flex-wrap">
         {([["mailboxes", "Mailboxes", Mail, totals.mailboxes], ["domains", "Domains", Globe, totals.domains], ["servers", "Servers", Server, totals.servers]] as const).map(([key, label, Icon, count]) => (
           <button
@@ -350,7 +340,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
           <div className="m-4 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
         ) : tab === "mailboxes" ? (
           <div>
-            {/* ── Toolbar: every filter, the sort and the row count in one bar ── */}
             <div className="sticky top-0 z-20 bg-white border-b border-slate-200">
               <div className="px-4 py-2.5 flex items-center gap-2 flex-wrap">
                 <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5">
@@ -415,7 +404,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
                 </div>
               </div>
 
-              {/* ── Bulk bar — appears in place, never as a hidden menu ── */}
               {selected.size > 0 && (
                 <div className="px-4 py-2 bg-[#FEF3EE] border-t border-[#FDDECB] flex items-center gap-2 flex-wrap">
                   <span className="text-[12px] font-bold text-[#832F13]">{selected.size} selected</span>
@@ -441,7 +429,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
                 </div>
               )}
 
-              {/* ── Column header ── */}
               {filtered.length > 0 && (
                 <div className="px-4 py-2 bg-slate-50/70 border-t border-slate-100 flex items-center gap-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   <input
@@ -580,9 +567,6 @@ function FilterSelect({ icon: Icon, value, onChange, options, allLabel }: {
   );
 }
 
-// The portal's table row. The admin /mailboxes page still uses MailboxRow below —
-// this one is denser, keeps warm-up and the limit editor on the surface, and only
-// puts the long-form detail behind the expander.
 function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSelect, open, onToggle, onFilterDomain, onFilterServer }: {
   m: Mailbox;
   actorEmail?: string;
@@ -636,7 +620,6 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
           className="w-3.5 h-3.5 rounded border-slate-300 text-[#C94C1E] focus:ring-[#C94C1E]/30 cursor-pointer shrink-0"
         />
 
-        {/* Mailbox identity */}
         <div className="flex-1 min-w-[220px] flex items-center gap-2.5 min-w-0">
           <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${banned ? "bg-rose-100 text-rose-700" : hasIssues ? "bg-amber-50 text-amber-600" : "bg-[#FEF3EE] text-[#C94C1E]"}`}>
             {banned ? <Ban size={14} /> : <Mail size={14} />}
@@ -668,13 +651,11 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
           </div>
         </div>
 
-        {/* Health */}
         <div className="w-[104px] shrink-0 hidden lg:flex items-center gap-1">
           <HealthChip label="SMTP" ok={m.smtpOk} />
           <HealthChip label="IMAP" ok={m.imapOk} />
         </div>
 
-        {/* Warm-up — surfaced inline instead of living behind the expander */}
         <div className="w-[150px] shrink-0 hidden md:block">
           {w && (w.status || w.startDate) ? (
             <>
@@ -698,7 +679,6 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
           )}
         </div>
 
-        {/* Campaigns */}
         <div className="w-[92px] shrink-0 hidden xl:block">
           {m.campaigns.length > 0 ? (
             <button
@@ -714,7 +694,6 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
           )}
         </div>
 
-        {/* Today / limit */}
         <div className="w-[132px] shrink-0 text-right">
           {editing ? (
             <div className="flex items-center justify-end gap-1">

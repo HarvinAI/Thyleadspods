@@ -10,11 +10,21 @@ export function normalizeDomain(input: string): string {
   return d;
 }
 
+const SUFFIX_SECOND_LEVEL = new Set([
+  "com", "net", "org", "gov", "edu", "ac", "co", "mil", "res", "gen", "ind", "firm",
+  "nic", "bank", "me", "sch", "ltd", "plc", "asn", "id", "or", "ne",
+]);
+
 export function rootKeyFor(domain: string): string {
   const d = normalizeDomain(domain);
   if (!d) return "";
-  const first = d.split(".")[0];
-  return first || d;
+  const parts = d.split(".").filter(Boolean);
+  if (parts.length === 0) return d;
+  if (parts.length <= 2) return parts[0];
+  const last = parts[parts.length - 1];
+  const prev = parts[parts.length - 2];
+  const twoLabelSuffix = last.length === 2 && SUFFIX_SECOND_LEVEL.has(prev);
+  return (twoLabelSuffix ? parts[parts.length - 3] : prev) || parts[0];
 }
 
 const COMPANY_STOPWORDS = new Set([
@@ -30,11 +40,6 @@ export function normalizeCompanyName(name: string): string {
   return (kept.length > 0 ? kept : base.split(" ")).join("");
 }
 
-// The identity of an account is its DOMAIN. Same website = same account, so the
-// many subsidiary rows that share a domain (tatasteel.com "Tata Steel" / "Tata
-// Steel BSL" / "Tata Steel Mining") collapse into ONE account instead of looking
-// like duplicates. Different domains = different accounts (e.g. abb.com vs
-// social.abb). (`company` is accepted but ignored, kept for call-site stability.)
 export function accountKeyFor(domain: string, _company?: string): string {
   return normalizeDomain(domain);
 }
@@ -42,14 +47,9 @@ export function accountKeyFor(domain: string, _company?: string): string {
 type Groupable = { domain: string; company?: string; rootKey?: string };
 
 function coreToken(item: Groupable): string {
-  const stored = (item.rootKey || "").trim();
-  return stored || rootKeyFor(item.domain) || normalizeDomain(item.domain);
+  return rootKeyFor(item.domain) || (item.rootKey || "").trim() || normalizeDomain(item.domain);
 }
 
-// Group accounts by their exact second-level domain label so different TLDs of the
-// same brand share one row: adani.com + adani.ae + adani.au → one. adani.com vs
-// adanidefence.com vs adanipower.com → separate (different labels). We do NOT merge
-// by shared prefix or by company name.
 export function groupAccountRows<T extends Groupable>(items: T[]): T[][] {
   const buckets = new Map<string, T[]>();
   for (let i = 0; i < items.length; i++) {

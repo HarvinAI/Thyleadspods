@@ -85,7 +85,6 @@ const EMPTY_TEMPLATES_PAYLOAD: TemplateLibraryPayload = {
   smartleadConfigured: !!process.env.SMARTLEAD_API_KEY,
 };
 
-/** Templates belong to a project, so they inherit that project's tenancy. */
 async function templateScope(actor: string): Promise<Record<string, unknown>> {
   const ids = await visibleProjectIds(actor);
   return { projectId: { $in: ids } };
@@ -172,9 +171,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ...data, warming: false, fetchedAt: new Date().toISOString() });
   }
 
-  // The cache key carries the tenant. Scoping the query without splitting the cache
-  // would be worse than not scoping at all — whoever warmed the entry first would have
-  // their data served to the other tenancy.
   const t = await tenancyOf(actor);
   const cacheKey = t.kind === "enterprise" ? `route:template-library:${t.companyId}` : "route:template-library";
   const cached = await getCachedResponse<TemplateLibraryPayload>(cacheKey, {

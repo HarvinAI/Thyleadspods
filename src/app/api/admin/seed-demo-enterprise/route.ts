@@ -10,12 +10,6 @@ import { tabsForEnterpriseRole, ensureSdrProject, sdrProjectId, type EnterpriseR
 
 export const maxDuration = 60;
 
-// The enterprise counterpart of "Seed Demo Client": a worked example of a company running
-// its own outbound, so the flow can be shown without waiting for a real company to sign
-// up and verify an OTP.
-//
-// Everything is namespaced to one demo domain and DELETE removes exactly what POST wrote,
-// so it can be created and cleared repeatedly without leaving anything behind.
 
 const DOMAIN = "abctech-demo.com";
 const COMPANY_ID = "ent_demo_abctech";
@@ -91,17 +85,12 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Meetings hang off the SDR's own project, so Meeting Details and every other tab in
-  // the sidebar resolve for that person exactly as they do for a client.
   const emailByRep = new Map(TEAM.map((m) => [m.name, m.email]));
 
   const month = new Date().toLocaleString("en-US", { month: "long" });
   const year = new Date().getFullYear();
   await ClientDetail.deleteMany({ companyId: COMPANY_ID });
   await ClientDetail.insertMany(MEETINGS.map((m, i) => ({
-    // A meeting record requires an owning workspace. For an enterprise there is no
-    // client project, so the company itself is the owner — which also keeps the record
-    // out of every agency query, all of which filter by a real projectId.
     ...m, companyId: COMPANY_ID,
     projectId: sdrProjectId(COMPANY_ID, emailByRep.get(m.salesRep) || ""),
     id: `entdemo_${i}`, month, year,
@@ -116,7 +105,6 @@ export async function POST(req: NextRequest) {
   });
 }
 
-/** Remove everything POST created — nothing else shares the demo company id. */
 export async function DELETE(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   if (!["superadmin", "admin"].includes(await actorRole(actor))) {

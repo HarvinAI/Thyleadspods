@@ -6,7 +6,6 @@ import { useAuth } from "@/lib/auth-context";
 import OrgTrackingDrawer from "@/components/org-tracking-drawer";
 
 type OrgRow = {
-  /** Which kind of account this is — both hold a plan, so both belong on this page. */
   kind: "client" | "enterprise";
   orgId: string;
   projectId: string;

@@ -3,23 +3,6 @@
 import { ReactNode, useEffect } from "react";
 import { Loader2, Plus } from "lucide-react";
 
-/**
- * The one way a note is written anywhere in the product.
- *
- * There used to be four: the meeting follow-up modal, a cramped one-line input in the call
- * log, the wrap-up prompt after a call, and a bare textarea on the account page. Same act,
- * four different shapes — so people learned one of them and were surprised by the rest.
- * This is the meeting-details modal, which was the best of the four, made reusable.
- *
- * The parts that vary are slots, not variants: `above` carries whatever extra the caller
- * needs to collect alongside the words (a rating, a client), `meta` carries the small
- * control that belongs next to the character count (the meeting/call kind). Everything
- * else — the size of the box, the shortcut, the wording of the buttons — is fixed on
- * purpose, because those are the parts that make it feel like the same thing twice.
- *
- * Colour comes from `--primary` rather than a literal, so the modal takes the palette of
- * whichever deployment it renders in instead of carrying one branch's brand into another.
- */
 export function NoteModal({
   title,
   subtitle,
@@ -40,32 +23,23 @@ export function NoteModal({
   clearLabel = "Clear note",
 }: {
   title: string;
-  /** One line under the title saying what this note is attached to. */
   subtitle?: ReactNode;
   value: string;
   onChange: (v: string) => void;
   onSave: () => void;
   onClose: () => void;
-  /** Given only when there is an existing note to remove. */
   onClear?: () => void;
   saving?: boolean;
-  /** False while a required field alongside the note is still empty. */
   canSave?: boolean;
   disabledHint?: string;
   placeholder?: string;
-  /** Extra fields collected with the note — a rating, a client picker. */
   above?: ReactNode;
-  /** Small control shown beside the character count. */
   meta?: ReactNode;
-  /** Small print in the footer, left of the buttons. */
   hint?: ReactNode;
   saveLabel?: string;
   cancelLabel?: string;
   clearLabel?: string;
 }) {
-  // Escape closes from anywhere in the modal, not only from inside the textarea — the
-  // rating stars and the client select are focusable too, and a modal you can get stuck
-  // in is worse than one that never opened.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -134,10 +108,6 @@ export function NoteModal({
   );
 }
 
-/**
- * The other half of the pair: how a saved note reads in a table cell, and how an empty one
- * invites the first word. Kept here beside the modal so the two cannot drift apart.
- */
 export function NoteTrigger({
   value,
   at,
@@ -153,9 +123,7 @@ export function NoteTrigger({
   value?: string;
   at?: string;
   by?: string;
-  /** Chip label. "call" and "meeting" are coloured; anything else reads as a plain note. */
   kind?: string;
-  /** Extra small print on the footer row — a star rating, for instance. */
   badges?: ReactNode;
   canEdit: boolean;
   onOpen: () => void;
@@ -183,9 +151,6 @@ export function NoteTrigger({
       title={value}
       className={`${className} text-left group/note ${canEdit ? "cursor-pointer" : "cursor-default"}`}
     >
-      {/* Two-line preview, so one long note cannot make its row tower over the rest.
-          Written as an explicit clamp rather than the utility class because the height
-          of every row in the table depends on it holding. */}
       {value && (
         <span
           className="block text-[12.5px] leading-snug text-slate-700 overflow-hidden group-hover/note:text-[var(--primary)] transition-colors"
@@ -215,7 +180,6 @@ export function NoteTrigger({
   );
 }
 
-/** "14 Aug" — the short form every note footer uses. Empty when the date is missing or junk. */
 export function noteStamp(at?: string): string {
   if (!at) return "";
   const d = new Date(at);

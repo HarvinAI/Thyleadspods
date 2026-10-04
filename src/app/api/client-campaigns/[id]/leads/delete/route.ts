@@ -10,8 +10,6 @@ export const maxDuration = 60;
 
 type SnapLead = { leadId?: string; email?: string };
 
-// Remove leads from a campaign. Deletes on the sending platform first, then prunes the
-// snapshot so the Lead List reflects it immediately instead of waiting for the worker.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
@@ -37,8 +35,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (em && wanted.has(em) && l.leadId) idByEmail.set(em, String(l.leadId));
   }
 
-  // Snapshots written before lead ids were stored have none — resolve the missing ones
-  // by scanning the campaign's leads (bounded) so delete works without waiting for a sync.
   const missing = emails.filter((e: string) => !idByEmail.has(e));
   if (missing.length > 0) {
     const missingSet = new Set(missing);

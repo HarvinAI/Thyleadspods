@@ -115,9 +115,6 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // Canonicalize columns (fold custom duplicates of standard fields into system keys)
-  // and remap the row data to match — so the standard columns show mapped immediately,
-  // no re-sync/re-upload needed. This is the choke point for the "unmapped" banner.
   const canon = canonicalizeLeadColumns(
     (snapshot.columns && snapshot.columns.length > 0) ? mergeWithDefaults(snapshot.columns) : defaultLeadColumns(),
   );
@@ -132,7 +129,6 @@ export async function GET(req: NextRequest) {
     return { id: r.id, extras };
   });
 
-  // Detect each lead's email so we can join it to its inbox reply (status).
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const emailOf = (extras: Record<string, string>): string => {
     const keyed = Object.entries(extras).find(([k, v]) => /email/i.test(k) && EMAIL_RE.test(String(v || "").trim()));
@@ -142,24 +138,15 @@ export async function GET(req: NextRequest) {
   };
   const rowEmail = new Map(baseRows.map((r) => [r.id, emailOf(r.extras)]));
   const emails = Array.from(new Set([...rowEmail.values()].filter(Boolean)));
-  // Map each campaign's Smartlead id to its name so a lead that has an inbox reply
-  // (No Reply / Interested / Meeting / Bounced / Out of Office / DNC …) is joined to
-  // the campaign it replied from, even if it isn't in the master-leads snapshot.
   const ccs = await ClientCampaign.find({ projectId }).select("smartleadCampaignId name").lean<{ smartleadCampaignId?: number; name?: string }[]>();
   const campNameBySlId = new Map<number, string>();
   for (const c of ccs) if (c.smartleadCampaignId) campNameBySlId.set(Number(c.smartleadCampaignId), (c.name || `Campaign ${c.smartleadCampaignId}`).trim());
 
-  // The Smartlead campaign ids that belong to THIS client (its ClientCampaigns + any
-  // pinned ids). A lead's reply status is derived ONLY from these, so a status set on
-  // another client's campaign (same lead in two clients) never leaks across clients.
   const thisCampaignIds = Array.from(new Set<number>([
     ...(project.smartleadCampaignIds || []).map((x) => Number(x)).filter((n) => Number.isFinite(n) && n > 0),
     ...campNameBySlId.keys(),
   ]));
 
-  // Non-repliers that ran in a campaign (status "No reply") still need their
-  // campaign shown. The synced campaign snapshots list every sampled lead — join
-  // by email so any lead that was actually sent in a campaign gets tagged.
   const snapCampaignsByEmail = new Map<string, Set<string>>();
   const snaps = await CampaignSnapshot.find({ projectId }).select("smartleadCampaignId leadSample").lean<{ smartleadCampaignId?: number; leadSample?: Array<{ email?: string }> }[]>();
   for (const sn of snaps) {
@@ -177,9 +164,6 @@ export async function GET(req: NextRequest) {
   const statusByEmail = new Map<string, { key: string; label: string; tone: string; repliedAt: string | null }>();
   const threadCampaignsByEmail = new Map<string, Set<string>>();
   if (emails.length > 0 && thisCampaignIds.length > 0) {
-    // Strictly scope replies to THIS client's own campaigns — the root fix for a
-    // lead's status (e.g. "Not interested") leaking in from another client that
-    // targeted the same person. Newest reply wins (sorted ascending, last write wins).
     const threads = await InboxThread.find({ leadEmail: { $in: emails }, campaignId: { $in: thisCampaignIds } })
       .sort({ lastReplyAt: 1 })
       .select("leadEmail category lastReplyAt campaignId")
@@ -214,8 +198,6 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Attach the stable Lead ID (LD-NNN) + parent Account ID (AC-<CLIENT>-NNN) to
-  // each lead by joining the account↔lead links. Build them if missing.
   const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain name campaignIds campaignNames stage verified dnc addedAt").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string; name?: string; campaignIds?: string[]; campaignNames?: Record<string, string>; stage?: string; verified?: boolean; dnc?: boolean; addedAt?: Date | null }[]>();
   if (links.length === 0 && baseRows.length > 0) {
     runOnce(`acct-links:${projectId}`, LEADS_SYNC_TTL_MS, () => buildAccountLeadLinks(projectId).then(() => rebuildProjectAccounts(projectId)).then(() => undefined));
@@ -244,23 +226,9 @@ export async function GET(req: NextRequest) {
     return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc, addedAt: l?.addedAt ? new Date(l.addedAt).toISOString() : "" };
   });
 
-  // Lead status is linked to the inbox: a lead becomes "Inbox DNC" when it personally
-  // unsubscribed/asked not to contact, OR when its account is burned (>50% of that
-  // account's leads replied Not Interested or unsubscribed). This is kept distinct from
-  // the manual/sheet account DNC so the two are differentiable in the UI.
   const acctDocs = await ProjectAccount.find({ projectId }).select("acctKey domain dnc verified extras").lean<{ acctKey?: string; domain?: string; dnc?: boolean; verified?: boolean; extras?: Record<string, string> }[]>();
   const acctSheetCols = await AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: Array<{ key: string; label: string; type?: string; system?: boolean }> }>();
-  // Every account column becomes a lead filter, so a lead can be narrowed by its
-  // account's attributes (Category, Country, Employee Count, ...). System columns were
-  // excluded here, which is why only the handful of custom ones were filterable even
-  // though each row already carries the full account record in `accountExtras`.
-  // Identity columns stay out: the lead has its own Company Name / Domain, and a second
-  // filter with the same label would be ambiguous rather than useful.
   const IDENTITY_KEYS = new Set(["domain", "company", "company_name", "website"]);
-  // Only offer a filter the data can actually answer. A client's sheet may define a
-  // column (e.g. "Category or Segment") that none of its accounts populate — listing it
-  // yields a filter whose only content is "No options available", which is worse than
-  // not offering it. The custom equivalent that IS populated still shows.
   const populatedAcctKeys = new Set<string>();
   for (const a of acctDocs) {
     for (const [k, v] of Object.entries(a.extras || {})) {
@@ -295,28 +263,19 @@ export async function GET(req: NextRequest) {
     accountExtras: extrasByDomain.get(r.accountDomain || "") || {},
   }));
 
-  // The pipeline starts once an account is verified: "ICP Enrichment in progress" counts
-  // ONLY leads of verified accounts still at the default stage (not all leads). Leads of
-  // unverified accounts are pre-pipeline and excluded from that bucket.
   const stageCounts: Record<string, number> = {};
   for (const r of rows) {
     const s = r.stage || "icp_in_progress";
-    // Still counted, just not as ICP enrichment. Skipping it outright left the lead in the
-    // total and in no bucket at all — Creatium showed 2,221 leads against 2,220 in the
-    // cards, and the one that made up the difference could not be reached from anywhere.
     if (s === "icp_in_progress" && !r.accountVerified) {
       stageCounts.pre_pipeline = (stageCounts.pre_pipeline || 0) + 1;
       continue;
     }
     stageCounts[s] = (stageCounts[s] || 0) + 1;
   }
-  // DNC is a state a lead can be in from three directions — set on the lead, inherited
-  // from a burned account, or derived from replies — so it is counted across all rows
-  // rather than read off `stage`, which only ever holds the enrichment step.
   stageCounts.dnc = rows.filter((r) => r.leadDnc || r.accountDnc || r.inboxDnc).length;
-  // Count verified accounts the same way the Accounts tab displays them: grouped by
-  // rootKey (SLD root), so domains sharing a root collapse into one account — otherwise
-  // this card over-counts vs the Accounts tab (e.g. 3382 domains = 3227 grouped accounts).
+  stageCounts.net_new = rows.filter((r) =>
+    !r.leadVerified && !(r.leadDnc || r.accountDnc || r.inboxDnc) && (r.stage || "icp_in_progress") !== "junk",
+  ).length;
   const verifiedAgg = await ProjectAccount.aggregate<{ _id: string }>([
     { $match: { projectId, verified: true, dnc: { $ne: true }, junk: { $ne: true } } },
     { $group: { _id: { $ifNull: ["$rootKey", "$domain"] } } },
@@ -324,22 +283,12 @@ export async function GET(req: NextRequest) {
   ]).then((r) => (r as unknown as { n: number }[])[0]?.n || 0).catch(() => 0);
   const verifiedAccounts = verifiedAgg;
 
-  // Every column the user kept in "Required Format" must be visible here, even if the
-  // uploaded file never carried it — the selection describes the expected data shape,
-  // not just what happened to arrive.
   const formatCols = await requiredFormatLeadColumns(projectId, project.clientName || "").catch(() => []);
   const merged = mergeFormatIntoColumns(canonColumns as never[], formatCols as never[]) as typeof canonColumns;
-  // ...and a column they unticked must not survive as a stored one. The merge keeps
-  // anything the format omits, which is right for stray file headers but wrong for a
-  // deliberate exclusion — those came back every time as permanently "unmapped".
   const excluded = await excludedFormatKeys(projectId, "leads").catch(() => new Set<string>());
   const afterUntick = dropExcludedColumns(merged as Array<{ key: string; label?: string }>, excluded) as typeof canonColumns;
-  // Only what the Required Format asks for — the same contract the Accounts tab keeps.
   const kept = restrictToFormat(afterUntick as Array<{ key: string; label?: string }>, formatCols) as typeof canonColumns;
   const leadsOutsideFormat = columnsOutsideFormat(afterUntick as Array<{ key: string; label?: string }>, formatCols);
-  // A column surfaced from the format has no sourceHeader, which the table renders as
-  // "unmapped". If the rows already carry values for it the data plainly did resolve, so
-  // flagging it would send the user off renaming sheet headers to fix nothing.
   const keysWithData = new Set<string>();
   for (const r of baseRows) {
     for (const [k, v] of Object.entries(r.extras || {})) {
@@ -380,8 +329,6 @@ export async function GET(req: NextRequest) {
     source: snapshot.source || "upload",
     googleSheet: gsOut,
     columns,
-    // Headers that arrived but are not in the Required Format, so the table can say why
-    // they are missing rather than leaving somebody to wonder.
     columnsOutsideFormat: leadsOutsideFormat,
     accountColumns,
     hiddenDefaultKeys: snapshot.hiddenDefaultKeys || [],

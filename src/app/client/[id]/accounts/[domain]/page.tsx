@@ -399,8 +399,6 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   const p = data.profile;
   const tabCount: Partial<Record<Tab, number>> = { leads: data.accountLeads.length, campaigns: data.campaigns.length, intelligence: data.news.items.length, notes: data.notesCount };
   const isActive = data.scores.final != null && data.scores.final >= 60;
-  // Account Owner = the Thyleads Rep on the account's meetings (fallback to AM), so
-  // the snapshot never shows blank. Last Enriched / Source fall back to sensible values.
   const accountRep = data.meetings?.find((m) => m.salesRep?.trim())?.salesRep || "";
   const accountAm = data.meetings?.find((m) => m.accountManager?.trim())?.accountManager || "";
   const ownerVal = p.owner || accountRep || accountAm || "Unassigned";
@@ -574,7 +572,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${st.cls}`}>{st.label}</span>
                           </div>
                           <dl className="space-y-1.5 text-[12px]">
-                            {([["Source / Geo", m.geo], ["Thyleads Rep", m.salesRep], ["Account Manager", m.accountManager], ["Contact", m.contactName], ["Title", m.contactTitle], ["Number", m.contactNumber]] as [string, string][]).map(([k, v]) => (
+                            {([["Source / Geo", m.geo], ["Harvin Rep", m.salesRep], ["Account Manager", m.accountManager], ["Contact", m.contactName], ["Title", m.contactTitle], ["Number", m.contactNumber]] as [string, string][]).map(([k, v]) => (
                               <div key={k} className="flex items-start justify-between gap-2">
                                 <dt className="text-slate-400 shrink-0">{k}</dt>
                                 <dd className="text-slate-700 font-medium text-right truncate">{v || "—"}</dd>
@@ -732,8 +730,6 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
         {tab === "notes" && !isClient && (
           <div className="max-w-2xl">
-            {/* Opens the same composer the meeting follow-up and the call log use, rather
-                than a second, smaller box that happens to also take words. */}
             <div className="flex justify-end mb-4">
               <button
                 onClick={() => setNoteOpen(true)}

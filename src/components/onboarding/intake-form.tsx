@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Building2, Users, ClipboardList, Target, FileUp, CheckSquare, Check, ArrowLeft, ArrowRight, UploadCloud, FileText, X, Loader2 } from "lucide-react";
 
-// ---- Inline document uploads (Section E) ----
 export type IntakeUploadedDoc = { id: string; name: string; category: string; size?: number };
 export type IntakeUploadsApi = {
   documents: IntakeUploadedDoc[];
@@ -12,8 +11,6 @@ export type IntakeUploadsApi = {
   busyCategory: string;
 };
 
-// Shared hook: fetch + upload + delete a project's documents, keyed by category.
-// Returns null when there's no project to attach documents to (falls back to checkboxes).
 export function useIntakeDocuments(projectId?: string, actorEmail?: string): IntakeUploadsApi | null {
   const [documents, setDocuments] = useState<IntakeUploadedDoc[]>([]);
   const [busyCategory, setBusyCategory] = useState("");
@@ -26,7 +23,7 @@ export function useIntakeDocuments(projectId?: string, actorEmail?: string): Int
       if (r.ok && Array.isArray(j.documents)) {
         setDocuments(j.documents.map((d: { id: string; name: string; category?: string; size?: number }) => ({ id: d.id, name: d.name, category: d.category || "general", size: d.size })));
       }
-    } catch { /* ignore */ }
+    } catch {  }
   }, [projectId]);
 
   useEffect(() => { void refresh(); }, [refresh]);
@@ -48,7 +45,7 @@ export function useIntakeDocuments(projectId?: string, actorEmail?: string): Int
   }, [projectId, actorEmail, refresh]);
 
   const onDelete = useCallback(async (id: string) => {
-    try { await fetch(`/api/portal/documents/${id}`, { method: "DELETE" }); await refresh(); } catch { /* ignore */ }
+    try { await fetch(`/api/portal/documents/${id}`, { method: "DELETE" }); await refresh(); } catch {  }
   }, [refresh]);
 
   if (!projectId) return null;
@@ -77,7 +74,6 @@ type NeverIndustry = { name: string; reason: string };
 type MeetingHandler = { name: string; email: string; calendarLink: string; segments: string };
 
 export type IntakeAnswers = {
-  // Section A
   companyWebsite: string;
   productSegment: string;
   productSegmentOther: string;
@@ -94,7 +90,6 @@ export type IntakeAnswers = {
   reasonsBuyersChoose: string[];
   commonObjections: string[];
 
-  // Section B
   activeCustomers: Customer[];
   champions: Champion[];
   deals: Deal[];
@@ -106,7 +101,6 @@ export type IntakeAnswers = {
   medianAcv: string;
   largestAcv: string;
 
-  // Section C
   primaryIndustries: string[];
   secondaryIndustries: string[];
   neverIndustries: NeverIndustry[];
@@ -144,7 +138,6 @@ export type IntakeAnswers = {
   bestSubjectLines: string;
   targetCompetitors: string;
 
-  // Section D
   meetingTarget: string;
   meetingHandlers: MeetingHandler[];
   podLead: string;
@@ -153,7 +146,6 @@ export type IntakeAnswers = {
   senderMailboxes: string;
   domainAge: string;
 
-  // Section E
   docsSalesDeck: boolean;
   docsCaseStudies: boolean;
   docsTestimonials: boolean;
@@ -163,7 +155,6 @@ export type IntakeAnswers = {
   docsDnc: boolean;
   docsDemoRecording: boolean;
 
-  // Section F
   signoffAllCritical: boolean;
   signoffCustomers: boolean;
   signoffDeals: boolean;
@@ -368,8 +359,6 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
   );
 }
 
-// ---------- shared bits ----------
-
 function ImpactDot({ impact }: { impact: Impact }) {
   const cls = impact === "critical" ? "bg-rose-500" : impact === "high" ? "bg-amber-500" : "bg-yellow-400";
   const title = impact === "critical" ? "Critical — engine fails without this" : impact === "high" ? "High — output is 30-40% weaker without this" : "Useful — improves quality on the margin";
@@ -478,8 +467,6 @@ function CheckList({ options, values, onChange, disabled }: { options: { value: 
   );
 }
 
-// ---------- Section A ----------
-
 function SectionA({ clientName, onClientNameChange, a, set, disabled }: { clientName: string; onClientNameChange: (v: string) => void; a: IntakeAnswers; set: <K extends keyof IntakeAnswers>(k: K, v: IntakeAnswers[K]) => void; disabled?: boolean }) {
   return (
     <SectionCard
@@ -495,7 +482,7 @@ function SectionA({ clientName, onClientNameChange, a, set, disabled }: { client
         <Text id="a2" value={a.companyWebsite} onChange={(v) => set("companyWebsite", v)} placeholder="https://www.example.com" type="url" disabled={disabled} />
       </div>
       <div>
-        <FieldLabel id="a3" label="A3. Primary product segment" impact="critical" hint="Maps to the Thyleads per-product scoring template." />
+        <FieldLabel id="a3" label="A3. Primary product segment" impact="critical" hint="Maps to the Harvin per-product scoring template." />
         <RadioGroup
           name="a3"
           value={a.productSegment}
@@ -544,7 +531,7 @@ function SectionA({ clientName, onClientNameChange, a, set, disabled }: { client
             { value: "India-only", label: "We sell ONLY in India to Indian-HQ companies (engine default)" },
             { value: "India-primary", label: "We sell in India primarily, with some India offices of foreign-HQ companies (engine adds India-decisioned filter)" },
             { value: "Global-including-India", label: "We sell globally including India (engine restricts to India-HQ leads only; global outbound runs separately)" },
-            { value: "Outside-India", label: "We sell only outside India (Thyleads cannot serve this engagement; flag for sales team)" },
+            { value: "Outside-India", label: "We sell only outside India (Harvin cannot serve this engagement; flag for sales team)" },
           ]}
         />
       </div>
@@ -599,8 +586,6 @@ function SectionA({ clientName, onClientNameChange, a, set, disabled }: { client
     </SectionCard>
   );
 }
-
-// ---------- Section B ----------
 
 function SectionB({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyof IntakeAnswers>(k: K, v: IntakeAnswers[K]) => void; disabled?: boolean }) {
   function updateCustomer(i: number, patch: Partial<Customer>) {
@@ -730,8 +715,6 @@ function SectionB({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
     </SectionCard>
   );
 }
-
-// ---------- Section C ----------
 
 function SectionC({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyof IntakeAnswers>(k: K, v: IntakeAnswers[K]) => void; disabled?: boolean }) {
   function updateNever(i: number, patch: Partial<NeverIndustry>) {
@@ -923,8 +906,6 @@ function SectionC({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
   );
 }
 
-// ---------- Section D ----------
-
 function SectionD({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyof IntakeAnswers>(k: K, v: IntakeAnswers[K]) => void; disabled?: boolean }) {
   function updateHandler(i: number, patch: Partial<MeetingHandler>) {
     const next = [...a.meetingHandlers]; next[i] = { ...next[i], ...patch }; set("meetingHandlers", next);
@@ -956,11 +937,11 @@ function SectionD({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <FieldLabel id="d3a" label="D3. Pod Lead / GTME on Thyleads side" impact="critical" />
+          <FieldLabel id="d3a" label="D3. Pod Lead / GTME on Harvin side" impact="critical" />
           <Text id="d3a" value={a.podLead} onChange={(v) => set("podLead", v)} placeholder="Pod Lead name" disabled={disabled} />
         </div>
         <div>
-          <FieldLabel id="d3b" label="SDR(s) on Thyleads side" impact="critical" />
+          <FieldLabel id="d3b" label="SDR(s) on Harvin side" impact="critical" />
           <Text id="d3b" value={a.sdrs} onChange={(v) => set("sdrs", v)} placeholder="SDR names" disabled={disabled} />
         </div>
       </div>
@@ -976,8 +957,6 @@ function SectionD({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
   );
 }
 
-// ---------- Section E ----------
-
 const DOC_ITEMS: { key: keyof IntakeAnswers; label: string; required: boolean; hint: string; accept: string }[] = [
   { key: "docsSalesDeck",          required: true,  label: "Sales deck (PDF/PPTX)",                          hint: "Primary product positioning source",                                   accept: ".pdf,.ppt,.pptx" },
   { key: "docsCaseStudies",        required: true,  label: "2-3 case studies (PDF)",                          hint: "Social proof + exclusion universe",                                    accept: ".pdf,.doc,.docx" },
@@ -990,8 +969,6 @@ const DOC_ITEMS: { key: keyof IntakeAnswers; label: string; required: boolean; h
 ];
 
 function SectionE({ a, set, setMany, disabled, uploads }: { a: IntakeAnswers; set: <K extends keyof IntakeAnswers>(k: K, v: IntakeAnswers[K]) => void; setMany: (patch: Partial<IntakeAnswers>) => void; disabled?: boolean; uploads?: IntakeUploadsApi | null }) {
-  // Keep each doc's checkbox in sync with whether a file of that category exists,
-  // so completion + sign-off stay accurate without the user touching a checkbox.
   const docs = uploads?.documents;
   useEffect(() => {
     if (!uploads) return;
@@ -1142,8 +1119,6 @@ function DocSlot({ item, files, busy, disabled, onUpload, onDelete }: {
   );
 }
 
-// ---------- Section F ----------
-
 function SectionF({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyof IntakeAnswers>(k: K, v: IntakeAnswers[K]) => void; disabled?: boolean }) {
   return (
     <SectionCard
@@ -1180,8 +1155,6 @@ function SectionF({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
     </SectionCard>
   );
 }
-
-// ---------- Reusable sub-components ----------
 
 function RepeatableList({ strings, onChange, placeholder, disabled, minItems = 1, multiline }: { strings: string[]; onChange: (v: string[]) => void; placeholder: string; disabled?: boolean; minItems?: number; multiline?: boolean }) {
   function set(i: number, v: string) { const next = [...strings]; next[i] = v; onChange(next); }

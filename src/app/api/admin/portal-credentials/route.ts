@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AGENCY_PROJECTS } from "@/lib/agency-scope";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import UserModel from "@/lib/models/user";
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden — admins only" }, { status: 403 });
   }
 
-  const projects = await Project.find({})
+  const projects = await Project.find(AGENCY_PROJECTS)
     .select("id clientName portalCredentialsSentAt portalCredentialsSentTo portalCredentialsSentBy portalEmail")
     .lean<ProjectRow[]>();
 

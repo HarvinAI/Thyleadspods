@@ -85,11 +85,6 @@ export async function POST(req: NextRequest) {
   }
 
   const portalEmail = portalUser.email;
-  // Seamless credentials: the client portal login is shared by everyone granted
-  // access. Generate the password ONCE and reuse it on every later send, so
-  // granting access to a second person never invalidates the first person's
-  // password. Only a first-ever send (or a client that never had one) mints a new one —
-  // and even then the previous hash is kept so any earlier credential still works.
   let portalPassword = (portalUser.portalPasswordPlain || "").trim();
   if (!portalPassword) {
     portalPassword = generatePassword();
@@ -104,15 +99,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Turn this client into an Organization with the portal login as its Org Admin.
   await ensureOrganization({ id: project.id, clientName: project.clientName, clientId: project.clientId, adminEmail: portalEmail }, actor).catch(() => null);
 
   const portalUrl = `${originFromReq(req)}/`;
-  const subject = `${project.clientName || "Your"} — your Thyleads portal access`;
+  const subject = `${project.clientName || "Your"} — your Harvin portal access`;
   const bodyHtml = `
     <div style="font-family:Inter,Arial,sans-serif;color:#0f172a;max-width:560px;line-height:1.55;">
       <p>Hi team,</p>
-      <p>Your <strong>Thyleads</strong> portal access for <strong>${escapeHtml(project.clientName || "your account")}</strong> is ready.</p>
+      <p>Your <strong>Harvin</strong> portal access for <strong>${escapeHtml(project.clientName || "your account")}</strong> is ready.</p>
       <div style="margin:18px 0;padding:14px 16px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;font-family:Inter,Arial,sans-serif;">
         <p style="margin:0 0 8px 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#475569;">Your portal login</p>
         <p style="margin:0;font-size:13px;color:#0f172a;"><strong>Username:</strong> <span style="font-family:ui-monospace,Consolas,monospace;background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #e2e8f0;">${escapeHtml(portalEmail)}</span></p>
@@ -121,7 +115,7 @@ export async function POST(req: NextRequest) {
       </div>
       <p><a href="${portalUrl}" style="display:inline-block;background:#C94C1E;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Open my portal</a></p>
       <p style="font-size:12px;color:#64748b;">Or paste this link: <a href="${portalUrl}">${portalUrl}</a></p>
-      <p>— Thyleads</p>
+      <p>— Harvin</p>
     </div>`;
 
   const result = await sendEmail({
@@ -149,8 +143,6 @@ export async function POST(req: NextRequest) {
     portalCredentialsSentBy: actor,
     portalEmail,
   };
-  // First-time invite: show ONLY the onboarding form until the client fills it.
-  // Admins reveal the other tabs afterwards from the portal-visibility settings.
   if (!Array.isArray(project.clientPortalTabs) || project.clientPortalTabs.length === 0) {
     portalUpdate.clientPortalTabs = ["onboarding"];
   }

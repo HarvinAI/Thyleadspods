@@ -2,10 +2,6 @@ import LeadsSheet from "@/lib/models/leads-sheet";
 import { fetchTabRows } from "@/lib/google-sheets";
 import { DEFAULT_LEAD_COLUMNS, defaultLeadColumns, detectLeadHeader, isDefaultLeadKey, mergeWithDefaults, type LeadColumn } from "@/lib/leads-columns";
 
-// Map a free-form sheet column to a canonical default lead column when its header/label
-// matches (e.g. sheet header "Full Name" → the system full_name column). Without this,
-// the sheet's data lands under a non-canonical key and the standard columns show as
-// "unmapped" even though the sheet clearly has them.
 function canonicalLeadColumn(label: string, sourceHeader: string): LeadColumn | null {
   const cand = [sourceHeader, label].filter(Boolean);
   for (const def of DEFAULT_LEAD_COLUMNS) {
@@ -66,7 +62,6 @@ export async function syncLeadsFromGoogleSheet(args: {
   sheetUrl?: string;
   actor?: string;
   columnOverrides?: Record<string, string>;
-  // Free-form mode: the user's own sheet columns are the lead fields.
   userColumns?: Array<{ key: string; label: string; type: "text" | "url"; sourceHeader?: string }>;
 }): Promise<LeadsSyncResult> {
   const rawRows = await fetchTabRows(args.spreadsheetId, args.tabTitle);
@@ -95,10 +90,6 @@ export async function syncLeadsFromGoogleSheet(args: {
   const overrides = args.columnOverrides || {};
   let resolved: LeadColumn[];
   if (args.userColumns && args.userColumns.length > 0) {
-    // Free-form: the user's chosen sheet columns are the lead fields. Match each
-    // selected column to a real sheet header CANONICALLY (ignoring case, spaces,
-    // hyphens, underscores) so a column the user picked — e.g. Email — is never
-    // dropped just because its header is spelled slightly differently.
     const usedCanonical = new Set<string>();
     resolved = args.userColumns
       .map((c) => {
@@ -106,8 +97,6 @@ export async function syncLeadsFromGoogleSheet(args: {
           ? c.sourceHeader
           : resolveHeaderCanonically(c.sourceHeader || c.label, headers);
         if (!actual) return { key: c.key, label: c.label, type: c.type, needles: [c.label.toLowerCase()], custom: false, system: false, sourceHeader: "" };
-        // Canonicalize to the standard column when the header matches one, so the data
-        // lands under the system key (full_name, email, …) and shows as mapped.
         const def = canonicalLeadColumn(c.label, actual);
         if (def && !usedCanonical.has(def.key)) {
           usedCanonical.add(def.key);
@@ -133,10 +122,6 @@ export async function syncLeadsFromGoogleSheet(args: {
     });
   }
 
-  // Canonicalize + dedupe: fold any column that matches a standard field (by header/
-  // label) into its system key, so we never keep a custom "Full Name" AND an unmapped
-  // default full_name. This clears the "N columns couldn't be auto-detected" banner for
-  // linked sheets whose earlier sync stored the standard fields under custom keys.
   {
     const byKey = new Map<string, LeadColumn>();
     for (const c of resolved) {
@@ -147,7 +132,6 @@ export async function syncLeadsFromGoogleSheet(args: {
         if (def) col = { ...def, custom: false, system: false, sourceHeader: sh } as LeadColumn;
       }
       const prev = byKey.get(col.key);
-      // Prefer the mapped occurrence when a key appears twice.
       if (!prev || (!((prev as { sourceHeader?: string }).sourceHeader) && sh)) byKey.set(col.key, col);
     }
     resolved = Array.from(byKey.values());
@@ -214,11 +198,6 @@ export async function syncLeadsFromGoogleSheet(args: {
   }
   const mergedLeadRows = Array.from(mergedLeadsMap.values()).map((r, i) => ({ id: `r${i + 1}`, extras: r.extras }));
 
-  // Union columns across ALL linked sheets (don't overwrite with just this
-  // sheet's) so a field like Email that only exists on one sheet keeps its
-  // definition — otherwise syncing a second sheet would drop the Email column
-  // even though its data is still in the rows. Then collapse any columns whose
-  // labels are the same ignoring case/spaces/hyphens.
   const colByKey = new Map<string, LeadColumn>();
   for (const c of (existing?.columns || [])) colByKey.set(c.key, c);
   for (const c of resolved) colByKey.set(c.key, c);

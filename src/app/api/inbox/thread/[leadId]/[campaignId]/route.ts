@@ -59,6 +59,12 @@ async function actorRole(email: string): Promise<string> {
 
 const STALE_HISTORY_MS = 2 * 60_000;
 
+async function threadProvider(threadKey: string): Promise<string> {
+  await connectDB();
+  const t = await InboxThread.findOne({ threadKey }).select("provider").lean<{ provider?: string } | null>();
+  return String(t?.provider || "").trim() || "smartlead";
+}
+
 function textToHtml(text: string): string {
   const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return esc
@@ -87,8 +93,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lead
 
   const stale = !thread?.messageHistorySyncedAt || Date.now() - new Date(thread.messageHistorySyncedAt).getTime() > STALE_HISTORY_MS;
   if (stale) {
-    // For first-load (no history yet) wait for the fetch so the user sees messages.
-    // For stale-but-present, kick off background refresh and serve current data.
     const hasAny = await InboxMessage.exists({ threadKey });
     if (!hasAny) {
       await syncThreadMessages(leadId, campaignId);
@@ -97,10 +101,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lead
     }
   }
 
-  // Only block on the Smartlead category refresh when the user explicitly hits
-  // the refresh button (?force=1). On a normal open, fire-and-forget — the
-  // category is kept current by the Smartlead category webhook, so the thread
-  // must never wait on a (possibly rate-limited) Smartlead call.
   const force = req.nextUrl.searchParams.get("force") === "1";
   if (force) {
     await refreshThreadCategory(leadId, campaignId, { force: true }).catch((e) => {
@@ -145,23 +145,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
           .map((a) => ({ name: String(a.name || "attachment"), type: String(a.type || "application/octet-stream"), content: String(a.dataBase64 || "") }))
       : [];
 
-    let history;
-    try {
-      history = await fetchLeadMessageHistory(String(campaignId), String(leadId), { force: true, interactive: true });
-    } catch (e) {
-      if (e instanceof SmartleadRateLimitedError) {
-        return NextResponse.json({ error: "Smartlead is rate-limited. Try again in a moment." }, { status: 429 });
+    const ownedBySmartlead = (await threadProvider(threadKey)) === "smartlead";
+    let history: Awaited<ReturnType<typeof fetchLeadMessageHistory>> = [];
+    if (ownedBySmartlead) {
+      try {
+        history = await fetchLeadMessageHistory(String(campaignId), String(leadId), { force: true, interactive: true });
+      } catch (e) {
+        if (e instanceof SmartleadRateLimitedError) {
+          return NextResponse.json({ error: "Smartlead is rate-limited. Try again in a moment." }, { status: 429 });
+        }
+        return NextResponse.json({ error: "Couldn't load the conversation to reply to." }, { status: 502 });
       }
-      return NextResponse.json({ error: "Couldn't load the conversation to reply to." }, { status: 502 });
     }
     const wantId = String(body.replyToMessageId || "").trim();
     const target = (wantId && history.find((m) => m.message_id === wantId || m.stats_id === wantId))
       || [...history].reverse().find((m) => m.stats_id || m.message_id);
     if (!target) {
-      // Smartlead has no repliable message for THIS lead — happens when the reply
-      // came from a colleague on the same account (e.g. milan@ replied on deeps@'s
-      // thread): it's not in the lead's own history. Fall back to a direct SMTP
-      // reply to the actual replier so the user can still respond.
       let recipient = toOverride;
       if (!recipient) {
         const lastReply = await InboxMessage.find({ threadKey, type: { $regex: /reply/i } })
@@ -327,9 +326,10 @@ ${t?.campaignName ? `<strong>Campaign:</strong> ${t.campaignName}<br>` : ""}</p>
     let pushed = false;
     let queued = false;
     let pushError = "";
+    const clearOwned = (await threadProvider(threadKey)) === "smartlead";
     try {
-      await updateLeadCategory(String(campaignId), String(leadId), null, { failFast: true });
-      pushed = true;
+      if (clearOwned) await updateLeadCategory(String(campaignId), String(leadId), null, { failFast: true });
+      pushed = clearOwned;
     } catch (e) {
       if (e instanceof SmartleadRateLimitedError) {
         await enqueueCategoryUpdate({ leadId, campaignId, categoryId: null, categoryName: "" });
@@ -363,9 +363,10 @@ ${t?.campaignName ? `<strong>Campaign:</strong> ${t.campaignName}<br>` : ""}</p>
     let pushed = false;
     let queued = false;
     let pushError = "";
+    const setOwned = (await threadProvider(threadKey)) === "smartlead";
     try {
-      await updateLeadCategory(String(campaignId), String(leadId), categoryId, { failFast: true });
-      pushed = true;
+      if (setOwned) await updateLeadCategory(String(campaignId), String(leadId), categoryId, { failFast: true });
+      pushed = setOwned;
     } catch (e) {
       if (e instanceof SmartleadRateLimitedError) {
         await enqueueCategoryUpdate({ leadId, campaignId, categoryId, categoryName });

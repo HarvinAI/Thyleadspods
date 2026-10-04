@@ -67,11 +67,6 @@ export async function POST(req: NextRequest) {
   try {
     await user.save();
   } catch (e) {
-    // save() validates the whole document, including fields nobody touched here — so a
-    // schema that has fallen behind the code (a role added to the union but not to the
-    // enum) surfaces at exactly this moment, on someone setting their password. Without
-    // this the throw became a bodiless 500 and the page showed "Unexpected end of JSON
-    // input", which says nothing about what is wrong.
     return NextResponse.json({
       error: `Could not activate this account: ${e instanceof Error ? e.message : "save failed"}`,
     }, { status: 500 });

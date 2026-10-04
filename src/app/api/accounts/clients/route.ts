@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AGENCY_PROJECTS } from "@/lib/agency-scope";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
   await migrateLegacyGlobalSheet();
 
   const [projects, sheets] = await Promise.all([
-    Project.find({}).select("id clientId clientName websiteUrl logoUrl").lean<ProjectRow[]>(),
+    Project.find(AGENCY_PROJECTS).select("id clientId clientName websiteUrl logoUrl").lean<ProjectRow[]>(),
     AccountsSheet.find({}).select("projectId totals manualDnc updatedAt originalFileName").lean<SheetRow[]>(),
   ]);
 

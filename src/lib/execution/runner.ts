@@ -5,9 +5,6 @@ import { getEmailProvider } from "./provider";
 import { claimNextJob, completeJob, failJob, scheduleVerification } from "./queue";
 import type { DesiredStatus, LeadInput, ProviderResult, ScheduleInput, SequenceStepInput, SettingsInput } from "./types";
 
-// Executes one queued job: perform the action, then VERIFY it against the provider.
-// "The API returned 200" is not success — the campaign actually being stopped is.
-
 const DESIRED_TO_PROVIDER: Record<string, string> = {
   running: "running", paused: "paused", stopped: "stopped", draft: "draft", completed: "completed",
 };
@@ -16,11 +13,6 @@ async function audit(entry: Record<string, unknown>) {
   await ExecutionAudit.create(entry).catch(() => undefined);
 }
 
-/**
- * Turn Harvin's portable sender identities (email addresses) into whatever account ids
- * the current provider uses. Storing provider ids on the campaign instead would make the
- * sender list unusable the moment the provider changes.
- */
 async function resolveMailboxIds(provider: string, emails: string[]): Promise<{ ids: string[]; missing: string[] }> {
   const p = getEmailProvider(provider as never);
   const listed = await p.listMailboxes();
@@ -51,8 +43,6 @@ async function perform(job: {
       if (emails.length) {
         const { ids, missing } = await resolveMailboxIds(job.provider, emails);
         if (!ids.length) {
-          // Permanent: the addresses are simply not connected on this provider yet, and
-          // retrying cannot connect them — a human has to authorise the mailbox there.
           return { ok: false, error: `none of these senders are connected to ${job.provider}: ${missing.join(", ")}`, permanent: true };
         }
         const r = await p.connectMailbox(ext, ids);
@@ -87,8 +77,6 @@ export async function runOneJob(): Promise<"idle" | "done" | "retry" | "dead"> {
   const desired = String(job.payload?.desiredStatus || "") as DesiredStatus;
 
   try {
-    // Only a job that was already sent (status "verifying") skips the write and re-checks;
-    // a job that is merely being retried after a FAILED send must actually send again.
     const alreadySent = job.previousStatus === "verifying" && STATUS_OPS.has(job.operation);
     const res = alreadySent ? { ok: true } as ProviderResult : await perform(job);
 
@@ -117,8 +105,6 @@ export async function runOneJob(): Promise<"idle" | "done" | "retry" | "dead"> {
       return "done";
     }
 
-    // Verification: ask the provider what it now believes, and only call it done when
-    // that matches what the operator asked for.
     const check = await getEmailProvider(job.provider as never).getCampaignStatus(job.externalId);
     const observed = check.ok ? String(check.data?.status || "unknown") : "unknown";
     const matches = observed === DESIRED_TO_PROVIDER[desired];
@@ -162,7 +148,6 @@ export async function runOneJob(): Promise<"idle" | "done" | "retry" | "dead"> {
   }
 }
 
-/** Drain up to `max` due jobs. Returns how many were processed. */
 export async function drainJobs(max = 25): Promise<number> {
   await connectDB();
   let n = 0;

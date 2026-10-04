@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { agencyScoped } from "@/lib/agency-scope";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const [links, projects] = await Promise.all([
     HeyreachLink.find({}).select("projectId campaignIds").lean<Array<{ projectId: string; campaignIds: number[] }>>(),
-    Project.find({ archived: { $ne: true } }).select("id clientName").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string }>>(),
+    Project.find(agencyScoped({ archived: { $ne: true } })).select("id clientName").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string }>>(),
   ]);
   const campaigns = heyreachConfigured()
     ? await wrap("heyreach-all-campaigns", 60_000, () => heyreachAllCampaigns())
@@ -43,7 +44,6 @@ export async function POST(req: NextRequest) {
   if (r !== "superadmin" && r !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   await connectDB();
 
-  // Reassign a single campaign to a client (and detach from any other client).
   if (body.campaignId != null) {
     const campaignId = Number(body.campaignId);
     const projectId = String(body.projectId || "").trim();
@@ -58,7 +58,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  // Bulk-set a project's campaign list.
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   const campaignIds = Array.isArray(body.campaignIds) ? body.campaignIds.map(Number).filter((n: number) => Number.isFinite(n)) : [];

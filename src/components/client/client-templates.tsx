@@ -42,7 +42,6 @@ type TemplateRow = {
   lastSeenInSmartleadAt: string | null;
 };
 
-
 type SmartleadCampaignLite = { id: number; name: string; status: string };
 
 type Folder = {
@@ -105,9 +104,8 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
 
   const [smartleadCampaigns, setSmartleadCampaigns] = useState<SmartleadCampaignLite[]>([]);
 
-  // ── Personal folders (created by the current user, per client) ──
   const [folders, setFolders] = useState<Folder[]>([]);
-  const [folderFilter, setFolderFilter] = useState<string>("all"); // "all" | "unfiled" | folderId
+  const [folderFilter, setFolderFilter] = useState<string>("all");
   const [folderModal, setFolderModal] = useState<{ open: boolean; templateId: string | null }>({ open: false, templateId: null });
 
   const loadFolders = useCallback(async () => {
@@ -140,7 +138,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
   }, [actorEmail, projectId, loadFolders]);
 
   const toggleTemplateInFolder = useCallback(async (folderId: string, templateId: string, add: boolean) => {
-    // Optimistic update so the checkmark flips instantly.
     setFolders((prev) => prev.map((f) => f.id !== folderId ? f : {
       ...f,
       templateIds: add ? Array.from(new Set([...f.templateIds, templateId])) : f.templateIds.filter((x) => x !== templateId),
@@ -153,7 +150,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     await loadFolders();
   }, [actorEmail, projectId, loadFolders]);
 
-  // Create a folder from the modal. Returns an error string (shown inline) or null.
   const submitNewFolder = useCallback(async (name: string, templateId: string | null): Promise<string | null> => {
     const res = await fetch("/api/templates/folders", {
       method: "POST",
@@ -184,7 +180,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     return () => { cancelled = true; };
   }, [projectId]);
 
-  // templateId → folders that contain it (for grouping & the folder picker).
   const folderOf = useMemo(() => {
     const m = new Map<string, Folder[]>();
     for (const f of folders) for (const tid of f.templateIds) {
@@ -213,7 +208,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     });
   }, [templates, search, statusFilter, segmentFilter, personaFilter, authorFilter, folderFilter, folders, folderOf]);
 
-  // Newest templates for the "Freshly Published" row.
   const freshly = useMemo(() => {
     const ts = (t: TemplateRow) => Date.parse(t.createdAt || t.updatedAt || "") || 0;
     return [...filtered].sort((a, b) => ts(b) - ts(a)).slice(0, 8);
@@ -239,7 +233,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [templates]);
 
-  // Group the filtered templates into library "shelves".
   const shelves = useMemo<Array<[string, TemplateRow[]]>>(() => {
     const m = new Map<string, TemplateRow[]>();
     const add = (k: string, t: TemplateRow) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(t); };
@@ -267,7 +260,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     return entries;
   }, [filtered, groupBy, folderOf]);
 
-
   async function deleteTemplate(t: TemplateRow) {
     if (!confirm(`Delete template "${t.name}"? This can't be undone.`)) return;
     const res = await fetch(`/api/templates?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&id=${encodeURIComponent(t.id)}`, { method: "DELETE" });
@@ -286,7 +278,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
 
   return (
     <div className="space-y-4">
-      {/* ── Compact header ── */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
           <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0 shadow-sm"><FileText size={20} /></span>
@@ -305,7 +296,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
         </div>
       </div>
 
-      {/* ── Search + filters ── */}
       <div className="flex items-center gap-2 flex-wrap bg-white border border-slate-200 rounded-xl p-2 shadow-sm">
         <div className="relative flex-1 min-w-[220px]">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -323,7 +313,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
 
       {syncError && <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11.5px] text-amber-900">Sync error: {syncError}</div>}
 
-      {/* ── Content ── */}
       {loading && templates.length === 0 ? (
         <SkeletonCards count={8} />
       ) : error ? (
@@ -332,7 +321,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
         <div className="text-center py-24 text-sm text-slate-400"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates yet for this client.<br /><span className="text-[11.5px]">Click <span className="font-semibold text-[#C94C1E]">New Template</span> to paste, upload, or import one.</span></div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-5 items-start">
-          {/* ── Left rail: browse ── */}
           <aside className="space-y-4 lg:sticky lg:top-4">
             <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
               <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Group by</p>
@@ -368,7 +356,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
             </div>
           </aside>
 
-          {/* ── Right pane ── */}
           <div className="min-w-0 space-y-8">
             {filtered.length === 0 ? (
               <div className="text-center py-24 text-sm text-slate-400 bg-white border border-slate-200 rounded-xl"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates match your filters.
@@ -747,7 +734,6 @@ function TemplateListRow({ t, onEdit, onDelete, folders, onToggleFolder, onCreat
     </div>
   );
 }
-
 
 function statusBadgeStyle(s: Status): { cls: string; dot: React.ReactElement } {
   if (s === "active") return { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> };

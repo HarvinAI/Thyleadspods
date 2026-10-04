@@ -1,6 +1,3 @@
-// VWO_CLIENT_SKILL.md validation seed runner.
-// Loads fixtures, runs Phase 9 prompt builder, and asserts the expected rules hold.
-// Used by /api/outbound/audit/seed-test to catch prompt regressions.
 
 import seed from "./agents/__fixtures__/vwo-validation-seed.json";
 import { buildLeadPrompt } from "./agents/phase9-prompt-build";
@@ -140,13 +137,11 @@ export function runValidationSeed(): SeedTestRun {
     const checks: { name: string; passed: boolean; detail: string }[] = [];
     const exp = sample.expected;
 
-    // Banned subject vocab — check the prompt CONTAINS the banlist clause
     if (exp.subject1ForbidContains) {
       const allBanned = exp.subject1ForbidContains.every((b) => prompt.toLowerCase().includes(b.toLowerCase()));
       checks.push({ name: "banned_subject_vocab_in_prompt", passed: allBanned, detail: allBanned ? "prompt instructs Claude to ban these terms" : `prompt missing banlist for: ${exp.subject1ForbidContains.filter((b) => !prompt.toLowerCase().includes(b.toLowerCase())).join(", ")}` });
     }
 
-    // Reassurance + ease coda enforcement
     if (exp.body1MustContain) {
       for (const phrase of exp.body1MustContain) {
         const present = prompt.includes(phrase);
@@ -154,31 +149,26 @@ export function runValidationSeed(): SeedTestRun {
       }
     }
 
-    // Social proof brand presence
     if (exp.body1MustReferenceBrands) {
       const allBrands = exp.body1MustReferenceBrands.every((b) => prompt.includes(b));
       checks.push({ name: "social_proof_brands_present", passed: allBrands, detail: allBrands ? "all expected brands present" : `missing brands: ${exp.body1MustReferenceBrands.filter((b) => !prompt.includes(b)).join(", ")}` });
     }
 
-    // Verified-metric enforcement instruction in prompt
     if (exp.body1ForbidUnverifiedMetrics) {
       const present = prompt.includes("Andaaz Fashion 125%") || prompt.includes("verified");
       checks.push({ name: "verified_metric_clause", passed: present, detail: present ? "verified-metric whitelist instruction in prompt" : "missing verified-metric clause" });
     }
 
-    // V-VWO-4 capability rotation hint
     if (exp.body2MustReferenceCapability) {
       const present = prompt.toLowerCase().includes(exp.body2MustReferenceCapability.toLowerCase().split(" + ")[0]);
       checks.push({ name: "capability_rotation_hint", passed: present, detail: present ? "capability rotation hint in prompt" : `missing hint for: ${exp.body2MustReferenceCapability}` });
     }
 
-    // Breakup tone for body 3
     if (exp.body3ToneBreakup) {
       const present = prompt.toLowerCase().includes("breakup");
       checks.push({ name: "body3_breakup_tone", passed: present, detail: present ? "breakup tone instruction present" : "missing breakup instruction" });
     }
 
-    // VWO_VERIFIED_METRIC_PATTERNS imported but unused yet — keep for future post-generation checks
     void VWO_VERIFIED_METRIC_PATTERNS;
 
     const passed = checks.every((c) => c.passed);

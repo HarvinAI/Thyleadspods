@@ -22,22 +22,10 @@ async function actorRole(email: string): Promise<string> {
   const u = await UserModel.findOne({ email: e })
     .select("role accountType entRole").lean<{ role?: string; accountType?: string; entRole?: string }>();
   if (!u) return "";
-  // An enterprise workspace head administers their own people, so they need the same
-  // capability here that an agency admin has — over their company only, which the
-  // tenancy filter below enforces.
   if (u.accountType === "enterprise") return u.entRole === "ent_admin" ? "admin" : "pod";
   return u.role || "";
 }
 
-/**
- * The company an enterprise head may administer, or "" for anyone else.
- *
- * A company's own Super Admin runs its team — who is an admin of it, and who is still on
- * it at all. That is their business, not ours, and it is the same job our superadmin does
- * for the agency. What it is NOT is a licence over anybody else: this returns the one
- * companyId they belong to, and every write below is matched against it, so the reach
- * stops at their own tenant no matter what id is posted.
- */
 async function entAdminCompany(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
   if (!e) return "";
@@ -48,7 +36,6 @@ async function entAdminCompany(email: string): Promise<string> {
   return u.companyId || "";
 }
 
-/** Would removing this person leave their company with nobody who can administer it? */
 async function isLastCompanyAdmin(companyId: string, email: string): Promise<boolean> {
   if (!companyId) return false;
   const others = await UserModel.countDocuments({
@@ -64,14 +51,6 @@ export async function GET(req: NextRequest) {
   if (role !== "superadmin" && role !== "admin" && role !== "pod") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  // Never list another tenant's people. The agency's Members page was showing every
-  // enterprise company's SDRs alongside its own staff.
-  //
-  // Each side needs a different rule. For the agency, "not an enterprise person" has to
-  // cover the portal logins auto-provisioned onto enterprise SDR projects, which carry no
-  // companyId of their own. Inside a company the mirror applies: those same strays carry
-  // the companyId now and are duplicates of real members, not members themselves — the
-  // team is the enterprise accounts.
   const tenancy = await tenancyOf(actor);
   const scope = tenancy.kind === "agency"
     ? await agencyPeopleFilter()
@@ -79,11 +58,6 @@ export async function GET(req: NextRequest) {
   const docs = await UserModel.find(scope).sort({ createdAt: -1 }).lean();
   const tombDocs = await DeletedSeedEmail.find({}).select("email").lean<{ email?: string }[]>();
   const tombSet = new Set(tombDocs.map((d) => (d.email || "").toLowerCase()));
-  // Tombstones are the AGENCY's record that one of its own accounts was deleted and must
-  // not be re-seeded. They have no authority over a customer's roster: a company inviting
-  // somebody we once removed from our side is not resurrecting our account, it is hiring.
-  // Applied to a tenant, this silently swallowed a member the SDR had just added — the
-  // invite succeeded, the person existed, and the team page simply never showed them.
   const filteredDocs = tenancy.kind === "agency"
     ? docs.filter((u) => {
         const email = ((u as { email?: string }).email || "").toLowerCase();
@@ -114,18 +88,10 @@ export async function GET(req: NextRequest) {
       status: x.status || "approved",
       verified: !!x.verified,
       createdAt: x.createdAt,
-      // An enterprise account's standing comes from entRole. Its agency `role` is left at
-      // the "pod" default so signing up never implies a grant on our side — but that
-      // default is what every role label reads, which is how a company's own owner ended
-      // up described as a "Member" of their workspace.
       accountType: x.accountType || "agency",
       entRole: x.entRole || "",
     };
   });
-  // An SDR added from the team screen is a name and a territory — a person to track,
-  // with no login until someone invites them. They are the team as much as anyone with a
-  // password is, so the roster is listed alongside the accounts rather than being visible
-  // only as a row in the projects table.
   if (tenancy.kind === "enterprise") {
     const known = new Set(users.map((u) => (u.email || "").toLowerCase()).filter(Boolean));
     const knownNames = new Set(users.map((u) => (u.name || "").trim().toLowerCase()).filter(Boolean));
@@ -148,8 +114,6 @@ export async function GET(req: NextRequest) {
         createdAt: new Date(0),
         accountType: "enterprise",
         entRole: "sdr",
-        // No account behind this row: it can be shown and read, never signed in as, and
-        // the interface must not offer actions that assume a user document.
         rosterOnly: true,
         region: r.clientId || "",
       } as unknown as (typeof users)[number]);
@@ -177,7 +141,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Cannot delete the primary superadmin account" }, { status: 403 });
   }
 
-  // A company head removes their own people, and only theirs.
   if (role !== "superadmin") {
     if (target.accountType !== "enterprise" || (target.companyId || "") !== actorCompany) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -186,23 +149,11 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "You can't remove your own account." }, { status: 409 });
     }
   }
-  // Losing the last Super Admin leaves a company nobody inside can administer — true
-  // whoever is asking.
   if (target.accountType === "enterprise" && target.entRole === "ent_admin"
       && await isLastCompanyAdmin(target.companyId || "", targetEmail)) {
     return NextResponse.json({ error: "This is the company's only Super Admin — promote someone else first." }, { status: 409 });
   }
 
-  // Removing a PERSON is not the same as removing a CLIENT.
-  //
-  // A client portal can have several users — the owner plus invited viewers — and taking
-  // one away (someone who left) must never wipe the client. But deleting the account that
-  // IS the client only removed its login: the project, its accounts, leads, campaigns and
-  // meetings all stayed, so the client went on appearing everywhere and the delete looked
-  // like it had silently failed.
-  //
-  // So: an invited viewer is just deleted. The client's own login takes the client with
-  // it — and only when the caller asked for that explicitly, because it is not reversible.
   const isClientOwner =
     target.role === "client" &&
     !!target.projectId &&
@@ -215,7 +166,6 @@ export async function DELETE(req: NextRequest) {
     });
     if (others === 0) {
       if (!purgeClient) {
-        // Tell the caller what deleting this would really mean, and change nothing.
         return NextResponse.json({
           error: "This account is the client itself, not a team member.",
           needsClientPurge: true,
@@ -227,8 +177,6 @@ export async function DELETE(req: NextRequest) {
     }
   }
 
-  // Past every guard: from here the account really is being removed, so the email is
-  // blacklisted to stop the auto-provisioner putting it straight back.
   if (targetEmail) {
     await DeletedSeedEmail.updateOne(
       { email: targetEmail },
@@ -260,7 +208,6 @@ export async function PATCH(req: NextRequest) {
   if (targetIsPrimary && !isSuperadmin(actor)) {
     return NextResponse.json({ error: "Only the primary superadmin can modify this account" }, { status: 403 });
   }
-  // A company head reaches their own company's enterprise accounts and nothing else.
   if (role !== "superadmin") {
     if (target.accountType !== "enterprise" || (target.companyId || "") !== actorCompany) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -269,9 +216,6 @@ export async function PATCH(req: NextRequest) {
 
   const update: Record<string, unknown> = {};
 
-  // A company's own roles, which are the only ones that mean anything for an enterprise
-  // account — its agency `role` stays "pod" so that owning a workspace never implies
-  // standing on ours.
   if (typeof body.entRole === "string") {
     if (!["ent_admin", "sdr", "ae"].includes(body.entRole)) {
       return NextResponse.json({ error: "Unknown role" }, { status: 400 });
@@ -287,12 +231,8 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "This is the company's only Super Admin — promote someone else first." }, { status: 409 });
     }
     update.entRole = body.entRole;
-    // The surface has to move with the standing, or somebody promoted out of AE keeps an
-    // AE's tabs and somebody demoted into it keeps an SDR's.
     update.accessTabs = tabsForEnterpriseRole(body.entRole as EnterpriseRole);
   }
-  // Agency role and pod are ours to assign — a company head administers their own people,
-  // not their standing on our side of the product.
   if (typeof body.podId === "string" && role === "superadmin") {
     update.podId = body.podId;
     update.podIdOverridden = true;
@@ -309,15 +249,6 @@ export async function PATCH(req: NextRequest) {
       }
     }
   }
-  /**
-   * A member's photo.
-   *
-   * Held on the account rather than in a file store because it is one small square that
-   * every screen wants and nothing else ever reads — a downscaled data URI costs a few
-   * tens of KB on a document we already fetch, against a new collection and a serving
-   * route for the same picture. Bounded so it stays that trade and never becomes a way to
-   * put a megabyte into a user record.
-   */
   if (typeof body.avatarUrl === "string") {
     const url = body.avatarUrl.trim();
     const ok = url === ""

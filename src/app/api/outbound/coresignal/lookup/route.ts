@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchLeadIntelForAccount, isCoreSignalLive, getCoreSignalCreditsUsed, resetCoreSignalCredits, type LeadIntelAccount } from "@/lib/outbound/coresignal";
 
-// Lead intel lookup — operator pastes account domains, we return decision-makers + their
-// full LinkedIn activity (posts, shares, comments, articles) per person, so the operator
-// can hand-craft per-lead emails referencing what each person actually posted about.
 export const maxDuration = 300;
 
 function cleanDomain(raw: string): string {
@@ -34,7 +31,6 @@ export async function POST(req: NextRequest) {
   const startedAt = Date.now();
   const accounts: LeadIntelAccount[] = [];
 
-  // Process domains sequentially to keep credit usage predictable per-account.
   for (const domain of domains) {
     if (req.signal.aborted) break;
     try {

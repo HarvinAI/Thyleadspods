@@ -4,17 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { X, Loader2, Check, Search, ChevronRight, Star, Users, Trash2 } from "lucide-react";
 
-/**
- * The parts of the campaign wizard that are the same whichever channel you are building
- * for — the stepper, the footer, the lead sources and the two pickers behind them.
- *
- * Email and LinkedIn had grown separate wizards: one a four-step flow with a horizontal
- * stepper, full-screen pickers and a review sheet; the other a five-step flow with a
- * sidebar, a raw <select> for its lead list and no way to reach a watchlist at all.
- * Building a LinkedIn campaign should not be a different skill from building an email
- * one, so both now compose these and only the channel-specific middle differs.
- */
-
 export type LeadInput = {
   email: string;
   first_name?: string;
@@ -27,21 +16,12 @@ export type LeadInput = {
   custom_fields?: Record<string, string>;
 };
 
-/** Which address this channel actually reaches someone on. */
 export type Channel = "email" | "linkedin";
 
-/**
- * Identity for a staged lead.
- *
- * Email de-duplicates on the address. LinkedIn cannot: a verified lead may have a
- * profile URL and no email at all, and two people at the same company can share a
- * catch-all. The profile URL is the address on that channel, so it is the key.
- */
 export function leadKey(l: LeadInput, channel: Channel): string {
   return channel === "linkedin" ? (l.linkedin_url || l.email || "") : (l.email || "");
 }
 
-/** True when this lead is reachable on the given channel. */
 export function reachableOn(l: LeadInput, channel: Channel): boolean {
   return channel === "linkedin" ? !!(l.linkedin_url || "").trim() : !!(l.email || "").trim();
 }
@@ -57,8 +37,6 @@ export function dedupeLeads(rows: LeadInput[], channel: Channel = "email"): Lead
   }
   return out;
 }
-
-// ── Chrome ──────────────────────────────────────────────────────────────────
 
 export type WizStepDef<K extends string> = { key: K; label: string };
 
@@ -117,8 +95,6 @@ export function GhostBtn({ onClick, children }: { onClick: () => void; children:
   );
 }
 
-// Full-screen picker so the lead table gets the whole viewport — picking 200 leads in a
-// 360px-tall inline box was the main complaint about this step.
 export function PickerOverlay({ title, subtitle, count, adding, onCancel, onAdd, children }: {
   title: string; subtitle: string; count: number; adding?: boolean;
   onCancel: () => void; onAdd: () => void; children: React.ReactNode;
@@ -159,7 +135,6 @@ export function SourceCard({ icon, title, desc, cta, onClick }: { icon: React.Re
   );
 }
 
-/** One row of a final-review sheet. */
 export function ReviewRow({ label, value, warn }: { label: string; value: React.ReactNode; warn?: string }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2.5">
@@ -172,12 +147,9 @@ export function ReviewRow({ label, value, warn }: { label: string; value: React.
   );
 }
 
-// ── Watchlist picker ────────────────────────────────────────────────────────
-
 type WLItem = { id: string; name: string; count: number };
 type WLContactRow = { name: string; firstName: string; lastName: string; title: string; email: string; linkedin: string; accountDomain: string; company: string };
 
-/** Watchlist route: pick a shortlist on the left, tick its contacts on the right. */
 export function WatchlistPicker({ projectId, actorEmail, alreadyStaged, channel = "email", onCancel, onAdd }: {
   projectId: string; actorEmail: string; alreadyStaged: Set<string>; channel?: Channel;
   onCancel: () => void; onAdd: (leads: LeadInput[]) => void;
@@ -216,8 +188,6 @@ export function WatchlistPicker({ projectId, actorEmail, alreadyStaged, channel 
   }, [activeId, actorEmail]);
 
   const isLi = channel === "linkedin";
-  // A contact this channel cannot reach is not a candidate — on LinkedIn that is anyone
-  // without a profile URL, however good their email is.
   const reachable = useMemo(() => (contacts || []).filter((c) => (isLi ? c.linkedin : c.email)), [contacts, isLi]);
   const keyOf = (c: WLContactRow) => (isLi ? c.linkedin : c.email);
   const rows = useMemo(() => {
@@ -335,11 +305,8 @@ export function WatchlistPicker({ projectId, actorEmail, alreadyStaged, channel 
   );
 }
 
-// ── Verified Database picker ────────────────────────────────────────────────
-
 const ClientLeadsPicker = dynamic(() => import("@/components/client/client-leads"), { ssr: false });
 
-/** The Verified Database route, in the same full-screen frame as the watchlist one. */
 export function VerifiedPicker({ projectId, actorEmail, channel = "email", selectedKeys, pending, onPending, onCancel, onAdd }: {
   projectId: string; actorEmail: string; channel?: Channel;
   selectedKeys: string[]; pending: LeadInput[];
@@ -369,9 +336,6 @@ export function VerifiedPicker({ projectId, actorEmail, channel = "email", selec
   );
 }
 
-// ── Selected-leads table ────────────────────────────────────────────────────
-
-/** The "Selected leads" panel that both wizards show under their source cards. */
 export function SelectedLeads({ leads, channel = "email", sourceByKey, alreadyKeys, onRemove, onClear }: {
   leads: LeadInput[]; channel?: Channel;
   sourceByKey: Record<string, "verified" | "watchlist">;

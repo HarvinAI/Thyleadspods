@@ -1,6 +1,5 @@
-// Returns [mondayISO, sundayISO] in YYYY-MM-DD for the current week (Mon-Sun).
 export function getCurrentWeekRange(now: Date = new Date()): { start: string; end: string } {
-  const day = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+  const day = now.getDay();
   const diffToMonday = day === 0 ? -6 : 1 - day;
   const monday = new Date(now);
   monday.setDate(now.getDate() + diffToMonday);

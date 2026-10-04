@@ -44,7 +44,6 @@ export default function PilotDetailView({ pilotId, onBack, canEdit }: { pilotId:
       const d = (await res.json()) as PilotDetail;
       setData(d);
     } catch {
-      // ignore
     } finally {
       setLoading(false);
     }
@@ -263,10 +262,6 @@ export default function PilotDetailView({ pilotId, onBack, canEdit }: { pilotId:
           <TabButton active={tab === "skill"} onClick={() => setTab("skill")} icon={<BookOpen size={13} />}>SKILL.md</TabButton>
           <TabButton active={tab === "accounts"} onClick={() => setTab("accounts")} icon={<FileText size={13} />}>Accounts <span className="ml-1 text-[10px] text-slate-400">({data.accounts.length})</span></TabButton>
           <TabButton active={tab === "leads"} onClick={() => setTab("leads")} icon={<Users size={13} />}>Leads <span className="ml-1 text-[10px] text-slate-400">({data.leads.length})</span></TabButton>
-          {/* Test workflow — was previously 4 cluttered tabs (agentAngle / calibration /
-              leadIntel / testLeads). Collapsed to 2: Test accounts (research → run) and
-              Test leads (results with full per-lead research). Calibration moved to the
-              settings gear in the header. */}
           <TabButton active={tab === "testAccounts"} onClick={() => setTab("testAccounts")} icon={<UserSearch size={13} />}>
             <span className="text-sky-700">Test accounts</span>
           </TabButton>
@@ -1338,13 +1333,6 @@ function CalibChip({ label, value, ok }: { label: string; value: string; ok?: bo
   );
 }
 
-// ────────────────────────────────────────────────────────────────────────────────
-// Lead intel tab — operator pastes account domains, we hit CoreSignal directly,
-// and surface decision-makers with their FULL LinkedIn activity (posts, shares,
-// articles, comments). This is research/exploration, separate from the pipeline.
-// Operator reads each post and writes a hand-tailored email per person.
-// ────────────────────────────────────────────────────────────────────────────────
-
 interface LeadIntelMember {
   id: string | number;
   fullName?: string;
@@ -1380,11 +1368,6 @@ interface LeadIntelResponse {
   summary: { domains: number; members: number; posts: number; creditsUsed: number; elapsedMs: number };
 }
 
-// Test accounts tab — single entry-point for all test/research workflows.
-// Top: kick off a test run (3 modes: full pipeline, CoreSignal-only, specific domains).
-// Bottom: Lead intel — paste domains, see decision-makers + their LinkedIn/press signals
-// before committing to a full pipeline run. Replaces the old "Agent angle" + "Lead intel"
-// tab pair.
 function TestAccountsTab({
   running,
   onTest5x5,
@@ -1410,7 +1393,6 @@ function TestAccountsTab({
 
   return (
     <div className="space-y-5">
-      {/* Run-a-test panel */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
         <div className="flex items-baseline justify-between gap-3 flex-wrap">
           <div>
@@ -1470,7 +1452,6 @@ function TestAccountsTab({
         </div>
       </div>
 
-      {/* Lead intel — research a specific account before running */}
       <div>
         <div className="flex items-baseline gap-2 mb-2">
           <h2 className="font-bold text-slate-900 text-sm">Inspect an account before you run</h2>

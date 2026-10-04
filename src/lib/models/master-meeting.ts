@@ -20,9 +20,6 @@ const MasterMeetingSchema = new Schema({
   contactEmail: { type: String, default: "" },
   contactNumber: { type: String, default: "" },
   importedBy: { type: String, default: "" },
-  // What happened on the call. Appended rather than overwritten: an AE adding their read
-  // of a meeting should never quietly erase a colleague's, and "who said this and when"
-  // is most of a note's value.
   notes: {
     type: [new Schema({
       by: { type: String, default: "" },

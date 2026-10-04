@@ -1,5 +1,9 @@
 export const DEMO_PROJECT_ID = "demo-acme";
 
+export function isDemoClientName(name: string | null | undefined): boolean {
+  return String(name || "").trim().toLowerCase() === CLIENT_NAME.toLowerCase();
+}
+
 export function isDemoProject(projectId: string | null | undefined): boolean {
   return (projectId || "").trim() === DEMO_PROJECT_ID;
 }
@@ -114,6 +118,12 @@ const LEAD_COLUMNS = [
   { key: "contact_linkedin", label: "LinkedIn", type: "url", needles: [], system: false, custom: false, sourceHeader: "LinkedIn" },
 ];
 
+const DEMO_IMPORT_START = Date.parse("2026-05-06T09:00:00.000Z");
+const DEMO_IMPORT_DAY_MS = 24 * 60 * 60 * 1000;
+function demoImportedAt(seed: number): string {
+  return new Date(DEMO_IMPORT_START + (Math.abs(seed) % 14) * DEMO_IMPORT_DAY_MS).toISOString();
+}
+
 export function demoLeadsList() {
   const curated = LEADS.map((l, i) => {
     const acc = ACCOUNTS.find((a) => a.domain === l.dom);
@@ -138,6 +148,7 @@ export function demoLeadsList() {
       leadDnc: false,
       inboxDnc: false,
       accountDnc: false,
+      addedAt: demoImportedAt(i),
       stage: "icp_in_progress",
       replyStatus: null as string | null,
       inCampaign: false,
@@ -149,9 +160,12 @@ export function demoLeadsList() {
   const stageCounts: Record<string, number> = {};
   for (const r of rows) {
     const s = r.stage || "icp_in_progress";
-    if (s === "icp_in_progress" && !r.accountVerified) continue;
     stageCounts[s] = (stageCounts[s] || 0) + 1;
   }
+  stageCounts.dnc = rows.filter((r) => r.leadDnc || r.inboxDnc || r.accountDnc).length;
+  stageCounts.net_new = rows.filter((r) =>
+    !r.leadVerified && !(r.leadDnc || r.inboxDnc || r.accountDnc) && (r.stage || "icp_in_progress") !== "junk",
+  ).length;
   const verifiedAccounts = demoAccountItems().filter((a) => a.verified && !a.dnc && !a.junk).length;
   return {
     projectId: DEMO_PROJECT_ID,
@@ -326,8 +340,6 @@ export function demoInbox(campaignParam: string, q: string) {
     const acc = ACCOUNTS.find((a) => a.domain === t.lead.dom);
     const campaignId = DEMO_CAMPAIGN_IDS[i % N];
     return {
-      // threadKey MUST be `${leadId}:${campaignId}` — the inbox splits on ":" to
-      // open the thread, so a non-standard key breaks message loading.
       threadKey: `${5000 + idx}:${campaignId}`,
       leadId: 5000 + idx,
       campaignId,
@@ -461,11 +473,12 @@ export function demoClientCampaigns() {
     { step: 2, delayDays: 3, subject: "Re: " + s, body: "Following up in case this slipped — happy to send a one-pager if useful." },
     { step: 3, delayDays: 5, subject: "One more thought", body: "Last note from me — if timing's off, just say the word and I'll circle back next quarter." },
   ];
+  let seq = 0;
   const mk = (id: string, name: string, status: string, sid: number, leads: number, meetings: number, angle: string, subj: string) => ({
-    id, projectId: DEMO_PROJECT_ID, clientName: CLIENT_NAME, name, month: "May", year: 2026, status, owner: "demo@thyleads.com",
+    id, projectId: DEMO_PROJECT_ID, clientName: CLIENT_NAME, name, ...demoMonthYear(seq++ % 3), status, owner: "demo@thyleads.com",
     description: "Outbound motion targeting decision makers in the ICP.", targetLeads: leads, targetMeetings: meetings, targetSignups: 0,
     angles: [angle, "Peer social proof", "Speed-to-value"], workingNotes: "Subject line A/B is winning on opens.", notWorkingNotes: "",
-    smartleadCampaignId: sid, sequenceSteps: steps(subj), createdBy: "demo@thyleads.com", archived: false, createdAt: "2026-04-02T10:00:00.000Z",
+    smartleadCampaignId: sid, sequenceSteps: steps(subj), createdBy: "demo@thyleads.com", archived: false, createdAt: demoIso(60),
   });
   return { campaigns: [
     mk("dc-1", "Acme · SaaS Founders Q2", "active", 9001, 1200, 40, "Pipeline efficiency", "Quick idea for {{company}}'s pipeline"),
@@ -478,6 +491,21 @@ export function demoClientCampaigns() {
     mk("dc-8", "Acme · Logistics & Supply Chain", "active", 9008, 510, 17, "Cost per shipment", "Cutting freight cost at {{company}}"),
     mk("dc-9", "Acme · Mobility Decision Makers", "paused", 9009, 340, 11, "Fleet utilisation", "Lifting fleet uptime at {{company}}"),
   ] };
+}
+
+function demoIso(daysAgo: number): string {
+  const d = new Date(Date.now() - daysAgo * 86_400_000);
+  d.setHours(10, 0, 0, 0);
+  return d.toISOString();
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function demoMonthYear(offset: number): { month: string; year: number } {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - offset);
+  return { month: MONTHS[d.getMonth()], year: d.getFullYear() };
 }
 
 export function demoCampaigns() {
@@ -496,7 +524,8 @@ export function demoCampaigns() {
     campaign_id: r.id, id: r.id, name: r.name, status: r.status,
     sent_count: r.sent, reply_count: r.replies, unique_reply_count: r.unique, positive_reply_count: r.positive,
     bounce_count: r.bounces, unsubscribed_count: r.unsub, open_count: Math.round(r.sent * 0.42), click_count: Math.round(r.sent * 0.11),
-    lead_count: r.leads, created_at: "2026-04-02T10:00:00.000Z",
+    total_count: Math.round(r.sent * 1.18),
+    lead_count: r.leads, created_at: demoIso(150),
   }));
   const sum = (k: keyof typeof rows[number]) => rows.reduce((s, r) => s + (r[k] as number), 0);
   const sent = sum("sent"), replies = sum("replies"), uniqueReplies = sum("unique"), positiveReplies = sum("positive"), bounces = sum("bounces"), unsubscribes = sum("unsub");
@@ -513,10 +542,6 @@ export function demoCampaigns() {
     clientName: CLIENT_NAME,
   };
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Extended demo data — fully populates every tab for the sales/demo walkthrough.
-// ─────────────────────────────────────────────────────────────────────────────
 
 function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -588,7 +613,6 @@ function curatedAccountItems(): DemoAccountItem[] {
   });
 }
 
-// ── Large synthetic Data-Building / Verified-DB pool (~7k accounts, ~15k leads) ──
 const BIG_A = ["Nimbus", "Vertex", "Lumina", "Cobalt", "Zephyr", "Quanta", "Apex", "Orbit", "Nova", "Pulse", "Ember", "Cipher", "Helix", "Onyx", "Vivid", "Drift", "Forge", "Glide", "Halo", "Ionic", "Juno", "Kinetic", "Lattice", "Mosaic", "Nexa", "Optic", "Polar", "Quill", "Ridge", "Solstice", "Tundra", "Umbra", "Verve", "Wisp", "Xenon", "Yonder", "Zenith", "Arcadia", "Bloom", "Crest", "Delta", "Echo", "Flux", "Grove", "Haven", "Indigo", "Jolt", "Krate", "Lumen", "Minted", "Nestor", "Otter", "Prism", "Quartz", "Rover", "Sable", "Tempo", "Ultra", "Vault", "Wavelet"];
 const BIG_B = ["Labs", "Systems", "Technologies", "Networks", "Analytics", "Cloud", "Robotics", "Health", "Retail", "Foods", "Logistics", "Digital", "Ventures", "Works", "Commerce", "Mobility", "Media", "Capital", "Studios", "Dynamics", "Solutions", "Brands", "Group", "Soft", "Data", "Hub", "Pay", "Cart", "Kart", "Mart", "Bazaar", "Wear", "Living", "Fresh", "Care", "Wheels", "Energy", "Apps", "Edge", "Grid"];
 const BIG_TLDS = [".com", ".io", ".in", ".co", ".ai", ".tech", ".store"];
@@ -671,6 +695,7 @@ type DemoLeadRow = {
   extras: Record<string, string>;
   leadVerified: boolean; accountVerified: boolean; leadDnc: boolean; inboxDnc: boolean; accountDnc: boolean;
   stage: string; replyStatus: string | null; inCampaign: boolean; campaignName: string; campaigns: string[];
+  addedAt: string;
 };
 
 let _bigLeadRows: DemoLeadRow[] | null = null;
@@ -704,7 +729,7 @@ function bigLeadRows(): DemoLeadRow[] {
           contact_linkedin: `https://www.linkedin.com/in/${first.toLowerCase()}-${last.toLowerCase()}`,
         },
         leadVerified, accountVerified: m.verified, leadDnc: false, inboxDnc: false, accountDnc: false,
-        stage, replyStatus: null, inCampaign,
+        stage, replyStatus: null, inCampaign, addedAt: demoImportedAt(h2),
         campaignName: inCampaign ? DEMO_CAMPAIGN_NAMES[DEMO_CAMPAIGN_IDS[h2 % DEMO_CAMPAIGN_IDS.length]] : "",
         campaigns: inCampaign ? [DEMO_CAMPAIGN_NAMES[DEMO_CAMPAIGN_IDS[h2 % DEMO_CAMPAIGN_IDS.length]]] : [],
       });
@@ -827,7 +852,6 @@ export function demoReport(range = "30d") {
     meetings.push(strHash(isoDay(d)) % 7 === 0 ? 2 : strHash(isoDay(d)) % 3 === 0 ? 1 : 0);
   }
   const trend = { labels, isoDates, sent, opens, replies, meetings };
-  // weekly rollup
   const wLabels: string[] = [], wSent: number[] = [], wOpens: number[] = [], wReplies: number[] = [], wMeet: number[] = [];
   for (let i = 0; i < isoDates.length; i++) {
     const w = Math.floor(i / 7);
@@ -991,7 +1015,6 @@ function demoSidFromLocalId(id: string): number {
   return 9000 + (Number(id.replace(/^dc-/, "")) || 0);
 }
 
-// ── Rich pools so every campaign tab fills the screen (no blank space) ──
 const DM_FIRST = ["Maya", "Daniel", "Priya", "Lena", "Tomas", "Samir", "Erin", "Carlos", "Dana", "Robert", "Aisha", "Igor", "Nina", "Greg", "Janet", "Owen", "Sophia", "Bertram", "Monica", "Helen", "Veruca", "Charlie", "Augustus", "Noah", "Olivia", "Liam", "Emma", "Ethan", "Ava", "Mason", "Isabella", "Lucas", "Mia", "Henry", "Amelia", "Leo", "Harper", "Jack", "Ella", "Ryan"];
 const DM_LAST = ["Chen", "Okoro", "Raman", "Muller", "Novak", "Patel", "Walsh", "Mendez", "Kim", "Hayes", "Bello", "Petrov", "Alvarez", "Tan", "Cole", "Drake", "Russo", "Gilfoyle", "Hall", "Frost", "Salt", "Bucket", "Gloop", "Reyes", "Park", "Singh", "Costa", "Nguyen", "Brooks", "Ward", "Hughes", "Foster", "Bennett", "Murphy", "Diaz", "Stone", "Hart", "Wells", "Lowe", "Cruz"];
 const DM_TITLE = ["VP Marketing", "Head of Growth", "Director of Demand Gen", "VP Sales", "Chief Revenue Officer", "Head of Partnerships", "Growth Lead", "VP Product", "Director of Operations", "Head of Marketing", "VP Engineering", "Brand Director", "Ecommerce Lead", "Senior Director, Demand", "Head of Lifecycle", "VP Business Dev", "Founder & CEO", "COO", "CMO", "Head of RevOps"];

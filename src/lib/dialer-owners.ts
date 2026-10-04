@@ -2,14 +2,6 @@ import { connectDB } from "@/lib/mongodb";
 import DialerCallOwner from "@/lib/models/dialer-call-owner";
 import UserModel from "@/lib/models/user";
 
-/**
- * Who made each call, resolved for a page of the call log.
- *
- * Matched by the platform's call id where we have it, and otherwise by number within a
- * window around the call — an attribution is written the instant somebody presses dial,
- * which is a little before the platform's own record of the call exists.
- */
-
 const WINDOW_MS = 15 * 60_000;
 
 function tail(raw: string): string {
@@ -62,7 +54,6 @@ export async function ownersForCalls(
       ? new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(c.call_start_time) ? c.call_start_time : `${c.call_start_time.replace(" ", "T")}Z`).getTime()
       : 0;
     if (!started) continue;
-    // Nearest attribution inside the window; a dial three hours ago is a different call.
     let best: { gap: number; ref: OwnerRef } | null = null;
     for (const item of list) {
       const gap = Math.abs(item.at - started);
@@ -73,7 +64,6 @@ export async function ownersForCalls(
   return out;
 }
 
-/** Record who is placing a call, at the moment they place it. */
 export async function attribute(input: { number: string; actor: string; callId?: string }): Promise<void> {
   const email = (input.actor || "").toLowerCase().trim();
   const number = tail(input.number);

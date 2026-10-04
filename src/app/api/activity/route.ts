@@ -52,7 +52,6 @@ export async function GET(req: NextRequest) {
   const viewer = (actor || "").toLowerCase().trim();
   const isAdmin = role === "superadmin" || role === "admin";
 
-  // Members may only see their own log; admin/superadmin can view anyone.
   const who = isAdmin ? (target || viewer) : viewer;
   if (!who) return NextResponse.json({ activities: [], canViewOthers: isAdmin });
   if (!isAdmin && target && target !== viewer) {
@@ -64,8 +63,6 @@ export async function GET(req: NextRequest) {
   let from: Date;
   let to: Date;
   if (date) {
-    // Interpret the date as an IST (UTC+5:30) calendar day so it matches what
-    // members see in their timezone.
     from = new Date(`${date}T00:00:00.000+05:30`);
     to = new Date(`${date}T23:59:59.999+05:30`);
   } else {

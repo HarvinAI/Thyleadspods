@@ -17,8 +17,6 @@ async function isSuperadmin(email: string): Promise<boolean> {
   return u?.role === "superadmin";
 }
 
-// Reconcile: drop from the verified list (and un-verify) any lead that's in the list
-// but not at the "final" stage — orphans left by the fixed stage-revert bug.
 export async function POST(req: NextRequest) {
   let body: { actor?: string; projectId?: string; confirm?: boolean };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
@@ -33,7 +31,6 @@ export async function POST(req: NextRequest) {
   const listSet = new Set((sheet?.verifiedLeadRowIds || []).map((r) => String(r)));
   if (listSet.size === 0) return NextResponse.json({ ok: true, removed: 0, kept: 0, note: "no source-of-truth list for this project" });
 
-  // Final-stage row ids for this project.
   const finalLinks = await AccountLeadLink.find({ projectId, stage: "final" }).select("leadRowId").lean<{ leadRowId?: string }[]>();
   const finalSet = new Set(finalLinks.map((l) => String(l.leadRowId || "")));
   const keep = Array.from(listSet).filter((r) => finalSet.has(r));
@@ -54,7 +51,6 @@ export async function GET(req: NextRequest) {
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
 
   if (!projectId) {
-    // Overview: verified-link count per project so we can find the 4,331 one.
     const agg = await AccountLeadLink.aggregate<{ _id: string; verifiedLinks: number }>([
       { $match: { verified: true } },
       { $group: { _id: "$projectId", verifiedLinks: { $sum: 1 } } },
@@ -82,10 +78,9 @@ export async function GET(req: NextRequest) {
   for (const s of stageAgg) allByStage[s._id || "icp_in_progress"] = s.n;
   const rowIds = verified.map((v) => String(v.leadRowId || ""));
   const inList = rowIds.filter((r) => listSet.has(r)).length;
-  const notInList = rowIds.filter((r) => !listSet.has(r)).length; // carry/legacy extras
+  const notInList = rowIds.filter((r) => !listSet.has(r)).length;
   const dncButVerified = verified.filter((v) => v.dnc).length;
   const dupRowIds = rowIds.length - new Set(rowIds).size;
-  // list entries that don't currently resolve to a verified link
   const verifiedRowSet = new Set(rowIds);
   const listNotVerified = Array.from(listSet).filter((r) => !verifiedRowSet.has(r)).length;
 

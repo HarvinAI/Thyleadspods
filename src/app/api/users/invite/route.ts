@@ -22,11 +22,11 @@ function inviteEmailHtml(args: { inviteUrl: string; inviterName: string; recipie
 <html><body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5;color:#0f172a;background:#f8fafc;padding:24px">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden">
     <div style="background:linear-gradient(135deg,#C94C1E 0%,#9b00ff 100%);padding:24px 28px;color:#fff">
-      <p style="margin:0;font-size:13px;opacity:0.85;letter-spacing:.04em;text-transform:uppercase;font-weight:700">Thyleads dashboard</p>
+      <p style="margin:0;font-size:13px;opacity:0.85;letter-spacing:.04em;text-transform:uppercase;font-weight:700">Harvin dashboard</p>
       <h1 style="margin:6px 0 0;font-size:22px;font-weight:700">You're invited, ${escapeHtml(recipientName)}</h1>
     </div>
     <div style="padding:24px 28px">
-      <p style="margin:0 0 12px">${escapeHtml(inviterName)} has added you as <strong>${escapeHtml(role)}</strong> on the Thyleads internal dashboard.</p>
+      <p style="margin:0 0 12px">${escapeHtml(inviterName)} has added you as <strong>${escapeHtml(role)}</strong> on the Harvin internal dashboard.</p>
       <p style="margin:0 0 18px">Click below to set up your account. You can sign in with your Google Workspace account or create a password — whichever you prefer.</p>
       <p style="margin:0 0 18px"><a href="${inviteUrl}" style="display:inline-block;background:#C94C1E;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:8px">Accept invite &rarr;</a></p>
       <p style="margin:0 0 4px;font-size:12px;color:#64748b">If the button doesn't work, copy this link into your browser:</p>
@@ -56,9 +56,6 @@ export async function POST(req: NextRequest) {
   await connectDB();
   const body = await req.json();
   const actor = String(body.actor || "");
-  // Two kinds of inviter: the agency superadmin adding staff, and an enterprise
-  // workspace head adding their own SDRs. The latter can only ever add into their own
-  // company, which is stamped onto the invited user below.
   const entAdmin = await canAdministerCompany(actor);
   if (!isSuperadmin(actor) && !entAdmin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -72,9 +69,6 @@ export async function POST(req: NextRequest) {
   if (!email || !name) return NextResponse.json({ error: "name and email are required" }, { status: 400 });
   if (!email.includes("@")) return NextResponse.json({ error: "invalid email" }, { status: 400 });
   if (!VALID_ROLES.includes(role)) return NextResponse.json({ error: `role must be one of ${VALID_ROLES.join(", ")}` }, { status: 400 });
-
-  // The superadmin may invite anyone — including non-@thyleads.com emails.
-  // (This route is already gated to the superadmin above.)
 
   const existing = await UserModel.findOne({ email }).lean<{ _id: { toString(): string }; verified?: boolean }>();
   if (existing && existing.verified) {
@@ -94,7 +88,6 @@ export async function POST(req: NextRequest) {
     verified: false,
   };
 
-  // Someone invited by a company head joins THAT company, never the agency.
   if (entAdmin) {
     update.accountType = "enterprise";
     update.companyId = entAdmin.companyId;
@@ -112,8 +105,6 @@ export async function POST(req: NextRequest) {
     await UserModel.create(update);
   }
 
-  // Give them their own row straight away, so they appear in Team Projects before they
-  // have even signed in.
   if (entAdmin) {
     await ensureSdrProject({ companyId: entAdmin.companyId, email, name }).catch(() => undefined);
   }
@@ -121,8 +112,8 @@ export async function POST(req: NextRequest) {
   const inviteUrl = `${originFromReq(req)}/invite/${token}`;
   const result = await sendMail({
     to: email,
-    subject: `You're invited to the Thyleads dashboard`,
-    html: inviteEmailHtml({ inviteUrl, inviterName: "Akash @ Thyleads", recipientName: name, role }),
+    subject: `You're invited to the Harvin dashboard`,
+    html: inviteEmailHtml({ inviteUrl, inviterName: "Akash @ Harvin", recipientName: name, role }),
   });
 
   return NextResponse.json({

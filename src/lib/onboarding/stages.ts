@@ -1,14 +1,12 @@
-// Linear stage machine for the onboarding flow. Single status field on the
-// client doc; the UI maps to stage labels + colors + next-action hints.
 
 export type ClientStatus =
-  | "new_client"             // just created — needs the form to be sent
-  | "form_pending"           // form sent, waiting on the client to fill it
-  | "form_received"          // client submitted; GTME starts finding accounts
-  | "accounts_in_progress"   // GTME is sourcing accounts (Apollo + manual)
-  | "awaiting_approval"      // accounts sent to client for verification
-  | "data_team_extracting"   // approved; Data Team enriches via Sheets/manual
-  | "ready";                 // all contacts uploaded; ready for campaigns
+  | "new_client"
+  | "form_pending"
+  | "form_received"
+  | "accounts_in_progress"
+  | "awaiting_approval"
+  | "data_team_extracting"
+  | "ready";
 
 export interface StageDef {
   key: ClientStatus;

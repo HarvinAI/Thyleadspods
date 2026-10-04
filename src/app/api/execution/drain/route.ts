@@ -5,7 +5,6 @@ import { canViewControlCenter } from "@/lib/execution/access";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-// Lets an operator (or a test) push the queue forward without waiting for the worker tick.
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();

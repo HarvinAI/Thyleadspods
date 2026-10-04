@@ -1,11 +1,6 @@
 import { companyById, tabsForEnterpriseRole, asEnterpriseRole, type CompanyDoc } from "@/lib/enterprise";
 import { activeImpersonation } from "@/lib/tenancy";
 
-// One definition of "the signed-in user" for every endpoint that returns one.
-//
-// /me and verify-otp had drifted into returning different shapes, so a field added for
-// one login path was simply absent on the other — which for tenancy would mean an
-// enterprise user landing on the agency dashboard depending on how they signed in.
 
 export type PublicUser = {
   name: string;
@@ -22,9 +17,7 @@ export type PublicUser = {
   orgRole: string;
   canViewAllAttendance: boolean;
 
-  /** "agency" (the served-by-us flow) or "enterprise" (a company running its own outbound). */
   accountType: "agency" | "enterprise";
-  /** True when this is a platform admin switched into a customer's workspace. */
   impersonating: boolean;
   companyId: string;
   entRole: "" | "ent_admin" | "sdr";
@@ -39,18 +32,11 @@ export type UserDoc = {
   accountType?: string; companyId?: string; entRole?: string;
 };
 
-/**
- * Build the client-facing user. Resolves the company for enterprise members so the shell
- * can brand itself immediately rather than flashing the agency identity first.
- */
 export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
   let accountType: "agency" | "enterprise" = doc.accountType === "enterprise" ? "enterprise" : "agency";
   let companyId = doc.companyId || "";
   let entRole: PublicUser["entRole"] = (doc.entRole as PublicUser["entRole"]) || "";
 
-  // A platform admin working inside a customer's workspace is presented AS that
-  // workspace. Without this the server answers as the company while the interface still
-  // renders agency chrome — "Client Name", "Add Client" — over the company's own data.
   const acting = accountType === "enterprise" ? null : await activeImpersonation(doc.email || "").catch(() => null);
   const impersonating = !!acting;
   if (acting) {
@@ -72,10 +58,6 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
     avatarUrl: doc.avatarUrl || "",
     approverId: doc.approverId || "",
     status: doc.status || "approved",
-    // An enterprise account's surface is derived from its role, not read back from what
-    // was stored when it signed up. The grant is written at registration, so changing what
-    // a company should see left every existing account on the old set — and the definition
-    // and the data drift apart silently. The definition wins.
     accessTabs: accountType === "enterprise"
       ? tabsForEnterpriseRole(asEnterpriseRole(entRole))
       : (Array.isArray(doc.accessTabs) ? (doc.accessTabs as string[]) : null),

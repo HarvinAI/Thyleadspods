@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — Thyleads",
-  description: "How the Thyleads dashboard collects, uses, and protects your data, including Google user data.",
+  title: "Privacy Policy — Harvin",
+  description: "How the Harvin dashboard collects, uses, and protects your data, including Google user data.",
 };
 
 const UPDATED = "June 17, 2026";
@@ -13,16 +13,16 @@ export default function PrivacyPolicyPage() {
       <div className="max-w-3xl mx-auto px-6 py-12">
         <header className="mb-8 border-b border-slate-200 pb-6">
           <h1 className="text-3xl font-bold text-slate-900">Privacy Policy</h1>
-          <p className="text-sm text-slate-500 mt-2">Thyleads · Last updated {UPDATED}</p>
+          <p className="text-sm text-slate-500 mt-2">Harvin · Last updated {UPDATED}</p>
         </header>
 
         <div className="space-y-6 text-[15px] leading-relaxed">
           <section>
             <p>
-              This Privacy Policy explains how Thyleads (&quot;we&quot;, &quot;us&quot;) collects, uses, and
-              safeguards information when you use the Thyleads dashboard at
+              This Privacy Policy explains how Harvin (&quot;we&quot;, &quot;us&quot;) collects, uses, and
+              safeguards information when you use the Harvin dashboard at
               <a className="text-[#C94C1E] underline ml-1" href="https://portal-thyleads.com">portal-thyleads.com</a>
-              {" "}(the &quot;Service&quot;). The Service is an internal tool used by Thyleads staff and its clients to
+              {" "}(the &quot;Service&quot;). The Service is an internal tool used by Harvin staff and its clients to
               manage outbound campaigns, accounts, leads, meetings, and reporting.
             </p>
           </section>
@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
               connection active; you can disconnect at any time, which revokes our access.
             </p>
             <p className="mt-3">
-              <strong>Limited Use disclosure.</strong> Thyleads&apos; use and transfer of information received from
+              <strong>Limited Use disclosure.</strong> Harvin&apos; use and transfer of information received from
               Google APIs adheres to the
               <a className="text-[#C94C1E] underline mx-1" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>,
               including the Limited Use requirements. Google user data is never sold, never used for advertising, and is
@@ -82,7 +82,7 @@ export default function PrivacyPolicyPage() {
 
           <section>
             <h2 className="text-xl font-semibold text-slate-900 mb-2">Contact</h2>
-            <p>Questions about this policy or your data? Email <a className="text-[#C94C1E] underline" href="mailto:akash@thyleads.com">akash@thyleads.com</a>.</p>
+            <p>Questions about this policy or your data? Email <a className="text-[#C94C1E] underline" href="mailto:admin@harvin.ai">admin@harvin.ai</a>.</p>
           </section>
         </div>
       </div>

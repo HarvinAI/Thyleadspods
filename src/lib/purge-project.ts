@@ -73,7 +73,7 @@ export async function purgeProject(projectId: string, actor = ""): Promise<Purge
         { upsert: true },
       );
       tombstonedEmails.push(email);
-    } catch { /* best-effort */ }
+    } catch {  }
   }
 
   const campaignDocs = await ClientCampaign.find({ projectId: id }).select("smartleadCampaignId").lean<{ smartleadCampaignId?: number }[]>();

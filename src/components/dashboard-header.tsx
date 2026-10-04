@@ -14,7 +14,6 @@ interface DashboardHeaderProps {
 
 export default function DashboardHeader({ selectedMonths, selectedYear, onFilterChange, availableYears }: DashboardHeaderProps) {
   const { user } = useAuth();
-  // An enterprise workspace is looking at its own people, not at an agency's clients.
   const isEnterprise = user?.accountType === "enterprise";
   const company = user?.company?.name || "";
   const today = new Date();

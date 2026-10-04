@@ -152,8 +152,6 @@ export async function POST(req: NextRequest) {
   }
   await Promise.all(new Array(CONCURRENCY).fill(0).map(() => worker()));
 
-  // Extract buyer-signals from the freshly-fetched news (Claude, scoped to the
-  // accounts we just refreshed) and score them.
   const scored = await extractProjectSignals(projectId, { domains: candidates.map((c) => c.domain) }).catch(() => ({ extracted: 0, withSignals: 0 }));
 
   return NextResponse.json({

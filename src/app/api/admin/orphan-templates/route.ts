@@ -10,14 +10,6 @@ import { fetchAllCampaigns } from "@/lib/smartlead";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-// Finds auto-imported templates sitting under a client that no longer has the campaign
-// they came from — the residue of a campaign linked to the wrong client and later
-// corrected. Reports by default; only deletes when explicitly told to.
-//
-// Ranked by whether the source campaign's name matches a DIFFERENT client, because that
-// is the case that actually misleads: a client's own finished campaign leaving templates
-// behind is just history, but another client's copy ranking as this one's best-performing
-// email is wrong.
 
 const norm = (s: string): string => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -40,7 +32,6 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();
   if (!(await isAdmin(actor))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  // Deleting is opt-in and, by default, limited to cross-client strays.
   const apply = body.apply === true;
   const onlyProject = String(body.projectId || "");
   return NextResponse.json(await scan(apply, onlyProject));

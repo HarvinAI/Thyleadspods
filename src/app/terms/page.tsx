@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — Thyleads",
-  description: "Terms governing use of the Thyleads dashboard.",
+  title: "Terms of Service — Harvin",
+  description: "Terms governing use of the Harvin dashboard.",
 };
 
 const UPDATED = "June 17, 2026";
@@ -13,15 +13,15 @@ export default function TermsPage() {
       <div className="max-w-3xl mx-auto px-6 py-12">
         <header className="mb-8 border-b border-slate-200 pb-6">
           <h1 className="text-3xl font-bold text-slate-900">Terms of Service</h1>
-          <p className="text-sm text-slate-500 mt-2">Thyleads · Last updated {UPDATED}</p>
+          <p className="text-sm text-slate-500 mt-2">Harvin · Last updated {UPDATED}</p>
         </header>
 
         <div className="space-y-6 text-[15px] leading-relaxed">
           <section>
             <p>
-              These Terms govern your use of the Thyleads dashboard at
+              These Terms govern your use of the Harvin dashboard at
               <a className="text-[#C94C1E] underline mx-1" href="https://portal-thyleads.com">portal-thyleads.com</a>
-              (the &quot;Service&quot;), an internal tool provided by Thyleads to its staff and clients. By accessing the
+              (the &quot;Service&quot;), an internal tool provided by Harvin to its staff and clients. By accessing the
               Service you agree to these Terms.
             </p>
           </section>
@@ -43,7 +43,7 @@ export default function TermsPage() {
 
           <section>
             <h2 className="text-xl font-semibold text-slate-900 mb-2">Disclaimer &amp; liability</h2>
-            <p>The Service is provided &quot;as is&quot; without warranties. To the extent permitted by law, Thyleads is not liable for indirect or incidental damages arising from use of the Service.</p>
+            <p>The Service is provided &quot;as is&quot; without warranties. To the extent permitted by law, Harvin is not liable for indirect or incidental damages arising from use of the Service.</p>
           </section>
 
           <section>
@@ -53,7 +53,7 @@ export default function TermsPage() {
 
           <section>
             <h2 className="text-xl font-semibold text-slate-900 mb-2">Contact</h2>
-            <p>Questions? Email <a className="text-[#C94C1E] underline" href="mailto:akash@thyleads.com">akash@thyleads.com</a>.</p>
+            <p>Questions? Email <a className="text-[#C94C1E] underline" href="mailto:admin@harvin.ai">admin@harvin.ai</a>.</p>
           </section>
         </div>
       </div>

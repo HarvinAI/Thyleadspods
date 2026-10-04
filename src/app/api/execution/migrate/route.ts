@@ -8,13 +8,6 @@ import type { ProviderId } from "@/lib/execution/types";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-/**
- * GET  — preview: what would happen, what is missing, what the target cannot honour.
- * POST — perform it.
- *
- * Preview and execute deliberately share planMigration, so what the operator approves is
- * computed the same way as what actually runs.
- */
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   if (!(await canViewControlCenter(actor))) {
@@ -41,7 +34,6 @@ export async function GET(req: NextRequest) {
     unsupported: plan.unsupported,
     mailboxes: { ready: plan.mailboxesReady, missing: plan.mailboxesMissing },
     totals: plan.totals,
-    // The spec itself is large; the preview only needs its shape.
     sequenceSteps: plan.spec?.sequence?.length ?? 0,
     schedule: plan.spec?.schedule ?? null,
     cohorts: plan.cohorts.map((c) => ({
@@ -69,6 +61,7 @@ export async function POST(req: NextRequest) {
   const result = await runMigration({
     harvinId, to, actor,
     acceptUnsupported: !!body.acceptUnsupported,
+    force: !!body.force,
   });
   return NextResponse.json(result, { status: result.ok ? 200 : 422 });
 }

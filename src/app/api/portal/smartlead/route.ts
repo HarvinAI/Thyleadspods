@@ -5,10 +5,9 @@ import { fetchAllCampaigns, fetchCampaignAnalytics, getCampaignReplyMetrics } fr
 import { isDemoProject, demoCampaigns } from "@/lib/demo-data";
 import { persistCampaignAnalytics } from "@/lib/campaign-analytics-store";
 import ClientCampaign from "@/lib/models/client-campaign";
+import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import { portalCampaignId } from "@/lib/provider-ids";
 
-// How long a user-set status outranks the Smartlead list. Long enough to cover the
-// list's 2-minute cache plus their API's own propagation lag; short enough that a
-// status changed directly in Smartlead still wins soon after.
 const STATUS_GRACE_MS = 10 * 60_000;
 
 const EMPTY_TOTALS = {
@@ -47,6 +46,50 @@ function aggregateClientTotals(rows: Array<{ sent_count?: number; reply_count?: 
   };
 }
 
+type ProviderCampaignRow = {
+  id: string; name?: string; status?: string;
+  activeProvider?: string; providerExternalId?: string; createdAt?: Date;
+};
+
+async function providerCampaignsFor(projectId: string) {
+  const campaigns = await ClientCampaign.find({
+    projectId,
+    archived: { $ne: true },
+    activeProvider: { $nin: ["", null, "smartlead"] },
+    providerExternalId: { $nin: ["", null] },
+  }).select("id name status activeProvider providerExternalId createdAt").lean<ProviderCampaignRow[]>();
+  if (campaigns.length === 0) return [];
+
+  const snaps = await CampaignSnapshot.find({ localId: { $in: campaigns.map((c) => c.id) } })
+    .select("localId analytics totalLeads uniqueReplies positiveReplies")
+    .lean<Array<{ localId: string; analytics?: Record<string, unknown> | null; totalLeads?: number; uniqueReplies?: number; positiveReplies?: number }>>();
+  const byLocal = new Map(snaps.map((s) => [s.localId, s]));
+  const n = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+
+  return campaigns.map((c) => {
+    const snap = byLocal.get(c.id);
+    const a = (snap?.analytics || {}) as Record<string, unknown>;
+    return {
+      campaign_id: portalCampaignId(c.id),
+      name: c.name || "",
+      status: String(c.status || "").toUpperCase(),
+      created_at: c.createdAt ? new Date(c.createdAt).toISOString() : undefined,
+      start_date: c.createdAt ? new Date(c.createdAt).toISOString() : undefined,
+      sent_count: n(a.sent_count),
+      total_count: n(a.total_count) || (snap?.totalLeads || 0),
+      open_count: n(a.unique_open_count) || n(a.open_count),
+      unique_open_count: n(a.unique_open_count) || n(a.open_count),
+      click_count: n(a.click_count),
+      reply_count: n(a.reply_count),
+      unique_reply_count: n(a.unique_reply_count) || (snap?.uniqueReplies || 0),
+      positive_reply_count: n(a.positive_reply_count) || (snap?.positiveReplies || 0),
+      bounce_count: n(a.bounce_count),
+      unsubscribed_count: n(a.unsubscribed_count),
+      pinned: true,
+    };
+  });
+}
+
 export async function GET(req: NextRequest) {
   const projectId = req.nextUrl.searchParams.get("projectId");
   if (!projectId) {
@@ -72,19 +115,17 @@ export async function GET(req: NextRequest) {
     }, { status: 503 });
   }
 
-  // Show ONLY the campaigns explicitly pinned to this client via smartleadCampaignIds.
-  // No auto name-matching: an empty pin list shows nothing, and a campaign can never
-  // leak into the wrong client from a loose substring match on the client name.
   try {
     const manualSet = new Set(campaignIds);
     const unionIds = Array.from(manualSet);
 
     if (unionIds.length === 0) {
+      const providerOnly = await providerCampaignsFor(projectId);
       return NextResponse.json({
-        campaigns: [],
-        totals: EMPTY_TOTALS,
+        campaigns: providerOnly,
+        totals: providerOnly.length ? aggregateClientTotals(providerOnly) : EMPTY_TOTALS,
         configured: true,
-        reason: "no-campaigns",
+        reason: providerOnly.length ? "provider-only" : "no-campaigns",
         clientName,
       });
     }
@@ -92,10 +133,6 @@ export async function GET(req: NextRequest) {
     const all = await fetchAllCampaigns();
     const byId = new Map(all.map((c) => [String(c.id), c]));
 
-    // A status the user set in the last few minutes outranks whatever the (cached, and
-    // slightly lagging) Smartlead list reports. Every view that renders a campaign
-    // status reads this endpoint, so applying the override here fixes all of them at
-    // once instead of each screen doing its own reconciliation.
     const recentlySet = await ClientCampaign.find({
       smartleadCampaignId: { $in: unionIds.map(Number).filter(Number.isFinite) },
       statusUpdatedAt: { $gte: new Date(Date.now() - STATUS_GRACE_MS) },
@@ -119,11 +156,6 @@ export async function GET(req: NextRequest) {
           pinned: manualSet.has(id),
         };
       } catch {
-        // Analytics failing must not make the campaign disappear. A pinned campaign is
-        // an explicit choice by the admin, so it is still rendered — with zeroed
-        // counters — using whatever the campaign list already told us. Dropping the row
-        // meant a paused or completed campaign could be pinned and simply never show up,
-        // with nothing anywhere to say why.
         if (!meta) return null;
         return {
           campaign_id: Number(id),
@@ -138,12 +170,11 @@ export async function GET(req: NextRequest) {
     }));
     const base = settled.filter((c): c is NonNullable<typeof c> => c !== null);
     const campaigns = await enrichWithReplyMetrics(base);
-    // These cards are usually the freshest numbers in the app — store them so every other
-    // view (Performance, Analytics, reports) renders the SAME figures instead of its own copy.
     await Promise.all(campaigns.map((c) => persistCampaignAnalytics(c.campaign_id, c as unknown as Record<string, unknown>)));
-    const totals = aggregateClientTotals(campaigns);
+    const withProviders = [...campaigns, ...(await providerCampaignsFor(projectId))];
+    const totals = aggregateClientTotals(withProviders);
     return NextResponse.json({
-      campaigns,
+      campaigns: withProviders,
       totals,
       configured: true,
       source: "manual",

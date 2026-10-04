@@ -5,15 +5,6 @@ import DialerIdentity from "@/lib/models/dialer-identity";
 
 export const dynamic = "force-dynamic";
 
-/**
- * The shape of each stored authorisation, without the secrets in it.
- *
- * A connection can be recorded as successful and still resolve to "not connected", and
- * from outside there is no way to tell which step gave up: an empty token, an expiry
- * already passed, a refresh token that was never issued, or a refresh that was refused.
- * Those are four different fixes. Tokens themselves are never returned — lengths and
- * timestamps are enough to tell them apart.
- */
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   await connectDB();

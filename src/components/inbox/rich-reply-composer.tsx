@@ -84,9 +84,6 @@ const RecipientChips = forwardRef<ChipsHandle, { initial?: string; placeholder?:
   },
 );
 
-// Normalise the editor's HTML so the recipient sees the same single paragraph gaps
-// the composer shows: drop stray empty lines, then put ONE blank line between
-// consecutive paragraph blocks.
 function spacedHtml(html: string): string {
   if (!html) return "";
   const cleaned = html.replace(/<(div|p)\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>/gi, "");

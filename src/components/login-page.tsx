@@ -7,7 +7,6 @@ import { GoogleLogin } from "@react-oauth/google";
 
 type View = "login" | "register" | "forgot" | "otp" | "reset" | "success";
 
-/** Round, logo-only provider button — paired with Google's icon variant at the same 40px. */
 function MicrosoftIconButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   if (!process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID) return null;
   return (
@@ -24,18 +23,12 @@ function MicrosoftIconButton({ onClick, disabled }: { onClick: () => void; disab
   );
 }
 
-/**
- * How much work a password actually costs to guess, scored on the things that move
- * that number: length first, then how many character classes are in play. Deliberately
- * not a percentage — three named tiers is what someone can act on while typing.
- */
 function scorePassword(pw: string, minLen: number): { level: 0 | 1 | 2; label: string; hint: string } {
   const long = pw.length >= Math.max(12, minLen + 4);
   const classes =
     (/[a-z]/.test(pw) ? 1 : 0) + (/[A-Z]/.test(pw) ? 1 : 0) +
     (/[0-9]/.test(pw) ? 1 : 0) + (/[^A-Za-z0-9]/.test(pw) ? 1 : 0);
 
-  // Too short to be anything else, no matter how varied the characters are.
   if (pw.length < minLen) return { level: 0, label: "Weak", hint: `Min ${minLen} characters` };
   if (long && classes >= 3) return { level: 2, label: "Strong", hint: "Good to go" };
   if (pw.length >= minLen + 2 && classes >= 2) return { level: 1, label: "Medium", hint: "Add length" };
@@ -62,11 +55,6 @@ function StrengthMeter({ password, minLen }: { password: string; minLen: number 
   );
 }
 
-/**
- * The two providers, identical on both views. They were a full-width labelled pair on
- * sign-in and a logo-only pair on sign-up, which read as two different pages; one
- * component now serves both so they keep the same shape, size and placement.
- */
 function ProviderRow({ onGoogle, onGoogleError, onMicrosoft, disabled }: {
   onGoogle: (r: { credential?: string }) => void;
   onGoogleError: () => void;
@@ -105,8 +93,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [otpType, setOtpType] = useState<"verify" | "reset" | "login">("verify");
-  // Which product someone is signing up for. An agency runs outreach on behalf of its
-  // clients; an enterprise runs its own, so it registers a company rather than joining one.
   const [signupKind, setSignupKind] = useState<"agency" | "enterprise">("agency");
   const [companyName, setCompanyName] = useState("");
   const [countdown, setCountdown] = useState(0);
@@ -285,7 +271,6 @@ export default function LoginPage() {
     if (err) setError(err);
   }
 
-  // Enterprise accounts hold a whole company's pipeline, so they carry the longer minimum.
   const minPasswordLen = signupKind === "enterprise" ? 8 : 6;
   const passwordsMatch = !!confirmPassword && password === confirmPassword;
 
@@ -315,8 +300,6 @@ export default function LoginPage() {
             <div className="w-14 h-14 rounded-2xl bg-white shadow-lg shadow-black/25 flex items-center justify-center shrink-0">
               <img src="/harvin-logo.png" alt="Harvin" width={34} height={34} />
             </div>
-            {/* Beige rather than white: the panel behind it is ember and violet, and a
-                pure white mark sits outside that range instead of belonging to it. */}
             <span className="text-[#EADFC8] text-xl font-semibold tracking-[0.22em] uppercase">
               Harvin
             </span>
@@ -334,12 +317,9 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Its own inset tile, mirroring the dark panel opposite, so the form reads as
-            one box rather than as content floating on the card. */}
         <div className="flex-1 m-3 rounded-[2rem] bg-white border border-slate-200/70 flex flex-col overflow-y-auto">
           <div className="w-full max-w-[440px] mx-auto px-6 sm:px-8 py-6 flex-1 flex flex-col">
 
-            {/* The way back to the other flow, on the line people scan first. */}
             <header className="flex items-center justify-end gap-4 shrink-0 min-h-[24px]">
               {(view === "login" || view === "register") && (
                 <span className="text-[13px] text-slate-500 whitespace-nowrap">
@@ -431,9 +411,6 @@ export default function LoginPage() {
                   </p>
                 </div>
 
-                {/* A segmented control rather than two outlined buttons: this is one
-                    choice with two settings, and the pill reads that way at a glance
-                    instead of looking like two separate calls to action. */}
                 <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F4F6] rounded-xl mb-5">
                   {([
                     { key: "agency" as const, label: "Agency", hint: "We run outbound for clients" },
@@ -490,10 +467,6 @@ export default function LoginPage() {
                     />
                   </div>
 
-                  {/* Password and its confirmation sit side by side — they are one
-                      decision, and stacking them makes the form read longer than it is.
-                      Both answer while you type: waiting until submit to say "these do
-                      not match" means retyping two fields you thought were done. */}
                   <div className="grid grid-cols-2 gap-3 items-start">
                     <div className="space-y-1.5">
                       <label className={labelClass}>Password</label>
@@ -593,10 +566,15 @@ export default function LoginPage() {
                   </h2>
                   <p className="text-slate-500 text-sm font-light">
                     {otpType === "login"
-                      ? <>We sent a 6-digit verification code to <span className="font-medium text-slate-700">{email}</span></>
+                      ? <>We sent a sign-in link to <span className="font-medium text-slate-700">{email}</span></>
                       : <>We sent a 6-digit code to <span className="font-medium text-slate-700">{email}</span></>
                     }
                   </p>
+                  {otpType === "login" && (
+                    <p className="text-slate-400 text-[12.5px] font-light mt-1.5">
+                      Open it on this device and you&apos;re in — or type the code below instead.
+                    </p>
+                  )}
                 </div>
 
                 {error && (

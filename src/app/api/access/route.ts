@@ -21,9 +21,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden — superadmin only" }, { status: 403 });
   }
   await connectDB();
-  // Access Control decides who sees which tab inside the agency. An enterprise company
-  // administers its own people — its members and its SDR projects are reached by opening
-  // the company, not by appearing in a list of ours to be granted agency tabs.
   const t = await tenancyOf(actor);
   const scope = companyScope(t);
   const peopleScope = t.kind === "agency" ? await agencyPeopleFilter() : scope;

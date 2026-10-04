@@ -110,7 +110,7 @@ export default function OrgTeamPanel({ actorEmail, orgName }: { projectId: strin
             <span className={`text-[12px] font-semibold px-2.5 py-1 rounded-full ${org.available > 0 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{org.available} available</span>
           </div>
           <div className="h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${org.seats > 0 ? Math.min(100, (org.used / org.seats) * 100) : 0}%` }} /></div>
-          {full && <p className="text-[11.5px] text-amber-600 mt-2 inline-flex items-center gap-1.5"><AlertTriangle size={12} /> All seats are used. Remove a member or ask your Thyleads admin to add seats.</p>}
+          {full && <p className="text-[11.5px] text-amber-600 mt-2 inline-flex items-center gap-1.5"><AlertTriangle size={12} /> All seats are used. Remove a member or ask your Harvin admin to add seats.</p>}
         </div>
       )}
 

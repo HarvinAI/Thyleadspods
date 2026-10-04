@@ -10,10 +10,6 @@ export type LeadColumn = {
   sourceHeader?: string;
 };
 
-// These MUST match the standard lead import preset (client-column-presets.ts) so the
-// leads view's expected columns line up with the sheet the user imports: Email + Domain
-// are standard lead fields; Category is an ACCOUNT field, not a lead field. Note that
-// `website` no longer claims the "domain" needle — Domain is its own column now.
 export const DEFAULT_LEAD_COLUMNS: LeadColumn[] = [
   { key: "full_name",        label: "Full Name",        type: "text", needles: ["full name", "fullname", "lead name", "contact name", "complete name"], system: true },
   { key: "first_name",       label: "First Name",       type: "text", needles: ["first name", "firstname", "given name", "fname"], system: true },
@@ -72,11 +68,6 @@ export function mergeWithDefaults(stored: LeadColumn[]): LeadColumn[] {
   return out;
 }
 
-// Fold any column that matches a standard field (by its mapped header or label) into
-// the canonical system key, deduping so we never keep a custom "Full Name" AND an
-// unmapped default full_name. Returns a key remap (oldKey → canonicalKey) so callers
-// can move the row data too. Immediate, re-sync-independent fix for the "N columns
-// couldn't be auto-detected" banner.
 export function canonicalizeLeadColumns(cols: LeadColumn[]): { columns: LeadColumn[]; remap: Record<string, string> } {
   const byKey = new Map<string, LeadColumn>();
   const remap: Record<string, string> = {};

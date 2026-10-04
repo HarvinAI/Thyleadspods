@@ -9,11 +9,6 @@ import type { ProviderId } from "@/lib/execution/types";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Senders available on a platform, in Harvin's own vocabulary.
-//
-// The sender picker used to read Smartlead's account list directly, which quietly made
-// the wizard vendor-specific: choosing a sender meant choosing a Smartlead account id.
-// Here a sender is an email address with a health flag, whichever platform supplies it.
 
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();

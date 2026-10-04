@@ -38,9 +38,6 @@ type Row = {
   positiveReplyCount: number;
 };
 
-// A status set from the dashboard in the last few minutes outranks the Smartlead list,
-// which is cached for 2 minutes and lags its own writes. Mirrors the override in
-// /api/portal/smartlead so both campaign views agree the moment a status changes.
 const STATUS_GRACE_MS = 10 * 60_000;
 
 async function recentlySetStatuses(): Promise<Map<string, string>> {
@@ -53,7 +50,7 @@ async function recentlySetStatuses(): Promise<Map<string, string>> {
     for (const r of rows) {
       if (r.smartleadCampaignId != null && r.status) out.set(String(r.smartleadCampaignId), r.status);
     }
-  } catch { /* fall back to the Smartlead value */ }
+  } catch {  }
   return out;
 }
 
@@ -104,11 +101,8 @@ function countByStatus(rows: Row[]): Record<string, number> {
   };
 }
 
-// Background refresher. Acquires a soft lock via `refreshingAt`. Fire-and-forget
-// from the GET handler — never awaited by the request.
 async function refreshSnapshot(): Promise<void> {
   await connectDB();
-  // Try to acquire the lock (skip if another refresh is in flight and fresh).
   const lockCutoff = new Date(Date.now() - REFRESH_LOCK_TIMEOUT_MS);
   const acquired = await CampaignsListSnapshot.updateOne(
     {
@@ -122,7 +116,7 @@ async function refreshSnapshot(): Promise<void> {
     { upsert: true },
   );
   if (acquired.modifiedCount === 0 && acquired.upsertedCount === 0) {
-    return; // someone else is refreshing
+    return;
   }
 
   try {
@@ -165,7 +159,6 @@ export async function GET(req: NextRequest) {
   const isRefreshing = !!snapshot?.refreshingAt
     && Date.now() - new Date(snapshot.refreshingAt).getTime() < REFRESH_LOCK_TIMEOUT_MS;
 
-  // Force refresh OR no data at all → fetch fresh synchronously.
   if (force || !hasData) {
     try {
       const fresh = await buildFreshSnapshot();
@@ -184,14 +177,10 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Stale-while-revalidate: serve cached, kick off refresh if stale.
   if (isStale && !isRefreshing) {
     void refreshSnapshot();
   }
 
-  // The snapshot can be minutes old, so re-apply any status the user just set before
-  // serving it — otherwise pausing a campaign here shows the old badge until the
-  // snapshot rebuilds.
   const pinnedStatus = await recentlySetStatuses();
   const rows = (snapshot!.campaigns || []).map((c) => {
     const pinned = pinnedStatus.get(String(c.id));

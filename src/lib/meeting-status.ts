@@ -1,5 +1,3 @@
-// Post-meeting outcome statuses an org member can set on a meeting assigned to them.
-// "closed" (in the dashboard) counts meetings marked done — i.e. the meeting happened.
 export const MEETING_STATUS_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "scheduled", label: "Scheduled" },
   { value: "done", label: "Meeting Done" },
@@ -17,8 +15,6 @@ export const MEETING_STATUS_LABEL: Record<string, string> = Object.fromEntries(
   MEETING_STATUS_OPTIONS.map((o) => [o.value, o.label]),
 );
 
-// Org-level outcome the assigned team member sets after the meeting — did the
-// company become this org's client or not. Separate from Thyleads' meetingStatus.
 export const ORG_OUTCOME_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "", label: "Pending" },
   { value: "onboarded", label: "Client onboarded" },

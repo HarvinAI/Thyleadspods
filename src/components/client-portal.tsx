@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen, Phone as PhoneIcon } from "lucide-react";
-import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen, Phone as PhoneIcon, Download } from "lucide-react";
+import { achievedStatusFor, isWiseClient, isZaggleClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { downloadCsv } from "@/lib/csv-download";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
@@ -49,9 +50,6 @@ function fmtDate(d: string) {
   return new Date(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 }
 
-// Known client → domain map. Clearbit's logo API needs an exact domain;
-// well-known companies below resolve reliably. Anything missing falls through
-// to a lowercased-name guess, and if that fails, the initial-letter avatar.
 const CLIENT_LOGO_DOMAINS: Record<string, string> = {
   thyleads: "thyleads.com",
   clevertap: "clevertap.com",
@@ -81,9 +79,6 @@ function clientLogoDomain(name: string, websiteUrl?: string): string | null {
 
 function ClientLogo({ name, size = 56, websiteUrl, logoUrl }: { name: string; size?: number; websiteUrl?: string; logoUrl?: string }) {
   const domain = clientLogoDomain(name, websiteUrl);
-  // Prefer an admin-set logoUrl, then Clearbit (best quality), then Google's
-  // high-res favicon. If every source fails we render a gradient initial avatar
-  // (never a generic globe).
   const sources = [
     ...(logoUrl ? [logoUrl] : []),
     ...(domain
@@ -113,7 +108,6 @@ function ClientLogo({ name, size = 56, websiteUrl, logoUrl }: { name: string; si
       className="rounded-2xl bg-white border border-slate-200 flex items-center justify-center shrink-0 shadow-sm overflow-hidden"
       style={{ width: size, height: size }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={sources[srcIdx]}
         alt={name}
@@ -154,9 +148,6 @@ const statusStyle: Record<string, { bg: string; text: string; label: string }> =
   demoLinkShared: { bg: "bg-cyan-50", text: "text-cyan-700", label: MEETING_STATUS_LABELS.demoLinkShared },
   firstTransactionDone: { bg: "bg-fuchsia-50", text: "text-fuchsia-700", label: MEETING_STATUS_LABELS.firstTransactionDone },
 };
-
-
-
 
 export default function ClientPortal() {
   const { user, logout } = useAuth();
@@ -209,8 +200,8 @@ export default function ClientPortal() {
   const [mountedTabs, setMountedTabs] = useState<Set<PortalTab>>(() => new Set<PortalTab>(["meetings"]));
   const markMounted = useCallback((t: PortalTab) => setMountedTabs((prev) => (prev.has(t) ? prev : new Set(prev).add(t))), []);
   const [navCollapsed, setNavCollapsed] = useState(false);
-  useEffect(() => { try { setNavCollapsed(localStorage.getItem("portal_sidebar_collapsed") === "1"); } catch { /* ignore */ } }, []);
-  const toggleNav = useCallback(() => setNavCollapsed((v) => { const n = !v; try { localStorage.setItem("portal_sidebar_collapsed", n ? "1" : "0"); } catch { /* ignore */ } return n; }), []);
+  useEffect(() => { try { setNavCollapsed(localStorage.getItem("portal_sidebar_collapsed") === "1"); } catch {  } }, []);
+  const toggleNav = useCallback(() => setNavCollapsed((v) => { const n = !v; try { localStorage.setItem("portal_sidebar_collapsed", n ? "1" : "0"); } catch {  } return n; }), []);
   useEffect(() => { markMounted(activeTab); }, [activeTab, markMounted]);
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -256,7 +247,6 @@ export default function ClientPortal() {
   const projectLoaded = projects.length > 0;
   const canWrite = canWriteFor("client", user?.clientAccess, user?.projectId || "");
 
-  // Org Admin: assign meetings to team members from the Meeting Details tab.
   const [orgMembersList, setOrgMembersList] = useState<{ email: string; name: string }[]>([]);
   const [assignOverride, setAssignOverride] = useState<Record<string, string>>({});
   const [memberDetail, setMemberDetail] = useState<{ email: string; name: string } | null>(null);
@@ -268,7 +258,7 @@ export default function ClientPortal() {
         const r = await fetch(`/api/org/members?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
         const j = await r.json();
         if (!off && r.ok) setOrgMembersList((j.members || []).map((m: { email: string; name?: string }) => ({ email: m.email, name: m.name || m.email.split("@")[0] })));
-      } catch { /* ignore */ }
+      } catch {  }
     })();
     return () => { off = true; };
   }, [user?.orgRole, user?.email]);
@@ -282,12 +272,7 @@ export default function ClientPortal() {
     const isOrgAdmin = user?.orgRole === "org_admin";
     const isMember = user?.orgRole === "member";
     const teamEnabled = base.includes("team");
-    // Rest of the client's tabs (Dashboard/Members handled separately below). The
-    // LinkedIn Campaign tab only shows when the client has a LinkedIn engine linked.
     const rest = base.filter((t) => t !== "team" && t !== "orgmembers" && t !== "settings" && (t !== "linkedin-campaigns" || hasLinkedIn));
-    // Superadmin enables "Dashboard" (team) per client; it + the Members tab are for
-    // org users only. Dashboard shows to Org Admin (full) and members (their meetings);
-    // the Members tab is Org-Admin-only. Both sit first.
     const front: PortalTab[] = [];
     if (teamEnabled && (isOrgAdmin || isMember)) front.push("team");
     if (teamEnabled && isOrgAdmin) front.push("orgmembers");
@@ -299,12 +284,7 @@ export default function ClientPortal() {
     const ORDER: PortalTab[] = ["team", "orgmembers", "meetings", "campaigns", "linkedin-campaigns", "inbox", "leads", "accounts", "watchlist", "lookalike", "intelligence", "templates", "reports", "mailboxes", "dialer", "onboarding", "settings"];
     return ORDER.filter((t) => set.has(t));
   }, [project, user?.orgRole, hasLinkedIn]);
-  // The "Assign to member" control in Meeting Details is only meaningful for an
-  // Org Admin who can actually see BOTH the Dashboard and Members tabs — a client
-  // without those tabs can't manage members, so they must not see Assign either.
   const canAssignMembers = user?.orgRole === "org_admin" && visibleTabs.includes("team") && visibleTabs.includes("orgmembers");
-  // Derive the active tab synchronously so a tab the client can't see (e.g. the
-  // default "meetings") never flashes on hard refresh before the effect runs.
   const safeTab = useMemo<PortalTab>(() => (visibleTabs.includes(activeTab) ? activeTab : (visibleTabs[0] || activeTab)), [visibleTabs, activeTab]);
   useEffect(() => {
     const id = setTimeout(() => {
@@ -474,7 +454,7 @@ export default function ClientPortal() {
           answers: { ...emptyAnswers(), ...(json.intake.answers || {}) },
         });
       }
-    } catch { /* surfaced via the loading→empty state */ }
+    } catch {  }
     finally {
       setIntakeLoading(false);
     }
@@ -588,7 +568,7 @@ export default function ClientPortal() {
               <button
                 onClick={() => {
                   if (isSubmitted) return;
-                  if (!confirm("Submit your onboarding form? Your Thyleads team will be notified by email. You can still edit if needed before we kick off.")) return;
+                  if (!confirm("Submit your onboarding form? Your Harvin team will be notified by email. You can still edit if needed before we kick off.")) return;
                   void saveIntake("submit");
                 }}
                 disabled={intakeSubmitting || isSubmitted}
@@ -691,7 +671,7 @@ export default function ClientPortal() {
                 {safeTab === "campaigns"
                   ? "Live performance across your outbound campaigns"
                   : safeTab === "watchlist"
-                        ? "Curated account shortlists from your Thyleads team"
+                        ? "Curated account shortlists from your Harvin team"
                         : safeTab === "templates"
                           ? "Email templates used across your campaigns"
                           : safeTab === "mailboxes"
@@ -727,7 +707,7 @@ export default function ClientPortal() {
           <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-3 flex items-center gap-2 text-[12.5px] text-emerald-800">
             <CheckCircle2 size={14} />
             <span className="font-semibold">Onboarding form submitted.</span>
-            <span>Your Thyleads team is processing it.</span>
+            <span>Your Harvin team is processing it.</span>
             <button onClick={() => setOnboardingTab("intake")} className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-semibold text-emerald-700 hover:underline">
               View answers <ChevronRight size={11} />
             </button>
@@ -908,9 +888,6 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "dialer" && projectId && (
-          /* Scoped to this client. The prop narrows the view; the server independently
-             refuses anything wider, so a client cannot widen it by editing a request.
-             Calling is off: the calling seat is the agency's, not theirs. */
           <DialerWorkspace
             actorEmail={user.email}
             client={project?.clientName || ""}
@@ -1036,7 +1013,7 @@ export default function ClientPortal() {
                 {remarks[selected.meetingId]?.remark ? (
                   <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-white border border-slate-200 rounded-lg px-3 py-2.5">{remarks[selected.meetingId].remark}</p>
                 ) : (
-                  <p className="text-sm text-slate-400 italic">No remarks added by your Thyleads team yet.</p>
+                  <p className="text-sm text-slate-400 italic">No remarks added by your Harvin team yet.</p>
                 )}
               </div>
             </div>
@@ -1318,7 +1295,6 @@ type CampaignsSectionProps = {
   error: string;
 };
 
-
 type CampaignDetail = {
   campaign: { id: number; name: string; status: string; created_at?: string; start_date?: string | null };
   analytics: { sent_count?: number; open_count?: number; unique_open_count?: number; click_count?: number; unique_click_count?: number; reply_count?: number; unique_reply_count?: number; positive_reply_count?: number; bounce_count?: number; unsubscribed_count?: number; total_count?: number } | null;
@@ -1445,7 +1421,7 @@ function CampaignsSection({ smartlead, loading, error, projectId }: CampaignsSec
           {isKeyMissing ? (
             <p>Campaigns aren&apos;t connected on the server yet.</p>
           ) : reason === "no-name-match" ? (
-            <p>Your Thyleads admin can attach specific campaigns to this account.</p>
+            <p>Your Harvin admin can attach specific campaigns to this account.</p>
           ) : (
             <p>No campaigns are showing up for this account yet.</p>
           )}
@@ -1842,6 +1818,7 @@ function DashboardView({
   showOutcome?: boolean;
 }) {
   const isPazo = isPazoClient(clientName);
+  const isZaggle = isZaggleClient(clientName);
   const isWise = isWiseClient(clientName);
   const now = new Date();
   const currentMonth = now.toLocaleDateString("en-US", { month: "long" });
@@ -1851,8 +1828,6 @@ function DashboardView({
 
   const { user } = useAuth();
   const dashProjectId = user?.projectId || "";
-  // Same resolution the internal Meeting Details uses, so a client is not told a company
-  // is unknown on the very screen where we told ourselves it is known.
   const [acctByMeeting, setAcctByMeeting] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!dashProjectId || meetings.length === 0) return;
@@ -1954,7 +1929,36 @@ function DashboardView({
 
   const filtersAreActive = statusFilter !== "all" || monthFilter !== "all" || search.trim() !== "";
 
-  // ── Redesigned dashboard metrics (month-over-month) ──
+  function exportMeetings() {
+    const rows = tableFlipped ? dropoffFiltered : allFiltered;
+    const headers = [
+      "Month", "Meeting Date", "Meeting Time", "Company Name", "Geo",
+      ...(isZaggle ? ["Headquarter"] : []), "Harvin Rep",
+      isPazo ? "Pazo Rep" : "Account Manager", "Source", "Status", "Meeting Link",
+      "Contact Name", "Contact Title", "Contact Email", "Contact Number",
+    ];
+    const body = rows.map((m) => [
+      m.month || "",
+      m.meetingDate || "",
+      m.meetingTime || "",
+      m.companyName || "",
+      m.geo || "",
+      ...(isZaggle ? [m.headquarter || ""] : []),
+      m.salesRep || "",
+      m.accountManager || "",
+      OUTREACH_STATUS_LABELS[(m.outreachStatus ?? "email") as OutreachStatus] || "Email",
+      (statusStyle[m.meetingStatus] || statusStyle.pipeline).label,
+      m.meetingLink || "",
+      m.contactName || "",
+      m.contactTitle || "",
+      m.contactEmail || "",
+      m.contactNumber || "",
+    ]);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const what = tableFlipped ? "dropoffs" : "meetings";
+    downloadCsv([headers, ...body], `${(clientName || "client").replace(/\s+/g, "_")}_${what}_${stamp}.csv`);
+  }
+
   const dateMs = (m: ClientDetail) => Date.parse(m.meetingDate || "");
   const thisMonthStart = new Date(currentYear, now.getMonth(), 1).getTime();
   const nextMonthStart = new Date(currentYear, now.getMonth() + 1, 1).getTime();
@@ -1972,28 +1976,30 @@ function DashboardView({
   const trendScheduled = trendPct((m) => m.meetingStatus === "scheduled");
   const trendDone = trendPct((m) => m.meetingStatus === "done");
 
-  const allTimeNoShow = meetings.filter((m) => m.meetingStatus === "noShow").length;
-  const allTimeNotInterested = meetings.filter((m) => m.meetingStatus === "notInterested").length;
-  const allTimeDealLost = meetings.filter((m) => m.meetingStatus === "dealLost").length;
-  const satisfaction = Math.round((allTimeDoneCount / Math.max(1, allTimeDoneCount + allTimeNoShow + allTimeNotInterested)) * 100);
   const totalAll = meetings.length || 1;
-  const happenedPct = (allTimeDoneCount / totalAll) * 100;
+  const portalStatuses: MeetingStatus[] = isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[]);
+  const clientAchieved = achievedStatusFor(clientName);
+  const achievedStatus: MeetingStatus = portalStatuses.includes(clientAchieved) ? clientAchieved : "done";
+  const achievedLabel = MEETING_STATUS_LABELS[achievedStatus];
+  const allTimeAchieved = meetings.filter((m) => m.meetingStatus === achievedStatus).length;
+  const achievedPct = (allTimeAchieved / totalAll) * 100;
+  const trendAchieved = trendPct((m) => m.meetingStatus === achievedStatus);
   const summaryScheduledPct = (allTimeScheduledCount / totalAll) * 100;
   const summaryPipelinePct = (allTimePipelineCount / totalAll) * 100;
 
   const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const monthlySeries = (() => {
-    const happened = new Array(12).fill(0), sched = new Array(12).fill(0), pipe = new Array(12).fill(0);
+    const achieved = new Array(12).fill(0), sched = new Array(12).fill(0), pipe = new Array(12).fill(0);
     for (const m of meetings) {
       if (m.year !== currentYear) continue;
       const i = MONTH_NAMES.indexOf(m.month || "");
       if (i < 0) continue;
-      if (m.meetingStatus === "done") happened[i]++;
+      if (m.meetingStatus === achievedStatus) achieved[i]++;
       else if (m.meetingStatus === "scheduled") sched[i]++;
       else if (m.meetingStatus === "pipeline") pipe[i]++;
     }
     return [
-      { name: "Happened", color: "#10b981", values: happened },
+      { name: achievedLabel, color: "#10b981", values: achieved },
       { name: "Scheduled", color: "#0ea5e9", values: sched },
       { name: "Pipeline", color: "#f59e0b", values: pipe },
     ];
@@ -2060,8 +2066,8 @@ function DashboardView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4 items-stretch">
-        <div className={`lg:col-span-2 self-stretch grid grid-cols-2 ${isWise ? "lg:grid-cols-3" : "lg:grid-cols-4"} gap-3 auto-rows-fr`}>
+      <div className="grid grid-cols-1 gap-4 mb-4 items-stretch">
+        <div className={`self-stretch grid grid-cols-2 ${isWise ? "lg:grid-cols-3" : "lg:grid-cols-4"} gap-3 auto-rows-fr`}>
           {statCards.map((c) => (
             <TrendStatCard
               key={c.key}
@@ -2074,15 +2080,6 @@ function DashboardView({
             />
           ))}
         </div>
-        <MeetingSatisfactionCard
-          pct={satisfaction}
-          sub={`${allTimeDoneCount} of ${allTimeDoneCount + allTimeNoShow + allTimeNotInterested} held`}
-          breakdown={[
-            { label: "Not Interested", value: allTimeNotInterested, color: "#f43f5e" },
-            { label: "No Show", value: allTimeNoShow, color: "#64748b" },
-            { label: "Deal Lost", value: allTimeDealLost, color: "#be123c" },
-          ]}
-        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
@@ -2092,7 +2089,7 @@ function DashboardView({
             <h3 className="text-[15px] font-bold text-slate-900">Meeting Summary</h3>
           </div>
           <div className="flex items-start gap-8 flex-wrap mb-4">
-            <SummaryPct value={happenedPct} label="Happened Meeting" trend={trendDone} color="#10b981" />
+            <SummaryPct value={achievedPct} label={achievedLabel} trend={trendAchieved} color="#10b981" />
             <SummaryPct value={summaryScheduledPct} label="Scheduled" trend={trendScheduled} color="#0ea5e9" />
             <SummaryPct value={summaryPipelinePct} label="Pipeline" trend={trendPipeline} color="#f59e0b" />
           </div>
@@ -2161,6 +2158,15 @@ function DashboardView({
             >
               <RefreshCw size={12} /> {tableFlipped ? "All meetings" : `Drop-offs (${dropoffFiltered.length})`}
             </button>
+            <button
+              type="button"
+              onClick={exportMeetings}
+              disabled={(tableFlipped ? dropoffFiltered : allFiltered).length === 0}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:text-[#C94C1E] hover:border-[#C94C1E]/40 disabled:opacity-40 disabled:hover:text-slate-600 disabled:hover:border-slate-200 shadow-sm transition-colors"
+              title="Download these rows as a CSV"
+            >
+              <Download size={12} /> Export
+            </button>
           </div>
         </div>
 
@@ -2189,7 +2195,8 @@ function DashboardView({
                           { l: "Meeting Time" },
                           { l: "Company Name" },
                           { l: "Geo" },
-                          { l: "Thyleads Rep" },
+                          ...(isZaggle ? [{ l: "Headquarter" }] : []),
+                          { l: "Harvin Rep" },
                           { l: isPazo ? "Pazo Rep" : "Account Manager" },
                           { l: "Source" },
                           { l: "Status" },
@@ -2277,6 +2284,7 @@ function DashboardView({
                               })()}
                             </td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700">{m.geo || "—"}</td>
+                            {isZaggle && <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.headquarter || "—"}</td>}
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.salesRep || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.accountManager || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
@@ -2352,67 +2360,6 @@ function TrendStatCard({ label, value, trend, accent, active, onClick }: { label
         </p>
       </div>
     </button>
-  );
-}
-
-function MeetingSatisfactionCard({ pct, sub, breakdown }: { pct: number; sub?: string; breakdown: Array<{ label: string; value: number; color: string }> }) {
-  const [showBack, setShowBack] = useState(false);
-  const lostTotal = breakdown.reduce((a, b) => a + b.value, 0);
-  return (
-    <div className="relative bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex flex-col justify-center overflow-hidden">
-      <button
-        onClick={() => setShowBack((f) => !f)}
-        className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-slate-500 bg-white/90 border border-slate-200 hover:border-[#6800FF] hover:text-[#6800FF] rounded-md transition-colors"
-        title={showBack ? "Show satisfaction" : "Show drop-offs"}
-      >
-        <RefreshCw size={10} /> {showBack ? "Score" : "Drop-offs"}
-      </button>
-      {showBack ? (
-        <div className="flex flex-col">
-          <p className="text-[13.5px] font-bold text-slate-900">Drop-offs &amp; Lost</p>
-          <p className="text-[11px] text-slate-500 mt-0.5 mb-2.5">{lostTotal} total not converted</p>
-          <div className="flex flex-col gap-2.5">
-            {breakdown.map((b) => (
-              <div key={b.label} className="flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-slate-700">
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: b.color }} />
-                  {b.label}
-                </span>
-                <span className="text-[16px] font-extrabold tabular-nums" style={{ color: b.color }}>{b.value.toLocaleString()}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <SatisfactionGauge pct={pct} sub={sub} />
-      )}
-    </div>
-  );
-}
-
-function SatisfactionGauge({ pct, sub }: { pct: number; sub?: string }) {
-  const size = 96, stroke = 9, r = (size - stroke) / 2, c = 2 * Math.PI * r;
-  const v = Math.max(0, Math.min(100, Math.round(pct)));
-  const dash = (v / 100) * c;
-  const color = v >= 80 ? "#10b981" : v >= 60 ? "#f59e0b" : "#ef4444";
-  const status = v >= 80 ? "Excellent" : v >= 60 ? "Good" : "Needs attention";
-  return (
-    <div className="flex items-center gap-4 w-full">
-      <div className="relative shrink-0" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="-rotate-90">
-          <circle cx={size / 2} cy={size / 2} r={r} stroke="#eef2f7" strokeWidth={stroke} fill="none" />
-          <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${dash} ${c}`} />
-        </svg>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-[20px] font-extrabold text-slate-900 tabular-nums">{v}%</span>
-        </div>
-      </div>
-      <div className="min-w-0">
-        <p className="text-[13.5px] font-bold text-slate-900">Meeting Satisfactory</p>
-        {sub && <p className="text-[11px] text-slate-500 mt-0.5">{sub}</p>}
-        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold mt-1.5" style={{ color }}><span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />{status}</p>
-      </div>
-    </div>
   );
 }
 
@@ -2958,7 +2905,7 @@ function PortalWatchlistView({ projectId, actorEmail }: { projectId: string; act
         <div className="flex flex-col items-center text-center max-w-md mx-auto">
           <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-4"><Star size={22} /></div>
           <h2 className="text-base font-semibold text-slate-800">No watchlists yet</h2>
-          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">Your Thyleads team will share curated account shortlists here.</p>
+          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">Your Harvin team will share curated account shortlists here.</p>
         </div>
       </section>
     );

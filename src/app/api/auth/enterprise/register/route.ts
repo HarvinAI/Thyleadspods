@@ -9,13 +9,6 @@ import { ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRo
 
 export const maxDuration = 30;
 
-// Enterprise sign-up.
-//
-// Kept separate from /api/auth/register on purpose: that route is hard-limited to
-// @thyleads.com because it provisions AGENCY staff, and loosening it would let anyone
-// register into the agency's own workspace. A company signing up here creates its own
-// tenant instead, so the domain restriction is exactly inverted — any company domain is
-// welcome, and only free mailbox providers are turned away.
 
 export async function POST(req: NextRequest) {
   await connectDB();
@@ -34,8 +27,6 @@ export async function POST(req: NextRequest) {
   if (password.length < 8) {
     return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
   }
-  // The company IS the domain here — it is how colleagues are grouped and how the logo
-  // is found, so a personal mailbox cannot identify one.
   if (!isCompanyDomain(email)) {
     return NextResponse.json({
       error: "Please sign up with your work email — a company domain is needed to set up your workspace",
@@ -53,14 +44,6 @@ export async function POST(req: NextRequest) {
   const { company, created } = await ensureCompanyFor({ email, companyName, createdBy: email });
   const hashed = await bcrypt.hash(password, 10);
 
-  // The first person from a domain runs the workspace; anyone joining an existing one is
-  // an SDR until the head promotes them.
-  //
-  // Unless somebody already decided what they are. A person holding an unused invite was
-  // put in this workspace deliberately — as an AE on a named region, say — and if they
-  // sign up at that same address instead of following the link, the standing they were
-  // given must survive it. Overwriting it here silently demoted an AE to an SDR and cost
-  // them the region that decides which meetings they can even see.
   const invited = !!existing && !!String(existing.inviteToken || "").trim() && !!String(existing.companyId || "").trim();
   const entRole: EnterpriseRole = invited
     ? asEnterpriseRole(existing!.entRole)
@@ -75,8 +58,6 @@ export async function POST(req: NextRequest) {
     existing.accessTabs = tabsForEnterpriseRole(entRole);
     existing.role = "pod";
     existing.status = "approved";
-    // The invitation has been taken up. Leaving the token live would keep a working
-    // second key to this account lying in an old email.
     existing.inviteToken = "";
     await existing.save();
   } else {
@@ -84,8 +65,6 @@ export async function POST(req: NextRequest) {
       name,
       email,
       password: hashed,
-      // Enterprise permissions come from entRole; the agency role is left at its default
-      // so no agency-side grant is ever implied by signing up here.
       role: "pod",
       accountType: "enterprise",
       companyId: company.companyId,
@@ -97,8 +76,6 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Only an SDR gets an SDR row. The head runs the team rather than carrying a territory
-  // in it, and giving them one listed them among their own reports.
   if (entRole === "sdr") {
     await ensureSdrProject({ companyId: company.companyId, email, name }).catch(() => undefined);
   }

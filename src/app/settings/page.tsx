@@ -4,11 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { ShieldCheck, Loader2, Check, AlertTriangle, KeyRound, Mail, User as UserIcon, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
-// Everyone's own account settings.
-//
-// Not an admin screen: nothing here reaches another account. The security section is the
-// point of it — two-step verification used to be hard-wired on for staff and off for
-// clients, with no way to change either.
 
 type Security = {
   email: string;
@@ -106,8 +101,6 @@ export default function SettingsPage() {
   async function toggleTwoFactor(next: boolean) {
     if (!user?.email || !sec) return;
     setSaving(true); setError(""); setSaved("");
-    // Optimistic: the switch is the thing being manipulated, so it has to move with the
-    // pointer. Rolled back below if the write fails.
     const prev = sec;
     setSec({ ...sec, twoFactorEnabled: next, twoFactorExplicit: true });
     try {

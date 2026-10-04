@@ -19,7 +19,6 @@ type Thread = {
   leadCompany: string;
   leadTitle: string;
   leadPhone?: string;
-  /** Space-joined emails and names of everyone on the thread who is not us. */
   replyParticipants?: string;
   category: string;
   replyCount: number;
@@ -93,7 +92,6 @@ function categoryStyle(cat: string): { bg: string; text: string; border: string 
   if (/info|later/.test(v))                             return { bg: "bg-[#FEF3EE]",  text: "text-[#832F13]",  border: "border-[#FBBA93]" };
   return { bg: "bg-[#FEF3EE]", text: "text-[#C94C1E]", border: "border-[#C94C1E]/20" };
 }
-
 
 const AVATAR_GRADIENTS = [
   "linear-gradient(135deg, #C94C1E 0%, #9b5cff 100%)",
@@ -205,10 +203,6 @@ export function InboxConversation({
   })();
   const normalizeBody = (b: string) => (b || "").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim().toLowerCase();
   const manualKeys = messages.filter((m) => m.manualReply).map((m) => normalizeBody(m.body).slice(0, 140)).filter((k) => k.length >= 12);
-  // The dedup only removes the sending-platform's SYNCED COPY of a manual reply (an
-  // outbound duplicate). It must NEVER drop a genuine inbound REPLY — those can quote
-  // earlier thread history (incl. a past manual reply) and were being wrongly removed,
-  // which hid a real reply (e.g. a colleague's "Yes, we'd like to sign up").
   const deduped = manualKeys.length === 0
     ? messages
     : messages.filter((m) => {
@@ -456,11 +450,6 @@ export function InboxConversation({
               {thread.leadCompany}
               {thread.leadTitle && <span className="text-slate-400"> · {thread.leadTitle}</span>}
             </p>
-            {/* The rest of the thread.
-                A thread is labelled with whoever replied, which is not always who we
-                wrote to — we mailed chandu.potti@, ckp@ answered, and the person we had
-                actually contacted disappeared from the page. Everyone else on it is
-                named here. */}
             {(() => {
               const mine = (thread.leadEmail || "").toLowerCase();
               const others = Array.from(new Set(

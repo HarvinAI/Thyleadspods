@@ -3,10 +3,6 @@ import type { PhaseState } from "../types";
 export interface ValidateInput {
   prompts: { domain: string; personKey: string; fullName: string; prompt: string; hasEmail: boolean; subject1?: string; body1?: string; body2?: string; body3?: string; companyName?: string }[];
   sellerName?: string;
-  // Final-filter lists used as a safety net at the end of the pipeline. Any lead whose
-  // accountDomain matches DNC, an active customer, a seller domain, or a sister-brand
-  // group is hard-rejected here even if it slipped past Phase 2 (e.g. operator added
-  // to DNC mid-run, or override domain bypassed earlier filters).
   dncDomains?: string[];
   activeCustomerDomains?: string[];
   sellerDomains?: string[];
@@ -28,9 +24,6 @@ function nameToToken(s: string): string {
   return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-// V-VWO-3 cross-pollination guard. Domain or company name MUST NOT match any brand
-// in the active VWO customer / case study list (the social proof library).
-// Tokens here are the slugified roots that show up in domains for those brands.
 const VWO_SOCIAL_PROOF_TOKENS = [
   "andaaz", "andaazfashion", "attrangi", "utsavfashion", "utsav",
   "amway",
@@ -79,7 +72,6 @@ export interface ValidateOutput {
 
 const MIN_PROMPT_CHARS = 600;
 
-// VWO-specific banned vocab in subject lines (V-VWO-5)
 const VWO_BANNED_SUBJECT_TERMS = [
   /\bvwo\b/i,
   /\bwingify\b/i,
@@ -90,7 +82,6 @@ const VWO_BANNED_SUBJECT_TERMS = [
   /\boptimi[sz]ation\b/i,
 ];
 
-// V-VWO-2 — only these metrics may appear; any other %-pattern in body 1/2 is suspicious
 const VWO_VERIFIED_METRIC_PATTERNS = [
   /125\s*%/, /50\s*%/, /47\s*%/, /44\s*%/, /100\s*%/, /52\s*%/, /49\.85\s*%/, /49\s*%/,
 ];
@@ -106,7 +97,6 @@ function isVwoSeller(seller: string): boolean {
 function checkVwoBodyRules(body1: string, subject1: string): string[] {
   const issues: string[] = [];
 
-  // V-VWO-5 subject vocabulary
   if (subject1) {
     for (const re of VWO_BANNED_SUBJECT_TERMS) {
       if (re.test(subject1)) {
@@ -116,12 +106,10 @@ function checkVwoBodyRules(body1: string, subject1: string): string[] {
     }
   }
 
-  // V-VWO-6 reassurance line + ease coda verbatim in body 1
   if (body1) {
     if (!body1.includes(REASSURANCE_LINE)) issues.push("vwo_missing_reassurance_line");
     if (!body1.toLowerCase().includes(EASE_CODA.toLowerCase())) issues.push("vwo_missing_ease_coda");
 
-    // V-VWO-2 — flag any %-number in body 1 NOT in the verified set
     const allPercents = body1.match(/\b\d{1,3}(?:\.\d+)?\s*%/g) || [];
     for (const pct of allPercents) {
       const matchesVerified = VWO_VERIFIED_METRIC_PATTERNS.some((re) => re.test(pct));
@@ -146,9 +134,6 @@ export function validateAgent(input: ValidateInput): { output: ValidateOutput; s
   let sellerSelfBlockedCount = 0;
   const vwoMode = isVwoSeller(input.sellerName || "");
 
-  // Pre-compute the final-filter sets — normalise domains so "www.acme.com" and "acme.com"
-  // collapse to the same key. Group-tokens: the bare brand root (e.g. "hdfc") so any
-  // hdfc*.com sub-brand collapses to a known DNC parent.
   const dncSet = new Set((input.dncDomains || []).map(normaliseDomainRoot).filter(Boolean));
   const activeSet = new Set((input.activeCustomerDomains || []).map(normaliseDomainRoot).filter(Boolean));
   const sellerSet = new Set((input.sellerDomains || []).map(normaliseDomainRoot).filter(Boolean));
@@ -159,7 +144,6 @@ export function validateAgent(input: ValidateInput): { output: ValidateOutput; s
     const domRoot = normaliseDomainRoot(p.domain);
     const rootToken = nameToToken(domRoot.split(".")[0] || "");
 
-    // Final-filter sweep — these block shipping regardless of email/prompt status.
     if (sellerSet.has(domRoot)) { reasons.push("final_filter:seller_self_domain"); sellerSelfBlockedCount++; }
     if (dncSet.has(domRoot)) { reasons.push("final_filter:dnc_domain"); dncBlockedCount++; }
     if (activeSet.has(domRoot)) { reasons.push("final_filter:active_customer"); activeCustomerBlockedCount++; }

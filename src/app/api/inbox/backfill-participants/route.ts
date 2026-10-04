@@ -8,20 +8,6 @@ import { isUntrackedSender } from "@/lib/inbox-untracked";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-/**
- * Fill in who else is on each existing thread.
- *
- * The sync only ever recorded the senders of replies, so a thread knew the colleague who
- * answered but not the person we had originally written to — we mailed chandu.potti@,
- * ckp@ replied, and chandu.potti@ was nowhere in the portal while the sending platform
- * still showed both.
- *
- * New replies pick everyone up from now on. This is for the threads that already exist,
- * and it needs nothing from the sending platform: every address is already sitting in the
- * messages we stored against each thread.
- */
-
-/** Our own mailboxes — whoever a thread was sent FROM is us, not a participant. */
 function ourMailboxes(rows: Array<{ fromEmail?: string; type?: string }>): Set<string> {
   const out = new Set<string>();
   for (const m of rows) {
@@ -33,7 +19,6 @@ function ourMailboxes(rows: Array<{ fromEmail?: string; type?: string }>): Set<s
 }
 
 function addressesIn(raw: string): string[] {
-  // A To/Cc header can carry several, comma or semicolon separated.
   return String(raw || "")
     .split(/[,;]/)
     .map((p) => (p.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/) || [""])[0].toLowerCase())
@@ -72,14 +57,11 @@ export async function POST(req: NextRequest) {
     const found = new Set<string>();
     for (const m of msgs) {
       for (const a of [...addressesIn(m.fromEmail || ""), ...addressesIn(m.toEmail || ""), ...addressesIn(m.cc || "")]) {
-        // Same rule as the sync: a system address here would move the thread into
-        // Untracked, because that is the field the Inbox matches on.
         if (!ours.has(a) && !isUntrackedSender(a)) found.add(a);
       }
     }
     if (found.size === 0) { unchanged += 1; continue; }
 
-    // Keep whatever names the sync already worked out; only add missing addresses.
     const existing = String(t.replyParticipants || "").split(/\s+/).filter(Boolean);
     const have = new Set(existing.filter((v) => v.includes("@")).map((v) => v.toLowerCase()));
     const missing = [...found].filter((e) => !have.has(e));

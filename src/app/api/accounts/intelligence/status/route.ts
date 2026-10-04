@@ -8,11 +8,6 @@ import { canViewControlCenter } from "@/lib/execution/access";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-// Read-only. Answers two different questions that look identical in the UI:
-//   1. is there any stored news at all?
-//   2. is it stored but failing to attach because the keys no longer line up?
-// The intelligence tab joins AccountNews.domain to the account's domain, so a rename or
-// re-import can leave rows that exist but never render.
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   if (!(await canViewControlCenter(actor))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -36,8 +31,6 @@ export async function GET(req: NextRequest) {
     { $limit: 30 },
   ]).catch(() => [] as Array<Record<string, unknown>>);
 
-  // For the projects that do hold news, check how many of those domains still exist as
-  // accounts — a low match rate means the data is there but orphaned.
   const perProject: Array<Record<string, unknown>> = [];
   for (const g of agg as Array<{ _id: string; docs: number; items: number; newest?: Date; oldest?: Date; errors: number }>) {
     const projectId = g._id;

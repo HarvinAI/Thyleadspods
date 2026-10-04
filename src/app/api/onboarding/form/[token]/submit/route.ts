@@ -56,7 +56,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
   const rawAnswers = (body.answers || {}) as Record<string, unknown>;
   const answers = normalizeAnswers(rawAnswers);
 
-  // Validate required fields server-side.
   const missing: string[] = [];
   for (const f of ONBOARDING_FIELDS) {
     if (!f.required) continue;
@@ -73,7 +72,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
     updatedAt: new Date(),
   });
 
-  // Denormalize key answers onto the client doc + advance status to form_received.
   const client = await OnboardingClient.findById(form.clientId).lean<ClientDoc>();
   if (client) {
     await OnboardingClient.findByIdAndUpdate(client._id, {
@@ -86,7 +84,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
     });
   }
 
-  // Email the GTM Engineer (client.ownerEmail) + ops with the structured answers.
   const internal = process.env.ONBOARDING_OPS_INBOX || "ops@thyleads.com";
   const recipients = Array.from(new Set([client?.ownerEmail, internal].filter(Boolean) as string[]));
   const summary = ONBOARDING_FIELDS.map((f) => {

@@ -30,9 +30,6 @@ export async function POST(req: NextRequest) {
   const orgId = String(body.orgId || body.projectId || "").trim();
   if (!orgId) return NextResponse.json({ error: "orgId required" }, { status: 400 });
 
-  // An enterprise company holds a plan and seats the same way a client organization does,
-  // it just lives in its own collection because it owns no client project. Seats are sold
-  // to an account, so the account type cannot change how the control behaves.
   if (body.kind === "enterprise") {
     const company = await EnterpriseCompany.findOne({ companyId: orgId })
       .lean<{ companyId: string; seats?: number; plan?: string } | null>();

@@ -92,9 +92,9 @@ export default function OnboardingFormPage({ params }: { params: Promise<{ token
           </div>
         )}
 
-        {state.status === "not_found" && <ErrorCard title="Link not recognized" body="This onboarding link isn't valid. Reach out to your Thyleads contact for a fresh one." />}
-        {state.status === "expired" && <ErrorCard title="Link expired" body="This onboarding link has expired. Reach out to your Thyleads contact for a fresh one." />}
-        {state.status === "error" && <ErrorCard title="Something went wrong" body={state.errorMessage || "Please try again or contact your Thyleads team."} />}
+        {state.status === "not_found" && <ErrorCard title="Link not recognized" body="This onboarding link isn't valid. Reach out to your Harvin contact for a fresh one." />}
+        {state.status === "expired" && <ErrorCard title="Link expired" body="This onboarding link has expired. Reach out to your Harvin contact for a fresh one." />}
+        {state.status === "error" && <ErrorCard title="Something went wrong" body={state.errorMessage || "Please try again or contact your Harvin team."} />}
 
         {state.status === "submitted" && (
           <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm p-8 text-center">
@@ -103,7 +103,7 @@ export default function OnboardingFormPage({ params }: { params: Promise<{ token
             </div>
             <h1 className="text-xl font-bold text-slate-900 mt-4">Thanks — we&apos;ve got it</h1>
             <p className="text-sm text-slate-600 mt-2 max-w-md mx-auto">
-              {state.clientName ? `${state.clientName}'s` : "Your"} onboarding form is in. The Thyleads GTM Engineer has been notified and will start sourcing accounts.
+              {state.clientName ? `${state.clientName}'s` : "Your"} onboarding form is in. The Harvin GTM Engineer has been notified and will start sourcing accounts.
             </p>
             {state.submittedAt && (
               <p className="text-[11px] text-slate-400 mt-3">Submitted {new Date(state.submittedAt).toLocaleString()}</p>

@@ -4357,7 +4357,6 @@ const TECH = [
     },
   },
 
-  // ── Store Locator Widgets ──────────────────────────────────────────────
   {
     name: 'Storemapper',
     category: 'Store Locator',
@@ -4458,7 +4457,6 @@ const TECH = [
     },
   },
 
-  // ── Tag Managers ────────────────────────────────────────────────────────
   {
     name: 'Adobe Launch',
     category: 'Tag Manager',
@@ -4514,7 +4512,6 @@ const TECH = [
     },
   },
 
-  // ── Live Chat ───────────────────────────────────────────────────────────
   {
     name: 'Tidio',
     category: 'Live chat',
@@ -4624,7 +4621,6 @@ const TECH = [
     },
   },
 
-  // ── Search ──────────────────────────────────────────────────────────────
   {
     name: 'Algolia',
     category: 'Search',
@@ -4707,7 +4703,6 @@ const TECH = [
     },
   },
 
-  // ── Subscription / Recurring Billing ────────────────────────────────────
   {
     name: 'ReCharge',
     category: 'Subscription',
@@ -4763,7 +4758,6 @@ const TECH = [
     },
   },
 
-  // ── Returns & Exchanges ─────────────────────────────────────────────────
   {
     name: 'Loop Returns',
     category: 'Returns',
@@ -4810,7 +4804,6 @@ const TECH = [
     },
   },
 
-  // ── Shipping & Order Tracking ───────────────────────────────────────────
   {
     name: 'AfterShip',
     category: 'Shipping',
@@ -4893,7 +4886,6 @@ const TECH = [
     },
   },
 
-  // ── Cookie Compliance & Consent ─────────────────────────────────────────
   {
     name: 'Cookiebot',
     category: 'Cookie Compliance',
@@ -4967,7 +4959,6 @@ const TECH = [
     },
   },
 
-  // ── Accessibility ───────────────────────────────────────────────────────
   {
     name: 'AccessiBe',
     category: 'Accessibility',
@@ -5005,7 +4996,6 @@ const TECH = [
     },
   },
 
-  // ── Security ────────────────────────────────────────────────────────────
   {
     name: 'Cloudflare',
     category: 'Security',
@@ -5071,7 +5061,6 @@ const TECH = [
     },
   },
 
-  // ── CDN & Infrastructure ────────────────────────────────────────────────
   {
     name: 'Akamai CDN',
     category: 'CDN & Infrastructure',
@@ -5171,7 +5160,6 @@ const TECH = [
     },
   },
 
-  // ── Performance & Monitoring ────────────────────────────────────────────
   {
     name: 'New Relic',
     category: 'Performance',
@@ -5254,7 +5242,6 @@ const TECH = [
     },
   },
 
-  // ── Hosting / PaaS ──────────────────────────────────────────────────────
   {
     name: 'AWS',
     category: 'Hosting',
@@ -5318,7 +5305,6 @@ const TECH = [
     },
   },
 
-  // ── Font Scripts ────────────────────────────────────────────────────────
   {
     name: 'Google Fonts',
     category: 'Font Scripts',
@@ -5346,7 +5332,6 @@ const TECH = [
     },
   },
 
-  // ── Maps ────────────────────────────────────────────────────────────────
   {
     name: 'Google Maps',
     category: 'Maps',
@@ -5392,7 +5377,6 @@ const TECH = [
     },
   },
 
-  // ── Video Players ───────────────────────────────────────────────────────
   {
     name: 'YouTube Embed',
     category: 'Video Players',
@@ -5447,7 +5431,6 @@ const TECH = [
     },
   },
 
-  // ── Surveys & Feedback ──────────────────────────────────────────────────
   {
     name: 'SurveyMonkey',
     category: 'Surveys',
@@ -5503,7 +5486,6 @@ const TECH = [
     },
   },
 
-  // ── Booking & Scheduling ────────────────────────────────────────────────
   {
     name: 'Calendly',
     category: 'Booking & Scheduling',
@@ -5532,7 +5514,6 @@ const TECH = [
     },
   },
 
-  // ── Social Proof & Urgency ──────────────────────────────────────────────
   {
     name: 'FOMO',
     category: 'Social Proof',
@@ -5579,7 +5560,6 @@ const TECH = [
     },
   },
 
-  // ── WhatsApp & Messaging Widgets ────────────────────────────────────────
   {
     name: 'WhatsApp Chat Widget',
     category: 'Customer Engagement / CRM',
@@ -5599,7 +5579,6 @@ const TECH = [
     },
   },
 
-  // ── Analytics (additional) ──────────────────────────────────────────────
   {
     name: 'Plausible',
     category: 'Analytics & Optimization Platform',
@@ -5673,7 +5652,6 @@ const TECH = [
     },
   },
 
-  // ── Email Service Providers ─────────────────────────────────────────────
   {
     name: 'Mailgun',
     category: 'Email',
@@ -5700,7 +5678,6 @@ const TECH = [
     },
   },
 
-  // ── Databases (detectable) ──────────────────────────────────────────────
   {
     name: 'Firebase',
     category: 'Databases',
@@ -5720,7 +5697,6 @@ const TECH = [
     },
   },
 
-  // ── India-specific Ecommerce & Payments ─────────────────────────────────
   {
     name: 'Unicommerce',
     category: 'Ecommerce Platform',
@@ -5793,7 +5769,6 @@ const TECH = [
     },
   },
 
-  // ── Social Login / Auth ─────────────────────────────────────────────────
   {
     name: 'Google Sign-In',
     category: 'Authentication',
@@ -5840,7 +5815,6 @@ const TECH = [
     },
   },
 
-  // ── Wishlist & Registry ─────────────────────────────────────────────────
   {
     name: 'Wishlist Plus',
     category: 'Shopify Apps',
@@ -5869,7 +5843,6 @@ const TECH = [
     },
   },
 
-  // ── Product Recommendations ─────────────────────────────────────────────
   {
     name: 'Rebuy',
     category: 'Personalisation',
@@ -5916,7 +5889,6 @@ const TECH = [
     },
   },
 
-  // ── SMS Marketing ───────────────────────────────────────────────────────
   {
     name: 'Attentive',
     category: 'Marketing automation',
@@ -5945,7 +5917,6 @@ const TECH = [
     },
   },
 
-  // ── Affiliate & Referral ────────────────────────────────────────────────
   {
     name: 'ReferralCandy',
     category: 'Loyalty & Rewards',
@@ -5992,9 +5963,6 @@ const TECH = [
     },
   },
 
-  // ── Additional technologies (Wappalyzer parity) ──────────────────────
-
-  // Security & Fraud
   {
     name: 'Signifyd',
     category: 'Security',
@@ -6022,7 +5990,6 @@ const TECH = [
     },
   },
 
-  // JavaScript Frameworks & Libraries
   {
     name: 'styled-components',
     category: 'JavaScript Frameworks',
@@ -6060,7 +6027,6 @@ const TECH = [
     },
   },
 
-  // Programming Languages & Transpilers
   {
     name: 'Babel',
     category: 'JavaScript Libraries',
@@ -6098,7 +6064,6 @@ const TECH = [
     },
   },
 
-  // Advertising & Ad Tech
   {
     name: 'Google Publisher Tag',
     category: 'Advertising',
@@ -6127,7 +6092,6 @@ const TECH = [
     },
   },
 
-  // Email & Marketing
   {
     name: 'LiveIntent',
     category: 'Advertising',
@@ -6138,7 +6102,6 @@ const TECH = [
     },
   },
 
-  // Personalization & CX
   {
     name: 'RevLifter',
     category: 'Personalization',
@@ -6158,7 +6121,6 @@ const TECH = [
     },
   },
 
-  // Performance & RUM
   {
     name: 'Akamai mPulse',
     category: 'Performance',
@@ -6177,7 +6139,6 @@ const TECH = [
     },
   },
 
-  // Livestreaming & Video
   {
     name: 'Firework',
     category: 'Video & Livestreaming',
@@ -6188,7 +6149,6 @@ const TECH = [
     },
   },
 
-  // Reverse Proxy
   {
     name: 'Envoy',
     category: 'CDN & Infrastructure',
@@ -6198,11 +6158,6 @@ const TECH = [
     },
   },
 
-  // ═══════════════════════════════════════════════════════════════════════
-  // NEW TECH DETECTIONS — Extended Coverage
-  // ═══════════════════════════════════════════════════════════════════════
-
-  // ── Analytics (Privacy-focused & Modern) ──────────────────────────────
   {
     name: 'PostHog', category: 'Analytics & Optimization Platform', color: '#1D4AFF',
     detect: {
@@ -6258,7 +6213,6 @@ const TECH = [
     },
   },
 
-  // ── Analytics (Extended) ────────────────────────────────────────────
   {
     name: 'Adobe Analytics', category: 'Analytics & Optimization Platform', color: '#FF0000',
     detect: {
@@ -6396,7 +6350,6 @@ const TECH = [
     },
   },
 
-  // ── Marketing Automation (Extended) ────────────────────────────────────
   {
     name: 'Eloqua', category: 'Marketing automation', color: '#FF0000',
     detect: {
@@ -6483,7 +6436,6 @@ const TECH = [
     },
   },
 
-  // ── Monitoring & Error Tracking ───────────────────────────────────────
   {
     name: 'Sentry', category: 'Monitoring & Error Tracking', color: '#362D59',
     detect: {
@@ -6535,7 +6487,6 @@ const TECH = [
     },
   },
 
-  // ── Headless CMS ──────────────────────────────────────────────────────
   {
     name: 'Contentful', category: 'Headless CMS', color: '#2478CC',
     detect: {
@@ -6592,7 +6543,6 @@ const TECH = [
     },
   },
 
-  // ── JavaScript Frameworks (Modern) ────────────────────────────────────
   {
     name: 'HTMX', category: 'JavaScript Frameworks', color: '#3366CC',
     detect: {
@@ -6664,7 +6614,6 @@ const TECH = [
     },
   },
 
-  // ── Static Site Generators ────────────────────────────────────────────
   {
     name: 'Hugo', category: 'CMS', color: '#FF4088',
     detect: {
@@ -6693,7 +6642,6 @@ const TECH = [
     },
   },
 
-  // ── API & GraphQL ─────────────────────────────────────────────────────
   {
     name: 'GraphQL', category: 'API & Data Layer', color: '#E10098',
     detect: {
@@ -6723,7 +6671,6 @@ const TECH = [
     },
   },
 
-  // ── State Management ──────────────────────────────────────────────────
   {
     name: 'Redux', category: 'JavaScript Libraries', color: '#764ABC',
     detect: {
@@ -6745,7 +6692,6 @@ const TECH = [
     },
   },
 
-  // ── Authentication & Identity ─────────────────────────────────────────
   {
     name: 'Auth0', category: 'Authentication', color: '#EB5424',
     detect: {
@@ -6789,7 +6735,6 @@ const TECH = [
     },
   },
 
-  // ── Databases & Backend ───────────────────────────────────────────────
   {
     name: 'Firebase', category: 'Databases', color: '#FFCA28',
     detect: {
@@ -6824,7 +6769,6 @@ const TECH = [
     },
   },
 
-  // ── Cloud & Hosting ───────────────────────────────────────────────────
   {
     name: 'AWS', category: 'Hosting', color: '#FF9900',
     detect: {
@@ -6881,7 +6825,6 @@ const TECH = [
     },
   },
 
-  // ── Feature Flags ─────────────────────────────────────────────────────
   {
     name: 'LaunchDarkly', category: 'A/B Testing', color: '#405BFF',
     detect: {
@@ -6909,7 +6852,6 @@ const TECH = [
     },
   },
 
-  // ── Form Builders & Survey ────────────────────────────────────────────
   {
     name: 'Typeform', category: 'Surveys', color: '#262627',
     detect: {
@@ -6932,7 +6874,6 @@ const TECH = [
     },
   },
 
-  // ── Notification Services ─────────────────────────────────────────────
   {
     name: 'OneSignal', category: 'Push notifications', color: '#E54B4D',
     detect: {
@@ -6954,7 +6895,6 @@ const TECH = [
     },
   },
 
-  // ── Image & Media Optimization ────────────────────────────────────────
   {
     name: 'Imgix', category: 'CDN & Infrastructure', color: '#FF5A5F',
     detect: {
@@ -6983,7 +6923,6 @@ const TECH = [
     },
   },
 
-  // ── Consent & Privacy ─────────────────────────────────────────────────
   {
     name: 'OneTrust', category: 'Cookie Compliance', color: '#1B4B37',
     detect: {
@@ -7013,7 +6952,6 @@ const TECH = [
     },
   },
 
-  // ── Customer Data Platforms ───────────────────────────────────────────
   {
     name: 'Segment', category: 'Customer Engagement / CRM', color: '#52BD94',
     detect: {
@@ -7043,7 +6981,6 @@ const TECH = [
     },
   },
 
-  // ── Accessibility ─────────────────────────────────────────────────────
   {
     name: 'AccessiBe', category: 'Accessibility', color: '#4A68F9',
     detect: {
@@ -7065,7 +7002,6 @@ const TECH = [
     },
   },
 
-  // ── Session Replay & Heatmaps ─────────────────────────────────────────
   {
     name: 'FullStory', category: 'Analytics & Behavior', color: '#448AFF',
     detect: {
@@ -7094,7 +7030,6 @@ const TECH = [
     },
   },
 
-  // ── Translation & i18n ────────────────────────────────────────────────
   {
     name: 'Weglot', category: 'Translation', color: '#284AFF',
     detect: {
@@ -7115,7 +7050,6 @@ const TECH = [
     },
   },
 
-  // ── Web Servers & Runtime ─────────────────────────────────────────────
   {
     name: 'Deno', category: 'Web Servers & Runtime', color: '#000000',
     detect: {
@@ -7129,7 +7063,6 @@ const TECH = [
     },
   },
 
-  // ── Design Systems & Component Libraries ──────────────────────────────
   {
     name: 'Radix UI', category: 'UI Frameworks', color: '#111111',
     detect: {
@@ -7190,7 +7123,6 @@ const TECH = [
     },
   },
 
-  // ── Booking & Scheduling ──────────────────────────────────────────────
   {
     name: 'Calendly', category: 'Booking & Scheduling', color: '#006BFF',
     detect: {
@@ -7206,7 +7138,6 @@ const TECH = [
     },
   },
 
-  // ── Social & Community ────────────────────────────────────────────────
   {
     name: 'Discord Widget', category: 'Social Proof', color: '#5865F2',
     detect: {
@@ -7215,7 +7146,6 @@ const TECH = [
     },
   },
 
-  // ── AI & ML ───────────────────────────────────────────────────────────
   {
     name: 'Vercel AI SDK', category: 'AI & Machine Learning', color: '#000000',
     detect: {
@@ -7424,7 +7354,6 @@ function countSignals(tech, { html, headers, scriptSrcs, metaMap }) {
   return count;
 }
 
-// ── JS globals → tech mapping (detected via browser page.evaluate) ────
 const JS_GLOBAL_TECHS = {
   dataLayer:      { name: 'Google Tag Manager', category: 'Tag Management', color: '#4285F4' },
   nextjs:         { name: 'Next.js', category: 'JavaScript Frameworks', color: '#000000' },
@@ -7459,7 +7388,6 @@ const JS_GLOBAL_TECHS = {
   dynatrace:      { name: 'Dynatrace', category: 'Performance & Monitoring', color: '#1496FF' },
 };
 
-// ── Cookie patterns → tech mapping ───────────────────────────────────
 const COOKIE_TECHS = [
   { rx: /(?:^|;\s*)_ga=/, tech: { name: 'Google Analytics', category: 'Analytics & Optimization Platform', color: '#E37400' } },
   { rx: /(?:^|;\s*)_gid=/, tech: { name: 'Google Analytics', category: 'Analytics & Optimization Platform', color: '#E37400' } },
@@ -7489,7 +7417,6 @@ const COOKIE_TECHS = [
   { rx: /(?:^|;\s*)scarab\.visitor=/, tech: { name: 'Emarsys', category: 'Email Marketing', color: '#6B2D5B' } },
 ];
 
-// ── Network URL patterns → tech mapping ──────────────────────────────
 const NETWORK_URL_TECHS = [
   { rx: /google-analytics\.com\/analytics\.js|googletagmanager\.com\/gtag\/js\?id=(?:UA-|G-)/i, tech: { name: 'Google Analytics', category: 'Analytics & Optimization Platform', color: '#E37400' } },
   { rx: /googletagmanager\.com\/gtm/i, tech: { name: 'Google Tag Manager', category: 'Tag Management', color: '#4285F4' } },
@@ -7545,7 +7472,6 @@ const NETWORK_URL_TECHS = [
   { rx: /challenges\.cloudflare\.com/i, tech: { name: 'Cloudflare Turnstile', category: 'Security', color: '#F38020' } },
   { rx: /cdn\.cookiebot\.com/i, tech: { name: 'Cookiebot', category: 'Cookie Consent', color: '#1A2E3B' } },
   { rx: /quantcast\.mgr\.consensu\.org/i, tech: { name: 'Quantcast Choice', category: 'Cookie Consent', color: '#000000' } },
-  // Additional common techs for better coverage
   { rx: /tags\.tiqcdn\.com|collect\.tealiumiq\.com|tealium/i, tech: { name: 'Tealium', category: 'Tag Management', color: '#1C6FBA' } },
   { rx: /cdn\.tt\.omtrdc\.net|tt\.omtrdc\.net|mboxedge/i, tech: { name: 'Adobe Target', category: 'A/B Testing & Personalization', color: '#FA0F00' } },
   { rx: /quantummetric\.com|cdn\.quantummetric\.com/i, tech: { name: 'Quantum Metric', category: 'Analytics & Behavior', color: '#6C2BD9' } },
@@ -7633,14 +7559,12 @@ function detect({ html, headers, scriptSrcs, metaMap, cookies, jsGlobals, networ
     }
   }
 
-  // ── JS globals detection (from browser page.evaluate) ──
   for (const [key, techInfo] of Object.entries(JS_GLOBAL_TECHS)) {
     if (jsGlobals[key] && !signals.has(techInfo.name)) {
-      signals.set(techInfo.name, 2); // strong signal
+      signals.set(techInfo.name, 2);
     }
   }
 
-  // ── Cookie-based detection ──
   if (cookies) {
     for (const { rx, tech } of COOKIE_TECHS) {
       if (rx.test(cookies) && !signals.has(tech.name)) {
@@ -7649,7 +7573,6 @@ function detect({ html, headers, scriptSrcs, metaMap, cookies, jsGlobals, networ
     }
   }
 
-  // ── Network URL detection (all requests intercepted by browser) ──
   if (networkUrls.length > 0) {
     for (const netUrl of networkUrls) {
       for (const { rx, tech } of NETWORK_URL_TECHS) {
@@ -7663,7 +7586,6 @@ function detect({ html, headers, scriptSrcs, metaMap, cookies, jsGlobals, networ
   const out = [];
   const seen = new Set();
 
-  // First: output all TECH entries (original + priority catalog)
   for (const tech of TECH) {
     if (!signals.has(tech.name)) continue;
 
@@ -7677,8 +7599,6 @@ function detect({ html, headers, scriptSrcs, metaMap, cookies, jsGlobals, networ
     out.push({ name: tech.name, category, color: tech.color });
   }
 
-  // Then: output techs found via JS globals, cookies, or network URLs
-  // (only if not already emitted by TECH array)
   const allExtraTechs = [
     ...Object.values(JS_GLOBAL_TECHS),
     ...COOKIE_TECHS.map(c => c.tech),
@@ -7695,7 +7615,6 @@ function detect({ html, headers, scriptSrcs, metaMap, cookies, jsGlobals, networ
   return out;
 }
 
-/* Build a name→category lookup from all tech definitions */
 const TECH_CATEGORY_MAP = {};
 for (const t of TECH) {
   TECH_CATEGORY_MAP[t.name] = t.category;

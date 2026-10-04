@@ -38,9 +38,6 @@ export async function POST() {
     }
     const exists = await UserModel.findOne({ email: u.email });
     if (exists) {
-      // Backfill: a pod-role user with an empty podId is stuck on the admin
-      // dashboard (home page falls through). Restore the seed's pod assignment
-      // and clear the podIdOverridden flag so subsequent reconciles work.
       if (exists.role === "pod" && !exists.podId && u.podId) {
         exists.podId = u.podId;
         (exists as unknown as { podIdOverridden?: boolean }).podIdOverridden = false;
@@ -63,11 +60,6 @@ export async function POST() {
       tombstoned++;
       continue;
     }
-    // The client seeds are the portal logins, and this route runs on every app
-    // load. If a project already has one under a different address (a legacy
-    // @thyleads.com login, or a rename), creating the seed would leave two
-    // portal users on the project — and the de-dupe in ensureClientPortalUser
-    // would then pick between them arbitrarily.
     if (u.role === "client" && u.projectId) {
       const already = await UserModel.exists({ projectId: u.projectId, role: "client", orgRole: { $ne: "member" } });
       if (already) { skipped++; continue; }

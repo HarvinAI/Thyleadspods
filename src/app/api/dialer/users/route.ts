@@ -8,20 +8,11 @@ import { resolveDialerScope } from "@/lib/dialer-scope";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/**
- * The people who can make calls, and what they can call from.
- *
- * Team is stated rather than looked up: the platform has Teams in its own interface but
- * nothing for them in its API. It is the organisation's name, deliberately not a pod —
- * pods are how the agency splits its staff across clients, which says nothing about which
- * telephony account a call went out on.
- */
 export async function GET(req: NextRequest) {
   if (!dialerConfigured()) return NextResponse.json({ configured: false, users: [] });
 
   const scope = await resolveDialerScope(req.nextUrl.searchParams.get("actor") || "", "");
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
-  // Calling seats are the agency's; a client has no business enumerating them.
   if (scope.scope === "client") return NextResponse.json({ configured: true, users: [], numbers: [], roles: [] });
 
   const [users, numbers, roles] = await Promise.all([
@@ -34,7 +25,6 @@ export async function GET(req: NextRequest) {
   const team = dialerTeamName();
   const seat = scope.scope === "seat" ? scope.seatEmail.toLowerCase() : "";
 
-  // A member sees their own seat and the numbers assigned to it, not the account's roster.
   const rows = users.data.filter((u) => !seat || (u.email || "").toLowerCase() === seat);
   const mine = new Set(
     rows.flatMap((u) => (u.virtual_numbers || []).map((n) => String((n as { virtual_number_id?: string }).virtual_number_id || ""))).filter(Boolean),
@@ -55,13 +45,6 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/**
- * Give somebody a number to call from, or change who they are on the account.
- *
- * Writes straight through to the platform rather than being mirrored here: a number
- * assignment that existed only in our database would be a promise the phone network never
- * heard about.
- */
 export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const scope = await resolveDialerScope(String(body.actor || ""), "");
@@ -90,7 +73,6 @@ export async function PATCH(req: NextRequest) {
     const email = String(body.email || "").trim().toLowerCase();
     if (!email) return NextResponse.json({ error: "email required" }, { status: 400 });
     const patch: Record<string, unknown> = {};
-    // Only the fields actually sent, so an untouched control never overwrites a value.
     if (typeof body.first_name === "string") patch.first_name = body.first_name;
     if (typeof body.last_name === "string") patch.last_name = body.last_name;
     if (typeof body.is_active === "boolean") patch.is_active = body.is_active;

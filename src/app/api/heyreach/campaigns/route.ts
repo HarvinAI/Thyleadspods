@@ -19,6 +19,8 @@ import {
   type HeyreachLeadInput,
 } from "@/lib/heyreach";
 import { invalidateCached } from "@/lib/server-cache";
+import { isDemoProject } from "@/lib/demo-data";
+import { demoLinkedInCampaignList } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +48,9 @@ export async function GET(req: NextRequest) {
   if (!(await isStaff(req.nextUrl.searchParams.get("actor") || ""))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  if (isDemoProject(req.nextUrl.searchParams.get("projectId"))) {
+    return NextResponse.json(demoLinkedInCampaignList());
+  }
   if (!heyreachConfigured()) return NextResponse.json({ configured: false, items: [] });
   const offset = Number(req.nextUrl.searchParams.get("offset") || 0);
   const limit = Number(req.nextUrl.searchParams.get("limit") || 50);
@@ -61,10 +66,12 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "");
   const r = await role(actor);
-  if (r !== "superadmin" && r !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  if (!heyreachConfigured()) return NextResponse.json({ error: "HeyReach not connected" }, { status: 400 });
-
   const action = String(body.action || "create");
+  const isAdmin = r === "superadmin" || r === "admin";
+  const canCreate = isAdmin || r === "pod";
+  const isCreateFlow = action === "create" || action === "createList" || action === "addLeads";
+  if (!(isCreateFlow ? canCreate : isAdmin)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!heyreachConfigured()) return NextResponse.json({ error: "HeyReach not connected" }, { status: 400 });
 
   if (action === "pause" || action === "resume" || action === "start") {
     const campaignId = Number(body.campaignId);

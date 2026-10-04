@@ -1,34 +1,16 @@
-/**
- * Who is on which board, and what they are measured on.
- *
- * Two squads doing different jobs, so one ranking would be meaningless: the people
- * converting a positive reply into a meeting that happened, and the people keeping each
- * client's pipeline and data current. Ranking a data updater against a closer would say
- * nothing about either.
- *
- * Kept as data in one file rather than spread through the query, because the membership
- * changes when somebody joins or moves and nothing else should have to.
- *
- * `aliases` exist because meeting rows carry a typed display name, not an email —
- * "Manshi Kaverappa" in one place and "Manshi" in another — and a name that does not match
- * silently scores zero rather than erroring, which is the worst way for this to be wrong.
- */
 
 export type SquadKey = "meetings" | "pipeline";
 
 export type SquadMember = {
   email: string;
   name: string;
-  /** Every spelling this person's work is filed under. Matched case-insensitively. */
   aliases: string[];
 };
 
 export type Squad = {
   key: SquadKey;
   label: string;
-  /** What this squad is actually judged on, in their own terms. */
   blurb: string;
-  /** The column the ranking is built on. */
   metric: string;
   metricLabel: string;
   members: SquadMember[];
@@ -67,7 +49,6 @@ export function squadFor(key: string): Squad | undefined {
   return SQUADS.find((s) => s.key === key);
 }
 
-/** Every alias on a squad, lowercased, pointing back at the member's email. */
 export function aliasIndex(squad: Squad): Map<string, string> {
   const m = new Map<string, string>();
   for (const member of squad.members) {

@@ -22,7 +22,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
   if (!user.password) {
-    // Account was created via Google SSO and has never set a password.
     return NextResponse.json({ error: "No password is set for this account. Use \"Forgot password\" to set one." }, { status: 400 });
   }
 
@@ -32,14 +31,9 @@ export async function POST(req: NextRequest) {
   }
 
   user.password = await bcrypt.hash(newPassword, 10);
-  // A deliberate password change is a clean rotation — invalidate any older
-  // admin-issued passwords that were still accepted.
   user.extraPasswordHashes = [];
   await user.save();
 
-  // Keep the shared client-portal credential re-sendable: if a client changes
-  // their own password, remember it so an admin "send access" emails the current
-  // working password rather than a stale generated one.
   if (user.role === "client") {
     await UserModel.updateOne({ _id: user._id }, { $set: { portalPasswordPlain: newPassword } });
   }

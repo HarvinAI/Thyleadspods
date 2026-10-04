@@ -62,9 +62,6 @@ export default function ClientCard({ client, onChanged }: Props) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// JOURNEY BAR — visual timeline of all 7 stages with current highlighted
-// ─────────────────────────────────────────────────────────────────────────────
 function JourneyBar({ status }: { status: ClientStatus }) {
   const currentIdx = stageIndex(status);
   return (
@@ -97,9 +94,6 @@ function JourneyBar({ status }: { status: ClientStatus }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// NEXT-ACTION CALLOUT — plain English: what's needed and from whom
-// ─────────────────────────────────────────────────────────────────────────────
 const NEXT_ACTIONS: Record<ClientStatus, { who: string; what: string; tone: string }> = {
   new_client:           { who: "You",        what: "Send the onboarding form to the client below.",                                tone: "bg-blue-50 border-blue-200 text-blue-900" },
   form_pending:         { who: "Client",     what: "Waiting for the client to fill out the onboarding form.",                     tone: "bg-amber-50 border-amber-200 text-amber-900" },
@@ -205,8 +199,6 @@ function ClientMeta({ client, onChanged, canEdit }: { client: OnboardingClientDo
 }
 
 function StagePanel({ client, onChanged, canEdit }: { client: OnboardingClientDoc; onChanged: () => void; canEdit: boolean }) {
-  // The stage drives what's visible. Form panel is shown for new_client + form_pending.
-  // Account universe is shown from form_received → awaiting_approval. Contacts/Sheets is shown for data_team_extracting + ready.
   return (
     <>
       {(client.status === "new_client" || client.status === "form_pending") && <FormPanel client={client} onChanged={onChanged} canEdit={canEdit} />}
@@ -225,9 +217,6 @@ function StagePanel({ client, onChanged, canEdit }: { client: OnboardingClientDo
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FORM PANEL — generate + send onboarding link
-// ─────────────────────────────────────────────────────────────────────────────
 function FormPanel({ client }: { client: OnboardingClientDoc; onChanged: () => void; canEdit: boolean }) {
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
@@ -247,9 +236,6 @@ function FormPanel({ client }: { client: OnboardingClientDoc; onChanged: () => v
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FORM ANSWERS PANEL — full answer dump using ONBOARDING_FIELDS as schema
-// ─────────────────────────────────────────────────────────────────────────────
 function FormAnswersPanel({ client }: { client: OnboardingClientDoc }) {
   const [answers, setAnswers] = useState<Record<string, unknown> | null>(null);
   const [submittedAt, setSubmittedAt] = useState<string | null>(null);
@@ -299,7 +285,6 @@ function FormAnswersPanel({ client }: { client: OnboardingClientDoc }) {
 }
 
 function fallbackFromClient(field: OnboardingFieldDef, client: OnboardingClientDoc): unknown {
-  // If the answers endpoint is empty for any reason, fall back to the denormalized fields on the client doc.
   if (field.key === "icp") return client.icp;
   if (field.key === "jobTitles") return client.jobTitles;
   if (field.key === "competitors") return client.competitors;
@@ -332,9 +317,6 @@ function FormAnswerCard({ field, value }: { field: OnboardingFieldDef; value: un
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ACCOUNTS PANEL — Apollo search + manual paste + send-for-approval
-// ─────────────────────────────────────────────────────────────────────────────
 function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClientDoc; onChanged: () => void; canEdit: boolean }) {
   const { user } = useAuth();
   const [accounts, setAccounts] = useState<OnboardingAccountDoc[]>([]);
@@ -346,11 +328,8 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  // Apollo form
   const [perPage, setPerPage] = useState(10);
-  // Paste form
   const [pasteText, setPasteText] = useState("");
-  // Send form
   const [sendRecipient, setSendRecipient] = useState(client.contactEmail || "");
 
   useEffect(() => {
@@ -394,7 +373,7 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
         error?: string; isLive?: boolean; inserted?: number; skipped?: number; totalFound?: number;
         filters?: { industry?: string[]; geos?: string[]; employeeCountMin?: number; employeeCountMax?: number; rationale?: string; resolvedFrom?: string; llmProvider?: string };
       } = {};
-      try { data = JSON.parse(raw); } catch { /* non-json (e.g. 500 html page) */ }
+      try { data = JSON.parse(raw); } catch {  }
       if (!res.ok) {
         setMsg(`Failed (${res.status}): ${data.error || raw.slice(0, 200) || res.statusText}`);
         return;
@@ -586,9 +565,6 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// APPROVAL PANEL — record client approval (or rejection); advances stage
-// ─────────────────────────────────────────────────────────────────────────────
 function ApprovalPanel({ client, onChanged, canEdit }: { client: OnboardingClientDoc; onChanged: () => void; canEdit: boolean }) {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -600,13 +576,11 @@ function ApprovalPanel({ client, onChanged, canEdit }: { client: OnboardingClien
     setBusy(true);
     setMsg(null);
     try {
-      // 1. flip every pending account to approved
       await fetch("/api/onboarding/accounts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actorRole: user.role, action: "approve-all", clientId: client.id }),
       });
-      // 2. advance client status + trigger Data-Team email
       const res2 = await fetch("/api/onboarding/clients", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -635,7 +609,6 @@ function ApprovalPanel({ client, onChanged, canEdit }: { client: OnboardingClien
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actorRole: user.role, action: "reject-all", clientId: client.id }),
       });
-      // Move back to accounts_in_progress so GTME can re-source.
       await fetch("/api/onboarding/clients", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -673,9 +646,6 @@ function ApprovalPanel({ client, onChanged, canEdit }: { client: OnboardingClien
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// CONTACTS PANEL — Google Sheets import + manual add for the Data Team
-// ─────────────────────────────────────────────────────────────────────────────
 function ContactsPanel({ client, onChanged, canEdit }: { client: OnboardingClientDoc; onChanged: () => void; canEdit: boolean }) {
   const { user } = useAuth();
   const [contacts, setContacts] = useState<OnboardingContactDoc[]>([]);
@@ -833,9 +803,6 @@ function ContactsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DANGER ZONE — delete client + cascade
-// ─────────────────────────────────────────────────────────────────────────────
 function DangerZone({ client, onChanged }: { client: OnboardingClientDoc; onChanged: () => void }) {
   const { user } = useAuth();
   async function del() {
@@ -853,9 +820,6 @@ function DangerZone({ client, onChanged }: { client: OnboardingClientDoc; onChan
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// AGENT INSIGHTS PANEL — 4-agent AI pipeline (research / demand / icp / synthesis)
-// ─────────────────────────────────────────────────────────────────────────────
 type AgentKind = "research" | "demand" | "icp" | "synthesis";
 interface AgentResult {
   kind: AgentKind;
@@ -938,8 +902,6 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
       if (!ignore) setLoading(false);
     };
     tick();
-    // While a run is in progress, poll every 2s. Otherwise refresh every 30s
-    // (cheap insurance against another tab kicking off a run).
     const interval = setInterval(() => { if (!cancelled) tick(); }, 2000);
     return () => { ignore = true; cancelled = true; clearInterval(interval); };
   }, [client.id]);
@@ -973,13 +935,11 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
   const isRunning = run?.status === "running" || busy;
   const tokenTotal = (run?.totalInputTokens ?? 0) + (run?.totalOutputTokens ?? 0);
 
-  // Provider label is whatever model the agents reported. If they're a mix, show the first non-mock.
   const providerModel = (run?.agents || []).find((a) => a.model && a.model !== "mock")?.model || "mock";
   const providerLabel = providerLabelFromModel(providerModel);
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
-      {/* Header row: title + status + provider + run button */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
           <Bot size={14} className="text-[#C94C1E]" />
@@ -1011,7 +971,6 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
         )}
       </div>
 
-      {/* Plain-English explainer of what this panel does */}
       <div className="bg-[#FEF3EE] border border-[#C94C1E]/15 rounded-lg p-2.5 text-[11px] text-slate-600">
         <p className="font-semibold text-[#C94C1E] mb-0.5">What is this?</p>
         <p>
@@ -1099,8 +1058,6 @@ function providerLabelFromModel(model: string): string {
   return model;
 }
 
-// Tiny markdown renderer — handles headings, bold, italic, code, lists, and paragraphs.
-// Keeps the bundle thin (no react-markdown dep) while making agent output readable.
 function MarkdownRender({ text }: { text: string }) {
   const lines = text.split(/\r?\n/);
   const blocks: React.ReactNode[] = [];
@@ -1108,7 +1065,6 @@ function MarkdownRender({ text }: { text: string }) {
   let key = 0;
 
   function inline(s: string): React.ReactNode {
-    // Order matters: code first, then bold, then italic.
     const parts: React.ReactNode[] = [];
     let rest = s;
     let pk = 0;
@@ -1142,7 +1098,6 @@ function MarkdownRender({ text }: { text: string }) {
   while (i < lines.length) {
     const line = lines[i];
 
-    // Heading
     const h = line.match(/^(#{1,6})\s+(.*)$/);
     if (h) {
       const level = h[1].length;
@@ -1154,7 +1109,6 @@ function MarkdownRender({ text }: { text: string }) {
       continue;
     }
 
-    // List (consecutive `-` or `*` or `1.` lines)
     if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) {
@@ -1169,27 +1123,23 @@ function MarkdownRender({ text }: { text: string }) {
       continue;
     }
 
-    // Blockquote
     if (line.startsWith(">")) {
       blocks.push(<p key={key++} className="text-[10.5px] text-slate-500 italic border-l-2 border-slate-200 pl-2 ml-1">{inline(line.slice(1).trim())}</p>);
       i++;
       continue;
     }
 
-    // Horizontal rule
     if (/^---+$/.test(line.trim())) {
       blocks.push(<hr key={key++} className="border-slate-200 my-2" />);
       i++;
       continue;
     }
 
-    // Empty line — paragraph break (skip)
     if (line.trim() === "") {
       i++;
       continue;
     }
 
-    // Paragraph: gather consecutive non-empty, non-heading, non-list lines
     const para: string[] = [];
     while (i < lines.length && lines[i].trim() !== "" && !/^(#{1,6})\s+/.test(lines[i]) && !/^\s*([-*]|\d+\.)\s+/.test(lines[i]) && !lines[i].startsWith(">")) {
       para.push(lines[i]);
@@ -1207,7 +1157,6 @@ function AgentStatusPill({ status }: { status: AgentResult["status"] }) {
   return <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 inline-flex items-center gap-0.5"><Loader2 size={9} className="animate-spin" /> running</span>;
 }
 
-// Parse pasted accounts: either one company per line, or comma-separated columns.
 function parsePastedAccounts(text: string): { companyName: string; domain?: string; linkedinUrl?: string; websiteUrl?: string }[] {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return [];

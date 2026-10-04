@@ -4,11 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { ShieldAlert, LogOut, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
-// Always-visible reminder that you are acting inside someone else's workspace.
-//
-// The switch has real teeth — full control, every scoped query answering as that
-// company — so the one thing it must never be is silent. It also expires, and the
-// countdown here is what makes that visible rather than surprising.
 
 type Acting = { companyId: string; name?: string; until: string } | null;
 
@@ -18,9 +13,6 @@ export default function WorkspaceBanner() {
   const [busy, setBusy] = useState(false);
 
   const check = useCallback(async () => {
-    // Keyed on the switch itself. Checking accountType here hid the banner precisely
-    // when it matters: a switched-in admin is PRESENTED as the company, so that test
-    // excluded the only case the banner exists for.
     if (!user?.email) { setActing(null); return; }
     if (user.accountType === "enterprise" && !user.impersonating) { setActing(null); return; }
     try {

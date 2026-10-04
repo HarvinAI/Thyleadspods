@@ -44,11 +44,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "This account has been removed. Contact an administrator to be re-invited." }, { status: 403 });
   }
 
-  // Existing accounts (including superadmin-invited external users) can sign in
-  // with Google regardless of domain. Brand-new self-signup stays restricted to
-  // @thyleads.com — external users must be invited by the superadmin first.
   if (!user) {
-    const allowed = payload.email.toLowerCase().endsWith("@thyleads.com") || payload.email.toLowerCase() === "akash21052000singh@gmail.com";
+    const allowed = payload.email.toLowerCase().endsWith("@thyleads.com") || payload.email.toLowerCase().endsWith("@harvin.ai") || payload.email.toLowerCase() === "akash21052000singh@gmail.com";
     if (!allowed) {
       return NextResponse.json({ error: "No account found for this email. Ask an administrator to invite you." }, { status: 403 });
     }

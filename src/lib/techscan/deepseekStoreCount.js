@@ -3,9 +3,6 @@ const { getDb } = require('./db');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/**
- * Make a single API call to Groq. Returns the content string or '' on failure.
- */
 function callGroq(body, apiKey) {
   return new Promise((resolve, reject) => {
     const postData = JSON.stringify(body);
@@ -41,10 +38,6 @@ function callGroq(body, apiKey) {
   });
 }
 
-/**
- * Check MongoDB cache for a previously stored AI store count.
- * Returns the cached count (number) or null if not cached / expired.
- */
 async function getCachedStoreCount(domain) {
   try {
     const db = await getDb();
@@ -56,9 +49,6 @@ async function getCachedStoreCount(domain) {
   return null;
 }
 
-/**
- * Save AI store count to MongoDB cache (90-day TTL).
- */
 async function cacheStoreCount(domain, storeCount) {
   try {
     const db = await getDb();
@@ -79,16 +69,9 @@ async function cacheStoreCount(domain, storeCount) {
   } catch {}
 }
 
-/**
- * Ask AI (via Groq free tier) to extract the store count from page content.
- * Checks DB cache first. Retries up to 2 times on rate limits.
- * Returns a number (0 if it can't determine).
- */
 async function getStoreCountFromAI(pageText, brandUrl) {
-  // Normalize domain
   const domain = brandUrl.replace(/^https?:\/\//, '').replace(/^www\d*\./, '').replace(/\/.*$/, '').toLowerCase();
 
-  // Check cache first
   const cached = await getCachedStoreCount(domain);
   if (cached !== null) {
     return cached;
@@ -97,7 +80,6 @@ async function getStoreCountFromAI(pageText, brandUrl) {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return 0;
 
-  // Extract only header + footer + nav from HTML (store info lives there, not in body content)
   const cleanTag = (html) => html
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
@@ -107,7 +89,6 @@ async function getStoreCountFromAI(pageText, brandUrl) {
 
   let parts = [];
 
-  // Extract <header>, <nav>, <footer> tags
   const headerMatch = pageText.match(/<header[\s\S]*?<\/header>/gi) || [];
   const navMatch = pageText.match(/<nav[\s\S]*?<\/nav>/gi) || [];
   const footerMatch = pageText.match(/<footer[\s\S]*?<\/footer>/gi) || [];
@@ -116,7 +97,6 @@ async function getStoreCountFromAI(pageText, brandUrl) {
   for (const n of navMatch) parts.push(cleanTag(n));
   for (const f of footerMatch) parts.push(cleanTag(f));
 
-  // If no semantic tags found, fall back to first 1000 + last 1000 chars of stripped text
   if (parts.length === 0) {
     const stripped = cleanTag(pageText);
     if (stripped.length > 2000) {
@@ -153,7 +133,6 @@ ${trimmed}`;
     max_tokens: 20,
   };
 
-  // Retry up to 2 times on 429 rate limits
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const result = await callGroq(body, apiKey);
@@ -164,12 +143,11 @@ ${trimmed}`;
         if (parsed > 0 && parsed < 5000) count = parsed;
       }
 
-      // Cache the result (even 0s, to avoid re-calling)
       await cacheStoreCount(domain, count);
       return count;
     } catch (err) {
       if (err.code === 429 && attempt < 2) {
-        const wait = (attempt + 1) * 5000; // 5s, 10s
+        const wait = (attempt + 1) * 5000;
         await sleep(wait);
         continue;
       }

@@ -43,12 +43,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "email_account_ids required" }, { status: 400 });
   }
   try {
-    // Replace the campaign's senders with EXACTLY this set (adds newly selected,
-    // removes deselected) so changing the sender actually takes effect instead of
-    // keeping the previous account.
     const result = await setCampaignEmailAccounts(id, ids);
-    // Store the senders in Harvin as EMAIL ADDRESSES. The provider's numeric account ids
-    // are meaningless anywhere else, so a campaign recorded by id could never be rebuilt.
     const attached = await fetchCampaignEmailAccounts(id).catch(() => []);
     const emails = attached
       .filter((a) => ids.includes(Number((a as { id?: number }).id)))

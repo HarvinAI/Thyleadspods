@@ -20,7 +20,7 @@ import type { LucideIcon } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import type { PodInfo } from "@/lib/pod-context";
 import { useData, type ClientProject } from "@/lib/data-context";
-import { isClevertapC4sClient } from "@/lib/client-data";
+import { achievedStatusFor } from "@/lib/client-data";
 import { getWeeklyTargetFromMonthly, getExpectedMeetingsToDate } from "@/lib/week-range";
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
@@ -45,10 +45,6 @@ const healthConfig: Record<HealthStatus, { bg: string; text: string; border: str
   green: { bg: "bg-emerald-100", text: "text-emerald-800", border: "border-emerald-300", label: "On Track", icon: CheckCircle2, iconColor: "text-emerald-600" },
 };
 
-// Soft, professional chip colors assigned per member (by name) so a row of
-// assigned members reads as distinct people rather than one block of amber.
-// Distinct cool tones only — NOT red/green/yellow (those signal health status) and
-// no purple (off-theme), so a row reads as distinct people without color clashes.
 const MEMBER_CHIP_PALETTE = [
   "bg-blue-50 border-blue-200 text-blue-700",
   "bg-sky-50 border-sky-200 text-sky-700",
@@ -201,9 +197,6 @@ function EditableNameCell({ project, editable, onSave, href, remarkCount, static
   const [websiteDraft, setWebsiteDraft] = useState(project.websiteUrl || "");
   const [logoBroken, setLogoBroken] = useState(false);
 
-  // A company gets its mark, fetched from its website. An SDR is a person: there is no
-  // logo to fetch and no website to fetch one from, so their initials stand in — a
-  // building icon over somebody's name reads as a company that failed to load.
   const logoSrc = isPerson ? "" : (project.logoUrl || (project.websiteUrl ? logoFromWebsite(project.websiteUrl) : "") || staticLogoSrc || "");
   const initials = (project.clientName || "")
     .trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "?";
@@ -485,7 +478,6 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
   const { projects, addProject, updateProject, details } = useData();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
-  // An enterprise workspace lists people and their territories, not clients and staff.
   const isEnterprise = user?.accountType === "enterprise";
   const isEntAdmin = isEnterprise && user?.entRole === "ent_admin";
   const { addNotification } = useNotifications();
@@ -524,10 +516,6 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
     return counts;
   }, [details, selectedMonths, selectedYear]);
 
-  // Which clients to show for the selected month(s):
-  //  - past months → clients that had Meeting Details activity that month
-  //  - current/future month → every currently-active (non-archived) client, since an
-  //    active client may not have booked a meeting this month yet.
   const monthScope = useMemo(() => {
     if (selectedMonths.length === 0) return null;
     const hasData = new Set<string>();
@@ -559,8 +547,12 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
   function getFilteredSignupDone(project: ClientProject): number {
     return projectSignupDoneCounts[project.id] || 0;
   }
+  function measuresSignups(project: ClientProject): boolean {
+    return achievedStatusFor(project.clientName, project.id) === "signupCompleted";
+  }
+
   function achievedFor(project: ClientProject): { value: number; isSignup: boolean } {
-    if (isClevertapC4sClient(project.clientName, project.id)) return { value: getFilteredSignupDone(project), isSignup: true };
+    if (measuresSignups(project)) return { value: getFilteredSignupDone(project), isSignup: true };
     return { value: getFilteredCompleted(project), isSignup: false };
   }
 
@@ -664,7 +656,6 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
 
   const filteredProjects = projects
     .filter((p) => (showArchived ? p.archived : !p.archived))
-    // Month scope applies only to the active list — the archive shows every archived project.
     .filter((p) => showArchived || !monthScope || monthScope.hasData.has(p.id) || (monthScope.includesCurrentOrFuture && !p.archived))
     .filter((p) => p.clientName.toLowerCase().includes(searchTerm.toLowerCase()))
     .slice()
@@ -691,14 +682,9 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
     const primaryPodId = inferredPodIds.size > 0 ? Array.from(inferredPodIds)[0] : "";
 
     const monthlyInt = Number(newClient.monthlyTargetInternal) || 0;
-    // An SDR row belongs to the company that created it. Without the marker it would be
-    // written as one of the agency's own clients and appear on our dashboard — the exact
-    // leak the tenancy scoping exists to prevent, introduced from the other end.
     const entCompanyId = isEnterprise ? (user?.companyId || "") : "";
     const project: ClientProject = {
       id: isEnterprise ? `${entCompanyId}__${Date.now().toString(36)}` : `p${Date.now()}`,
-      // For an SDR the territory lives where a client's code would — same column, and it
-      // is what the Region cell reads and edits.
       clientId: isEnterprise ? newSdrTerritory.trim() : `CLT-${1000 + nextNum}`,
       clientName: newClient.clientName.trim(),
       assignedPod: isEnterprise ? "" : primaryPodId,
@@ -732,11 +718,10 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
   function exportProjects() {
     const headers = ["Client ID", "Client Name", "Members", "Monthly Target", "Weekly Target", "Achieved", "Completion %", "Pipeline", "Health"];
     const rows = filteredProjects.map((p) => {
-      const completed = getFilteredCompleted(p);
       const achieved = achievedFor(p).value;
-      const pct = p.monthlyTargetInternal > 0 ? Math.round((completed / p.monthlyTargetInternal) * 100) : 0;
+      const pct = p.monthlyTargetInternal > 0 ? Math.round((achieved / p.monthlyTargetInternal) * 100) : 0;
       const expectedToDate = getExpectedMeetingsToDate(p.monthlyTargetInternal);
-      const healthPct = expectedToDate === 0 ? 0 : Math.round((completed / expectedToDate) * 100);
+      const healthPct = expectedToDate === 0 ? 0 : Math.round((achieved / expectedToDate) * 100);
       const health = healthPct >= 75 ? "On Track" : healthPct >= 50 ? "Needs Attention" : "At Risk";
       const weekly = getWeeklyTargetFromMonthly(p.monthlyTargetInternal);
       const members = (p.assignedMembers || []).join(" · ");
@@ -804,8 +789,6 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
             />
             {isEnterprise ? (
-              // A territory, not a roster: an SDR row belongs to one person, so there is
-              // nobody to assign to it.
               <input
                 placeholder="Territory"
                 value={newSdrTerritory}
@@ -941,12 +924,12 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredProjects.map((project) => {
-                  const completed = getFilteredCompleted(project);
+                  const achievedNow = achievedFor(project).value;
                   const booked = getFilteredBooked(project);
-                  const percent = project.monthlyTargetInternal === 0 ? 0 : Math.round((completed / project.monthlyTargetInternal) * 100);
+                  const percent = project.monthlyTargetInternal === 0 ? 0 : Math.round((achievedNow / project.monthlyTargetInternal) * 100);
                   const weeklyTarget = getWeeklyTarget(project);
                   const expectedToDate = getExpectedMeetingsToDate(project.monthlyTargetInternal);
-                  const healthPct = expectedToDate === 0 ? 0 : Math.round((completed / expectedToDate) * 100);
+                  const healthPct = expectedToDate === 0 ? 0 : Math.round((achievedNow / expectedToDate) * 100);
                   const completionStatus = getHealthStatus(percent);
                   const health = getHealthStatus(healthPct);
                   const hc = healthConfig[health];
@@ -967,8 +950,6 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                       />
 
                       {isEnterprise ? (
-                        // The column is the SDR's territory, so it holds one editable
-                        // value rather than a roster of people.
                         <RegionCell
                           value={project.clientId || ""}
                           editable={isEntAdmin}
@@ -986,7 +967,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                       <EditableTargetCell value={weeklyTarget} editable={false} onSave={() => {}} />
 
                       <td className="px-3 py-4 overflow-hidden">
-                        <div className="flex items-center gap-2 min-w-0" title={`${completed} of ${project.monthlyTargetInternal} monthly target (${percent}%)`}>
+                        <div className="flex items-center gap-2 min-w-0" title={`${achievedNow} of ${project.monthlyTargetInternal} monthly target (${percent}%)`}>
                           <div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all duration-500 ease-out ${
@@ -1006,7 +987,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                           const ach = achievedFor(project);
                           return (
                             <>
-                              <span className="text-base font-semibold text-slate-900 tabular-nums" title={ach.isSignup ? `${ach.value} signup done of ${project.monthlyTargetInternal} monthly target` : `${ach.value} of ${project.monthlyTargetInternal} monthly target`}>
+                              <span className="text-base font-semibold text-slate-900 tabular-nums" title={ach.isSignup ? `${ach.value} signups completed of ${project.monthlyTargetInternal} monthly target` : `${ach.value} meetings held of ${project.monthlyTargetInternal} monthly target`}>
                                 {ach.value}/{project.monthlyTargetInternal || "?"}
                               </span>
                               {!ach.isSignup && booked > 0 && (
@@ -1037,10 +1018,10 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                         <div className="flex justify-center items-center gap-1.5">
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border whitespace-nowrap ${hc.bg} ${hc.text} ${hc.border}`}
-                            title={expectedToDate === 0 ? "No monthly target set" : `${completed} of ${expectedToDate} expected by today (${healthPct}%)`}
+                            title={expectedToDate === 0 ? "No monthly target set" : `${achievedNow} of ${expectedToDate} expected by today (${healthPct}%)`}
                           >
                             <StatusIcon size={14} className={`shrink-0 ${hc.iconColor}`} />
-                            <span className="truncate">{hc.label} · {completed}/{expectedToDate || "?"} <span className="opacity-60">today</span></span>
+                            <span className="truncate">{hc.label} · {achievedNow}/{expectedToDate || "?"} <span className="opacity-60">today</span></span>
                           </span>
                           {isAdmin && (
                             <button

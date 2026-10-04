@@ -12,7 +12,6 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  // Persist the digest as a loop_review audit log entry — operator records that they reviewed.
   await connectDB();
   const body = await req.json().catch(() => ({}));
   const reviewer = String(body.reviewer || "").toLowerCase().trim();

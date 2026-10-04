@@ -321,9 +321,6 @@ export default function AttendancePage() {
     return () => { ignore = true; };
   }, [fetchRegRequests]);
 
-  // A company's workspace head runs their own team, so they get the same team-wide
-  // attendance view an agency admin has — over their own people only, since the member
-  // list is already tenancy-scoped.
   const isEntAdmin = user?.accountType === "enterprise" && user?.entRole === "ent_admin";
   const isAdmin = user?.role === "admin" || user?.role === "superadmin" || isEntAdmin;
   const isSuperadmin = user?.role === "superadmin";
@@ -1190,7 +1187,6 @@ export default function AttendancePage() {
               const rows: Row[] = [];
               const seenNames = new Set<string>();
 
-              // 1. Pod members — DEDUPED by user (same person in 2 pods = 1 row).
               const memberToPods = new Map<string, { name: string; pods: { id: string; name: string; color: string }[] }>();
               for (const pod of pods) {
                 for (const member of pod.members) {
@@ -1231,7 +1227,6 @@ export default function AttendancePage() {
                 seenNames.add(key);
               }
 
-              // 2. Admins + superadmin from the seed roster (so they show as cards too).
               for (const u of SEED_USERS) {
                 if (u.role !== "admin" && u.role !== "superadmin") continue;
                 if (removedSet.has(firstToken(u.name))) continue;
@@ -1259,8 +1254,6 @@ export default function AttendancePage() {
                 seenNames.add(firstToken(u.name));
               }
 
-              // 2b. Every added member (any staff user) from their join date onward,
-              // even if they aren't assigned to any pod yet.
               const viewedDate = podAttendanceDate || todayDate;
               for (const m of rosterMembers) {
                 if (m.role !== "pod" && m.role !== "admin" && m.role !== "superadmin") continue;
@@ -1296,7 +1289,6 @@ export default function AttendancePage() {
                 seenNames.add(key);
               }
 
-              // 3. Any attendance records for people we still haven't listed.
               for (const rec of podAttendanceRecords) {
                 if (removedSet.has(firstToken(rec.userName))) continue;
                 if (seenNames.has(firstToken(rec.userName))) continue;
@@ -2338,7 +2330,7 @@ export default function AttendancePage() {
             <div className="px-6 pt-6 pb-4 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Holiday List 2026</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Thyleads — Official Holidays</p>
+                <p className="text-xs text-slate-400 mt-0.5">Harvin — Official Holidays</p>
               </div>
               <button onClick={() => setShowHolidays(false)} className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors text-xl leading-none">&times;</button>
             </div>

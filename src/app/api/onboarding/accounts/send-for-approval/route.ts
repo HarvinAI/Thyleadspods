@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
         </thead>
         <tbody>${rows}</tbody>
       </table>
-      <p style="margin-top:16px;">— Thyleads</p>
+      <p style="margin-top:16px;">— Harvin</p>
     </div>`;
 
   await OnboardingClient.findByIdAndUpdate(clientId, {

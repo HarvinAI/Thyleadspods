@@ -6,6 +6,8 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { clientOwnsProject } from "@/lib/portal-access";
 import { heyreachConfigured, heyreachConversationsFor } from "@/lib/heyreach";
 import { wrap } from "@/lib/server-cache";
+import { isDemoProject } from "@/lib/demo-data";
+import { demoLinkedInConversations } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +29,15 @@ export async function GET(req: NextRequest) {
   if (!(await canRead(actor, projectId))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   await connectDB();
-  const link = await HeyreachLink.findOne({ projectId }).lean<{ campaignIds?: number[] }>();
-  const campaignIds = (link?.campaignIds || []).filter((n) => Number.isFinite(n));
+  if (isDemoProject(projectId)) return NextResponse.json(demoLinkedInConversations());
+  const links = await HeyreachLink.find({}).select("projectId campaignIds").lean<Array<{ projectId: string; campaignIds?: number[] }>>();
+  const num = (list?: number[]) => (list || []).map(Number).filter((n) => Number.isFinite(n));
+  const campaignIds = num(links.find((l) => l.projectId === projectId)?.campaignIds);
+  const foreignCampaignIds = links.filter((l) => l.projectId !== projectId).flatMap((l) => num(l.campaignIds));
   if (!heyreachConfigured() || campaignIds.length === 0) {
     return NextResponse.json({ configured: heyreachConfigured(), linked: campaignIds.length > 0, items: [], totalCount: 0 });
   }
-  const data = await wrap(`heyreach-client-inbox:${projectId}`, 30_000, () => heyreachConversationsFor(campaignIds, 0, 50));
+  const data = await wrap(`heyreach-client-inbox:${projectId}`, 30_000, () =>
+    heyreachConversationsFor({ campaignIds, foreignCampaignIds }, 0, 50));
   return NextResponse.json({ configured: true, linked: true, ...data });
 }

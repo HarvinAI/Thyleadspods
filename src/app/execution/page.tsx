@@ -5,13 +5,13 @@ import { Activity, AlertTriangle, CheckCircle2, Loader2, RefreshCw, Server, Play
 import { useAuth } from "@/lib/auth-context";
 
 type Provider = { id: string; ok: boolean; latencyMs: number; error?: string };
-type Drift = { harvinId: string; projectId: string; provider: string; externalId: string; desired: string; actual: string; sync: string; error: string; lastVerifiedAt: string | null };
-type DeadJob = { id: string; operation: string; provider: string; harvinId: string; attempts: number; error: string; at: string | null };
-type Audit = { harvinId: string; actorEmail?: string; action: string; provider?: string; requestedState?: string; observedState?: string; outcome: string; attempt?: number; error?: string; at: string };
+type Drift = { harvinId: string; name?: string; clientName?: string; projectId: string; provider: string; externalId: string; desired: string; actual: string; lastKnown?: string; sync: string; error: string; lastVerifiedAt: string | null };
+type DeadJob = { id: string; operation: string; provider: string; harvinId: string; name?: string; clientName?: string; attempts: number; error: string; at: string | null };
+type Audit = { harvinId: string; name?: string; clientName?: string; deleted?: boolean; externalId?: string; actorEmail?: string; action: string; provider?: string; requestedState?: string; observedState?: string; outcome: string; attempt?: number; error?: string; at: string };
 type Data = {
   providers: Provider[];
   queue: { queued: number; running: number; verifying: number; dead: number; succeeded24h: number; failed24h: number };
-  campaigns: { bound: number; outOfSync: number };
+  campaigns: { bound: number; outOfSync: number; mirrored: number };
   drift: Drift[];
   deadJobs: DeadJob[];
   audit: Audit[];
@@ -22,10 +22,22 @@ type MigrationPreview = {
   ok: boolean; campaignName: string; from: string | null; to: string;
   canProceed: boolean; blockers: string[]; unsupported: string[];
   mailboxes: { ready: string[]; missing: string[] };
-  totals: { leads: number; suppressed: number; terminalSkipped: number };
+  totals: { leads: number; moving: number; finished: number; suppressed: number; terminalSkipped: number };
   sequenceSteps: number;
   cohorts: Array<{ label: string; fromStep: number; leads: number; remainingSteps: number; firstSendInDays: number }>;
 };
+type Candidate = {
+  id: string; projectId: string; clientName: string; name: string; status: string;
+  smartleadCampaignId: number | null;
+  sequenceSteps: number; mailboxes: string[]; mailboxesMissing: string[];
+  leads: number; leadsTerminal: number;
+  ready: boolean; blockers: string[]; alreadyOn?: string; goneOnProvider?: boolean;
+};
+type Candidates = {
+  to: string; toLabel: string; total: number; ready: number; blocked: number;
+  alreadyMoved: number; goneOnProvider: number; senderListError: string; sendersToConnect: string[]; rows: Candidate[];
+};
+
 type MigrationRun = {
   ok: boolean; created: Array<{ externalId: string; cohort: string; leads: number }>;
   steps: Array<{ step: string; ok: boolean; detail?: string; ms: number }>;
@@ -62,7 +74,6 @@ export default function ExecutionControlCenter() {
     return () => clearInterval(t);
   }, [load]);
 
-  // --- provider migration -----------------------------------------------------------
   const [migId, setMigId] = useState("");
   const [migTo, setMigTo] = useState("instantly");
   const [preview, setPreview] = useState<MigrationPreview | null>(null);
@@ -94,6 +105,59 @@ export default function ExecutionControlCenter() {
       await load();
     } catch (e) { setMigError(e instanceof Error ? e.message : "Network error"); }
     finally { setBusy(""); }
+  }
+
+  const [cand, setCand] = useState<Candidates | null>(null);
+  const [candErr, setCandErr] = useState("");
+  const [sel, setSel] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  const [readyOnly, setReadyOnly] = useState(true);
+  const [showSenders, setShowSenders] = useState(false);
+  const [bulk, setBulk] = useState<{ done: number; total: number; log: Array<{ name: string; ok: boolean; note: string }> } | null>(null);
+
+  const loadCandidates = useCallback(async () => {
+    if (!user?.email) return;
+    setCandErr("");
+    try {
+      const res = await fetch(`/api/execution/migrate/candidates?actor=${encodeURIComponent(user.email)}&to=${encodeURIComponent(migTo)}`, { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) { setCandErr(json.error || "Failed to load campaigns"); return; }
+      setCand(json);
+    } catch (e) { setCandErr(e instanceof Error ? e.message : "Network error"); }
+  }, [user?.email, migTo]);
+
+  useEffect(() => { void loadCandidates(); }, [loadCandidates]);
+
+  const visible = (cand?.rows || []).filter((r) => {
+    if (readyOnly && !r.ready) return false;
+    const needle = search.trim().toLowerCase();
+    if (!needle) return true;
+    return `${r.name} ${r.clientName} ${r.id} ${r.smartleadCampaignId ?? ""}`.toLowerCase().includes(needle);
+  });
+
+  async function migrateSelected() {
+    const queue = visible.filter((r) => sel.includes(r.id) && r.ready);
+    if (queue.length === 0) return;
+    setBusy("bulk"); setMigError("");
+    setBulk({ done: 0, total: queue.length, log: [] });
+    for (const row of queue) {
+      let note = "", ok = false;
+      try {
+        const res = await fetch("/api/execution/migrate", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: user?.email || "", harvinId: row.id, to: migTo, acceptUnsupported: true }),
+        });
+        const json = await res.json();
+        ok = !!json.ok;
+        note = ok ? `${(json.created || []).length} campaign(s) built` : (json.error || (json.blockers || []).join("; ") || "did not complete");
+      } catch (e) {
+        note = e instanceof Error ? e.message : "network error";
+      }
+      setBulk((p) => p ? { ...p, done: p.done + 1, log: [...p.log, { name: row.name || row.id, ok, note }] } : p);
+    }
+    setSel([]);
+    await Promise.all([load(), loadCandidates()]);
+    setBusy("");
   }
 
   async function act(path: string, label: string) {
@@ -131,7 +195,6 @@ export default function ExecutionControlCenter() {
         </div>
       </div>
 
-      {/* Provider health */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {data.providers.map((p) => (
           <div key={p.id} className={`rounded-xl border p-4 ${p.ok ? "bg-white border-slate-200" : "bg-rose-50 border-rose-200"}`}>
@@ -161,12 +224,139 @@ export default function ExecutionControlCenter() {
         </div>
       </div>
 
-      {/* Provider migration */}
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2 flex-wrap">
+          <Server size={14} className="text-[#C94C1E]" />
+          <span className="text-[13.5px] font-bold text-slate-900">Campaigns still on Smartlead</span>
+          {cand && (
+            <span className="text-[11.5px] text-slate-400 ml-1">
+              {cand.total} total · <span className="text-[#3F7D62] font-semibold">{cand.ready} ready to move</span> · {cand.blocked} blocked
+              {cand.goneOnProvider > 0 ? ` · ${cand.goneOnProvider} deleted on Smartlead` : ""}
+              {cand.alreadyMoved > 0 ? ` · ${cand.alreadyMoved} already on ${cand.toLabel}` : ""}
+            </span>
+          )}
+          <button onClick={() => void loadCandidates()} className="ml-auto text-[11.5px] font-semibold text-slate-500 hover:text-[#C94C1E] inline-flex items-center gap-1">
+            <RefreshCw size={11} /> Refresh
+          </button>
+        </div>
+
+        {candErr && <p className="mx-5 my-4 px-3 py-2 text-[12px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{candErr}</p>}
+
+        {cand && cand.sendersToConnect.length > 0 && (
+          <div className="mx-5 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-[12px] font-bold text-amber-900 flex items-center gap-1.5">
+                <ShieldAlert size={13} /> Connect {cand.sendersToConnect.length} sender{cand.sendersToConnect.length === 1 ? "" : "s"} on {cand.toLabel} first
+              </p>
+              <button onClick={() => setShowSenders((v) => !v)} className="text-[11.5px] font-semibold text-amber-900 hover:underline">
+                {showSenders ? "Hide" : "Show all"}
+              </button>
+              <button onClick={() => void navigator.clipboard?.writeText(cand.sendersToConnect.join("\n"))}
+                className="text-[11.5px] font-semibold text-amber-900 hover:underline">Copy list</button>
+            </div>
+            <p className="text-[11.5px] text-amber-800 mt-1 break-words">
+              {showSenders ? cand.sendersToConnect.join(", ") : `${cand.sendersToConnect.slice(0, 6).join(", ")}${cand.sendersToConnect.length > 6 ? ` … and ${cand.sendersToConnect.length - 6} more` : ""}`}
+            </p>
+            <p className="text-[11px] text-amber-700/80 mt-1">A mailbox&apos;s authorisation belongs to the provider holding it, so it cannot be transferred. Every campaign sending from these stays blocked until they are connected.</p>
+          </div>
+        )}
+
+        <div className="px-5 py-3 flex items-center gap-2 flex-wrap">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search campaign, client or id…"
+            className="w-[300px] px-3 py-2 border border-slate-200 rounded-lg text-[12.5px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]" />
+          <label className="inline-flex items-center gap-1.5 text-[12px] text-slate-600">
+            <input type="checkbox" checked={readyOnly} onChange={(e) => { setReadyOnly(e.target.checked); setSel([]); }} />
+            Ready only
+          </label>
+          <button
+            onClick={() => setSel(sel.length === visible.filter((r) => r.ready).length ? [] : visible.filter((r) => r.ready).map((r) => r.id))}
+            className="text-[12px] font-semibold text-[#C94C1E] hover:underline">
+            {sel.length > 0 ? "Clear selection" : "Select all ready"}
+          </button>
+          <button onClick={() => void migrateSelected()} disabled={!!busy || sel.length === 0}
+            className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40">
+            {busy === "bulk" ? <Loader2 size={13} className="animate-spin" /> : <ArrowRightLeft size={13} />}
+            Move {sel.length || ""} to {migTo}
+          </button>
+        </div>
+
+        {bulk && (
+          <div className="mx-5 mb-4 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5">
+            <p className="text-[12px] font-bold text-slate-900">Moving {bulk.done} of {bulk.total}</p>
+            <ul className="mt-1.5 space-y-0.5 max-h-[160px] overflow-y-auto">
+              {bulk.log.map((l, i) => (
+                <li key={i} className="text-[11.5px] flex items-center gap-2">
+                  {l.ok ? <CheckCircle2 size={11} className="text-[#3F7D62] shrink-0" /> : <XCircle size={11} className="text-[#9E4B42] shrink-0" />}
+                  <span className="text-slate-700 truncate max-w-[280px]">{l.name}</span>
+                  <span className="text-slate-400 truncate">{l.note}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="max-h-[420px] overflow-y-auto border-t border-slate-100">
+          {!cand ? (
+            <p className="px-5 py-10 text-center text-[13px] text-slate-400">Loading campaigns…</p>
+          ) : visible.length === 0 ? (
+            <p className="px-5 py-10 text-center text-[13px] text-slate-400">
+              {readyOnly ? "No campaign is ready to move yet — untick \"Ready only\" to see what is blocking them." : "Nothing matches."}
+            </p>
+          ) : (
+            <table className="w-full text-[12.5px]">
+              <thead className="sticky top-0 bg-slate-50/95 backdrop-blur">
+                <tr className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <th className="w-8 px-3 py-2" />
+                  <th className="text-left px-2 py-2">Campaign</th>
+                  <th className="text-left px-3 py-2">Client</th>
+                  <th className="text-right px-3 py-2">Leads</th>
+                  <th className="text-right px-3 py-2">Steps</th>
+                  <th className="text-left px-3 py-2">Ready</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visible.map((r) => (
+                  <tr key={r.id} className={`hover:bg-slate-50/60 ${sel.includes(r.id) ? "bg-[#C94C1E]/5" : ""}`}>
+                    <td className="px-3 py-2">
+                      <input type="checkbox" disabled={!r.ready} checked={sel.includes(r.id)}
+                        onChange={(e) => setSel((p) => e.target.checked ? [...p, r.id] : p.filter((x) => x !== r.id))} />
+                    </td>
+                    <td className="px-2 py-2 min-w-0">
+                      <button type="button" onClick={() => { setMigId(r.id); setPreview(null); setMigResult(null); }}
+                        className="block text-left max-w-[340px] truncate font-semibold text-slate-900 hover:text-[#C94C1E]" title={`${r.name} · ${r.id}`}>
+                        {r.name || r.id}
+                      </button>
+                      <span className="block font-mono text-[10px] text-slate-400 truncate max-w-[340px]">
+                        smartlead {r.smartleadCampaignId} · {r.id}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-slate-600 truncate max-w-[140px]">{r.clientName}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-slate-900">{r.leads.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-slate-600">{r.sequenceSteps}</td>
+                    <td className="px-3 py-2">
+                      {r.alreadyOn ? (
+                        <span className="text-[10.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">moved</span>
+                      ) : r.goneOnProvider ? (
+                        <span className="text-[10.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-400" title={r.blockers[0]}>gone</span>
+                      ) : r.ready ? (
+                        <span className="text-[10.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#3F7D62]/10 text-[#3F7D62]">ready</span>
+                      ) : (
+                        <span className="text-[11px] text-[#9E4B42] block max-w-[320px] truncate" title={r.blockers.join(" · ")}>{r.blockers[0]}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
           <ArrowRightLeft size={14} className="text-[#C94C1E]" />
           <span className="text-[13.5px] font-bold text-slate-900">Move a campaign to another provider</span>
-          <span className="text-[11.5px] text-slate-400 ml-1">rebuilt from Harvin&apos;s spec — leads resume at the step they had reached</span>
+          <span className="text-[11.5px] text-slate-400 ml-1">rebuilt from the spec Harvin holds — leads resume at the step they had reached</span>
         </div>
 
         <div className="px-5 py-4 flex items-end gap-2 flex-wrap">
@@ -201,9 +391,9 @@ export default function ExecutionControlCenter() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
-                ["Leads to move", preview.totals.leads],
+                ["Leads to move", preview.totals.moving],
+                ["Finished the sequence", preview.totals.finished],
                 ["Sequence steps", preview.sequenceSteps],
-                ["Suppressed (skipped)", preview.totals.suppressed],
                 ["Replied/bounced (kept out)", preview.totals.terminalSkipped],
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
@@ -290,14 +480,20 @@ export default function ExecutionControlCenter() {
         )}
       </div>
 
-      {/* Desired vs actual */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
           <span className="text-[13.5px] font-bold text-slate-900">Sync issues</span>
           <span className="text-[11.5px] text-slate-400">Harvin intent vs provider reality</span>
         </div>
         {data.drift.length === 0 ? (
-          <p className="px-5 py-10 text-center text-[13px] text-[#3F7D62]">Every bound campaign matches its desired state.</p>
+          <p className="px-5 py-10 text-center text-[13px] text-[#3F7D62]">
+            Every bound campaign matches its desired state.
+            {data.campaigns.mirrored > 0 && (
+              <span className="block mt-1 text-[11.5px] text-slate-400">
+                {data.campaigns.mirrored} of {data.campaigns.bound} are mirrored from their provider — Harvin reads them, it has not been asked to drive them.
+              </span>
+            )}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[12.5px]">
@@ -311,10 +507,15 @@ export default function ExecutionControlCenter() {
               <tbody className="divide-y divide-slate-100">
                 {data.drift.map((d) => (
                   <tr key={`${d.harvinId}-${d.provider}`} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-2.5 font-mono text-[11.5px] text-slate-700">{d.harvinId}</td>
+                    <td className="px-5 py-2.5">
+                      <div className="font-semibold text-slate-900 truncate max-w-[280px]" title={d.name || d.harvinId}>{d.name || "Unnamed campaign"}</div>
+                      <div className="font-mono text-[10.5px] text-slate-400 truncate max-w-[280px]">{d.clientName ? `${d.clientName} · ` : ""}{d.harvinId}</div>
+                    </td>
                     <td className="px-3 py-2.5 text-slate-500">{d.provider}<span className="text-slate-300"> · {d.externalId}</span></td>
                     <td className="px-3 py-2.5 font-semibold text-slate-900">{d.desired}</td>
-                    <td className={`px-3 py-2.5 font-semibold ${d.desired === d.actual ? "text-[#3F7D62]" : "text-[#9E4B42]"}`}>{d.actual}</td>
+                    <td className={`px-3 py-2.5 font-semibold ${d.desired === d.actual ? "text-[#3F7D62]" : d.actual === "unknown" ? "text-slate-400" : "text-[#9E4B42]"}`}>
+                      {d.actual === "unknown" && d.lastKnown ? `${d.lastKnown} (last synced)` : d.actual}
+                    </td>
                     <td className="px-3 py-2.5">
                       <span className={`text-[10.5px] font-bold uppercase px-1.5 py-0.5 rounded ${d.sync === "synced" ? "bg-[#3F7D62]/10 text-[#3F7D62]" : d.sync === "drifted" ? "bg-[#9E4B42]/10 text-[#9E4B42]" : "bg-[#D9A441]/15 text-[#8a6410]"}`}>{d.sync}</span>
                     </td>
@@ -327,7 +528,6 @@ export default function ExecutionControlCenter() {
         )}
       </div>
 
-      {/* Audit trail */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100">
           <span className="text-[13.5px] font-bold text-slate-900">Recent execution audit</span>
@@ -342,7 +542,14 @@ export default function ExecutionControlCenter() {
                 <span className="text-[11px] text-slate-400 tabular-nums w-[130px] shrink-0">{new Date(a.at).toLocaleString()}</span>
                 <span className={`font-bold uppercase text-[10.5px] w-[70px] shrink-0 ${OUTCOME_TONE[a.outcome] || "text-slate-500"}`}>{a.outcome}</span>
                 <span className="font-semibold text-slate-800 w-[130px] shrink-0 truncate">{a.action}</span>
-                <span className="font-mono text-[11px] text-slate-500 w-[150px] shrink-0 truncate">{a.harvinId}</span>
+                <span className="w-[230px] shrink-0 min-w-0" title={`${a.name || a.harvinId}${a.externalId ? ` · ${a.provider} ${a.externalId}` : ""}`}>
+                  <span className="block text-[11.5px] text-slate-700 truncate">
+                    {a.name || (a.deleted ? "Deleted campaign" : a.harvinId)}
+                  </span>
+                  <span className="block font-mono text-[10px] text-slate-400 truncate">
+                    {a.harvinId}{a.externalId ? ` · ${a.externalId}` : ""}
+                  </span>
+                </span>
                 <span className="text-slate-500 truncate">
                   {a.actorEmail || "system"}
                   {a.requestedState ? ` · wanted ${a.requestedState}` : ""}
@@ -365,7 +572,10 @@ export default function ExecutionControlCenter() {
             {data.deadJobs.map((j) => (
               <li key={j.id} className="px-5 py-2.5 flex items-center gap-3 text-[12.5px]">
                 <span className="font-semibold text-slate-800 w-[140px] shrink-0">{j.operation}</span>
-                <span className="font-mono text-[11px] text-slate-500 w-[160px] shrink-0 truncate">{j.harvinId}</span>
+                <span className="w-[230px] shrink-0 min-w-0" title={j.name ? `${j.name} · ${j.harvinId}` : j.harvinId}>
+                  <span className="block text-[11.5px] text-slate-700 truncate">{j.name || j.harvinId}</span>
+                  <span className="block font-mono text-[10px] text-slate-400 truncate">{j.harvinId}</span>
+                </span>
                 <span className="text-slate-400 w-[70px] shrink-0">{j.attempts} tries</span>
                 <span className="text-[#9E4B42] truncate">{j.error}</span>
               </li>

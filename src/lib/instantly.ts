@@ -1,18 +1,9 @@
-// Thin HTTP client for Instantly's v2 API.
-//
-// Shapes here follow their published OpenAPI document (api.instantly.ai/openapi/api_v2.json),
-// not guesswork. Two of their conventions differ from Smartlead's in ways that silently
-// corrupt a campaign if missed, so both are handled explicitly in the adapter:
-//   - `days` is an OBJECT keyed "0".."6", not an array
-//   - a step's `delay` is the wait BEFORE THE NEXT email (trailing), where Harvin and
-//     Smartlead both express it as the wait before THIS one (leading)
 
 const BASE = "https://api.instantly.ai/api/v2";
 
 export type InstantlyCampaign = {
   id: string;
   name: string;
-  /** 0 draft · 1 active · 2 paused · 3 completed · 4 subsequences · -1/-2/-99 unhealthy */
   status: number;
   email_list?: string[];
   campaign_schedule?: unknown;
@@ -22,9 +13,7 @@ export type InstantlyCampaign = {
 export type InstantlyAccount = {
   email: string;
   daily_limit?: number | null;
-  /** 1 active · 2 paused · 3 maintenance · -1 connection error · -2 soft bounce · -3 sending error */
   status?: number;
-  /** 1 active · 0 paused · -1 banned · -2 spam folder · -3 suspended */
   warmup_status?: number;
   status_message?: { e_message?: string; response?: string } | null;
   first_name?: string;
@@ -71,8 +60,6 @@ async function request<T>(
     });
     const text = await res.text();
     if (!res.ok) {
-      // 402 means the workspace has no active plan — a distinct, actionable failure that
-      // reads as a mysterious auth problem if it is folded into a generic message.
       const hint = res.status === 402 ? " (Instantly workspace has no active paid plan)"
         : res.status === 401 ? " (API key rejected — v2 keys are separate from v1)"
         : "";
@@ -122,7 +109,6 @@ export type BulkAddResult = {
   invalid_email_count?: number;
 };
 
-/** Up to 1000 per call; the response is a summary, so partial failures are silent. */
 export function addInstantlyLeads(campaignId: string, leads: Array<Record<string, unknown>>): Promise<BulkAddResult> {
   return instantlyPost<BulkAddResult>("/leads/add", { campaign_id: campaignId, leads, skip_if_in_campaign: true });
 }
@@ -131,7 +117,6 @@ export function deleteInstantlyLead(leadId: string): Promise<unknown> {
   return instantlyDelete(`/leads/${encodeURIComponent(leadId)}`);
 }
 
-/** Walk the cursor-paginated account list. The cursor is opaque — never parse it. */
 export async function listInstantlyAccounts(max = 1000): Promise<InstantlyAccount[]> {
   const out: InstantlyAccount[] = [];
   let cursor = "";
@@ -160,10 +145,117 @@ export type InstantlyAnalytics = {
   leads_count?: number;
   contacted_count?: number;
   completed_count?: number;
+  new_leads_contacted_count?: number;
+  total_interested?: number;
+  total_meeting_booked?: number;
+  total_opportunities?: number;
 };
 
 export async function getInstantlyAnalytics(campaignId: string): Promise<InstantlyAnalytics | null> {
-  // This endpoint returns a bare array, not the {items} envelope the list endpoints use.
-  const rows = await instantlyGet<InstantlyAnalytics[]>(`/campaigns/analytics?id=${encodeURIComponent(campaignId)}`);
+  const overview = await instantlyGet<InstantlyAnalytics | null>(
+    `/campaigns/analytics/overview?campaign_id=${encodeURIComponent(campaignId)}`,
+  ).catch(() => null);
+  if (overview && typeof overview === "object" && !Array.isArray(overview)) return overview;
+
+  const rows = await instantlyGet<InstantlyAnalytics[]>(`/campaigns/analytics?id=${encodeURIComponent(campaignId)}`)
+    .catch(() => null);
   return Array.isArray(rows) ? rows[0] || null : null;
+}
+
+export type InstantlyLead = {
+  id?: string;
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  company_name?: string;
+  company_domain?: string;
+  website?: string;
+  job_title?: string;
+  status?: number;
+  email_open_count?: number;
+  email_reply_count?: number;
+  email_click_count?: number;
+  timestamp_created?: string;
+  timestamp_updated?: string;
+};
+
+export async function listInstantlyCampaignLeads(campaignId: string, max = 500): Promise<InstantlyLead[]> {
+  const out: InstantlyLead[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < 20 && out.length < max; page++) {
+    const body: Record<string, unknown> = { campaign_ids: [campaignId], limit: Math.min(100, max - out.length) };
+    if (after) body.starting_after = after;
+    const res = await instantlyPost<{ items?: InstantlyLead[]; next_starting_after?: string }>("/leads/list", body)
+      .catch(() => null);
+    const items = res?.items;
+    if (!Array.isArray(items) || items.length === 0) break;
+    out.push(...items);
+    after = res?.next_starting_after;
+    if (!after) break;
+  }
+  return out;
+}
+
+export type InstantlyDailyRow = { date?: string; sent?: number; replies?: number; opens?: number; clicks?: number };
+
+export function getInstantlyDaily(campaignId: string): Promise<InstantlyDailyRow[]> {
+  return instantlyGet<InstantlyDailyRow[]>(`/campaigns/analytics/daily?campaign_id=${encodeURIComponent(campaignId)}`)
+    .then((r) => (Array.isArray(r) ? r : []))
+    .catch(() => []);
+}
+
+export type InstantlyStepRow = { step?: number; sent?: number; opened?: number; replies?: number; bounced?: number; unsubscribed?: number };
+
+export function getInstantlySteps(campaignId: string): Promise<InstantlyStepRow[]> {
+  return instantlyGet<InstantlyStepRow[]>(`/campaigns/analytics/steps?campaign_id=${encodeURIComponent(campaignId)}`)
+    .then((r) => (Array.isArray(r) ? r : []))
+    .catch(() => []);
+}
+
+export type InstantlyEmail = {
+  id?: string;
+  message_id?: string;
+  thread_id?: string;
+  subject?: string;
+  body?: { text?: string; html?: string };
+  from_address_email?: string;
+  to_address_email_list?: string;
+  campaign_id?: string;
+  campaign?: string;
+  timestamp_email?: string;
+  timestamp_created?: string;
+  ue_type?: number;
+  eaccount?: string;
+  lead?: string;
+};
+
+export async function listInstantlyEmails(opts: {
+  campaignId?: string;
+  limit?: number;
+  startingAfter?: string;
+}): Promise<{ items: InstantlyEmail[]; next: string }> {
+  const qs = new URLSearchParams();
+  if (opts.campaignId) qs.set("campaign_id", opts.campaignId);
+  qs.set("limit", String(Math.min(100, Math.max(1, opts.limit ?? 100))));
+  if (opts.startingAfter) qs.set("starting_after", opts.startingAfter);
+  const r = await instantlyGet<{ items?: InstantlyEmail[]; next_starting_after?: string } | InstantlyEmail[]>(
+    `/emails?${qs.toString()}`,
+  );
+  if (Array.isArray(r)) return { items: r, next: "" };
+  return { items: Array.isArray(r?.items) ? r.items : [], next: String(r?.next_starting_after || "") };
+}
+
+export async function listInstantlyCampaigns(max = 500): Promise<InstantlyCampaign[]> {
+  const out: InstantlyCampaign[] = [];
+  let cursor = "";
+  for (let page = 0; page < 10 && out.length < max; page++) {
+    const q = new URLSearchParams({ limit: "100" });
+    if (cursor) q.set("starting_after", cursor);
+    const r = await instantlyGet<{ items?: InstantlyCampaign[]; next_starting_after?: string }>(`/campaigns?${q}`);
+    const items = r.items || [];
+    out.push(...items);
+    if (!r.next_starting_after || items.length === 0) break;
+    cursor = r.next_starting_after;
+  }
+  return out;
 }

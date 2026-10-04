@@ -13,15 +13,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-// Bulk-rename a person across ClientDetail rows. By default looks at salesRep,
-// but can also touch accountManager via &field=accountManager. Match is exact
-// (case-insensitive). Dry-run unless &commit=1.
-//
-//   POST /api/meetings/rename-rep
-//     ?actor=...
-//     &from=Manshi
-//     &to=Manshi%20Kaverappa
-//     &commit=0
 export async function POST(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const role = await actorRole(actor);
@@ -46,14 +37,11 @@ export async function POST(req: NextRequest) {
 
   await connectDB();
 
-  // Exact match, case-insensitive — anchored so "Manshi" matches "Manshi" and
-  // "manshi  " (with trailing space) but NOT "Manshi Kaverappa".
   const matchRegex = new RegExp(`^\\s*${fromName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
 
   const filter = { [field]: { $regex: matchRegex } } as Record<string, unknown>;
   const matchedCount = await ClientDetail.countDocuments(filter);
 
-  // Always include a small sample so the user can spot-check.
   const sample = await ClientDetail.find(filter)
     .select(`projectId id ${field} clientName meetingDate`)
     .limit(10)

@@ -10,10 +10,6 @@ import type { ProviderId } from "@/lib/execution/types";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-// The last step: take a campaign that is already complete in Harvin and stand it up on
-// whichever platform is chosen. Which platform is a runtime decision — DEFAULT_EMAIL_PROVIDER
-// if nothing is specified — so moving from one vendor to another is a key and a value,
-// not a change to how campaigns are built.
 
 async function allowed(actor: string, harvinId: string): Promise<boolean> {
   if (await canViewControlCenter(actor)) return true;
@@ -61,9 +57,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ har
 
   const to = (String(body.to || "") as ProviderId) || defaultProvider();
 
-  // Publishing twice would create a second campaign at the provider and leave the first
-  // one running — a duplicate send to the same people. Migration is the supported way to
-  // move an already-published campaign.
   const binding = await activeBindingFor(harvinId);
   if (binding && !body.force) {
     return NextResponse.json({

@@ -128,7 +128,6 @@ export async function syncMasterLeads(projectId: string): Promise<void> {
       const resp = await fetchCampaignLeads(String(cid), { limit: PAGE_SIZE, offset, force: true });
       ingest(resp.data, cid);
     } catch {
-      /* skip page */
     }
   });
 

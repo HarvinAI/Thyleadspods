@@ -9,7 +9,6 @@ const SmartleadCacheSchema = new Schema({
   refreshingAt: { type: Date, default: null },
 }, { strict: false, timestamps: true });
 
-// Auto-evict cache entries after 24h to keep storage bounded.
 SmartleadCacheSchema.index({ fetchedAt: 1 }, { expireAfterSeconds: 24 * 60 * 60 });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];

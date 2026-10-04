@@ -54,7 +54,6 @@ export async function POST(req: NextRequest) {
 
   await connectDB();
 
-  // Path 1: enrich from existing InboxThreads that already have a tracked category.
   const inboxFilter: Record<string, unknown> = {};
   if (emailFilter) inboxFilter.leadEmail = emailFilter;
   if (campaignFilter && Number.isFinite(Number(campaignFilter))) inboxFilter.campaignId = Number(campaignFilter);
@@ -116,11 +115,7 @@ export async function POST(req: NextRequest) {
   }
   (stats as SyncStats & { removed?: number }).removed = removedCount;
 
-  // Path 2: sweep Smartlead directly for leads with tracked categories that
-  // may not yet be in our InboxThread DB. This catches the case where someone
-  // marked a lead Interested in Smartlead before any sync ran for that thread.
   if (!emailFilter && !campaignFilter) {
-    // Sweep mode is heavy — only run on explicit ?sweep=1.
   }
   const sweep = req.nextUrl.searchParams.get("sweep") === "1" || !!emailFilter || !!campaignFilter;
   if (sweep) {

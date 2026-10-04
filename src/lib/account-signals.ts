@@ -1,10 +1,5 @@
 import type { NewsItem, NewsCategory } from "./news-search";
 
-// Buyer-intent signals derived from company news (SerpAPI). Each account gets a
-// structured signal set + a single signalScore. Extraction (expensive, runs on
-// news refresh) is separate from scoring (cheap), so changing a client's weights
-// re-scores from stored signals with no API calls.
-
 export type SignalKey = "funding" | "hiring" | "bulkHiring" | "expansion" | "firing";
 
 export const SIGNAL_KEYS: SignalKey[] = ["funding", "hiring", "bulkHiring", "expansion", "firing"];
@@ -19,16 +14,14 @@ export const SIGNAL_LABELS: Record<SignalKey, string> = {
 
 export type SignalDetail = {
   detected: boolean;
-  strength: number;        // 0..1 (recency + volume)
+  strength: number;
   recencyDays: number | null;
   count: number;
-  evidence: string[];      // up to 3 headlines
+  evidence: string[];
 };
 
 export type AccountSignalSet = Record<SignalKey, SignalDetail>;
 
-// Weights are per-client and editable any time. Positive = attractive; a
-// negative weight (e.g. firing for some clients) pushes the account down.
 export type SignalWeights = Record<SignalKey, number>;
 
 export const DEFAULT_SIGNAL_WEIGHTS: SignalWeights = {
@@ -70,7 +63,6 @@ function daysAgo(iso: string): number | null {
   return Math.max(0, Math.round((Date.now() - t) / 86_400_000));
 }
 
-// Half-life ~30 days: a fresh signal is worth ~2x one a month old.
 function recencyFactor(days: number | null): number {
   if (days == null) return 0.5;
   return Math.pow(0.5, days / 30);
@@ -114,15 +106,12 @@ export function extractSignalsFromNews(items: NewsItem[] | null | undefined): Ac
     const d = sig[k];
     if (!d.detected) continue;
     const rf = recencyFactor(d.recencyDays);
-    const volume = Math.min(1, d.count / 3); // 3+ articles saturates
+    const volume = Math.min(1, d.count / 3);
     d.strength = Math.round(Math.max(0, Math.min(1, 0.4 + 0.6 * (0.5 * volume + 0.5 * rf))) * 100) / 100;
   }
   return sig;
 }
 
-// 0..100. Normalized against the sum of POSITIVE weights so a perfect account
-// (every positively-weighted signal at full strength) ≈ 100. Negative weights
-// (e.g. layoffs) subtract, and the result is clamped to 0.
 export function computeSignalScore(signals: AccountSignalSet | null | undefined, weights: SignalWeights): number {
   if (!signals) return 0;
   let raw = 0;
@@ -136,17 +125,11 @@ export function computeSignalScore(signals: AccountSignalSet | null | undefined,
   return Math.round(Math.max(0, Math.min(100, (raw / maxPos) * 100)));
 }
 
-// Which signals are "present" (for badges/filtering).
 export function activeSignals(signals: AccountSignalSet | null | undefined): SignalKey[] {
   if (!signals) return [];
   return SIGNAL_KEYS.filter((k) => signals[k]?.detected);
 }
 
-// Accurate extraction: hand the news to Claude Haiku, which reports signals ONLY
-// for the target company (keyword rules can't tell that news about another firm
-// in the same article isn't about this account). Returns null if Claude is
-// unavailable/errors → caller falls back to extractSignalsFromNews. An empty (no
-// news) set is returned as emptySignals() so the account is still marked scored.
 export async function extractSignalsViaClaude(
   company: string,
   domain: string,

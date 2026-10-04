@@ -13,17 +13,6 @@ const FRESH_MS = 24 * 60 * 60 * 1000;
 
 type Row = { domain?: string; company?: string };
 
-/**
- * Populates account news across every client, spending ONE search per unique domain.
- *
- * News about a company does not depend on which client's list it appears in, but storage
- * is keyed (projectId, domain) — so the same domain in five clients previously cost five
- * searches. That is what exhausted the SerpAPI quota. Here each domain is fetched once
- * and the result is written to every project that holds it.
- *
- * Dry run by default. `maxSearches` is a hard ceiling so a populate can never drain the
- * quota again.
- */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();
@@ -31,7 +20,6 @@ export async function POST(req: NextRequest) {
 
   const apply = body.apply === true;
   const maxSearches = Math.max(0, Math.min(Number(body.maxSearches) || 0, 5000));
-  // The search helper only accepts these windows.
   const ALLOWED_DAYS = [7, 14, 30, 60] as const;
   const requested = Number(body.days) || 30;
   const days: 7 | 14 | 30 | 60 = (ALLOWED_DAYS as readonly number[]).includes(requested)
@@ -43,7 +31,6 @@ export async function POST(req: NextRequest) {
   const projFilter = onlyProjects.length ? { id: { $in: onlyProjects } } : {};
   const projects = await Project.find(projFilter).select("id clientName").lean<Array<{ id: string; clientName?: string }>>();
 
-  // domain -> every project that holds it, plus the best company label we have.
   const domainToProjects = new Map<string, Set<string>>();
   const companyByDomain = new Map<string, string>();
   for (const p of projects) {
@@ -57,8 +44,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // A domain is already covered if ANY project holds fresh news for it — that row can be
-  // copied to the others for free.
   const fresh = await AccountNews.find({
     "items.0": { $exists: true },
     fetchedAt: { $gte: new Date(Date.now() - FRESH_MS) },
@@ -98,17 +83,12 @@ export async function POST(req: NextRequest) {
     }
   };
 
-  // Free pass: copy news another client already holds.
   for (const d of reusable) {
     const f = freshByDomain.get(d)!;
     await fanOut(d, f.items, companyByDomain.get(d) || f.company || d);
     if ((f.items || []).length > 0) domainsWithNews++;
   }
 
-  // Searched with a small amount of concurrency: sequential calls could not get through
-  // a meaningful batch inside the request timeout, and a half-finished run wastes the
-  // searches it already spent. Every domain is written as soon as it returns, so a
-  // timeout still keeps whatever completed and the next run resumes from there.
   const CONCURRENCY = 5;
   let cursor = 0;
   const deadline = Date.now() + 240_000;
@@ -129,8 +109,6 @@ export async function POST(req: NextRequest) {
         failures++;
         const msg = e instanceof Error ? e.message : "search failed";
         if (errors.length < 10) errors.push({ domain: d, error: msg });
-        // Stop the whole run on a quota rejection: continuing just burns the remaining
-        // budget on calls that cannot succeed.
         if (/run out of searches|429/i.test(msg)) { quotaExhausted = true; return; }
       }
     }

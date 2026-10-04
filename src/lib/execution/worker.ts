@@ -1,10 +1,6 @@
 import { drainJobs } from "./runner";
 import { reconcileCampaigns } from "./reconcile";
 
-// Runs only on the worker role. Two independent loops:
-//   - the queue drain, which makes user intent eventually happen
-//   - reconciliation, which catches drift nobody queued a job for (a status changed
-//     directly in the provider, a job that died, an event we never received)
 const JOB_TICK_MS = Number(process.env.EXECUTION_JOB_TICK_MS) || 10_000;
 const RECONCILE_TICK_MS = Number(process.env.EXECUTION_RECONCILE_TICK_MS) || 10 * 60_000;
 
@@ -36,7 +32,6 @@ export function startExecutionWorker(): void {
     }
   };
 
-  // Stagger the first runs so a deploy does not fire everything at once.
   setTimeout(jobLoop, 5_000);
   setTimeout(reconcileLoop, 60_000);
   console.log(`[execution] worker started — jobs every ${JOB_TICK_MS}ms, reconcile every ${RECONCILE_TICK_MS}ms`);

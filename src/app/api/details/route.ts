@@ -1,16 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
+import { addDomainsToDnc } from "@/lib/account-dnc";
+import { meetingDomainOf } from "@/lib/meeting-account-key";
 import { connectDB } from "@/lib/mongodb";
 import ClientDetail from "@/lib/models/client-detail";
 import { nextMeetingId, isNewFormatMeetingId } from "@/lib/meeting-id";
 import { runOnceAwait } from "@/lib/background-sync";
 import { carryForwardPipeline } from "@/lib/pipeline-carryover";
 import { detailScope, canWriteProjectMeetings, canAssignMeetings } from "@/lib/meeting-scope";
+import { meetingMonthYear } from "@/lib/meeting-month";
+
+async function dncIfMeetingHappened(
+  projectId: string,
+  status: unknown,
+  contactEmail: unknown,
+  actor: string,
+): Promise<void> {
+  if (status !== "done") return;
+  const domain = meetingDomainOf(String(contactEmail || ""));
+  if (!domain) return;
+  await addDomainsToDnc(projectId, [domain], actor).catch(() => undefined);
+}
 
 export async function GET(req: NextRequest) {
   await connectDB();
   await runOnceAwait("pipeline-carryover", 60 * 60_000, () => carryForwardPipeline()).catch(() => {});
-  // Who is asking decides what comes back. This route used to take no actor at all and
-  // answer `find({})` — every meeting for every client, to anyone who knew the URL.
   const scope = await detailScope((req.nextUrl.searchParams.get("actor") || "").trim());
   if (!scope) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const details = await ClientDetail.find(scope).lean();
@@ -50,13 +63,15 @@ export async function POST(req: NextRequest) {
     meetingId = await nextMeetingId(detail.clientName);
   }
 
-  const finalDetail = { ...detail, meetingId };
+  const { month, year } = meetingMonthYear(detail.meetingDate, detail.month, detail.year);
+  const finalDetail = { ...detail, meetingId, ...(month ? { month, year } : {}) };
 
   await ClientDetail.findOneAndUpdate(
     { projectId, id: detail.id },
     { $set: { projectId, ...finalDetail } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
+  await dncIfMeetingHappened(String(projectId), finalDetail.meetingStatus, finalDetail.contactEmail, String(actor || ""));
   return NextResponse.json({ ok: true, detail: finalDetail });
 }
 
@@ -69,13 +84,21 @@ export async function PATCH(req: NextRequest) {
   if (!(await canWriteProjectMeetings(String(actor || ""), String(projectId)))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  // Being able to edit a meeting is not the same as being able to decide whose it is.
-  // An AE writes up the calls they were given; they do not get to hand themselves
-  // another one, or pass one to a colleague.
   if (data && Object.prototype.hasOwnProperty.call(data, "assignedAe") && !(await canAssignMeetings(String(actor || "")))) {
     return NextResponse.json({ error: "Only an SDR or the workspace admin can assign a meeting" }, { status: 403 });
   }
-  await ClientDetail.findOneAndUpdate({ projectId, id: detailId }, { $set: data });
+  const patch = { ...(data || {}) } as Record<string, unknown>;
+  if (Object.prototype.hasOwnProperty.call(patch, "meetingDate")) {
+    const my = meetingMonthYear(String(patch.meetingDate || ""), undefined, undefined);
+    if (my.month) { patch.month = my.month; patch.year = my.year; }
+  }
+  await ClientDetail.findOneAndUpdate({ projectId, id: detailId }, { $set: patch });
+  if (patch.meetingStatus === "done") {
+    const row = await ClientDetail.findOne({ projectId, id: detailId })
+      .select("contactEmail")
+      .lean<{ contactEmail?: string } | null>();
+    await dncIfMeetingHappened(String(projectId), "done", row?.contactEmail, String(actor || ""));
+  }
   return NextResponse.json({ ok: true });
 }
 

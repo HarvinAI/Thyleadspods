@@ -4,22 +4,8 @@ import { useEffect, useState } from "react";
 import { Phone, PhoneCall, PhoneIncoming, PhoneOff, Pause, Mic, MicOff, Copy, Check } from "lucide-react";
 import type { useSoftphone } from "@/lib/use-softphone";
 
-/**
- * Lives outside the Dialer page on purpose.
- *
- * The provider renders this at the app shell, so a call in progress follows you into the
- * Inbox, a client, or anywhere else. Leaving the Dialer used to take the call with it.
- */
 type Phone = ReturnType<typeof useSoftphone>;
 
-/** Talk time, formatted from the platform's minutes. */
-/**
- * Copy the number you are on.
- *
- * Wanted often enough to be worth a button: mid-call somebody asks for the number, or it
- * has to go into a note or a message. The number was only ever rendered as text here, so
- * getting it out meant reading it off the screen and typing it again.
- */
 function CopyNumber({ number }: { number?: string }) {
   const [done, setDone] = useState(false);
   if (!number) return null;
@@ -27,7 +13,7 @@ function CopyNumber({ number }: { number?: string }) {
     <button
       onClick={async () => {
         try { await navigator.clipboard.writeText(number); setDone(true); setTimeout(() => setDone(false), 1500); }
-        catch { /* nothing useful to say inside a call panel */ }
+        catch {  }
       }}
       title="Copy this number"
       className="shrink-0 p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
@@ -38,7 +24,6 @@ function CopyNumber({ number }: { number?: string }) {
   );
 }
 
-/** Company and role, when we recognised the number — the reason a name is useful. */
 function Context({ company, role }: { company?: string; role?: string }) {
   const parts = [role, company].map((v) => (v || "").trim()).filter(Boolean);
   if (parts.length === 0) return null;
@@ -53,21 +38,12 @@ function duration(minutes: number): string {
   return h > 0 ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
 }
 
-/**
- * A call the browser is actually carrying.
- *
- * Everything the polled panel could not offer: the timer starts on the SDK's own connect
- * event rather than an estimate, and hang up, mute and hold are real because there is a
- * session object to act on.
- */
 export function SoftphonePanel({ phone }: { phone: Phone }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const call = phone.call;
   if (!call) return null;
 
-  // An unanswered incoming call is a question, not a status. It gets its own panel with
-  // the two answers on it, rather than the on-call controls which do not apply yet.
   if (phone.state === "incoming") {
     return (
       <div className="fixed z-[80] bottom-5 right-5 w-[min(340px,92vw)] rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-800 overflow-hidden">
@@ -86,8 +62,6 @@ export function SoftphonePanel({ phone }: { phone: Phone }) {
               <Context company={call.company} role={call.role} />
             </div>
           </div>
-          {/* If declining fails the panel says so rather than closing and leaving the
-              phone ringing, which is how the first version hid the problem. */}
           {phone.error && <p className="mt-3 text-[11.5px] text-rose-300">{phone.error}</p>}
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button
@@ -162,9 +136,6 @@ export function SoftphonePanel({ phone }: { phone: Phone }) {
           <PhoneOff size={15} /> End call
         </button>
 
-        {/* A browser can stall a media element for reasons that have nothing to do with
-            the call — a tab sleeping, an output device changing. One button to re-attach
-            the audio beats ending a live call and dialling again. */}
         {connected && (
           <button
             onClick={() => phone.restoreAudio()}

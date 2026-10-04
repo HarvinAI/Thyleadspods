@@ -5,27 +5,15 @@ import { resolveDialerScope } from "@/lib/dialer-scope";
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
 
-/**
- * Whose lists this request is allowed to touch.
- *
- * Lists hang off a calling user, so every operation here needs an owner — and the owner
- * used to come straight off the query string, which made the whole account's lists
- * readable, and deletable, by anyone who could guess an email. It is resolved from the
- * caller's identity now: a member gets their own seat and nothing else, and somebody
- * viewing a colleague's seat gets that seat read-only.
- */
 async function owner(rawActor: string, asked: string): Promise<
   { ok: true; email: string; readOnly: boolean } | { ok: false; status: number; error: string }
 > {
   const actor = (rawActor || "").trim().toLowerCase();
   const scope = await resolveDialerScope(actor, "");
   if (!scope.ok) return { ok: false, status: scope.status, error: scope.error };
-  // Contact lists belong to the agency's calling seats; a client has no seat to read.
   if (scope.scope === "client") return { ok: false, status: 403, error: "No access to contact lists." };
 
   if (scope.scope === "seat") {
-    // Somebody else's seat is theirs to read; it becomes theirs to build lists on only
-    // once the seat has been shared for calling, since that is what the lists feed.
     return { ok: true, email: scope.seatEmail, readOnly: scope.seatEmail !== actor && !scope.seatCanCall };
   }
   const email = (asked || "").trim().toLowerCase() || await defaultDialerUser();

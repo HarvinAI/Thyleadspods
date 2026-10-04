@@ -33,8 +33,6 @@ function serverOf(host: string | undefined): string {
   return h || "—";
 }
 
-// Mailbox health helpers (classifyProvider / detectBan / buildIssues / WarmupInfo) are imported from "@/lib/mailbox-health"
-
 type ProjectRef = { projectId: string; clientName: string };
 
 type MailboxRow = {
@@ -119,8 +117,6 @@ function buildWarmup(a: SmartleadEmailAccount): WarmupInfo {
   };
 }
 
-// buildIssues is imported from "@/lib/mailbox-health"
-
 type AdminMailboxesPayload = {
   configured: boolean;
   reason?: string;
@@ -171,9 +167,6 @@ async function composeAdminMailboxes(actor: string, opts?: { force?: boolean }):
 
   const [results, globalAccounts, campaignMetaEntries] = await Promise.all([
     Promise.all(work).then((arr) => arr.filter((x): x is Acc => !!x)),
-    // The provider account belongs to whoever owns the workspace. For the agency that is
-    // every mailbox; a company must only ever see the senders on its OWN campaigns,
-    // otherwise it is looking at the agency's entire sending infrastructure.
     (async () => {
       const t = await tenancyOf(actor);
       if (t.kind !== "enterprise") {
@@ -366,8 +359,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ...data, warming: false, fetchedAt: new Date().toISOString() });
   }
 
-  // Tenant-scoped key, so one workspace's sending infrastructure is never served to
-  // another from a shared cache entry.
   const t = await tenancyOf(actor);
   const key = t.kind === "enterprise" ? `route:admin-mailboxes:v3:${t.companyId}` : "route:admin-mailboxes:v3";
   const cached = await getCachedResponse<AdminMailboxesPayload>(key, {

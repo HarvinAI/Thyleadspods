@@ -53,8 +53,6 @@ interface PilotDoc {
   updatedAt: Date;
 }
 
-
-
 function toEnrichedAccount(doc: Record<string, unknown>): EnrichedAccount {
   const num = (v: unknown) => typeof v === "number" ? v : Number(v) || 0;
   const str = (v: unknown) => typeof v === "string" ? v : "";
@@ -308,8 +306,6 @@ export async function runPipeline(pilotId: string, opts: { stopAfter?: PhaseKey;
   const startIdx = opts.startFrom ? phaseIndex(opts.startFrom) : 0;
   if (startIdx < 0) throw new Error(`unknown startFrom phase: ${opts.startFrom}`);
 
-  // Persist a CampaignOutcome row capturing the calibration snapshot active for this run.
-  // Used by I-2 weekly diff and self-learning loops. Updated at run completion with phase metrics.
   const runId = `${pilotId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const sellerNameForSnapshot = ((doc.config as { sellerName?: string } | undefined)?.sellerName) || "VWO";
   const calibrationSnapshot = buildCalibrationSnapshot({ sellerName: sellerNameForSnapshot });
@@ -667,13 +663,6 @@ export async function runPipeline(pilotId: string, opts: { stopAfter?: PhaseKey;
           || (opts.testLimit ? Math.min(opts.testLimit, 10) : 8);
         const sellerLc = (config.sellerName || "VWO").toLowerCase();
         const isVwoSeller = sellerLc.includes("vwo") || sellerLc.includes("wingify");
-        // VWO_CLIENT_SKILL.md persona priority:
-        // 1. Marketing/Growth leader (primary buyer) — CMO, VP Marketing, Head of Growth, Head of Performance Marketing, Director Marketing
-        // 2. Product leader — CPO, VP Product, Head of Product, Director Product
-        // 3. Founder/CEO at sub-200-emp D2C/SaaS
-        // 4. E-commerce Head / Head of D2C / Online Business Head
-        // 5. CRO Lead / Conversion Optimization Manager
-        // 6. Engineering — only fintech KYC/signup; sparingly
         const VWO_PRIORITY_TITLES = [
           "CMO", "Chief Marketing Officer",
           "VP Marketing", "Vice President Marketing",
@@ -803,8 +792,6 @@ export async function runPipeline(pilotId: string, opts: { stopAfter?: PhaseKey;
         for (const a of score.top) accountByDomain.set((a.domain || "").toLowerCase(), a);
 
         async function persistNote(n: { domain: string; research: LeadResearch }) {
-          // Defensive: if research returned an empty socialProofMatch (stale cache, LLM glitch),
-          // recompute the proof pool from the account's industry/keywords so the lead always has 3 brands.
           let proof = Array.isArray(n.research.socialProofMatch) ? n.research.socialProofMatch.filter(Boolean) : [];
           if (proof.length === 0) {
             const acc = accountByDomain.get((n.domain || "").toLowerCase());
@@ -983,10 +970,6 @@ export async function runPipeline(pilotId: string, opts: { stopAfter?: PhaseKey;
       };
     })
     .filter((r) => {
-      // When the operator explicitly typed the domain, bypass the shouldEmail="no" skip.
-      // The user has decided this account is worth reaching out to — Claude's buyer-signal
-      // verdict shouldn't override that. Without this, "Run on these domains" can produce
-      // accounts where every lead has an empty Claude prompt with "intelligence_layer_skipped".
       const isExplicit = overrideDomains.includes((r.account.domain || "").toLowerCase().trim());
       if (isExplicit) return true;
       if (r.research.shouldEmail === "no") { skippedByDecision++; return false; }
@@ -1038,9 +1021,6 @@ export async function runPipeline(pilotId: string, opts: { stopAfter?: PhaseKey;
     const r = validateAgent({
       prompts: promptInputs,
       sellerName: config.sellerName || "VWO",
-      // Final-filter sweep: re-check the lists at validation time so any DNC / active-customer
-      // / self-domain entries the operator added mid-run (or that bypassed Phase 2 via the
-      // accountDomains override) are hard-blocked at shipping. Same lists fed to Phase 2.
       dncDomains: inputs.dnc || [],
       activeCustomerDomains: inputs.activeCustomers || [],
       sellerDomains: inputs.sellerDomains || [],
@@ -1108,7 +1088,6 @@ export async function runPipeline(pilotId: string, opts: { stopAfter?: PhaseKey;
     updatedAt: new Date(),
   });
 
-  // Finalize CampaignOutcome with aggregated phase metrics (used by I-2 weekly diff + self-learning loops).
   try {
     const finalDoc = (await OutboundPilot.findById(pilotId).lean()) as PilotDoc | null;
     const phasesMap = new Map<string, Record<string, unknown>>();
@@ -1185,7 +1164,6 @@ export async function runPipelineSafe(pilotId: string, opts: { stopAfter?: Phase
   try {
     await runPipeline(pilotId, opts);
   } catch (err) {
-    // Mark any in-flight CampaignOutcome row as failed/cancelled so it doesn't get stuck in "running".
     try {
       await OutboundCampaignOutcome.updateMany(
         { pilotId, status: "running" },

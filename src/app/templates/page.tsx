@@ -248,7 +248,6 @@ export default function TemplateLibraryPage() {
     <div className="h-full flex flex-col bg-[#F8F8F7]">
       <div className="flex-1 overflow-auto px-6 py-6">
         <div className="space-y-4 max-w-[1400px] mx-auto">
-          {/* ── Compact header ── */}
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0 shadow-sm"><FileText size={20} /></span>
@@ -267,7 +266,6 @@ export default function TemplateLibraryPage() {
             </div>
           </div>
 
-          {/* ── Search + filters ── */}
           <div className="flex items-center gap-2 flex-wrap bg-white border border-slate-200 rounded-xl p-2 shadow-sm">
             <div className="relative flex-1 min-w-[220px]">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -285,7 +283,6 @@ export default function TemplateLibraryPage() {
             <div className="flex items-center gap-2 text-[12px] text-slate-500"><Loader2 size={13} className="animate-spin" /> Warming engagement data — refreshing shortly…</div>
           )}
 
-          {/* ── Content ── */}
           {loading ? (
             <SkeletonCards count={8} />
           ) : error ? (
@@ -294,7 +291,6 @@ export default function TemplateLibraryPage() {
             <div className="text-center py-24 text-sm text-slate-400 bg-white border border-slate-200 rounded-xl"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates yet.</div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-5 items-start">
-              {/* Left rail */}
               <aside className="space-y-4 lg:sticky lg:top-4">
                 <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
                   <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Group by</p>
@@ -326,7 +322,6 @@ export default function TemplateLibraryPage() {
                 </div>
               </aside>
 
-              {/* Right pane */}
               <div className="min-w-0 space-y-8">
                 {filtered.length === 0 ? (
                   <div className="text-center py-24 text-sm text-slate-400 bg-white border border-slate-200 rounded-xl"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates match your filters.

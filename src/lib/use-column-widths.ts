@@ -11,7 +11,7 @@ export function useColumnWidths(storageKey: string) {
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) setWidths(JSON.parse(raw) || {});
-    } catch { /* ignore */ }
+    } catch {  }
   }, [storageKey]);
 
   const startResize = useCallback(
@@ -31,7 +31,7 @@ export function useColumnWidths(storageKey: string) {
         drag.current = null;
         setIsResizing(false);
         setWidths((prev) => {
-          try { localStorage.setItem(storageKey, JSON.stringify(prev)); } catch { /* ignore */ }
+          try { localStorage.setItem(storageKey, JSON.stringify(prev)); } catch {  }
           return prev;
         });
       };

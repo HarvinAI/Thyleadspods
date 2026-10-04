@@ -137,7 +137,6 @@ export default function ClientOnboardingTab({
 
   return (
     <div className="space-y-4">
-      {/* Compact Salesforce-style header with sub-nav */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-3.5 flex items-center gap-4 border-b border-slate-100">
           <div className="w-10 h-10 rounded-lg bg-[#C94C1E] text-white flex items-center justify-center shrink-0">

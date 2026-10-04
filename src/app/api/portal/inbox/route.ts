@@ -60,9 +60,6 @@ export async function GET(req: NextRequest) {
   if (isDemoProject(projectId)) return NextResponse.json(demoInbox(campaignParam, q));
   const unread = req.nextUrl.searchParams.get("unread") === "1";
   const folder = (req.nextUrl.searchParams.get("folder") || "inbox").trim();
-  // Picking a category is how the hidden ones are reached, so it is resolved on the
-  // server: the facet counts the whole mailbox, not just the page that happens to be
-  // loaded, and the list has to be able to return threads the default view leaves out.
   const categoryRaw = (req.nextUrl.searchParams.get("category") || "").trim();
   const categoryList = categoryRaw
     ? categoryRaw.split(",").map((c) => c.trim()).filter(Boolean)
@@ -110,13 +107,8 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const now = new Date();
   const scheduledKeys = await ScheduledSend.distinct("threadKey", { status: "pending", campaignId: { $in: ids } }) as string[];
-  // The client inbox only shows threads that actually received a reply — threads
-  // with no reply ("No replies in this thread yet") just confuse the client.
   filter.replyCount = { $gt: 0 };
 
-  // The same two exclusions the agency's own inbox applies. The client sees this list, so
-  // if anything it matters more here: a page of bounces and rejections is what prompts a
-  // "why does my inbox look like this" conversation.
   const untrackedRx = { $regex: UNTRACKED_SENDER_PATTERN, $options: "i" };
   const untrackedOr = [{ leadEmail: untrackedRx }, { replyParticipants: untrackedRx }];
   const quiet = shouldHideCategories(categoryList)
@@ -136,8 +128,6 @@ export async function GET(req: NextRequest) {
   }
 
   const scope = { campaignId: { $in: ids }, replyCount: { $gt: 0 } };
-  // What the Inbox and Unread folders actually show, so their badges cannot promise
-  // threads the folder then leaves out.
   const shown = { ...scope, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] };
   const [threads, total, campaignsAgg, unreadCount, availableCategories, folderCounts, categoryFacet] = await Promise.all([
     InboxThread.find(filter)

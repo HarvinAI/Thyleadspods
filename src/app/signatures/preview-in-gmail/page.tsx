@@ -18,8 +18,6 @@ interface SignatureDoc {
 
 type Surface = "desktop" | "mobile";
 
-// Gmail's actual signature wrapper — we reproduce the relevant bits to mirror how
-// pasted content ends up rendering inside the reply/compose thread.
 function buildGmailFrameHtml(signatureHtml: string, surface: Surface): string {
   const stageWidth = surface === "mobile" ? 380 : 780;
   const bodyFont = "'Google Sans', 'Helvetica Neue', Arial, sans-serif";
@@ -73,8 +71,6 @@ export default function PreviewInGmailPage() {
   const [surface, setSurface] = useState<Surface>("desktop");
   const [renderedHtml, setRenderedHtml] = useState<string>("");
   const [copiedRaw, setCopiedRaw] = useState(false);
-  // Seed with a timestamp so first render uses a unique cache-bust token rather than `?t=0`,
-  // which Vercel's CDN might have cached from an earlier broken deploy.
   const [refreshKey, setRefreshKey] = useState(() => Date.now());
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 

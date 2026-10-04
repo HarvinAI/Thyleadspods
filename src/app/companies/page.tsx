@@ -5,10 +5,6 @@ import { Building2, Loader2, LogIn, LogOut, Users, FolderKanban, ShieldAlert, Tr
 import { useAuth } from "@/lib/auth-context";
 import CompanyMembersDrawer from "@/components/company-members-drawer";
 
-// Enterprise tenants, seen by the platform owner.
-//
-// Their data is not folded into the agency's dashboard — that separation is the point.
-// Looking inside one is an explicit act from here, and it is recorded.
 
 type Company = {
   companyId: string;
@@ -34,10 +30,6 @@ function Mark({ name, logoUrl }: { name: string; logoUrl?: string }) {
 
 export default function CompaniesPage() {
   const { user } = useAuth();
-  // Opening a company shows its people. Deep-linkable, because Organizations links here
-  // when someone wants to see who is filling an enterprise account's seats.
-  // Ending a company is destructive and irreversible, so it is a deliberate two-step:
-  // open the dialog, then type the name back.
   const [deleting, setDeleting] = useState<Company | null>(null);
   const [confirmName, setConfirmName] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -91,7 +83,6 @@ export default function CompaniesPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: user?.email || "", companyId }),
       });
-      // A hard reload so every cached view re-reads under the new tenancy.
       window.location.href = "/";
     } finally { setBusy(""); }
   }

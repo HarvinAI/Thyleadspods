@@ -6,21 +6,6 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Mark the client portal logins that were auto-provisioned onto enterprise SDR projects.
- *
- * Every project that looks like a client's gets a portal login, and an enterprise
- * company's SDR rows look exactly like that — so ABC Technologies' four SDRs each ended up
- * with a second @thyleads.com account carrying no companyId. Reading as agency clients,
- * they appeared on our own Members page.
- *
- * The provisioning guard in ensureClientPortalUser stops new ones. This stamps the ones
- * already written so every tenancy filter recognises them, rather than deleting accounts a
- * client might conceivably have been given. They stay out of the company's seat count,
- * which only counts accountType "enterprise".
- *
- * GET reports what it would do; POST does it.
- */
 
 async function superadmin(email: string): Promise<boolean> {
   const e = (email || "").toLowerCase().trim();

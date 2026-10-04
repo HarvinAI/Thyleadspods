@@ -5,9 +5,9 @@ import { meetingAccountKey } from "@/lib/meeting-account-key";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink , RotateCcw } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
-import { groupAccountRows, pickDisplayDomain, normalizeDomain } from "@/lib/accounts-domain";
+import { groupAccountRows, pickDisplayDomain, normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
 import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
 import { ALL_PORTAL_TABS, CONFIGURABLE_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
@@ -15,10 +15,11 @@ import { ORG_OUTCOME_LABEL, outcomePillClass } from "@/lib/meeting-status";
 import MultiMonthSelect from "@/components/multi-month-select";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
+import { meetingMonthYear } from "@/lib/meeting-month";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClevertapC4sClient, isImportOnlyClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { achievedStatusFor, isZaggleClient, isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClevertapC4sClient, isImportOnlyClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { canWriteClient } from "@/lib/admin-tabs";
@@ -52,6 +53,7 @@ import ReportsOverview from "@/components/reports/reports-overview";
 import AccountIntelligence from "@/components/client/account-intelligence";
 import TechScanner from "@/components/client/tech-scanner";
 import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
+import UploadScopePicker, { fetchUploadScope, uploadLabel, type UploadScope } from "@/components/client/upload-scope-picker";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
 
@@ -62,8 +64,6 @@ const MONTH_OPTIONS = [
 
 const DEFERRED_PANEL_TABS = ["campaigns", "linkedin", "lead-building", "verified-accounts", "watchlist", "look-a-like", "intelligence", "inbox", "templates", "reports", "mailboxes", "dialer", "meetings"] as const;
 
-// Compact client logo for the collapsed sub-sidebar, so the user still knows which
-// client they're in. Falls back through logoUrl → Clearbit → favicon → initial avatar.
 function MiniClientLogo({ name, size, websiteUrl, logoUrl }: { name: string; size: number; websiteUrl?: string; logoUrl?: string }) {
   const domain = (websiteUrl || "").replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].trim();
   const sources = [
@@ -127,7 +127,7 @@ const BASE_CONTACT_COLS = [
   { label: "Meeting Date", short: "Date", bp: 120, w: 130 },
   { label: "Meeting Time", short: "Time", bp: 120, w: 120 },
   { label: "Geo", short: "Geo", bp: 80, w: 90 },
-  { label: "Thyleads Rep", short: "Rep", bp: 110, w: 160 },
+  { label: "Harvin Rep", short: "Rep", bp: 110, w: 160 },
   { label: "Source", short: "Source", bp: 130, w: 150 },
   { label: "Meeting Status", short: "Meeting", bp: 140, w: 180 },
   { label: "Meeting Link", short: "Link", bp: 100, w: 100 },
@@ -174,10 +174,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const router = useRouter();
   const { user } = useAuth();
   const { pods, podMap } = usePods();
-  // Inside a company's own workspace this table is their meetings, and the person a
-  // meeting belongs to is one of their AEs — not a rep of ours. Our name has no business
-  // in a column header a customer reads, and the agency's pod roster has no business in
-  // the picker underneath it.
   const isEnterpriseWorkspace = user?.accountType === "enterprise";
   const canAssignMeeting = isEnterpriseWorkspace && (user?.entRole === "ent_admin" || user?.entRole === "sdr");
   const { projects, details, addDetail, updateDetail, deleteDetail, updateProject } = useData();
@@ -187,7 +183,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const isPod = user?.role === "pod" || user?.role === "admin" || user?.role === "superadmin";
   const [campaignChannel, setCampaignChannel] = useState<Channel>("email");
   const [inboxChannel, setInboxChannel] = useState<Channel>("email");
-  // Stable node so MemoClientInbox stays memoized while the channel toggle lives in its header.
   const inboxHeaderLeft = useMemo(() => (isPod ? <ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" /> : undefined), [isPod, inboxChannel]);
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const canEdit = isPod && canWriteThis;
@@ -196,6 +191,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const clientName = project?.clientName ?? records[0]?.clientName ?? "Unknown Client";
   const isPazo = isPazoClient(clientName);
   const isClevertap = isClevertapC4sClient(clientName, id);
+  const isZaggle = isZaggleClient(clientName, id);
   const contactCols = useMemo(() => {
     let cols = [...BASE_CONTACT_COLS];
     if (isClevertap) {
@@ -203,23 +199,23 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       cols = cols.filter((c) => !hidden.has(c.label));
     }
     if (isPazo) {
-      const repIdx = cols.findIndex((c) => c.label === "Thyleads Rep");
+      const repIdx = cols.findIndex((c) => c.label === "Harvin Rep");
       cols.splice(repIdx + 1, 0, { label: "Pazo Rep", short: "Pazo Rep", bp: 110, w: 140 });
     }
     if (isEnterpriseWorkspace) {
-      // Same column, different question: who is taking this call, not who booked it.
-      const repIdx = cols.findIndex((c) => c.label === "Thyleads Rep");
+      const repIdx = cols.findIndex((c) => c.label === "Harvin Rep");
       if (repIdx >= 0) cols[repIdx] = { label: "Account Executive", short: "AE", bp: 110, w: 160 };
+    }
+    if (isZaggle) {
+      const geoIdx = cols.findIndex((c) => c.label === "Geo");
+      cols.splice(geoIdx + 1, 0, { label: "Headquarter", short: "HQ", bp: 110, w: 150 });
     }
     if (isThyLeadsClient(clientName)) {
       cols.push({ label: "Amount", short: "Amt", bp: 90, w: 130 });
     }
-    // Every client gets follow-up notes. Unlike the columns above it, this is not a
-    // per-client data shape — recording what was agreed and what happens next is the
-    // same job on every account.
     cols.push({ label: "Followup", short: "Followup", bp: 130, w: 200 });
     return cols;
-  }, [isPazo, isClevertap, clientName, isEnterpriseWorkspace]);
+  }, [isPazo, isClevertap, isZaggle, clientName, isEnterpriseWorkspace]);
   const contactResize = useResizableCols(contactCols.map((c) => c.w));
   const podLabel = project?.assignedPod ? (podMap[project.assignedPod]?.name ?? "") : "";
 
@@ -233,7 +229,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         if (!res.ok) return;
         const json = await res.json();
         if (!cancelled && Array.isArray(json.aes)) setCompanyAes(json.aes);
-      } catch { /* the picker just stays empty */ }
+      } catch {  }
     })();
     return () => { cancelled = true; };
   }, [isEnterpriseWorkspace, user?.email]);
@@ -250,6 +246,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     month: new Date().toLocaleString("en-US", { month: "long" }),
     year: String(new Date().getFullYear()),
     geo: "India",
+    headquarter: "",
     salesRep: user?.name || "",
     assignedAe: "",
     accountManager: "",
@@ -311,12 +308,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const clearT = setTimeout(() => setHighlightMeetingId(null), 4500);
     return () => { clearTimeout(scrollT); clearTimeout(clearT); };
   }, [focusMeetingId, records]);
-  // Opening an accounts-scored tab soft-refreshes it so it reflects the latest
-  // signal scores (e.g. after a re-rank), instead of stale in-memory data.
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (["accounts", "verified-accounts", "watchlist"].includes(activeTab) && project?.id) {
-      try { window.dispatchEvent(new CustomEvent("accounts-scores-updated", { detail: { projectId: project.id } })); } catch { /* noop */ }
+      try { window.dispatchEvent(new CustomEvent("accounts-scores-updated", { detail: { projectId: project.id } })); } catch {  }
     }
   }, [activeTab, project?.id]);
   useEffect(() => {
@@ -328,8 +323,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       window.history.replaceState(window.history.state, "", url.toString());
     }
   }, [activeTab, leadBuildingView]);
-  // Which account each meeting opens. Resolved server-side, because the contact's email
-  // domain on its own is not a reliable answer — see lib/meeting-account-link.
   const [acctByMeeting, setAcctByMeeting] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!id || records.length === 0) return;
@@ -406,6 +399,49 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [smartleadPickerQuery, setSmartleadPickerQuery] = useState("");
   const [smartleadPickerStatus, setSmartleadPickerStatus] = useState<"all" | "active" | "paused" | "completed" | "other">("all");
   const [smartleadPickerCampaigns, setSmartleadPickerCampaigns] = useState<Array<{ id: number; name: string; status: string }>>([]);
+
+  type InstantlyPickerRow = {
+    externalId: string; name: string; status: string; statusCode: number; senders: number;
+    linked: boolean; linkedTo: { harvinId: string; name: string; projectId: string; client: string } | null;
+  };
+  const [instantlyLoading, setInstantlyLoading] = useState(false);
+  const [instantlyError, setInstantlyError] = useState("");
+  const [instantlyRows, setInstantlyRows] = useState<InstantlyPickerRow[]>([]);
+  const [adopting, setAdopting] = useState("");
+
+  const openInstantlyPicker = useCallback(async () => {
+    setInstantlyLoading(true);
+    setInstantlyError("");
+    try {
+      const res = await fetch(`/api/instantly/campaigns?actor=${encodeURIComponent(user?.email || "")}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) { setInstantlyError(data.error || "Couldn't load campaigns from Instantly"); return; }
+      setInstantlyRows(data.campaigns || []);
+    } catch (e) {
+      setInstantlyError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setInstantlyLoading(false);
+    }
+  }, [user?.email]);
+
+  const adoptInstantly = useCallback(async (externalId: string) => {
+    if (!id) return;
+    setAdopting(externalId);
+    setInstantlyError("");
+    try {
+      const res = await fetch("/api/execution/adopt", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user?.email || "", provider: "instantly", externalId, projectId: id }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setInstantlyError(data.error || "Couldn't add the campaign"); return; }
+      await openInstantlyPicker();
+    } catch (e) {
+      setInstantlyError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setAdopting("");
+    }
+  }, [id, user?.email, openInstantlyPicker]);
   const smartleadCurrent = (project?.smartleadCampaignIds || []).join(", ");
   const [smartleadCurrentSnapshot, setSmartleadCurrentSnapshot] = useState(smartleadCurrent);
   if (smartleadCurrentSnapshot !== smartleadCurrent) {
@@ -427,6 +463,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     setTimeout(() => setSmartleadSavedAt(false), 2500);
   }
   async function openSmartleadPicker() {
+    void openInstantlyPicker();
     if (!user?.email) return;
     setSmartleadPickerOpen(true);
     setSmartleadPickerError("");
@@ -476,7 +513,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const rows = records.filter((r) => {
       const isDrop = r.meetingStatus === "notInterested" || r.meetingStatus === "noShow" || r.meetingStatus === "dealLost";
       if (isDrop && statusFilter !== r.meetingStatus) return false;
-      if (monthFilters.length > 0 && !monthFilters.includes(r.month)) return false;
+      if (monthFilters.length > 0 && !monthFilters.includes(meetingMonthYear(r.meetingDate, r.month, r.year).month)) return false;
       if (statusFilter !== "all" && r.meetingStatus !== statusFilter) return false;
       if (search) {
         const q = search.toLowerCase();
@@ -495,7 +532,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const dropoffFiltered = useMemo(() => {
     const rows = records.filter((r) => {
       if (r.meetingStatus !== "notInterested" && r.meetingStatus !== "noShow") return false;
-      if (monthFilters.length > 0 && !monthFilters.includes(r.month)) return false;
+      if (monthFilters.length > 0 && !monthFilters.includes(meetingMonthYear(r.meetingDate, r.month, r.year).month)) return false;
       if (search) {
         const q = search.toLowerCase();
         return r.contactName.toLowerCase().includes(q) || r.salesRep.toLowerCase().includes(q) ||
@@ -577,6 +614,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       month: new Date().toLocaleString("en-US", { month: "long" }),
       year: String(new Date().getFullYear()),
       geo: "India",
+      headquarter: "",
       salesRep: user?.name || "",
       assignedAe: "",
       accountManager: "",
@@ -590,9 +628,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   function handleSaveDetail() {
     const payload = {
       month: detailForm.month, year: Number(detailForm.year), clientName,
-      geo: detailForm.geo, salesRep: detailForm.salesRep, accountManager: detailForm.accountManager, meetingDate: detailForm.meetingDate,
-      // Only sent from a workspace that has AEs, so an agency save never writes an empty
-      // assignment over a field it does not use.
+      geo: detailForm.geo, headquarter: detailForm.headquarter, salesRep: detailForm.salesRep, accountManager: detailForm.accountManager, meetingDate: detailForm.meetingDate,
       ...(isEnterpriseWorkspace ? {
         assignedAe: detailForm.assignedAe,
         assignedAeName: companyAes.find((a) => a.email === detailForm.assignedAe)?.name || "",
@@ -660,7 +696,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   function startEditDetail(d: ClientDetail) {
     setEditingDetailId(d.id);
     setDetailForm({
-      month: d.month, year: String(d.year), geo: d.geo, salesRep: d.salesRep, assignedAe: (d as { assignedAe?: string }).assignedAe || "", accountManager: d.accountManager || "",
+      month: d.month, year: String(d.year), geo: d.geo, headquarter: d.headquarter || "", salesRep: d.salesRep, assignedAe: (d as { assignedAe?: string }).assignedAe || "", accountManager: d.accountManager || "",
       meetingDate: d.meetingDate, meetingTime: d.meetingTime, meetingStatus: d.meetingStatus, outreachStatus: d.outreachStatus ?? "email", meetingLink: d.meetingLink,
       companyName: d.companyName, contactName: d.contactName, contactTitle: d.contactTitle,
       contactEmail: d.contactEmail, contactNumber: d.contactNumber,
@@ -691,9 +727,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }
 
   function exportMeetings() {
-    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Thyleads Rep", "Status", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary", "Followup", "Followup Type"];
+    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Headquarter", "Harvin Rep", "Status", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary", "Followup", "Followup Type"];
     const rows = filtered.map((r) => [
-      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.salesRep, OUTREACH_STATUS_LABELS[r.outreachStatus ?? "email"], r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "", r.meetingFollowup || "", r.meetingFollowup ? (r.meetingFollowupKind === "call" ? "Call" : "Meeting") : "",
+      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.headquarter || "", r.salesRep, OUTREACH_STATUS_LABELS[r.outreachStatus ?? "email"], r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "", r.meetingFollowup || "", r.meetingFollowup ? (r.meetingFollowupKind === "call" ? "Call" : "Meeting") : "",
     ]);
     downloadCsv(`${clientName.replace(/\s+/g, "_")}_meetings.csv`, headers, rows);
   }
@@ -854,18 +890,18 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   value={smartleadIdsDraft}
                   onChange={(e) => setSmartleadIdsDraft(e.target.value)}
                   placeholder="e.g. 12345, 67890"
-                  className="flex-1 max-w-md px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+                  className="flex-1 min-w-0 max-w-md px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
                 />
                 <button
                   onClick={openSmartleadPicker}
-                  className="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
+                  className="shrink-0 whitespace-nowrap px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
                 >
                   Browse…
                 </button>
                 <button
                   onClick={saveSmartleadIds}
                   disabled={!smartleadDirty || smartleadSaving}
-                  className="px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-semibold rounded-lg transition-colors"
+                  className="shrink-0 whitespace-nowrap px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-semibold rounded-lg transition-colors"
                 >
                   {smartleadSaving ? "Saving…" : smartleadSavedAt ? "Saved ✓" : "Save"}
                 </button>
@@ -992,6 +1028,59 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     )}
                   </div>
                 )}
+                {(instantlyRows.length > 0 || instantlyLoading || instantlyError) && (() => {
+                  const q = smartleadPickerQuery.trim().toLowerCase();
+                  const rows = instantlyRows.filter((r) => !q || `${r.name} ${r.externalId}`.toLowerCase().includes(q));
+                  return (
+                    <>
+                      <div className="px-5 py-2 bg-slate-50/70 border-y border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Running on Instantly
+                      </div>
+                      {instantlyLoading && <p className="px-5 py-3 text-[12px] text-slate-400">Loading from Instantly…</p>}
+                      {instantlyError && <p className="px-5 py-3 text-[12px] text-amber-700 bg-amber-50">{instantlyError}</p>}
+                      {!instantlyLoading && !instantlyError && rows.length === 0 && (
+                        <p className="px-5 py-3 text-[12px] text-slate-400">No matches on Instantly.</p>
+                      )}
+                      <ul className="divide-y divide-slate-100">
+                        {rows.map((r) => {
+                          const here = r.linkedTo?.projectId === id;
+                          const st = (r.status || "").toLowerCase();
+                          const statusCls =
+                            st === "active" ? "bg-emerald-50 text-emerald-700" :
+                            st === "paused" ? "bg-amber-50 text-amber-700" :
+                            st === "completed" ? "bg-slate-100 text-slate-600" :
+                            "bg-slate-50 text-slate-500";
+                          return (
+                            <li key={r.externalId} className="px-5 py-3 flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-slate-900 truncate">{r.name || r.externalId}</p>
+                                <p className="text-[10px] text-slate-400 font-mono truncate">{r.externalId}</p>
+                                {r.linked && !here && (
+                                  <p className="text-[10px] text-slate-500 mt-0.5">already on {r.linkedTo?.client || "another client"}</p>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${statusCls}`}>{r.status}</span>
+                                {here ? (
+                                  <span className="text-[10px] font-semibold text-emerald-700">Added ✓</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => void adoptInstantly(r.externalId)}
+                                    disabled={adopting === r.externalId}
+                                    className="text-[10px] font-semibold text-[#C94C1E] hover:underline disabled:text-slate-400"
+                                  >
+                                    {adopting === r.externalId ? "Adding…" : r.linked ? "Move here" : "+ Add"}
+                                  </button>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </>
+                  );
+                })()}
                 {!smartleadPickerLoading && !smartleadPickerError && (() => {
                   const q = smartleadPickerQuery.trim().toLowerCase();
                   const filtered = smartleadPickerCampaigns
@@ -1105,13 +1194,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
           {(() => {
             const target = project?.monthlyTargetInternal || 0;
-            const remaining = Math.max(0, target - monthCounts.done);
-            const targetPct = target > 0 ? Math.min(100, Math.round((monthCounts.done / target) * 100)) : 0;
-            const doneSub = target === 0
+            const achievedStatus = achievedStatusFor(clientName, id);
+            const achievedCount = achievedStatus === "signupCompleted" ? monthCounts.signupCompleted : monthCounts.done;
+            const remaining = Math.max(0, target - achievedCount);
+            const targetPct = target > 0 ? Math.min(100, Math.round((achievedCount / target) * 100)) : 0;
+            const targetSub = target === 0
               ? "No target set"
               : remaining === 0
                 ? "Target hit"
                 : `${targetPct}% of ${target}`;
+            const doneSub = achievedStatus === "done" ? targetSub : "Meeting done";
             if (isLocate365) {
               return (
                 <PipelineStepper
@@ -1162,7 +1254,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "done", label: "Meeting Happened", value: monthCounts.done, sub: "Meeting done" },
                     { status: "demoLinkShared", label: "Demo Link Shared", value: monthCounts.demoLinkShared, sub: "Demo sent" },
                     { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
-                    { status: "signupCompleted", label: "Signup Done", value: monthCounts.signupCompleted, sub: "Signed up" },
+                    { status: "signupCompleted", label: "Signup Done", value: monthCounts.signupCompleted, sub: targetSub },
                   ]}
                   dropoffs={[
                     { status: "notInterested", label: "Not Interested", value: monthCounts.notInterested, sub: "Account dropped" },
@@ -1183,7 +1275,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "scheduled", label: MEETING_STATUS_LABELS.scheduled, value: monthCounts.scheduled, sub: "Upcoming" },
                     { status: "done", label: MEETING_STATUS_LABELS.done, value: monthCounts.done, sub: doneSub },
                     { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
-                    { status: "signupCompleted", label: "Signup Completed", value: monthCounts.signupCompleted, sub: "Account live" },
+                    { status: "signupCompleted", label: "Signup Completed", value: monthCounts.signupCompleted, sub: targetSub },
                     { status: "firstTransactionDone", label: "First Txn Done", value: monthCounts.firstTransactionDone, sub: "Activated" },
                   ]}
                   activeStatus={statusFilter}
@@ -1266,7 +1358,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   </select>
                 ) : (
                 <select value={detailForm.salesRep} onChange={(e) => setDetailForm({ ...detailForm, salesRep: e.target.value })} className={inputClass}>
-                  <option value="">Select Thyleads Rep</option>
+                  <option value="">Select Harvin Rep</option>
                   {(() => {
                     const allMembers = Array.from(new Set(pods.flatMap((p) => p.members))).sort((a, b) => a.localeCompare(b));
                     return allMembers.map((m) => <option key={m} value={m}>{m}</option>);
@@ -1278,6 +1370,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 )}
                 {isPazo && (
                   <input placeholder="Pazo Rep" value={detailForm.accountManager} onChange={(e) => setDetailForm({ ...detailForm, accountManager: e.target.value })} className={inputClass} />
+                )}
+                {isZaggle && (
+                  <input placeholder="Headquarter / Region" value={detailForm.headquarter} onChange={(e) => setDetailForm({ ...detailForm, headquarter: e.target.value })} className={inputClass} />
                 )}
                 {!isClevertap && <input type="date" value={detailForm.meetingDate} onChange={(e) => setDetailForm({ ...detailForm, meetingDate: e.target.value })} className={inputClass} />}
                 {!isClevertap && <input type="time" value={detailForm.meetingTime} onChange={(e) => setDetailForm({ ...detailForm, meetingTime: e.target.value })} className={inputClass} />}
@@ -1354,11 +1449,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     {!isClevertap && <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>}
                     {!isClevertap && <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>}
                     <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
+                    {isZaggle && <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.headquarter || "—"}</td>}
                     {isEnterpriseWorkspace ? (() => {
-                      // Assigning is the SDR's day job, so it happens on the row rather
-                      // than three clicks into an edit form. Same control the agency uses
-                      // to hand a meeting to a team member: a pill you can read at a
-                      // glance, and a picker under the chevron to move or clear it.
                       const assignee = (r as { assignedAe?: string }).assignedAe || "";
                       const assignedName = (r as { assignedAeName?: string }).assignedAeName
                         || companyAes.find((a) => a.email === assignee)?.name || assignee;
@@ -1477,9 +1569,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <td className="px-4 py-3 font-medium text-slate-900 overflow-hidden truncate">{r.contactName}</td>
                     <td className="px-4 py-3 text-slate-500 overflow-hidden truncate">{r.contactTitle}</td>
                     <td className="px-4 py-3 overflow-hidden truncate"><a href={`mailto:${r.contactEmail}`} className="text-[#C94C1E] hover:text-indigo-800">{r.contactEmail}</a></td>
-                    {/* Dial straight from here — this is the one table in the product that
-                        reliably carries a phone number, and copying it into the Dialer to
-                        make the call was the long way round. */}
                     <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden">
                       <span className="inline-flex items-center gap-1.5 group/dial">
                         <span className="truncate">{r.contactNumber || "—"}</span>
@@ -1711,7 +1800,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         )}
 
-
         {project && mountedTabs.has("templates") && (
           <div style={{ display: activeTab === "templates" ? undefined : "none" }}>
             <MemoClientTemplates projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
@@ -1726,8 +1814,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && mountedTabs.has("dialer") && (
           <div style={{ display: activeTab === "dialer" ? undefined : "none" }}>
-            {/* Narrowed to this client. Staff keep the calling controls — the seat is
-                theirs — unlike the client's own portal view, where it is not. */}
             <DialerWorkspace
               actorEmail={user?.email || ""}
               client={project?.clientName || ""}
@@ -1743,7 +1829,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && isPod && mountedTabs.has("linkedin") && (
           <div style={{ display: activeTab === "linkedin" ? undefined : "none" }}>
-            <HeyReachWorkspace projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} canManage={isAdmin} />
+            <HeyReachWorkspace projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} canManage={isAdmin} canCreate={isPod} />
           </div>
         )}
 
@@ -1811,8 +1897,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             setFollowupFor(null);
           } : undefined}
           meta={
-            /* Which conversation this came out of. The column carries both kinds now,
-               and without saying which they read as one undifferentiated stream. */
             <span className="inline-flex items-center gap-1.5">
               <span className="text-[11px] text-slate-400">This follow-up is from a</span>
               <select
@@ -1839,22 +1923,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   );
 }
 
-/**
- * A follow-up note in the table.
- *
- * Notes are usually a couple of sentences, which would either blow the row height out or
- * be cut mid-word. So the cell shows a readable two-line preview with the full text on
- * hover, and the author and date underneath — a note nobody can attribute is a note
- * nobody trusts.
- */
-/**
- * Ring the contact on this row.
- *
- * Meeting Details is the only table in the product that reliably carries phone numbers —
- * 874 of them, against none on the imported leads — so it is the natural place to call
- * from. The call goes out exactly as it would from the Dialer: same line, same
- * attribution, same wrap-up prompt when it ends.
- */
 function MeetingCallButton({ number, name, actorEmail }: { number: string; name?: string; actorEmail: string }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -1890,7 +1958,6 @@ function MeetingCallButton({ number, name, actorEmail }: { number: string; name?
     </span>
   );
 }
-
 
 function PortalVisibilityModal({ project, onClose, onSave }: {
   project: { id: string; clientName: string; clientPortalTabs?: string[] };
@@ -2131,7 +2198,6 @@ type LeadListResponse = {
   syncError?: string;
   updatedAt: string | null;
   dncCount?: number;
-  /** Headers in the file that the Required Format does not ask for. */
   columnsOutsideFormat?: string[];
   hiddenDefaultKeys?: string[];
   rejectedRows?: Array<{ company: string; domain: string; missing: string[]; extras?: Record<string, string> }>;
@@ -2162,6 +2228,7 @@ type AccountRow = {
   addedOn?: string;
   addedAt?: string;
   createdAt?: string;
+  listOnly?: boolean;
 };
 
 type DetectedKeys = {
@@ -2342,7 +2409,6 @@ function CompanyAvatar({ domain, company, size = 32 }: { domain: string; company
       className="shrink-0 rounded-md bg-white border border-slate-200 inline-flex items-center justify-center overflow-hidden"
       style={{ width: size, height: size }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={company || cleanDomain}
@@ -2505,6 +2571,8 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
 }
 
 const ACCOUNTS_CACHE = new Map<string, LeadListResponse>();
+const ACCOUNTS_LOADED_AT = new Map<string, number>();
+const ACCOUNTS_REFRESH_WINDOW_MS = 30_000;
 
 function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = false, watchlistId = "") {
   const cacheKey = watchlistId ? `${projectId}:wl:${watchlistId}` : verifiedOnly ? `${projectId}:verified` : projectId;
@@ -2547,6 +2615,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
         const built = buildAccountsData(acc, meta);
         setData(built);
         ACCOUNTS_CACHE.set(cacheKey, built);
+        ACCOUNTS_LOADED_AT.set(cacheKey, Date.now());
         setLoading(false);
       }
     } catch (e) {
@@ -2557,16 +2626,19 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
   }, [projectId, actorEmail, cacheKey, verifiedOnly, watchlistId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const last = ACCOUNTS_LOADED_AT.get(cacheKey) || 0;
+      if (Date.now() - last < ACCOUNTS_REFRESH_WINDOW_MS) return;
+      void load();
+    };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [load]);
-  // Re-rank in Account Intelligence changes account scores — refetch so the
-  // Accounts / Verified tables show the new score without a full reload.
+  }, [load, cacheKey]);
   useEffect(() => {
     const onScores = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
@@ -2577,13 +2649,24 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     window.addEventListener("accounts-scores-updated", onScores as EventListener);
     return () => window.removeEventListener("accounts-scores-updated", onScores as EventListener);
   }, [load, cacheKey, projectId]);
-  // While a sheet sync / lead-mapping is running on the server, poll every few
-  // seconds so lead counts fill in on their own when the mapping finishes.
   useEffect(() => {
     if (!data?.processing) return;
-    const t = setInterval(() => { ACCOUNTS_CACHE.delete(cacheKey); void load(); }, 4000);
-    return () => clearInterval(t);
-  }, [data?.processing, load, cacheKey]);
+    let cancelled = false;
+    let tries = 0;
+    const probeParam = watchlistId ? `&watchlist=${encodeURIComponent(watchlistId)}&withDnc=1` : verifiedOnly ? "&verified=true" : "&withDnc=1";
+    const t = setInterval(async () => {
+      if (cancelled || ++tries > 150) { clearInterval(t); return; }
+      try {
+        const res = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=1&cursor=0${probeParam}`, { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const json: { processing?: boolean } = await res.json();
+        if (cancelled || json.processing) return;
+        clearInterval(t);
+        void load();
+      } catch {  }
+    }, 4000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [data?.processing, load, projectId, actorEmail, verifiedOnly, watchlistId]);
   return { data, loading, refreshing, error, refresh: load, setData };
 }
 
@@ -2594,7 +2677,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const isSuperadmin = authUser?.role === "superadmin";
   const canVerify = ["pod", "admin", "superadmin"].includes(authUser?.role || "") && !readOnly;
   const canRemoveVerified = isSuperadmin;
-  // Pod members (not just admins) may link Google Sheets and manage the DNC list.
   const canManage = ["pod", "admin", "superadmin"].includes(authUser?.role || "") && !readOnly;
   const accountsRouter = useRouter();
   const accountsScrollRef = useRef<HTMLDivElement | null>(null);
@@ -2612,6 +2694,16 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadFlash, setUploadFlash] = useState("");
+  type UploadRow = {
+    batchId: string; fileName: string; uploadedBy: string; uploadedAt: string | null;
+    rowsInFile: number; added: number; updated: number; headers: string[];
+    undoneAt: string | null; undoneBy: string; undoneRemoved: number; undoneRestored: number;
+    legacy?: boolean;
+  };
+  const [uploadsOpen, setUploadsOpen] = useState(false);
+  const [uploadsRows, setUploadsRows] = useState<UploadRow[]>([]);
+  const [uploadsLoading, setUploadsLoading] = useState(false);
+  const [undoing, setUndoing] = useState("");
   const [rejectedRows, setRejectedRows] = useState<Array<{ company: string; domain: string; missing: string[]; extras?: Record<string, string> }>>([]);
   const [filtersInitialKey, setFiltersInitialKey] = useState<string | undefined>(undefined);
   const openRejected = useCallback(() => { setFiltersInitialKey("__rejected__"); setFiltersModalOpen(true); }, []);
@@ -2636,23 +2728,14 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [sort, setSort] = useState<string>("final_score_desc");
   const [filtersModalOpen, setFiltersModalOpen] = useState(false);
   const [colSearch, setColSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign" | "dnc" | "junk">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "net_new" | "verified" | "high" | "in_campaign" | "dnc" | "junk">("all");
   const [jobRoleFilter, setJobRoleFilter] = useState<string[]>([]);
   const [leadStatusFilter, setLeadStatusFilter] = useState<string[]>([]);
   const [hasEmailFilter, setHasEmailFilter] = useState<string[]>([]);
   const [companyLinkedinFilter, setCompanyLinkedinFilter] = useState<string[]>([]);
   const [campaignFilter, setCampaignFilter] = useState<string[]>([]);
-  // Where the account came from: "uploaded" = an account row the user uploaded /
-  // synced (has account columns); "leads" = created only because a lead pointed at
-  // that domain (no account row, so every account column is blank). The main tab
-  // opens on the uploaded list; scoped views (verified / watchlist) show everything
-  // so a shortlisted or verified account is never silently hidden.
   const defaultSourceFilter: "all" | "uploaded" | "leads" = scoped ? "all" : "uploaded";
   const [sourceFilter, setSourceFilter] = useState<"all" | "uploaded" | "leads">(defaultSourceFilter);
-  // Whether the account has any contacts against it. Verifying an account with no leads
-  // puts it in the Verified Database with nobody to email, so the useful bulk action is
-  // "everything that has leads" — this makes that one filter plus select-all instead of
-  // picking rows out of the table by eye.
   const [leadCoverage, setLeadCoverage] = useState<"all" | "with" | "without">("all");
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
@@ -2670,8 +2753,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [tagTargets, setTagTargets] = useState<string[]>([]);
   const [addedFrom, setAddedFrom] = useState("");
+  const [uploadScope, setUploadScopeRaw] = useState<UploadScope | null>(null);
+  const [scopeLoading, setScopeLoading] = useState("");
   const [addedTo, setAddedTo] = useState("");
-
 
   const handleUpload = useCallback(async (file: File, columnsJson?: string) => {
     if (!actorEmail) return;
@@ -2687,7 +2771,22 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       const res = await fetch("/api/accounts/upload", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) { setUploadError(json.error || "Upload failed"); return; }
-      { const rej = Number(json.rejectedMandatory || 0); setRejectedRows(Array.isArray(json.rejectedSample) ? json.rejectedSample : []); setUploadFlash(`Uploaded ${json.uploaded} rows · ${json.uniqueDomains} unique${rej > 0 ? ` · ${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})` : ""}`); }
+      {
+        const rej = Number(json.rejectedMandatory || 0);
+        const dup = Number(json.duplicateInFile || 0);
+        const seenBefore = Number(json.alreadyExisted || 0);
+        const noDomain = Number(json.skippedNoDomain || 0);
+        const parts = [`${json.rowsInFile ?? json.uploaded} rows read`];
+        parts.push(`${json.added ?? json.uploaded} new account${(json.added ?? json.uploaded) === 1 ? "" : "s"}`);
+        if (seenBefore > 0) parts.push(`${seenBefore} already existed (updated)`);
+        if (dup > 0) parts.push(`${dup} duplicate row${dup === 1 ? "" : "s"} in the file (merged)`);
+        if (noDomain > 0) parts.push(`${noDomain} without a domain (listed under Filters → incomplete)`);
+        const dnc = Number(json.dncMatched || 0);
+        if (dnc > 0) parts.push(`${dnc} on your DNC list (shown under the DNC filter)`);
+        if (rej > 0) parts.push(`${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})`);
+        setRejectedRows(Array.isArray(json.rejectedSample) ? json.rejectedSample : []);
+        setUploadFlash(parts.join(" · "));
+      }
       await fetchData();
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : "Network error");
@@ -2696,6 +2795,49 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       if (fileRef.current) fileRef.current.value = "";
     }
   }, [actorEmail, projectId, fetchData]);
+
+  const loadUploads = useCallback(async () => {
+    setUploadsLoading(true);
+    try {
+      const res = await fetch(`/api/uploads?projectId=${encodeURIComponent(projectId)}&kind=accounts`, { cache: "no-store" });
+      const json = await res.json();
+      setUploadsRows(Array.isArray(json.uploads) ? json.uploads : []);
+    } catch { setUploadsRows([]); }
+    finally { setUploadsLoading(false); }
+  }, [projectId]);
+
+  const undoUpload = useCallback(async (batchId: string, fileName: string) => {
+    setUndoing(batchId);
+    try {
+      const dry = await fetch("/api/uploads/undo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, batchId }),
+      }).then((r) => r.json());
+      if (dry.error) { alert(dry.error); return; }
+      const label = fileName || (dry.legacy ? "this earlier import" : batchId);
+      const ok = window.confirm(
+        `Undo "${label}"?\n\n` +
+        (dry.legacy ? `This upload is from before uploads were tracked, so it is matched by the time its accounts first appeared. Accounts it changed cannot be put back.\n\n` : "") +
+        `${dry.wouldRemove} account(s) this upload added will be removed.\n` +
+        `${dry.wouldRestore} account(s) it changed will go back to how they were.\n\n` +
+        `This client would go from ${dry.rowsNow} to ${dry.rowsAfter} accounts.`,
+      );
+      if (!ok) return;
+      const res = await fetch("/api/uploads/undo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, batchId, apply: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) { alert(json.error || "Undo failed"); return; }
+      setUploadFlash(`Undid "${json.fileName || (batchId.startsWith("legacy_") ? "earlier import" : batchId)}" — ${json.removed} removed, ${json.restored} restored. You can upload the corrected file now.`);
+      setUploadError("");
+      await Promise.all([loadUploads(), fetchData()]);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setUndoing("");
+    }
+  }, [actorEmail, loadUploads, fetchData]);
 
   const applyTags = useCallback(async (domains: string[], add: string[], remove: string[]) => {
     const targets = Array.from(new Set(domains.filter(Boolean)));
@@ -2741,7 +2883,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       if (!res.ok) { alert(json.error || "Failed to update verification"); return; }
       const targetSet = new Set(targets);
       if (verifiedOnly && !verified) {
-        // In the Verified-only view, un-verified accounts drop out of the list.
         setData((prev) => prev ? { ...prev, groups: prev.groups.map((g) => ({ ...g, domains: g.domains.filter((d) => !targetSet.has(d.domain)) })).filter((g) => g.domains.length > 0) } : prev);
       } else {
         setData((prev) => {
@@ -2863,7 +3004,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, projectId, hiddenDefaultKeys: Array.from(next) }),
       });
-    } catch { /* best-effort persist of the quick column toggle */ }
+    } catch {  }
   }, [actorEmail, projectId]);
 
   const openTagModal = useCallback((domains: string[]) => {
@@ -2914,8 +3055,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       let verified = false;
       let dnc = false;
       let junk = false;
-      // A grouped row counts as uploaded as soon as ONE of its domains came from the
-      // upload/sheet — it is lead-derived only when every member came from a lead.
       let leadDerived = true;
       let score: number | null = null;
       let addedOnDb = "";
@@ -3033,14 +3172,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   }, [columns, flatRows, data?.columns]);
 
   const enriched = useMemo(() => flatRows.map((r) => {
-    // Account score = the Account Intelligence signal score (unified across Data
-    // Building, Verified & account details); never the sheet column or lead count.
     const finalScore = typeof r.score === "number" ? r.score : null;
-    // "Added" date resolves sheet column → DB addedOn → DB createdAt so sorting and
-    // the card date always have a real, parseable value.
     const sheetAdded = detected.addedOn ? (r.extras[detected.addedOn] || "") : "";
-    // Prefer the reliable first-import timestamp (importedAt→addedAt) so newly
-    // uploaded accounts are always distinguishable from older ones.
     const resolvedAdded = r.addedAt || sheetAdded || r.addedOn || r.createdAt || "";
     let addedTs = Date.parse(resolvedAdded);
     if (!Number.isFinite(addedTs)) { const f = formatAddedOn(resolvedAdded); addedTs = f ? Date.parse(f.iso) : NaN; }
@@ -3085,8 +3218,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const toggleBand = (setter: React.Dispatch<React.SetStateAction<ScoreBand[]>>, v: ScoreBand) =>
     setter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]));
 
-  // Verified state of the CURRENT selection, so the action bar shows Verify only when
-  // some selected accounts are unverified, and Unverify only when some are verified.
   const selVerify = useMemo(() => {
     let anyVerified = false, anyUnverified = false, anyDnc = false, anyNonDnc = false;
     for (const r of flatRows) {
@@ -3103,6 +3234,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     const fromTs = addedFrom ? new Date(`${addedFrom}T00:00:00`).getTime() : null;
     const toTs = addedTo ? new Date(`${addedTo}T23:59:59.999`).getTime() : null;
     return enriched.filter((r) => {
+      if (uploadScope && !uploadScope.ids.has(r.domain) && !(r.variantDomains || []).some((d) => uploadScope.ids.has(d))) return false;
       if (fromTs !== null || toTs !== null) {
         const ts = r.addedTs || 0;
         if (!ts) return false;
@@ -3155,7 +3287,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       if (!inBands(r.intentScore, intentBand)) return false;
       if (!inBands(r.whyNewScore, whyNewBand)) return false;
       if (!inBands(r.reachScore, reachBand)) return false;
-      // DNC and Junk accounts only appear under their own filter; every other view hides them.
       if (statusFilter === "dnc") {
         if (!r.dnc) return false;
       } else if (statusFilter === "junk") {
@@ -3166,7 +3297,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
           if (!r.inCampaign) return false;
         } else if (statusFilter === "verified") {
           if (!r.verified) return false;
-        } else if (statusFilter === "unverified") {
+        } else if (statusFilter === "net_new") {
           if (r.verified) return false;
         } else if (statusFilter === "high") {
           if (r.band !== "high") return false;
@@ -3174,10 +3305,59 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       }
       return true;
     });
-  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, sourceFilter, leadCoverage, addedFrom, addedTo]);
+  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, sourceFilter, leadCoverage, addedFrom, addedTo, uploadScope]);
+
+  const dncListRows = useMemo<typeof enriched>(() => {
+    const entries = (data?.manualDnc || []).map((e) => normalizeDomain(String(e || ""))).filter(Boolean);
+    if (entries.length === 0) return [];
+    const held = new Set<string>();
+    for (const r of flatRows) {
+      for (const d of (r.memberDomains && r.memberDomains.length > 0 ? r.memberDomains : [r.domain])) {
+        const nd = normalizeDomain(d);
+        if (nd) { held.add(nd); held.add(rootKeyFor(nd)); }
+      }
+    }
+    const seen = new Set<string>();
+    const out: typeof enriched = [];
+    for (const e of entries) {
+      if (seen.has(e)) continue;
+      seen.add(e);
+      if (held.has(e) || held.has(rootKeyFor(e))) continue;
+      out.push({
+        domain: e,
+        company: "",
+        rootKey: rootKeyFor(e),
+        extras: {},
+        leadCount: 0,
+        leadList: [],
+        tags: [],
+        score: null,
+        verified: false,
+        dnc: true,
+        junk: false,
+        leadDerived: false,
+        listOnly: true,
+        finalScore: null,
+        fitScore: null,
+        intentScore: null,
+        whyNewScore: null,
+        reachScore: null,
+        band: scoreBand(null).key,
+        inCampaign: false,
+        addedOn: "",
+        addedTs: 0,
+        industry: "",
+        employees: "",
+        location: "",
+        motion: "",
+        technologies: "",
+      });
+    }
+    return out;
+  }, [data?.manualDnc, flatRows]);
 
   const sorted = useMemo(() => {
-    const out = [...filtered];
+    const out = statusFilter === "dnc" ? [...filtered, ...dncListRows] : [...filtered];
     const mauKey = demoKeys.mau;
     const mauNum = (v: string | undefined): number | null => {
       if (!v || !String(v).trim()) return null;
@@ -3217,7 +3397,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         break;
     }
     return out;
-  }, [filtered, sort, demoKeys.mau]);
+  }, [filtered, sort, demoKeys.mau, statusFilter, dncListRows]);
 
   const rowVirtualizer = useVirtualizer({
     count: sorted.length,
@@ -3257,8 +3437,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
   const stats = useMemo(() => {
     let total = 0, high = 0, good = 0, needs = 0, low = 0, inCampaign = 0, verified = 0, dnc = 0, junk = 0, leadDerived = 0;
-    // Counted inside whichever source is showing, so the number on the button is the
-    // number of rows you actually get when you press it.
     let withLeads = 0, withoutLeads = 0;
     for (const r of enriched) {
       if (r.dnc) { dnc++; continue; }
@@ -3274,8 +3452,11 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       const inSource = sourceFilter === "all" || (sourceFilter === "uploaded" ? !r.leadDerived : !!r.leadDerived);
       if (inSource) { if ((r.leadCount || 0) > 0) withLeads++; else withoutLeads++; }
     }
-    return { total, high, good, needs, low, inCampaign, verified, dnc, junk, leadDerived, uploaded: Math.max(0, total - leadDerived), withLeads, withoutLeads };
+    const netNew = Math.max(0, total - verified);
+    return { total, high, good, needs, low, inCampaign, verified, netNew, dnc, junk, leadDerived, uploaded: Math.max(0, total - leadDerived), withLeads, withoutLeads };
   }, [enriched, sourceFilter]);
+
+  const everyAccount = stats.total + stats.dnc + stats.junk;
 
   const filteredKeys = useMemo(() => sorted.map((r) => r.domain), [sorted]);
   const selectedVisibleCount = filteredKeys.filter((k) => selected.has(k)).length;
@@ -3298,6 +3479,22 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     });
   }
   function clearAccountSelection() { setSelected(new Set()); }
+  function setUploadScope(scope: UploadScope | null) {
+    setUploadScopeRaw(scope);
+    setSelected(new Set());
+    if (scope) setStatusFilter("all");
+  }
+  async function showUpload(batchId: string, label: string) {
+    setScopeLoading(batchId);
+    try {
+      setUploadScope(await fetchUploadScope(projectId, actorEmail, batchId, label));
+      setUploadsOpen(false);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Could not load that upload");
+    } finally {
+      setScopeLoading("");
+    }
+  }
   function clearAllFilters() {
     setSearch("");
     setLeadCoverage("all");
@@ -3320,15 +3517,43 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   function exportAccounts(scope: "selected" | "all") {
     const source = scope === "selected" ? sorted.filter((r) => selected.has(r.domain)) : sorted;
     if (source.length === 0) return;
-    const headerRow = ["Domain", "Company", "Tags", ...columns.map((c) => c.label),
-      ...(hasLeadCounts ? ["Total Leads"] : []), ...(hasFinal ? [isDemoScore ? "Score" : "Final Score"] : [])];
+    const statusOf = (r: typeof source[number]) => [
+      r.verified ? "Verified" : "",
+      r.dnc ? "DNC" : "",
+      r.junk ? "Junk" : "",
+      r.leadDerived ? "From lead" : "",
+      r.inCampaign ? (r.campaignName ? `In campaign: ${r.campaignName}` : "In campaign") : "",
+      r.replyStatus?.label || "",
+    ].filter(Boolean).join(" · ");
+
+    const exportCols = visibleDynamicCols;
+    const scoreCols: Array<{ label: string; value: (r: typeof source[number]) => string }> = [];
+    if (hasSubScores) {
+      const shown = new Set(exportCols.map((c) => c.key));
+      const add = (key: string | undefined, label: string, pick: (r: typeof source[number]) => number | null | undefined) => {
+        if (!key || shown.has(key)) return;
+        scoreCols.push({ label, value: (r) => { const v = pick(r); return v != null ? String(v) : ""; } });
+      };
+      add(detected.fitScore, "Fit Score", (r) => r.fitScore);
+      add(detected.intentScore, "Intent Score", (r) => r.intentScore);
+      add(detected.whyNewScore, "Why New Score", (r) => r.whyNewScore);
+      add(detected.reachScore, "Reach Score", (r) => r.reachScore);
+    }
+
+    const headerRow = ["Domain", "Company", "Tags", ...exportCols.map((c) => c.label),
+      ...(hasLeadCounts ? ["Total Leads"] : []), ...scoreCols.map((c) => c.label),
+      ...(hasFinal ? [isDemoScore ? "Score" : "Final Score"] : []),
+      "Status", "Date Imported"];
     const dataRows = source.map((r) => [
       r.domain,
       r.company || "",
       (r.tags || []).join(", "),
-      ...columns.map((c) => r.extras?.[c.key] || ""),
+      ...exportCols.map((c) => r.extras?.[c.key] || ""),
       ...(hasLeadCounts ? [String(r.leadCount || 0)] : []),
+      ...scoreCols.map((c) => c.value(r)),
       ...(hasFinal ? [r.finalScore != null ? String(r.finalScore) : ""] : []),
+      statusOf(r),
+      formatAddedOn(r.addedOn)?.iso || "",
     ]);
     const csv = [headerRow, ...dataRows].map((row) =>
       row.map((cell) => {
@@ -3397,10 +3622,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   }, [allDynamicCols, accountColOrder]);
   const visibleDynamicCols = useMemo(() => orderedDynamicCols.filter((c) => !hiddenCols.has(c.key)), [orderedDynamicCols, hiddenCols]);
 
-  // Rejected accounts are shown INSIDE the Filters modal with every column, so the user
-  // can see exactly which mandatory field is blank and export the list to fix it.
-  // Union the accepted rows' columns with any key present only on rejected rows — when
-  // EVERY row is rejected there are no accepted rows to derive columns from.
   const rejectedColumns = useMemo(() => {
     const out = [{ key: "company", label: "Company" }, { key: "domain", label: "Domain" }, ...allDynamicCols.map((c) => ({ key: c.key, label: c.label }))];
     const seen = new Set(out.map((c) => c.key));
@@ -3427,7 +3648,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     downloadCsvRows([headerRow, ...dataRows], `${(clientName || "accounts").replace(/\s+/g, "_")}_rejected_accounts_${rows.length}_${new Date().toISOString().slice(0, 10)}.csv`);
   }, [rejectedColumns, clientName]);
 
-
   const reorderAccountCols = useCallback((from: number, to: number) => {
     if (from === to) return;
     const visible = orderedDynamicCols.filter((c) => !hiddenCols.has(c.key)).map((c) => c.key);
@@ -3437,12 +3657,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     const hidden = orderedDynamicCols.filter((c) => hiddenCols.has(c.key)).map((c) => c.key);
     const next = [...visible, ...hidden];
     setAccountColOrder(next);
-    try { window.localStorage.setItem(`acctcolorder:${projectId}`, JSON.stringify(next)); } catch { /* ignore */ }
+    try { window.localStorage.setItem(`acctcolorder:${projectId}`, JSON.stringify(next)); } catch {  }
   }, [orderedDynamicCols, hiddenCols, projectId]);
 
-  // Decide each column's filter style by NAME (not just stored type) so place /
-  // category style columns always get a value picker and count / size style
-  // columns always get a numeric range — regardless of how the sheet typed them.
   const CATEGORICAL_NAME = /country|state|province|city|region|geo|location|market|category|industry|sector|vertical|platform|segment|tier|model|stage|status|\btype\b|currency|language|owner|source/i;
   const NUMERIC_NAME = /employee|headcount|head ?count|\bcount\b|\bsize\b|\bmau\b|users|revenue|funding|amount|store|outlet|\bage\b|score|salary|budget|\bcr\b|\barr\b|\bmrr\b/i;
   const colFilterKind = (c: { key: string; label: string; type: string }): "cat" | "num" | "skip" => {
@@ -3462,9 +3679,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const hasFinal = true;
   const isDemoScore = false;
   const hasLeadCounts = true;
-  // Always show the upload/added date — every account carries a first-import
-  // timestamp (importedAt→addedAt), so users can see and filter by upload time
-  // even when the source sheet had no explicit "added on" column.
   const hasAdded = true;
 
   const { widths: acctColWidths, startResize: startAcctColResize, isResizing: isAcctColResizing } = useColumnWidths(`acct-col-w:${projectId}`);
@@ -3510,9 +3724,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   return (
     <div className="space-y-4">
       <section>
-        {/* Says why a header in somebody's file is not on screen. The Required Format is
-            the contract; a column outside it is not imported, and being told beats
-            hunting for a column that silently never arrived. */}
         {(data?.columnsOutsideFormat?.length || 0) > 0 && (
           <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] text-amber-900">
             <b>{data!.columnsOutsideFormat!.length}</b> column{data!.columnsOutsideFormat!.length === 1 ? "" : "s"} in the uploaded file {data!.columnsOutsideFormat!.length === 1 ? "was" : "were"} not imported — not part of the required format:{" "}
@@ -3528,8 +3739,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               <h2 className="text-[18px] font-bold text-slate-900">{verifiedOnly ? "Verified Accounts" : "Accounts"}</h2>
               <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 rounded">{stats.total.toLocaleString()}</span>
             </div>
-            {/* The count and the verified badge already sit beside the heading; repeating
-                them as a sentence underneath said nothing the numbers had not. */}
             <p className="text-[11.5px] text-slate-500 mt-0.5">
               {!importOnly && data?.googleSheet && (
                 <span className="ml-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#C94C1E]">
@@ -3551,18 +3760,26 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             </div>
             <div className="inline-flex items-center gap-1 h-9 px-2.5 bg-white border border-slate-200 rounded-lg shrink-0" title="Filter by the date accounts were added">
               <Calendar size={13} className="text-slate-400 shrink-0" />
-              <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added from" />
+              <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Date imported from" />
               <span className="text-slate-300 text-xs">–</span>
-              <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added to" />
+              <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Date imported to" />
               {(addedFrom || addedTo) && (
                 <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
               )}
             </div>
+            {!scoped && (
+              <UploadScopePicker projectId={projectId} actorEmail={actorEmail} kind="accounts" value={uploadScope} onChange={setUploadScope} />
+            )}
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
-            <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 h-9 px-3 shrink-0 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
-              <Download size={12} /> Export
+            <button
+              onClick={() => exportAccounts(selected.size > 0 ? "selected" : "all")}
+              disabled={stats.total === 0}
+              title={selected.size > 0 ? `Export ${selected.size} selected` : "Export all visible accounts as CSV"}
+              className="inline-flex items-center gap-1.5 h-9 px-3 shrink-0 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60"
+            >
+              <Download size={12} /> {selected.size > 0 ? `Export ${selected.size}` : "Export"}
             </button>
             {!scoped && !readOnly && (
             <div className="relative shrink-0">
@@ -3579,6 +3796,13 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     <Ban size={12} /> Do-not-contact ({data?.totals?.manualDnc ?? 0})
                   </button>
                   )}
+                  <div className="border-t border-slate-100 my-1" />
+                  <button
+                    onClick={() => { setAddAccountsMenuOpen(false); setUploadsOpen(true); void loadUploads(); }}
+                    className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"
+                  >
+                    <RotateCcw size={12} /> Recent uploads / undo…
+                  </button>
                   {isSuperadmin && (
                   <>
                   <div className="border-t border-slate-100 my-1" />
@@ -3613,6 +3837,100 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
           </div>
         </div>
 
+        {uploadsOpen && (
+          <>
+            <div className="fixed inset-0 bg-slate-900/40 z-40" onClick={() => setUploadsOpen(false)} />
+            <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[80vh] overflow-hidden flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Recent uploads</h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Undo an upload that went in with the wrong format, then upload the corrected file.</p>
+                </div>
+                <button onClick={() => setUploadsOpen(false)} className="p-1.5 rounded text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                {uploadsLoading ? (
+                  <p className="px-5 py-10 text-center text-sm text-slate-400">Loading…</p>
+                ) : uploadsRows.length === 0 ? (
+                  <p className="px-5 py-10 text-center text-sm text-slate-400">No uploads found for this client yet.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {uploadsRows.map((u) => (
+                      <li key={u.batchId} className="px-5 py-3 flex items-start gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-semibold text-slate-900 truncate">
+                            {u.fileName || (u.legacy ? "Earlier import" : u.batchId)}
+                            {u.legacy && <span className="ml-2 align-middle text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">before tracking</span>}
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            {u.uploadedAt ? new Date(u.uploadedAt).toLocaleString() : ""}
+                            {u.uploadedBy ? ` · ${u.uploadedBy}` : ""}
+                          </p>
+                          {u.legacy ? (
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {u.added} account{u.added === 1 ? "" : "s"} first appeared at this time · file name and uploader were not recorded
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {u.rowsInFile} row{u.rowsInFile === 1 ? "" : "s"} read · {u.added} added · {u.updated} updated
+                            </p>
+                          )}
+                          {u.headers.length > 0 && (
+                            <p className="text-[10.5px] text-slate-400 mt-0.5 truncate" title={u.headers.join(", ")}>
+                              columns: {u.headers.join(", ")}
+                            </p>
+                          )}
+                          {u.undoneAt && (
+                            <p className="text-[11px] text-slate-500 mt-1">
+                              Undone {new Date(u.undoneAt).toLocaleString()} — {u.undoneRemoved} removed, {u.undoneRestored} restored
+                            </p>
+                          )}
+                        </div>
+                        {!u.undoneAt && (
+                          <button
+                            onClick={() => void showUpload(u.batchId, uploadLabel(u))}
+                            disabled={scopeLoading === u.batchId}
+                            className="shrink-0 whitespace-nowrap px-3 py-1.5 text-xs font-semibold text-[#C94C1E] bg-white border border-[#C94C1E]/30 hover:bg-[#FEF3EE] disabled:opacity-50 rounded-lg"
+                          >
+                            {scopeLoading === u.batchId ? "Loading…" : "Show these"}
+                          </button>
+                        )}
+                        {u.undoneAt ? (
+                          <span className="text-[10.5px] font-bold uppercase px-2 py-1 rounded bg-slate-100 text-slate-500 shrink-0">Undone</span>
+                        ) : (
+                          <button
+                            onClick={() => void undoUpload(u.batchId, u.fileName)}
+                            disabled={undoing === u.batchId}
+                            className="shrink-0 whitespace-nowrap px-3 py-1.5 text-xs font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 disabled:opacity-50 rounded-lg"
+                          >
+                            {undoing === u.batchId ? "Undoing…" : "Undo"}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+
+        {uploadScope && (
+          <div className="mb-3 text-xs px-3 py-2 rounded-lg border border-[#C94C1E]/25 bg-[#FEF3EE] text-slate-700 flex items-center justify-between gap-3 flex-wrap">
+            <span>
+              Showing <b>{filteredKeys.length.toLocaleString()}</b> of {uploadScope.ids.size.toLocaleString()} account{uploadScope.ids.size === 1 ? "" : "s"} from <b>{uploadScope.label}</b>
+              {filteredKeys.length < uploadScope.ids.size ? " (the rest are hidden by other filters, DNC or junk)" : ""}.
+              {canVerify && !verifiedOnly ? " Select them and press Verify to move them to the Verified Database." : ""}
+            </span>
+            <span className="flex items-center gap-2 shrink-0">
+              {filteredKeys.length > 0 && !allVisibleSelected && (
+                <button onClick={toggleAllAccountsVisible} className="px-2.5 py-1 font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-md">Select all {filteredKeys.length.toLocaleString()}</button>
+              )}
+              <button onClick={() => setUploadScope(null)} className="px-2.5 py-1 font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-md">Show every upload</button>
+            </span>
+          </div>
+        )}
+
         {(uploadError || uploadFlash) && (
           <div className={`mb-3 text-xs px-3 py-2 rounded-lg border flex items-center justify-between gap-3 ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
             <span>{uploadError || uploadFlash}</span>
@@ -3626,25 +3944,33 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
         {!hideStats && (
         <FlipStats kind="accounts" projectId={projectId} actor={actorEmail}>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-            <StatCard label="Total Accounts" value={stats.total + stats.dnc + stats.junk} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
-            <StatCard label="Unverified" value={Math.max(0, stats.total - stats.verified)} pct={stats.total ? Math.round(((stats.total - stats.verified) / stats.total) * 100) : 0} accent="amber" icon={AlertTriangle} active={statusFilter === "unverified"} onClick={() => setStatusFilter(statusFilter === "unverified" ? "all" : "unverified")} />
-            <StatCard label="Verified" value={stats.verified} pct={stats.total ? Math.round((stats.verified / stats.total) * 100) : 0} accent="emerald" icon={BadgeCheck} active={statusFilter === "verified"} onClick={() => setStatusFilter(statusFilter === "verified" ? "all" : "verified")} />
-            <StatCard label="DNC" value={Math.max(stats.dnc, data?.totals?.manualDnc ?? 0)} sub={`${(data?.totals?.manualDnc ?? 0).toLocaleString()} uploaded`} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.dnc / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
-            <StatCard label="Junk" value={stats.junk} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.junk / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="slate" icon={Trash2} active={statusFilter === "junk"} onClick={() => setStatusFilter(statusFilter === "junk" ? "all" : "junk")} />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <StatCard label="Total Accounts" value={everyAccount} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
+            <StatCard label="Net New Accounts" value={stats.netNew} sub={stats.verified > 0 ? `${stats.verified.toLocaleString()} verified` : ""} pct={everyAccount ? Math.round((stats.netNew / everyAccount) * 100) : 0} accent="amber" icon={Sparkles} active={statusFilter === "net_new"} onClick={() => setStatusFilter(statusFilter === "net_new" ? "all" : "net_new")} />
+            <StatCard
+              label="DNC"
+              value={stats.dnc + dncListRows.length}
+              sub={dncListRows.length > 0 ? `${stats.dnc.toLocaleString()} imported · ${dncListRows.length.toLocaleString()} on the list only` : `${(data?.totals?.manualDnc ?? 0).toLocaleString()} domains on the DNC list`}
+              pct={everyAccount ? Math.round((stats.dnc / everyAccount) * 100) : 0}
+              accent="rose"
+              icon={Ban}
+              active={statusFilter === "dnc"}
+              onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")}
+            />
+            <StatCard label="Junk" value={stats.junk} pct={everyAccount ? Math.round((stats.junk / everyAccount) * 100) : 0} accent="slate" icon={Trash2} active={statusFilter === "junk"} onClick={() => setStatusFilter(statusFilter === "junk" ? "all" : "junk")} />
           </div>
         </FlipStats>
         )}
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <button onClick={() => setFiltersModalOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-nowrap">
+            <div className="flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar">
+              <button onClick={() => setFiltersModalOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
                 <Filter size={12} /> Filters
                 {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#C94C1E] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
               </button>
               {stats.leadDerived > 0 && (
-                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Accounts created from a lead have no uploaded account details — switch to Uploaded to see only the accounts you imported">
+                <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Accounts created from a lead have no uploaded account details — switch to Uploaded to see only the accounts you imported">
                   {([
                     { key: "all", label: "All", count: stats.total },
                     { key: "uploaded", label: "Uploaded", count: stats.uploaded },
@@ -3661,12 +3987,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   ))}
                 </div>
               )}
-              {/* Verifying an account with no contacts against it puts it in the Verified
-                  Database with nobody to email. Splitting the list on that lets you take
-                  every account that does have leads in one pass — filter, select all,
-                  mark verified — instead of reading the Leads column row by row. */}
               {(stats.withLeads > 0 || stats.withoutLeads > 0) && (
-                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Split the list by whether the account has any leads against it">
+                <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Split the list by whether the account has any leads against it">
                   {([
                     { key: "all", label: "Any leads", count: stats.withLeads + stats.withoutLeads },
                     { key: "with", label: "With leads", count: stats.withLeads },
@@ -3685,8 +4007,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 </div>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {(leadCoverage === "with" ? stats.withLeads : leadCoverage === "without" ? stats.withoutLeads : sourceFilter === "uploaded" ? stats.uploaded : sourceFilter === "leads" ? stats.leadDerived : stats.total).toLocaleString()}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline whitespace-nowrap">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {(leadCoverage === "with" ? stats.withLeads : leadCoverage === "without" ? stats.withoutLeads : sourceFilter === "uploaded" ? stats.uploaded : sourceFilter === "leads" ? stats.leadDerived : stats.total).toLocaleString()}</span>
               <div className="inline-flex items-center gap-1">
                 <ArrowUpDown size={11} className="text-slate-400" />
                 <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sort by</label>
@@ -3699,8 +4021,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   {hasLeadCounts && <option value="leads_desc">Total Leads (High to Low)</option>}
                   {demoKeys.mau && <option value="mau_desc">MAU (High to Low)</option>}
                   {demoKeys.mau && <option value="mau_asc">MAU (Low to High)</option>}
-                  <option value="added_desc">Added (Newest)</option>
-                  <option value="added_asc">Added (Oldest)</option>
+                  <option value="added_desc">Date Imported (Newest)</option>
+                  <option value="added_asc">Date Imported (Oldest)</option>
                 </select>
               </div>
             </div>
@@ -3770,7 +4092,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                         </>
                       )}
                       {hasAdded && (
-                        <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Added</th>
+                        <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200" title="When this account was first imported into Data Building">Date Imported</th>
                       )}
                       <th rowSpan={hasSubScores ? 2 : 1} className="w-10 px-2 py-2.5 text-center align-bottom border-b border-slate-200"></th>
                     </tr>
@@ -3794,7 +4116,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                       return (
                         <tr key={r.domain} data-index={vrow.index} ref={rowVirtualizer.measureElement} className={`group transition-colors ${isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
                           <td className={`relative px-3 py-3 text-center border-b border-slate-100 ${isSelected ? "before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-[#C94C1E]" : ""}`}>
-                            {!readOnly && <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" />}
+                            {!readOnly && !r.listOnly && <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" />}
                           </td>
                           <td className="px-3 py-3 border-b border-slate-100 w-[260px] max-w-[260px]">
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -3808,6 +4130,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                   {r.verified && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700"><BadgeCheck size={8} /> Verified</span>}
                                   {r.dnc && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"><Ban size={8} /> DNC</span>}
                                   {r.leadDerived && <span title="Created from a lead — no account row was uploaded for this domain, so account columns are empty" className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600"><Users size={8} /> From lead</span>}
+                                  {r.listOnly && <span title="On the do-not-contact list. Nothing has been imported for this name, so there is no account behind it — it is here so you know it is off-limits." className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600">Not imported</span>}
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <a href={`https://${r.domain}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-[10.5px] text-slate-500 truncate cursor-pointer hover:text-[#C94C1E] hover:underline">{r.domain}</a>
@@ -4028,7 +4351,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
       <p className="hidden">{bandLabel(scoreBandFilter[0] || "all")}</p>
 
-
       {tagModalOpen && (
         <AccountTagModal
           targetCount={tagTargets.length}
@@ -4091,9 +4413,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         <EditRowModal
           title="Edit account"
           subtitle={editAccount.company || editAccount.domain}
-          // allDynamicCols, not `columns` — upload-only clients have no saved column
-          // config, so their fields exist only as keys observed in the row data. Using
-          // `columns` there left the modal with just Domain + Company.
           fields={[
             { key: "domain", label: "Domain", readOnly: true },
             { key: "company", label: "Company" },
@@ -4455,7 +4774,7 @@ function NewEntriesList({ series }: { series: DailyGrowthSeries[] }) {
                       <li key={item} className="text-[11.5px] font-mono text-slate-700 truncate flex items-center gap-1.5">
                         <span className="w-1 h-1 rounded-full bg-[#C94C1E]/60 shrink-0" />
                         {item}
-                      </li>/**/
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -4492,8 +4811,6 @@ type AccountsPreviewColumn = {
   custom?: boolean;
 };
 
-// One entry per column in the user's sheet — the user decides whether to import
-// it, its label/type, and (for accounts) which one is the required Domain.
 type SheetField = { header: string; include: boolean; label: string; type: "text" | "number" | "url"; role: "domain" | "company" | "none" };
 
 function guessFieldType(h: string): "text" | "number" | "url" {
@@ -4586,7 +4903,6 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
   function patchField(header: string, patch: Partial<SheetField>) {
     setFields((prev) => prev.map((f) => (f.header === header ? { ...f, ...patch } : f)));
   }
-  // Domain/Company are single-assignment roles — picking a new one clears the old.
   function setFieldRole(header: string, role: SheetField["role"]) {
     setFields((prev) => prev.map((f) => {
       if (f.header === header) return { ...f, role, include: true };
@@ -5197,7 +5513,7 @@ function WatchlistPickerModal({ actor, projectId, targetDomains, onClose, onAdde
       const res = await fetch(`/api/watchlists?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actor)}`);
       const j = await res.json();
       setLists(Array.isArray(j.watchlists) ? j.watchlists : []);
-    } catch { /* noop */ } finally { setLoading(false); }
+    } catch {  } finally { setLoading(false); }
   }, [projectId, actor]);
   useEffect(() => { void load(); }, [load]);
 
@@ -5275,9 +5591,6 @@ const WIZARD_STEPS = [
 type WLContact = { leadId: string; name: string; firstName: string; lastName: string; title: string; email: string; linkedin: string; accountDomain: string; company: string };
 const wlLeadKey = (c: WLContact) => c.email || (c.linkedin ? `li:${c.linkedin}` : c.leadId || "");
 
-// Predefined decision-maker ICP personas, so the ICP step always has roles to pick even
-// when the imported leads have no job-title data. Each maps to keywords matched against a
-// contact's title when titles ARE present.
 const ICP_CATALOG: { label: string; keywords: string[] }[] = [
   { label: "Founder / CEO / MD", keywords: ["ceo", "founder", "co-founder", "chief executive", "managing director", "proprietor", "md", "chairman"] },
   { label: "CTO / Engineering", keywords: ["cto", "chief technology", "vp engineering", "head of engineering", "engineering", "r&d", "r & d"] },
@@ -5334,7 +5647,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
       const ws: WatchlistMeta[] = Array.isArray(j.watchlists) ? j.watchlists : [];
       setLists(ws);
       setSelectedId((cur) => cur && ws.some((w) => w.id === cur) ? cur : cur);
-    } catch { /* noop */ } finally { setLoading(false); }
+    } catch {  } finally { setLoading(false); }
   }, [projectId, actorEmail]);
   useEffect(() => { void load(); }, [load]);
 
@@ -5383,9 +5696,6 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
     } catch { setContacts([]); } finally { setContactsLoadedFor(wid); setContactsLoading(false); }
   }, [actorEmail]);
 
-  // The stepper lets you jump straight to step 2/3 without going through goToIcp(), which
-  // used to leave `contacts` null — and a null list reads as "no job titles", showing the
-  // "these leads have no titles" warning over data that actually has them. Load on entry.
   useEffect(() => {
     if (step < 2 || !selectedId || contactsLoading) return;
     if (contactsLoadedFor === selectedId && contacts !== null) return;
@@ -5412,7 +5722,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
   const matched = useMemo(() => {
     const cs = contacts || [];
     if (!anyIcp) return [];
-    if (!hasAnyTitle) return cs; // no job-title data on these contacts -> can't filter, surface all of them
+    if (!hasAnyTitle) return cs;
     const kws = [...icpRoles].flatMap((r) => ICP_CATALOG.find((x) => x.label === r)?.keywords || []);
     const re = roleRegex(kws);
     return cs.filter((c) => {
@@ -5747,7 +6057,7 @@ function WatchlistLinkedInPushModal({ projectId, actorEmail, leads, onClose, onS
         if (cancelled) return;
         const items = Array.isArray(data?.topCampaigns) ? data.topCampaigns : [];
         setCampaigns(items.map((c: { id: number; name: string; status?: string }) => ({ id: c.id, name: c.name, status: c.status || "" })));
-      } catch { /* noop */ }
+      } catch {  }
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
@@ -5827,7 +6137,6 @@ function ComingSoonSection({ icon: Icon, title, description }: { icon: React.Com
     </section>
   );
 }
-
 
 function PushToMasterButton({ projectId, actorEmail, kind }: { projectId: string; actorEmail: string; kind: "accounts" | "leads" }) {
   const [busy, setBusy] = useState(false);

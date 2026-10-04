@@ -4,7 +4,6 @@ import ExecutionJob from "@/lib/models/execution-job";
 import ExecutionAudit from "@/lib/models/execution-audit";
 import type { OperationName, ProviderId } from "./types";
 
-// Exponential backoff with a ceiling: 10s, 30s, 2m, 5m, 15m, 30m.
 const BACKOFF_MS = [10_000, 30_000, 120_000, 300_000, 900_000, 1_800_000];
 const LEASE_MS = 120_000;
 
@@ -12,10 +11,6 @@ export function backoffFor(attempt: number): number {
   return BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
 }
 
-/**
- * Deterministic key for an intent. Two identical requests collapse to one job, which is
- * what makes the whole pipeline safe to retry — "add these 400 leads" cannot run twice.
- */
 export function idempotencyKeyFor(input: {
   operation: OperationName; provider: ProviderId; harvinId: string; payload?: unknown; nonce?: string;
 }): string {
@@ -35,17 +30,12 @@ export async function enqueue(input: {
   payload?: Record<string, unknown>;
   requestedBy?: string;
   channel?: string;
-  /** Include when the same logical request should be able to run again later. */
   nonce?: string;
   maxAttempts?: number;
 }): Promise<{ jobId: string; created: boolean; idempotencyKey: string }> {
   await connectDB();
   const idempotencyKey = idempotencyKeyFor(input);
 
-  // Idempotency is enforced by the unique index on idempotencyKey: attempt the insert,
-  // and treat a duplicate-key error as "this intent is already queued". Deliberately not
-  // using findOneAndUpdate's result metadata — that option has been renamed and then
-  // removed across Mongoose majors, and getting it wrong throws AFTER the write lands.
   let jobId: string;
   let created: boolean;
   try {
@@ -92,14 +82,6 @@ export async function enqueue(input: {
   return { jobId, created, idempotencyKey };
 }
 
-/**
- * Atomically claim one due job. The lease stops two workers running the same job.
- *
- * Returns the status the job held BEFORE the claim: "verifying" means the instruction
- * already reached the provider and we are only re-checking, while "queued" means it
- * still has to be sent. Collapsing those two would leave a failed send stuck polling for
- * a confirmation that can never arrive.
- */
 export async function claimNextJob() {
   await connectDB();
   const now = new Date();
@@ -117,7 +99,6 @@ export async function claimNextJob() {
     payload?: Record<string, unknown>; attempts: number; maxAttempts: number; requestedBy?: string;
   } | null>();
   if (!prev) return null;
-  // `prev` predates the $inc, so the live attempt number is one higher.
   return { ...prev, attempts: (prev.attempts || 0) + 1, previousStatus: prev.status };
 }
 
@@ -127,7 +108,6 @@ export async function completeJob(jobId: string, result: unknown): Promise<void>
   }).catch(() => undefined);
 }
 
-/** Reschedule with backoff, or mark dead once the attempt budget is spent. */
 export async function failJob(jobId: string, attempts: number, maxAttempts: number, error: string, permanent = false): Promise<"retry" | "dead"> {
   const exhausted = permanent || attempts >= maxAttempts;
   await ExecutionJob.updateOne({ _id: jobId }, {
@@ -138,7 +118,6 @@ export async function failJob(jobId: string, attempts: number, maxAttempts: numb
   return exhausted ? "dead" : "retry";
 }
 
-/** Action sent but the provider has not confirmed it yet — check again shortly. */
 export async function scheduleVerification(jobId: string, attempts: number, delayMs?: number): Promise<void> {
   await ExecutionJob.updateOne({ _id: jobId }, {
     $set: { status: "verifying", leaseUntil: null, nextRunAt: new Date(Date.now() + (delayMs ?? backoffFor(attempts))) },

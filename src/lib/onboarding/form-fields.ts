@@ -1,5 +1,3 @@
-// Onboarding-form questions. Single source of truth — public form, submission
-// API, and the admin "view answers" panel all read from this file.
 
 export type FieldType = "text" | "textarea" | "tags" | "number";
 

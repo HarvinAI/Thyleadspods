@@ -21,12 +21,6 @@ export interface SendEmailResult {
 
 const FROM = process.env.ONBOARDING_EMAIL_FROM || MAIL_FROM_ADDRESS;
 
-// Email sender for the onboarding flow. Tries:
-//   1. SMTP / nodemailer (SMTP_USER + SMTP_PASS set) — primary path so the
-//      client actually receives it in their real inbox.
-//   2. Resend (RESEND_API_KEY set) — fallback if SMTP is not configured.
-//   3. Mock — logs to console + writes an EmailEvent row so the flow is
-//      still testable in dev without any provider configured.
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const to = Array.isArray(input.to) ? input.to : [input.to];
   const smtpReady = isSmtpConfigured();

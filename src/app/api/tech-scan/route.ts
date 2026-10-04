@@ -22,9 +22,6 @@ async function actorRole(email: string): Promise<string> {
 const fmtVisits = (n: number): string =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : String(n);
 
-// MAU / traffic: stored value first, else estimate from Chrome UX Report field data.
-// (The standalone scanner also falls back to a 22MB Tranco rank list; that file is not
-// shipped here, so we use it only if it happens to be present.)
 async function enrichMonthlyVisits(domain: string, meta: ScanResult["companyMeta"]): Promise<void> {
   let db: Awaited<ReturnType<typeof getScanDb>> | null = null;
   try { db = await getScanDb(); } catch { db = null; }
@@ -38,14 +35,11 @@ async function enrichMonthlyVisits(domain: string, meta: ScanResult["companyMeta
         meta.monthlyVisitsFormatted = String(doc?.monthlyVisitsFormatted || fmtVisits(stored));
         return;
       }
-    } catch { /* fall through to estimation */ }
+    } catch {  }
   }
 
   const cruxKey = process.env.GOOGLE_API_KEY;
   if (!cruxKey) return;
-  // CrUX is keyed by EXACT origin: https://flipkart.com has no record while
-  // https://www.flipkart.com does. We normalise domains with www stripped, so query both
-  // or MAU comes back empty for most large sites.
   const estimate = await cruxEstimate(cruxKey, `https://${domain}`)
     ?? await cruxEstimate(cruxKey, `https://www.${domain}`);
 
@@ -103,7 +97,6 @@ async function handle(req: NextRequest, rawUrl: string, actor: string, forceRefr
     result.companyMeta = result.companyMeta || {};
     await enrichMonthlyVisits(domain, result.companyMeta).catch(() => undefined);
 
-    // The curated brand list stays authoritative over inferred classification.
     const known = lookupKnownBrand(domain);
     if (known?.category) {
       result.companyMeta.category = known.category;
@@ -112,7 +105,6 @@ async function handle(req: NextRequest, rawUrl: string, actor: string, forceRefr
     return NextResponse.json({ ...result, domain });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Failed to scan this website";
-    // Never surface browser/runtime internals to the user.
     const safe = /puppeteer|chromium|browser engine|runtime/i.test(msg)
       ? "Could not fully scan this site — it may be blocking automated requests."
       : msg;

@@ -1,6 +1,4 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Typed surface over the ported scan engine (CommonJS, copied verbatim from the
-// standalone scanner so detection behaviour stays identical).
 
 export type ScanTech = { name: string; category?: string; color?: string };
 
@@ -10,7 +8,7 @@ export type ScanCompanyMeta = {
   region?: string;
   state?: string | null;
   city?: string | null;
-  offlineStores?: string;          // banded store count, or "Online"
+  offlineStores?: string;
   storeRawCount?: number;
   storeConfidence?: { score: number; tier: string; source: string; flags: string[] } | null;
   businessModel?: string | null;
@@ -29,9 +27,17 @@ export type ScanResult = {
   techChanges?: { added: string[]; removed: string[]; previousScanAt?: Date };
 };
 
+export type ScanPageData = {
+  html?: string;
+  scriptSrcs?: string[];
+  networkUrls?: string[];
+  jsGlobals?: Record<string, boolean>;
+  cookies?: string;
+};
+
 export async function scanSingleUrl(
   url: string,
-  opts: { forceRefresh?: boolean; metaOnly?: boolean } = {},
+  opts: { forceRefresh?: boolean; metaOnly?: boolean; pageData?: ScanPageData | null } = {},
 ): Promise<ScanResult> {
   const { scanSingleUrl: run } = require("./scan.js");
   return run(url, opts) as Promise<ScanResult>;

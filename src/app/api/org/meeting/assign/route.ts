@@ -19,7 +19,6 @@ export async function POST(req: NextRequest) {
   const memberEmail = String(body.memberEmail || "").toLowerCase().trim();
   if (!meetingId) return NextResponse.json({ error: "meetingId required" }, { status: 400 });
 
-  // memberEmail may be empty to un-assign; otherwise it must be a member of this org.
   if (memberEmail) {
     const member = await UserModel.findOne({ email: memberEmail, orgId: ctx.orgId, orgRole: "member" }).select("_id").lean<{ _id: unknown }>();
     if (!member) return NextResponse.json({ error: "That person is not a member of this organization" }, { status: 400 });

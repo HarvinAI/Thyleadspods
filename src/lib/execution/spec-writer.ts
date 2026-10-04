@@ -3,14 +3,6 @@ import ClientCampaign from "@/lib/models/client-campaign";
 import ExecutionBinding from "@/lib/models/execution-binding";
 import type { CampaignSchedule, CampaignSettings } from "./spec";
 
-// Every write that configures a campaign also records it in Harvin.
-//
-// The wizard's schedule, settings and sender pickers used to post straight to the vendor
-// and stop there, which is why the campaign definition only ever existed inside the
-// vendor. These helpers close that loop: the provider still gets the instruction, and
-// Harvin keeps the decision.
-
-/** Find the Harvin campaign behind a provider's campaign id. */
 export async function harvinCampaignFor(externalId: string | number): Promise<{ id: string; projectId: string } | null> {
   await connectDB();
   const ext = String(externalId);
@@ -22,7 +14,6 @@ export async function harvinCampaignFor(externalId: string | number): Promise<{ 
     if (c) return { id: c.id, projectId: c.projectId };
   }
 
-  // Campaigns created before bindings existed are still reachable by the legacy column.
   const n = Number(ext);
   if (!Number.isFinite(n)) return null;
   const c = await ClientCampaign.findOne({ smartleadCampaignId: n }).select("id projectId").lean<{ id: string; projectId: string } | null>();
@@ -59,10 +50,6 @@ export async function persistSettings(externalId: string | number, settings: Par
   await ClientCampaign.updateOne({ id: c.id }, { $set: set }).catch(() => undefined);
 }
 
-/**
- * Record senders by address. Provider account ids are deliberately not stored on the
- * campaign — they are the one thing guaranteed to be wrong after a provider change.
- */
 export async function persistMailboxes(externalId: string | number, emails: string[]): Promise<void> {
   const c = await harvinCampaignFor(externalId);
   if (!c) return;

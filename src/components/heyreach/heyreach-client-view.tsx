@@ -6,7 +6,6 @@ import { Loader2, Users, MessageSquare, Send, ThumbsUp, Search, BarChart3, Setti
 import HeyReachCampaignIntelligence from "./heyreach-campaign-intelligence";
 import LinkedInCampaignWizard, { type Sender, type LeadList } from "@/components/heyreach/linkedin-campaign-wizard";
 
-
 type Summary = {
   configured: boolean;
   linked: boolean;
@@ -83,25 +82,15 @@ function LinkedInBadge() {
   );
 }
 
-/**
- * Whether this client has any LinkedIn campaign at all — running now or finished.
- *
- * Everything LinkedIn is gated on this. A client who has never run LinkedIn was being
- * shown the full furniture — four zeroed KPI cards, an empty rates panel, a flat chart,
- * an empty campaign list — which reads as broken rather than as "not in use". Nothing at
- * all is the honest answer, so nothing is what gets rendered.
- */
 function hasLinkedInActivity(summary: Summary | null): boolean {
   if (!summary?.linked) return false;
   return (summary.campaignsCount ?? 0) > 0 || (summary.topCampaigns?.length ?? 0) > 0;
 }
 
-// ── Dashboard (LinkedIn tab) ────────────────────────────────────────────────
 export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string; actorEmail: string }) {
   const { summary, loading } = useSummary(projectId, actorEmail);
   const [intel, setIntel] = useState<{ id: number; name: string } | null>(null);
   const k = summary?.kpis;
-  // Hooks first, then bail — no LinkedIn history means no LinkedIn dashboard.
   if (!loading && !hasLinkedInActivity(summary)) return null;
   const cards = [
     { label: "Connections Accepted", value: k?.connectionsAccepted ?? 0, icon: Users, accent: "#C94C1E" },
@@ -198,19 +187,13 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
   );
 }
 
-export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canManage = false, initialView = "dashboard" }: { projectId: string; clientName?: string; actorEmail: string; canManage?: boolean; initialView?: "dashboard" | "campaigns" }) {
+export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canManage = false, canCreate = canManage, initialView = "dashboard" }: { projectId: string; clientName?: string; actorEmail: string; canManage?: boolean; canCreate?: boolean; initialView?: "dashboard" | "campaigns" }) {
   const [view, setView] = useState<"dashboard" | "campaigns">(initialView);
   const [campaignsMounted, setCampaignsMounted] = useState(initialView === "campaigns");
   const { summary, loading } = useSummary(projectId, actorEmail);
   const active = hasLinkedInActivity(summary);
-  // Set once the operator asks to start their first campaign, so the gate below stops
-  // short-circuiting and the real workspace (which owns the wizard) can mount.
   const [starting, setStarting] = useState(false);
 
-  // Nothing has ever run on LinkedIn for this client. Say so plainly: a blank tab reads
-  // as a page that failed to load, and the metrics scaffolding it replaced (four zeroed
-  // cards, a flat chart) read as a campaign performing terribly. Neither is true — there
-  // is simply nothing here yet, and that is worth stating.
   if (!loading && !active && !starting) {
     return (
       <div className="space-y-4">
@@ -229,7 +212,7 @@ export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canM
             This client has no LinkedIn campaign running, and none has run in the past. There are no
             connections, replies or interested leads to report because nothing has been sent yet.
           </p>
-          {canManage ? (
+          {canCreate ? (
             <button
               onClick={() => { setCampaignsMounted(true); setView("campaigns"); setStarting(true); }}
               className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
@@ -259,14 +242,13 @@ export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canM
       </div>
       {campaignsMounted && (
         <div style={{ display: view === "campaigns" ? undefined : "none" }}>
-          <HeyReachCampaigns projectId={projectId} clientName={clientName} actorEmail={actorEmail} canManage={canManage} />
+          <HeyReachCampaigns projectId={projectId} clientName={clientName} actorEmail={actorEmail} canManage={canManage} canCreate={canCreate} />
         </div>
       )}
     </div>
   );
 }
 
-// ── Inbox (Inbox tab → LinkedIn channel) ────────────────────────────────────
 export function HeyReachInbox({ projectId, actorEmail }: { projectId: string; actorEmail: string }) {
   const [convos, setConvos] = useState<Conversation[]>(() => INBOX_CACHE.get(projectId) ?? []);
   const [loading, setLoading] = useState(!INBOX_CACHE.has(projectId));
@@ -330,8 +312,7 @@ export function HeyReachInbox({ projectId, actorEmail }: { projectId: string; ac
   );
 }
 
-// ── Campaigns (Campaign Details tab → LinkedIn channel) ─────────────────────
-export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canManage = false }: { projectId: string; clientName?: string; actorEmail: string; canManage?: boolean }) {
+export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canManage = false, canCreate = canManage }: { projectId: string; clientName?: string; actorEmail: string; canManage?: boolean; canCreate?: boolean }) {
   const { summary, loading, refresh } = useSummary(projectId, actorEmail);
   const [resources, setResources] = useState<{ senders: Sender[]; lists: LeadList[] }>(RESOURCES_CACHE.data ?? { senders: [], lists: [] });
   const [resourcesLoading, setResourcesLoading] = useState(!RESOURCES_CACHE.data);
@@ -345,11 +326,9 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
   const [savingMap, setSavingMap] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const router = useRouter();
-  // Full-page route so the client sections sidebar is hidden and it uses full width.
   const openIntel = (id: number) => router.push(`/client/${projectId}/linkedin-campaigns/${id}`);
 
-  // Warm the senders/lists cache so the create wizard opens instantly.
-  useEffect(() => { if (canManage) void reloadResources(); }, [canManage, reloadResources]);
+  useEffect(() => { if (canCreate) void reloadResources(); }, [canCreate, reloadResources]);
 
   async function openMapper() {
     setMapOpen(true);
@@ -408,10 +387,10 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
             <p className="text-[11.5px] text-slate-500">Outreach sent from LinkedIn sender accounts — separate from your Email campaigns.</p>
           </div>
         </div>
-        {canManage && (
+        {canCreate && (
           <div className="flex items-center gap-2">
             <button onClick={() => setCreateOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"><Plus size={13} /> New LinkedIn campaign</button>
-            <button onClick={openMapper} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><Settings2 size={13} /> Manage</button>
+            {canManage && <button onClick={openMapper} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><Settings2 size={13} /> Manage</button>}
           </div>
         )}
       </div>
@@ -531,7 +510,6 @@ function LiMini({ label, value, sub, accent }: { label: string; value: number; s
     </div>
   );
 }
-
 
 function DailyChart({ series }: { series: Array<{ date: string; connectionsSent: number; connectionsAccepted: number; replies: number }> }) {
   if (series.length === 0) return <div className="h-[160px] flex items-center justify-center text-[11.5px] text-slate-400">No activity in this range.</div>;
