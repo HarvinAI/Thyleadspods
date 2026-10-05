@@ -228,10 +228,8 @@ function ContactRow({ c, company, onCopy }: { c: Contact; company: string; onCop
     <li className="flex items-start gap-3">
       <Avatar name={c.name} size={40} />
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-semibold text-slate-900 flex items-center gap-2 min-w-0">
-          <span className="truncate">{c.name}</span>{c.primary && <Badge tone="blue">Primary</Badge>}
-        </p>
-        <p className="text-[12.5px] text-slate-600 truncate">{c.title || "—"}</p>
+        <p className="text-[14px] font-semibold text-slate-900 truncate" title={c.name}>{c.name}</p>
+        <p className="text-[12.5px] text-slate-600 flex items-center gap-2 min-w-0"><span className="truncate">{c.title || "—"}</span>{c.primary && <span className="shrink-0 text-[11px] font-semibold text-blue-600 bg-blue-50 rounded px-1.5 py-px">Primary</span>}</p>
         <p className="text-[12.5px] text-slate-500 truncate">{c.email || "No email on file"}</p>
       </div>
       <div className="flex items-center gap-1 shrink-0">
@@ -447,7 +445,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
               {busy === "campaign" ? <Loader2 size={15} className="animate-spin" /> : <Megaphone size={15} />} Add to Campaign <ChevronDown size={15} />
             </button>
             {campOpen && (
-              <div className="absolute right-0 mt-1.5 w-72 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-30 max-h-80 overflow-y-auto">
+              <div className="absolute right-0 mt-1.5 w-80 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-30 max-h-80 overflow-y-auto">
                 {pushable.length === 0 && drafts.length === 0 && <p className="px-3.5 py-2 text-[13px] text-slate-500">No campaigns for this client yet.</p>}
                 {pushable.length > 0 && <p className="px-3.5 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Add this account&apos;s contacts to</p>}
                 {pushable.map((t) => (
@@ -487,11 +485,11 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
         {KPIS.map((k) => {
           const Icon = k.icon;
           return (
-            <div key={k.label} className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3.5 min-w-0">
-              <span className={cx("w-12 h-12 rounded-xl grid place-items-center shrink-0", k.cls)}><Icon size={22} /></span>
+            <div key={k.label} className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3 min-w-0">
+              <span className={cx("w-11 h-11 rounded-xl grid place-items-center shrink-0", k.cls)}><Icon size={20} /></span>
               <div className="min-w-0">
                 <p className="text-[13px] text-slate-600 truncate">{k.label}</p>
-                <p className="text-[20px] font-bold text-slate-900 leading-tight truncate">{k.value}</p>
+                <p className="text-[18px] font-bold text-slate-900 leading-tight whitespace-nowrap">{k.value}</p>
                 <p className="text-[12.5px] text-slate-500 truncate">{k.sub}</p>
               </div>
             </div>
