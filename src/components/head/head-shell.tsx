@@ -135,7 +135,7 @@ function TopBar({ state }: { state: RangeState }) {
   }, []);
   const name = user?.name || user?.email || "";
   return (
-    <header className="sticky top-0 z-30 h-[72px] shrink-0 bg-white/95 backdrop-blur border-b border-slate-200/70 px-8 flex items-center gap-4">
+    <header className="h-[68px] shrink-0 px-8 pt-3 flex items-center gap-4">
       {pathname === "/" && (
       <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/accounts?q=${encodeURIComponent(q.trim())}`); }}
         className="flex items-center gap-2.5 h-11 w-full max-w-[640px] px-4 rounded-xl border border-slate-200 bg-white">
@@ -170,6 +170,7 @@ function TopBar({ state }: { state: RangeState }) {
 }
 
 export default function HeadShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname() || "/";
   const [preset, setPreset] = useState<RangePreset>(DEFAULT_PRESET);
   const [range, setRange] = useState<DateRange>(() => resolveRange(DEFAULT_PRESET));
   const state = useMemo<RangeState>(() => ({
@@ -181,7 +182,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
       <div className="fixed inset-0 flex bg-[#F6F7F9]">
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
-          <TopBar state={state} />
+          {pathname === "/" && <TopBar state={state} />}
           <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner />{children}</main>
         </div>
       </div>

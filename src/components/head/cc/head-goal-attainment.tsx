@@ -2,6 +2,7 @@
 
 import { Award, BarChart3, CalendarDays, Lightbulb, Rocket, Target, UserRoundX } from "lucide-react";
 import { useHeadRange } from "@/components/head/head-shell";
+import { RangePicker } from "@/components/command-center/command-center-topbar";
 import {
   Avatar, BarChart, Button, Card, ChartLegend, ExportButton, HBars, HealthBadge, Kpi, Page, PageHeader, SelectPill, Table, Td, ViewLink, cx, pctTone,
 } from "@/components/head/kit";
@@ -16,7 +17,7 @@ function healthFor(p: number): Row["health"] {
 }
 
 export default function HeadGoalAttainment() {
-  const { preset, range } = useHeadRange();
+  const { preset, range, setRange } = useHeadRange();
   const cc = useCcData<CommandCenterPayload>("/api/command-center", preset, range);
   const mb = useCcData<MeetingsBookedPayload>("/api/command-center/meetings-booked", preset, range);
   const data = cc.data;
@@ -54,7 +55,7 @@ export default function HeadGoalAttainment() {
         title="Goal Attainment"
         subtitle="Track team progress against targets and understand what's driving the gap."
         breadcrumb={[{ label: "Command Center", href: "/" }, { label: "Goal Attainment" }]}
-        right={<ExportButton onClick={exportCsv} />}
+        right={<><RangePicker preset={preset} range={range} onChange={setRange} /><ExportButton onClick={exportCsv} /></>}
       />
 
       {error && <ErrorBox error={error} onRetry={() => { void cc.reload(); void mb.reload(); }} />}

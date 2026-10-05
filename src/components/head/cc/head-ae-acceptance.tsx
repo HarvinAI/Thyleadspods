@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, BarChart3, CalendarDays, Check, CircleDot, Crosshair, Lightbulb, Target } from "lucide-react";
 import { useHeadRange } from "@/components/head/head-shell";
+import { RangePicker } from "@/components/command-center/command-center-topbar";
 import {
   Avatar, Button, Card, ExportButton, HBars, Kpi, LineChart, Page, PageHeader, SelectPill, Table, Td, ViewLink, cx,
 } from "@/components/head/kit";
@@ -17,7 +18,7 @@ function accTone(p: number): string {
 }
 
 export default function HeadAeAcceptance() {
-  const { preset, range } = useHeadRange();
+  const { preset, range, setRange } = useHeadRange();
   const cc = useCcData<CommandCenterPayload>("/api/command-center", preset, range);
   const mb = useCcData<MeetingsBookedPayload>("/api/command-center/meetings-booked", preset, range);
   const data = cc.data;
@@ -52,7 +53,7 @@ export default function HeadAeAcceptance() {
         title="Meeting Quality & AE Acceptance"
         subtitle="Understand how many meetings AEs accept, why they reject, and how to improve quality."
         breadcrumb={[{ label: "Command Center", href: "/" }, { label: "AE Acceptance" }]}
-        right={<ExportButton onClick={exportCsv} />}
+        right={<><RangePicker preset={preset} range={range} onChange={setRange} /><ExportButton onClick={exportCsv} /></>}
       />
 
       {error && <ErrorBox error={error} onRetry={() => { void cc.reload(); void mb.reload(); }} />}
