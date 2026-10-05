@@ -6,6 +6,8 @@ import { Search, Trash2, UserMinus, Shield, AlertTriangle, Check, X, RefreshCcw,
 import { useAuth, type User } from "@/lib/auth-context";
 import { usePods } from "@/lib/pod-context";
 import { UserAvatar } from "@/components/user-avatar";
+import { isHeadUser } from "@/components/head/head-shell";
+import HeadTeamSettings from "@/components/head/settings/head-team-settings";
 
 const PRIMARY_SUPERADMIN_EMAIL = "akash@thyleads.com";
 
@@ -107,7 +109,7 @@ interface PendingRow {
   createdAt: string;
 }
 
-export default function MembersPage() {
+function MembersPage() {
   const { user, hydrated, setUser } = useAuth();
   const router = useRouter();
   const { pods, podMap, updatePodMembers } = usePods();
@@ -976,4 +978,10 @@ function ImpersonateModal({ target, onClose, onSuccess }: {
 
     </div>
   );
+}
+
+export default function MembersPageRoute() {
+  const { user } = useAuth();
+  if (user && isHeadUser(user)) return <HeadTeamSettings actorEmail={user.email} />;
+  return <MembersPage />;
 }

@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
 import { UserAvatar } from "@/components/user-avatar";
 import { MemberProfile } from "@/components/leaderboard/member-profile";
+import { isHeadUser } from "@/components/head/head-shell";
+import HeadLeaderboard from "@/components/head/leaderboard/head-leaderboard";
 
 type Row = {
   email: string; name: string; avatarUrl?: string; rank: number; score: number;
@@ -101,7 +103,7 @@ function Podium({ row, place, metricLabel, onOpen }: { row: Row; place: number; 
   );
 }
 
-export default function LeaderboardPage() {
+function LeaderboardPage() {
   const { user } = useAuth();
   const [boards, setBoards] = useState<Board[]>([]);
   const [active, setActive] = useState("meetings");
@@ -308,4 +310,10 @@ export default function LeaderboardPage() {
       )}
     </div>
   );
+}
+
+export default function LeaderboardPageRoute() {
+  const { user } = useAuth();
+  if (user && isHeadUser(user)) return <HeadLeaderboard actorEmail={user.email} />;
+  return <LeaderboardPage />;
 }
