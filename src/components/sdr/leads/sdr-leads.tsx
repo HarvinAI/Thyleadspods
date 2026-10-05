@@ -285,12 +285,12 @@ export default function SdrLeads() {
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 mb-5">
-        <div className="min-w-0">
+      <div className="flex flex-wrap @min-[1000px]:flex-nowrap items-start justify-between gap-x-6 gap-y-3 mb-5">
+        <div className="min-w-0 flex-1">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Leads</h1>
           <p className="text-[15px] text-slate-500 mt-1">All your leads in one place. Track engagement, manage outreach, and move them to meetings.</p>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2.5">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
           <RangePicker preset={preset} range={range} onChange={({ preset: p, range: r }) => { setPreset(p); setRange(r || resolveRange(p)); setPage(1); }} />
           <button type="button" onClick={() => setModal("import")}
             className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50">
@@ -313,7 +313,7 @@ export default function SdrLeads() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 @min-[1250px]:grid-cols-5 gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
         <StatCard icon={Users} tile="bg-orange-50 text-[#C94C1E]" value={st.total.value} label="Total Leads" stat={st.total} active={false} onClick={() => pickTab("all")} />
         <StatCard icon={Target} tile="bg-emerald-50 text-emerald-600" value={st.engaged.value} label="Engaged Leads" stat={st.engaged} active={tab === "engaged"} onClick={() => pickTab(tab === "engaged" ? "all" : "engaged")} />
         <StatCard icon={UserCheck} tile="bg-blue-50 text-blue-600" value={st.interested.value} label="Interested Leads" stat={st.interested} active={tab === "interested"} onClick={() => pickTab(tab === "interested" ? "all" : "interested")} />
@@ -368,7 +368,7 @@ export default function SdrLeads() {
         )}
 
         <div className={cx("overflow-x-auto transition-opacity", loading && loaded && "opacity-60")}>
-          <table className="w-full min-w-[1500px] text-[13px]">
+          <table className="w-full min-w-[1360px] text-[13px]">
             <thead>
               <tr className="text-left text-[12.5px] font-semibold text-slate-500 border-y border-slate-200 bg-slate-50/70">
                 <th className="pl-4 pr-2 py-3 w-10">

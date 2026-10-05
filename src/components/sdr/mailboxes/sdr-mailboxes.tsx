@@ -272,7 +272,7 @@ export default function SdrMailboxes() {
 
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-700">{error}</div>}
 
-      <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1250px]:grid-cols-5 gap-4 mb-5">
+      <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
         <Stat icon={Mail} iconCls="bg-orange-50 text-[#C94C1E]" label="Total Mailboxes" value={total} active={status === "All statuses" && !q && domain === "All domains" && provider === "All providers"}
           onClick={() => { setStatus("All statuses"); setProvider("All providers"); setDomain("All domains"); setSearch(""); setQ(""); setPage(1); }}
           sub={stats && stats.totalDelta !== 0
@@ -284,7 +284,7 @@ export default function SdrMailboxes() {
         <Stat icon={Users} iconCls="bg-blue-50 text-blue-500" label="Unassigned" value={healthCount.Unassigned} sub={`${pct(healthCount.Unassigned)}% of total`} active={status === "Unassigned"} onClick={() => pickStatus("Unassigned")} />
       </div>
 
-      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-3 gap-5 mb-5">
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1100px]:grid-cols-3 gap-5 mb-5">
         <section className="@container bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
           <h3 className="text-[16px] font-bold text-slate-900">Mailbox Health</h3>
           <p className="text-[13px] text-slate-500 mt-0.5">Overall health distribution across all mailboxes.</p>
@@ -364,7 +364,7 @@ export default function SdrMailboxes() {
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-[13px] min-w-[1180px]">
+          <table className="w-full text-[13px] min-w-[1100px]">
             <thead>
               <tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 border-y border-slate-200 bg-slate-50/50">
                 <th className="pl-5 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={rows.length > 0 && rows.every((m) => selected.has(m.id))}

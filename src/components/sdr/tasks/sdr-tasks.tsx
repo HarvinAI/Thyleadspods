@@ -247,7 +247,7 @@ export default function SdrTasks() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1250px]:grid-cols-5 gap-4 mb-5">
+      <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
         <StatCard icon={CheckSquare} iconCls="bg-blue-50 text-blue-600" value={stats?.total ?? 0} label="Total Tasks" active={!due && !filtersOn && tab === "mine"}
           onClick={() => { resetFilters(); setTab("mine"); }} />
         <StatCard icon={Clock3} iconCls="bg-rose-50 text-rose-500" value={stats?.overdue ?? 0} label="Overdue" labelCls="text-rose-600 font-medium"

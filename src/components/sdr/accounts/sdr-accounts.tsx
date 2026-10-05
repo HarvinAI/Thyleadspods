@@ -285,8 +285,8 @@ export default function SdrAccounts() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-[1.2fr_1fr_1fr] gap-4 mb-5">
-        <div className="@container grid grid-cols-2 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] @min-[820px]:col-span-2 @min-[1250px]:col-span-1 overflow-hidden">
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1060px]:grid-cols-[1.2fr_1fr_1fr] gap-4 mb-5">
+        <div className="@container grid grid-cols-2 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] @min-[820px]:col-span-2 @min-[1060px]:col-span-1 overflow-hidden">
           <button type="button" onClick={() => { setCard(""); setPage(1); }} title="Show all accounts"
             className="flex items-center gap-3.5 px-4 py-4 text-left min-w-0 transition-colors hover:bg-slate-50/70">
             <span className="hidden @min-[340px]:grid w-14 h-14 rounded-2xl place-items-center bg-blue-50 text-blue-600 shrink-0"><Building2 size={26} strokeWidth={1.7} /></span>
@@ -375,7 +375,7 @@ export default function SdrAccounts() {
         )}
 
         <div className={cx("overflow-x-auto transition-opacity", loading && loaded && "opacity-60")}>
-          <table className="w-full min-w-[1240px] text-[13px]">
+          <table className="w-full min-w-[1080px] text-[13px]">
             <thead>
               <tr className="text-left text-[12.5px] font-semibold text-slate-500 border-y border-slate-200 bg-slate-50/70">
                 <th className="pl-4 pr-2 py-3 w-10">

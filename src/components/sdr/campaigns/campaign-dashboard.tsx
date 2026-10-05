@@ -254,7 +254,7 @@ export default function CampaignDashboard({ channel, data, demo, onViewCampaigns
 
   return (
     <>
-      <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1250px]:grid-cols-5 gap-4 mb-5">
+      <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
         {conf.kpis.map((k, i) => <KpiCard key={k.label} {...k} value={kpiValues[i].value} sub={kpiValues[i].sub} />)}
       </div>
 

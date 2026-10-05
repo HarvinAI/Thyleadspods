@@ -201,7 +201,7 @@ export default function SdrIntelligence() {
 
       {demo && !loading && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">Sample signals — news and signals for your own accounts will appear here once they’ve been collected.</div>}
 
-      <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1250px]:grid-cols-6 gap-4 mb-5">
+      <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1100px]:grid-cols-6 gap-4 mb-5">
         {cards.map((c) => (
           <button key={c.key} type="button" onClick={() => { chooseTab(c.key); tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
             className={cx("@container flex items-center gap-4 bg-white rounded-2xl border px-4 py-4 text-left hover:border-slate-300 transition-colors min-w-0", tab === c.key ? "border-[#F3B79B]" : "border-slate-200/80")}>
@@ -312,7 +312,7 @@ export default function SdrIntelligence() {
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-[13.5px] min-w-[1180px]">
+          <table className="w-full text-[13.5px] min-w-[1100px]">
             <thead>
               <tr className="border-y border-slate-200 bg-slate-50/50">
                 <th className="pl-5 pr-2 py-3 w-10"><Checkbox checked={pageAll} indeterminate={!pageAll && pageSome} onChange={togglePage} label="Select page" /></th>

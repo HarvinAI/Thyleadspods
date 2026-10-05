@@ -445,7 +445,7 @@ export default function SdrTemplates() {
                 </div>
                 <button type="button" onClick={() => { resetFilters(); setSort("Most used"); setView("grid"); }} className="text-[14px] font-semibold text-blue-600 hover:text-blue-700 shrink-0">View all</button>
               </div>
-              <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-3 gap-4 mb-6">
+              <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1100px]:grid-cols-3 gap-4 mb-6">
                 {featured.map((t) => <TemplateCard key={t.id} t={t} onStar={() => void toggleFav(t)} onOpen={() => setOpen(t)} onAction={(x, a) => void onAction(x, a)} />)}
               </div>
             </>
@@ -482,7 +482,7 @@ export default function SdrTemplates() {
                 : <button type="button" onClick={resetFilters} className="mt-2 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Clear filters</button>}
             </div>
           ) : view === "grid" ? (
-            <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1100px]:grid-cols-3 gap-4">
               {filtered.map((t) => <TemplateCard key={t.id} t={t} onStar={() => void toggleFav(t)} onOpen={() => setOpen(t)} onAction={(x, a) => void onAction(x, a)} />)}
             </div>
           ) : (

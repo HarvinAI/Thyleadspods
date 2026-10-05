@@ -98,7 +98,18 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
 function Sidebar() {
   const { user, logout } = useAuth();
   const { collapsed, toggle } = useSidebar();
-  const name = user?.name || user?.email || "";
+  const [sdrName, setSdrName] = useState("");
+  useEffect(() => {
+    if (!user?.email || !user.actingAs) return;
+    let off = false;
+    fetch(`/api/sdr/me?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (!off && j?.name) setSdrName(String(j.name)); })
+      .catch(() => undefined);
+    return () => { off = true; };
+  }, [user?.email, user?.actingAs]);
+  const shownName = sdrName || user?.name || "You";
+  const name = sdrName || user?.name || user?.email || "";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -138,11 +149,11 @@ function Sidebar() {
       )}
       <Suspense fallback={<div className="flex-1" />}><SidebarNav collapsed={collapsed} /></Suspense>
       <div className={cx("border-t border-white/10 py-4 flex items-center", collapsed ? "flex-col gap-2 px-2" : "gap-3 px-4")}>
-        <Link href="/profile" className={cx("flex items-center gap-3 min-w-0", !collapsed && "flex-1")} title={collapsed ? `${user?.name || "You"} · SDR` : undefined}>
+        <Link href="/profile" className={cx("flex items-center gap-3 min-w-0", !collapsed && "flex-1")} title={collapsed ? `${shownName} · SDR` : undefined}>
           <Avatar name={name} size={collapsed ? 36 : 40} />
           {!collapsed && (
             <span className="min-w-0">
-              <span className="block text-[14px] font-semibold text-white truncate">{user?.name || "You"}</span>
+              <span className="block text-[14px] font-semibold text-white truncate">{shownName}</span>
               <span className="block text-[12px] text-slate-400">SDR</span>
             </span>
           )}

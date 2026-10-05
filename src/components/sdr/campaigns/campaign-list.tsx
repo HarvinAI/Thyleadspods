@@ -130,7 +130,7 @@ function CampaignCardView({ c, busy, onAction, onOpen }: { c: SdrCampaignCard; b
     </button>
   );
   return (
-    <article className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 grid grid-cols-1 @min-[1060px]:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)] @min-[1250px]:grid-cols-[minmax(0,1.05fr)_minmax(0,1.55fr)_minmax(0,0.85fr)] gap-x-6 gap-y-4">
+    <article className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 grid grid-cols-1 @min-[1060px]:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)] @min-[1180px]:grid-cols-[minmax(0,1.05fr)_minmax(0,1.55fr)_minmax(0,0.85fr)] gap-x-6 gap-y-4">
       <div className="min-w-0 flex gap-3.5">
         <ChannelTile channel={c.channel} size={44} solid={c.channel === "linkedin"} />
         <div className="min-w-0 flex-1">
@@ -168,8 +168,8 @@ function CampaignCardView({ c, busy, onAction, onOpen }: { c: SdrCampaignCard; b
         </div>
       </div>
 
-      <div className="min-w-0 @min-[1060px]:col-span-2 @min-[1250px]:col-span-1 @min-[1250px]:border-l @min-[1250px]:border-slate-100 @min-[1250px]:pl-6 border-t border-slate-100 pt-4 @min-[1250px]:border-t-0 @min-[1250px]:pt-0 flex flex-wrap @min-[1250px]:flex-nowrap items-start justify-between gap-4">
-        <div className="min-w-0 flex flex-wrap @min-[1250px]:flex-col gap-x-10 gap-y-3">
+      <div className="min-w-0 @min-[1060px]:col-span-2 @min-[1180px]:col-span-1 @min-[1180px]:border-l @min-[1180px]:border-slate-100 @min-[1180px]:pl-6 border-t border-slate-100 pt-4 @min-[1180px]:border-t-0 @min-[1180px]:pt-0 flex flex-wrap @min-[1180px]:flex-nowrap items-start justify-between gap-4">
+        <div className="min-w-0 flex flex-wrap @min-[1180px]:flex-col gap-x-10 gap-y-3">
           <div>
             <p className="text-[12.5px] font-semibold text-slate-800 mb-1.5">Campaign Owners</p>
             <Owners names={c.owners} />

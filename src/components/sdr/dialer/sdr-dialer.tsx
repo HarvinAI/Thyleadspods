@@ -418,12 +418,12 @@ export default function SdrDialer() {
       <audio ref={phone.localRef} muted className="hidden" />
       <audio ref={audioRef} className="hidden" onEnded={() => setPlaying("")} />
 
-      <div className="flex items-start justify-between gap-x-6 gap-y-4 flex-wrap mb-5">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-x-6 gap-y-4 flex-wrap @min-[1100px]:flex-nowrap mb-5">
+        <div className="min-w-0 flex-1">
           <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight">Dialer</h1>
           <p className="text-[14px] text-slate-500 mt-1">Make calls, manage your numbers and keep track of your conversations, all in one place.</p>
         </div>
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap shrink-0">
           <span className="inline-flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-[13px] font-semibold text-slate-800">
             <span className="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 grid place-items-center"><Phone size={14} /></span>
             {remaining} call{remaining === 1 ? "" : "s"} remaining today
@@ -462,7 +462,7 @@ export default function SdrDialer() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 @min-[820px]:grid-cols-[minmax(290px,0.85fr)_minmax(0,1.3fr)] @min-[1250px]:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.35fr)_minmax(330px,1fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-[minmax(290px,0.85fr)_minmax(0,1.3fr)] @min-[1150px]:grid-cols-[minmax(280px,0.9fr)_minmax(0,1.35fr)_minmax(300px,1fr)] gap-4 items-start">
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 min-w-0">
           <div className="flex items-center justify-between gap-3">
             <span className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12px] font-semibold border",
@@ -632,7 +632,7 @@ export default function SdrDialer() {
         </section>
 
         <div className="flex flex-col gap-4 min-w-0 @min-[820px]:col-span-2 @min-[1250px]:col-span-1">
-          <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-4">
+          <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1150px]:grid-cols-1 gap-4">
             <Card title={`Today's Calling Queue (${queueRows.length || (showSampleQueue ? 0 : remaining)})`} bodyClassName="!px-3"
               action={<button type="button" onClick={() => setFullQueue(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-blue-600 hover:text-blue-700">View Full Queue <ArrowRight size={13} /></button>}>
               {queueLoading ? (

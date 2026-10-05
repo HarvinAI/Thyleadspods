@@ -291,7 +291,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="overflow-x-auto">
-          <table className="w-full text-[13.5px] min-w-[1200px]">
+          <table className="w-full text-[13.5px] min-w-[1120px]">
             <thead>
               <tr className="border-b border-slate-200">
                 <th className="pl-5 pr-2 py-3.5 w-10"><Checkbox checked={pageAll} indeterminate={!pageAll && pageSome} onChange={togglePage} label="Select page" /></th>

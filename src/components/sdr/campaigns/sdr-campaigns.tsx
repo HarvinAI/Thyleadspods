@@ -373,7 +373,7 @@ export default function SdrCampaigns() {
       ) : view === "dashboard" ? (
         !payload ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 @min-[1250px]:grid-cols-5 gap-4">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="skln h-[104px] rounded-2xl" />)}</div>
+            <div className="grid grid-cols-2 @min-[1100px]:grid-cols-5 gap-4">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="skln h-[104px] rounded-2xl" />)}</div>
             <div className="skln h-[320px] rounded-2xl" />
           </div>
         ) : (

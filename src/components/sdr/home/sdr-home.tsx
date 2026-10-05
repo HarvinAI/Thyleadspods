@@ -136,7 +136,7 @@ function AccountRow({ a, live, onPriority, say }: {
   function go(path: string) { setOutreach(false); setKebab(false); router.push(path); }
 
   return (
-    <div className="grid items-center gap-x-4 gap-y-3 px-4 py-3.5 rounded-xl border border-slate-200/80 bg-white hover:border-slate-300 transition-colors grid-cols-[minmax(0,1fr)_auto] @min-[860px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1.25fr)_64px_minmax(0,1fr)_auto]">
+    <div className="grid items-center gap-x-4 gap-y-3 px-4 py-3.5 rounded-xl border border-slate-200/80 bg-white hover:border-slate-300 transition-colors grid-cols-[minmax(0,1fr)_auto] @min-[740px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1.25fr)_64px_minmax(0,1fr)_auto]">
       <Link href={href} className="order-1 flex items-center gap-3.5 min-w-0 group">
         <Logo domain={a.domain} name={a.name} size={52} rounded="rounded-xl" />
         <div className="min-w-0">
@@ -152,8 +152,8 @@ function AccountRow({ a, live, onPriority, say }: {
         </div>
       </Link>
 
-      <div className="order-3 col-span-2 grid grid-cols-[minmax(0,1.2fr)_64px_minmax(0,1fr)] gap-x-4 items-center pt-3 border-t border-slate-100 @min-[860px]:contents">
-        <div className="min-w-0 @min-[860px]:order-2 @min-[860px]:border-l @min-[860px]:border-slate-100 @min-[860px]:pl-4">
+      <div className="order-3 col-span-2 grid grid-cols-[minmax(0,1.2fr)_64px_minmax(0,1fr)] gap-x-4 items-center pt-3 border-t border-slate-100 @min-[740px]:contents">
+        <div className="min-w-0 @min-[740px]:order-2 @min-[740px]:border-l @min-[740px]:border-slate-100 @min-[740px]:pl-4">
           <p className="text-[11.5px] text-slate-500 mb-1">Why Now?</p>
           <ul className="space-y-1">
             {a.reasons.map((r, i) => {
@@ -167,11 +167,11 @@ function AccountRow({ a, live, onPriority, say }: {
             })}
           </ul>
         </div>
-        <div className="@min-[860px]:order-2">
+        <div className="@min-[740px]:order-2">
           <p className="text-[11.5px] text-slate-500 mb-1 whitespace-nowrap">Fit Score</p>
           <span className={cx("grid place-items-center w-12 h-11 rounded-lg border text-[18px] font-bold tabular-nums", fitCls(a.fit))}>{a.fit}</span>
         </div>
-        <div className="min-w-0 @min-[860px]:order-2">
+        <div className="min-w-0 @min-[740px]:order-2">
           <p className="text-[11.5px] text-slate-500 mb-1">Last Activity</p>
           {a.lastActivity ? (
             <>
@@ -187,7 +187,7 @@ function AccountRow({ a, live, onPriority, say }: {
         </div>
       </div>
 
-      <div className="order-2 @min-[860px]:order-3 flex items-center gap-1.5 justify-end">
+      <div className="order-2 @min-[740px]:order-3 flex items-center gap-1.5 justify-end">
         <div ref={outRef} className="relative">
           <button type="button" onClick={() => setOutreach((o) => !o)}
             className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13px] font-semibold shadow-sm whitespace-nowrap">
@@ -449,7 +449,7 @@ export default function SdrHome() {
           <p className="text-[15px] text-slate-500 mt-1">Focus on what matters. We&apos;ve prioritized your day for you!</p>
         </div>
 
-        <div className="relative grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1250px]:grid-cols-6 gap-4 mb-6">
+        <div className="relative grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1140px]:grid-cols-6 gap-4 mb-6">
           <KpiCard icon={Mail} iconCls="bg-blue-50 text-blue-600" value={k.newReplies} label="New Replies" href="/inbox"
             pillTone={k.newRepliesDelta >= 0 ? "green" : "rose"} pill={<>{up(k.newRepliesDelta)}{Math.abs(k.newRepliesDelta)}% from last week</>} />
           <KpiCard icon={Target} iconCls="bg-rose-50 text-rose-500" value={k.priorityAccounts} label="Priority Accounts" href="/accounts?priority=1"
