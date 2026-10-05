@@ -7,7 +7,7 @@ import {
   Send, ShieldCheck, Star, UserPlus, Users,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { Badge, BarChart, Button, Card, ChartLegend, Donut, Legend, Page, SearchBox, Table, Tabs, Td, TONE, cx } from "@/components/head/kit";
+import { Badge, BarChart, Button, Card, ChartLegend, Donut, Legend, Page, SearchBox, Table, Tabs, Td, TONE, cx, Kpi } from "@/components/head/kit";
 import {
   demoCampaignDetail, forecastFrom, DEMO_HEAD_CAMPAIGNS,
   type DailyPoint, type HeadCampaignCard, type HeadCampaignDetail, type StepPoint,
@@ -184,17 +184,8 @@ function ReachChart({ daily, prediction }: { daily: DailyPoint[]; prediction: Ar
   );
 }
 
-function Tile({ icon: Icon, tone, value, label, sub }: { icon: typeof Send; tone: keyof typeof TONE; value: string; label: string; sub?: string }) {
-  return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-4 flex items-center gap-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <span className={cx("w-14 h-14 rounded-xl grid place-items-center shrink-0", TONE[tone].bg, TONE[tone].fg)}><Icon size={24} /></span>
-      <div className="min-w-0">
-        <p className="text-[24px] font-bold text-slate-900 leading-none">{value}</p>
-        <p className="text-[13.5px] text-slate-600 mt-1">{label}</p>
-        {sub && <p className="text-[13px] font-semibold text-slate-700">{sub}</p>}
-      </div>
-    </div>
-  );
+function Tile({ icon, tone, value, label, sub }: { icon: typeof Send; tone: keyof typeof TONE; value: string; label: string; sub?: string }) {
+  return <Kpi icon={icon} tone={tone} value={value} label={label} sub={sub} />;
 }
 
 function Performance({ d }: { d: HeadCampaignDetail }) {
@@ -220,8 +211,8 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
         <Tile icon={CalendarDays} tone="orange" value={fmt(t.meetings)} label="Meetings Booked" sub={pct(t.meetings, t.contacted)} />
       </div>
 
-      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5">
-        <Card className="@min-[1060px]:col-span-2" title="Campaign Reach and Sequencing Distribution" subtitle="Daily activity across the campaign's sending window"
+      <div className="grid grid-cols-1 @min-[1250px]:grid-cols-3 gap-5">
+        <Card className="@min-[1250px]:col-span-2" title="Campaign Reach and Sequencing Distribution" subtitle="Daily activity across the campaign's sending window"
           action={<ChartLegend items={[
             { label: "Sent", color: COLORS.sent, kind: "square" }, { label: "Opened", color: COLORS.opened, kind: "square" },
             { label: "Clicked", color: COLORS.clicked, kind: "square" }, { label: "Replied", color: COLORS.replied, kind: "square" },
@@ -253,12 +244,12 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.35fr_1fr_1fr] gap-5">
-        <Card title="Email Reach Breakup" subtitle="Overall distribution across email outcomes">
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-[1.35fr_1fr_1fr] gap-5">
+        <Card className="@min-[820px]:col-span-2 @min-[1250px]:col-span-1" title="Email Reach Breakup" subtitle="Overall distribution across email outcomes">
           <div className="flex h-4 rounded-full overflow-hidden mt-2">
             {reach.map((r) => <span key={r.key} style={{ width: `${(r.v / reachSum) * 100}%`, background: r.c }} />)}
           </div>
-          <div className="grid grid-cols-5 gap-3 mt-5">
+          <div className="grid grid-cols-3 @min-[560px]:grid-cols-5 gap-3 mt-5">
             {reach.map((r) => (
               <div key={r.key} className="flex items-start gap-2">
                 <span className="w-3 h-3 rounded-sm mt-1 shrink-0" style={{ background: r.c }} />
@@ -293,9 +284,9 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.35fr_1fr] gap-5">
+      <div className="grid grid-cols-1 @min-[1250px]:grid-cols-[1.35fr_1fr] gap-5">
         <Card title="Lead Stats" subtitle="Current status of all leads in this campaign">
-          <div className="grid grid-cols-2 @min-[620px]:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1000px]:grid-cols-5 gap-3">
             {[
               { icon: Users, tone: "blue" as const, v: d.leadStats.total, l: "Total Leads" },
               { icon: Send, tone: "blue" as const, v: d.leadStats.contacted, l: "Contacted" },
@@ -303,9 +294,9 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
               { icon: AlertTriangle, tone: "red" as const, v: d.leadStats.bounced, l: "Bounced" },
               { icon: UserPlus, tone: "blue" as const, v: d.leadStats.unsubscribed, l: "Unsubscribed" },
             ].map((x) => (
-              <div key={x.l} className="rounded-xl border border-slate-200 px-3 py-3 flex items-center gap-3">
-                <span className={cx("w-10 h-10 rounded-lg grid place-items-center shrink-0", TONE[x.tone].bg, TONE[x.tone].fg)}><x.icon size={18} /></span>
-                <div><p className="text-[18px] font-bold text-slate-900 leading-none">{fmt(x.v)}</p><p className="text-[12px] text-slate-500 mt-1">{x.l}</p></div>
+              <div key={x.l} className="rounded-xl border border-slate-200 px-3 py-3 flex items-center gap-2.5 min-w-0">
+                <span className={cx("w-8 h-8 rounded-lg grid place-items-center shrink-0", TONE[x.tone].bg, TONE[x.tone].fg)}><x.icon size={15} /></span>
+                <div className="min-w-0"><p className="text-[17px] font-bold text-slate-900 leading-none">{fmt(x.v)}</p><p className="text-[11.5px] text-slate-500 mt-1 leading-tight">{x.l}</p></div>
               </div>
             ))}
           </div>
@@ -314,7 +305,7 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
           <div className="flex items-center gap-8 flex-wrap">
             <Donut segments={lq.map((x) => ({ value: x.value, color: x.color }))} center={fmt(qualified)}
               sub={<span>({pct(qualified, lqTotal)})<br />Leads Qualified</span>} size={170} thickness={20} />
-            <div className="flex-1 min-w-[220px]">
+            <div className="flex-1 min-w-[180px]">
               <Legend items={lq.map((x) => ({ label: x.label, color: x.color, value: `${fmt(x.value)} (${pct(x.value, lqTotal)})` }))} />
             </div>
           </div>

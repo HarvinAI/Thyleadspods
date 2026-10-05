@@ -30,7 +30,7 @@ export function Card({ title, subtitle, action, children, className, bodyClassNa
   return (
     <section className={cx("bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]", className)}>
       {(title || action) && (
-        <header className="flex items-start justify-between gap-3 px-5 pt-4">
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-4">
           <div className="min-w-0">
             {title && <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">{icon}{title}</h3>}
             {subtitle && <p className="text-[12px] text-slate-500 mt-0.5">{subtitle}</p>}

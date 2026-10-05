@@ -87,8 +87,9 @@ export default function TeamPage() {
         <Kpi icon={Database} tone="blue" value={`₹${(pipelineCr || TEAM_KPI.pipelineCr).toFixed(1)}Cr`} label="Pipeline Created" delta={{ value: TEAM_KPI.pipelineDelta, suffix: "%", plain: "vs last month" }} />
       </KpiRow>
 
-      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.45fr_1fr_1.1fr] gap-5 mb-5">
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-[1.45fr_1fr_1.1fr] gap-5 mb-5">
         <Card
+          className="@min-[820px]:col-span-2 @min-[1250px]:col-span-1"
           title={<span className="inline-flex items-center gap-1.5">Team Performance Trend <Info size={14} className="text-slate-400" /></span>}
           action={<SelectPill options={["Last 8 Weeks", "Last 4 Weeks", "Last 12 Weeks"]} value="Last 8 Weeks" />}
         >
@@ -98,7 +99,7 @@ export default function TeamPage() {
           ]} />
           <div className="mt-2">
             <LineChart
-              labels={TEAM_WEEKS} max={100} unit="%" rightAxis={{ max: 80 }}
+              labels={TEAM_WEEKS} max={100} unit="%" rightAxis={{ max: 80 }} height={280}
               series={[
                 { name: "goal", color: "#3B82F6", values: TEAM_TREND.goal },
                 { name: "meetings", color: "#8B5CF6", values: TEAM_TREND.meetings },
@@ -110,10 +111,10 @@ export default function TeamPage() {
         </Card>
 
         <Card title="Team Health">
-          <div className="flex items-center gap-6 py-3">
-            <Donut size={190} thickness={26} center={total} sub={<span className="text-[14px] text-slate-600">SDRs</span>}
+          <div className="flex items-center justify-center gap-6 flex-wrap py-3">
+            <Donut size={170} thickness={24} center={total} sub={<span className="text-[14px] text-slate-600">SDRs</span>}
               segments={[{ value: healthy, color: "#22C55E" }, { value: watch, color: "#F59E0B" }, { value: atRisk, color: "#EF4444" }]} />
-            <ul className="space-y-3 text-[14px] text-slate-700">
+            <ul className="space-y-3 text-[13.5px] text-slate-700 whitespace-nowrap">
               <li className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-emerald-500" /><b>{healthy}</b> Healthy ({pct(healthy)}%)</li>
               <li className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-amber-500" /><b>{watch}</b> Watch ({pct(watch)}%)</li>
               <li className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-rose-500" /><b>{atRisk}</b> At Risk ({pct(atRisk)}%)</li>
@@ -140,15 +141,11 @@ export default function TeamPage() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[2.6fr_1fr] gap-5">
+      <div className="grid grid-cols-1 @min-[1250px]:grid-cols-[2.6fr_1fr] gap-5">
         <Card bodyClassName="pt-4">
-          <div className="flex items-center gap-3 flex-wrap mb-3">
-            <h3 className="text-[16px] font-bold text-slate-900 mr-3">SDR Performance</h3>
-            <SearchBox placeholder="Search SDRs..." value={q} onChange={setQ} className="w-[300px]" />
-            <SelectPill options={territories} value={territory} onChange={setTerritory} width={150} />
-            <SelectPill options={["All Tenures", "0–3 months", "3–6 months", "6–12 months", "12+ months"]} value={tenure} onChange={setTenure} width={140} />
-            <SelectPill options={["All Health", "Healthy", "Watch", "At Risk"]} value={health} onChange={setHealth} width={130} />
-            <div className="relative ml-auto">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h3 className="text-[16px] font-bold text-slate-900">SDR Performance</h3>
+            <div className="relative">
               <button type="button" onClick={() => setCustomize((o) => !o)} className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-[13px] text-slate-700 hover:bg-slate-50">
                 <Download size={14} /> Customize
               </button>
@@ -169,6 +166,12 @@ export default function TeamPage() {
                 </>
               )}
             </div>
+          </div>
+          <div className="flex items-center gap-2.5 flex-wrap mb-3">
+            <SearchBox placeholder="Search SDRs..." value={q} onChange={setQ} className="flex-1 min-w-[200px] max-w-[360px]" />
+            <SelectPill options={territories} value={territory} onChange={setTerritory} width={150} />
+            <SelectPill options={["All Tenures", "0–3 months", "3–6 months", "6–12 months", "12+ months"]} value={tenure} onChange={setTenure} width={140} />
+            <SelectPill options={["All Health", "Healthy", "Watch", "At Risk"]} value={health} onChange={setHealth} width={130} />
           </div>
           <Table head={[
             <input key="all" type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.email)))} className="accent-[#C94C1E]" />,
@@ -194,13 +197,13 @@ export default function TeamPage() {
           </Table>
         </Card>
 
-        <div className="flex flex-col gap-5">
+        <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-5 content-start">
           <Card title="Coaching Priorities" action={<ViewLink>View All</ViewLink>}>
             <ul className="space-y-3.5">
               {COACHING_PRIORITIES.map((c, i) => (
                 <li key={c.label} className="flex items-center gap-3">
                   <span className={cx("w-7 h-7 rounded-full grid place-items-center text-[12px] font-bold shrink-0", TONE[c.tone].bg, TONE[c.tone].fg)}>{i + 1}</span>
-                  <span className="w-[130px] text-[13px] text-slate-700 shrink-0">{c.label}</span>
+                  <span className="w-[118px] text-[13px] text-slate-700 shrink-0 leading-tight">{c.label}</span>
                   <span className="flex-1 h-5 rounded bg-slate-100 overflow-hidden"><span className="block h-full rounded" style={{ width: `${(c.sdrs / 5) * 100}%`, background: c.color }} /></span>
                   <span className="w-14 text-right text-[13px] text-slate-700">{c.sdrs} SDRs</span>
                 </li>

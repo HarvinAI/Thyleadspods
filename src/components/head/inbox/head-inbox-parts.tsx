@@ -8,7 +8,7 @@ import { DEMO_INBOX_LABELS } from "@/lib/head-demo-inbox";
 
 export function HeadInboxFrame({ top, toggle, sync, children }: { top?: ReactNode; toggle: ReactNode; sync?: ReactNode; children: ReactNode }) {
   return (
-    <div className="h-[calc(100vh-72px)] min-h-[640px] flex flex-col px-8 pt-6 pb-6 gap-4">
+    <div className="h-dvh min-h-[600px] flex flex-col px-8 pt-5 pb-5 gap-4">
       <div className="flex items-start justify-between gap-6 shrink-0">
         <div className="min-w-0 flex-1">{top}</div>
         <div className="flex flex-col items-end gap-3 shrink-0">

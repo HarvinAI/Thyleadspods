@@ -48,7 +48,7 @@ function SidePanel({ account, sdrs, onClose }: { account: HeadAccount; sdrs: str
   const detailHref = `/accounts/${encodeURIComponent(account.domain)}${account.projectId ? `?p=${encodeURIComponent(account.projectId)}` : ""}`;
   const ICON = { Hiring: Briefcase, Funding: CircleDollarSign, "Tech Stack": Layers, Expansion: Building2, Layoffs: Users };
   return (
-    <aside className="w-[380px] shrink-0 bg-white rounded-2xl border border-slate-200/80 p-5 self-start sticky top-4">
+    <aside className="w-full min-w-0 bg-white rounded-2xl border border-slate-200/80 p-5 self-start sticky top-4">
       <div className="flex items-start gap-3">
         <Logo domain={account.domain} name={account.name} size={56} rounded="rounded-2xl" />
         <div className="min-w-0 flex-1">
@@ -248,31 +248,37 @@ export default function HeadAccountsPage() {
         ].map((k) => {
           const Icon = k.icon;
           return (
-            <div key={k.label} className="bg-white rounded-2xl border border-slate-200/80 p-5 flex items-center gap-5">
-              <span className={cx("w-16 h-16 rounded-2xl grid place-items-center shrink-0", k.tone === "blue" ? "bg-blue-50 text-blue-600" : k.tone === "red" ? "bg-rose-50 text-rose-500" : "bg-orange-50 text-[#C94C1E]")}><Icon size={28} strokeWidth={1.7} /></span>
-              <div>
-                <p className="text-[13.5px] text-slate-600">{k.label}</p>
-                <p className="text-[28px] font-bold text-slate-900 leading-tight">{k.value}</p>
-                <p className="text-[13px] text-slate-500">{k.sub}</p>
+            <div key={k.label} className="bg-white rounded-2xl border border-slate-200/80 px-4 py-4 flex items-center gap-4 min-w-0">
+              <span className={cx("w-12 h-12 rounded-xl grid place-items-center shrink-0", k.tone === "blue" ? "bg-blue-50 text-blue-600" : k.tone === "red" ? "bg-rose-50 text-rose-500" : "bg-orange-50 text-[#C94C1E]")}><Icon size={22} strokeWidth={1.7} /></span>
+              <div className="min-w-0">
+                <p className="text-[13px] text-slate-600 truncate">{k.label}</p>
+                <p className="text-[24px] font-bold text-slate-900 leading-tight truncate">{k.value}</p>
+                <p className="text-[12.5px] text-slate-500 truncate">{k.sub}</p>
               </div>
             </div>
           );
         })}
       </div>
 
-      <div className="flex items-center gap-8 border-b border-slate-200 mb-4">
-        {([["total", "Total Accounts"], ["new", `New Accounts (${t.newAccounts.toLocaleString()})`]] as const).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => { setTab(k); setPage(1); }}
-            className={cx("relative pb-3 text-[15px] font-semibold", tab === k ? "text-[#C94C1E]" : "text-slate-600")}>
-            {label}{tab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E]" />}
-          </button>
-        ))}
+      <div className="flex items-end justify-between gap-4 border-b border-slate-200 mb-4">
+        <div className="flex items-center gap-8">
+          {([["total", "Total Accounts"], ["new", `New Accounts (${t.newAccounts.toLocaleString()})`]] as const).map(([k, label]) => (
+            <button key={k} type="button" onClick={() => { setTab(k); setPage(1); }}
+              className={cx("relative pb-3 text-[15px] font-semibold whitespace-nowrap", tab === k ? "text-[#C94C1E]" : "text-slate-600")}>
+              {label}{tab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E]" />}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 pb-2.5">
+          <Button icon={Upload} onClick={() => setAddOpen(true)}>Import</Button>
+          <Button icon={Download} onClick={exportCsv}>Export</Button>
+        </div>
       </div>
 
-      <div className="flex gap-4 items-start">
-        <div className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 p-4">
+      <div className={cx("grid grid-cols-1 gap-4 items-start", current && "@min-[1180px]:grid-cols-[minmax(0,1fr)_340px]")}>
+        <div className="min-w-0 bg-white rounded-2xl border border-slate-200/80 p-4">
           <div className="flex items-center gap-2.5 flex-wrap mb-3">
-            <SearchBox placeholder="Search accounts by name, domain, industry..." value={q} onChange={(v) => { setQ(v); setPage(1); }} className="flex-1 min-w-[240px]" />
+            <SearchBox placeholder="Search accounts by name, domain, industry..." value={q} onChange={(v) => { setQ(v); setPage(1); }} className="flex-1 min-w-[220px]" />
             <SelectPill value={industry === ALL ? "Industry" : industry} options={options.industry} onChange={(v) => { setIndustry(v); setPage(1); }} />
             <SelectPill value={intent === ALL ? "Intent Level" : intent} options={[ALL, "High", "Medium", "Low"]} onChange={(v) => { setIntent(v); setPage(1); }} />
             <SelectPill value={status === ALL ? "Account Status" : status} options={[ALL, ...STATUSES]} onChange={(v) => { setStatus(v); setPage(1); }} />
@@ -315,13 +321,7 @@ export default function HeadAccountsPage() {
             summary={`Showing ${shown.length ? (page - 1) * PER + 1 : 0}–${(page - 1) * PER + shown.length} of ${totalShown.toLocaleString()} accounts`} />
         </div>
 
-        <div className="flex flex-col gap-3 shrink-0">
-          <div className="flex items-center gap-2 justify-end">
-            <Button icon={Upload} onClick={() => setAddOpen(true)}>Import</Button>
-            <Button icon={Download} onClick={exportCsv}>Export</Button>
-          </div>
-          {current && <SidePanel key={current.domain} account={current} sdrs={options.sdr.filter((s) => s !== ALL)} onClose={() => setSelected("")} />}
-        </div>
+        {current && <SidePanel key={current.domain} account={current} sdrs={options.sdr.filter((s) => s !== ALL)} onClose={() => setSelected("")} />}
       </div>
     </Page>
   );
