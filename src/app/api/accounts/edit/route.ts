@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import ProjectAccount from "@/lib/models/project-account";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { canActOnProject } from "@/lib/meeting-scope";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 
@@ -32,6 +33,9 @@ export async function POST(req: NextRequest) {
   const updates = body.updates && typeof body.updates === "object" ? body.updates : null;
   if (!projectId || !domain || !updates) {
     return NextResponse.json({ error: "projectId, domain and updates are required" }, { status: 400 });
+  }
+  if (!(await canActOnProject(String(body.actor || ""), role, projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   await connectDB();

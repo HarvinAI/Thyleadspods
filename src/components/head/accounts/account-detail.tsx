@@ -1,20 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowLeft, ArrowRight, BarChart3, Building, CalendarDays, CalendarCheck, ChevronDown, Download, ExternalLink, FileText, Flame,
-  Globe, Link2, Mail, MapPin, MoreVertical, Newspaper, Briefcase, Star, Target, Users, Clock, Megaphone, NotebookPen,
+  ArrowLeft, ArrowRight, BarChart3, Building, CalendarDays, CalendarCheck, Check, ChevronDown, Copy, Download, ExternalLink, FileText, Flame,
+  Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, Users, Clock, Megaphone, NotebookPen, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, Badge, Card, Page, cx, type Tone } from "@/components/head/kit";
 import { DEMO_ACCOUNTS, DEMO_DETAIL } from "@/lib/head-demo-accounts";
 
-type NewsItem = { title: string; url: string; source: string; publishedAt: string; category: string };
+type NewsItem = { title: string; url: string; source: string; snippet?: string; publishedAt: string; category: string };
+type PushTarget = { localId: string; smartleadId: string; name: string; status: string };
 type Detail = {
   domain: string; company: string; tags: string[]; leadCount: number;
-  profile: { industry: string; employees: string; location: string; owner: string; enrichSource: string };
+  profile: { industry: string; employees: string; location: string; owner: string; enrichSource: string; revenue?: string };
+  editKeys?: Record<string, string>;
+  pushTargets?: PushTarget[];
   scores: { final: number | null; fit: number | null; intent: number | null; band: string };
   scoreReasons: Array<{ label: string; detail: string }>;
   leads: Array<{ id: string; name: string; title: string; email?: string }>;
@@ -25,18 +28,33 @@ type Detail = {
 };
 type Note = { id: string; body: string; author: string; createdAt: string | null };
 
+type Signal = { text: string; when: string; strength: string; color: string; source?: string; url?: string; snippet?: string };
+type Contact = { name: string; title: string; email: string; primary: boolean };
+type Activity = { icon: string; text: string; sub?: string };
+type News = { date: string; title: string; url: string; source?: string };
+type Camp = { id: string; name: string; sub: string; status: string; href?: string };
+
 type View = {
-  name: string; domain: string; location: string; industry: string; employees: string; description: string; fitScore: number;
-  intentScore: number; intentDelta: number; engagement: string; lastActivity: string; lastActivityWhat: string; priority: string;
-  signals: Array<{ text: string; when: string; strength: string; color: string }>;
-  contactsTotal: number; contacts: Array<{ name: string; title: string; email: string; primary: boolean }>;
+  name: string; domain: string; location: string; industry: string; employees: string; description: string;
+  fitScore: number | null; intentScore: number | null; intentDelta: number; engagement: string; engagementSub: string;
+  lastActivity: string; lastActivityWhat: string; priority: string;
+  reasons: Array<{ label: string; detail: string }>;
+  signals: Signal[];
+  contactsTotal: number; contacts: Contact[];
+  profile: { owner: string; industry: string; employees: string; location: string; revenue: string };
   snapshot: Array<[string, string]>;
-  activity: Array<{ icon: string; text: string; sub?: string }>;
-  news: Array<{ date: string; title: string; url: string }>;
-  campaigns: Array<{ name: string; sub: string; status: string }>;
-  notes: Array<{ author: string; when: string; body: string }>;
+  activity: Activity[];
+  news: News[];
+  campaigns: Camp[];
   notesTotal: number;
+  tags: string[];
+  editKeys: Record<string, string>;
+  pushTargets: PushTarget[];
 };
+
+type ModalKind = "" | "fit" | "signals" | "contacts" | "activity" | "news" | "notes" | "campaigns" | "edit";
+
+const PRIORITY_TAG = "Priority";
 
 function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -54,69 +72,212 @@ function ago(iso: string | null | undefined): string {
   return `${Math.floor(days / 30)} month${days < 60 ? "" : "s"} ago`;
 }
 
+function cap(s: string): string { return s ? s[0].toUpperCase() + s.slice(1) : s; }
+
 function toView(d: Detail): View {
-  const fit = Math.round(d.scores.fit ?? d.scores.final ?? 0);
-  const intent = Math.round(d.scores.intent ?? d.scores.final ?? 0);
+  const fit = d.scores.fit ?? d.scores.final;
+  const intent = d.scores.intent ?? d.scores.final;
   const latest = d.news.items[0];
   const CAT: Record<string, string> = { funding: "#22C55E", hiring: "#22C55E", scaling: "#F97316", acquisition: "#F97316", layoff: "#EF4444" };
+  const contactsTotal = d.leadCount || d.leads.length;
+  const targets = d.pushTargets || [];
+  const byExternal = new Map(targets.filter((t) => t.smartleadId).map((t) => [t.smartleadId, t.localId]));
+  const byLocal = new Set(targets.map((t) => t.localId));
+  const inCampaigns = d.campaigns.filter((c) => c.leadCount > 0);
+  const priority = intent == null ? "Low" : intent >= 70 ? "High" : intent >= 40 ? "Medium" : "Low";
+  const profile = {
+    owner: d.profile.owner || "",
+    industry: d.profile.industry || "",
+    employees: d.profile.employees || "",
+    location: d.profile.location || "",
+    revenue: d.profile.revenue || "",
+  };
   return {
     name: d.company,
     domain: d.domain,
-    location: d.profile.location || "—",
-    industry: d.profile.industry || "—",
-    employees: d.profile.employees ? `${d.profile.employees} employees` : "—",
-    description: d.scoreReasons.map((r) => r.detail).filter(Boolean).slice(0, 2).join(" · ") || `${d.company} · ${d.leadCount} contacts mapped.`,
-    fitScore: fit,
-    intentScore: intent,
+    location: profile.location || "—",
+    industry: profile.industry || "—",
+    employees: profile.employees ? `${profile.employees} employees` : "—",
+    description: d.scoreReasons.map((r) => r.detail).filter(Boolean).slice(0, 2).join(" · ") || `${contactsTotal} contact${contactsTotal === 1 ? "" : "s"} mapped.`,
+    fitScore: fit == null ? null : Math.round(fit),
+    intentScore: intent == null ? null : Math.round(intent),
     intentDelta: 0,
-    engagement: d.leadCount > 5 ? "High" : d.leadCount > 0 ? "Medium" : "Low",
+    engagement: contactsTotal > 5 ? "High" : contactsTotal > 0 ? "Medium" : "Low",
+    engagementSub: `${contactsTotal} contact${contactsTotal === 1 ? "" : "s"} · ${d.news.items.length} signal${d.news.items.length === 1 ? "" : "s"}`,
     lastActivity: latest ? ago(latest.publishedAt) || "—" : "—",
-    lastActivityWhat: latest ? latest.source || "News" : "No recent activity",
-    priority: intent >= 70 ? "High" : intent >= 40 ? "Medium" : "Low",
-    signals: d.news.items.slice(0, 5).map((n) => ({
-      text: n.title, when: ago(n.publishedAt), strength: n.category === "funding" || n.category === "hiring" ? "High" : "Medium", color: CAT[n.category] || "#94A3B8",
+    lastActivityWhat: latest ? `via ${latest.source || "news"}` : "No recent activity",
+    priority,
+    reasons: d.scoreReasons,
+    signals: d.news.items.map((n) => ({
+      text: n.title, when: ago(n.publishedAt), strength: n.category === "funding" || n.category === "hiring" ? "High" : "Medium",
+      color: CAT[n.category] || "#94A3B8", source: n.source, url: n.url, snippet: n.snippet,
     })),
-    contactsTotal: d.leadCount || d.leads.length,
-    contacts: d.leads.slice(0, 3).map((l, i) => ({ name: l.name, title: l.title, email: l.email || "", primary: i === 0 })),
+    contactsTotal,
+    contacts: d.leads.map((l, i) => ({ name: l.name, title: l.title, email: l.email || "", primary: i === 0 })),
+    profile,
     snapshot: [
-      ["Account Owner", d.profile.owner || "—"],
-      ["Account Status", d.campaigns.length ? "In Outreach" : "Not Started"],
+      ["Account Owner", profile.owner || "—"],
+      ["Account Status", inCampaigns.length ? "In Outreach" : "Not Started"],
       ["Account Executive", d.meetings[0]?.accountManager || "—"],
-      ["Annual Revenue", "—"],
+      ["Annual Revenue", profile.revenue || "—"],
       ["Enrichment Source", d.profile.enrichSource || "—"],
-      ["Last Enriched", "—"],
+      ["Contacts", String(contactsTotal)],
     ],
     activity: [
-      ...d.meetings.slice(0, 2).map((m) => ({ icon: "event", text: `Meeting with ${m.contactName || "contact"} (${m.meetingStatus || "booked"})`, sub: m.meetingDate })),
-      ...d.news.items.slice(0, 3).map((n) => ({ icon: "news", text: `Mentioned in news: ${n.title}`, sub: ago(n.publishedAt) })),
+      ...d.meetings.map((m) => ({ icon: "event", text: `Meeting with ${m.contactName || "contact"} (${m.meetingStatus || "booked"})`, sub: m.meetingDate })),
+      ...d.news.items.map((n) => ({ icon: "news", text: `Mentioned in news: ${n.title}`, sub: ago(n.publishedAt) })),
     ],
-    news: d.news.items.slice(0, 4).map((n) => ({ date: fmtDate(n.publishedAt), title: n.title, url: n.url })),
-    campaigns: d.campaigns.slice(0, 3).map((c) => ({ name: c.name, sub: `${c.leadCount} leads`, status: c.status ? c.status[0].toUpperCase() + c.status.slice(1) : "Active" })),
-    notes: [],
+    news: d.news.items.map((n) => ({ date: fmtDate(n.publishedAt), title: n.title, url: n.url, source: n.source })),
+    campaigns: inCampaigns.map((c) => {
+      const id = String(c.id);
+      const local = byExternal.get(id) || (byLocal.has(id) ? id : "");
+      return { id, name: c.name, sub: `${c.leadCount} lead${c.leadCount === 1 ? "" : "s"} from this account`, status: cap(c.status || "active"), href: local ? `/campaigns/${encodeURIComponent(local)}` : undefined };
+    }),
     notesTotal: d.notesCount,
+    tags: d.tags || [],
+    editKeys: d.editKeys || {},
+    pushTargets: targets,
+  };
+}
+
+function demoView(domain: string): View {
+  const known = DEMO_ACCOUNTS.find((a) => a.domain === domain);
+  const base = known
+    ? { ...DEMO_DETAIL, name: known.name, domain: known.domain, industry: known.industry, location: known.headquarters, employees: `${known.employees} employees`, description: `${known.name} is a ${known.industry.toLowerCase()} company headquartered in ${known.headquarters}.` }
+    : { ...DEMO_DETAIL };
+  const snap = new Map(base.snapshot);
+  return {
+    name: base.name, domain: base.domain, location: base.location, industry: base.industry, employees: base.employees, description: base.description,
+    fitScore: base.fitScore, intentScore: base.intentScore, intentDelta: base.intentDelta, engagement: base.engagement,
+    engagementSub: "Multiple buying signals", lastActivity: base.lastActivity, lastActivityWhat: base.lastActivityWhat, priority: base.priority,
+    reasons: [
+      { label: "Industry match", detail: base.industry },
+      { label: "Company size", detail: base.employees },
+      { label: "Buying signals", detail: `${base.signals.length} recent signals` },
+    ],
+    signals: base.signals,
+    contactsTotal: base.contactsTotal,
+    contacts: base.contacts,
+    profile: { owner: snap.get("Account Owner") || "", industry: base.industry, employees: base.employees.replace(/ employees$/, ""), location: base.location, revenue: snap.get("Annual Revenue") || "" },
+    snapshot: base.snapshot,
+    activity: base.activity,
+    news: base.news.map((n) => ({ ...n, url: "" })),
+    campaigns: base.campaigns.map((c) => ({ id: c.name, ...c })),
+    notesTotal: base.notesTotal,
+    tags: [],
+    editKeys: {},
+    pushTargets: [],
   };
 }
 
 const ACT_ICON: Record<string, typeof Globe> = { web: Globe, mail: Mail, job: Briefcase, news: FileText, event: CalendarDays };
 
 function strengthTone(s: string): Tone { return s === "High" ? "green" : s === "Medium" ? "amber" : "slate"; }
-function campTone(s: string): Tone { return /active/i.test(s) ? "green" : /plan/i.test(s) ? "blue" : "slate"; }
+function campTone(s: string): Tone { return /active/i.test(s) ? "green" : /plan|draft/i.test(s) ? "blue" : "slate"; }
+
+function fitBand(score: number | null): { label: string; text: string; color: string; stroke: string } {
+  if (score == null) return { label: "Not scored", text: "No fit score in this account's data yet.", color: "text-slate-500", stroke: "#CBD5E1" };
+  if (score >= 70) return { label: "High fit", text: "Strong ICP match across industry, size and signals.", color: "text-emerald-600", stroke: "#22C55E" };
+  if (score >= 40) return { label: "Medium fit", text: "Partial ICP match. Some criteria line up.", color: "text-amber-600", stroke: "#F59E0B" };
+  return { label: "Low fit", text: "Weak ICP match on the current criteria.", color: "text-[#C94C1E]", stroke: "#C94C1E" };
+}
+
+function csvCell(v: string): string { return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }
+
+function ViewAll({ onClick, label = "View all" }: { onClick: () => void; label?: string }) {
+  return <button type="button" onClick={onClick} className="text-[13px] font-semibold text-[#C94C1E] hover:underline inline-flex items-center gap-1">{label} <ArrowRight size={13} /></button>;
+}
+
+function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/40 grid place-items-center p-4" onClick={onClose}>
+      <div className={cx("bg-white rounded-2xl shadow-xl w-full max-h-[85vh] flex flex-col", wide ? "max-w-3xl" : "max-w-xl")} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+          <h3 className="text-[16px] font-bold text-slate-900">{title}</h3>
+          <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+        </div>
+        <div className="overflow-y-auto px-5 py-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function FitRing({ score, size }: { score: number | null; size: number }) {
+  const band = fitBand(score);
+  const C = 2 * Math.PI * 40;
+  const pct = Math.max(0, Math.min(100, score ?? 0));
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+        <circle cx="50" cy="50" r="40" fill="none" stroke="#E2E8F0" strokeWidth="9" />
+        {pct > 0 && <circle cx="50" cy="50" r="40" fill="none" stroke={band.stroke} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(pct / 100) * C} ${C}`} />}
+      </svg>
+      <span className="absolute inset-0 grid place-items-center font-bold text-slate-900" style={{ fontSize: size * 0.3 }}>{score == null ? "—" : score}</span>
+    </div>
+  );
+}
+
+function ContactRow({ c, company, onCopy }: { c: Contact; company: string; onCopy: (email: string) => void }) {
+  const li = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${c.name} ${company}`)}`;
+  return (
+    <li className="flex items-start gap-3">
+      <Avatar name={c.name} size={40} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-semibold text-slate-900 flex items-center gap-2 min-w-0">
+          <span className="truncate">{c.name}</span>{c.primary && <Badge tone="blue">Primary</Badge>}
+        </p>
+        <p className="text-[12.5px] text-slate-600 truncate">{c.title || "—"}</p>
+        <p className="text-[12.5px] text-slate-500 truncate">{c.email || "No email on file"}</p>
+      </div>
+      <div className="flex items-center gap-1 shrink-0">
+        <a href={li} target="_blank" rel="noreferrer" title="Find on LinkedIn" className="p-1.5 rounded-lg hover:bg-slate-100">
+          <span className="w-[18px] h-[18px] rounded-[4px] bg-[#0A66C2] text-white text-[10px] font-bold grid place-items-center">in</span>
+        </a>
+        {c.email ? (
+          <>
+            <a href={`mailto:${c.email}`} title="Email" className="p-1.5 rounded-lg text-slate-700 hover:bg-slate-100"><Mail size={17} /></a>
+            <button type="button" onClick={() => onCopy(c.email)} title="Copy email" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"><Copy size={15} /></button>
+          </>
+        ) : (
+          <span className="p-1.5 text-slate-300" title="No email on file"><Mail size={17} /></span>
+        )}
+      </div>
+    </li>
+  );
+}
 
 export default function HeadAccountDetail({ domain }: { domain: string }) {
   const { user } = useAuth();
   const params = useSearchParams();
   const projectId = params.get("p") || "";
-  const [view, setView] = useState<View>(() => {
-    const known = DEMO_ACCOUNTS.find((a) => a.domain === domain);
-    return known
-      ? { ...DEMO_DETAIL, name: known.name, domain: known.domain, industry: known.industry, location: known.headquarters, employees: `${known.employees} employees`, description: `${known.name} is a ${known.industry.toLowerCase()} company headquartered in ${known.headquarters}.` }
-      : { ...DEMO_DETAIL };
-  });
+  const [view, setView] = useState<View>(() => demoView(domain));
   const [live, setLive] = useState(false);
   const [notes, setNotes] = useState<Array<{ author: string; when: string; body: string }>>(DEMO_DETAIL.notes);
   const [draft, setDraft] = useState("");
   const [priority, setPriority] = useState(false);
   const [campOpen, setCampOpen] = useState(false);
+  const [modal, setModal] = useState<ModalKind>("");
+  const [busy, setBusy] = useState("");
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const [form, setForm] = useState(view.profile);
+  const campRef = useRef<HTMLDivElement>(null);
+
+  function say(ok: boolean, text: string) {
+    setToast({ ok, text });
+    window.setTimeout(() => setToast(null), 4000);
+  }
+
+  useEffect(() => {
+    if (!campOpen) return;
+    const onDown = (e: MouseEvent) => { if (campRef.current && !campRef.current.contains(e.target as Node)) setCampOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [campOpen]);
 
   useEffect(() => {
     if (!user?.email || !projectId || !domain) return;
@@ -127,7 +288,9 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
         if (!r.ok) return;
         const d = (await r.json()) as Detail;
         if (cancelled) return;
-        setView(toView(d));
+        const v = toView(d);
+        setView(v);
+        setPriority(v.tags.some((t) => t.toLowerCase() === PRIORITY_TAG.toLowerCase()));
         setLive(true);
         const nr = await fetch(`/api/accounts/notes?actor=${encodeURIComponent(user.email)}&projectId=${encodeURIComponent(projectId)}&domain=${encodeURIComponent(domain)}`, { cache: "no-store" });
         const nj = await nr.json().catch(() => ({}));
@@ -146,91 +309,189 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
     const author = user?.name || user?.email || "You";
     setNotes((p) => [{ author, when: new Date().toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }), body }, ...p]);
     if (live && user?.email) {
-      await fetch("/api/accounts/notes", {
+      const r = await fetch("/api/accounts/notes", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: user.email, projectId, domain, body }),
-      }).catch(() => undefined);
+      }).catch(() => null);
+      if (!r?.ok) say(false, "Note could not be saved. Try again.");
     }
   }
 
+  async function togglePriority() {
+    const next = !priority;
+    setPriority(next);
+    if (!live || !user?.email) return;
+    setBusy("priority");
+    const r = await fetch("/api/accounts/tags", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor: user.email, projectId, domains: [domain], ...(next ? { add: [PRIORITY_TAG] } : { remove: [PRIORITY_TAG] }) }),
+    }).catch(() => null);
+    setBusy("");
+    if (!r?.ok) { setPriority(!next); say(false, "Could not update priority."); return; }
+    say(true, next ? "Marked as a priority account." : "Removed from priority accounts.");
+  }
+
+  async function addToCampaign(t: PushTarget) {
+    setCampOpen(false);
+    if (!live || !user?.email) { say(false, "Open this account from a client's list to add it to a campaign."); return; }
+    setBusy("campaign");
+    const r = await fetch("/api/accounts/add-to-campaign", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor: user.email, projectId, domains: [domain], smartleadCampaignId: t.smartleadId, campaignName: t.name }),
+    }).catch(() => null);
+    setBusy("");
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r?.ok) { say(false, j.error || "Could not add this account to the campaign."); return; }
+    say(true, `Added ${j.pushed ?? 0} contact${j.pushed === 1 ? "" : "s"} to ${t.name}.`);
+  }
+
+  async function saveEdit() {
+    const keys = view.editKeys;
+    const next = { ...form };
+    if (live && user?.email) {
+      setBusy("edit");
+      const updates: Record<string, string> = {};
+      (Object.keys(next) as Array<keyof typeof next>).forEach((k) => { if (next[k] !== view.profile[k]) updates[keys[k] || k] = next[k]; });
+      if (Object.keys(updates).length) {
+        const r = await fetch("/api/accounts/edit", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: user.email, projectId, domain, updates }),
+        }).catch(() => null);
+        setBusy("");
+        if (!r?.ok) { say(false, "Could not save the account details."); return; }
+      }
+      setBusy("");
+    }
+    setView((v) => ({
+      ...v,
+      profile: next,
+      industry: next.industry || "—",
+      location: next.location || "—",
+      employees: next.employees ? `${next.employees} employees` : "—",
+      snapshot: v.snapshot.map(([k, val]) => [k, k === "Account Owner" ? next.owner || "—" : k === "Annual Revenue" ? next.revenue || "—" : val] as [string, string]),
+    }));
+    setModal("");
+    say(true, "Account details saved.");
+  }
+
+  function exportCsv() {
+    const v = view;
+    const lines: string[][] = [
+      ["Account", v.name], ["Domain", v.domain], ["Industry", v.industry], ["Location", v.location], ["Employees", v.employees],
+      ["Fit Score", v.fitScore == null ? "" : String(v.fitScore)], ["Intent Score", v.intentScore == null ? "" : String(v.intentScore)],
+      ["Priority", priority ? "Marked priority" : v.priority],
+      ...v.snapshot.map(([k, val]) => [k, val]),
+      [],
+      ["Contact", "Title", "Email"], ...v.contacts.map((c) => [c.name, c.title, c.email]),
+      [],
+      ["Signal", "When", "Strength", "Link"], ...v.signals.map((s) => [s.text, s.when, s.strength, s.url || ""]),
+      [],
+      ["Campaign", "Status", "Leads"], ...v.campaigns.map((c) => [c.name, c.status, c.sub]),
+      [],
+      ["Note", "Author", "When"], ...notes.map((n) => [n.body, n.author, n.when]),
+    ];
+    const csv = lines.map((r) => r.map((x) => csvCell(String(x ?? ""))).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${v.domain || "account"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function copy(email: string) {
+    void navigator.clipboard?.writeText(email).then(() => say(true, `Copied ${email}`), () => say(false, "Could not copy."));
+  }
+
   const v = view;
-  const ring = Math.max(0, Math.min(100, v.fitScore));
-  const C = 2 * Math.PI * 40;
+  const band = fitBand(v.fitScore);
+  const pushable = v.pushTargets.filter((t) => t.smartleadId);
+  const drafts = v.pushTargets.filter((t) => !t.smartleadId);
+  const priorityValue = priority ? "Priority" : v.priority;
+  const KPIS = [
+    { icon: Flame, cls: "bg-orange-50 text-orange-500", label: "Intent Score", value: v.intentScore == null ? "—" : String(v.intentScore), sub: v.intentDelta ? <span className="text-emerald-600 font-semibold">↑ {v.intentDelta}% from last week</span> : "from live signals" },
+    { icon: BarChart3, cls: "bg-blue-50 text-blue-600", label: "Engagement", value: v.engagement, sub: v.engagementSub },
+    { icon: CalendarCheck, cls: "bg-orange-50 text-orange-500", label: "Last Activity", value: v.lastActivity, sub: v.lastActivityWhat },
+    { icon: Star, cls: "bg-amber-50 text-amber-500", label: "Account Priority", value: priorityValue, sub: priority ? "Marked by your team" : v.priority === "High" ? "Reach out this week" : "Keep nurturing" },
+  ];
 
   return (
     <Page>
       <Link href="/accounts" className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> Back to Accounts</Link>
 
-      <div className="flex items-start justify-between gap-6 flex-wrap mb-5">
-        <div className="flex items-start gap-5 min-w-0">
-          <span className="w-20 h-20 rounded-2xl bg-slate-900 text-white grid place-items-center text-[26px] font-bold shrink-0">
+      <div className="flex items-start justify-between gap-x-6 gap-y-4 flex-wrap mb-5">
+        <div className="flex items-start gap-5 min-w-0 flex-1">
+          <span className="w-[72px] h-[72px] rounded-2xl bg-slate-900 text-white grid place-items-center text-[24px] font-bold shrink-0">
             {v.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="text-[30px] font-bold text-slate-900 tracking-tight">{v.name}</h1>
-              {v.priority === "High" && <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 text-emerald-600 text-[14px] font-semibold"><Flame size={15} /> High Intent</span>}
+              <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight">{v.name}</h1>
+              {priority && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-600 text-[13px] font-semibold"><Star size={14} className="fill-amber-400" /> Priority</span>}
+              {v.priority === "High" && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-600 text-[13px] font-semibold"><Flame size={14} /> High Intent</span>}
             </div>
-            <div className="flex items-center gap-4 flex-wrap mt-2 text-[14px] text-slate-600">
-              <span className="inline-flex items-center gap-1.5"><Link2 size={15} />{v.domain}</span>
+            <div className="flex items-center gap-x-4 gap-y-1 flex-wrap mt-2 text-[14px] text-slate-600">
+              <a href={`https://${v.domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-slate-900 hover:underline"><Link2 size={15} />{v.domain}</a>
               <span className="inline-flex items-center gap-1.5"><MapPin size={15} />{v.location}</span>
               <span className="inline-flex items-center gap-1.5"><Building size={15} />{v.industry}</span>
-              <span className="w-px h-4 bg-slate-300" />
               <span className="inline-flex items-center gap-1.5"><Users size={15} />{v.employees}</span>
             </div>
-            <p className="text-[13.5px] text-slate-600 mt-2 max-w-3xl">{v.description}</p>
+            <p className="text-[13.5px] text-slate-500 mt-2 max-w-3xl">{v.description}</p>
           </div>
         </div>
-        <div className="flex flex-col items-end gap-4">
-          <div className="flex items-center gap-3">
-            <button type="button" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700"><Download size={15} /> Export</button>
-            <div className="relative">
-              <button type="button" onClick={() => setCampOpen((o) => !o)} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700">Add to Campaign <ChevronDown size={15} /></button>
-              {campOpen && (
-                <div className="absolute right-0 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-30">
-                  {v.campaigns.map((c) => <button key={c.name} type="button" onClick={() => setCampOpen(false)} className="block w-full text-left px-3.5 py-2 text-[13px] hover:bg-slate-50">{c.name}</button>)}
-                  <Link href="/campaigns" className="block px-3.5 py-2 text-[13px] text-[#C94C1E] hover:bg-slate-50">New campaign…</Link>
-                </div>
-              )}
-            </div>
-            <button type="button" onClick={() => setPriority((p) => !p)} className="inline-flex items-center gap-2 h-10 px-3 text-[14px] font-semibold text-slate-700">
-              <Star size={17} className={priority ? "fill-amber-400 text-amber-500" : ""} /> {priority ? "Priority Account" : "Mark as Priority Account"}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button type="button" onClick={exportCsv} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[14px] font-semibold text-slate-700"><Download size={15} /> Export</button>
+          <div className="relative" ref={campRef}>
+            <button type="button" onClick={() => setCampOpen((o) => !o)} disabled={busy === "campaign"}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[14px] font-semibold text-slate-700 disabled:opacity-60">
+              {busy === "campaign" ? <Loader2 size={15} className="animate-spin" /> : <Megaphone size={15} />} Add to Campaign <ChevronDown size={15} />
             </button>
+            {campOpen && (
+              <div className="absolute right-0 mt-1.5 w-72 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-30 max-h-80 overflow-y-auto">
+                {pushable.length === 0 && drafts.length === 0 && <p className="px-3.5 py-2 text-[13px] text-slate-500">No campaigns for this client yet.</p>}
+                {pushable.length > 0 && <p className="px-3.5 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Add this account&apos;s contacts to</p>}
+                {pushable.map((t) => (
+                  <button key={t.localId} type="button" onClick={() => void addToCampaign(t)} className="flex w-full items-center justify-between gap-3 text-left px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">
+                    <span className="truncate">{t.name}</span><Badge tone={campTone(t.status)}>{cap(t.status || "active")}</Badge>
+                  </button>
+                ))}
+                {drafts.length > 0 && <p className="px-3.5 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Not launched yet</p>}
+                {drafts.map((t) => (
+                  <Link key={t.localId} href={`/campaigns/${encodeURIComponent(t.localId)}`} className="flex items-center justify-between gap-3 px-3.5 py-2 text-[13px] text-slate-500 hover:bg-slate-50">
+                    <span className="truncate">{t.name}</span><span className="text-[12px] text-[#C94C1E] shrink-0">Open</span>
+                  </Link>
+                ))}
+                <div className="border-t border-slate-100 mt-1.5 pt-1.5">
+                  <Link href="/campaigns" className="block px-3.5 py-2 text-[13px] font-semibold text-[#C94C1E] hover:bg-slate-50">Go to campaigns →</Link>
+                </div>
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-4">
-            <span className="text-[15px] text-slate-700">Fit Score</span>
-            <div className="relative w-24 h-24">
-              <svg viewBox="0 0 100 100" className="w-24 h-24 -rotate-90">
-                <circle cx="50" cy="50" r="40" fill="none" stroke="#E2E8F0" strokeWidth="8" />
-                <circle cx="50" cy="50" r="40" fill="none" stroke="#22C55E" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(ring / 100) * C} ${C}`} />
-              </svg>
-              <span className="absolute inset-0 grid place-items-center text-[26px] font-bold text-slate-900">{v.fitScore}</span>
-            </div>
-            <div className="max-w-[220px]">
-              <p className="text-[16px] font-semibold text-[#C94C1E]">{v.fitScore >= 70 ? "High fit" : v.fitScore >= 40 ? "Medium fit" : "Low fit"}</p>
-              <p className="text-[12.5px] text-slate-500">Strong ICP match across industry, size and signals.</p>
-              <button type="button" className="text-[13px] font-semibold text-[#C94C1E] mt-1 inline-flex items-center gap-1">View Fit Breakdown <ArrowRight size={13} /></button>
-            </div>
-          </div>
+          <button type="button" onClick={() => void togglePriority()} disabled={busy === "priority"}
+            className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-[14px] font-semibold disabled:opacity-60",
+              priority ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700")}>
+            <Star size={16} className={priority ? "fill-amber-400 text-amber-500" : ""} /> {priority ? "Priority Account" : "Mark as Priority"}
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-5 gap-4 mb-5">
-        {[
-          { icon: Flame, cls: "bg-orange-50 text-orange-500", label: "Intent Score", value: String(v.intentScore), sub: v.intentDelta ? <span className="text-emerald-600 font-semibold">↑ {v.intentDelta}% from last week</span> : "from live signals" },
-          { icon: BarChart3, cls: "bg-blue-50 text-blue-600", label: "Engagement", value: v.engagement, sub: "Multiple buying signals" },
-          { icon: CalendarCheck, cls: "bg-orange-50 text-orange-500", label: "Last Activity", value: v.lastActivity, sub: v.lastActivityWhat },
-          null,
-          { icon: Star, cls: "bg-amber-50 text-amber-500", label: "Account Priority", value: v.priority, sub: "Recommended for outreach" },
-        ].map((k, i) => {
-          if (!k) return <div key={i} className="hidden xl:block" />;
+      <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-[1.25fr_1fr_1fr_1fr_1fr] gap-4 mb-5">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-4 min-w-0 @min-[620px]:col-span-2 @min-[1060px]:col-span-1">
+          <FitRing score={v.fitScore} size={64} />
+          <div className="min-w-0">
+            <p className="text-[13px] text-slate-600">Fit Score</p>
+            <p className={cx("text-[18px] font-bold leading-tight", band.color)}>{band.label}</p>
+            <button type="button" onClick={() => setModal("fit")} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline inline-flex items-center gap-1 mt-0.5">View breakdown <ArrowRight size={12} /></button>
+          </div>
+        </div>
+        {KPIS.map((k) => {
           const Icon = k.icon;
           return (
-            <div key={k.label} className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-4">
-              <span className={cx("w-14 h-14 rounded-xl grid place-items-center shrink-0", k.cls)}><Icon size={24} /></span>
+            <div key={k.label} className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3.5 min-w-0">
+              <span className={cx("w-12 h-12 rounded-xl grid place-items-center shrink-0", k.cls)}><Icon size={22} /></span>
               <div className="min-w-0">
-                <p className="text-[13px] text-slate-600">{k.label}</p>
-                <p className="text-[22px] font-bold text-slate-900 leading-tight">{k.value}</p>
+                <p className="text-[13px] text-slate-600 truncate">{k.label}</p>
+                <p className="text-[20px] font-bold text-slate-900 leading-tight truncate">{k.value}</p>
                 <p className="text-[12.5px] text-slate-500 truncate">{k.sub}</p>
               </div>
             </div>
@@ -238,57 +499,163 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
         })}
       </div>
 
-      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-4">
-        <Card title="Key Signals" icon={<Target size={18} className="text-[#C94C1E]" />} action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all signals <ArrowRight size={13} /></button>}>
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1180px]:grid-cols-3 gap-4 items-start">
+        <Card title="Key Signals" icon={<Target size={18} className="text-[#C94C1E]" />} action={v.signals.length > 0 ? <ViewAll label="View all signals" onClick={() => setModal("signals")} /> : undefined}>
           <ul className="space-y-3.5">
             {v.signals.length === 0 && <li className="text-[13px] text-slate-500">No live signals yet.</li>}
-            {v.signals.map((s, i) => (
-              <li key={i} className="flex items-center gap-3 text-[13.5px]">
+            {v.signals.slice(0, 4).map((s, i) => (
+              <li key={i} className="flex items-center gap-3 text-[13.5px] min-w-0">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.color }} />
-                <span className="flex-1 text-slate-800 truncate">{s.text}</span>
-                <span className="text-[12.5px] text-slate-500 w-24 shrink-0">{s.when}</span>
+                <span className="flex-1 min-w-0 text-slate-800 truncate" title={s.text}>{s.text}</span>
+                <span className="text-[12.5px] text-slate-500 shrink-0 whitespace-nowrap">{s.when}</span>
                 <Badge tone={strengthTone(s.strength)}>{s.strength}</Badge>
               </li>
             ))}
           </ul>
-          <button type="button" className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View Intent Details</button>
+          {v.signals.length > 0 && <button type="button" onClick={() => setModal("signals")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View Intent Details</button>}
         </Card>
 
-        <Card title={`Key Contacts (${v.contactsTotal})`} icon={<CalendarDays size={18} className="text-[#C94C1E]" />} action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all <ArrowRight size={13} /></button>}>
+        <Card title={`Key Contacts (${v.contactsTotal})`} icon={<Users size={18} className="text-[#C94C1E]" />} action={v.contacts.length > 3 ? <ViewAll onClick={() => setModal("contacts")} /> : undefined}>
           <ul className="space-y-4">
             {v.contacts.length === 0 && <li className="text-[13px] text-slate-500">No contacts mapped yet.</li>}
-            {v.contacts.map((c) => (
-              <li key={c.email || c.name} className="flex items-start gap-3">
-                <Avatar name={c.name} size={40} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[14px] font-semibold text-slate-900">{c.name}</p>
-                  <p className="text-[12.5px] text-slate-600">{c.title}</p>
-                  <p className="text-[12.5px] text-slate-500 truncate">{c.email}</p>
-                </div>
-                {c.primary && <Badge tone="blue">Primary</Badge>}
-                <span className="w-[18px] h-[18px] rounded-[4px] bg-[#0A66C2] text-white text-[10px] font-bold grid place-items-center shrink-0">in</span>
-                <a href={c.email ? `mailto:${c.email}` : undefined}><Mail size={18} className="text-slate-700 shrink-0" /></a>
-                <MoreVertical size={16} className="text-slate-400 shrink-0" />
-              </li>
-            ))}
+            {v.contacts.slice(0, 3).map((c) => <ContactRow key={c.email || c.name} c={c} company={v.name} onCopy={copy} />)}
           </ul>
-          <button type="button" className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View All Contacts</button>
+          {v.contacts.length > 0 && <button type="button" onClick={() => setModal("contacts")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View All Contacts</button>}
         </Card>
 
-        <Card title="Account Snapshot" action={<button type="button" className="px-3 h-8 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700">Edit</button>}>
+        <Card title="Account Snapshot" action={<button type="button" onClick={() => { setForm(v.profile); setModal("edit"); }} className="px-3 h-8 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Edit</button>}>
           <dl className="space-y-3 text-[13.5px]">
             {v.snapshot.map(([k, val]) => (
-              <div key={k} className="grid grid-cols-2 gap-3">
+              <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3 items-center">
                 <dt className="text-slate-600">{k}</dt>
-                <dd className="text-slate-900 font-medium">{k === "Account Status" ? <Badge tone="blue">{val}</Badge> : val}</dd>
+                <dd className="text-slate-900 font-medium truncate">{k === "Account Status" ? <Badge tone={val === "In Outreach" ? "blue" : "slate"}>{val}</Badge> : val}</dd>
               </div>
             ))}
           </dl>
         </Card>
 
-        <Card title="Recent Activity" icon={<Clock size={18} className="text-[#C94C1E]" />} action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all <ArrowRight size={13} /></button>}>
+        <Card title="Recent Activity" icon={<Clock size={18} className="text-[#C94C1E]" />} action={v.activity.length > 3 ? <ViewAll onClick={() => setModal("activity")} /> : undefined}>
           <ul className="space-y-4">
             {v.activity.length === 0 && <li className="text-[13px] text-slate-500">No activity yet.</li>}
+            {v.activity.slice(0, 3).map((a, i) => {
+              const Icon = ACT_ICON[a.icon] || Globe;
+              return (
+                <li key={i} className="flex items-start gap-4 text-[13.5px] text-slate-800">
+                  <Icon size={19} className="text-slate-700 shrink-0 mt-0.5" />
+                  <div className="min-w-0"><p className="line-clamp-2">{a.text}</p>{a.sub && <p className="text-[12.5px] text-slate-500">{a.sub}</p>}</div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+
+        <Card title="Recent Company News" icon={<Newspaper size={18} className="text-violet-500" />} action={v.news.length > 3 ? <ViewAll onClick={() => setModal("news")} /> : undefined}>
+          <ul className="divide-y divide-slate-100">
+            {v.news.length === 0 && <li className="py-2 text-[13px] text-slate-500">No recent news.</li>}
+            {v.news.slice(0, 3).map((n, i) => (
+              <li key={i} className="flex items-center gap-4 py-3 text-[13.5px] min-w-0">
+                <span className="text-slate-500 w-[92px] shrink-0 whitespace-nowrap">{n.date}</span>
+                {n.url
+                  ? <a href={n.url} target="_blank" rel="noreferrer" className="flex-1 min-w-0 text-slate-700 truncate hover:text-slate-900 hover:underline" title={n.title}>{n.title}</a>
+                  : <span className="flex-1 min-w-0 text-slate-700 truncate" title={n.title}>{n.title}</span>}
+                {n.url && <a href={n.url} target="_blank" rel="noreferrer" className="shrink-0"><ExternalLink size={15} className="text-slate-400 hover:text-slate-700" /></a>}
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card title={`Active Campaigns (${v.campaigns.length})`} icon={<Megaphone size={18} className="text-[#C94C1E]" />} action={v.campaigns.length > 3 ? <ViewAll onClick={() => setModal("campaigns")} /> : undefined}>
+          <ul className="space-y-4">
+            {v.campaigns.length === 0 && <li className="text-[13px] text-slate-500">None of this account&apos;s contacts are in a campaign yet. Use <span className="font-semibold">Add to Campaign</span> above.</li>}
+            {v.campaigns.slice(0, 3).map((c) => {
+              const body = (
+                <>
+                  <span className="w-9 h-9 rounded-lg bg-violet-50 text-violet-500 grid place-items-center shrink-0"><Megaphone size={16} /></span>
+                  <div className="flex-1 min-w-0"><p className="text-[14px] font-semibold text-slate-900 truncate">{c.name}</p><p className="text-[12.5px] text-slate-500">{c.sub}</p></div>
+                  <Badge tone={campTone(c.status)}>{c.status}</Badge>
+                </>
+              );
+              return (
+                <li key={c.id}>
+                  {c.href ? <Link href={c.href} className="flex items-center gap-3 rounded-lg -mx-1 px-1 hover:bg-slate-50">{body}</Link> : <div className="flex items-center gap-3">{body}</div>}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+
+        <Card className="@min-[820px]:col-span-2 @min-[1180px]:col-span-3" title={`Notes (${Math.max(v.notesTotal, notes.length)})`} icon={<NotebookPen size={18} className="text-[#C94C1E]" />} action={notes.length > 3 ? <ViewAll onClick={() => setModal("notes")} /> : undefined}>
+          <div className="flex items-center gap-3">
+            <Avatar name={user?.name || "You"} size={34} />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void addNote(); }} placeholder="Add a note..."
+              className="flex-1 min-w-0 h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
+            <button type="button" onClick={() => void addNote()} disabled={!draft.trim()} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-50">Add Note</button>
+          </div>
+          <ul className="mt-3 grid grid-cols-1 @min-[1180px]:grid-cols-3 gap-3">
+            {notes.length === 0 && <li className="text-[13px] text-slate-500">No notes yet.</li>}
+            {notes.slice(0, 3).map((n, i) => (
+              <li key={i} className="flex items-start gap-3 rounded-xl bg-slate-50/70 p-3 min-w-0">
+                <Avatar name={n.author} size={30} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13px] truncate"><span className="font-semibold text-slate-900">{n.author}</span> <span className="text-slate-500">• {n.when}</span></p>
+                  <p className="text-[13px] text-slate-700 mt-0.5 line-clamp-3">{n.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      {modal === "fit" && (
+        <Modal title="Fit breakdown" onClose={() => setModal("")}>
+          <div className="flex items-center gap-5 mb-4">
+            <FitRing score={v.fitScore} size={88} />
+            <div>
+              <p className={cx("text-[18px] font-bold", band.color)}>{band.label}</p>
+              <p className="text-[13.5px] text-slate-600">{band.text}</p>
+              <p className="text-[12.5px] text-slate-500 mt-1">Intent score: {v.intentScore == null ? "not scored" : v.intentScore}</p>
+            </div>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {v.reasons.length === 0 && <li className="py-3 text-[13px] text-slate-500">No scoring factors recorded for this account yet. Add fit or intent score columns to the client&apos;s account data to see them here.</li>}
+            {v.reasons.map((r, i) => (
+              <li key={i} className="flex items-start gap-3 py-3">
+                <Check size={16} className="text-emerald-500 mt-0.5 shrink-0" />
+                <div><p className="text-[13.5px] font-semibold text-slate-900">{r.label}</p><p className="text-[13px] text-slate-600">{r.detail}</p></div>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+
+      {modal === "signals" && (
+        <Modal title={`Intent signals (${v.signals.length})`} onClose={() => setModal("")} wide>
+          <ul className="divide-y divide-slate-100">
+            {v.signals.map((s, i) => (
+              <li key={i} className="flex items-start gap-3 py-3">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0 mt-1.5" style={{ background: s.color }} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13.5px] font-semibold text-slate-900">{s.text}</p>
+                  {s.snippet && <p className="text-[13px] text-slate-600 mt-0.5 line-clamp-2">{s.snippet}</p>}
+                  <p className="text-[12px] text-slate-500 mt-1">{[s.source, s.when].filter(Boolean).join(" · ")}</p>
+                </div>
+                <Badge tone={strengthTone(s.strength)}>{s.strength}</Badge>
+                {s.url && <a href={s.url} target="_blank" rel="noreferrer" className="shrink-0 p-1"><ExternalLink size={15} className="text-slate-400 hover:text-slate-700" /></a>}
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+
+      {modal === "contacts" && (
+        <Modal title={`Contacts (${v.contacts.length})`} onClose={() => setModal("")}>
+          <ul className="space-y-4">{v.contacts.map((c) => <ContactRow key={c.email || c.name} c={c} company={v.name} onCopy={copy} />)}</ul>
+        </Modal>
+      )}
+
+      {modal === "activity" && (
+        <Modal title="Activity" onClose={() => setModal("")}>
+          <ul className="space-y-4">
             {v.activity.map((a, i) => {
               const Icon = ACT_ICON[a.icon] || Globe;
               return (
@@ -299,56 +666,75 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
               );
             })}
           </ul>
-        </Card>
+        </Modal>
+      )}
 
-        <div className="space-y-4">
-          <Card title="Recent Company News" icon={<Newspaper size={18} className="text-violet-500" />} action={<button type="button" className="px-3 h-8 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-600">View All</button>}>
-            <ul className="divide-y divide-slate-100">
-              {v.news.length === 0 && <li className="py-2 text-[13px] text-slate-500">No recent news.</li>}
-              {v.news.map((n, i) => (
-                <li key={i} className="flex items-center gap-4 py-3 text-[13.5px]">
-                  <span className="text-slate-500 w-24 shrink-0">{n.date}</span>
-                  <span className="flex-1 text-slate-700 truncate">{n.title}</span>
-                  {n.url ? <a href={n.url} target="_blank" rel="noreferrer"><ExternalLink size={15} className="text-slate-400" /></a> : <ExternalLink size={15} className="text-slate-400" />}
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <Card title={`Notes (${Math.max(v.notesTotal, notes.length)})`} icon={<NotebookPen size={18} className="text-[#C94C1E]" />} action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all <ArrowRight size={13} /></button>}>
-            <div className="flex items-center gap-3">
-              <Avatar name={user?.name || "You"} size={34} />
-              <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void addNote(); }} placeholder="Add a note..."
-                className="flex-1 h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
-              <button type="button" onClick={() => void addNote()} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold">Add Note</button>
-            </div>
-            <ul className="mt-3 space-y-3">
-              {notes.slice(0, 3).map((n, i) => (
-                <li key={i} className="flex items-start gap-3">
-                  <Avatar name={n.author} size={34} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px]"><span className="font-semibold text-slate-900">{n.author}</span> <span className="text-slate-500">• {n.when}</span></p>
-                    <p className="text-[13px] text-slate-700 mt-0.5">{n.body}</p>
-                  </div>
-                  <MoreVertical size={15} className="text-slate-400" />
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </div>
+      {modal === "news" && (
+        <Modal title="Company news" onClose={() => setModal("")} wide>
+          <ul className="divide-y divide-slate-100">
+            {v.news.map((n, i) => (
+              <li key={i} className="flex items-center gap-4 py-3 text-[13.5px]">
+                <span className="text-slate-500 w-[92px] shrink-0">{n.date}</span>
+                <span className="flex-1 min-w-0 text-slate-700">{n.title}{n.source && <span className="text-slate-400"> · {n.source}</span>}</span>
+                {n.url && <a href={n.url} target="_blank" rel="noreferrer" className="shrink-0"><ExternalLink size={15} className="text-slate-400 hover:text-slate-700" /></a>}
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
 
-        <Card title={`Active Campaigns (${v.campaigns.length})`} icon={<Megaphone size={18} className="text-[#C94C1E]" />} action={<Link href="/campaigns" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all <ArrowRight size={13} /></Link>}>
-          <ul className="space-y-4">
-            {v.campaigns.length === 0 && <li className="text-[13px] text-slate-500">Not in any campaign yet.</li>}
+      {modal === "campaigns" && (
+        <Modal title="Campaigns with this account" onClose={() => setModal("")}>
+          <ul className="space-y-3">
             {v.campaigns.map((c) => (
-              <li key={c.name} className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-lg bg-violet-50 text-violet-500 grid place-items-center shrink-0"><Megaphone size={16} /></span>
-                <div className="flex-1 min-w-0"><p className="text-[14px] font-semibold text-slate-900 truncate">{c.name}</p><p className="text-[12.5px] text-slate-500">{c.sub}</p></div>
+              <li key={c.id} className="flex items-center gap-3">
+                <div className="flex-1 min-w-0"><p className="text-[14px] font-semibold text-slate-900 truncate">{c.href ? <Link href={c.href} className="hover:underline">{c.name}</Link> : c.name}</p><p className="text-[12.5px] text-slate-500">{c.sub}</p></div>
                 <Badge tone={campTone(c.status)}>{c.status}</Badge>
               </li>
             ))}
           </ul>
-        </Card>
-      </div>
+        </Modal>
+      )}
+
+      {modal === "notes" && (
+        <Modal title={`Notes (${notes.length})`} onClose={() => setModal("")}>
+          <ul className="space-y-4">
+            {notes.map((n, i) => (
+              <li key={i} className="flex items-start gap-3">
+                <Avatar name={n.author} size={32} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13px]"><span className="font-semibold text-slate-900">{n.author}</span> <span className="text-slate-500">• {n.when}</span></p>
+                  <p className="text-[13.5px] text-slate-700 mt-0.5 whitespace-pre-wrap">{n.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+
+      {modal === "edit" && (
+        <Modal title="Edit account details" onClose={() => setModal("")}>
+          <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 gap-3">
+            {([["owner", "Account Owner"], ["industry", "Industry"], ["employees", "Employees"], ["location", "Location"], ["revenue", "Annual Revenue"]] as const).map(([k, label]) => (
+              <label key={k} className="block">
+                <span className="text-[12.5px] font-semibold text-slate-600">{label}</span>
+                <input value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))}
+                  className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
+              </label>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2 mt-5">
+            <button type="button" onClick={() => setModal("")} className="h-10 px-4 rounded-lg border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+            <button type="button" onClick={() => void saveEdit()} disabled={busy === "edit"} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-60 inline-flex items-center gap-2">
+              {busy === "edit" && <Loader2 size={15} className="animate-spin" />} Save
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {toast && (
+        <div className={cx("fixed bottom-6 right-6 z-[60] px-4 py-3 rounded-xl shadow-lg text-[13.5px] font-medium", toast.ok ? "bg-slate-900 text-white" : "bg-rose-600 text-white")}>{toast.text}</div>
+      )}
     </Page>
   );
 }

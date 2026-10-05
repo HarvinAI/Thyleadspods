@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { canActOnProject } from "@/lib/meeting-scope";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
@@ -35,6 +36,9 @@ export async function POST(req: NextRequest) {
   const projectId = String(body.projectId || "").trim();
   if (!projectId) {
     return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  }
+  if (!(await canActOnProject(actor, role, projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const domains = Array.from(new Set((Array.isArray(body.domains) ? body.domains : []).map((d) => normalizeDomain(String(d))).filter(Boolean)));

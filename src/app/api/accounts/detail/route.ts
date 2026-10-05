@@ -9,6 +9,7 @@ import AccountNote from "@/lib/models/account-note";
 import ClientCampaign from "@/lib/models/client-campaign";
 import ClientDetail from "@/lib/models/client-detail";
 import { clientOwnsProject } from "@/lib/portal-access";
+import { canActOnProject } from "@/lib/meeting-scope";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { accountDemoScore, isMeaningfulValue } from "@/lib/account-score";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
@@ -55,6 +56,7 @@ function detectKeys(columns: ColumnConfig[], extras: Record<string, string>) {
     ownership: find([/ownership/i, /^public|private$/i, /ownership.?type/i]),
     owner: find([/account.?owner/i, /^owner$/i, /^rep$/i, /assigned.?to/i]),
     enrichSource: find([/enrich.*source/i, /data.?source/i, /^source$/i]),
+    revenue: find([/revenue/i, /^arr$/i, /turnover/i]),
     mau: find([/\bmau\b/i, /monthly.?active/i, /active.?users/i]),
     category: find([/^category$/i]),
     subCategory: find([/sub.?categor/i]),
@@ -81,7 +83,9 @@ type DetailPayload = {
   tags: string[];
   addedOn: string | null;
   leadCount: number;
-  profile: { industry: string; employees: string; location: string; founded: string; ownership: string; owner: string; enrichSource: string };
+  profile: { industry: string; employees: string; location: string; founded: string; ownership: string; owner: string; enrichSource: string; revenue?: string };
+  editKeys?: Record<string, string>;
+  pushTargets?: Array<{ localId: string; smartleadId: string; name: string; status: string }>;
   scores: { final: number | null; fit: number | null; intent: number | null; whyNow: number | null; reach: number | null; band: string; isDemo: boolean };
   scoreReasons: Array<{ label: string; detail: string }>;
   leads: LeadRef[];
@@ -144,6 +148,8 @@ export async function GET(req: NextRequest) {
     if (!(await clientOwnsProject(actor, projectId))) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+  } else if (!isDemoProject(projectId) && !(await canActOnProject(actor, role, projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   if (isDemoProject(projectId)) {
@@ -186,7 +192,7 @@ export async function GET(req: NextRequest) {
 
   const [news, clientCampaigns, notesCount] = await Promise.all([
     AccountNews.findOne({ projectId, domain }).select("items fetchedAt").lean<{ items?: NewsItem[]; fetchedAt?: Date }>(),
-    ClientCampaign.find({ projectId, archived: { $ne: true } }).select("id name status").sort({ createdAt: -1 }).lean<Array<{ id: string; name: string; status: string }>>(),
+    ClientCampaign.find({ projectId, archived: { $ne: true } }).select("id name status smartleadCampaignId activeProvider").sort({ createdAt: -1 }).lean<Array<{ id: string; name: string; status: string; smartleadCampaignId?: number | null; activeProvider?: string }>>(),
     AccountNote.countDocuments({ projectId, domain }),
   ]);
 
@@ -282,7 +288,21 @@ export async function GET(req: NextRequest) {
       ownership: (keys.ownership ? extras[keys.ownership] : "") || "",
       owner: (keys.owner ? extras[keys.owner] : "") || "",
       enrichSource: (keys.enrichSource ? extras[keys.enrichSource] : "") || "",
+      revenue: (keys.revenue ? extras[keys.revenue] : "") || "",
     },
+    editKeys: {
+      owner: keys.owner || "Account Owner",
+      industry: keys.industry || "Industry",
+      employees: keys.employees || "Employees",
+      location: keys.location || "Location",
+      revenue: keys.revenue || "Annual Revenue",
+    },
+    pushTargets: (clientCampaigns || []).map((c) => ({
+      localId: c.id,
+      smartleadId: c.smartleadCampaignId && c.activeProvider !== "instantly" ? String(c.smartleadCampaignId) : "",
+      name: c.name,
+      status: (c.status || "").toLowerCase(),
+    })),
     scores: { final, fit: sub(keys.fit), intent: sub(keys.intent), whyNow: sub(keys.whyNow), reach: sub(keys.reach), band: bandLabel(final), isDemo },
     scoreReasons,
     leads,

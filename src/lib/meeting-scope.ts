@@ -99,6 +99,11 @@ export async function canWriteProjectMeetings(actorEmail: string, projectId: str
   return projectCompany === "";
 }
 
+export async function canActOnProject(actorEmail: string, role: string, projectId: string): Promise<boolean> {
+  if (role === "superadmin") return true;
+  return canWriteProjectMeetings(actorEmail, projectId);
+}
+
 export async function canAssignMeetings(actorEmail: string): Promise<boolean> {
   const email = String(actorEmail || "").trim().toLowerCase();
   if (!email) return false;

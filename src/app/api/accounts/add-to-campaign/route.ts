@@ -5,6 +5,7 @@ import LeadsSheet from "@/lib/models/leads-sheet";
 import ProjectAccount from "@/lib/models/project-account";
 import AccountLeadLink from "@/lib/models/account-lead-link";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { canActOnProject } from "@/lib/meeting-scope";
 import { addLeadsToCampaign, type SmartleadLeadInput } from "@/lib/smartlead";
 
 async function actorRole(email: string): Promise<string> {
@@ -62,6 +63,9 @@ export async function POST(req: NextRequest) {
   const emailFilter = new Set(rawEmails.map((e) => String(e).toLowerCase().trim()).filter(Boolean));
   if (!projectId || !smartleadCampaignId || (domains.size === 0 && emailFilter.size === 0)) {
     return NextResponse.json({ error: "projectId, smartleadCampaignId, and at least one domain or email are required" }, { status: 400 });
+  }
+  if (!(await canActOnProject(actor, role, projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   await connectDB();
