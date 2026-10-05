@@ -161,6 +161,8 @@ export async function GET(req: NextRequest) {
   const people = await UserModel.find({ email: { $in: squads.flatMap((s) => s.members.map((m) => m.email)) } })
     .select("email avatarUrl name").lean<Array<{ email?: string; avatarUrl?: string; name?: string }>>();
   const photos = new Map(people.map((p) => [(p.email || "").toLowerCase(), p.avatarUrl || ""]));
+  const active = new Set(people.map((p) => (p.email || "").toLowerCase()));
+  const squads = SQUADS.map((s) => ({ ...s, members: s.members.filter((m) => active.has(m.email.toLowerCase())) }));
 
   const boards = await Promise.all(squads.map(async (squad) => ({
     key: squad.key,

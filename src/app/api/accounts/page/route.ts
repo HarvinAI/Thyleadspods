@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
+import LeadsSheet from "@/lib/models/leads-sheet";
 import ProjectAccount from "@/lib/models/project-account";
 import InboxThread from "@/lib/models/inbox-thread";
 import Watchlist from "@/lib/models/watchlist";
@@ -19,6 +20,17 @@ import { runOnce, isRunning } from "@/lib/background-sync";
 import { clientOwnsProject } from "@/lib/portal-access";
 
 const ACCT_SYNC_TTL_MS = 60_000;
+const LINKS_MAX_AGE_MS = 15 * 60_000;
+
+async function linksStale(projectId: string, meta: { updatedAt?: Date | null; leadsMappedAt?: Date | null } | null): Promise<boolean> {
+  const mapped = meta?.leadsMappedAt ? new Date(meta.leadsMappedAt).getTime() : 0;
+  if (!mapped || Date.now() - mapped > LINKS_MAX_AGE_MS) return true;
+  const accountsAt = meta?.updatedAt ? new Date(meta.updatedAt).getTime() : 0;
+  if (accountsAt > mapped) return true;
+  const leads = await LeadsSheet.findOne({ projectId }).select("updatedAt").lean<{ updatedAt?: Date | null } | null>();
+  const leadsAt = leads?.updatedAt ? new Date(leads.updatedAt).getTime() : 0;
+  return leadsAt > mapped;
+}
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -114,8 +126,8 @@ export async function GET(req: NextRequest) {
 
   if (offset === 0) {
     const sheetMeta = await AccountsSheet.findOne({ projectId })
-      .select("googleSheet rows")
-      .lean<{ googleSheet?: { spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string }; rows?: unknown[] }>();
+      .select("googleSheet updatedAt leadsMappedAt")
+      .lean<{ googleSheet?: { spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string }; updatedAt?: Date | null; leadsMappedAt?: Date | null }>();
     const gs = sheetMeta?.googleSheet;
     if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
       runOnce(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, async () => {
@@ -127,7 +139,7 @@ export async function GET(req: NextRequest) {
           await recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => undefined);
         }
       });
-    } else {
+    } else if (await linksStale(projectId, sheetMeta)) {
       runOnce(`acct-links:${projectId}`, ACCT_SYNC_TTL_MS, async () => {
         try {
           await buildAccountLeadLinks(projectId);

@@ -75,7 +75,7 @@ function ttlFor(path: string): number {
 function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
 const RATE_WINDOW_MS = 60_000;
-const RATE_MAX = 220;
+const RATE_MAX = 600;
 const rateTimestamps: number[] = [];
 let globalCooldownUntil = 0;
 
@@ -114,7 +114,7 @@ const RATE_MAX_WAIT_MS = 1200;
 const INTERACTIVE_MAX_WAIT_MS = 10_000;
 
 const SHARED_RATE_KEY = "sl:rate:global";
-const SHARED_RATE_LIMIT = 300;
+const SHARED_RATE_LIMIT = 760;
 let evalSeq = 0;
 const SLIDING_LUA = `
 local key = KEYS[1]
