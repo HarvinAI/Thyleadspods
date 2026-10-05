@@ -462,7 +462,7 @@ export default function SdrDialer() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 @min-[820px]:grid-cols-[minmax(290px,0.85fr)_minmax(0,1.3fr)] @min-[1150px]:grid-cols-[minmax(280px,0.9fr)_minmax(0,1.35fr)_minmax(300px,1fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-[minmax(290px,0.85fr)_minmax(0,1.3fr)] @min-[1250px]:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.35fr)_minmax(330px,1fr)] gap-4 items-start">
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 min-w-0">
           <div className="flex items-center justify-between gap-3">
             <span className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12px] font-semibold border",
@@ -632,7 +632,7 @@ export default function SdrDialer() {
         </section>
 
         <div className="flex flex-col gap-4 min-w-0 @min-[820px]:col-span-2 @min-[1250px]:col-span-1">
-          <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1150px]:grid-cols-1 gap-4">
+          <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-4">
             <Card title={`Today's Calling Queue (${queueRows.length || (showSampleQueue ? 0 : remaining)})`} bodyClassName="!px-3"
               action={<button type="button" onClick={() => setFullQueue(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-blue-600 hover:text-blue-700">View Full Queue <ArrowRight size={13} /></button>}>
               {queueLoading ? (

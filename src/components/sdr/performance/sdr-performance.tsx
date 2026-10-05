@@ -398,7 +398,7 @@ export default function SdrPerformance() {
 
       {data && (
         <div className={cx("transition-opacity", loading && "opacity-70")}>
-          <div className="grid grid-cols-2 @min-[700px]:grid-cols-3 @min-[1100px]:grid-cols-6 gap-4 mb-5">
+          <div className="grid grid-cols-2 @min-[700px]:grid-cols-3 @min-[1320px]:grid-cols-6 gap-4 mb-5">
             {data.kpis.map((k) => <KpiCard key={k.key} k={k} compare={compare} />)}
           </div>
 
