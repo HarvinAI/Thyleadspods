@@ -10,8 +10,8 @@ import {
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import { getExpectedMeetingsToDate } from "@/lib/week-range";
-import { useAuth } from "@/lib/auth-context";
 import { countsAsAchieved } from "@/lib/client-data";
+import { useAuth } from "@/lib/auth-context";
 
 interface StatCardsProps {
   selectedMonths: string[];

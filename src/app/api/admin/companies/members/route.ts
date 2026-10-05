@@ -18,6 +18,12 @@ async function platformAdmin(email: string): Promise<boolean> {
   return u?.accountType !== "enterprise" && (u?.role === "superadmin" || u?.role === "admin");
 }
 
+const ENT_ROLE_LABEL: Record<string, string> = {
+  ent_admin: "Head of SDR",
+  sdr: "SDR",
+  ae: "Account Executive",
+};
+
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   const companyId = (req.nextUrl.searchParams.get("companyId") || "").trim();
@@ -59,7 +65,7 @@ export async function GET(req: NextRequest) {
     members: members.map((m) => ({
       name: m.name || "",
       email: (m.email || "").toLowerCase(),
-      role: m.entRole === "ent_admin" ? "Super Admin" : "Member",
+      role: ENT_ROLE_LABEL[m.entRole || "sdr"] || "SDR",
       entRole: m.entRole || "sdr",
       region: m.region || "",
       monthlyTarget: Number(m.monthlyTarget) || 0,
@@ -99,7 +105,7 @@ export async function POST(req: NextRequest) {
 
   if (action === "role") {
     const entRole = String(body.entRole || "").trim();
-    if (!["ent_admin", "sdr"].includes(entRole)) return NextResponse.json({ error: "Unknown role" }, { status: 400 });
+    if (!["ent_admin", "sdr", "ae"].includes(entRole)) return NextResponse.json({ error: "Unknown role" }, { status: 400 });
     if (target.entRole === "ent_admin" && entRole !== "ent_admin") {
       const otherAdmins = await UserModel.countDocuments({
         companyId, accountType: "enterprise", entRole: "ent_admin", email: { $ne: email },

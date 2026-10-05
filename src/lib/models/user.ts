@@ -19,6 +19,7 @@ const UserSchema = new Schema({
   verified: { type: Boolean, default: false },
   status: { type: String, enum: ["approved", "pending", "rejected"], default: "approved" },
   accessTabs: { type: [String], default: undefined },
+  accessTabsOverride: { type: [String], default: undefined },
   clientAccess: { type: Schema.Types.Mixed, default: undefined },
   canViewAllAttendance: { type: Boolean, default: false },
   accountType: { type: String, enum: ["agency", "enterprise"], default: "agency", index: true },

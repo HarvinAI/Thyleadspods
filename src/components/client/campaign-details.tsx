@@ -132,6 +132,7 @@ export default function CampaignDetails({
   onOpenCampaign?: (smartleadCampaignId: number | null, localId?: string) => void;
 }) {
   const { user } = useAuth();
+  const isEnterpriseWorkspace = user?.accountType === "enterprise";
   const router = useRouter();
   const isEditor = !!user && canWriteFor(user.role, user.clientAccess, projectId);
 
@@ -641,8 +642,8 @@ export default function CampaignDetails({
             <Megaphone size={16} />
           </div>
           <div>
-            <h2 className="text-[15px] font-bold text-slate-900">Client Campaigns</h2>
-            <p className="text-[11.5px] text-slate-500">{merged.length} {merged.length === 1 ? "campaign" : "campaigns"} for this client</p>
+            <h2 className="text-[15px] font-bold text-slate-900">{isEnterpriseWorkspace ? "Campaigns" : "Client Campaigns"}</h2>
+            <p className="text-[11.5px] text-slate-500">{merged.length} {merged.length === 1 ? "campaign" : "campaigns"}{isEnterpriseWorkspace ? "" : " for this client"}</p>
           </div>
         </div>
         {isEditor && (

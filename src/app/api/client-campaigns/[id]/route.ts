@@ -349,7 +349,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
   let smartlead: { ok: boolean; error?: string } = { ok: true };
   if (campaign.smartleadCampaignId) {
-    smartlead = await deleteSmartleadCampaign(campaign.smartleadCampaignId).catch((e) => ({ ok: false, error: e instanceof Error ? e.message : "Smartlead delete error" }));
+    smartlead = await deleteSmartleadCampaign(campaign.smartleadCampaignId).catch((e) => ({ ok: false, error: e instanceof Error ? e.message : "Delete failed on the sending platform" }));
   }
   await ClientCampaign.deleteOne({ id });
   await CampaignSnapshot.deleteOne({ localId: id }).catch(() => undefined);

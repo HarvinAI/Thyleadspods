@@ -1224,8 +1224,8 @@ function PrivateInfraPicker({ value, onChange, smartleadCampaignId, appliedAt, o
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2.5">
         <p className="text-[12.5px] text-amber-900">
-          <b>Recorded here, switched on in Smartlead.</b> Smartlead doesn&apos;t expose private
-          infrastructure through the API we connect with, so this saves the decision against the
+          <b>Recorded here, switched on in the sending platform.</b> Private infrastructure
+          isn&apos;t exposed through the API we connect with, so this saves the decision against the
           campaign and shows it in Final Review — it doesn&apos;t change the sending setup on its own.
           Open the campaign below, then set it under its own Settings.
         </p>
@@ -1236,7 +1236,7 @@ function PrivateInfraPicker({ value, onChange, smartleadCampaignId, appliedAt, o
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg transition-opacity"
           >
-            Open this campaign in Smartlead <ExternalLink size={12} />
+            Open this campaign in the sending platform <ExternalLink size={12} />
           </a>
           <label className="inline-flex items-center gap-2 text-[12.5px] text-amber-900 cursor-pointer">
             <input
@@ -1362,7 +1362,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
             title="Private Infrastructure"
             subtitle={infra === "none"
               ? "Shared sending infrastructure"
-              : `${privateInfraLabel(infra)}${infraAppliedAt ? " — applied in Smartlead" : " — not yet applied in Smartlead"}`}
+              : `${privateInfraLabel(infra)}${infraAppliedAt ? " — applied on the sending platform" : " — not yet applied on the sending platform"}`}
             action="Choose Infrastructure"
             onClick={() => setModal("infra")}
           />
@@ -1451,6 +1451,7 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
   const [assignedIds, setAssignedIds] = useState<Set<number>>(new Set());
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
+  const [unavailable, setUnavailable] = useState<Array<{ from_email: string; from_name: string; reason: string }>>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1471,6 +1472,7 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
         const merged = Array.from(byId.values());
         if (merged.length === 0 && !allRes.ok) { setError(allData?.error || "Failed to load mailboxes"); return; }
         setAccounts(merged);
+        setUnavailable(Array.isArray(allData?.unavailable) ? allData.unavailable : []);
         const already = new Set<number>(assignedList.map((a) => Number(a.id)).filter((n: number) => Number.isFinite(n)));
         setAssignedIds(already);
         setSelected(new Set(already));
@@ -1482,6 +1484,12 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
     })();
     return () => { cancelled = true; };
   }, [smartleadCampaignId, actorEmail]);
+
+  const unavailableFiltered = useMemo(() => {
+    const q = search.toLowerCase().trim();
+    if (!q) return unavailable;
+    return unavailable.filter((u) => (u.from_email || "").toLowerCase().includes(q) || (u.from_name || "").toLowerCase().includes(q));
+  }, [unavailable, search]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -1562,9 +1570,10 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 ? (
+            {filtered.length === 0 && unavailableFiltered.length === 0 ? (
               <tr><td colSpan={4} className="px-3 py-10 text-center text-slate-400">No mailboxes match your search.</td></tr>
-            ) : filtered.map((a) => {
+            ) : null}
+            {filtered.map((a) => {
               const checked = selected.has(a.id);
               const rep = a.warmup_details?.warmup_reputation;
               return (
@@ -1581,6 +1590,27 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
                 </tr>
               );
             })}
+            {unavailableFiltered.length > 0 && (
+              <>
+                <tr>
+                  <td colSpan={4} className="px-3 pt-5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Not ready to send ({unavailableFiltered.length})
+                  </td>
+                </tr>
+                {unavailableFiltered.map((u) => (
+                  <tr key={u.from_email} className="border-b border-slate-50 bg-slate-50/40">
+                    <td className="px-3 py-3 align-top">
+                      <input type="checkbox" checked={false} disabled readOnly title="This mailbox cannot send yet" className="h-4 w-4 opacity-40 cursor-not-allowed" />
+                    </td>
+                    <td className="px-3 py-3" colSpan={3}>
+                      <div className="font-semibold text-slate-500">{u.from_name || "—"}</div>
+                      <div className="text-[12px] text-slate-400">{u.from_email}</div>
+                      <div className="mt-1.5 inline-block text-[11.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">{u.reason}</div>
+                    </td>
+                  </tr>
+                ))}
+              </>
+            )}
           </tbody>
         </table>
       </div>
@@ -2148,8 +2178,8 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
                 <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
                 <p className="text-[12px] text-amber-900 leading-relaxed">
                   This campaign is marked for <b>{privateInfraLabel(infra.choice)}</b>, but nobody has
-                  confirmed it was switched on in Smartlead. It will send on shared infrastructure
-                  until that is done there.
+                  confirmed it was switched on in the sending platform. It will send on shared
+                  infrastructure until that is done there.
                 </p>
               </div>
             )}

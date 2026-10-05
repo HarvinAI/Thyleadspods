@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
     const data = await heyreachCampaigns({ offset, limit });
     return NextResponse.json({ configured: true, ...(data as object) });
   } catch (e) {
-    return NextResponse.json({ configured: true, items: [], error: e instanceof Error ? e.message : "HeyReach error" });
+    return NextResponse.json({ configured: true, items: [], error: e instanceof Error ? e.message : "LinkedIn platform error" });
   }
 }
 
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
   const canCreate = isAdmin || r === "pod";
   const isCreateFlow = action === "create" || action === "createList" || action === "addLeads";
   if (!(isCreateFlow ? canCreate : isAdmin)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  if (!heyreachConfigured()) return NextResponse.json({ error: "HeyReach not connected" }, { status: 400 });
+  if (!heyreachConfigured()) return NextResponse.json({ error: "LinkedIn is not connected" }, { status: 400 });
 
   if (action === "pause" || action === "resume" || action === "start") {
     const campaignId = Number(body.campaignId);

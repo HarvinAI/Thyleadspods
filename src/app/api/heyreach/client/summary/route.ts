@@ -7,7 +7,7 @@ import { clientOwnsProject } from "@/lib/portal-access";
 import { heyreachConfigured, heyreachAllCampaigns, heyreachStatsFor, type HeyreachDayStat } from "@/lib/heyreach";
 import { wrap } from "@/lib/server-cache";
 import { isDemoProject } from "@/lib/demo-data";
-import { demoLinkedInSummary } from "@/lib/demo-linkedin";
+import { isDemoEnterpriseProject, demoLinkedInSummary } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +34,10 @@ export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   if (!(await canRead(actor, projectId))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  if (isDemoEnterpriseProject(projectId)) {
+    return NextResponse.json(demoLinkedInSummary(Math.min(90, Math.max(7, Number(req.nextUrl.searchParams.get("days") || 30)))));
+  }
 
   await connectDB();
   if (isDemoProject(projectId)) {

@@ -266,10 +266,6 @@ export async function GET(req: NextRequest) {
   const stageCounts: Record<string, number> = {};
   for (const r of rows) {
     const s = r.stage || "icp_in_progress";
-    if (s === "icp_in_progress" && !r.accountVerified) {
-      stageCounts.pre_pipeline = (stageCounts.pre_pipeline || 0) + 1;
-      continue;
-    }
     stageCounts[s] = (stageCounts[s] || 0) + 1;
   }
   stageCounts.dnc = rows.filter((r) => r.leadDnc || r.accountDnc || r.inboxDnc).length;

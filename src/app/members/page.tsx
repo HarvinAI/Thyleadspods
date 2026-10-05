@@ -17,8 +17,8 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 const ENT_ROLE_LABEL: Record<string, string> = {
-  ent_admin: "Super Admin",
-  sdr: "Member",
+  ent_admin: "Head of SDR",
+  sdr: "SDR",
   ae: "Account Executive",
 };
 
@@ -43,6 +43,7 @@ interface MemberRow {
   entRole?: string;
   rosterOnly?: boolean;
   region?: string;
+  reportsTo?: string;
 }
 
 const AVATAR_PX = 256;
@@ -139,7 +140,14 @@ export default function MembersPage() {
   const isEntAdmin = isEnterprise && user?.entRole === "ent_admin";
   const isEntSdr = isEnterprise && user?.entRole === "sdr";
   const isSuperadmin = user?.role === "superadmin" || isEntAdmin || isEntSdr;
-  const canRemoveMembers = user?.role === "superadmin" || isEntAdmin;
+  const canRemoveMembers = user?.role === "superadmin" || isEntAdmin || isEntSdr;
+  const sdrOptions = useMemo(
+    () => members
+      .filter((m) => isEnterpriseRow(m) && !m.rosterOnly && (m.entRole === "sdr" || m.entRole === "ent_admin") && m.email)
+      .map((m) => ({ email: m.email, name: m.name }))
+      .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email)),
+    [members],
+  );
 
   async function fetchMembers() {
     if (!user?.email) return;
@@ -336,6 +344,27 @@ export default function MembersPage() {
       showToast("Network error — role not changed", "err");
     }
     setBusyId("");
+  }
+
+  async function changeReportsTo(member: MemberRow, sdrEmail: string) {
+    if (!user?.email) return;
+    setBusyId(member.id);
+    setErr("");
+    try {
+      const res = await fetch("/api/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user.email, id: member.id, reportsTo: sdrEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(data.error || "Could not reassign"); showToast(data.error || "Could not reassign", "err"); return; }
+      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, reportsTo: sdrEmail } : m)));
+      showToast(sdrEmail ? `${member.name || member.email} now reports to ${sdrEmail}` : `${member.name || member.email} is unassigned`, "ok");
+    } catch {
+      setErr("Network error"); showToast("Network error", "err");
+    } finally {
+      setBusyId("");
+    }
   }
 
   async function changeEntRole(member: MemberRow, newEntRole: string) {
@@ -560,15 +589,16 @@ export default function MembersPage() {
               <th className="text-left px-3 py-2.5">Name</th>
               <th className="text-left px-3 py-2.5">Email</th>
               <th className="text-left px-3 py-2.5">Role</th>
+              {isEnterprise && <th className="text-left px-3 py-2.5">Reports to</th>}
               <th className="text-left px-3 py-2.5">Status</th>
               <th className="text-right px-3 py-2.5">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading && members.length === 0 ? (
-              <tr><td colSpan={5} className="text-center text-xs text-slate-500 py-8">Loading…</td></tr>
+              <tr><td colSpan={isEnterprise ? 6 : 5} className="text-center text-xs text-slate-500 py-8">Loading…</td></tr>
             ) : visible.length === 0 ? (
-              <tr><td colSpan={5} className="text-center text-xs text-slate-500 py-8">No members found.</td></tr>
+              <tr><td colSpan={isEnterprise ? 6 : 5} className="text-center text-xs text-slate-500 py-8">No members found.</td></tr>
             ) : visible.map((m) => {
               const pod = m.podId ? podMap[m.podId] : null;
               const isMe = m.email.toLowerCase() === (user?.email || "").toLowerCase();
@@ -604,8 +634,8 @@ export default function MembersPage() {
                           m.entRole === "ae" ? "bg-sky-50 text-sky-700" : "bg-slate-100 text-slate-600"
                         }`}
                       >
-                        <option value="ent_admin">Super Admin</option>
-                        <option value="sdr">Member</option>
+                        <option value="ent_admin">Head of SDR</option>
+                        <option value="sdr">SDR</option>
                         <option value="ae">Account Executive</option>
                       </select>
                     ) : isMe || isEnterpriseRow(m) || m.rosterOnly ? (
@@ -635,6 +665,33 @@ export default function MembersPage() {
                       </select>
                     )}
                   </td>
+                  {isEnterprise && (
+                    <td className="px-3 py-2">
+                      {isEnterpriseRow(m) && m.entRole === "ae" && !m.rosterOnly ? (
+                        isEntAdmin ? (
+                          <select
+                            value={m.reportsTo || ""}
+                            onChange={(e) => changeReportsTo(m, e.target.value)}
+                            disabled={busyId === m.id}
+                            className="text-[11px] px-1.5 py-1 rounded border border-slate-200 bg-white text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50 max-w-[190px]"
+                          >
+                            <option value="">Unassigned{m.region ? ` — ${m.region} only` : ""}</option>
+                            {sdrOptions.map((o) => (
+                              <option key={o.email} value={o.email}>{o.name || o.email}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="text-[12px] text-slate-600">
+                            {sdrOptions.find((o) => o.email === m.reportsTo)?.name || m.reportsTo || (
+                              <span className="text-slate-400 italic">unassigned</span>
+                            )}
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                  )}
                   <td className="px-3 py-2">
                     <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
                       m.status === "approved" ? "bg-emerald-50 text-emerald-700" :

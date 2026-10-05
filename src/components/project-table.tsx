@@ -750,19 +750,19 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input
               type="text"
-              placeholder="Search clients..."
+              placeholder={isEnterprise ? "Search SDRs..." : "Search clients..."}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-64 pl-9 pr-4 py-2 bg-white border border-slate-200/80 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] transition-all shadow-sm"
             />
           </div>
-          {(isEnterprise ? isEntAdmin : isAdmin) && (
+          {!isEnterprise && isAdmin && (
             <button
               onClick={() => setShowAddForm(!showAddForm)}
               className="flex items-center gap-2 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white rounded-xl text-sm font-medium transition-colors shadow-sm"
             >
               {showAddForm ? <X size={15} /> : <Plus size={15} />}
-              {showAddForm ? "Cancel" : isEnterprise ? "Add SDR" : "Add Client"}
+              {showAddForm ? "Cancel" : "Add Client"}
             </button>
           )}
           {(isAdmin || archivedCount > 0) && (

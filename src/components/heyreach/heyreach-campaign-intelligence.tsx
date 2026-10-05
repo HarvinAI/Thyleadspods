@@ -111,7 +111,7 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
       {loading && !data ? (
         <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
       ) : !data?.configured ? (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-[12.5px] text-amber-800">LinkedIn (HeyReach) isn&apos;t configured, so there&apos;s nothing to show yet.</div>
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-[12.5px] text-amber-800">LinkedIn isn&apos;t configured, so there&apos;s nothing to show yet.</div>
       ) : tab === "performance" ? (
         <PerformanceTab data={data} />
       ) : tab === "analytics" ? (
@@ -302,7 +302,7 @@ function AnalyticsTab({ data, days, setDays, loading }: { data: Intel; days: num
 function SequenceTab({ data }: { data: Intel }) {
   const steps = data.steps || [];
   if (steps.length === 0) {
-    return <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 text-center text-[12.5px] text-slate-400">Sequence steps for this campaign aren&apos;t exposed by HeyReach — open it in HeyReach to edit the sequence.</div>;
+    return <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 text-center text-[12.5px] text-slate-400">Sequence steps for this campaign aren&apos;t exposed by the LinkedIn platform — open it on the LinkedIn platform to edit the sequence.</div>;
   }
   return (
     <div className="space-y-2.5">

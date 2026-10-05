@@ -163,8 +163,8 @@ export async function runOperatorReviewLoop(opts: { windowDays?: number; pilotId
   findings.push({
     loop: 4,
     title: "Subject pattern A/B (data gap)",
-    observation: "Per-subject reply data not currently captured. Requires Smartlead webhook integration to pull reply attribution back into CampaignOutcome.",
-    recommendation: "Wire Smartlead → POST /api/outbound/audit/post-campaign per email send so subject-level reply rates can be measured.",
+    observation: "Per-subject reply data not currently captured. Requires sending-platform webhook integration to pull reply attribution back into CampaignOutcome.",
+    recommendation: "Wire the sending platform → POST /api/outbound/audit/post-campaign per email send so subject-level reply rates can be measured.",
     severity: "watch",
     evidence: {},
   });

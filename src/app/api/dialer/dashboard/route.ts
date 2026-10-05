@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listCalls, namesByEmail, parseDialerTs, dialerTeamName, dialerConfigured, type DialerCall } from "@/lib/dialer";
-
+import { isDemoEnterpriseActor, demoDialerDashboard } from "@/lib/demo-linkedin";
 import { clientsByNumber, clientFor } from "@/lib/dialer-clients";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 import { ownersForCalls } from "@/lib/dialer-owners";
 import { isDemoClientName } from "@/lib/demo-data";
-import { demoDialerAnalytics, demoDialerCalls } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
@@ -25,30 +24,11 @@ function answered(c: DialerCall): boolean {
 }
 
 export async function GET(req: NextRequest) {
-  if (isDemoClientName(req.nextUrl.searchParams.get("client"))) {
-    const a = demoDialerAnalytics();
-    const calls = demoDialerCalls(500, 1).calls;
-    return NextResponse.json({
-      configured: true,
-      truncated: false,
-      range: { from: a.byDay[0]?.date || "", to: a.byDay[a.byDay.length - 1]?.date || "" },
-      scope: "client",
-      client: (req.nextUrl.searchParams.get("client") || "").trim(),
-      totals: {
-        users: 2,
-        totalCalls: a.totalCalls,
-        uniqueCalls: a.totalCalls,
-        answered: a.connectedCalls,
-        unanswered: a.totalCalls - a.connectedCalls,
-        durationMinutes: a.totalTalkMinutes,
-      },
-      series: a.byDay.map((d) => ({ date: d.date, totalCalls: d.calls, answered: d.connected, unanswered: d.calls - d.connected })),
-      byUser: [],
-      calls: calls.map((c: (typeof calls)[number]) => ({
-        id: c.id, number: c.to, name: c.contactName, at: c.startedAt,
-        duration: c.durationSec, status: c.outcome, client: c.company, user: c.agent,
-      })),
-    });
+  if (await isDemoEnterpriseActor(req.nextUrl.searchParams.get("actor") || "") || isDemoClientName(req.nextUrl.searchParams.get("client"))) {
+    return NextResponse.json(demoDialerDashboard(
+      req.nextUrl.searchParams.get("from") || "",
+      req.nextUrl.searchParams.get("to") || "",
+    ));
   }
 
   if (!dialerConfigured()) {

@@ -293,7 +293,7 @@ async function liveFetch<T>(path: string, opts?: { interactive?: boolean }): Pro
     }
     throw new Error(lastError);
   }
-  throw new Error(lastError || "Smartlead request failed");
+  throw new Error(lastError || "Sending platform request failed");
 }
 
 async function persistToCache(path: string, data: unknown) {
@@ -1308,7 +1308,7 @@ export async function createSmartleadCampaign(name: string, options?: { clientId
     if (wrapped.campaign?.id) return wrapped.campaign;
     if (wrapped.data?.id) return wrapped.data;
   }
-  throw new Error("Smartlead create returned unexpected payload");
+  throw new Error("The sending platform returned an unexpected response");
 }
 
 export interface PushSequenceStep {
@@ -1522,7 +1522,7 @@ export async function deleteSmartleadCampaign(campaignId: number | string): Prom
   const deadline = Date.now() + INTERACTIVE_MAX_WAIT_MS;
   while (true) {
     try { await waitForRateBudget(true); }
-    catch { return { ok: false, error: "Smartlead rate limited — try again shortly" }; }
+    catch { return { ok: false, error: "Sending platform rate limited — try again shortly" }; }
     await acquireSlot();
     let res: Response;
     try {
@@ -1541,7 +1541,7 @@ export async function deleteSmartleadCampaign(campaignId: number | string): Prom
       const cooldown = Math.min(Math.max(retryAfter * 1000 || 10_000, 5_000), 60_000);
       tripGlobalCooldown(cooldown, `DELETE /campaigns/${campaignId} 429`);
       if (Date.now() < deadline) { await sleep(Math.min(cooldown, 1500)); continue; }
-      return { ok: false, error: "Smartlead rate limited — try again shortly" };
+      return { ok: false, error: "Sending platform rate limited — try again shortly" };
     }
     return { ok: false, error: `Smartlead ${res.status}: ${text.slice(0, 200)}` };
   }
@@ -1595,6 +1595,50 @@ function reconnectRefusal(json: unknown): string {
   const msg = String((json as { message?: unknown }).message ?? "").trim();
   if (!msg) return "";
   return RECONNECT_REFUSALS.some((re) => re.test(msg)) ? msg : "";
+}
+
+export type SaveEmailAccountInput = {
+  fromName: string;
+  fromEmail: string;
+  username: string;
+  password: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpPortType?: "TLS" | "SSL";
+  imapHost: string;
+  imapPort: number;
+  maxEmailPerDay?: number;
+  warmupEnabled?: boolean;
+  warmupPerDay?: number;
+  dailyRampup?: number;
+};
+
+export async function saveEmailAccountToSmartlead(input: SaveEmailAccountInput): Promise<{ id: number | null; raw: unknown }> {
+  const body: Record<string, unknown> = {
+    from_name: input.fromName || input.fromEmail,
+    from_email: input.fromEmail,
+    user_name: input.username || input.fromEmail,
+    password: input.password,
+    smtp_host: input.smtpHost,
+    smtp_port: Number(input.smtpPort),
+    imap_host: input.imapHost,
+    imap_port: Number(input.imapPort),
+  };
+  if (input.maxEmailPerDay) body.max_email_per_day = Number(input.maxEmailPerDay);
+
+  body.warmup_enabled = input.warmupEnabled !== false;
+  body.total_warmup_per_day = Number(input.warmupPerDay) || 40;
+  body.daily_rampup = Number(input.dailyRampup) || 3;
+
+  const res = await smartleadPost<Record<string, unknown>>("/email-accounts/save", body);
+  const raw = res as Record<string, unknown>;
+  const nested = (raw?.data || raw?.emailAccount || {}) as Record<string, unknown>;
+  const idish = raw?.id ?? raw?.emailAccountId ?? raw?.email_account_id ?? nested?.id;
+  const id = Number(idish);
+  await invalidateSmartleadCache(ALL_ACCOUNTS_PATH).catch(() => undefined);
+  responseCache.delete(ALL_ACCOUNTS_PATH);
+  inFlight.delete(ALL_ACCOUNTS_PATH);
+  return { id: Number.isFinite(id) && id > 0 ? id : null, raw: res };
 }
 
 export async function unblockEmailAccount(emailAccountId: number | string): Promise<{ ok: true; via: string; message?: string; raw?: unknown }> {

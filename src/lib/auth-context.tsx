@@ -22,7 +22,7 @@ export interface User {
   accountType?: "agency" | "enterprise";
   impersonating?: boolean;
   companyId?: string;
-  entRole?: "ent_admin" | "sdr" | "";
+  entRole?: "ent_admin" | "sdr" | "ae" | "";
   company?: { companyId: string; name: string; domain: string; logoUrl: string } | null;
 }
 

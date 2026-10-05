@@ -924,7 +924,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                           onClick={async () => {
                             setAddLeadsMenuOpen(false);
                             const total = data?.totals?.uploaded ?? 0;
-                            const typed = window.prompt(`This will permanently remove all ${total.toLocaleString()} leads for this client, disconnect any linked Google Sheet, clear all column mappings, and unlink leads from accounts. Smartlead campaign data is NOT affected.\n\nType DELETE to confirm:`);
+                            const typed = window.prompt(`This will permanently remove all ${total.toLocaleString()} leads for this client, disconnect any linked Google Sheet, clear all column mappings, and unlink leads from accounts. Campaign data on the sending platform is NOT affected.\n\nType DELETE to confirm:`);
                             if (typed !== "DELETE") return;
                             setUploadError("");
                             setUploadFlash("");

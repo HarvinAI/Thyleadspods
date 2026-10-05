@@ -131,8 +131,8 @@ export function detectBan(a: SmartleadEmailAccount): BanInfo {
     return { banned: false, provider: null, reason: "" };
   }
 
-  if (truthy(a.is_banned)) return { banned: true, provider: providerHint, reason: bestReason("Smartlead flagged as banned") };
-  if (truthy(a.is_blocked)) return { banned: true, provider: providerHint, reason: bestReason("Smartlead flagged as blocked") };
+  if (truthy(a.is_banned)) return { banned: true, provider: providerHint, reason: bestReason("Flagged as banned by the sending platform") };
+  if (truthy(a.is_blocked)) return { banned: true, provider: providerHint, reason: bestReason("Flagged as blocked by the sending platform") };
   if (statusRaw && BLOCKED_LIKE_STATUSES.has(statusRaw)) {
     return { banned: true, provider: providerHint, reason: bestReason(`Status: ${statusRaw}`) };
   }

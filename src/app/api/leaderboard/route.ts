@@ -4,7 +4,8 @@ import ClientDetail from "@/lib/models/client-detail";
 import ActivityLog from "@/lib/models/activity-log";
 import Project from "@/lib/models/project";
 import UserModel from "@/lib/models/user";
-import { scopeFor } from "@/lib/tenancy";
+import { scopeFor, tenancyOf } from "@/lib/tenancy";
+import { companyMembers } from "@/lib/enterprise";
 import { SQUADS, aliasIndex, type Squad } from "@/lib/leaderboard-roster";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
@@ -139,11 +140,29 @@ export async function GET(req: NextRequest) {
   const from = (sp.get("from") || "").trim();
   const to = (sp.get("to") || "").trim();
 
-  const people = await UserModel.find({ email: { $in: SQUADS.flatMap((s) => s.members.map((m) => m.email)) } })
+  const tenancy = await tenancyOf(actor);
+  let squads = SQUADS;
+  if (tenancy.kind === "enterprise") {
+    const team = await companyMembers(tenancy.companyId);
+    squads = [{
+      key: "meetings",
+      label: "Meetings",
+      blurb: "Turning a positive reply into a meeting that actually happened.",
+      metric: "happened",
+      metricLabel: "Meetings happened",
+      members: team.map((m) => ({
+        email: m.email,
+        name: m.name,
+        aliases: Array.from(new Set([m.name, m.name.split(" ")[0], m.email.split("@")[0]].filter(Boolean))),
+      })),
+    }];
+  }
+
+  const people = await UserModel.find({ email: { $in: squads.flatMap((s) => s.members.map((m) => m.email)) } })
     .select("email avatarUrl name").lean<Array<{ email?: string; avatarUrl?: string; name?: string }>>();
   const photos = new Map(people.map((p) => [(p.email || "").toLowerCase(), p.avatarUrl || ""]));
 
-  const boards = await Promise.all(SQUADS.map(async (squad) => ({
+  const boards = await Promise.all(squads.map(async (squad) => ({
     key: squad.key,
     label: squad.label,
     blurb: squad.blurb,

@@ -5,7 +5,7 @@ const modelName = "Otp";
 const OtpSchema = new Schema({
   email: { type: String, required: true },
   otp: { type: String, required: true },
-  type: { type: String, enum: ["verify", "reset", "login"], required: true },
+  type: { type: String, enum: ["verify", "reset", "login", "mailbox", "mailbox-oauth"], required: true },
   token: { type: String, index: { unique: true, sparse: true } },
   attempts: { type: Number, default: 0 },
   expiresAt: { type: Date, required: true },

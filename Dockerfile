@@ -17,6 +17,15 @@ ENV NEXT_PUBLIC_MICROSOFT_CLIENT_ID=$NEXT_PUBLIC_MICROSOFT_CLIENT_ID
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
+# The mail relay ships as one self-contained file.
+#
+# It runs as its OWN process, not through the Next server — the load balancer in front of
+# the web tier speaks HTTP and cannot carry raw SMTP or IMAP, and the relay holds
+# long-lived connections that a request-scoped server would recycle. Bundling it here
+# rather than copying sources is what lets the runner stage stay on Next's standalone
+# output, which deliberately excludes src/ and scripts/.
+RUN npx esbuild scripts/mail-relay.ts --bundle --platform=node --target=node24 \
+      --format=cjs --outfile=relay.cjs --tsconfig=tsconfig.json
 
 FROM node:24-slim AS runner
 WORKDIR /app
@@ -48,6 +57,7 @@ COPY --from=builder /app/fonts ./fonts
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --chown=nextjs:nodejs server-cluster.js ./
+COPY --from=builder --chown=nextjs:nodejs /app/relay.cjs ./
 USER nextjs
 EXPOSE 3000
 CMD ["node", "server-cluster.js"]
