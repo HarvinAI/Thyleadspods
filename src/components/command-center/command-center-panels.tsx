@@ -154,8 +154,8 @@ const ATTENTION_ICON: Record<AttentionItem["icon"], LucideIcon> = {
 
 export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; onAction: (href: string) => void }) {
   return (
-    <div className={`${CARD} p-5 h-full flex flex-col`}>
-      <div className="flex items-center gap-3 mb-4">
+    <div className={`${CARD} p-5 h-full min-h-0 flex flex-col`}>
+      <div className="flex items-center gap-3 mb-4 shrink-0">
         <span className="grid place-items-center w-9 h-9 rounded-full bg-rose-500 text-white shadow-sm shadow-rose-200">
           <AlertCircle size={19} />
         </span>
@@ -176,7 +176,7 @@ export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; on
           </p>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col justify-between gap-2">
+        <div className="flex-1 min-h-0 overflow-y-auto -mr-2 pr-2 flex flex-col gap-2">
           {items.map((it) => {
             const tone = TONE[it.tone];
             const Icon = ATTENTION_ICON[it.icon];
@@ -243,10 +243,10 @@ export function TeamFunnel({
 }) {
   const max = Math.max(1, ...stages.map((s) => s.value));
   return (
-    <div className={`${CARD} p-5 h-full flex flex-col`}>
+    <div className={`${CARD} p-5 h-full min-h-0 flex flex-col`}>
       <PanelHeading title="Team Funnel" sub="Where the period is being won and lost" action={control} />
 
-      <div className="flex-1 flex flex-col justify-between gap-3 min-h-[240px]">
+      <div className="flex-1 min-h-0 flex flex-col justify-evenly gap-2">
         {stages.map((s, i) => {
           const width = Math.max(2, Math.round((s.value / max) * 100));
           return (
@@ -304,7 +304,7 @@ const SCHEDULE_STYLE: Record<ScheduleItem["kind"], { icon: LucideIcon; bg: strin
 
 export function SchedulePanel({ items, note, calendarHref = "/master-meetings" }: { items: ScheduleItem[]; note: string; calendarHref?: string }) {
   return (
-    <div className={`${CARD} p-5 h-full flex flex-col`}>
+    <div className={`${CARD} p-5 h-full min-h-0 flex flex-col`}>
       <PanelHeading
         title="Today's Schedule"
         sub={items.length > 0 ? note : undefined}
@@ -321,7 +321,7 @@ export function SchedulePanel({ items, note, calendarHref = "/master-meetings" }
           <p className="text-sm text-slate-500">{note}</p>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col justify-between gap-2">
+        <div className="flex-1 min-h-0 overflow-y-auto -mr-2 pr-2 flex flex-col gap-2">
           {items.map((it) => {
             const style = SCHEDULE_STYLE[it.kind];
             const Icon = style.icon;
