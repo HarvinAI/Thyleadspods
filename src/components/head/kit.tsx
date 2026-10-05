@@ -210,16 +210,14 @@ export function Donut({ segments, center, sub, size = 170, thickness = 22 }: {
   const total = segments.reduce((a, s) => a + s.value, 0) || 1;
   const r = (size - thickness) / 2;
   const c = 2 * Math.PI * r;
-  let offset = 0;
+  const starts = segments.map((_, i) => segments.slice(0, i).reduce((a, s) => a + (s.value / total) * c, 0));
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F1F5F9" strokeWidth={thickness} />
         {segments.map((s, i) => {
           const len = (s.value / total) * c;
-          const el = <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color} strokeWidth={thickness} strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-offset} />;
-          offset += len;
-          return el;
+          return <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color} strokeWidth={thickness} strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-starts[i]} />;
         })}
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
