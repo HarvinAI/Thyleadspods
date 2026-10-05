@@ -5,10 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Bell, Building2, CalendarDays, ChevronDown, FileText, LogOut, Mail, Megaphone, Phone,
-  Search, Settings, SquareTerminal, Trophy, User, Users, Inbox as InboxIcon,
+  PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Trophy, User, Users, Inbox as InboxIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { useSidebar } from "@/lib/sidebar-context";
 import { RangePicker } from "@/components/command-center/command-center-topbar";
 import { DEFAULT_PRESET, resolveRange, type DateRange, type RangePreset } from "@/lib/command-center";
 import { Avatar, cx } from "@/components/head/kit";
@@ -54,35 +55,65 @@ function active(pathname: string, item: HeadNavItem): boolean {
 function Sidebar() {
   const pathname = usePathname() || "/";
   const { user, logout } = useAuth();
+  const { collapsed, toggle } = useSidebar();
   const name = user?.name || user?.email || "";
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") {
+        const t = e.target as HTMLElement | null;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        e.preventDefault();
+        toggle();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggle]);
+
   return (
-    <aside className="w-[250px] shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col">
-      <Link href="/" className="flex items-center gap-2.5 px-6 h-[72px] shrink-0">
-        <img src="/harvin-logo.png" alt="" width={32} height={32} />
-        <span className="text-[22px] font-bold text-white tracking-tight">Harvin</span>
-      </Link>
-      <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
+    <aside className={cx("shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[250px]")}>
+      <div className={cx("flex items-center h-[72px] shrink-0", collapsed ? "flex-col justify-center gap-1 px-2" : "justify-between pl-6 pr-3")}>
+        <Link href="/" className="flex items-center gap-2.5 min-w-0" title="Harvin">
+          <img src="/harvin-logo.png" alt="" width={collapsed ? 28 : 32} height={collapsed ? 28 : 32} />
+          {!collapsed && <span className="text-[22px] font-bold text-white tracking-tight">Harvin</span>}
+        </Link>
+        {!collapsed && (
+          <button type="button" onClick={toggle} title="Collapse sidebar (Ctrl/⌘ B)" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10">
+            <PanelLeftClose size={18} />
+          </button>
+        )}
+      </div>
+      {collapsed && (
+        <button type="button" onClick={toggle} title="Expand sidebar (Ctrl/⌘ B)" className="mx-auto mb-2 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10">
+          <PanelLeftOpen size={18} />
+        </button>
+      )}
+      <nav className={cx("flex-1 overflow-y-auto py-2 space-y-1", collapsed ? "px-3" : "px-3")}>
         {HEAD_NAV.map((item) => {
           const on = active(pathname, item);
           const Icon = item.icon;
           return (
-            <Link key={item.key} href={item.href}
-              className={cx("relative flex items-center gap-3.5 h-12 px-4 rounded-xl text-[15px] transition-colors",
+            <Link key={item.key} href={item.href} title={collapsed ? item.label : undefined}
+              className={cx("relative flex items-center h-12 rounded-xl text-[15px] transition-colors",
+                collapsed ? "justify-center px-0" : "gap-3.5 px-4",
                 on ? "bg-[#7A4A3A]/70 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
               {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#E56B2C]" />}
               <Icon size={21} strokeWidth={1.6} className="shrink-0" />
-              <span className="truncate">{item.label}</span>
+              {!collapsed && <span className="truncate">{item.label}</span>}
             </Link>
           );
         })}
       </nav>
-      <div className="border-t border-white/10 px-4 py-4 flex items-center gap-3">
-        <Link href="/profile" className="flex items-center gap-3 min-w-0 flex-1">
-          <Avatar name={name} size={40} />
-          <span className="min-w-0">
-            <span className="block text-[14px] font-semibold text-white truncate">{user?.name || "You"}</span>
-            <span className="block text-[12px] text-slate-400">SDR Head</span>
-          </span>
+      <div className={cx("border-t border-white/10 py-4 flex items-center", collapsed ? "flex-col gap-2 px-2" : "gap-3 px-4")}>
+        <Link href="/profile" className={cx("flex items-center gap-3 min-w-0", !collapsed && "flex-1")} title={collapsed ? `${user?.name || "You"} · SDR Head` : undefined}>
+          <Avatar name={name} size={collapsed ? 36 : 40} />
+          {!collapsed && (
+            <span className="min-w-0">
+              <span className="block text-[14px] font-semibold text-white truncate">{user?.name || "You"}</span>
+              <span className="block text-[12px] text-slate-400">SDR Head</span>
+            </span>
+          )}
         </Link>
         <button type="button" onClick={logout} title="Sign out" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><LogOut size={18} /></button>
       </div>
