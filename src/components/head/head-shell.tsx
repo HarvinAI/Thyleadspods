@@ -148,7 +148,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
           <TopBar state={state} />
-          <main id="app-scroll-main" className="flex-1 overflow-auto"><WorkspaceBanner />{children}</main>
+          <main id="app-scroll-main" className="head-main flex-1 overflow-auto"><WorkspaceBanner />{children}</main>
         </div>
       </div>
     </HeadRangeContext.Provider>

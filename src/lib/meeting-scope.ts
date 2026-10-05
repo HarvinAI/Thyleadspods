@@ -1,6 +1,7 @@
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { connectDB } from "@/lib/mongodb";
+import { tenancyOf } from "@/lib/tenancy";
 
 export async function companyProjectIds(companyId: string): Promise<string[]> {
   const id = String(companyId || "").trim();
@@ -29,7 +30,8 @@ export async function tenantScope(actorEmail: string): Promise<Record<string, un
     .select("accountType companyId entRole region")
     .lean<{ accountType?: string; companyId?: string; entRole?: string; region?: string } | null>();
 
-  const companyId = me?.accountType === "enterprise" ? String(me.companyId || "").trim() : "";
+  const tenancy = await tenancyOf(actorEmail);
+  const companyId = tenancy.kind === "enterprise" ? String(tenancy.companyId || "").trim() : "";
 
   if (companyId && me?.entRole === "ae") {
     const mine = await companyMeetingFilter(companyId);
@@ -54,7 +56,8 @@ export async function detailScope(actorEmail: string): Promise<Record<string, un
     .lean<{ accountType?: string; companyId?: string; entRole?: string; region?: string; role?: string } | null>();
   if (!me) return null;
 
-  const companyId = me.accountType === "enterprise" ? String(me.companyId || "").trim() : "";
+  const tenancy = await tenancyOf(email);
+  const companyId = tenancy.kind === "enterprise" ? String(tenancy.companyId || "").trim() : "";
 
   const entProjects = await Project.find({ companyId: { $exists: true, $nin: ["", null] } })
     .select("id companyId")
@@ -88,8 +91,9 @@ export async function canWriteProjectMeetings(actorEmail: string, projectId: str
   if (!project) return false;
   const projectCompany = String(project.companyId || "").trim();
 
-  if (me.accountType === "enterprise") {
-    const mine = String(me.companyId || "").trim();
+  const tenancy = await tenancyOf(email);
+  if (tenancy.kind === "enterprise") {
+    const mine = String(tenancy.companyId || "").trim();
     return !!mine && mine === projectCompany;
   }
   return projectCompany === "";

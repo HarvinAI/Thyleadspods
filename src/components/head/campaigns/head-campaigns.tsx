@@ -9,7 +9,7 @@ import { Badge, Button, Kpi, KpiRow, Page, PageHeader, SearchBox, SelectPill, Ta
 import { DEMO_CAMPAIGN_KPIS, DEMO_HEAD_CAMPAIGNS, type HeadCampaignCard } from "@/lib/head-demo-campaigns";
 
 type ProjectRef = { id: string; name: string; sdrEmail: string; meetings: number };
-type TabKey = "active" | "paused" | "completed";
+type TabKey = "active" | "paused" | "completed" | "draft";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 const pctOf = (part: number, whole: number, digits = 1) => (whole ? `${((part / whole) * 100).toFixed(digits)}%` : "0%");
@@ -193,7 +193,7 @@ export default function HeadCampaigns() {
 
   const shown = useMemo(() => {
     const ql = q.trim().toLowerCase();
-    let list = all.filter((r) => (tab === "active" ? r.status === "active" || r.status === "draft" : r.status === tab));
+    let list = all.filter((r) => r.status === tab);
     if (ql) list = list.filter((r) => `${r.name} ${r.audience} ${r.owner} ${r.summary}`.toLowerCase().includes(ql));
     if (sdr !== "All SDRs") list = list.filter((r) => r.owner === sdr);
     if (channel !== "All channels") list = list.filter((r) => r.channel === channel.toLowerCase());
@@ -207,11 +207,12 @@ export default function HeadCampaigns() {
   }, [all, tab, q, sdr, channel, status, sort]);
 
   const counts = {
-    active: all.filter((r) => r.status === "active" || r.status === "draft").length,
+    active: all.filter((r) => r.status === "active").length,
+    draft: all.filter((r) => r.status === "draft").length,
     paused: all.filter((r) => r.status === "paused").length,
     completed: all.filter((r) => r.status === "completed").length,
   };
-  const tabLabel = tab === "active" ? "Active Campaigns" : tab === "paused" ? "Paused Campaigns" : "Completed Campaigns";
+  const tabLabel = tab === "active" ? "Active Campaigns" : tab === "paused" ? "Paused Campaigns" : tab === "draft" ? "Draft Campaigns" : "Completed Campaigns";
 
   function goWorkspace(p: ProjectRef) {
     setPicker("");
@@ -237,6 +238,7 @@ export default function HeadCampaigns() {
           { key: "active", label: "Active Campaigns" },
           { key: "paused", label: "Paused" },
           { key: "completed", label: "Completed" },
+          ...(counts.draft > 0 ? [{ key: "draft", label: `Drafts (${counts.draft})` }] : []),
         ]}
       />
 

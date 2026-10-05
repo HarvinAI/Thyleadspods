@@ -49,7 +49,7 @@ export default function HeadCommandCenter() {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-stretch">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
             <AttentionPanel items={data.attention} onAction={(href) => router.push(href)} />
             <TeamFunnel
               stages={data.funnel}
@@ -58,8 +58,8 @@ export default function HeadCommandCenter() {
               control={<RangePicker preset={preset} range={range} onChange={setRange} compact />}
             />
             <div className="flex flex-col gap-5">
-              <div className="flex-1"><SchedulePanel items={data.schedule} note={data.scheduleNote} calendarHref="/meetings" /></div>
-              <div className="flex-1">
+              <div><SchedulePanel items={data.schedule} note={data.scheduleNote} calendarHref="/meetings" /></div>
+              <div>
                 <SignalsPanel highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} signalsHref="/signals" />
               </div>
             </div>

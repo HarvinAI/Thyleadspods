@@ -142,3 +142,5 @@ body {
   height: 18px;
   pointer-events: none;
 }
+
+.head-main .grid > *, .head-main .flex > .flex-1 { min-width: 0; }

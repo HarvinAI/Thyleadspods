@@ -265,8 +265,8 @@ export async function GET(req: NextRequest) {
       ]);
       return { inbox, unread: unreadReplies, drafts: 0, sent, important, snoozed, reminders, scheduled: scheduledKeys.length, archived, untracked };
     }),
-    wrap("inbox-providerfacet", 30_000, () => InboxThread.aggregate<{ _id: string | null; threads: number; replies: number }>([
-      { $match: { archivedAt: null } },
+    wrap(`inbox-providerfacet:${tenantKey}`, 30_000, () => InboxThread.aggregate<{ _id: string | null; threads: number; replies: number }>([
+      { $match: { ...tenantClause, archivedAt: null } },
       { $group: { _id: { $ifNull: ["$provider", "smartlead"] }, threads: { $sum: 1 }, replies: { $sum: { $ifNull: ["$replyCount", 0] } } } },
       { $sort: { threads: -1 } },
     ])),

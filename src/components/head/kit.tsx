@@ -93,11 +93,11 @@ export function Delta({ value, suffix = "", invert = false, plain }: { value: nu
   const good = invert ? value < 0 : value >= 0;
   const Icon = value >= 0 ? ArrowUp : ArrowDown;
   return (
-    <span className="inline-flex items-center gap-1 text-[12.5px]">
+    <span className="inline-flex items-center gap-1 text-[12.5px] whitespace-nowrap">
       <span className={cx("inline-flex items-center gap-0.5 font-semibold", good ? "text-emerald-600" : "text-rose-600")}>
         <Icon size={12} strokeWidth={2.5} />{Math.abs(value)}{suffix}
       </span>
-      {plain && <span className="text-slate-500">{plain}</span>}
+      {plain && <span className="text-slate-500 whitespace-nowrap">{plain}</span>}
     </span>
   );
 }
@@ -113,7 +113,7 @@ export function Kpi({ icon: Icon, tone, value, label, sub, delta, href }: {
       </span>
       <div className="min-w-0">
         <p className="text-[24px] leading-none font-bold text-slate-900 tracking-tight">{value}</p>
-        <p className="text-[13px] text-slate-600 mt-1.5 truncate">{label}</p>
+        <p className="text-[13px] text-slate-600 mt-1.5 leading-snug">{label}</p>
         {delta ? <div className="mt-1"><Delta {...delta} /></div> : sub ? <p className="text-[12.5px] text-slate-500 mt-1">{sub}</p> : null}
       </div>
     </div>
