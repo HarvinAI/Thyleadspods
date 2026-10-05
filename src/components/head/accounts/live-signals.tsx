@@ -156,7 +156,7 @@ export default function HeadLiveSignals() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4 mb-5">
+      <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1060px]:grid-cols-5 gap-4 mb-5">
         {model.tiles.map((t) => {
           const Icon = TILE_ICON[t.cat];
           return (
@@ -177,7 +177,7 @@ export default function HeadLiveSignals() {
         })}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1.6fr_1fr] gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.6fr_1fr] gap-4 mb-5">
         <Card title={<span>Top News <span className="font-normal text-slate-500">(last 30 days)</span></span>} action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all news <ArrowRight size={13} /></button>}>
           <div className="flex items-center gap-2 flex-wrap mb-3">
             {(["All", ...CATS] as const).map((c) => {

@@ -203,12 +203,12 @@ export default function HeadProfile() {
       </div>
 
       {tab === "personal" && (
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_440px] gap-5">
+        <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1fr_440px] gap-5">
           <Card title={<span className="text-[20px]">Personal Information</span>} subtitle="Your basic details and contact information."
             action={editing
               ? <div className="flex gap-2"><Button onClick={() => { setEditing(false); setProfile(defaults); }}>Cancel</Button><Button variant="primary" onClick={saveProfile}>Save</Button></div>
               : <Button icon={Pencil} onClick={() => setEditing(true)}>Edit</Button>}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5 pt-2">
+            <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-x-6 gap-y-5 pt-2">
               <Field label="Full Name"><input className={inputCls} value={name} disabled /></Field>
               <Field label="Email Address"><input className={inputCls} value={email} disabled /></Field>
               <Field label="Phone Number">
@@ -231,7 +231,7 @@ export default function HeadProfile() {
                   {TIMEZONES.map((t) => <option key={t}>{t}</option>)}
                 </select>
               </Field>
-              <div className="md:col-span-2">
+              <div className="@min-[620px]:col-span-2">
                 <Field label="About Me">
                   <textarea value={profile.about} maxLength={300} disabled={!editing} onChange={(e) => setProfile({ ...profile, about: e.target.value })}
                     className="w-full min-h-[130px] px-3.5 py-3 rounded-xl border border-slate-200 text-[14px] text-slate-800 focus:outline-none focus:border-[#C94C1E] disabled:bg-slate-50 disabled:text-slate-600" />
@@ -281,9 +281,9 @@ export default function HeadProfile() {
         <div>
           <h3 className="text-[24px] font-bold text-slate-900">Account &amp; Billing</h3>
           <p className="text-[14px] text-slate-500 mb-5">Manage your Harvin subscription, usage and billing details.</p>
-          <div className="grid grid-cols-1 xl:grid-cols-[1.45fr_1fr] gap-5">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.45fr_1fr] gap-5">
             <Card title="Harvin Subscription" icon={<span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Receipt size={17} /></span>}>
-              <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-5">
+              <div className="grid grid-cols-1 @min-[820px]:grid-cols-[1.3fr_1fr] gap-5">
                 <div className="rounded-xl border border-slate-200 p-5">
                   <div className="flex items-start justify-between"><div><p className="text-[13px] text-slate-500">Current Plan</p><p className="text-[24px] font-bold text-slate-900 mt-1">{DEMO_BILLING.plan}</p><p className="text-[13px] text-slate-500 mt-1">{DEMO_BILLING.blurb}</p></div><Badge tone="green">Active</Badge></div>
                   <div className="grid grid-cols-3 gap-3 border-t border-slate-100 mt-5 pt-4">
@@ -354,14 +354,14 @@ export default function HeadProfile() {
       )}
 
       {tab === "security" && (
-        <div className="grid grid-cols-1 xl:grid-cols-[1.5fr_1fr] gap-5 items-start">
+        <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.5fr_1fr] gap-5 items-start">
           <div className="space-y-5">
             <Card>
               <div className="flex items-start gap-4 mb-5">
                 <span className="w-12 h-12 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Lock size={21} /></span>
                 <div><p className="text-[18px] font-bold text-slate-900">Change Password</p><p className="text-[13.5px] text-slate-500">Update your password to keep your account secure.</p></div>
               </div>
-              <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-6">
+              <div className="grid grid-cols-1 @min-[820px]:grid-cols-[1.4fr_1fr] gap-6">
                 <div className="space-y-4">
                   <Field label="Current Password"><PasswordInput value={pw.current} onChange={(v) => setPw({ ...pw, current: v })} placeholder="Enter current password" /></Field>
                   <Field label="New Password"><PasswordInput value={pw.next} onChange={(v) => setPw({ ...pw, next: v })} placeholder="Enter new password" /></Field>

@@ -67,13 +67,13 @@ export default function HeadMeetingsBooked() {
 
       {data && (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4 mb-5">
+          <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1060px]:grid-cols-5 gap-4 mb-5">
             {data.kpis.map((k) => <ApiKpiTile key={k.key} k={k} comparison={data.range.comparison} />)}
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-5">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5 mb-5">
             <Card
-              className="xl:col-span-2"
+              className="@min-[1060px]:col-span-2"
               title={<span className="text-[18px]">Meetings Booked Trend</span>}
               action={<ChartLegend items={[
                 { label: "Meetings Booked", color: "#3B82F6", kind: "square" },
@@ -101,7 +101,7 @@ export default function HeadMeetingsBooked() {
             />
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-5">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5 mb-5">
             <Card title="Meetings Booked by SDR" action={<ViewLink href="/team">View Team</ViewLink>}>
               <Table head={["SDR", "Target", "Booked", "% to Target", "vs Last Week"]}>
                 {data.bySdr.map((s) => (
@@ -142,7 +142,7 @@ export default function HeadMeetingsBooked() {
             </Card>
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5">
             <Card title="Top Performing Accounts" action={<ViewLink href="/accounts">View Accounts</ViewLink>}>
               <Table head={["Account", "Campaign", "Meetings Booked", "Status"]}>
                 {data.topAccounts.map((a) => (

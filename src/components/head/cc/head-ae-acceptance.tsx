@@ -60,14 +60,14 @@ export default function HeadAeAcceptance() {
 
       {data && book && (
         <>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
+          <div className="grid grid-cols-2 @min-[1060px]:grid-cols-4 gap-4 mb-5">
             <Kpi icon={Check} tone="green" value={kQual?.display || "—"} label="AE Acceptance Rate" delta={kQual ? deltaProps(kQual.delta, comparison) : undefined} sub={kQual?.sub} />
             <Kpi icon={BarChart3} tone="purple" value={`${qualified} / ${held}`} label="Meetings Accepted" sub={`${Math.max(0, held - qualified)} rejected`} />
             <Kpi icon={Target} tone="green" value={`${heldRate}%`} label="Meetings Held Rate" delta={kHeld ? deltaProps(kHeld.delta, comparison) : undefined} />
             <Kpi icon={Crosshair} tone="orange" value={`${top?.pct ?? 0}%`} label="Rejections due to" sub={top ? top.label.toLowerCase() : "—"} />
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mb-5">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5 mb-5">
             <Card title={<span className="text-[18px]">AE Acceptance Trend</span>} action={<SelectPill options={["Monthly", "Weekly"]} value="Monthly" width={120} />}>
               <LineChart
                 labels={AE_TREND.labels}
@@ -91,7 +91,7 @@ export default function HeadAeAcceptance() {
             </section>
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mb-5">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5 mb-5">
             <Card title={<span className="text-[18px]">Meetings by SDR</span>} action={<ViewLink href="/team">View Team</ViewLink>}>
               <Table head={["SDR", "Meetings", "Held", "Accepted", "Acceptance %"]}>
                 {AE_BY_SDR.map((r) => (
@@ -116,7 +116,7 @@ export default function HeadAeAcceptance() {
             </Card>
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
             <Card title={<span className="text-[18px]">SDR × AE Acceptance</span>} action={<ViewLink href="/meetings">View All</ViewLink>}>
               <Table head={["SDR", "AE", "Meetings", "Held", "Accepted", "Acceptance %"]}>
                 {SDR_X_AE.map((r) => (

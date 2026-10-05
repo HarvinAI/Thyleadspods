@@ -212,7 +212,7 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
   const qualified = lq[0]?.value || 0;
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1060px]:grid-cols-5 gap-4">
         <Tile icon={Send} tone="orange" value={fmt(t.contacted)} label="Total Leads Contacted" />
         <Tile icon={Mail} tone="green" value={fmt(t.uniqueReplied)} label="Unique Replied" sub={pct(t.uniqueReplied, t.contacted, 2)} />
         <Tile icon={Reply} tone="blue" value={fmt(t.uniqueRepliedOoo)} label="Unique Replied w/ OOO" sub={pct(t.uniqueRepliedOoo, t.contacted, 2)} />
@@ -220,8 +220,8 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
         <Tile icon={CalendarDays} tone="orange" value={fmt(t.meetings)} label="Meetings Booked" sub={pct(t.meetings, t.contacted)} />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        <Card className="xl:col-span-2" title="Campaign Reach and Sequencing Distribution" subtitle="Daily activity across the campaign's sending window"
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5">
+        <Card className="@min-[1060px]:col-span-2" title="Campaign Reach and Sequencing Distribution" subtitle="Daily activity across the campaign's sending window"
           action={<ChartLegend items={[
             { label: "Sent", color: COLORS.sent, kind: "square" }, { label: "Opened", color: COLORS.opened, kind: "square" },
             { label: "Clicked", color: COLORS.clicked, kind: "square" }, { label: "Replied", color: COLORS.replied, kind: "square" },
@@ -253,7 +253,7 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr_1fr] gap-5">
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.35fr_1fr_1fr] gap-5">
         <Card title="Email Reach Breakup" subtitle="Overall distribution across email outcomes">
           <div className="flex h-4 rounded-full overflow-hidden mt-2">
             {reach.map((r) => <span key={r.key} style={{ width: `${(r.v / reachSum) * 100}%`, background: r.c }} />)}
@@ -293,9 +293,9 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] gap-5">
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.35fr_1fr] gap-5">
         <Card title="Lead Stats" subtitle="Current status of all leads in this campaign">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 @min-[620px]:grid-cols-5 gap-3">
             {[
               { icon: Users, tone: "blue" as const, v: d.leadStats.total, l: "Total Leads" },
               { icon: Send, tone: "blue" as const, v: d.leadStats.contacted, l: "Contacted" },
@@ -351,7 +351,7 @@ function LeadList({ d }: { d: HeadCampaignDetail }) {
 
 function Angles({ d }: { d: HeadCampaignDetail }) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-5">
       {d.angles.map((a) => (
         <Card key={a.signal + a.angle} title={a.signal}>
           <p className="text-[13.5px] text-slate-700 leading-relaxed">{a.angle}</p>
@@ -389,7 +389,7 @@ function SettingsTab({ d }: { d: HeadCampaignDetail }) {
     ["Stop sequence on reply", st.stopOnReply ? "On" : "Off"],
   ];
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+    <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
       <Card title="Schedule & delivery">
         <ul className="divide-y divide-slate-100">
           {rows.map(([k, v]) => <li key={k} className="flex items-center justify-between py-2.5 text-[13.5px]"><span className="text-slate-500">{k}</span><span className="font-medium text-slate-800">{v}</span></li>)}

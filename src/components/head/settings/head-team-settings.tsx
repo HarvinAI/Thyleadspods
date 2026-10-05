@@ -190,7 +190,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
         <div className={cx("fixed bottom-6 right-6 z-[90] rounded-xl px-4 py-3 text-[13.5px] shadow-lg border", toast.kind === "ok" ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-rose-50 border-rose-200 text-rose-700")}>{toast.text}</div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 @min-[1060px]:grid-cols-5 gap-4 mb-5">
         <StatTile icon={Users} tone="orange" label="Total Members" value={rows.length} />
         <StatTile icon={Users} tone="purple" label="SDRs" value={count((m) => (m.entRole || "sdr") === "sdr")} onClick={() => { setRole("SDR"); setPage(1); }} active={role === "SDR"} />
         <StatTile icon={UserCheck} tone="green" label="Account Executives" value={count((m) => m.entRole === "ae")} onClick={() => { setRole("Account Executive"); setPage(1); }} active={role === "Account Executive"} />

@@ -186,7 +186,7 @@ export default function HeadLeaderboard({ actorEmail }: { actorEmail: string }) 
         <Pagination page={page} pages={pages} onChange={setPage} summary={`Showing ${(page - 1) * PER_PAGE + 1}-${Math.min(page * PER_PAGE, rows.length)} of ${rows.length} SDRs`} />
       </Card>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5">
         <Card title="Key Insights" icon={<Star size={18} className="text-amber-400 fill-amber-400" />}>
           <ul className="space-y-3">
             {(rows[0] ? [`${rows[0].name} leads the team on ${metricLabel.toLowerCase()} ${period.toLowerCase()}.`, ...DEMO_LEADER_INSIGHTS.slice(1)] : DEMO_LEADER_INSIGHTS).map((t) => (

@@ -87,7 +87,7 @@ export default function TeamPage() {
         <Kpi icon={Database} tone="blue" value={`₹${(pipelineCr || TEAM_KPI.pipelineCr).toFixed(1)}Cr`} label="Pipeline Created" delta={{ value: TEAM_KPI.pipelineDelta, suffix: "%", plain: "vs last month" }} />
       </KpiRow>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1.45fr_1fr_1.1fr] gap-5 mb-5">
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.45fr_1fr_1.1fr] gap-5 mb-5">
         <Card
           title={<span className="inline-flex items-center gap-1.5">Team Performance Trend <Info size={14} className="text-slate-400" /></span>}
           action={<SelectPill options={["Last 8 Weeks", "Last 4 Weeks", "Last 12 Weeks"]} value="Last 8 Weeks" />}
@@ -140,7 +140,7 @@ export default function TeamPage() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[2.6fr_1fr] gap-5">
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[2.6fr_1fr] gap-5">
         <Card bodyClassName="pt-4">
           <div className="flex items-center gap-3 flex-wrap mb-3">
             <h3 className="text-[16px] font-bold text-slate-900 mr-3">SDR Performance</h3>

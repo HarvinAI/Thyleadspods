@@ -239,7 +239,7 @@ export default function HeadAccountsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-4 gap-4 mb-5">
         {[
           { icon: Building2, tone: "orange" as Tone, label: "Total Accounts", value: t.total.toLocaleString(), sub: t.totalDelta ? <span className="text-emerald-600 font-semibold">↑ {t.totalDelta}% from last week</span> : "across your team" },
           { icon: Users, tone: "blue" as Tone, label: "Accounts with Leads", value: t.withLeads.toLocaleString(), sub: `${t.total ? Math.round((t.withLeads / t.total) * 100) : 0}% of total` },

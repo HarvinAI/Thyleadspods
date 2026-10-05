@@ -42,13 +42,13 @@ export default function HeadCommandCenter() {
 
       {data && (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 shrink-0">
+          <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1060px]:grid-cols-6 gap-4 shrink-0">
             {data.kpis.map((k) => (
               <ApiKpiTile key={k.key} k={k} comparison={data.range.comparison} href={KPI_HREF[k.key]} />
             ))}
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-[1.45fr_1.45fr_1fr] gap-5 xl:flex-1 xl:min-h-0">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.45fr_1.45fr_1fr] gap-5 xl:flex-1 xl:min-h-0">
             <AttentionPanel items={data.attention} onAction={(href) => router.push(href)} />
             <TeamFunnel
               stages={data.funnel}

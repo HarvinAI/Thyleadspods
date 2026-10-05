@@ -215,7 +215,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-5 gap-4 mb-5">
         {[
           { icon: Flame, cls: "bg-orange-50 text-orange-500", label: "Intent Score", value: String(v.intentScore), sub: v.intentDelta ? <span className="text-emerald-600 font-semibold">↑ {v.intentDelta}% from last week</span> : "from live signals" },
           { icon: BarChart3, cls: "bg-blue-50 text-blue-600", label: "Engagement", value: v.engagement, sub: "Multiple buying signals" },
@@ -238,7 +238,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
         })}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-4">
         <Card title="Key Signals" icon={<Target size={18} className="text-[#C94C1E]" />} action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all signals <ArrowRight size={13} /></button>}>
           <ul className="space-y-3.5">
             {v.signals.length === 0 && <li className="text-[13px] text-slate-500">No live signals yet.</li>}

@@ -105,7 +105,7 @@ export function HeadDialerDashboard({ actorEmail, scopeQs }: { actorEmail: strin
         </div>
       </div>
 
-      <div className={cx("grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4", loading && "opacity-60")}>
+      <div className={cx("grid grid-cols-1 @min-[420px]:grid-cols-2 @min-[1060px]:grid-cols-4 gap-4", loading && "opacity-60")}>
         <StatTile icon={Phone} tone="orange" label="Total Calls" value={totals.totalCalls.toLocaleString()}
           delta={live ? undefined : { value: DEMO_DIALER.deltas.totalCalls, suffix: "%", plain: "from last week" }}
           sub={live ? `${byUser.length} ${byUser.length === 1 ? "person" : "people"} calling` : undefined} />

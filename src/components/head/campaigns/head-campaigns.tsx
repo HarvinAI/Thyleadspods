@@ -265,13 +265,13 @@ export default function HeadCampaigns() {
       <h2 className="text-[18px] font-bold text-slate-900 mb-4">{tabLabel} <span className="font-medium text-slate-500">({shown.length})</span></h2>
 
       {rows === null ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 gap-5">
           {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-[300px] rounded-2xl border border-slate-200 bg-white skln" />)}
         </div>
       ) : shown.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center text-[14px] text-slate-500">No campaigns here yet.</div>
       ) : view === "grid" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 gap-5">
           {shown.map((c) => <CampaignCard key={c.id} c={c} onMenu={setMenuFor} />)}
         </div>
       ) : (

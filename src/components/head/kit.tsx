@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Download, Search, Sparkles } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -93,8 +93,8 @@ export function Delta({ value, suffix = "", invert = false, plain }: { value: nu
   const good = invert ? value < 0 : value >= 0;
   const Icon = value >= 0 ? ArrowUp : ArrowDown;
   return (
-    <span className="inline-flex items-center gap-1 text-[12.5px] whitespace-nowrap">
-      <span className={cx("inline-flex items-center gap-0.5 font-semibold", good ? "text-emerald-600" : "text-rose-600")}>
+    <span className="inline-flex flex-wrap items-center gap-x-1 text-[12px] leading-snug">
+      <span className={cx("inline-flex items-center gap-0.5 font-semibold whitespace-nowrap", good ? "text-emerald-600" : "text-rose-600")}>
         <Icon size={12} strokeWidth={2.5} />{Math.abs(value)}{suffix}
       </span>
       {plain && <span className="text-slate-500 whitespace-nowrap">{plain}</span>}
@@ -107,24 +107,24 @@ export function Kpi({ icon: Icon, tone, value, label, sub, delta, href }: {
   delta?: { value: number; suffix?: string; plain?: string; invert?: boolean }; href?: string;
 }) {
   const body = (
-    <div className="flex items-start gap-3.5">
-      <span className={cx("w-12 h-12 rounded-xl grid place-items-center shrink-0", TONE[tone].bg, TONE[tone].fg)}>
-        <Icon size={22} strokeWidth={1.9} />
+    <div className="flex items-start gap-3">
+      <span className={cx("hidden @min-[175px]:grid w-10 h-10 rounded-xl place-items-center shrink-0", TONE[tone].bg, TONE[tone].fg)}>
+        <Icon size={19} strokeWidth={1.9} />
       </span>
-      <div className="min-w-0">
-        <p className="text-[24px] leading-none font-bold text-slate-900 tracking-tight">{value}</p>
-        <p className="text-[13px] text-slate-600 mt-1.5 leading-snug">{label}</p>
-        {delta ? <div className="mt-1"><Delta {...delta} /></div> : sub ? <p className="text-[12.5px] text-slate-500 mt-1">{sub}</p> : null}
+      <div className="min-w-0 flex-1">
+        <p className="text-[21px] leading-none font-bold text-slate-900 tracking-tight truncate">{value}</p>
+        <p className="text-[12.5px] text-slate-600 mt-1.5 leading-tight">{label}</p>
+        {delta ? <div className="mt-1"><Delta {...delta} /></div> : sub ? <p className="text-[11.5px] text-slate-500 mt-1 leading-snug">{sub}</p> : null}
       </div>
     </div>
   );
-  const cls = "block bg-white rounded-2xl border border-slate-200/80 px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
+  const cls = "@container block bg-white rounded-2xl border border-slate-200/80 px-3.5 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0";
   return href ? <Link href={href} className={cx(cls, "hover:border-slate-300 transition-colors")}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
 export function KpiRow({ children, cols = 6 }: { children: ReactNode; cols?: 4 | 5 | 6 }) {
-  const grid = cols === 6 ? "xl:grid-cols-6" : cols === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4";
-  return <div className={cx("grid grid-cols-2 md:grid-cols-3 gap-4 mb-5", grid)}>{children}</div>;
+  const grid = cols === 6 ? "@min-[1060px]:grid-cols-6" : cols === 5 ? "@min-[1060px]:grid-cols-5" : "@min-[1060px]:grid-cols-4";
+  return <div className={cx("grid grid-cols-2 @min-[620px]:grid-cols-3 gap-4 mb-5", grid)}>{children}</div>;
 }
 
 const AVATAR_TONES: Array<[string, string]> = [
@@ -261,16 +261,35 @@ export function ChartLegend({ items }: { items: Array<{ label: string; color: st
 
 type Series = { name: string; color: string; values: number[]; dashed?: boolean; area?: boolean; labels?: boolean };
 
+function useWidth(fallback = 640): [React.RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [w, setW] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const next = Math.round(entries[0]?.contentRect.width || 0);
+      if (next > 0) setW(Math.max(260, next));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w];
+}
+
 export function LineChart({ labels, series, max, min = 0, height = 220, unit = "", ticks = 5, rightAxis, showDots = true }: {
   labels: string[]; series: Series[]; max?: number; min?: number; height?: number; unit?: string; ticks?: number;
   rightAxis?: { max: number; label?: string }; showDots?: boolean;
 }) {
-  const W = 640, H = height, L = 44, R = rightAxis ? 44 : 12, T = 14, B = 28;
+  const [box, W] = useWidth();
+  const H = height, L = 44, R = rightAxis ? 44 : 12, T = 14, B = 28;
   const top = max ?? Math.max(1, ...series.flatMap((s) => s.values)) * 1.15;
   const x = (i: number) => L + (labels.length <= 1 ? 0 : (i * (W - L - R)) / (labels.length - 1));
   const y = (v: number) => T + (1 - (v - min) / (top - min)) * (H - T - B);
+  const every = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor((W - L - R) / 52))));
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
+    <div ref={box} className="w-full">
+    <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full h-auto">
       {Array.from({ length: ticks }).map((_, i) => {
         const v = min + ((top - min) * i) / (ticks - 1);
         return (
@@ -281,7 +300,7 @@ export function LineChart({ labels, series, max, min = 0, height = 220, unit = "
           </g>
         );
       })}
-      {labels.map((l, i) => <text key={l + i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#64748B">{l}</text>)}
+      {labels.map((l, i) => (i % every === 0 || i === labels.length - 1) && <text key={l + i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#64748B">{l}</text>)}
       {series.map((s) => {
         const d = s.values.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(" ");
         return (
@@ -294,6 +313,7 @@ export function LineChart({ labels, series, max, min = 0, height = 220, unit = "
         );
       })}
     </svg>
+    </div>
   );
 }
 
@@ -301,7 +321,8 @@ export function BarChart({ labels, series, max, height = 240, unit = "", ticks =
   labels: string[]; series: Array<{ name: string; color: string; values: number[] }>; max?: number; height?: number; unit?: string; ticks?: number;
   valueLabels?: boolean; line?: { color: string; values: number[]; max: number; unit?: string; dashed?: boolean }; sublabels?: string[];
 }) {
-  const W = 640, H = height, L = 40, R = line ? 44 : 12, T = 18, B = sublabels ? 40 : 28;
+  const [box, W] = useWidth();
+  const H = height, L = 40, R = line ? 44 : 12, T = 18, B = sublabels ? 40 : 28;
   const top = max ?? Math.max(1, ...series.flatMap((s) => s.values)) * 1.15;
   const band = (W - L - R) / Math.max(1, labels.length);
   const bw = Math.min(46, (band * 0.7) / Math.max(1, series.length));
@@ -309,7 +330,8 @@ export function BarChart({ labels, series, max, height = 240, unit = "", ticks =
   const yl = (v: number) => (line ? T + (1 - v / line.max) * (H - T - B) : 0);
   const cxOf = (i: number) => L + band * i + band / 2;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
+    <div ref={box} className="w-full">
+    <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full h-auto">
       {Array.from({ length: ticks }).map((_, i) => {
         const v = (top * i) / (ticks - 1);
         return (
@@ -344,6 +366,7 @@ export function BarChart({ labels, series, max, height = 240, unit = "", ticks =
         </g>
       )}
     </svg>
+    </div>
   );
 }
 

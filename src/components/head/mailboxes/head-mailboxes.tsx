@@ -152,7 +152,7 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 @min-[1060px]:grid-cols-5 gap-4 mb-5">
         <StatTile icon={Mail} tone="orange" label="Total Mailboxes" value={all.length} delta={{ value: 20, suffix: "%", plain: "from last week" }} />
         <StatTile icon={Send} tone="green" label="Healthy" value={count("Healthy")} sub={`${pct(count("Healthy"))}% of total`} onClick={() => { setStatus("Healthy"); setPage(1); }} active={status === "Healthy"} />
         <StatTile icon={TriangleAlert} tone="orange" label="Issues" value={count("Issues")} sub={`${pct(count("Issues"))}% of total`} onClick={() => { setStatus("Issues"); setPage(1); }} active={status === "Issues"} />
@@ -160,7 +160,7 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
         <StatTile icon={Users} tone="blue" label="Unassigned" value={count("Unassigned")} sub={`${pct(count("Unassigned"))}% of total`} onClick={() => { setStatus("Unassigned"); setPage(1); }} active={status === "Unassigned"} />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-5">
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5 mb-5">
         <Card title="Mailbox Health" subtitle="Overall health distribution across all mailboxes.">
           <div className="flex items-center gap-8 py-2">
             <Donut center={all.length} sub="Mailboxes" segments={(["Healthy", "Issues", "Banned", "Unassigned"] as const).map((h) => ({ value: count(h), color: HEALTH_COLOR[h] }))} />

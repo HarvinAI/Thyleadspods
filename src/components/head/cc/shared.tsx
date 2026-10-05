@@ -85,7 +85,7 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry: () => voi
 
 export function KpiSkeleton({ n }: { n: number }) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 mb-5">
+    <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1060px]:grid-cols-6 gap-4 mb-5">
       {Array.from({ length: n }).map((_, i) => (
         <div key={i} className="h-[104px] rounded-2xl border border-slate-200/80 bg-white p-4">
           <div className="skln w-12 h-12 rounded-xl" />

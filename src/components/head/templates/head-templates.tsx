@@ -290,7 +290,7 @@ export default function HeadTemplates() {
         <SelectPill width={150} icon={Filter} options={["Any status", "Active", "Draft", "Archived"]} value={status} onChange={setStatus} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-5">
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-[250px_1fr] gap-5">
         <aside className="space-y-4">
           <SideCard title="GROUP BY">
             <SideItem icon={UserSquare} label="Persona" active={groupBy === "Persona"} onClick={() => setGroupBy("Persona")} />
@@ -319,7 +319,7 @@ export default function HeadTemplates() {
                 </div>
                 <button type="button" onClick={() => { setTool(""); setCategory(""); setSort("Most used"); }} className="text-[14px] font-semibold text-blue-600 hover:text-blue-700">View all</button>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              <div className="grid grid-cols-1 @min-[620px]:grid-cols-3 gap-4 mb-6">
                 {featuredShown.map((t) => <FeaturedCard key={t.id} t={t} starred={favs.has(t.id)} onStar={() => toggleFav(t.id)} />)}
               </div>
             </>
@@ -343,7 +343,7 @@ export default function HeadTemplates() {
               {channelTab === "linkedin" ? "No LinkedIn templates yet." : "No templates match these filters."}
             </div>
           ) : view === "grid" ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 gap-4">
               {filtered.map((t) => (
                 <div key={t.id} role="button" tabIndex={0} onClick={() => setOpen(t)} onKeyDown={(e) => { if (e.key === "Enter") setOpen(t); }} className="text-left cursor-pointer">
                   <FeaturedCard t={t} starred={favs.has(t.id)} onStar={() => toggleFav(t.id)} />

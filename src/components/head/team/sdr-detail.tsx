@@ -198,11 +198,11 @@ function RecentActivity({ p }: { p: SdrProfile }) {
         {p.activity.map((a) => {
           const Icon = ACTIVITY_ICON[a.key];
           return (
-            <li key={a.key} className="flex items-center gap-3 px-3 py-3 rounded-xl border border-slate-100">
-              <span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center shrink-0"><Icon size={17} /></span>
-              <span className="flex-1 text-[13.5px] text-slate-700">{a.label}</span>
-              <span className="text-[14px] font-semibold text-slate-900 w-10 text-right">{a.value}</span>
-              <span className={cx("text-[12.5px] font-semibold w-14 text-right", a.delta >= 0 ? "text-emerald-600" : "text-rose-600")}>{a.delta >= 0 ? "↑" : "↓"} {Math.abs(a.delta)}%</span>
+            <li key={a.key} className="grid grid-cols-[34px_minmax(0,1fr)_auto_auto] items-center gap-2.5 px-2.5 py-2.5 rounded-xl border border-slate-100">
+              <span className="w-[34px] h-[34px] rounded-lg bg-blue-50 text-blue-600 grid place-items-center"><Icon size={16} /></span>
+              <span className="text-[13px] text-slate-700 leading-tight">{a.label}</span>
+              <span className="text-[13.5px] font-semibold text-slate-900 tabular-nums text-right">{a.value}</span>
+              <span className={cx("text-[12px] font-semibold whitespace-nowrap text-right", a.delta >= 0 ? "text-emerald-600" : "text-rose-600")}>{a.delta >= 0 ? "↑" : "↓"} {Math.abs(a.delta)}%</span>
             </li>
           );
         })}
@@ -214,18 +214,29 @@ function RecentActivity({ p }: { p: SdrProfile }) {
 function MeetingsTable({ p, full = false }: { p: SdrProfile; full?: boolean }) {
   return (
     <Card title="Recent Meetings" action={full ? undefined : <ViewLink href="/meetings">View All</ViewLink>}>
-      <Table head={full ? ["Date", "Prospect / Account", "Campaign", "AE", "Outcome", "AE Feedback"] : ["Date", "Prospect / Account", "Outcome", "AE Feedback"]}>
-        {p.meetings.map((m) => (
-          <tr key={m.date + m.account}>
-            <Td>{m.date}</Td>
-            <Td>{m.account}</Td>
-            {full && <Td>{m.campaign}</Td>}
-            {full && <Td>{m.ae}</Td>}
-            <Td><Badge tone={OUTCOME_TONE[m.outcome]}>{m.outcome}</Badge></Td>
-            <Td className="text-slate-500">{m.feedback || "–"}</Td>
-          </tr>
-        ))}
-      </Table>
+      <div className="overflow-x-auto -mx-1">
+        <table className="w-full text-[12.5px]">
+          <thead>
+            <tr className="text-left text-[11.5px] font-semibold text-slate-500 border-b border-slate-200 bg-slate-50/60">
+              {(full ? ["Date", "Prospect / Account", "Campaign", "AE", "Outcome", "AE Feedback"] : ["Date", "Prospect / Account", "Outcome", "AE Feedback"]).map((h) => (
+                <th key={h} className="px-2 py-2 font-semibold whitespace-nowrap">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {p.meetings.map((m) => (
+              <tr key={m.date + m.account}>
+                <td className="px-2 py-2 text-slate-700 whitespace-nowrap">{m.date}</td>
+                <td className="px-2 py-2 text-slate-800">{m.account}</td>
+                {full && <td className="px-2 py-2 text-slate-700">{m.campaign}</td>}
+                {full && <td className="px-2 py-2 text-slate-700 whitespace-nowrap">{m.ae}</td>}
+                <td className="px-2 py-2"><Badge tone={OUTCOME_TONE[m.outcome]}>{m.outcome}</Badge></td>
+                <td className="px-2 py-2 text-slate-500 leading-snug">{m.feedback || "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }
@@ -233,7 +244,7 @@ function MeetingsTable({ p, full = false }: { p: SdrProfile; full?: boolean }) {
 function SkillGaps({ p }: { p: SdrProfile }) {
   return (
     <Card title={<span>Top Skill Gaps <span className="font-normal text-slate-500 text-[13px]">(from call analysis)</span></span>}>
-      <HBars labelWidth={140} valueWidth={44} rows={p.skills.map((s) => ({ label: s.label, value: s.pct, max: 50, display: `${s.pct}%`, color: s.color }))} />
+      <HBars labelWidth={118} valueWidth={40} rows={p.skills.map((s) => ({ label: s.label, value: s.pct, max: 50, display: `${s.pct}%`, color: s.color }))} />
     </Card>
   );
 }
@@ -294,7 +305,7 @@ function CoachingModal({ sdr, p, onClose, onSave }: { sdr: TeamSdr; p: SdrProfil
 function FeedbackTab({ p, first }: { p: SdrProfile; first: string }) {
   const rejected = p.meetings.filter((m) => m.outcome === "Rejected");
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+    <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
       <Card title={`Reasons ${first}'s meetings were rejected`}>
         <HBars labelWidth={190} valueWidth={70} rows={REJECTION_REASONS.map((r, i) => ({
           label: r.label, value: r.count, display: `${r.count} (${r.pct}%)`, color: ["#EF4444", "#F87171", "#A78BFA", "#C4B5FD", "#CBD5E1", "#CBD5E1"][i],
@@ -325,7 +336,7 @@ function ActivityTab({ p }: { p: SdrProfile }) {
   const emails = p.activity.find((a) => a.key === "email")?.value || 0;
   const spread = (n: number) => days.map((_, i) => Math.round((n / 20) * [0.9, 1.2, 1.1, 0.95, 0.85][i]));
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[1fr_2fr] gap-5">
+    <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1fr_2fr] gap-5">
       <RecentActivity p={p} />
       <Card title="Activity this week" action={<ChartLegend items={[{ label: "Calls", color: "#F97316", kind: "square" }, { label: "Emails", color: "#8B5CF6", kind: "square" }]} />}>
         <BarChart labels={days} series={[{ name: "Calls", color: "#F97316", values: spread(calls) }, { name: "Emails", color: "#8B5CF6", values: spread(emails) }]} />
@@ -371,22 +382,14 @@ export default function SdrDetail({ id }: { id: string }) {
       {tab === "overview" && (
         <>
           <KpiStrip p={profile} />
-          <div className="grid grid-cols-1 xl:grid-cols-[1.25fr_1fr_0.95fr] gap-5">
-            <div className="flex flex-col gap-5 xl:col-span-2">
-              <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-5">
-                <TrendCard p={profile} />
-                <VsTeamCard p={profile} first={first} />
-              </div>
-              <div className="grid grid-cols-1 lg:grid-cols-[0.85fr_1.3fr_1.2fr] gap-5">
-                <RecentActivity p={profile} />
-                <MeetingsTable p={profile} />
-                <SkillGaps p={profile} />
-              </div>
-            </div>
-            <div className="flex flex-col gap-5">
-              <AiSummary p={profile} onCoaching={() => setCoaching(true)} />
-              <ManagerNotes notes={notes} onAdd={() => setNoteOpen(true)} />
-            </div>
+          <div className="grid gap-5 grid-cols-1 [grid-template-areas:'trend'_'vs'_'ai'_'act'_'meet'_'skill'_'notes'] @min-[760px]:grid-cols-2 @min-[760px]:[grid-template-areas:'trend_vs'_'ai_skill'_'ai_act'_'meet_notes'] @min-[1240px]:grid-cols-[0.66fr_1.05fr_1fr_1.02fr] @min-[1240px]:[grid-template-areas:'trend_trend_vs_ai'_'act_meet_skill_notes'] [&>div>section]:h-full">
+            <div className="[grid-area:trend]"><TrendCard p={profile} /></div>
+            <div className="[grid-area:vs]"><VsTeamCard p={profile} first={first} /></div>
+            <div className="[grid-area:ai]"><AiSummary p={profile} onCoaching={() => setCoaching(true)} /></div>
+            <div className="[grid-area:act]"><RecentActivity p={profile} /></div>
+            <div className="[grid-area:meet]"><MeetingsTable p={profile} /></div>
+            <div className="[grid-area:skill]"><SkillGaps p={profile} /></div>
+            <div className="[grid-area:notes]"><ManagerNotes notes={notes} onAdd={() => setNoteOpen(true)} /></div>
           </div>
         </>
       )}
@@ -394,7 +397,7 @@ export default function SdrDetail({ id }: { id: string }) {
       {tab === "performance" && (
         <>
           <KpiStrip p={profile} />
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
             <TrendCard p={profile} title="Performance Trend" />
             <VsTeamCard p={profile} first={first} />
             <SkillGaps p={profile} />
@@ -413,7 +416,7 @@ export default function SdrDetail({ id }: { id: string }) {
       {tab === "activity" && <ActivityTab p={profile} />}
 
       {tab === "calls" && (
-        <div className="grid grid-cols-1 xl:grid-cols-[2fr_1fr] gap-5">
+        <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[2fr_1fr] gap-5">
           <MeetingsTable p={profile} full />
           <Card title="Calls" action={<ViewLink href="/dialer">Open Dialer</ViewLink>}>
             <ul className="space-y-3 text-[13.5px]">

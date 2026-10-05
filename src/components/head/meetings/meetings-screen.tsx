@@ -63,14 +63,14 @@ function FilterTile({ icon: Icon, tone, value, label, sub, active, onClick }: {
 }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={cx("text-left bg-white rounded-2xl border px-4 py-4 transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
+      className={cx("@container min-w-0 text-left bg-white rounded-2xl border px-3.5 py-3.5 transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
         active ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15" : "border-slate-200/80 hover:border-slate-300")}>
-      <div className="flex items-start gap-3.5">
-        <span className={cx("w-12 h-12 rounded-xl grid place-items-center shrink-0", TONE[tone].bg, TONE[tone].fg)}><Icon size={22} strokeWidth={1.9} /></span>
-        <div className="min-w-0">
-          <p className="text-[24px] leading-none font-bold text-slate-900">{value}</p>
-          <p className="text-[13px] text-slate-600 mt-1.5">{label}</p>
-          <p className="text-[12px] text-slate-500 mt-1">{sub}</p>
+      <div className="flex items-start gap-3">
+        <span className={cx("hidden @min-[175px]:grid w-10 h-10 rounded-xl place-items-center shrink-0", TONE[tone].bg, TONE[tone].fg)}><Icon size={19} strokeWidth={1.9} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[21px] leading-none font-bold text-slate-900">{value}</p>
+          <p className="text-[12.5px] text-slate-600 mt-1.5 leading-tight">{label}</p>
+          <p className="text-[11.5px] text-slate-500 mt-1 leading-snug">{sub}</p>
         </div>
       </div>
     </button>
@@ -286,9 +286,9 @@ export default function MeetingsScreen() {
 
       {error && <p className="mb-4 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-100 text-[13px] text-rose-700">{error}</p>}
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
         <div className="min-w-0 space-y-5">
-          <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1250px]:grid-cols-5 gap-4">
             <FilterTile icon={CalendarDays} tone="blue" value={counts.booked} label="Meetings Booked" active={kpi === "all"} onClick={() => { setKpi("all"); setPage(1); }}
               sub={<span className="text-emerald-600 font-semibold">↑ 12% <span className="text-slate-500 font-normal">vs last month</span></span>} />
             <FilterTile icon={Check} tone="green" value={counts.accepted} label="Accepted by AEs" active={kpi === "accepted"} onClick={() => toggleKpi("accepted")}

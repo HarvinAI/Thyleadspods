@@ -62,7 +62,7 @@ export default function HeadGoalAttainment() {
 
       {data && book && (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4 mb-5">
+          <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1060px]:grid-cols-5 gap-4 mb-5">
             <Kpi icon={Target} tone="green" value={kAttain?.display || "—"} label="Team Goal Attainment" delta={kAttain ? deltaProps(kAttain.delta, comparison) : undefined} sub={kAttain?.sub} />
             <Kpi icon={BarChart3} tone="purple" value={kPipe?.display || "—"} label="Pipeline Contribution" delta={kPipe ? deltaProps(kPipe.delta, comparison) : undefined} sub={kPipe?.sub} />
             <Kpi icon={CalendarDays} tone="blue" value={`${kBooked?.display || 0} / ${kTarget?.display || 0}`} label="Meetings Booked" sub={kBooked?.sub} />
@@ -70,9 +70,9 @@ export default function HeadGoalAttainment() {
             <Kpi icon={UserRoundX} tone="red" value={atRisk} label="SDRs at Risk" />
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-5">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5 mb-5">
             <Card
-              className="xl:col-span-2"
+              className="@min-[1060px]:col-span-2"
               title={<span className="text-[18px]">Attainment Trend</span>}
               action={<div className="flex items-center gap-5"><ChartLegend items={[
                 { label: "Target", color: "#DBEAFE", kind: "square" },
@@ -123,7 +123,7 @@ export default function HeadGoalAttainment() {
             </Table>
           </Card>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5">
             <Card title="Why We Are Behind Target">
               <HBars labelWidth={170} valueWidth={44} rows={BEHIND_REASONS.map((r) => ({ label: r.label, value: r.pct, max: 40, display: `${r.pct}%`, color: r.color }))} />
             </Card>

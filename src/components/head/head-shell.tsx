@@ -122,6 +122,7 @@ function Sidebar() {
 }
 
 function TopBar({ state }: { state: RangeState }) {
+  const pathname = usePathname() || "/";
   const { user, logout } = useAuth();
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -135,12 +136,14 @@ function TopBar({ state }: { state: RangeState }) {
   const name = user?.name || user?.email || "";
   return (
     <header className="sticky top-0 z-30 h-[72px] shrink-0 bg-white/95 backdrop-blur border-b border-slate-200/70 px-8 flex items-center gap-4">
+      {pathname === "/" && (
       <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/accounts?q=${encodeURIComponent(q.trim())}`); }}
         className="flex items-center gap-2.5 h-11 w-full max-w-[640px] px-4 rounded-xl border border-slate-200 bg-white">
         <Search size={17} className="text-slate-400" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for accounts, SDRs, campaigns, meetings..."
           className="flex-1 min-w-0 bg-transparent text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
       </form>
+      )}
       <div className="ml-auto flex items-center gap-4">
         <RangePicker preset={state.preset} range={state.range} onChange={state.setRange} />
         <button type="button" className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Notifications">
@@ -179,7 +182,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
           <TopBar state={state} />
-          <main id="app-scroll-main" className="head-main flex-1 overflow-auto"><WorkspaceBanner />{children}</main>
+          <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner />{children}</main>
         </div>
       </div>
     </HeadRangeContext.Provider>
