@@ -8,6 +8,8 @@ import { Search, Loader2, ExternalLink, RefreshCw, Megaphone, Pause, Check } fro
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { PageLoader } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
+import { isHeadUser } from "@/components/head/head-shell";
+import HeadCampaigns from "@/components/head/campaigns/head-campaigns";
 
 type CampaignRow = {
   id: number;
@@ -124,7 +126,7 @@ function ProgressRing({ percent, kind }: { percent: number; kind: StatusKind }) 
   );
 }
 
-export default function CampaignsPage() {
+function AgencyCampaignsPage() {
   const { user, hydrated } = useAuth();
   const router = useRouter();
   const [data, setData] = useState<ListResponse | null>(null);
@@ -361,4 +363,9 @@ function StatCell({ value, sub }: { value: number; sub?: string }) {
       )}
     </div>
   );
+}
+
+export default function CampaignsPage() {
+  const { user } = useAuth();
+  return isHeadUser(user) ? <HeadCampaigns /> : <AgencyCampaignsPage />;
 }

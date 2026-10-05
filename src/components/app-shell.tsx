@@ -7,6 +7,7 @@ import Sidebar from "@/components/sidebar";
 import ClientPortal from "@/components/client-portal";
 import NotificationFlash from "@/components/notification-flash";
 import WorkspaceBanner from "@/components/workspace-banner";
+import HeadShell, { isHeadUser } from "@/components/head/head-shell";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, hydrated } = useAuth();
@@ -41,6 +42,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {isAccountDetail ? children : <ClientPortal />}
         <NotificationFlash />
       </div>
+    );
+  }
+
+  if (isHeadUser(user)) {
+    return (
+      <>
+        <HeadShell>{children}</HeadShell>
+        <NotificationFlash />
+      </>
     );
   }
 

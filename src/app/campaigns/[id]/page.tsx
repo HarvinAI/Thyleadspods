@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/auth-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { PageLoader } from "@/components/page-loader";
 import { ArrowLeft, ExternalLink, Megaphone, Mail, Users, Send, Layers, Settings, RefreshCw } from "lucide-react";
+import { isHeadUser } from "@/components/head/head-shell";
+import HeadCampaignDetail from "@/components/head/campaigns/head-campaign-detail";
 
 type Analytics = {
   campaign_id: number;
@@ -95,8 +97,7 @@ function statusStyle(s: string): { bg: string; text: string; dot: string; label:
   return { bg: "bg-slate-100", text: "text-slate-600", dot: "bg-slate-400", label: s || "Unknown" };
 }
 
-export default function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+function AgencyCampaignDetailPage({ id }: { id: string }) {
   const { user, hydrated } = useAuth();
   const [data, setData] = useState<DetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -367,4 +368,10 @@ function MetricCard({ label, value, sub, accent }: { label: string; value: strin
       {sub && <p className="text-[11px] text-slate-500 mt-1.5">{sub}</p>}
     </div>
   );
+}
+
+export default function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { user } = useAuth();
+  return isHeadUser(user) ? <HeadCampaignDetail id={id} /> : <AgencyCampaignDetailPage id={id} />;
 }

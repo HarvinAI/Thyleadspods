@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import MeetingsBooked from "@/components/command-center/meetings-booked";
+import HeadMeetingsBooked from "@/components/head/cc/head-meetings-booked";
+import { isHeadUser } from "@/components/head/head-shell";
 import { useAuth } from "@/lib/auth-context";
 
 export default function MeetingsBookedPage() {
@@ -15,5 +17,5 @@ export default function MeetingsBookedPage() {
   }, [user, allowed, router]);
 
   if (!user || !allowed) return null;
-  return <MeetingsBooked />;
+  return isHeadUser(user) ? <HeadMeetingsBooked /> : <MeetingsBooked />;
 }
