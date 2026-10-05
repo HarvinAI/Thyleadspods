@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sdrDeniesProject } from "@/lib/sdr-campaign-scope";
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
@@ -59,10 +60,15 @@ async function markReplies(campaignId: number, leads: Lead[]): Promise<void> {
   }
 }
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (isDemoCampaignLocalId(id)) return NextResponse.json(demoCampaignAudience(id));
   await connectDB();
+  const scopeActor = req.nextUrl.searchParams.get("actor") || "";
+  if (scopeActor) {
+    const owner = await ClientCampaign.findOne({ id }).select("projectId").lean<{ projectId?: string } | null>();
+    if (await sdrDeniesProject(scopeActor, owner?.projectId || "")) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   const snap = await CampaignSnapshot.findOne({ localId: id }).select("projectId smartleadCampaignId leadSample totalLeads coverageDomains syncedAt sequences emailAccounts").lean<{ projectId?: string; smartleadCampaignId?: number; leadSample?: Lead[]; totalLeads?: number; coverageDomains?: string[]; syncedAt?: Date; sequences?: unknown[]; emailAccounts?: unknown[] } | null>();
 
   if (!snap?.syncedAt) {

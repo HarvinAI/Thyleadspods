@@ -424,10 +424,11 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
     if (isDemo || !user?.email) return;
     let cancelled = false;
     const enc = encodeURIComponent(id);
+    const who = `actor=${encodeURIComponent(user.email)}`;
     Promise.all([
-      fetch(`/api/client-campaigns/${enc}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("Campaign not found")))),
-      fetch(`/api/client-campaigns/${enc}/sequence-breakup`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-      fetch(`/api/client-campaigns/${enc}/audience`, { cache: "no-store" }).then((r) => r.json()).catch(() => null),
+      fetch(`/api/client-campaigns/${enc}?${who}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("Campaign not found")))),
+      fetch(`/api/client-campaigns/${enc}/sequence-breakup?${who}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+      fetch(`/api/client-campaigns/${enc}/audience?${who}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null),
     ])
       .then(([detail, breakup, audience]) => { if (!cancelled) setD(fromReal(id, detail, breakup, audience)); })
       .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : "Could not load this campaign"); });

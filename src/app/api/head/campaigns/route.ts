@@ -5,6 +5,7 @@ import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import Project from "@/lib/models/project";
 import ClientDetail from "@/lib/models/client-detail";
 import { tenancyOf, visibleProjectIds } from "@/lib/tenancy";
+import { sdrIdentity } from "@/lib/sdr-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,8 @@ export async function GET(req: NextRequest) {
   const tenancy = await tenancyOf(actor);
   if (tenancy.kind !== "enterprise") return NextResponse.json({ campaigns: [], projects: [] });
 
-  const pids = await visibleProjectIds(actor);
+  const sdr = await sdrIdentity(actor);
+  const pids = sdr && !sdr.viaImpersonation ? sdr.projectIds : await visibleProjectIds(actor);
   const [campaigns, projects] = await Promise.all([
     ClientCampaign.find({ projectId: { $in: pids }, status: { $ne: "archived" } })
       .select("id projectId name status owner description createdAt smartleadCampaignId sequenceSteps targetLeads month year updatedAt")

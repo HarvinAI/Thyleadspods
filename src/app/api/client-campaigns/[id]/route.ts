@@ -18,6 +18,7 @@ import {
 } from "@/lib/smartlead";
 import { isDemoCampaignLocalId, demoCampaignIntel } from "@/lib/demo-data";
 import { enforceCampaignName, defaultCampaignName } from "@/lib/campaign-naming";
+import { sdrDeniesProject } from "@/lib/sdr-campaign-scope";
 import { removeImportedTemplatesForCampaign } from "@/lib/templates-sync";
 
 type LeanCampaign = Record<string, unknown> & {
@@ -150,6 +151,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const campaign = await ClientCampaign.findOne({ id }).lean<LeanCampaign | null>();
   if (!campaign) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (await sdrDeniesProject(req.nextUrl.searchParams.get("actor") || "", campaign.projectId)) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   const { _id, __v, ...rest } = campaign as Record<string, unknown>;
   void _id; void __v;

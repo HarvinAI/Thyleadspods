@@ -259,7 +259,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
   const [draft, setDraft] = useState("");
   const [priority, setPriority] = useState(false);
   const [campOpen, setCampOpen] = useState(false);
-  const [modal, setModal] = useState<ModalKind>("");
+  const [modal, setModal] = useState<ModalKind>(() => (params.get("view") === "contacts" ? "contacts" : ""));
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
   const [form, setForm] = useState(view.profile);

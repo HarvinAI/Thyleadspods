@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
 import { useRouter } from "next/navigation";
@@ -369,6 +369,6 @@ function StatCell({ value, sub }: { value: number; sub?: string }) {
 
 export default function CampaignsPage() {
   const { user } = useAuth();
-  if (isSdrUser(user)) return <SdrCampaigns />;
+  if (isSdrUser(user)) return <Suspense fallback={null}><SdrCampaigns /></Suspense>;
   return isHeadUser(user) ? <HeadCampaigns /> : <AgencyCampaignsPage />;
 }

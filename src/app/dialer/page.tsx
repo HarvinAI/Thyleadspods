@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
 import { PageLoader } from "@/components/page-loader";
@@ -99,7 +99,7 @@ export default function DialerPage() {
   const { user } = useAuth();
   const canAccess = !!user && hasTabAccess(user.role, user.accessTabs, "dialer");
   if (!user) return null;
-  if (isSdrUser(user)) return <SdrDialer />;
+  if (isSdrUser(user)) return <Suspense fallback={null}><SdrDialer /></Suspense>;
   if (!canAccess) {
     return <div className="px-8 py-16 text-center text-sm text-slate-500">You don&apos;t have access to the Dialer.</div>;
   }
