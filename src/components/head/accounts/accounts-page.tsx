@@ -278,7 +278,7 @@ export default function HeadAccountsPage() {
       <div className={cx("grid grid-cols-1 gap-4 items-start", current && "@min-[1180px]:grid-cols-[minmax(0,1fr)_340px]")}>
         <div className="min-w-0 bg-white rounded-2xl border border-slate-200/80 p-4">
           <div className="flex items-center gap-2.5 flex-wrap mb-3">
-            <SearchBox placeholder="Search accounts by name, domain, industry..." value={q} onChange={(v) => { setQ(v); setPage(1); }} className="flex-1 min-w-[220px]" />
+            <SearchBox placeholder="Search accounts by name, domain, industry..." value={q} onChange={(v) => { setQ(v); setPage(1); }} className={cx("flex-1 min-w-[220px]", current && "basis-full")} />
             <SelectPill value={industry === ALL ? "Industry" : industry} options={options.industry} onChange={(v) => { setIndustry(v); setPage(1); }} />
             <SelectPill value={intent === ALL ? "Intent Level" : intent} options={[ALL, "High", "Medium", "Low"]} onChange={(v) => { setIntent(v); setPage(1); }} />
             <SelectPill value={status === ALL ? "Account Status" : status} options={[ALL, ...STATUSES]} onChange={(v) => { setStatus(v); setPage(1); }} />
