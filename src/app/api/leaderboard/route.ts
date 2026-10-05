@@ -162,9 +162,9 @@ export async function GET(req: NextRequest) {
     .select("email avatarUrl name").lean<Array<{ email?: string; avatarUrl?: string; name?: string }>>();
   const photos = new Map(people.map((p) => [(p.email || "").toLowerCase(), p.avatarUrl || ""]));
   const active = new Set(people.map((p) => (p.email || "").toLowerCase()));
-  const squads = SQUADS.map((s) => ({ ...s, members: s.members.filter((m) => active.has(m.email.toLowerCase())) }));
+  const liveSquads = squads.map((s) => ({ ...s, members: s.members.filter((m) => active.has(m.email.toLowerCase())) }));
 
-  const boards = await Promise.all(squads.map(async (squad) => ({
+  const boards = await Promise.all(liveSquads.map(async (squad) => ({
     key: squad.key,
     label: squad.label,
     blurb: squad.blurb,

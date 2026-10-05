@@ -4,6 +4,7 @@ import Project from "@/lib/models/project";
 import { purgeProject } from "@/lib/purge-project";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
+import { memberFootprint, handOverMember } from "@/lib/member-handover";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { REMOVED_SEED_EMAILS, getSeedUser } from "@/lib/seed-users";
@@ -214,6 +215,42 @@ export async function DELETE(req: NextRequest) {
     }
   }
 
+  let handedOver: Record<string, number> | null = null;
+  if (target.role !== "client") {
+    const transferTo = (req.nextUrl.searchParams.get("transferTo") || "").trim();
+    const from = { email: targetEmail, name: target.name || "" };
+    if (!transferTo) {
+      const footprint = await memberFootprint(from);
+      if (footprint.total > 0) {
+        return NextResponse.json({
+          error: "Hand this member's work to someone before deleting them.",
+          needsHandover: true,
+          footprint,
+        }, { status: 409 });
+      }
+    } else {
+      const recipient = await UserModel.findById(transferTo)
+        .select("email name role status accountType companyId")
+        .lean<{ email?: string; name?: string; role?: string; status?: string; accountType?: string; companyId?: string } | null>()
+        .catch(() => null);
+      if (!recipient || transferTo === id || (recipient.email || "").toLowerCase() === targetEmail) {
+        return NextResponse.json({ error: "Choose someone else to hand over to." }, { status: 400 });
+      }
+      if (recipient.role === "client" || recipient.status === "rejected" || recipient.status === "pending") {
+        return NextResponse.json({ error: "That person can't take over this work." }, { status: 400 });
+      }
+      const sideOf = (u: { accountType?: string; companyId?: string }) => `${u.accountType === "enterprise" ? "enterprise" : "agency"}:${u.accountType === "enterprise" ? u.companyId || "" : ""}`;
+      if (sideOf(recipient) !== sideOf(target)) {
+        return NextResponse.json({ error: "Work can only be handed to someone in the same workspace." }, { status: 400 });
+      }
+      handedOver = await handOverMember(
+        from,
+        { email: (recipient.email || "").toLowerCase(), name: recipient.name || recipient.email || "" },
+        { reassignMeetings: req.nextUrl.searchParams.get("keepMeetings") !== "1" },
+      );
+    }
+  }
+
   if (targetEmail) {
     await DeletedSeedEmail.updateOne(
       { email: targetEmail },
@@ -224,7 +261,7 @@ export async function DELETE(req: NextRequest) {
 
   await UserModel.findByIdAndDelete(id);
 
-  return NextResponse.json({ ok: true, deletedEmail: target.email || "", purged });
+  return NextResponse.json({ ok: true, deletedEmail: target.email || "", purged, handedOver });
 }
 
 export async function PATCH(req: NextRequest) {
