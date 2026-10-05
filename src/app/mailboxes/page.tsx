@@ -7,6 +7,8 @@ import { Mail, Search, Loader2, RefreshCw, AlertTriangle, CheckCircle2, Flame, B
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { MailboxRow, type Mailbox } from "@/components/client/client-mailboxes";
+import { isHeadUser } from "@/components/head/head-shell";
+import HeadMailboxes from "@/components/head/mailboxes/head-mailboxes";
 
 type ProjectRef = { projectId: string; clientName: string };
 
@@ -67,7 +69,7 @@ function fmtRelative(iso: string | null | undefined): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export default function MasterMailboxesPage() {
+function MasterMailboxesPage() {
   const { user, hydrated } = useAuth();
   const canAccess = !!user && hasTabAccess(user.role, user.accessTabs, "mailboxes");
 
@@ -1019,4 +1021,10 @@ function UnblockActions({ m, unblocking, onRetry, actorEmail, onNotified }: { m:
       </a>
     </div>
   );
+}
+
+export default function MasterMailboxesPageRoute() {
+  const { user } = useAuth();
+  if (user && isHeadUser(user)) return <HeadMailboxes actorEmail={user.email} />;
+  return <MasterMailboxesPage />;
 }

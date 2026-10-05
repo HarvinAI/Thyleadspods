@@ -10,6 +10,8 @@ import { toE164, looksDialable, pastedNumber } from "@/lib/dialer-number";
 import { announceCallEnded } from "@/components/dialer/call-wrap-up";
 import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
 import { StarRow } from "@/components/dialer/star-row";
+import { isHeadUser } from "@/components/head/head-shell";
+import { HeadDialerDashboard } from "@/components/head/dialer/head-dialer-dashboard";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
   Search, RefreshCw, AlertTriangle, Play, Plug, Loader2, Trash2, Plus, X, Tag,
@@ -98,10 +100,10 @@ export default function DialerPage() {
   if (!canAccess) {
     return <div className="px-8 py-16 text-center text-sm text-slate-500">You don&apos;t have access to the Dialer.</div>;
   }
-  return <DialerWorkspace actorEmail={user.email} />;
+  return <DialerWorkspace actorEmail={user.email} head={isHeadUser(user)} />;
 }
 
-export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { actorEmail: string; client?: string; canCall?: boolean }) {
+export function DialerWorkspace({ actorEmail, client = "", canCall = true, head = false }: { actorEmail: string; client?: string; canCall?: boolean; head?: boolean }) {
 
   const [tab, setTab] = useState<SubTab>("dashboard");
   const [configured, setConfigured] = useState<boolean | null>(null);
@@ -158,8 +160,19 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
   const mayCall = canCall && (!viewing || !!viewing.canCall);
 
   return (
-    <div className="h-full flex flex-col bg-[#F8F8F7]">
-      <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-start justify-between gap-4 flex-wrap shrink-0">
+    <div className={head ? "h-full flex flex-col bg-[#F6F7F9]" : "h-full flex flex-col bg-[#F8F8F7]"}>
+      <header className={head
+        ? "bg-white border-b border-slate-200 px-8 py-5 flex items-center justify-between gap-4 flex-wrap shrink-0"
+        : "bg-white border-b border-slate-200 px-6 py-3 flex items-start justify-between gap-4 flex-wrap shrink-0"}>
+        {head ? (
+          <div className="flex items-center gap-3.5">
+            <span className="w-11 h-11 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Phone size={20} /></span>
+            <div>
+              <h1 className="text-[20px] font-bold text-slate-900">Dialer</h1>
+              <p className="text-[13px] text-slate-500">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
+            </div>
+          </div>
+        ) : (
         <div>
           <h1 className="text-base font-bold text-slate-900 inline-flex items-center gap-2">
             <span className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] grid place-items-center"><Phone size={16} /></span>
@@ -167,6 +180,7 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
           </h1>
           <p className="text-[11px] text-slate-500 mt-0.5">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
         </div>
+        )}
         {canSee.length > 0 && (
           <span className="inline-flex items-center gap-1.5">
             <Eye size={13} className="text-slate-400" />
@@ -191,8 +205,8 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
       </header>
 
       <div className="flex-1 flex min-h-0">
-        <aside className="w-60 shrink-0 border-r border-slate-200 bg-white overflow-y-auto">
-          <div className="p-3 space-y-5">
+        <aside className={head ? "w-64 shrink-0 border-r border-slate-200 bg-white overflow-y-auto" : "w-60 shrink-0 border-r border-slate-200 bg-white overflow-y-auto"}>
+          <div className={head ? "p-4 space-y-6" : "p-3 space-y-5"}>
             {SUBTAB_GROUPS.map((group) => {
               const items = group.items.filter((t) => canCall || !["lists", "users", "numbers"].includes(t.key));
               if (items.length === 0) return null;
@@ -223,11 +237,17 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
                 </div>
               );
             })}
+            {head && canCall && (
+              <button onClick={() => setTab("numbers")}
+                className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl border border-[#C94C1E]/40 text-[#C94C1E] text-[13.5px] font-semibold hover:bg-[#FEF3EE]">
+                <Phone size={15} /> Buy Numbers
+              </button>
+            )}
           </div>
         </aside>
 
         <main className="flex-1 min-w-0 overflow-y-auto px-8 py-6 space-y-5">
-      {configured === false && <NotConnected />}
+      {configured === false && !(head && tab === "dashboard") && <NotConnected />}
 
       {viewMember && (
         <div className="rounded-xl border border-[#C94C1E]/30 bg-[#FEF3EE] px-4 py-2.5 flex items-center gap-2 text-[12.5px] text-[#C94C1E]">
@@ -274,9 +294,10 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
         </div>
       )}
 
+      {configured === false && head && tab === "dashboard" && <HeadDialerDashboard actorEmail={actorEmail} scopeQs={scopeQs} />}
       {configured !== false && (
         <>
-          {tab === "dashboard" && <DashboardTab actorEmail={actorEmail} scopeQs={scopeQs} />}
+          {tab === "dashboard" && (head ? <HeadDialerDashboard actorEmail={actorEmail} scopeQs={scopeQs} /> : <DashboardTab actorEmail={actorEmail} scopeQs={scopeQs} />)}
           {tab === "calls" && <CallLogsTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} onCall={setActive} softphone={softphone ?? undefined} />}
           {tab === "autodial" && <AutodialTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} client={client} />}
           {tab === "lists" && <ContactListsTab actorEmail={actorEmail} client={client} />}
