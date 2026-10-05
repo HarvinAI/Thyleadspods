@@ -1,8 +1,9 @@
 "use client";
 
-import HeadOnly from "@/components/head/accounts/head-only";
+import RoleRoute from "@/components/sdr/role-route";
 import HeadAccountsPage from "@/components/head/accounts/accounts-page";
+import SdrAccounts from "@/components/sdr/accounts/sdr-accounts";
 
 export default function AccountsRoute() {
-  return <HeadOnly><HeadAccountsPage /></HeadOnly>;
+  return <RoleRoute head={<HeadAccountsPage />} sdr={<SdrAccounts />} />;
 }

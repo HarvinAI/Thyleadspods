@@ -7,6 +7,7 @@ import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { PageLoader } from "@/components/page-loader";
 import { ArrowLeft, ExternalLink, Megaphone, Mail, Users, Send, Layers, Settings, RefreshCw } from "lucide-react";
 import { isHeadUser } from "@/components/head/head-shell";
+import { isSdrUser } from "@/components/sdr/sdr-user";
 import HeadCampaignDetail from "@/components/head/campaigns/head-campaign-detail";
 
 type Analytics = {
@@ -373,5 +374,5 @@ function MetricCard({ label, value, sub, accent }: { label: string; value: strin
 export default function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { user } = useAuth();
-  return isHeadUser(user) ? <HeadCampaignDetail id={id} /> : <AgencyCampaignDetailPage id={id} />;
+  return isHeadUser(user) || isSdrUser(user) ? <HeadCampaignDetail id={id} /> : <AgencyCampaignDetailPage id={id} />;
 }

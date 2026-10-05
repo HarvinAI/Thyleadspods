@@ -11,6 +11,8 @@ import { announceCallEnded } from "@/components/dialer/call-wrap-up";
 import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
 import { StarRow } from "@/components/dialer/star-row";
 import { isHeadUser } from "@/components/head/head-shell";
+import { isSdrUser } from "@/components/sdr/sdr-user";
+import SdrDialer from "@/components/sdr/dialer/sdr-dialer";
 import { HeadDialerDashboard } from "@/components/head/dialer/head-dialer-dashboard";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
@@ -97,6 +99,7 @@ export default function DialerPage() {
   const { user } = useAuth();
   const canAccess = !!user && hasTabAccess(user.role, user.accessTabs, "dialer");
   if (!user) return null;
+  if (isSdrUser(user)) return <SdrDialer />;
   if (!canAccess) {
     return <div className="px-8 py-16 text-center text-sm text-slate-500">You don&apos;t have access to the Dialer.</div>;
   }

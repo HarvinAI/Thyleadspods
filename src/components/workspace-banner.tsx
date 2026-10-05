@@ -5,7 +5,7 @@ import { ShieldAlert, LogOut, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 
-type Acting = { companyId: string; name?: string; until: string } | null;
+type Acting = { companyId: string; name?: string; until: string; role?: string; as?: string } | null;
 
 export default function WorkspaceBanner() {
   const { user } = useAuth();
@@ -47,7 +47,9 @@ export default function WorkspaceBanner() {
     <div className="sticky top-0 z-40 bg-[#C94C1E] text-white px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
       <span className="inline-flex items-center gap-2 text-[12.5px] font-medium">
         <ShieldAlert size={14} />
-        Working inside <b>{acting.name || acting.companyId}</b> with full control
+        {acting.role === "sdr"
+          ? <>Viewing <b>{acting.name || acting.companyId}</b> as SDR <b>{acting.as}</b></>
+          : <>Working inside <b>{acting.name || acting.companyId}</b> with full control</>}
         <span className="opacity-75">· {minsLeft} min left</span>
       </span>
       <button onClick={() => void leave()} disabled={busy}

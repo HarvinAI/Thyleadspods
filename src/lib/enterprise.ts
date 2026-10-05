@@ -129,7 +129,7 @@ export async function enterpriseActor(email: string): Promise<EnterpriseActor | 
       email: u.email,
       name: u.name || "",
       companyId: acting.companyId,
-      entRole: "ent_admin",
+      entRole: acting.role,
       company: await companyById(acting.companyId),
     };
   }

@@ -9,6 +9,8 @@ import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { PageLoader } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { isHeadUser } from "@/components/head/head-shell";
+import { isSdrUser } from "@/components/sdr/sdr-user";
+import SdrCampaigns from "@/components/sdr/campaigns/sdr-campaigns";
 import HeadCampaigns from "@/components/head/campaigns/head-campaigns";
 
 type CampaignRow = {
@@ -367,5 +369,6 @@ function StatCell({ value, sub }: { value: number; sub?: string }) {
 
 export default function CampaignsPage() {
   const { user } = useAuth();
+  if (isSdrUser(user)) return <SdrCampaigns />;
   return isHeadUser(user) ? <HeadCampaigns /> : <AgencyCampaignsPage />;
 }

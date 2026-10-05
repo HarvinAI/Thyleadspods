@@ -34,6 +34,8 @@ const UserSchema = new Schema({
 
   impersonatingCompanyId: { type: String, default: "" },
   impersonatingUntil: { type: Date, default: null },
+  impersonatingRole: { type: String, default: "" },
+  impersonatingAs: { type: String, default: "" },
 
   orgId: { type: String, default: "" },
   orgRole: { type: String, enum: ["", "org_admin", "member"], default: "" },

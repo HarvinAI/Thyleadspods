@@ -7,6 +7,8 @@ import { PageLoader } from "@/components/page-loader";
 import { UserAvatar } from "@/components/user-avatar";
 import { MemberProfile } from "@/components/leaderboard/member-profile";
 import { isHeadUser } from "@/components/head/head-shell";
+import { isSdrUser } from "@/components/sdr/sdr-user";
+import SdrLeaderboard from "@/components/sdr/leaderboard/sdr-leaderboard";
 import HeadLeaderboard from "@/components/head/leaderboard/head-leaderboard";
 
 type Row = {
@@ -314,6 +316,7 @@ function LeaderboardPage() {
 
 export default function LeaderboardPageRoute() {
   const { user } = useAuth();
+  if (user && isSdrUser(user)) return <SdrLeaderboard />;
   if (user && isHeadUser(user)) return <HeadLeaderboard actorEmail={user.email} />;
   return <LeaderboardPage />;
 }

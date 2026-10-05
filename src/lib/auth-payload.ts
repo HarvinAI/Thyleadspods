@@ -21,6 +21,7 @@ export type PublicUser = {
   impersonating: boolean;
   companyId: string;
   entRole: "" | "ent_admin" | "sdr" | "ae";
+  actingAs: string;
   company: { companyId: string; name: string; domain: string; logoUrl: string } | null;
 };
 
@@ -42,7 +43,7 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
   if (acting) {
     accountType = "enterprise";
     companyId = acting.companyId;
-    entRole = "ent_admin";
+    entRole = acting.role;
   }
 
   let company: CompanyDoc | null = null;
@@ -69,6 +70,7 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
     canViewAllAttendance: !!doc.canViewAllAttendance,
     accountType,
     impersonating,
+    actingAs: acting?.as || "",
     companyId,
     entRole,
     company: company

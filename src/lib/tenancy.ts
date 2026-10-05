@@ -31,16 +31,23 @@ export async function tenancyOf(actorEmail: string): Promise<Tenancy> {
     : { kind: "agency" };
 }
 
-export async function activeImpersonation(actorEmail: string): Promise<{ companyId: string; until: string } | null> {
+export type ActingAs = { companyId: string; until: string; role: "ent_admin" | "sdr"; as: string };
+
+export async function activeImpersonation(actorEmail: string): Promise<ActingAs | null> {
   const e = String(actorEmail || "").trim().toLowerCase();
   if (!e) return null;
   await connectDB();
   const u = await UserModel.findOne({ email: e })
-    .select("impersonatingCompanyId impersonatingUntil")
-    .lean<{ impersonatingCompanyId?: string; impersonatingUntil?: Date | null } | null>();
+    .select("impersonatingCompanyId impersonatingUntil impersonatingRole impersonatingAs")
+    .lean<{ impersonatingCompanyId?: string; impersonatingUntil?: Date | null; impersonatingRole?: string; impersonatingAs?: string } | null>();
   const until = u?.impersonatingUntil ? new Date(u.impersonatingUntil).getTime() : 0;
   if (!u?.impersonatingCompanyId || until <= Date.now()) return null;
-  return { companyId: u.impersonatingCompanyId, until: new Date(until).toISOString() };
+  return {
+    companyId: u.impersonatingCompanyId,
+    until: new Date(until).toISOString(),
+    role: u.impersonatingRole === "sdr" ? "sdr" : "ent_admin",
+    as: String(u.impersonatingAs || ""),
+  };
 }
 
 export function companyScope(t: Tenancy): Record<string, unknown> {

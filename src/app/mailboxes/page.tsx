@@ -8,6 +8,8 @@ import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { MailboxRow, type Mailbox } from "@/components/client/client-mailboxes";
 import { isHeadUser } from "@/components/head/head-shell";
+import { isSdrUser } from "@/components/sdr/sdr-user";
+import SdrMailboxes from "@/components/sdr/mailboxes/sdr-mailboxes";
 import HeadMailboxes from "@/components/head/mailboxes/head-mailboxes";
 
 type ProjectRef = { projectId: string; clientName: string };
@@ -1025,6 +1027,7 @@ function UnblockActions({ m, unblocking, onRetry, actorEmail, onNotified }: { m:
 
 export default function MasterMailboxesPageRoute() {
   const { user } = useAuth();
+  if (user && isSdrUser(user)) return <SdrMailboxes />;
   if (user && isHeadUser(user)) return <HeadMailboxes actorEmail={user.email} />;
   return <MasterMailboxesPage />;
 }

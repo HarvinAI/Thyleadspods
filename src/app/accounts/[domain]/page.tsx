@@ -1,10 +1,11 @@
 "use client";
 
 import { use } from "react";
-import HeadOnly from "@/components/head/accounts/head-only";
+import RoleRoute from "@/components/sdr/role-route";
 import HeadAccountDetail from "@/components/head/accounts/account-detail";
 
 export default function AccountDetailRoute({ params }: { params: Promise<{ domain: string }> }) {
   const { domain } = use(params);
-  return <HeadOnly><HeadAccountDetail domain={decodeURIComponent(domain)} /></HeadOnly>;
+  const page = <HeadAccountDetail domain={decodeURIComponent(domain)} />;
+  return <RoleRoute head={page} sdr={page} />;
 }

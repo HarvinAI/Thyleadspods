@@ -1,8 +1,9 @@
 "use client";
 
-import HeadOnly from "@/components/head/accounts/head-only";
+import RoleRoute from "@/components/sdr/role-route";
 import HeadLiveSignals from "@/components/head/accounts/live-signals";
+import SdrIntelligence from "@/components/sdr/intelligence/sdr-intelligence";
 
 export default function SignalsRoute() {
-  return <HeadOnly><HeadLiveSignals /></HeadOnly>;
+  return <RoleRoute head={<HeadLiveSignals />} sdr={<SdrIntelligence />} />;
 }

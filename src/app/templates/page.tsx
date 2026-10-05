@@ -10,6 +10,8 @@ import { SkeletonCards } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { htmlToPlainPreview, templateBodyToHtml, type Temperature } from "@/lib/templates-helpers";
 import { isHeadUser } from "@/components/head/head-shell";
+import { isSdrUser } from "@/components/sdr/sdr-user";
+import SdrTemplates from "@/components/sdr/templates/sdr-templates";
 import HeadTemplates from "@/components/head/templates/head-templates";
 
 type Lifecycle = "running" | "past" | "managed";
@@ -536,5 +538,6 @@ function TemplateListRow({ t, hideClient, onOpen }: { t: LibraryTemplate; hideCl
 
 export default function TemplateLibraryPage() {
   const { user } = useAuth();
+  if (isSdrUser(user)) return <SdrTemplates />;
   return isHeadUser(user) ? <HeadTemplates /> : <AgencyTemplateLibraryPage />;
 }

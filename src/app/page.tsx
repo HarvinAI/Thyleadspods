@@ -8,12 +8,12 @@ import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import ProjectTable from "@/components/project-table";
 import CommandCenter from "@/components/command-center/command-center";
+import SdrHome from "@/components/sdr/home/sdr-home";
 import DashboardHeader from "@/components/dashboard-header";
 import StatCards from "@/components/stat-cards";
 import PodDashboard from "@/components/pod-dashboard";
 import SendPortalCredentials from "@/components/send-portal-credentials";
 import { Eye, Sparkles, Loader2, BarChart3 } from "lucide-react";
-import { sdrWorkspaceId } from "@/lib/sdr-workspace";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -54,7 +54,7 @@ export default function Dashboard() {
 
   const isEnterprise = user?.accountType === "enterprise";
   const isEntSdr = isEnterprise && user?.entRole === "sdr";
-  const sdrHome = isEntSdr ? sdrWorkspaceId(projects, user) : "";
+  const sdrHome = "";
   const isEntHead = isEnterprise && user?.entRole === "ent_admin";
 
   const dashboardHidden = !!user && !isEnterprise && !hasTabAccess(user.role, user.accessTabs, "dashboard");
@@ -68,7 +68,7 @@ export default function Dashboard() {
 
   if (!user) return null;
   if (dashboardHidden) return null;
-  if (isEntSdr) return null;
+  if (isEntSdr) return <SdrHome />;
   if (isEntHead) return <CommandCenter />;
 
   if (user.role === "pod" && !isEnterprise) {

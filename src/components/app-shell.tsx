@@ -8,6 +8,8 @@ import ClientPortal from "@/components/client-portal";
 import NotificationFlash from "@/components/notification-flash";
 import WorkspaceBanner from "@/components/workspace-banner";
 import HeadShell, { isHeadUser } from "@/components/head/head-shell";
+import SdrShell from "@/components/sdr/sdr-shell";
+import { isSdrUser } from "@/components/sdr/sdr-user";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, hydrated } = useAuth();
@@ -42,6 +44,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {isAccountDetail ? children : <ClientPortal />}
         <NotificationFlash />
       </div>
+    );
+  }
+
+  if (isSdrUser(user)) {
+    return (
+      <>
+        <SdrShell>{children}</SdrShell>
+        <NotificationFlash />
+      </>
     );
   }
 

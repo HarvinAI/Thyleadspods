@@ -68,9 +68,20 @@ export async function POST(req: NextRequest) {
   const company = await EnterpriseCompany.findOne({ companyId }).lean<{ companyId: string; name: string } | null>();
   if (!company) return NextResponse.json({ error: "No such company" }, { status: 404 });
 
+  const role = body.role === "sdr" ? "sdr" : "ent_admin";
+  let as = "";
+  if (role === "sdr") {
+    const wanted = String(body.asEmail || "").toLowerCase().trim();
+    const sdr = await UserModel.findOne({
+      companyId, accountType: "enterprise", entRole: "sdr", ...(wanted ? { email: wanted } : {}),
+    }).sort({ createdAt: 1 }).select("email").lean<{ email?: string } | null>();
+    if (!sdr?.email) return NextResponse.json({ error: wanted ? "That SDR is not in this company" : "This company has no SDRs yet" }, { status: 404 });
+    as = sdr.email;
+  }
+
   const until = new Date(Date.now() + SWITCH_MINUTES * 60_000);
   await UserModel.updateOne({ email: actor }, {
-    $set: { impersonatingCompanyId: companyId, impersonatingUntil: until },
+    $set: { impersonatingCompanyId: companyId, impersonatingUntil: until, impersonatingRole: role, impersonatingAs: as },
   });
 
   await ExecutionAudit.create({
@@ -81,7 +92,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    acting: { companyId, name: company.name, until: until.toISOString() },
+    acting: { companyId, name: company.name, until: until.toISOString(), role, as },
     expiresInMinutes: SWITCH_MINUTES,
   });
 }
@@ -94,7 +105,7 @@ export async function DELETE(req: NextRequest) {
   await connectDB();
   const was = await activeImpersonation(actor);
   await UserModel.updateOne({ email: actor }, {
-    $set: { impersonatingCompanyId: "", impersonatingUntil: null },
+    $set: { impersonatingCompanyId: "", impersonatingUntil: null, impersonatingRole: "", impersonatingAs: "" },
   });
   if (was) {
     await ExecutionAudit.create({
