@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Loader2, Send, X, Check, Bold, Italic, Underline, Strikethrough, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Link2, Paperclip, RemoveFormatting, Sparkles, CalendarClock } from "lucide-react";
+import { paragraphsFromHtml, paragraphsFromPaste, paragraphsFromText, editorHtml, emailHtml } from "@/lib/compose-html";
 
 const TIMEZONES = ["UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney"];
 
@@ -86,8 +87,18 @@ const RecipientChips = forwardRef<ChipsHandle, { initial?: string; placeholder?:
 
 function spacedHtml(html: string): string {
   if (!html) return "";
-  const cleaned = html.replace(/<(div|p)\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>/gi, "");
-  return cleaned.replace(/<\/(div|p)>\s*(?=<(?:div|p)\b)/gi, "</$1><div><br></div>");
+  return emailHtml(paragraphsFromHtml(html));
+}
+
+function pasteClean(e: React.ClipboardEvent<HTMLDivElement>, after: () => void) {
+  const html = e.clipboardData.getData("text/html");
+  const text = e.clipboardData.getData("text/plain");
+  const paras = html ? paragraphsFromPaste(html) : paragraphsFromText(text);
+  if (paras.length === 0) return;
+  e.preventDefault();
+  const fragment = paras.length === 1 ? paras[0] : editorHtml(paras);
+  document.execCommand("insertHTML", false, fragment);
+  after();
 }
 
 function ToolBtn({ onClick, title, children }: { onClick: () => void; title: string; children: React.ReactNode }) {
@@ -320,6 +331,7 @@ export function RichReplyComposer({
               contentEditable
               suppressContentEditableWarning
               onInput={() => setEmpty(!editorRef.current?.textContent?.trim())}
+              onPaste={(e) => pasteClean(e, () => setEmpty(!editorRef.current?.textContent?.trim()))}
               onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void send(); } }}
               className={`reply-editor px-4 py-3 text-[13.5px] text-slate-800 leading-relaxed overflow-y-auto focus:outline-none [&>div]:mt-4 [&>div:first-child]:mt-0 [&>p]:my-4 [&>p:first-child]:mt-0 ${inline ? "flex-1 min-h-0" : "min-h-[200px] max-h-[420px]"}`}
             />
