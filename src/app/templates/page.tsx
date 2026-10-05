@@ -9,6 +9,8 @@ import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { SkeletonCards } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { htmlToPlainPreview, templateBodyToHtml, type Temperature } from "@/lib/templates-helpers";
+import { isHeadUser } from "@/components/head/head-shell";
+import HeadTemplates from "@/components/head/templates/head-templates";
 
 type Lifecycle = "running" | "past" | "managed";
 type Status = "active" | "paused" | "draft";
@@ -106,7 +108,7 @@ function statusBadgeStyle(s: Status): { cls: string; dot: React.ReactElement } {
   return { cls: "bg-slate-100 text-slate-600 border-slate-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> };
 }
 
-export default function TemplateLibraryPage() {
+function AgencyTemplateLibraryPage() {
   const { user, hydrated } = useAuth();
   const router = useRouter();
   const [data, setData] = useState<LibraryResponse | null>(null);
@@ -530,4 +532,9 @@ function TemplateListRow({ t, hideClient, onOpen }: { t: LibraryTemplate; hideCl
       <span className="text-[11px] text-slate-400 shrink-0 hidden sm:flex items-center gap-1 w-24 justify-end"><CalendarDays size={10} />{exactDate(t.createdAt) || "—"}</span>
     </div>
   );
+}
+
+export default function TemplateLibraryPage() {
+  const { user } = useAuth();
+  return isHeadUser(user) ? <HeadTemplates /> : <AgencyTemplateLibraryPage />;
 }
