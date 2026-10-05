@@ -20,7 +20,7 @@ export type PublicUser = {
   accountType: "agency" | "enterprise";
   impersonating: boolean;
   companyId: string;
-  entRole: "" | "ent_admin" | "sdr";
+  entRole: "" | "ent_admin" | "sdr" | "ae";
   company: { companyId: string; name: string; domain: string; logoUrl: string } | null;
 };
 
@@ -29,7 +29,7 @@ export type UserDoc = {
   avatarUrl?: string; approverId?: string; status?: string;
   accessTabs?: unknown; clientAccess?: unknown;
   orgId?: string; orgRole?: string; canViewAllAttendance?: boolean;
-  accountType?: string; companyId?: string; entRole?: string;
+  accountType?: string; companyId?: string; entRole?: string; accessTabsOverride?: unknown;
 };
 
 export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
@@ -59,7 +59,9 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
     approverId: doc.approverId || "",
     status: doc.status || "approved",
     accessTabs: accountType === "enterprise"
-      ? tabsForEnterpriseRole(asEnterpriseRole(entRole))
+      ? (Array.isArray(doc.accessTabsOverride) && doc.accessTabsOverride.length > 0
+        ? (doc.accessTabsOverride as string[])
+        : tabsForEnterpriseRole(asEnterpriseRole(entRole)))
       : (Array.isArray(doc.accessTabs) ? (doc.accessTabs as string[]) : null),
     clientAccess: doc.clientAccess && typeof doc.clientAccess === "object" ? (doc.clientAccess as Record<string, string>) : {},
     orgId: doc.orgId || "",

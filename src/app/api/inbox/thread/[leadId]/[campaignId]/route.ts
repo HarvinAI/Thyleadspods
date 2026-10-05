@@ -152,7 +152,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
         history = await fetchLeadMessageHistory(String(campaignId), String(leadId), { force: true, interactive: true });
       } catch (e) {
         if (e instanceof SmartleadRateLimitedError) {
-          return NextResponse.json({ error: "Smartlead is rate-limited. Try again in a moment." }, { status: 429 });
+          return NextResponse.json({ error: "The sending platform is rate-limited. Try again in a moment." }, { status: 429 });
         }
         return NextResponse.json({ error: "Couldn't load the conversation to reply to." }, { status: 502 });
       }
@@ -200,7 +200,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
       });
     } catch (e) {
       if (e instanceof SmartleadRateLimitedError) {
-        return NextResponse.json({ error: "Smartlead is rate-limited. Try again in a moment." }, { status: 429 });
+        return NextResponse.json({ error: "The sending platform is rate-limited. Try again in a moment." }, { status: 429 });
       }
       return NextResponse.json({ error: e instanceof Error ? e.message : "Failed to send reply" }, { status: 502 });
     }
@@ -335,7 +335,7 @@ ${t?.campaignName ? `<strong>Campaign:</strong> ${t.campaignName}<br>` : ""}</p>
         await enqueueCategoryUpdate({ leadId, campaignId, categoryId: null, categoryName: "" });
         queued = true;
       } else {
-        pushError = e instanceof Error ? e.message : "Smartlead clear failed";
+        pushError = e instanceof Error ? e.message : "Clear failed on the sending platform";
       }
     }
     await InboxThread.updateOne({ threadKey }, { $set: { category: "", categorySyncedAt: new Date() } });
@@ -372,7 +372,7 @@ ${t?.campaignName ? `<strong>Campaign:</strong> ${t.campaignName}<br>` : ""}</p>
         await enqueueCategoryUpdate({ leadId, campaignId, categoryId, categoryName });
         queued = true;
       } else {
-        pushError = e instanceof Error ? e.message : "Smartlead update failed";
+        pushError = e instanceof Error ? e.message : "Update failed on the sending platform";
       }
     }
     await InboxThread.updateOne({ threadKey }, { $set: { category: categoryName } });

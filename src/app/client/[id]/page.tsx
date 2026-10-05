@@ -54,6 +54,7 @@ import AccountIntelligence from "@/components/client/account-intelligence";
 import TechScanner from "@/components/client/tech-scanner";
 import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
 import UploadScopePicker, { fetchUploadScope, uploadLabel, type UploadScope } from "@/components/client/upload-scope-picker";
+import { EnterpriseMailboxes } from "@/components/client/enterprise-mailboxes";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
 
@@ -176,6 +177,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const { pods, podMap } = usePods();
   const isEnterpriseWorkspace = user?.accountType === "enterprise";
   const canAssignMeeting = isEnterpriseWorkspace && (user?.entRole === "ent_admin" || user?.entRole === "sdr");
+  const isSdrWorkspace = isEnterpriseWorkspace && user?.entRole === "sdr";
   const { projects, details, addDetail, updateDetail, deleteDetail, updateProject } = useData();
   const { addNotification } = useNotifications();
 
@@ -254,14 +256,20 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
   }));
   const searchParams = useSearchParams();
-  const initialTab = (() => {
-    const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "linkedin", "linkedin-campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "templates", "reports", "mailboxes", "dialer", "onboarding"] as const;
+  const resolveTab = (t: string | null) => {
+    const allowed = ["meetings", "campaigns", "linkedin", "linkedin-campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "tech-scanner", "templates", "reports", "mailboxes", "dialer", "onboarding", "settings"] as const;
     const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
     if (resolved === "linkedin-campaigns") return "linkedin" as const;
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
-  })();
+  };
+  const initialTab = resolveTab(searchParams.get("tab"));
   const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "linkedin-campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "tech-scanner" | "templates" | "reports" | "mailboxes" | "dialer" | "onboarding" | "linkedin" | "settings">(initialTab);
+  const urlTab = searchParams.get("tab");
+  useEffect(() => {
+    if (urlTab) setActiveTab(resolveTab(urlTab));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlTab]);
+
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const focusMeetingId = searchParams.get("meeting");
@@ -739,6 +747,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       {celebration && <CelebrationBanner message={celebration} onClose={() => setCelebration(null)} />}
 
       <div className="flex-1 min-h-0 flex">
+        {!isSdrWorkspace && (
         <aside className={`${subSidebarCollapsed ? "w-14" : "w-60"} shrink-0 border-r-2 border-slate-300 bg-slate-50/60 ${subSidebarCollapsed ? "px-2" : "pl-8 pr-6"} pt-4 pb-6 shadow-[inset_-1px_0_0_rgba(15,23,42,0.04)] overflow-y-auto transition-[width] duration-200`}>
           <div>
             <div className={`flex items-center ${subSidebarCollapsed ? "justify-center" : "justify-between"} mb-3 px-2`}>
@@ -874,6 +883,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             )}
           </div>
         </aside>
+        )}
 
         <main className={`relative flex-1 min-w-0 min-h-0 ${activeTab === "inbox" ? "overflow-hidden" : "overflow-y-auto pl-8 pr-8 pt-5 pb-8 space-y-8"}`}>
 
@@ -1823,7 +1833,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && mountedTabs.has("mailboxes") && (
           <div style={{ display: activeTab === "mailboxes" ? undefined : "none" }}>
-            <MemoClientMailboxes projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+            {isEnterpriseWorkspace
+              ? <EnterpriseMailboxes actorEmail={user?.email || ""} />
+              : <MemoClientMailboxes projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />}
           </div>
         )}
 
@@ -3355,6 +3367,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     }
     return out;
   }, [data?.manualDnc, flatRows]);
+
 
   const sorted = useMemo(() => {
     const out = statusFilter === "dnc" ? [...filtered, ...dncListRows] : [...filtered];

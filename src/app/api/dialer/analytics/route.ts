@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callAnalytics, dialerTeamName, dialerConfigured } from "@/lib/dialer";
 import { resolveDialerScope } from "@/lib/dialer-scope";
+import { isDemoEnterpriseActor, demoDialerAnalytics } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
 
 export async function GET(req: NextRequest) {
+  if (await isDemoEnterpriseActor(req.nextUrl.searchParams.get("actor") || "")) {
+    return NextResponse.json(demoDialerAnalytics());
+  }
   if (!dialerConfigured()) return NextResponse.json({ configured: false, rows: [] });
   const sp = req.nextUrl.searchParams;
   const scope = await resolveDialerScope(sp.get("actor") || "", "");

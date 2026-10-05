@@ -4,6 +4,7 @@ import Project from "@/lib/models/project";
 import { purgeProject } from "@/lib/purge-project";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
+import { memberFootprint, handOverMember } from "@/lib/member-handover";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { REMOVED_SEED_EMAILS, getSeedUser } from "@/lib/seed-users";
@@ -24,6 +25,22 @@ async function actorRole(email: string): Promise<string> {
   if (!u) return "";
   if (u.accountType === "enterprise") return u.entRole === "ent_admin" ? "admin" : "pod";
   return u.role || "";
+}
+
+async function sdrOwnsAe(actorEmail: string, target: { accountType?: string; entRole?: string; companyId?: string; reportsTo?: string; region?: string }): Promise<string> {
+  const e = (actorEmail || "").toLowerCase().trim();
+  if (!e) return "";
+  const me = await UserModel.findOne({ email: e })
+    .select("accountType entRole companyId region")
+    .lean<{ accountType?: string; entRole?: string; companyId?: string; region?: string } | null>();
+  if (!me || me.accountType !== "enterprise" || me.entRole !== "sdr") return "";
+  if (target.accountType !== "enterprise" || target.entRole !== "ae") return "";
+  if ((target.companyId || "") !== (me.companyId || "")) return "";
+  const reports = String(target.reportsTo || "").toLowerCase().trim();
+  if (reports) return reports === e ? me.companyId || "" : "";
+  const a = String(me.region || "").trim().toLowerCase();
+  const b = String(target.region || "").trim().toLowerCase();
+  return a && a === b ? me.companyId || "" : "";
 }
 
 async function entAdminCompany(email: string): Promise<string> {
@@ -55,6 +72,22 @@ export async function GET(req: NextRequest) {
   const scope = tenancy.kind === "agency"
     ? await agencyPeopleFilter()
     : { ...companyScope(tenancy), accountType: "enterprise" };
+
+  const me = await UserModel.findOne({ email: (actor || "").toLowerCase().trim() })
+    .select("accountType entRole region email")
+    .lean<{ accountType?: string; entRole?: string; region?: string; email?: string } | null>();
+  if (me?.accountType === "enterprise" && me.entRole === "ae") {
+    Object.assign(scope, { email: me.email });
+  }
+  const isSdrActor = me?.accountType === "enterprise" && me.entRole === "sdr";
+  if (isSdrActor) {
+    const mine: Record<string, unknown>[] = [{ reportsTo: me!.email }];
+    const region = String(me!.region || "").trim();
+    if (region) {
+      mine.push({ region: new RegExp(`^\\s*${region.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i") });
+    }
+    Object.assign(scope, { entRole: "ae", $or: mine });
+  }
   const docs = await UserModel.find(scope).sort({ createdAt: -1 }).lean();
   const tombDocs = await DeletedSeedEmail.find({}).select("email").lean<{ email?: string }[]>();
   const tombSet = new Set(tombDocs.map((d) => (d.email || "").toLowerCase()));
@@ -77,6 +110,8 @@ export async function GET(req: NextRequest) {
       createdAt: Date;
       accountType?: string;
       entRole?: string;
+      reportsTo?: string;
+      region?: string;
     };
     return {
       id: String(x._id),
@@ -90,9 +125,12 @@ export async function GET(req: NextRequest) {
       createdAt: x.createdAt,
       accountType: x.accountType || "agency",
       entRole: x.entRole || "",
+      reportsTo: x.reportsTo || "",
+      region: x.region || "",
     };
   });
-  if (tenancy.kind === "enterprise") {
+  const isAeActor = me?.accountType === "enterprise" && me.entRole === "ae";
+  if (tenancy.kind === "enterprise" && !isSdrActor && !isAeActor) {
     const known = new Set(users.map((u) => (u.email || "").toLowerCase()).filter(Boolean));
     const knownNames = new Set(users.map((u) => (u.name || "").trim().toLowerCase()).filter(Boolean));
     const roster = await Project.find({ companyId: tenancy.companyId })
@@ -128,14 +166,14 @@ export async function DELETE(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const id = req.nextUrl.searchParams.get("id") || "";
   const role = await actorRole(actor);
-  const actorCompany = await entAdminCompany(actor);
+  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+  const purgeClient = req.nextUrl.searchParams.get("purgeClient") === "1";
+  const target = await UserModel.findById(id).lean<{ email?: string; name?: string; role?: string; projectId?: string; orgRole?: string; accountType?: string; companyId?: string; entRole?: string; reportsTo?: string; region?: string }>();
+  if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
+  const actorCompany = (await entAdminCompany(actor)) || (await sdrOwnsAe(actor, target));
   if (role !== "superadmin" && !actorCompany) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
-  const purgeClient = req.nextUrl.searchParams.get("purgeClient") === "1";
-  const target = await UserModel.findById(id).lean<{ email?: string; name?: string; role?: string; projectId?: string; orgRole?: string; accountType?: string; companyId?: string; entRole?: string }>();
-  if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
   const targetEmail = (target.email || "").toLowerCase();
   if (targetEmail === SUPERADMIN_EMAIL) {
     return NextResponse.json({ error: "Cannot delete the primary superadmin account" }, { status: 403 });
@@ -177,6 +215,42 @@ export async function DELETE(req: NextRequest) {
     }
   }
 
+  let handedOver: Record<string, number> | null = null;
+  if (target.role !== "client") {
+    const transferTo = (req.nextUrl.searchParams.get("transferTo") || "").trim();
+    const from = { email: targetEmail, name: target.name || "" };
+    if (!transferTo) {
+      const footprint = await memberFootprint(from);
+      if (footprint.total > 0) {
+        return NextResponse.json({
+          error: "Hand this member's work to someone before deleting them.",
+          needsHandover: true,
+          footprint,
+        }, { status: 409 });
+      }
+    } else {
+      const recipient = await UserModel.findById(transferTo)
+        .select("email name role status accountType companyId")
+        .lean<{ email?: string; name?: string; role?: string; status?: string; accountType?: string; companyId?: string } | null>()
+        .catch(() => null);
+      if (!recipient || transferTo === id || (recipient.email || "").toLowerCase() === targetEmail) {
+        return NextResponse.json({ error: "Choose someone else to hand over to." }, { status: 400 });
+      }
+      if (recipient.role === "client" || recipient.status === "rejected" || recipient.status === "pending") {
+        return NextResponse.json({ error: "That person can't take over this work." }, { status: 400 });
+      }
+      const sideOf = (u: { accountType?: string; companyId?: string }) => `${u.accountType === "enterprise" ? "enterprise" : "agency"}:${u.accountType === "enterprise" ? u.companyId || "" : ""}`;
+      if (sideOf(recipient) !== sideOf(target)) {
+        return NextResponse.json({ error: "Work can only be handed to someone in the same workspace." }, { status: 400 });
+      }
+      handedOver = await handOverMember(
+        from,
+        { email: (recipient.email || "").toLowerCase(), name: recipient.name || recipient.email || "" },
+        { reassignMeetings: req.nextUrl.searchParams.get("keepMeetings") !== "1" },
+      );
+    }
+  }
+
   if (targetEmail) {
     await DeletedSeedEmail.updateOne(
       { email: targetEmail },
@@ -187,7 +261,7 @@ export async function DELETE(req: NextRequest) {
 
   await UserModel.findByIdAndDelete(id);
 
-  return NextResponse.json({ ok: true, deletedEmail: target.email || "", purged });
+  return NextResponse.json({ ok: true, deletedEmail: target.email || "", purged, handedOver });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -233,6 +307,28 @@ export async function PATCH(req: NextRequest) {
     update.entRole = body.entRole;
     update.accessTabs = tabsForEnterpriseRole(body.entRole as EnterpriseRole);
   }
+  if (typeof body.reportsTo === "string") {
+    if (!actorCompany && role !== "superadmin") {
+      return NextResponse.json({ error: "Only the head of sales can assign account executives" }, { status: 403 });
+    }
+    if (target.accountType !== "enterprise" || target.entRole !== "ae") {
+      return NextResponse.json({ error: "Only an account executive reports to an SDR" }, { status: 400 });
+    }
+    const to = body.reportsTo.toLowerCase().trim();
+    if (to) {
+      const sdr = await UserModel.findOne({ email: to })
+        .select("companyId entRole accountType")
+        .lean<{ companyId?: string; entRole?: string; accountType?: string } | null>();
+      if (!sdr || sdr.accountType !== "enterprise" || (sdr.companyId || "") !== (target.companyId || "")) {
+        return NextResponse.json({ error: "That SDR is not in this company" }, { status: 400 });
+      }
+      if (sdr.entRole !== "sdr" && sdr.entRole !== "ent_admin") {
+        return NextResponse.json({ error: "An account executive reports to an SDR" }, { status: 400 });
+      }
+    }
+    update.reportsTo = to;
+  }
+
   if (typeof body.podId === "string" && role === "superadmin") {
     update.podId = body.podId;
     update.podIdOverridden = true;

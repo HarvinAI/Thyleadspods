@@ -133,6 +133,18 @@ export async function GET(req: NextRequest) {
     const all = await fetchAllCampaigns();
     const byId = new Map(all.map((c) => [String(c.id), c]));
 
+    const numericIds = unionIds.map(Number).filter(Number.isFinite);
+    const [localRows, snapRows] = await Promise.all([
+      ClientCampaign.find({ smartleadCampaignId: { $in: numericIds } })
+        .select("smartleadCampaignId name status")
+        .lean<Array<{ smartleadCampaignId?: number; name?: string; status?: string }>>(),
+      CampaignSnapshot.find({ smartleadCampaignId: { $in: numericIds } })
+        .select("smartleadCampaignId analytics uniqueReplies positiveReplies")
+        .lean<Array<{ smartleadCampaignId?: number; analytics?: Record<string, number>; uniqueReplies?: number; positiveReplies?: number }>>(),
+    ]);
+    const localById = new Map(localRows.filter((r) => r.smartleadCampaignId != null).map((r) => [String(r.smartleadCampaignId), r]));
+    const snapById = new Map(snapRows.filter((r) => r.smartleadCampaignId != null).map((r) => [String(r.smartleadCampaignId), r]));
+
     const recentlySet = await ClientCampaign.find({
       smartleadCampaignId: { $in: unionIds.map(Number).filter(Number.isFinite) },
       statusUpdatedAt: { $gte: new Date(Date.now() - STATUS_GRACE_MS) },
@@ -146,30 +158,47 @@ export async function GET(req: NextRequest) {
       const meta = byId.get(id);
       try {
         const stats = await fetchCampaignAnalytics(id);
+        const snapA = meta ? null : snapById.get(id);
         return {
-          ...stats,
+          ...(snapA?.analytics || {}),
+          ...(meta ? stats : {}),
           campaign_id: Number(id),
-          name: meta?.name || stats.campaign_name || `Campaign ${id}`,
-          status: pinnedStatus.get(id) || meta?.status || stats.campaign_status || "unknown",
+          name: meta?.name || localById.get(id)?.name || stats.campaign_name || `Campaign ${id}`,
+          status: pinnedStatus.get(id) || meta?.status || localById.get(id)?.status || stats.campaign_status || "unknown",
           created_at: meta?.created_at,
           start_date: meta?.start_date,
           pinned: manualSet.has(id),
         };
       } catch {
-        if (!meta) return null;
+        const local = localById.get(id);
+        if (!meta && !local) return null;
+        const snap = snapById.get(id)?.analytics || {};
+        const haveSnap = Object.keys(snap).length > 0;
         return {
+          ...snap,
+          unique_reply_count: snapById.get(id)?.uniqueReplies ?? 0,
+          positive_reply_count: snapById.get(id)?.positiveReplies ?? 0,
           campaign_id: Number(id),
-          name: meta.name || `Campaign ${id}`,
-          status: pinnedStatus.get(id) || meta.status || "unknown",
-          created_at: meta.created_at,
-          start_date: meta.start_date,
+          name: meta?.name || local?.name || `Campaign ${id}`,
+          status: pinnedStatus.get(id) || meta?.status || local?.status || "unknown",
+          created_at: meta?.created_at,
+          start_date: meta?.start_date,
           pinned: manualSet.has(id),
-          statsUnavailable: true,
+          statsUnavailable: !haveSnap,
         } as unknown as Awaited<ReturnType<typeof fetchCampaignAnalytics>> & Record<string, unknown>;
       }
     }));
     const base = settled.filter((c): c is NonNullable<typeof c> => c !== null);
-    const campaigns = await enrichWithReplyMetrics(base);
+    const enriched = await enrichWithReplyMetrics(base);
+    const campaigns = enriched.map((c) => {
+      const snap = snapById.get(String(c.campaign_id));
+      if (!snap || byId.has(String(c.campaign_id))) return c;
+      return {
+        ...c,
+        unique_reply_count: snap.uniqueReplies ?? c.unique_reply_count,
+        positive_reply_count: snap.positiveReplies ?? c.positive_reply_count,
+      };
+    });
     await Promise.all(campaigns.map((c) => persistCampaignAnalytics(c.campaign_id, c as unknown as Record<string, unknown>)));
     const withProviders = [...campaigns, ...(await providerCampaignsFor(projectId))];
     const totals = aggregateClientTotals(withProviders);
@@ -182,7 +211,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (e) {
     return NextResponse.json({
-      error: e instanceof Error ? e.message : "Smartlead error",
+      error: e instanceof Error ? e.message : "Sending platform error",
       campaigns: [],
       totals: EMPTY_TOTALS,
       configured: false,

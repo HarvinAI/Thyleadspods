@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Attendance from "@/lib/models/attendance";
 import UserModel from "@/lib/models/user";
+import { tenancyOf } from "@/lib/tenancy";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SEED_USERS, REMOVED_SEED_EMAILS } from "@/lib/seed-users";
 
@@ -115,13 +116,26 @@ export async function GET(req: NextRequest) {
   if (all === "true") {
     const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
     const actorDoc = actor
-      ? await UserModel.findOne({ email: actor }).select("role canViewAllAttendance").lean<{ role?: string; canViewAllAttendance?: boolean }>()
+      ? await UserModel.findOne({ email: actor }).select("role canViewAllAttendance accountType companyId entRole").lean<{ role?: string; canViewAllAttendance?: boolean; accountType?: string; companyId?: string; entRole?: string }>()
       : null;
-    const allowed = !!actorDoc && (actorDoc.role === "admin" || actorDoc.role === "superadmin" || !!actorDoc.canViewAllAttendance);
+    const isEntHead = actorDoc?.accountType === "enterprise" && actorDoc.entRole === "ent_admin";
+    const allowed = !!actorDoc && (actorDoc.role === "admin" || actorDoc.role === "superadmin" || !!actorDoc.canViewAllAttendance || isEntHead);
     if (!allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     await autoClosePastSessions({});
     const dateFilter = req.nextUrl.searchParams.get("dateFilter");
-    const query = dateFilter ? { date: dateFilter } : {};
+    const query: Record<string, unknown> = dateFilter ? { date: dateFilter } : {};
+
+    const tenancy = await tenancyOf(actor);
+    if (tenancy.kind === "enterprise") {
+      const mine = await UserModel.find({ companyId: tenancy.companyId, accountType: "enterprise" })
+        .select("_id").lean<Array<{ _id: { toString(): string } }>>();
+      query.userId = { $in: mine.map((u) => String(u._id)) };
+    } else {
+      const theirs = await UserModel.find({ accountType: "enterprise" })
+        .select("_id").lean<Array<{ _id: { toString(): string } }>>();
+      if (theirs.length > 0) query.userId = { $nin: theirs.map((u) => String(u._id)) };
+    }
+
     const records = await Attendance.find(query).sort({ date: -1, userName: 1 }).limit(200).lean();
     return NextResponse.json({ records, removedTokens: await removedRosterTokens() });
   }

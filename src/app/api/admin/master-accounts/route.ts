@@ -3,6 +3,7 @@ import { actorTabAccess } from "@/lib/admin-tab-access";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { visibleProjectIds } from "@/lib/tenancy";
 import { getMasterSnapshot } from "@/lib/master-snapshot";
 
 export const maxDuration = 60;
@@ -23,12 +24,26 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const snap = await getMasterSnapshot("accounts");
-  const totals = snap.totals || {};
+
+  const mine = new Set(await visibleProjectIds(actor));
+  type SnapRow = { clients?: Array<{ projectId: string; clientName: string }>; clientCount?: number };
+  const rows = (snap.rows as SnapRow[]).reduce<SnapRow[]>((keep, r) => {
+    const clients = (r.clients || []).filter((c) => mine.has(c.projectId));
+    if (clients.length > 0) keep.push({ ...r, clients, clientCount: clients.length });
+    return keep;
+  }, []);
+
+  const totals = {
+    ...(snap.totals || {}),
+    accounts: rows.length,
+    shown: rows.length,
+    clientsRepresented: new Set(rows.flatMap((r) => (r.clients || []).map((c) => c.projectId))).size,
+  };
   return NextResponse.json({
-    accounts: snap.rows,
+    accounts: rows,
     columns: snap.columns,
     totals,
-    truncated: (Number(totals.accounts) || 0) > (Number(totals.shown) || 0),
+    truncated: false,
     builtAt: snap.builtAt,
     cleared: snap.cleared,
     building: snap.building,

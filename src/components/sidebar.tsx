@@ -2,17 +2,19 @@
 
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, BadgeCheck, Star, Target, Sparkles, Search } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
+import { SDR_SECTIONS, sdrWorkspaceId } from "@/lib/sdr-workspace";
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { user, logout } = useAuth();
   const { pods } = usePods();
   const { projects } = useData();
@@ -39,14 +41,24 @@ export default function Sidebar() {
   const isSuperadmin = user?.role === "superadmin";
   const isEnterprise = user?.accountType === "enterprise";
   const workspaceName = isEnterprise ? (user?.company?.name || "Workspace") : "Harvin";
+  const ENTERPRISE_STANDING: Record<string, string> = {
+    ent_admin: "Admin",
+    sdr: "SDR",
+    ae: "Account Executive",
+  };
   const standing = isEnterprise
-    ? (user?.entRole === "ent_admin" ? "Super Admin" : "Member")
+    ? (ENTERPRISE_STANDING[String(user?.entRole || "")] || "SDR")
     : (user?.role === "superadmin" ? "Super Admin" : isAdmin ? "Admin" : user?.name || "");
 
   const ENTERPRISE_LABELS: Record<string, string> = {
-    dashboard: "Dashboard",
+    dashboard: "Command Center",
     "master-meetings": "Meeting Details",
     inbox: "Inbox",
+    campaigns: "Campaigns",
+    templates: "Templates",
+    accounts: "Accounts",
+    mailboxes: "Mailboxes",
+    reports: "Reports",
     members: "Team",
     attendance: "Team Attendance",
   };
@@ -95,6 +107,25 @@ export default function Sidebar() {
     { key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false, roles: ["superadmin"] },
     { key: "settings", href: "/settings", icon: Settings, label: "Settings", exact: false, roles: ["superadmin", "admin", "pod", "client"] },
   ];
+  const SDR_ICONS: Record<string, typeof Inbox> = {
+    CalendarClock, Inbox, Megaphone, Users, Building2, BadgeCheck, Star, Target, Sparkles,
+    Search, FileText, BarChart3, Mail, Phone,
+  };
+  const isEntSdr = isEnterprise && user?.entRole === "sdr";
+  const sdrHome = isEntSdr ? sdrWorkspaceId(projects, user) : "";
+  const activeTabParam = searchParams.get("tab") || "meetings";
+  const sdrNav = SDR_SECTIONS.map((sec) => ({
+    key: sec.tab,
+    href: `/client/${sdrHome}?tab=${sec.tab}`,
+    icon: SDR_ICONS[sec.icon] || FolderKanban,
+    label: sec.label,
+    exact: false,
+    roles: [] as string[],
+  }));
+
+  sdrNav.push({ key: "members", href: "/members", icon: Shield, label: "My AEs", exact: true, roles: [] });
+  sdrNav.push({ key: "settings", href: "/settings", icon: Settings, label: "Settings", exact: true, roles: [] });
+
   const navItems = NAV_CATALOG.map((it) => (
     isEnterprise && ENTERPRISE_LABELS[it.key] ? { ...it, label: ENTERPRISE_LABELS[it.key] } : it
   )).filter((it) => {
@@ -106,6 +137,29 @@ export default function Sidebar() {
     return it.roles.includes(role);
   });
 
+  const isEntHead = isEnterprise && user?.entRole === "ent_admin";
+  const items = isEntSdr && sdrHome ? sdrNav : navItems;
+  if (isEntHead) {
+    const at = items.findIndex((it) => it.key === "dashboard");
+    if (at !== -1) {
+      items.splice(at + 1, 0, {
+        key: "meetings-booked",
+        href: "/command-center/meetings-booked",
+        icon: CalendarCheck,
+        label: "Meetings Booked",
+        exact: true,
+        roles: [],
+      });
+    }
+  }
+
+  const isItemActive = (item: { key: string; href: string; exact: boolean }) => {
+    if (isEntSdr && sdrHome && item.href.startsWith("/client/")) {
+      return pathname === `/client/${sdrHome}` && activeTabParam === item.key;
+    }
+    return item.exact ? pathname === item.href : pathname.startsWith(item.href);
+  };
+
   if (collapsed) {
     return (
       <aside className="w-16 bg-[#0D0D0C] text-slate-300 h-screen flex flex-col items-center border-r border-neutral-800 py-3 shrink-0 z-10 transition-all duration-200">
@@ -116,8 +170,8 @@ export default function Sidebar() {
         </button>
 
         <div className="space-y-1">
-          {navItems.map((item) => {
-            const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+          {items.map((item) => {
+            const isActive = isItemActive(item);
             const Icon = item.icon;
             return (
               <Link key={item.href} href={item.href} className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isActive ? "bg-[#C94C1E]/20 text-[#E56B2C]" : "text-slate-400 hover:text-white hover:bg-white/5"}`} title={item.label === "Members" && pendingCount > 0 ? `Members · ${pendingCount} pending approval${pendingCount === 1 ? "" : "s"}` : item.label}>
@@ -159,8 +213,8 @@ export default function Sidebar() {
 
       <div className="flex-1 overflow-y-auto">
         <nav className="p-3 space-y-0.5">
-          {navItems.map((item) => {
-            const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+          {items.map((item) => {
+            const isActive = isItemActive(item);
             const Icon = item.icon;
             return (
               <Link

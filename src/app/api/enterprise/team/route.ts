@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientDetail from "@/lib/models/client-detail";
 import { enterpriseActor, companyMembers } from "@/lib/enterprise";
+import { companyProjectIds } from "@/lib/meeting-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -38,7 +39,8 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const members = await companyMembers(actor.companyId);
 
-  const filter: Record<string, unknown> = { companyId: actor.companyId };
+  const pids = await companyProjectIds(actor.companyId);
+  const filter: Record<string, unknown> = { projectId: { $in: pids } };
   if (month) filter.month = month;
   if (year) filter.year = year;
   const details = await ClientDetail.find(filter)

@@ -7,11 +7,13 @@ import { hasTabAccess, firstAccessibleHref } from "@/lib/admin-tabs";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import ProjectTable from "@/components/project-table";
+import CommandCenter from "@/components/command-center/command-center";
 import DashboardHeader from "@/components/dashboard-header";
 import StatCards from "@/components/stat-cards";
 import PodDashboard from "@/components/pod-dashboard";
 import SendPortalCredentials from "@/components/send-portal-credentials";
 import { Eye, Sparkles, Loader2, BarChart3 } from "lucide-react";
+import { sdrWorkspaceId } from "@/lib/sdr-workspace";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -51,14 +53,23 @@ export default function Dashboard() {
   }, [details]);
 
   const isEnterprise = user?.accountType === "enterprise";
+  const isEntSdr = isEnterprise && user?.entRole === "sdr";
+  const sdrHome = isEntSdr ? sdrWorkspaceId(projects, user) : "";
+  const isEntHead = isEnterprise && user?.entRole === "ent_admin";
 
   const dashboardHidden = !!user && !isEnterprise && !hasTabAccess(user.role, user.accessTabs, "dashboard");
   useEffect(() => {
     if (user && dashboardHidden) router.replace(firstAccessibleHref(user.role, user.accessTabs));
   }, [user, dashboardHidden, router]);
 
+  useEffect(() => {
+    if (sdrHome) router.replace(`/client/${sdrHome}?tab=meetings`);
+  }, [sdrHome, router]);
+
   if (!user) return null;
   if (dashboardHidden) return null;
+  if (isEntSdr) return null;
+  if (isEntHead) return <CommandCenter />;
 
   if (user.role === "pod" && !isEnterprise) {
     return <PodDashboard podId={user.podId || ""} userName={user.name} />;

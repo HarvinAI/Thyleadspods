@@ -10,7 +10,7 @@ import { notesForCalls } from "@/lib/dialer-call-notes";
 import { clientOptionsFor } from "@/lib/dialer-client-list";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 import { isDemoClientName } from "@/lib/demo-data";
-import { demoDialerCalls } from "@/lib/demo-linkedin";
+import { isDemoEnterpriseActor, demoDialerCalls } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
@@ -18,6 +18,11 @@ export const maxDuration = 40;
 const WIDE_MAX_PAGES = 20;
 
 export async function GET(req: NextRequest) {
+  if (await isDemoEnterpriseActor(req.nextUrl.searchParams.get("actor") || "")) {
+    const pageSize = Math.max(1, Number(req.nextUrl.searchParams.get("pageSize") || 25));
+    const page = Math.max(1, Number(req.nextUrl.searchParams.get("page") || 1));
+    return NextResponse.json(demoDialerCalls(pageSize, page));
+  }
   const sp = req.nextUrl.searchParams;
 
   if (isDemoClientName(sp.get("client"))) {

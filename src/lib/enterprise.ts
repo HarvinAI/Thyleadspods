@@ -32,7 +32,9 @@ export function logoUrlForDomain(domain: string): string {
 }
 
 export const ENTERPRISE_ADMIN_TABS = [
-  "dashboard", "master-meetings", "inbox", "members", "attendance",
+  "dashboard", "master-meetings", "inbox", "campaigns", "templates", "accounts",
+  "mailboxes", "reports", "onboarding", "dialer", "attendance", "leaderboard",
+  "signatures", "members",
 ];
 
 export const ENTERPRISE_SDR_TABS = [

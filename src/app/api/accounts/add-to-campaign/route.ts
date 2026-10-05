@@ -138,6 +138,6 @@ export async function POST(req: NextRequest) {
       result,
     });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error" }, { status: 502 });
   }
 }

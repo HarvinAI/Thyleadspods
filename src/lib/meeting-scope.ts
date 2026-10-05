@@ -2,6 +2,14 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { connectDB } from "@/lib/mongodb";
 
+export async function companyProjectIds(companyId: string): Promise<string[]> {
+  const id = String(companyId || "").trim();
+  if (!id) return [];
+  await connectDB();
+  const rows = await Project.find({ companyId: id }).select("id").lean<{ id?: string }[]>();
+  return rows.map((p) => String(p.id || "").trim()).filter(Boolean);
+}
+
 export async function companyMeetingFilter(companyId: string): Promise<Record<string, unknown>> {
   const [projects, colleagues] = await Promise.all([
     Project.find({ companyId }).select("clientName").lean<{ clientName?: string }[]>(),
@@ -48,14 +56,23 @@ export async function detailScope(actorEmail: string): Promise<Record<string, un
 
   const companyId = me.accountType === "enterprise" ? String(me.companyId || "").trim() : "";
 
+  const entProjects = await Project.find({ companyId: { $exists: true, $nin: ["", null] } })
+    .select("id companyId")
+    .lean<{ id?: string; companyId?: string }[]>();
+
   if (companyId) {
-    if (me.entRole === "ae") {
-      return { companyId, assignedAe: email };
-    }
-    return { companyId };
+    const mine = entProjects
+      .filter((p) => String(p.companyId || "").trim() === companyId)
+      .map((p) => String(p.id || "").trim())
+      .filter(Boolean);
+    if (mine.length === 0) return { projectId: { $in: [] as string[] } };
+
+    if (me.entRole === "ae") return { projectId: { $in: mine }, assignedAe: email };
+    return { projectId: { $in: mine } };
   }
 
-  return { companyId: { $in: [null, ""] } };
+  const entIds = entProjects.map((p) => String(p.id || "").trim()).filter(Boolean);
+  return entIds.length > 0 ? { projectId: { $nin: entIds } } : {};
 }
 
 export async function canWriteProjectMeetings(actorEmail: string, projectId: string): Promise<boolean> {

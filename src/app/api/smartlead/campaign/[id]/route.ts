@@ -41,6 +41,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!meta) return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
     return NextResponse.json({ campaign: meta, analytics, sequences, accounts, schedule });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error" }, { status: 502 });
   }
 }

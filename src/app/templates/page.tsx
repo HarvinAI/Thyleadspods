@@ -233,7 +233,7 @@ export default function TemplateLibraryPage() {
         <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-slate-900">Template Library</h1>
-            <p className="text-xs text-slate-500 mt-0.5">LinkedIn message sequences via HeyReach</p>
+            <p className="text-xs text-slate-500 mt-0.5">LinkedIn message sequences</p>
           </div>
           <ChannelToggle value={channel} onChange={setChannel} />
         </header>

@@ -2,7 +2,8 @@ import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import OtpModel from "@/lib/models/otp";
 
-export type ChallengeType = "verify" | "reset" | "login";
+
+export type ChallengeType = "verify" | "reset" | "login" | "mailbox";
 
 const TTL_MS = 10 * 60 * 1000;
 

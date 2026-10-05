@@ -17,8 +17,8 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 const ENT_ROLE_LABEL: Record<string, string> = {
-  ent_admin: "Super Admin",
-  sdr: "Member",
+  ent_admin: "Head of SDR",
+  sdr: "SDR",
   ae: "Account Executive",
 };
 
@@ -43,6 +43,7 @@ interface MemberRow {
   entRole?: string;
   rosterOnly?: boolean;
   region?: string;
+  reportsTo?: string;
 }
 
 const AVATAR_PX = 256;
@@ -120,6 +121,7 @@ export default function MembersPage() {
   const [busyId, setBusyId] = useState<string>("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string>("");
   const [confirmPurge, setConfirmPurge] = useState<{ member: MemberRow; clientName: string } | null>(null);
+  const [handover, setHandover] = useState<{ member: MemberRow; footprint: Record<string, number>; toId: string; keepMeetings: boolean } | null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -139,7 +141,14 @@ export default function MembersPage() {
   const isEntAdmin = isEnterprise && user?.entRole === "ent_admin";
   const isEntSdr = isEnterprise && user?.entRole === "sdr";
   const isSuperadmin = user?.role === "superadmin" || isEntAdmin || isEntSdr;
-  const canRemoveMembers = user?.role === "superadmin" || isEntAdmin;
+  const canRemoveMembers = user?.role === "superadmin" || isEntAdmin || isEntSdr;
+  const sdrOptions = useMemo(
+    () => members
+      .filter((m) => isEnterpriseRow(m) && !m.rosterOnly && (m.entRole === "sdr" || m.entRole === "ent_admin") && m.email)
+      .map((m) => ({ email: m.email, name: m.name }))
+      .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email)),
+    [members],
+  );
 
   async function fetchMembers() {
     if (!user?.email) return;
@@ -285,13 +294,20 @@ export default function MembersPage() {
     setBusyId("");
   }
 
-  async function deletePermanently(member: MemberRow, purgeClient = false) {
+  async function deletePermanently(member: MemberRow, purgeClient = false, transfer?: { toId: string; keepMeetings: boolean }) {
     setBusyId(member.id);
     setErr("");
     try {
-      const url = `/api/users?actor=${encodeURIComponent(user?.email || "")}&id=${encodeURIComponent(member.id)}${purgeClient ? "&purgeClient=1" : ""}`;
+      const url = `/api/users?actor=${encodeURIComponent(user?.email || "")}&id=${encodeURIComponent(member.id)}${purgeClient ? "&purgeClient=1" : ""}${transfer ? `&transferTo=${encodeURIComponent(transfer.toId)}${transfer.keepMeetings ? "&keepMeetings=1" : ""}` : ""}`;
       const res = await fetch(url, { method: "DELETE" });
       const data = await res.json();
+
+      if (res.status === 409 && data.needsHandover) {
+        setBusyId("");
+        setConfirmDeleteId("");
+        setHandover({ member, footprint: data.footprint || {}, toId: "", keepMeetings: false });
+        return;
+      }
 
       if (res.status === 409 && data.needsClientPurge) {
         setBusyId("");
@@ -313,6 +329,7 @@ export default function MembersPage() {
     setBusyId("");
     setConfirmDeleteId("");
     setConfirmPurge(null);
+    setHandover(null);
   }
 
   async function changeRole(member: MemberRow, newRole: string) {
@@ -336,6 +353,27 @@ export default function MembersPage() {
       showToast("Network error — role not changed", "err");
     }
     setBusyId("");
+  }
+
+  async function changeReportsTo(member: MemberRow, sdrEmail: string) {
+    if (!user?.email) return;
+    setBusyId(member.id);
+    setErr("");
+    try {
+      const res = await fetch("/api/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user.email, id: member.id, reportsTo: sdrEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(data.error || "Could not reassign"); showToast(data.error || "Could not reassign", "err"); return; }
+      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, reportsTo: sdrEmail } : m)));
+      showToast(sdrEmail ? `${member.name || member.email} now reports to ${sdrEmail}` : `${member.name || member.email} is unassigned`, "ok");
+    } catch {
+      setErr("Network error"); showToast("Network error", "err");
+    } finally {
+      setBusyId("");
+    }
   }
 
   async function changeEntRole(member: MemberRow, newEntRole: string) {
@@ -560,15 +598,16 @@ export default function MembersPage() {
               <th className="text-left px-3 py-2.5">Name</th>
               <th className="text-left px-3 py-2.5">Email</th>
               <th className="text-left px-3 py-2.5">Role</th>
+              {isEnterprise && <th className="text-left px-3 py-2.5">Reports to</th>}
               <th className="text-left px-3 py-2.5">Status</th>
               <th className="text-right px-3 py-2.5">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading && members.length === 0 ? (
-              <tr><td colSpan={5} className="text-center text-xs text-slate-500 py-8">Loading…</td></tr>
+              <tr><td colSpan={isEnterprise ? 6 : 5} className="text-center text-xs text-slate-500 py-8">Loading…</td></tr>
             ) : visible.length === 0 ? (
-              <tr><td colSpan={5} className="text-center text-xs text-slate-500 py-8">No members found.</td></tr>
+              <tr><td colSpan={isEnterprise ? 6 : 5} className="text-center text-xs text-slate-500 py-8">No members found.</td></tr>
             ) : visible.map((m) => {
               const pod = m.podId ? podMap[m.podId] : null;
               const isMe = m.email.toLowerCase() === (user?.email || "").toLowerCase();
@@ -604,8 +643,8 @@ export default function MembersPage() {
                           m.entRole === "ae" ? "bg-sky-50 text-sky-700" : "bg-slate-100 text-slate-600"
                         }`}
                       >
-                        <option value="ent_admin">Super Admin</option>
-                        <option value="sdr">Member</option>
+                        <option value="ent_admin">Head of SDR</option>
+                        <option value="sdr">SDR</option>
                         <option value="ae">Account Executive</option>
                       </select>
                     ) : isMe || isEnterpriseRow(m) || m.rosterOnly ? (
@@ -635,6 +674,33 @@ export default function MembersPage() {
                       </select>
                     )}
                   </td>
+                  {isEnterprise && (
+                    <td className="px-3 py-2">
+                      {isEnterpriseRow(m) && m.entRole === "ae" && !m.rosterOnly ? (
+                        isEntAdmin ? (
+                          <select
+                            value={m.reportsTo || ""}
+                            onChange={(e) => changeReportsTo(m, e.target.value)}
+                            disabled={busyId === m.id}
+                            className="text-[11px] px-1.5 py-1 rounded border border-slate-200 bg-white text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50 max-w-[190px]"
+                          >
+                            <option value="">Unassigned{m.region ? ` — ${m.region} only` : ""}</option>
+                            {sdrOptions.map((o) => (
+                              <option key={o.email} value={o.email}>{o.name || o.email}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="text-[12px] text-slate-600">
+                            {sdrOptions.find((o) => o.email === m.reportsTo)?.name || m.reportsTo || (
+                              <span className="text-slate-400 italic">unassigned</span>
+                            )}
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                  )}
                   <td className="px-3 py-2">
                     <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
                       m.status === "approved" ? "bg-emerald-50 text-emerald-700" :
@@ -720,6 +786,69 @@ export default function MembersPage() {
           }}
         />
       )}
+
+      {handover && (() => {
+        const t = handover.member;
+        const side = (m: MemberRow) => (m.accountType === "enterprise" ? "enterprise" : "agency");
+        const candidates = members
+          .filter((m) => m.id !== t.id && m.role !== "client" && !m.rosterOnly && m.status !== "rejected" && m.status !== "pending" && side(m) === side(t))
+          .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+        const LABELS: Array<[string, string]> = [
+          ["projects", "projects they handle"], ["pods", "pods"], ["meetings", "meetings where they are the rep"],
+          ["masterMeetings", "master meetings where they are the rep"], ["reports", "people reporting to them"],
+          ["templates", "templates and folders"], ["watchlists", "watchlists"], ["campaigns", "campaigns"],
+          ["scheduledSends", "scheduled emails waiting to send"], ["signatures", "signatures"], ["mailboxes", "mailboxes"],
+          ["dialerCalls", "dialer calls"], ["dialerGrants", "dialer access grants (removed, not handed over)"],
+        ];
+        const items = LABELS.filter(([k]) => (handover.footprint[k] || 0) > 0);
+        return (
+          <>
+            <div className="fixed inset-0 z-[80] bg-black/40 backdrop-blur-sm" onClick={() => setHandover(null)} />
+            <div className="fixed z-[80] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 p-6">
+              <div className="flex items-start gap-3">
+                <span className="w-10 h-10 rounded-xl bg-red-50 text-red-600 grid place-items-center shrink-0"><Trash2 size={18} /></span>
+                <div className="min-w-0">
+                  <h3 className="text-[15.5px] font-bold text-slate-900">Hand over {t.name || t.email}&apos;s work, then delete</h3>
+                  <p className="text-[12.5px] text-slate-600 mt-1.5 leading-relaxed">They still hold:</p>
+                  <ul className="mt-1.5 text-[12.5px] text-slate-700 space-y-0.5">
+                    {items.map(([k, label]) => (
+                      <li key={k}><b className="tabular-nums">{(handover.footprint[k] || 0).toLocaleString()}</b> {label}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <label className="block mt-4 text-[12px] font-semibold text-slate-700">Hand everything over to</label>
+              <select
+                value={handover.toId}
+                onChange={(e) => setHandover({ ...handover, toId: e.target.value })}
+                className="mt-1 w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
+              >
+                <option value="">Choose a person…</option>
+                {candidates.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name || m.email} · {m.email}</option>
+                ))}
+              </select>
+              {((handover.footprint.meetings || 0) + (handover.footprint.masterMeetings || 0)) > 0 && (
+                <label className="mt-3 flex items-start gap-2 text-[12px] text-slate-600">
+                  <input type="checkbox" checked={handover.keepMeetings} onChange={(e) => setHandover({ ...handover, keepMeetings: e.target.checked })} className="mt-0.5" />
+                  Keep {t.name || "their"} name on past meetings instead of moving them
+                </label>
+              )}
+              <p className="text-[12px] font-semibold text-red-600 mt-3">{t.name || t.email} is then removed everywhere. This cannot be undone.</p>
+              <div className="mt-5 flex items-center justify-end gap-2">
+                <button onClick={() => setHandover(null)} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+                <button
+                  onClick={() => void deletePermanently(t, false, { toId: handover.toId, keepMeetings: handover.keepMeetings })}
+                  disabled={!handover.toId || busyId === t.id}
+                  className="px-4 py-2 text-[13px] font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg disabled:opacity-50"
+                >
+                  Hand over and delete
+                </button>
+              </div>
+            </div>
+          </>
+        );
+      })()}
 
       {confirmPurge && (
         <>

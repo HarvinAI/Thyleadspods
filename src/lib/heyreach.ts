@@ -12,7 +12,7 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
 }
 
 async function hr<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  if (!KEY) throw new Error("HeyReach API key not configured");
+  if (!KEY) throw new Error("LinkedIn API key not configured");
   const res = await fetch(`${BASE}${path}`, {
     method: init.method || "GET",
     headers: { "X-API-KEY": KEY, "Content-Type": "application/json", Accept: "application/json" },
@@ -24,7 +24,7 @@ async function hr<T>(path: string, init: { method?: string; body?: unknown } = {
 }
 
 async function hrWrite<T>(path: string, body: unknown): Promise<T> {
-  if (!KEY) throw new Error("HeyReach API key not configured");
+  if (!KEY) throw new Error("LinkedIn API key not configured");
   const res = await fetch(`${BASE}${path}`, {
     method: "POST",
     headers: { "X-API-KEY": KEY, "Content-Type": "application/json", Accept: "application/json" },

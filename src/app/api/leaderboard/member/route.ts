@@ -86,6 +86,7 @@ export async function GET(req: NextRequest) {
   const account = await UserModel.findOne({ email })
     .select("name email role podId avatarUrl status createdAt verified")
     .lean<{ name?: string; email?: string; role?: string; podId?: string; avatarUrl?: string; status?: string; createdAt?: Date; verified?: boolean } | null>();
+  if (!account) return NextResponse.json({ error: "Not on a leaderboard." }, { status: 404 });
   const pod = account?.podId
     ? await Pod.findOne({ id: account.podId }).select("name").lean<{ name?: string } | null>()
     : null;

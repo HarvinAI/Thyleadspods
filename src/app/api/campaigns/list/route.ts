@@ -6,7 +6,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import CampaignsListSnapshot from "@/lib/models/campaigns-list-snapshot";
 import ClientCampaign from "@/lib/models/client-campaign";
 import { fetchAllCampaigns, fetchCampaignAnalytics, getCampaignReplyMetrics, mapLimited } from "@/lib/smartlead";
-import { visibleProjectIds } from "@/lib/tenancy";
+import { visibleProjectIds, tenancyOf } from "@/lib/tenancy";
 
 const STALE_MS = 5 * 60_000;
 const REFRESH_LOCK_TIMEOUT_MS = 2 * 60_000;
@@ -173,7 +173,7 @@ export async function GET(req: NextRequest) {
         updatedAt: new Date().toISOString(),
       });
     } catch (e) {
-      return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", campaigns: [] }, { status: 502 });
+      return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error", campaigns: [] }, { status: 502 });
     }
   }
 
@@ -182,14 +182,23 @@ export async function GET(req: NextRequest) {
   }
 
   const pinnedStatus = await recentlySetStatuses();
-  const rows = (snapshot!.campaigns || []).map((c) => {
+  let rows = (snapshot!.campaigns || []).map((c) => {
     const pinned = pinnedStatus.get(String(c.id));
     return pinned && pinned !== c.status ? { ...c, status: pinned } : c;
   });
 
+  const tenancy = await tenancyOf(actor);
+  if (tenancy.kind === "enterprise") {
+    const pids = await visibleProjectIds(actor);
+    const camps = await ClientCampaign.find({ projectId: { $in: pids } })
+      .select("smartleadCampaignId").lean<Array<{ smartleadCampaignId?: number }>>();
+    const ids = new Set(camps.map((c) => Number(c.smartleadCampaignId)).filter((n) => Number.isFinite(n)));
+    rows = ids.size > 0 ? rows.filter((c) => ids.has(Number(c.id))) : [];
+  }
+
   return NextResponse.json({
     campaigns: rows,
-    counts: pinnedStatus.size > 0 ? countByStatus(rows) : (snapshot!.counts || {}),
+    counts: countByStatus(rows),
     source: isStale ? "stale" : "cache",
     refreshing: isStale,
     updatedAt: snapshot!.updatedAt?.toISOString?.() || null,
