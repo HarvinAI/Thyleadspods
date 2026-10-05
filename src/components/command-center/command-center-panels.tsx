@@ -302,14 +302,14 @@ const SCHEDULE_STYLE: Record<ScheduleItem["kind"], { icon: LucideIcon; bg: strin
   followup: { icon: CalendarCheck, bg: "bg-orange-50", fg: "text-orange-500" },
 };
 
-export function SchedulePanel({ items, note }: { items: ScheduleItem[]; note: string }) {
+export function SchedulePanel({ items, note, calendarHref = "/master-meetings" }: { items: ScheduleItem[]; note: string; calendarHref?: string }) {
   return (
     <div className={`${CARD} p-5 h-full flex flex-col`}>
       <PanelHeading
         title="Today's Schedule"
         sub={items.length > 0 ? note : undefined}
         action={
-          <Link href="/master-meetings" className="text-sm font-medium text-blue-600 hover:text-blue-700 shrink-0">
+          <Link href={calendarHref} className="text-sm font-medium text-blue-600 hover:text-blue-700 shrink-0">
             View Calendar
           </Link>
         }
@@ -355,13 +355,13 @@ const SIGNAL_ICON: Record<string, { icon: LucideIcon; fg: string }> = {
   expansion: { icon: ArrowUpRight, fg: "text-violet-500" },
 };
 
-export function SignalsPanel({ highIntent, rows, window: days }: { highIntent: number; rows: SignalRow[]; window: number }) {
+export function SignalsPanel({ highIntent, rows, window: days, signalsHref = "/master-accounts" }: { highIntent: number; rows: SignalRow[]; window: number; signalsHref?: string }) {
   return (
     <div className={`${CARD} p-5 h-full flex flex-col`}>
       <PanelHeading
         title="Live Signals"
         action={
-          <Link href="/master-accounts" className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0">
+          <Link href={signalsHref} className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0">
             View Signals <ArrowRight size={13} />
           </Link>
         }

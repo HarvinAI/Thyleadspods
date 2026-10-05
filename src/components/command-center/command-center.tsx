@@ -12,6 +12,8 @@ import {
   TeamFunnel,
 } from "@/components/command-center/command-center-panels";
 import { useAuth } from "@/lib/auth-context";
+import { isHeadUser } from "@/components/head/head-shell";
+import HeadCommandCenter from "@/components/head/cc/head-command-center";
 import {
   DEFAULT_PRESET,
   greetingFor,
@@ -23,7 +25,7 @@ import {
 } from "@/lib/command-center";
 
 
-export default function CommandCenter() {
+function ClassicCommandCenter() {
   const { user } = useAuth();
   const router = useRouter();
   const [preset, setPreset] = useState<RangePreset>(DEFAULT_PRESET);
@@ -153,4 +155,9 @@ export default function CommandCenter() {
       </div>
     </div>
   );
+}
+
+export default function CommandCenter() {
+  const { user } = useAuth();
+  return isHeadUser(user) ? <HeadCommandCenter /> : <ClassicCommandCenter />;
 }
