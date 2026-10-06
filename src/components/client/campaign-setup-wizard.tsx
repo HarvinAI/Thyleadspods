@@ -80,6 +80,8 @@ const MERGE_TAGS = [
   { tag: "{{last_name}}", label: "Last name" },
   { tag: "{{company_name}}", label: "Company" },
   { tag: "{{email}}", label: "Email" },
+  { tag: "{{sl_time_of_day}}", label: "Time of day" },
+  { tag: "{{sl_day_of_week}}", label: "Day of week" },
 ];
 
 function fillMergeTags(text: string, lead: ReviewLead | null): string {
@@ -94,6 +96,8 @@ function fillMergeTags(text: string, lead: ReviewLead | null): string {
     company_name: lead?.company_name || "your company",
     company: lead?.company_name || "your company",
     email: lead?.email || "",
+    sl_time_of_day: (() => { const h = new Date().getHours(); return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"; })(),
+    sl_day_of_week: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date().getDay()],
   };
   return text.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_m, key: string) => {
     const k = String(key).toLowerCase().trim();

@@ -5,6 +5,7 @@ const modelName = "LeadsSheet";
 const LeadRowSchema = new Schema({
   id: { type: String, required: true },
   extras: { type: Schema.Types.Mixed, default: {} },
+  importedAt: { type: Date, default: null },
 }, { _id: false });
 
 const RejectedLeadRowSchema = new Schema({

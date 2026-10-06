@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import LeadsSheet from "@/lib/models/leads-sheet";
+import UploadBatch from "@/lib/models/upload-batch";
 import AccountLeadLink from "@/lib/models/account-lead-link";
 import ProjectAccount from "@/lib/models/project-account";
 import AccountsSheet from "@/lib/models/accounts-sheet";
@@ -13,7 +14,7 @@ import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 import { normalizeCategory } from "@/lib/lead-status";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { resyncAllLeadSheets, recordLeadsSyncError } from "@/lib/leads-sync";
+import { resyncAllLeadSheets, recordLeadsSyncError, leadRowIdentity } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { clientOwnsProject } from "@/lib/portal-access";
 import { runOnce } from "@/lib/background-sync";
@@ -33,7 +34,7 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-type StoredRow = { id: string; extras?: Record<string, string> };
+type StoredRow = { id: string; extras?: Record<string, string>; importedAt?: Date | null };
 
 type GoogleSheetMeta = {
   sheetUrl?: string;
@@ -80,6 +81,7 @@ export async function GET(req: NextRequest) {
       hiddenDefaultKeys?: string[];
       columnOrder?: string[];
       rejectedRows?: Array<{ name?: string; missing?: string[]; extras?: Record<string, string> }>;
+      createdAt?: Date | null;
     }>(),
   ]);
   if (!project) {
@@ -126,7 +128,7 @@ export async function GET(req: NextRequest) {
       if (extras[oldK] !== undefined && (extras[newK] === undefined || extras[newK] === "")) extras[newK] = extras[oldK];
       if (oldK !== newK) delete extras[oldK];
     }
-    return { id: r.id, extras };
+    return { id: r.id, extras, importedAt: r.importedAt ? new Date(r.importedAt).toISOString() : "", identity: leadRowIdentity(r.extras || {}) };
   });
 
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -205,6 +207,17 @@ export async function GET(req: NextRequest) {
     runOnce(`acct-rebuild:${projectId}`, LEADS_SYNC_TTL_MS, () => rebuildProjectAccounts(projectId).then(() => undefined));
   }
   const linkByRow = new Map(links.map((l) => [l.leadRowId, l]));
+  const firstUploadByIdentity = new Map<string, string>();
+  if (baseRows.some((r) => !r.importedAt && !linkByRow.get(r.id)?.addedAt)) {
+    const batches = await UploadBatch.find({ projectId, kind: "leads" }).select("identities uploadedAt").sort({ uploadedAt: 1 })
+      .lean<Array<{ identities?: string[]; uploadedAt?: Date | null }>>().catch(() => []);
+    for (const b of batches) {
+      const at = b.uploadedAt ? new Date(b.uploadedAt).toISOString() : "";
+      if (!at) continue;
+      for (const k of b.identities || []) if (!firstUploadByIdentity.has(k)) firstUploadByIdentity.set(k, at);
+    }
+  }
+  const sheetCreated = snapshot.createdAt ? new Date(snapshot.createdAt).toISOString() : "";
   const baseStatus = baseRows.map((r) => {
     const l = linkByRow.get(r.id);
     const email = rowEmail.get(r.id) || "";
@@ -223,7 +236,9 @@ export async function GET(req: NextRequest) {
     const snapCamps = Array.from(snapCampaignsByEmail.get(email) || []);
     const campaigns = Array.from(new Set([...linkCampaigns, ...liveCampaigns, ...threadCamps, ...snapCamps]));
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0 || campaigns.length > 0;
-    return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc, addedAt: l?.addedAt ? new Date(l.addedAt).toISOString() : "" };
+    const { identity: _identity, importedAt: _importedAt, ...plain } = r;
+    void _identity; void _importedAt;
+    return { ...plain, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc, addedAt: _importedAt || (l?.addedAt ? new Date(l.addedAt).toISOString() : "") || firstUploadByIdentity.get(_identity) || sheetCreated };
   });
 
   const acctDocs = await ProjectAccount.find({ projectId }).select("acctKey domain dnc verified extras").lean<{ acctKey?: string; domain?: string; dnc?: boolean; verified?: boolean; extras?: Record<string, string> }[]>();

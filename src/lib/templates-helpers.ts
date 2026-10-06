@@ -96,7 +96,7 @@ const SAMPLE_VALUES: Record<string, string> = {
   email_address: "alex@acme.com", email: "alex@acme.com",
   title: "Head of Growth", job_title: "Head of Growth",
   product_name: "your product", recent_topic: "your recent launch",
-  sl_time_of_day: "morning", sender_name: "the team", website: "acme.com", location: "New York",
+  sl_time_of_day: "morning", sl_day_of_week: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date().getDay()], sender_name: "the team", website: "acme.com", location: "New York",
 };
 
 export function fillSampleVariables(text: string, overrides: Record<string, string> = {}): string {

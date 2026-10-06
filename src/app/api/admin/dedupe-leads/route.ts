@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
     if (drop.has(r.id)) continue;
     const nid = `r${next.length + 1}`;
     idMap.set(r.id, nid);
-    next.push({ id: nid, extras: r.extras || {} });
+    next.push({ id: nid, extras: r.extras || {}, importedAt: (r as { importedAt?: Date | null }).importedAt || null } as LeadRow);
   }
   const nextVerified = Array.from(verified).map((id) => idMap.get(id)).filter((x): x is string => !!x);
   const nextStages: Record<string, string> = {};

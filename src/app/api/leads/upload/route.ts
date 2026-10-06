@@ -135,7 +135,8 @@ export async function POST(req: NextRequest) {
     return false;
   });
 
-  const mergedLeadsMap = new Map<string, { extras: Record<string, string> }>();
+  const now = new Date();
+  const mergedLeadsMap = new Map<string, { extras: Record<string, string>; importedAt: Date | null }>();
   const identsBefore = new Set<string>();
   for (const r of existing?.rows || []) {
     const ik = leadRowIdentity(r.extras || {});
@@ -143,15 +144,15 @@ export async function POST(req: NextRequest) {
   }
   for (const r of existing?.rows || []) {
     const k = leadRowIdentity(r.extras || {});
-    if (k) mergedLeadsMap.set(k, { extras: r.extras || {} });
+    if (k) mergedLeadsMap.set(k, { extras: r.extras || {}, importedAt: (r as { importedAt?: Date | null }).importedAt || null });
   }
   for (const r of parsed) {
     const k = leadRowIdentity(r.extras || {});
-    if (k) mergedLeadsMap.set(k, { extras: r.extras });
+    if (k) mergedLeadsMap.set(k, { extras: r.extras, importedAt: mergedLeadsMap.get(k)?.importedAt || now });
   }
   let mergedLeadValues = Array.from(mergedLeadsMap.values());
   if (enforceKeys.length > 0) {
-    const kept: Array<{ extras: Record<string, string> }> = [];
+    const kept: Array<{ extras: Record<string, string>; importedAt: Date | null }> = [];
     for (const r of mergedLeadValues) {
       const missing = enforceKeys.filter((k) => !String(r.extras?.[k] ?? "").trim());
       if (missing.length === 0) { kept.push(r); continue; }
@@ -162,7 +163,7 @@ export async function POST(req: NextRequest) {
     }
     mergedLeadValues = kept;
   }
-  const mergedLeadRows = mergedLeadValues.map((r, i) => ({ id: `r${i + 1}`, extras: r.extras }));
+  const mergedLeadRows = mergedLeadValues.map((r, i) => ({ id: `r${i + 1}`, extras: r.extras, importedAt: r.importedAt }));
 
   const keptIdentities = new Set(mergedLeadRows.map((r) => leadRowIdentity(r.extras || {})).filter(Boolean));
   const rejectedMerged = new Map<string, { name: string; missing: string[]; extras: Record<string, string> }>();
@@ -234,7 +235,11 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     batchId,
-    uploaded: parsed.length,
+    uploaded: batchIdents.length,
+    rowsInFile: rawRows.length,
+    duplicatesInFile: Math.max(0, parsed.length - batchIdents.length),
+    added: batchIdents.filter((k) => !identsBefore.has(k)).length,
+    updated: batchIdents.filter((k) => identsBefore.has(k)).length,
     verifiedCount,
     rejectedMandatory,
     rejectedSample,

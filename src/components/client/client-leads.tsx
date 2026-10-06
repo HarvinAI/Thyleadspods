@@ -256,7 +256,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       if (!res.ok) { setUploadError(json.error || "Upload failed"); return; }
       const rej = Number(json.rejectedMandatory || 0);
       const vc = Number(json.verifiedCount || 0);
-      setUploadFlash(`Uploaded ${json.uploaded} leads${verifiedOnly && vc > 0 ? ` · ${vc} added to the Verified Database` : ""}${rej > 0 ? ` · ${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})` : ""}`);
+      const dup = Number(json.duplicatesInFile || 0);
+      const added = Number(json.added ?? json.uploaded ?? 0);
+      const updated = Number(json.updated || 0);
+      setUploadFlash(`Uploaded ${json.uploaded} lead${json.uploaded === 1 ? "" : "s"} (${added} new${updated ? `, ${updated} updated` : ""})${dup > 0 ? ` · ${dup} duplicate row${dup === 1 ? "" : "s"} in the file merged` : ""}${verifiedOnly && vc > 0 ? ` · ${vc} added to the Verified Database` : ""}${rej > 0 ? ` · ${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})` : ""}`);
       await fetchData();
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : "Network error");

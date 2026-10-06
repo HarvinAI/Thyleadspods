@@ -20,7 +20,7 @@ export type TemplateDraft = {
 };
 
 export const CATEGORIES = ["Introduction", "Follow up", "Re-engagement", "Meeting request", "Nurture", "Breakup"];
-const TOKENS = ["{{first_name}}", "{{last_name}}", "{{company_name}}", "{{title}}", "%sender-name%"];
+const TOKENS = ["{{first_name}}", "{{last_name}}", "{{company_name}}", "{{title}}", "%sender-name%", "{{sl_time_of_day}}", "{{sl_day_of_week}}"];
 
 const input = "w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10";
 

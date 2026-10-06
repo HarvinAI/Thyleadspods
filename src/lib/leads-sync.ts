@@ -187,16 +187,17 @@ export async function syncLeadsFromGoogleSheet(args: {
     detectedHeaders: primary.detectedHeaders || headers,
   };
 
-  const mergedLeadsMap = new Map<string, { extras: Record<string, string> }>();
+  const syncedAt = new Date();
+  const mergedLeadsMap = new Map<string, { extras: Record<string, string>; importedAt: Date | null }>();
   for (const r of existing?.rows || []) {
     const k = leadRowIdentity(r.extras || {});
-    if (k) mergedLeadsMap.set(k, { extras: r.extras || {} });
+    if (k) mergedLeadsMap.set(k, { extras: r.extras || {}, importedAt: (r as { importedAt?: Date | null }).importedAt || null });
   }
   for (const r of parsed) {
     const k = leadRowIdentity(r.extras || {});
-    if (k) mergedLeadsMap.set(k, { extras: r.extras });
+    if (k) mergedLeadsMap.set(k, { extras: r.extras, importedAt: mergedLeadsMap.get(k)?.importedAt || syncedAt });
   }
-  const mergedLeadRows = Array.from(mergedLeadsMap.values()).map((r, i) => ({ id: `r${i + 1}`, extras: r.extras }));
+  const mergedLeadRows = Array.from(mergedLeadsMap.values()).map((r, i) => ({ id: `r${i + 1}`, extras: r.extras, importedAt: r.importedAt }));
 
   const colByKey = new Map<string, LeadColumn>();
   for (const c of (existing?.columns || [])) colByKey.set(c.key, c);

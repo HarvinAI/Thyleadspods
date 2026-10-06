@@ -18,6 +18,7 @@ export const TEMPLATE_VARIABLES: Array<{ token: string; label: string }> = [
   { token: "{{industry}}", label: "Industry" },
   { token: "%sender-name%", label: "Your name (sender)" },
   { token: "{{sl_time_of_day}}", label: "Time of day" },
+  { token: "{{sl_day_of_week}}", label: "Day of week" },
 ];
 
 const SIZE_OPTIONS: Array<{ label: string; value: string }> = [
