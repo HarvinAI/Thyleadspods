@@ -1,4 +1,5 @@
 import {
+import { toInstantlyTimezone } from "@/lib/instantly-timezones";
   instantlyConfigured, instantlyGet,
   createInstantlyCampaign, patchInstantlyCampaign, getInstantlyCampaign,
   activateInstantlyCampaign, pauseInstantlyCampaign,
@@ -67,7 +68,7 @@ export function toInstantlySchedule(s: ScheduleInput): InstantlySchedule {
       name: "Sending window",
       timing: { from: s.startHour || "09:00", to: s.endHour || "18:00" },
       days: toInstantlyDays(s.daysOfWeek),
-      timezone: s.timezone || "Asia/Kolkata",
+      timezone: toInstantlyTimezone(s.timezone || "Asia/Kolkata"),
     }],
   };
 }

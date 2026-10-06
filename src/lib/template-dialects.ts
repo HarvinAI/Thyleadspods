@@ -1,6 +1,13 @@
 const SENTINEL = String.fromCharCode(2);
 const MADE = String.fromCharCode(3);
 
+const INSTANTLY_DAY_OF_WEEK = "{% assign hv_dow = 'now' | date: '%A' %}{{ hv_dow }}";
+const INSTANTLY_TIME_OF_DAY = "{% assign hv_tod = 'now' | date: '%H%M' | plus: 0 %}{% if hv_tod < 1200 %}morning{% elsif hv_tod < 1700 %}afternoon{% else %}evening{% endif %}";
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 const TO_INSTANTLY_TAGS: Array<[RegExp, string]> = [
   [/\{\{\s*first[_ ]?name\s*\}\}/gi, "{{firstName}}"],
   [/\{\{\s*last[_ ]?name\s*\}\}/gi, "{{lastName}}"],
@@ -10,9 +17,13 @@ const TO_INSTANTLY_TAGS: Array<[RegExp, string]> = [
   [/\{\{\s*phone[_ ]?number\s*\}\}/gi, "{{phone}}"],
   [/\{\{\s*website\s*\}\}/gi, "{{website}}"],
   [/\{\{\s*location\s*\}\}/gi, "{{location}}"],
+  [/\{\{\s*sl_day_of_week\s*\}\}/gi, INSTANTLY_DAY_OF_WEEK],
+  [/\{\{\s*sl_time_of_day\s*\}\}/gi, INSTANTLY_TIME_OF_DAY],
 ];
 
 const FROM_INSTANTLY_TAGS: Array<[RegExp, string]> = [
+  [new RegExp(escapeRe(INSTANTLY_DAY_OF_WEEK), "g"), "{{sl_day_of_week}}"],
+  [new RegExp(escapeRe(INSTANTLY_TIME_OF_DAY), "g"), "{{sl_time_of_day}}"],
   [/\{\{\s*firstName\s*\}\}/g, "{{first_name}}"],
   [/\{\{\s*lastName\s*\}\}/g, "{{last_name}}"],
   [/\{\{\s*companyName\s*\}\}/g, "{{company_name}}"],
