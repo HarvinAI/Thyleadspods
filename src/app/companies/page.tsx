@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { reloadIntoWorkspace } from "@/lib/workspace-switch";
 import { Building2, Loader2, LogIn, LogOut, Users, FolderKanban, ShieldAlert, Trash2, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import CompanyMembersDrawer from "@/components/company-members-drawer";
@@ -83,7 +84,7 @@ export default function CompaniesPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: user?.email || "", companyId }),
       });
-      window.location.href = "/";
+      await reloadIntoWorkspace(user?.email || "", "/");
     } finally { setBusy(""); }
   }
 
@@ -91,7 +92,7 @@ export default function CompaniesPage() {
     setBusy("leave");
     try {
       await fetch(`/api/admin/companies?actor=${encodeURIComponent(user?.email || "")}`, { method: "DELETE" });
-      window.location.href = "/companies";
+      await reloadIntoWorkspace(user?.email || "", "/companies");
     } finally { setBusy(""); }
   }
 

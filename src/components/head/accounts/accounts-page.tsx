@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PageLoader } from "@/components/page-loader";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -214,6 +215,7 @@ export default function HeadAccountsPage() {
     URL.revokeObjectURL(url);
   }
 
+  if (data.loading) return <Page><PageLoader variant="cards" /></Page>;
   return (
     <Page>
       <PageHeader

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { clearCachedFetch } from "@/lib/use-cached-fetch";
 import { useRouter } from "next/navigation";
 
 export type UserRole = "superadmin" | "admin" | "pod" | "client";
@@ -39,17 +40,38 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+function scopeOf(u: User): string {
+  return [u.email, u.accountType || "", u.companyId || "", u.entRole || "", u.impersonating ? "1" : "", u.actingAs || ""].join("|");
+}
+
+function syncScope(u: User): void {
+  try {
+    const next = scopeOf(u);
+    const prev = sessionStorage.getItem("thyleads_scope");
+    if (prev !== next) clearCachedFetch();
+    sessionStorage.setItem("thyleads_scope", next);
+  } catch {}
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUserState] = useState<User | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [seeded, setSeeded] = useState(false);
 
   useEffect(() => {
+    let stored: User | null = null;
     try {
       const raw = localStorage.getItem("thyleads_user");
-      if (raw) setUserState(JSON.parse(raw));
+      if (raw) stored = JSON.parse(raw) as User;
     } catch {}
-    setHydrated(true);
+    if (!stored) { setHydrated(true); return; }
+    const settle = (u: User) => { syncScope(u); setUserState(u); setHydrated(true); };
+    if (!stored.impersonating) { settle(stored); return; }
+    const base = stored;
+    const timer = new Promise<null>((r) => setTimeout(() => r(null), 3000));
+    const me = fetch(`/api/auth/me?email=${encodeURIComponent(base.email)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => (j?.user as Partial<User> | undefined) || null).catch(() => null);
+    void Promise.race([me, timer]).then((fresh) => settle(fresh ? { ...base, ...fresh, email: base.email } : base));
   }, []);
 
   useEffect(() => {
@@ -57,6 +79,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSeeded(true);
     fetch("/api/auth/seed", { method: "POST" }).catch(() => {});
   }, [hydrated, seeded]);
+
+  const scope = user ? scopeOf(user) : "";
+  useEffect(() => {
+    if (hydrated && user) syncScope(user);
+  }, [hydrated, scope]);
 
   useEffect(() => {
     if (!hydrated) return;

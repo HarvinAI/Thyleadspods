@@ -8,6 +8,7 @@ import {
   Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, Users, Clock, Megaphone, NotebookPen, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { PageLoader } from "@/components/page-loader";
 import { Avatar, Badge, Card, Page, cx, type Tone } from "@/components/head/kit";
 import { DEMO_ACCOUNTS, DEMO_DETAIL } from "@/lib/head-demo-accounts";
 
@@ -255,7 +256,9 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
   const projectId = params.get("p") || "";
   const [view, setView] = useState<View>(() => demoView(domain));
   const [live, setLive] = useState(false);
-  const [notes, setNotes] = useState<Array<{ author: string; when: string; body: string }>>(DEMO_DETAIL.notes);
+  const [ready, setReady] = useState(!projectId);
+  const [failed, setFailed] = useState(false);
+  const [notes, setNotes] = useState<Array<{ author: string; when: string; body: string }>>(() => (projectId ? [] : DEMO_DETAIL.notes));
   const [draft, setDraft] = useState("");
   const [priority, setPriority] = useState(false);
   const [campOpen, setCampOpen] = useState(false);
@@ -283,11 +286,12 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
     (async () => {
       try {
         const r = await fetch(`/api/accounts/detail?actor=${encodeURIComponent(user.email)}&projectId=${encodeURIComponent(projectId)}&domain=${encodeURIComponent(domain)}`, { cache: "no-store" });
-        if (!r.ok) return;
+        if (!r.ok) { if (!cancelled) { setFailed(true); setReady(true); } return; }
         const d = (await r.json()) as Detail;
         if (cancelled) return;
         const v = toView(d);
         setView(v);
+        setReady(true);
         setPriority(v.tags.some((t) => t.toLowerCase() === PRIORITY_TAG.toLowerCase()));
         setLive(true);
         const nr = await fetch(`/api/accounts/notes?actor=${encodeURIComponent(user.email)}&projectId=${encodeURIComponent(projectId)}&domain=${encodeURIComponent(domain)}`, { cache: "no-store" });
@@ -295,7 +299,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
         if (!cancelled && Array.isArray(nj.notes)) {
           setNotes((nj.notes as Note[]).map((n) => ({ author: n.author, when: n.createdAt ? new Date(n.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "", body: n.body })));
         }
-      } catch {}
+      } catch { if (!cancelled) { setFailed(true); setReady(true); } }
     })();
     return () => { cancelled = true; };
   }, [user?.email, projectId, domain]);
@@ -399,6 +403,18 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
 
   function copy(email: string) {
     void navigator.clipboard?.writeText(email).then(() => say(true, `Copied ${email}`), () => say(false, "Could not copy."));
+  }
+
+  if (!ready) {
+    return <Page><PageLoader variant="cards" /></Page>;
+  }
+  if (failed) {
+    return (
+      <Page>
+        <Link href="/accounts" className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> Back to Accounts</Link>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-[14px] text-slate-500">This account could not be loaded. It may have been removed, or it belongs to another workspace.</div>
+      </Page>
+    );
   }
 
   const v = view;

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PageLoader } from "@/components/page-loader";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -41,7 +42,7 @@ const INSIGHT_ICON: Record<string, { icon: typeof TrendingDown; tone: Tone }> = 
 
 export default function TeamPage() {
   const router = useRouter();
-  const { sdrs } = useTeam();
+  const { sdrs, loading: teamLoading } = useTeam();
   const [q, setQ] = useState("");
   const [territory, setTerritory] = useState("All Territories");
   const [tenure, setTenure] = useState("All Tenures");
@@ -71,6 +72,7 @@ export default function TeamPage() {
   const openSdr = (s: TeamSdr) => router.push(`/team/${encodeURIComponent(s.email)}`);
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
 
+  if (teamLoading) return <Page><PageLoader variant="cards" /></Page>;
   return (
     <Page>
       <PageHeader

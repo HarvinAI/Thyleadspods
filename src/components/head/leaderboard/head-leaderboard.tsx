@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PageLoader } from "@/components/page-loader";
 import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Crown, Download, Info, Star, Target, Trophy, Zap } from "lucide-react";
 import { Avatar, Button, Card, Page, PageHeader, Pagination, SelectPill, cx } from "@/components/head/kit";
 import { DEMO_LEADERBOARD, DEMO_LEADER_INSIGHTS, DEMO_TOP_CAMPAIGNS, DEMO_TOP_INDUSTRIES, between } from "@/lib/head-demo-ops";
@@ -111,6 +112,7 @@ export default function HeadLeaderboard({ actorEmail }: { actorEmail: string }) 
 
   const rankStyle = (i: number) => i === 0 ? "bg-amber-100 text-amber-700" : i === 1 ? "bg-slate-100 text-slate-600" : i === 2 ? "bg-orange-100 text-orange-700" : "text-slate-600";
 
+  if (api === null) return <Page><PageLoader variant="cards" /></Page>;
   return (
     <Page>
       <PageHeader icon={Trophy} tone="amber" title="Leaderboard" subtitle="Celebrating wins. Driving bigger tomorrow."

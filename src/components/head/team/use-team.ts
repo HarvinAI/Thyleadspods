@@ -21,7 +21,7 @@ function projectIdFor(companyId: string, email: string): string {
 export function useTeam(): { sdrs: TeamSdr[]; loading: boolean; real: boolean; company: string } {
   const { user } = useAuth();
   const [state, setState] = useState<{ sdrs: TeamSdr[]; loading: boolean; real: boolean; company: string }>({
-    sdrs: DEMO_SDRS.map((s) => ({ ...s, real: false, projectId: "" })), loading: true, real: false, company: "",
+    sdrs: [], loading: true, real: false, company: "",
   });
   useEffect(() => {
     if (!user?.email) return;

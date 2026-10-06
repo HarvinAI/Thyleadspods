@@ -7,6 +7,7 @@ import {
   TrendingUp, Users, Bookmark, ArrowUpDown,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { PageLoader } from "@/components/page-loader";
 import { Card, Donut, Page, SearchBox, SelectPill, Table, Td, cx } from "@/components/head/kit";
 import { Logo } from "@/components/head/accounts/data";
 import {
@@ -99,6 +100,7 @@ export default function HeadLiveSignals() {
   const [ind, setInd] = useState("All industries");
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   async function load(refresh = false) {
     if (!user?.email) return;
@@ -124,6 +126,7 @@ export default function HeadLiveSignals() {
       setModel(build(all.flat()) || DEMO_MODEL);
     } finally {
       setBusy(false);
+      setLoaded(true);
     }
   }
 
@@ -136,6 +139,8 @@ export default function HeadLiveSignals() {
     if (sig !== "All signals" && !r.cats.includes(sig as SignalCat)) return false;
     return true;
   }), [model.ranked, q, sig]);
+
+  if (!loaded) return <Page><PageLoader variant="cards" /></Page>;
 
   return (
     <Page>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ShieldAlert, LogOut, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { reloadIntoWorkspace } from "@/lib/workspace-switch";
 
 
 type Acting = { companyId: string; name?: string; until: string; role?: string; as?: string } | null;
@@ -39,7 +40,7 @@ export default function WorkspaceBanner() {
     setBusy(true);
     try {
       await fetch(`/api/admin/companies?actor=${encodeURIComponent(user?.email || "")}`, { method: "DELETE" });
-      window.location.href = "/companies";
+      await reloadIntoWorkspace(user?.email || "", "/companies");
     } finally { setBusy(false); }
   }
 

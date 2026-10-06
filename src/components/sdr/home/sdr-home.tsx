@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { PageLoader } from "@/components/page-loader";
 import { cx } from "@/components/head/kit";
 import { Logo } from "@/components/head/accounts/data";
 import { LinkedinGlyph, SunriseArt } from "@/components/sdr/home/glyphs";
@@ -374,6 +375,7 @@ export default function SdrHome() {
   const actor = user?.email || "";
   const today = todayKey();
   const [data, setData] = useState<HomePayload | null>(() => (CACHE.key === actor && CACHE.data ? CACHE.data : null));
+  const [loaded, setLoaded] = useState(() => CACHE.key === actor && !!CACHE.data);
   const [day, setDay] = useState(today);
   const [schedule, setSchedule] = useState<{ day: string; items: HomeScheduleItem[] } | null>(null);
   const [scheduleLoading, setScheduleLoading] = useState(false);
@@ -396,6 +398,8 @@ export default function SdrHome() {
       setData(j);
     } catch {
       setData((d) => d || null);
+    } finally {
+      setLoaded(true);
     }
   }, [actor, today]);
 
@@ -436,6 +440,7 @@ export default function SdrHome() {
   const activity = data?.activity || DEMO_HOME_ACTIVITY;
   const sched = schedule && schedule.day === day ? schedule.items : day === today ? (data ? data.schedule.items : demoScheduleFor(today, today)) : [];
   const firstName = String(data?.name || user?.name || "").trim().split(/\s+/)[0] || "there";
+  if (!loaded) return <div className="px-8 pt-6 pb-10 max-w-[1680px]"><PageLoader variant="cards" /></div>;
   const up = (n: number) => (n >= 0 ? <ArrowUp size={12} strokeWidth={2.6} /> : <ArrowUp size={12} strokeWidth={2.6} className="rotate-180" />);
 
   return (

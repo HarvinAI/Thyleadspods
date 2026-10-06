@@ -48,6 +48,14 @@ function sameShape(a: unknown, b: unknown): boolean {
 
 hydrateFromStorage();
 
+export function clearCachedFetch(): void {
+  CACHE.clear();
+  INFLIGHT.clear();
+  if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
+  if (typeof window === "undefined") return;
+  try { window.sessionStorage.removeItem(STORAGE_KEY); } catch {}
+}
+
 export function primeCache<T>(key: string, value: T): void {
   cacheSet(key, value);
 }
