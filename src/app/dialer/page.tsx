@@ -14,6 +14,7 @@ import { isHeadUser } from "@/components/head/head-shell";
 import { isSdrUser } from "@/components/sdr/sdr-user";
 import SdrDialer from "@/components/sdr/dialer/sdr-dialer";
 import { HeadDialerDashboard } from "@/components/head/dialer/head-dialer-dashboard";
+import HeadCallLogs from "@/components/head/dialer/head-call-logs";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
   Search, RefreshCw, AlertTriangle, Play, Plug, Loader2, Trash2, Plus, X, Tag,
@@ -250,7 +251,7 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
         </aside>
 
         <main className="flex-1 min-w-0 overflow-y-auto px-8 py-6 space-y-5">
-      {configured === false && !(head && tab === "dashboard") && <NotConnected />}
+      {configured === false && !(head && (tab === "dashboard" || tab === "calls")) && <NotConnected />}
 
       {viewMember && (
         <div className="rounded-xl border border-[#C94C1E]/30 bg-[#FEF3EE] px-4 py-2.5 flex items-center gap-2 text-[12.5px] text-[#C94C1E]">
@@ -298,10 +299,12 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
       )}
 
       {configured === false && head && tab === "dashboard" && <HeadDialerDashboard actorEmail={actorEmail} scopeQs={scopeQs} />}
+      {configured === false && head && tab === "calls" && <HeadCallLogs actorEmail={actorEmail} />}
       {configured !== false && (
         <>
           {tab === "dashboard" && (head ? <HeadDialerDashboard actorEmail={actorEmail} scopeQs={scopeQs} /> : <DashboardTab actorEmail={actorEmail} scopeQs={scopeQs} />)}
-          {tab === "calls" && <CallLogsTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} onCall={setActive} softphone={softphone ?? undefined} />}
+          {tab === "calls" && head && <HeadCallLogs actorEmail={actorEmail} />}
+          {tab === "calls" && !head && <CallLogsTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} onCall={setActive} softphone={softphone ?? undefined} />}
           {tab === "autodial" && <AutodialTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} client={client} />}
           {tab === "lists" && <ContactListsTab actorEmail={actorEmail} client={client} />}
           {tab === "users" && <UsersTab actorEmail={actorEmail} />}
