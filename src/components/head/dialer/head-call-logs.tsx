@@ -174,7 +174,7 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[12.5px] text-amber-800">Some calls could not be loaded: {data.errors.slice(0, 3).join(" · ")}</div>
       )}
 
-      <div className="grid grid-cols-2 @min-[960px]:grid-cols-3 @min-[1300px]:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 @min-[900px]:grid-cols-3 @min-[1150px]:grid-cols-5 gap-4">
         <Kpi icon={PhoneCall} tone="orange" value={stats.total.toLocaleString()} label="Total Calls" sub={RANGES.find((r) => r.days === days)?.label} />
         <Kpi icon={Phone} tone="green" value={stats.connected.toLocaleString()} label="Connected" sub={`${stats.rate}% connect rate`} />
         <Kpi icon={Timer} tone="blue" value={fmtDur(stats.avg)} label="Avg Talk Time" sub="per connected call" />
@@ -184,7 +184,7 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="p-4 flex items-center gap-2.5 flex-wrap border-b border-slate-100">
-          <label className="flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[380px] focus-within:border-[#C94C1E]">
+          <label className="flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white basis-full @min-[1400px]:basis-auto flex-1 min-w-[260px] focus-within:border-[#C94C1E]">
             <Search size={15} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contact, company, number or notes..."
               className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
@@ -202,13 +202,12 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1020px] text-[13px]">
+          <table className="w-full min-w-[880px] text-[13px]">
             <thead>
               <tr className="text-left text-[11.5px] font-semibold uppercase tracking-wider text-slate-500 bg-slate-50/70">
                 <th className="px-4 py-3">Date &amp; Time</th>
                 <th className="px-4 py-3">SDR</th>
                 <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Direction</th>
                 <th className="px-4 py-3">Outcome</th>
                 <th className="px-4 py-3">Duration</th>
                 <th className="px-4 py-3">Recording</th>
@@ -217,7 +216,7 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.length === 0 && (
-                <tr><td colSpan={8} className="px-4 py-14 text-center">
+                <tr><td colSpan={7} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No calls match</p>
                   <p className="text-[12.5px] text-slate-500 mt-1">{calls.length ? "Try a different filter or a longer date range." : "Your team hasn't logged any calls in this period yet."}</p>
                 </td></tr>
@@ -226,16 +225,16 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
                 const w = fmtWhen(c.at);
                 return (
                   <tr key={c.id} onClick={() => setOpen(c)} className="cursor-pointer hover:bg-slate-50/70">
-                    <td className="px-4 py-3 whitespace-nowrap"><p className="font-semibold text-slate-800">{w.day}</p><p className="text-[12px] text-slate-500">{w.time}</p></td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <p className="font-semibold text-slate-800">{w.day}</p>
+                      <p className="text-[12px] text-slate-500 inline-flex items-center gap-1" title={c.direction === "in" ? "Inbound" : "Outbound"}>
+                        {c.direction === "in" ? <ArrowDownLeft size={12} className="text-sky-600" /> : <ArrowUpRight size={12} className="text-slate-400" />}{w.time}
+                      </p>
+                    </td>
                     <td className="px-4 py-3"><span className="flex items-center gap-2 min-w-0"><Avatar name={c.sdrName} size={28} /><span className="truncate text-slate-800">{c.sdrName}</span></span></td>
-                    <td className="px-4 py-3 max-w-[260px]">
+                    <td className="px-4 py-3 max-w-[240px]">
                       <p className="font-semibold text-slate-900 truncate">{c.name || c.number || "Unknown"}</p>
                       <p className="text-[12px] text-slate-500 truncate">{[c.title, c.company].filter(Boolean).join(" · ") || c.number}</p>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <span className={cx("inline-flex items-center gap-1 text-[12.5px] font-medium", c.direction === "in" ? "text-sky-700" : "text-slate-600")}>
-                        {c.direction === "in" ? <ArrowDownLeft size={14} /> : <ArrowUpRight size={14} />}{c.direction === "in" ? "Inbound" : "Outbound"}
-                      </span>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <Badge tone={outcomeTone(c.outcome)}>{c.outcome}</Badge>
@@ -250,7 +249,7 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
                         </button>
                       ) : <span className="text-slate-300">—</span>}
                     </td>
-                    <td className="px-4 py-3 max-w-[240px]"><p className="text-slate-600 truncate" title={c.notes}>{c.notes || <span className="text-slate-300">—</span>}</p></td>
+                    <td className="px-4 py-3 max-w-[200px]"><p className="text-slate-600 truncate" title={c.notes}>{c.notes || <span className="text-slate-300">—</span>}</p></td>
                   </tr>
                 );
               })}
