@@ -22,6 +22,7 @@ type Detail = {
   scores: { final: number | null; fit: number | null; intent: number | null; band: string };
   scoreReasons: Array<{ label: string; detail: string }>;
   leads: Array<{ id: string; name: string; title: string; email?: string }>;
+  accountLeads?: Array<{ id: string; name: string; title: string; email: string }>;
   news: { items: NewsItem[] };
   campaigns: Array<{ id: string | number; name: string; status: string; leadCount: number }>;
   notesCount: number;
@@ -80,7 +81,9 @@ function toView(d: Detail): View {
   const intent = d.scores.intent ?? d.scores.final;
   const latest = d.news.items[0];
   const CAT: Record<string, string> = { funding: "#22C55E", hiring: "#22C55E", scaling: "#F97316", acquisition: "#F97316", layoff: "#EF4444" };
-  const contactsTotal = d.leadCount || d.leads.length;
+  const people = (d.accountLeads && d.accountLeads.length > d.leads.length ? d.accountLeads : d.leads)
+    .filter((l) => l.name || l.email);
+  const contactsTotal = people.length;
   const targets = d.pushTargets || [];
   const byExternal = new Map(targets.filter((t) => t.smartleadId).map((t) => [t.smartleadId, t.localId]));
   const byLocal = new Set(targets.map((t) => t.localId));
@@ -114,7 +117,7 @@ function toView(d: Detail): View {
       color: CAT[n.category] || "#94A3B8", source: n.source, url: n.url, snippet: n.snippet,
     })),
     contactsTotal,
-    contacts: d.leads.map((l, i) => ({ name: l.name, title: l.title, email: l.email || "", primary: i === 0 })),
+    contacts: people.map((l, i) => ({ name: l.name || l.email || "", title: l.title, email: l.email || "", primary: i === 0 })),
     profile,
     snapshot: [
       ["Account Owner", profile.owner || "—"],
@@ -157,7 +160,7 @@ function demoView(domain: string): View {
       { label: "Buying signals", detail: `${base.signals.length} recent signals` },
     ],
     signals: base.signals,
-    contactsTotal: base.contactsTotal,
+    contactsTotal: base.contacts.length,
     contacts: base.contacts,
     profile: { owner: snap.get("Account Owner") || "", industry: base.industry, employees: base.employees.replace(/ employees$/, ""), location: base.location, revenue: snap.get("Annual Revenue") || "" },
     snapshot: base.snapshot,
@@ -256,9 +259,10 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
   const projectId = params.get("p") || "";
   const [view, setView] = useState<View>(() => demoView(domain));
   const [live, setLive] = useState(false);
-  const [ready, setReady] = useState(!projectId);
+  const [ready, setReady] = useState(false);
+  const [pid, setPid] = useState(projectId);
   const [failed, setFailed] = useState(false);
-  const [notes, setNotes] = useState<Array<{ author: string; when: string; body: string }>>(() => (projectId ? [] : DEMO_DETAIL.notes));
+  const [notes, setNotes] = useState<Array<{ author: string; when: string; body: string }>>([]);
   const [draft, setDraft] = useState("");
   const [priority, setPriority] = useState(false);
   const [campOpen, setCampOpen] = useState(false);
@@ -281,12 +285,29 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
   }, [campOpen]);
 
   useEffect(() => {
-    if (!user?.email || !projectId || !domain) return;
+    if (!user?.email || !domain) return;
     let cancelled = false;
+    const detailUrl = (p: string) => `/api/accounts/detail?actor=${encodeURIComponent(user.email)}&projectId=${encodeURIComponent(p)}&domain=${encodeURIComponent(domain)}`;
     (async () => {
       try {
-        const r = await fetch(`/api/accounts/detail?actor=${encodeURIComponent(user.email)}&projectId=${encodeURIComponent(projectId)}&domain=${encodeURIComponent(domain)}`, { cache: "no-store" });
-        if (!r.ok) { if (!cancelled) { setFailed(true); setReady(true); } return; }
+        let projectId = pid;
+        let r: Response | null = projectId ? await fetch(detailUrl(projectId), { cache: "no-store" }) : null;
+        if (!projectId) {
+          const pr = await fetch(`/api/projects?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
+          const pj = await pr.json().catch(() => ({}));
+          const ids: string[] = (Array.isArray(pj.projects) ? pj.projects : []).map((x: { id?: string }) => String(x.id || "")).filter(Boolean).slice(0, 30);
+          const hits = await Promise.all(ids.map(async (id) => {
+            const res = await fetch(detailUrl(id), { cache: "no-store" }).catch(() => null);
+            return res && res.ok ? { id, res } : null;
+          }));
+          const hit = hits.find(Boolean) || null;
+          if (hit) { projectId = hit.id; r = hit.res; if (!cancelled) setPid(hit.id); }
+        }
+        if (!r || !r.ok) {
+          if (cancelled) return;
+          if (DEMO_ACCOUNTS.some((a) => a.domain === domain)) { setNotes(DEMO_DETAIL.notes); setReady(true); return; }
+          setFailed(true); setReady(true); return;
+        }
         const d = (await r.json()) as Detail;
         if (cancelled) return;
         const v = toView(d);
@@ -313,7 +334,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
     if (live && user?.email) {
       const r = await fetch("/api/accounts/notes", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: user.email, projectId, domain, body }),
+        body: JSON.stringify({ actor: user.email, projectId: pid, domain, body }),
       }).catch(() => null);
       if (!r?.ok) say(false, "Note could not be saved. Try again.");
     }
@@ -326,7 +347,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
     setBusy("priority");
     const r = await fetch("/api/accounts/tags", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor: user.email, projectId, domains: [domain], ...(next ? { add: [PRIORITY_TAG] } : { remove: [PRIORITY_TAG] }) }),
+      body: JSON.stringify({ actor: user.email, projectId: pid, domains: [domain], ...(next ? { add: [PRIORITY_TAG] } : { remove: [PRIORITY_TAG] }) }),
     }).catch(() => null);
     setBusy("");
     if (!r?.ok) { setPriority(!next); say(false, "Could not update priority."); return; }
@@ -339,7 +360,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
     setBusy("campaign");
     const r = await fetch("/api/accounts/add-to-campaign", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor: user.email, projectId, domains: [domain], smartleadCampaignId: t.smartleadId, campaignName: t.name }),
+      body: JSON.stringify({ actor: user.email, projectId: pid, domains: [domain], smartleadCampaignId: t.smartleadId, campaignName: t.name }),
     }).catch(() => null);
     setBusy("");
     const j = r ? await r.json().catch(() => ({})) : {};
@@ -357,7 +378,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
       if (Object.keys(updates).length) {
         const r = await fetch("/api/accounts/edit", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ actor: user.email, projectId, domain, updates }),
+          body: JSON.stringify({ actor: user.email, projectId: pid, domain, updates }),
         }).catch(() => null);
         setBusy("");
         if (!r?.ok) { say(false, "Could not save the account details."); return; }

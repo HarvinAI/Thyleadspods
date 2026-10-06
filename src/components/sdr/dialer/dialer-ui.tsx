@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Delete, MoreHorizontal, Phone, X } from "lucide-react";
+import { ChevronDown, ClipboardPaste, Copy, Delete, MoreHorizontal, Phone, X } from "lucide-react";
+import { looksDialable, pastedNumber, toE164 } from "@/lib/dialer-number";
 import { cx } from "@/components/head/kit";
 
 export const BRAND = "#C94C1E";
@@ -150,45 +151,113 @@ export function Dropdown({ value, options, onChange, className, icon }: { value:
 
 const KEYS: Array<[string, string]> = [["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"], ["*", ""], ["0", "+"], ["#", ""]];
 
-export function KeypadModal({ onClose, onDial, onDigit, inCall, busyLabel, hint, initial = "" }: {
-  onClose: () => void; onDial: (number: string) => Promise<void> | void; onDigit?: (d: string) => void; inCall: boolean; busyLabel?: string; hint?: ReactNode; initial?: string;
+export function IosKeypad({ onDial, onDigit, inCall = false, hint, initial = "", autoFocus = false, busyLabel }: {
+  onDial: (number: string) => Promise<void> | void; onDigit?: (d: string) => void; inCall?: boolean; hint?: ReactNode; initial?: string; autoFocus?: boolean; busyLabel?: string;
 }) {
-  const [value, setValue] = useState(initial);
-  const [dialling, setDialling] = useState(false);
+  const [number, setNumber] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [flash, setFlash] = useState("");
   const input = useRef<HTMLInputElement | null>(null);
-  useEffect(() => { input.current?.focus(); }, []);
+  const dialled = toE164(number);
+  const ready = inCall ? false : looksDialable(number);
+
+  useEffect(() => { if (autoFocus) input.current?.focus(); }, [autoFocus]);
+
+  const say = (msg: string) => { setFlash(msg); window.setTimeout(() => setFlash(""), 1600); };
+
+  const acceptPasted = (text: string) => {
+    const found = pastedNumber(text);
+    if (!found) { setError("No phone number in what you pasted."); return; }
+    setError("");
+    setNumber(found);
+    say("Pasted");
+  };
+
   const press = (d: string) => {
-    setValue((v) => v + d);
+    setError("");
+    setNumber((n) => n + d);
     if (inCall) onDigit?.(d);
   };
-  const call = async () => {
-    if (inCall || !value.trim()) return;
-    setDialling(true);
-    try { await onDial(value.trim()); } finally { setDialling(false); }
-  };
+
+  async function pasteFromClipboard() {
+    try { acceptPasted(await navigator.clipboard.readText()); }
+    catch { input.current?.focus(); setError("Press ⌘V to paste."); }
+  }
+
+  async function copyNumber() {
+    const text = dialled || number;
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); say("Copied"); }
+    catch { input.current?.select(); setError("Press ⌘C to copy."); }
+  }
+
+  async function ring() {
+    if (!ready || busy) return;
+    setBusy(true); setError("");
+    try { await onDial(dialled || number.trim()); setNumber(""); }
+    catch { setError("Couldn't place the call"); }
+    finally { setBusy(false); }
+  }
+
   return (
-    <Modal title={inCall ? "Keypad" : "Dial a number"} subtitle={inCall ? "Tones are sent to the live call." : hint} onClose={onClose} width={360}>
-      <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 h-12">
-        <input ref={input} value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d+*#\s()-]/g, ""))}
-          onKeyDown={(e) => { if (e.key === "Enter") void call(); }}
-          placeholder={inCall ? "" : "+91 98765 43210"} inputMode="tel"
-          className="flex-1 min-w-0 text-[18px] font-semibold tracking-wide text-slate-900 bg-transparent focus:outline-none" />
-        {value && <button type="button" aria-label="Delete digit" onClick={() => setValue((v) => v.slice(0, -1))} className="text-slate-400 hover:text-slate-700"><Delete size={18} /></button>}
+    <div className="w-full max-w-[300px] mx-auto">
+      <div className="h-14 flex flex-col items-center justify-center">
+        <input ref={input} value={number}
+          onChange={(e) => { setError(""); setNumber(e.target.value.replace(/[^0-9+*#()\-.\s]/g, "")); }}
+          onPaste={(e) => { const t = e.clipboardData.getData("text"); if (!t.trim()) return; e.preventDefault(); acceptPasted(t); }}
+          onKeyDown={(e) => { if (e.key === "Enter") void ring(); }}
+          inputMode="tel" autoComplete="tel" spellCheck={false} aria-label="Phone number" placeholder={inCall ? "Tones" : "Enter a number"}
+          className="w-full bg-transparent text-center text-[26px] font-light tracking-wide text-slate-900 tabular-nums leading-none outline-none placeholder:text-slate-300 placeholder:font-light" />
+        {dialled && dialled !== number && !inCall && <p className="text-[11px] text-slate-400 mt-1 tabular-nums">will dial {dialled}</p>}
       </div>
-      <div className="grid grid-cols-3 gap-2.5 mt-4">
+      <div className="flex items-center justify-center gap-1.5 -mt-1">
+        <button type="button" onClick={() => void pasteFromClipboard()} title="Paste a number from the clipboard"
+          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-[#C94C1E] hover:bg-slate-100"><ClipboardPaste size={12} /> Paste</button>
+        {number && (
+          <button type="button" onClick={() => void copyNumber()} title="Copy this number"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-[#C94C1E] hover:bg-slate-100"><Copy size={12} /> Copy</button>
+        )}
+        {number && (
+          <button type="button" onClick={() => { setNumber(""); setError(""); input.current?.focus(); }} title="Clear"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-rose-600 hover:bg-slate-100">Clear</button>
+        )}
+      </div>
+      <div className="grid grid-cols-3 gap-3 mt-2 justify-items-center">
         {KEYS.map(([k, sub]) => (
-          <button key={k} type="button" onClick={() => press(k)} className="h-14 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex flex-col items-center justify-center">
-            <span className="text-[19px] font-semibold text-slate-800 leading-none">{k}</span>
-            {sub && <span className="text-[9px] tracking-widest text-slate-400 mt-1">{sub}</span>}
+          <button key={k} type="button" onClick={() => press(k)}
+            onContextMenu={k === "0" ? (e) => { e.preventDefault(); press("+"); } : undefined}
+            title={k === "0" ? "Right-click for +" : undefined}
+            className="w-[64px] h-[64px] rounded-full bg-slate-100 hover:bg-slate-200 active:bg-slate-300 transition-colors flex flex-col items-center justify-center leading-none">
+            <span className="text-[24px] font-normal text-slate-900">{k}</span>
+            {sub && <span className="text-[9px] font-semibold tracking-[0.12em] text-slate-500 mt-0.5">{sub}</span>}
           </button>
         ))}
       </div>
-      {!inCall && (
-        <button type="button" onClick={() => void call()} disabled={!value.trim() || dialling}
-          className="mt-4 w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-40">
-          <Phone size={16} />{dialling ? busyLabel || "Calling..." : "Call"}
-        </button>
-      )}
+      {error && <p className="mt-3 text-[11.5px] text-rose-600 text-center">{error}</p>}
+      {!error && flash && <p className="mt-3 text-[11.5px] font-semibold text-emerald-600 text-center">{flash}</p>}
+      <div className="grid grid-cols-3 items-center mt-4 justify-items-center">
+        <span />
+        {inCall ? <span /> : (
+          <button type="button" onClick={() => void ring()} disabled={!ready || busy} title={ready ? "Call" : "Enter a full number"}
+            className="w-[64px] h-[64px] rounded-full bg-emerald-500 hover:bg-emerald-600 text-white grid place-items-center shadow-sm disabled:bg-slate-200 disabled:text-slate-400 transition-colors">
+            {busy ? <span className="text-[10px] font-semibold">{busyLabel || "..."}</span> : <Phone size={24} />}
+          </button>
+        )}
+        <button type="button" onClick={() => setNumber((n) => n.slice(0, -1))} title="Delete"
+          className={cx("p-2 rounded-full text-slate-500 hover:bg-slate-100", number ? "" : "invisible")}><Delete size={22} /></button>
+      </div>
+      {hint && <p className="mt-3 text-[11px] text-slate-400 text-center leading-snug">{hint}</p>}
+    </div>
+  );
+}
+
+export function KeypadModal({ onClose, onDial, onDigit, inCall, busyLabel, hint, initial = "" }: {
+  onClose: () => void; onDial: (number: string) => Promise<void> | void; onDigit?: (d: string) => void; inCall: boolean; busyLabel?: string; hint?: ReactNode; initial?: string;
+}) {
+  return (
+    <Modal title={inCall ? "Keypad" : "New call"} subtitle={inCall ? "Tones are sent to the live call." : undefined} onClose={onClose} width={340}>
+      <IosKeypad onDial={onDial} onDigit={onDigit} inCall={inCall} hint={inCall ? undefined : hint} initial={initial} autoFocus busyLabel={busyLabel} />
     </Modal>
   );
 }

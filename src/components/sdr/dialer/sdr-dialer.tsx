@@ -16,7 +16,7 @@ import {
   CALL_OUTCOMES, NOT_INTERESTED_REASONS, QUICK_OUTCOMES, type QueueContact, type SdrCallRow,
 } from "@/lib/sdr-demo-dialer";
 import {
-  BRAND, CompanyLogo, Dropdown, IntentChip, Kebab, KeypadModal, Modal, OutcomeChip, Toast,
+  BRAND, CompanyLogo, Dropdown, IntentChip, IosKeypad, Kebab, KeypadModal, Modal, OutcomeChip, Toast,
   fmtClock, fmtDuration, istDayKey, longWhen, outcomeTone, when,
 } from "./dialer-ui";
 
@@ -90,7 +90,7 @@ export default function SdrDialer() {
   const [nextDate, setNextDate] = useState("");
   const [callNotes, setCallNotes] = useState("");
   const [saving, setSaving] = useState(false);
-  const [keypad, setKeypad] = useState(() => !!startNumber);
+  const [keypad, setKeypad] = useState(false);
   const [fullQueue, setFullQueue] = useState(false);
   const [contactOpen, setContactOpen] = useState<QueueContact | null>(null);
   const [followUp, setFollowUp] = useState(false);
@@ -400,6 +400,7 @@ export default function SdrDialer() {
   }, [active, brief, calls]);
 
   const elapsed = live && phone.call ? Math.round((now - (phone.call.answeredAt || phone.call.startedAt)) / 1000) : target?.ended ? target.durationSec || 0 : 0;
+  const showCall = live || phone.state === "incoming" || phone.state === "calling" || phone.state === "ringing" || !!target;
   const status = phone.state === "incoming" ? "Incoming" : phone.state === "on-call" ? "Live Call" : phone.state === "calling" || phone.state === "ringing" ? "Ringing" : target?.ended ? "Call Ended" : "Idle";
   const remaining = queueDemo && queue.length === 0 ? 0 : displayQueue.length;
   const showSampleQueue = !queueLoading && queue.length === 0;
@@ -464,6 +465,34 @@ export default function SdrDialer() {
 
       <div className="grid grid-cols-1 @min-[820px]:grid-cols-[minmax(290px,0.85fr)_minmax(0,1.3fr)] @min-[1250px]:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.35fr)_minmax(330px,1fr)] gap-4 items-start">
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 min-w-0">
+          {!showCall ? (
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12px] font-semibold border bg-slate-50 text-slate-600 border-slate-200">
+                  <span className="w-2 h-2 rounded-full bg-slate-400" />Idle
+                </span>
+                <p className="text-[12.5px] font-semibold text-slate-500">New call</p>
+              </div>
+              <div className="mt-3">
+                <IosKeypad onDial={dialManual} initial={startNumber}
+                  hint={phone.state === "ready" ? "The call plays in this browser. Check your headset." : "Your phone rings first, then we connect you."} />
+              </div>
+              <div className="mt-3"><SoftphoneLine phone={phone} actor={actor} /></div>
+              {displayQueue[0] && (
+                <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/60 p-3 flex items-center gap-3">
+                  <Avatar name={displayQueue[0].name} size={36} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Up next in your queue</p>
+                    <p className="text-[13.5px] font-semibold text-slate-900 truncate">{displayQueue[0].name}</p>
+                    <p className="text-[12px] text-slate-500 truncate">{[displayQueue[0].title, displayQueue[0].company].filter(Boolean).join(" | ")}</p>
+                  </div>
+                  <button type="button" onClick={() => void dial(displayQueue[0].phone, displayQueue[0])} title={`Call ${displayQueue[0].name}`}
+                    className="w-10 h-10 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white grid place-items-center shrink-0"><PhoneCall size={17} /></button>
+                </div>
+              )}
+            </div>
+          ) : (
+          <>
           <div className="flex items-center justify-between gap-3">
             <span className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12px] font-semibold border",
               status === "Live Call" ? "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -543,6 +572,10 @@ export default function SdrDialer() {
                 <PhoneCall size={18} />{active ? `Call ${active.name.split(" ")[0]}` : "Open Keypad"}
               </button>
             )}
+            {!live && phone.state !== "incoming" && target && (
+              <button type="button" onClick={() => { setTarget(null); setManual(null); resetDisposition(); }}
+                className="mt-2 w-full h-9 rounded-full text-[12.5px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-50">Back to keypad</button>
+            )}
             <SoftphoneLine phone={phone} actor={actor} />
           </div>
 
@@ -562,6 +595,8 @@ export default function SdrDialer() {
             <QuickAction icon={ExternalLink} label="Open in CRM" disabled={!accountHref} hint="No company website on record" onClick={() => router.push(accountHref)} />
             <QuickAction icon={CalendarDays} label="Schedule Follow-up" disabled={!active} onClick={() => setFollowUp(true)} />
           </div>
+          </>
+          )}
         </section>
 
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
