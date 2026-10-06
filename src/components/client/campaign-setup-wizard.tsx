@@ -12,6 +12,8 @@ import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap
 import { personaOf, segmentOf, sortShelves } from "@/lib/template-grouping";
 import { sanitizeEmailHtml, normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
 import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens, templateBodyToHtml } from "@/lib/templates-helpers";
+import RegionPicker from "@/components/client/region-picker";
+import { offsetLabel, timezoneOptions } from "@/lib/send-regions";
 import RichBody from "@/components/rich-body-editor";
 
 const toBodyHtml = (b: string): string => normalizeComposedBodyHtml(b && !/<[a-z][\s\S]*>/i.test(b) ? readableTextToHtml(b) : (b || ""));
@@ -59,10 +61,6 @@ const WEEK = [
   { value: 6, label: "Saturday" },
 ];
 
-const COMMON_TZ = [
-  "Asia/Kolkata", "UTC", "America/New_York", "America/Los_Angeles", "America/Chicago",
-  "Europe/London", "Europe/Berlin", "Asia/Singapore", "Asia/Dubai", "Australia/Sydney",
-];
 
 const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
 
@@ -1706,10 +1704,13 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }:
   return (
     <div className="flex flex-col">
       <div className="px-6 py-5 space-y-6">
+        <RegionPicker timezone={timezone} start={fromHour} end={toHour}
+          onPick={(r) => { setTimezone(r.tz); setFromHour(r.start); setToHour(r.end); }} />
+
         <div>
           <label className="block text-[14px] font-bold text-slate-900 mb-2">Timezone</label>
           <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className={inputCls}>
-            {COMMON_TZ.map((t) => <option key={t} value={t}>{t}</option>)}
+            {timezoneOptions(timezone).map((t) => <option key={t} value={t}>{t} ({offsetLabel(t)})</option>)}
           </select>
         </div>
 

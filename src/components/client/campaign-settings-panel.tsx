@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import RegionPicker from "@/components/client/region-picker";
+import { offsetLabel, timezoneOptions } from "@/lib/send-regions";
 import { X, Loader2, Mail, Layers, Calendar, Users, Power, Plus, Trash2, Check, Search, Play, Pause, Square, Zap, AlertTriangle, Database, ClipboardPaste, Upload, ArrowRight, RefreshCw, Eye, Code, ChevronLeft } from "lucide-react";
 
 type EmailAccount = {
@@ -46,18 +48,6 @@ const DAYS = [
   { value: 0, label: "Sun" },
 ];
 
-const COMMON_TZ = [
-  "UTC",
-  "America/New_York",
-  "America/Los_Angeles",
-  "America/Chicago",
-  "Europe/London",
-  "Europe/Berlin",
-  "Asia/Kolkata",
-  "Asia/Singapore",
-  "Asia/Dubai",
-  "Australia/Sydney",
-];
 
 const inputCls = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
 
@@ -476,10 +466,13 @@ function ScheduleTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
         <p className="text-[11.5px] text-slate-500 mt-0.5">Control when the campaign is allowed to send and how many leads enter per day.</p>
       </div>
 
+      <RegionPicker timezone={timezone} start={startHour} end={endHour}
+        onPick={(r) => { setTimezone(r.tz); setStartHour(r.start); setEndHour(r.end); }} />
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Field label="Timezone">
           <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className={inputCls}>
-            {COMMON_TZ.map((t) => <option key={t} value={t}>{t}</option>)}
+            {timezoneOptions(timezone).map((t) => <option key={t} value={t}>{t} ({offsetLabel(t)})</option>)}
           </select>
         </Field>
         <Field label="Daily cap (new leads/day)">
