@@ -2161,6 +2161,7 @@ function ContactListsTab({ actorEmail, client }: { actorEmail: string; client?: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [opened, setOpened] = useState<ContactList | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -2194,12 +2195,12 @@ function ContactListsTab({ actorEmail, client }: { actorEmail: string; client?: 
             </thead>
             <tbody className="divide-y divide-slate-100">
               {lists.map((l) => (
-                <tr key={l.list_id} className="hover:bg-slate-50">
-                  <td className="px-3 py-2 font-semibold text-slate-900">{l.title}</td>
+                <tr key={l.list_id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setOpened(l)}>
+                  <td className="px-3 py-2 font-semibold text-[#C94C1E] hover:underline">{l.title}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{(l.total_contacts || 0).toLocaleString()}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{(l.assigned_contacts || 0).toLocaleString()}</td>
                   <td className="px-3 py-2 text-slate-500">{when(l.created_at)}</td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                     <DeleteList listId={l.list_id} title={l.title} actorEmail={actorEmail} onDone={load} />
                   </td>
                 </tr>
@@ -2210,7 +2211,112 @@ function ContactListsTab({ actorEmail, client }: { actorEmail: string; client?: 
       </div>
 
       {creating && <NewListModal actorEmail={actorEmail} client={client} onClose={() => setCreating(false)} onDone={() => { setCreating(false); void load(); }} />}
+      {opened && <ListCaller list={opened} actorEmail={actorEmail} onClose={() => setOpened(null)} />}
     </div>
+  );
+}
+
+type ListContactRow = { name: string; number: string; role: string; company: string };
+
+function ListCaller({ list, actorEmail, onClose }: { list: ContactList; actorEmail: string; onClose: () => void }) {
+  const phone = useSharedSoftphone();
+  const [rows, setRows] = useState<ListContactRow[] | null>(null);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [q, setQ] = useState("");
+  const storeKey = `dialer.listCalled.${list.list_id}`;
+  const [called, setCalled] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(storeKey) || "[]") as string[]); } catch { return new Set(); }
+  });
+
+  useEffect(() => {
+    const qs = new URLSearchParams({ actor: actorEmail, listId: list.list_id, title: list.title });
+    fetch(`/api/dialer/contact-lists?${qs}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { setRows(j.contacts || []); setNote(j.note || ""); })
+      .catch(() => { setRows([]); setError("Couldn't load this list."); });
+  }, [actorEmail, list.list_id, list.title]);
+
+  const mark = (n: string) => setCalled((prev) => {
+    const next = new Set(prev); next.add(n);
+    try { localStorage.setItem(storeKey, JSON.stringify(Array.from(next))); } catch {  }
+    return next;
+  });
+
+  const ready = phone?.state === "ready";
+  const busy = !!phone?.busy;
+  async function ring(c: ListContactRow) {
+    setError("");
+    if (!phone || !ready) { setError(busy ? "Finish the current call first." : "Browser calling isn't connected yet. Use Connect / Audio ready at the top of the Dialer, then try again."); return; }
+    const res = await phone.dial(c.number, c.name || undefined);
+    if (!res.ok) { setError(res.error || "Couldn't place the call."); return; }
+    mark(c.number);
+  }
+
+  const shown = (rows || []).filter((c) => {
+    const n = q.trim().toLowerCase();
+    return !n || [c.name, c.number, c.role, c.company].some((v) => v.toLowerCase().includes(n));
+  });
+  const next = (rows || []).find((c) => !called.has(c.number));
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-[70] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(860px,94vw)] h-[min(640px,88vh)] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-[15.5px] font-bold text-slate-900 truncate">{list.title}</h3>
+            <p className="text-[12px] text-slate-500 mt-0.5">{rows ? `${rows.length} contacts · ${called.size} called` : "Loading…"} · calls go out from your browser line</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {next && (
+              <button onClick={() => void ring(next)} disabled={!ready}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg disabled:opacity-50">
+                <PhoneCall size={13} /> Call next: {next.name || next.number}
+              </button>
+            )}
+            <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+          </div>
+        </div>
+        <div className="px-5 py-2.5 border-b border-slate-100 flex items-center gap-2">
+          <div className="relative">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, company, number…"
+              className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+          </div>
+          {!ready && <span className="text-[11.5px] text-amber-700">{busy ? "On a call" : "Browser calling not connected"}</span>}
+        </div>
+        {error && <p className="px-5 py-2 text-[12px] text-rose-700 bg-rose-50 border-b border-rose-100">{error}</p>}
+        <div className="flex-1 overflow-auto">
+          {rows === null ? <PageLoader /> : rows.length === 0 ? (
+            <div className="px-6 py-10 text-center text-[13px] text-slate-500">{note || "This list has no contacts."}</div>
+          ) : (
+            <table className="w-full text-[12.5px]">
+              <thead className="bg-slate-50 text-slate-500 sticky top-0">
+                <tr><Th>Name</Th><Th>Number</Th><Th>Role</Th><Th>Company</Th><Th /></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {shown.map((c) => (
+                  <tr key={c.number} className={called.has(c.number) ? "bg-slate-50/60" : ""}>
+                    <td className="px-3 py-2 font-medium text-slate-900">{c.name || "—"}</td>
+                    <td className="px-3 py-2 tabular-nums text-slate-700">{c.number}</td>
+                    <td className="px-3 py-2 text-slate-600">{c.role || "—"}</td>
+                    <td className="px-3 py-2 text-slate-600">{c.company || "—"}</td>
+                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                      {called.has(c.number) && <span className="mr-2 text-[11px] text-emerald-600 font-semibold">Called</span>}
+                      <button onClick={() => void ring(c)} disabled={!ready} title={ready ? `Call ${c.name || c.number}` : "Browser calling isn't connected"}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg disabled:opacity-40">
+                        <Phone size={12} /> Call
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </>
   );
 }
 

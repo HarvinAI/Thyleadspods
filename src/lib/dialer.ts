@@ -252,6 +252,10 @@ export async function createContactList(input: { user: string; title: string; co
   }, BASE, input.token ? `Bearer ${input.token}` : "");
 }
 
+export async function contactListDetail(email: string, listId: string, token = ""): Promise<DialerResult<unknown>> {
+  return call(`/integrations/contact-list/${qs({ email, list_id: listId })}`, {}, BASE, token ? `Bearer ${token}` : "");
+}
+
 export async function deleteContactList(email: string, listId: string, token = ""): Promise<DialerResult<unknown>> {
   return call(`/integrations/contact-list/${qs({ email, list_id: listId })}`, { method: "DELETE" }, BASE, token ? `Bearer ${token}` : "");
 }
