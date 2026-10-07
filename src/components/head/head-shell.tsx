@@ -189,3 +189,32 @@ export default function HeadShell({ children }: { children: ReactNode }) {
     </HeadRangeContext.Provider>
   );
 }
+
+export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
+  const { user, logout } = useAuth();
+  const name = user?.name || user?.email || "";
+  return (
+    <aside className="shrink-0 h-full w-[68px] bg-[#0B0D11] text-slate-300 flex flex-col items-center border-r border-white/5">
+      <button type="button" onClick={() => onLeave("/")} title="Harvin · SDR Head" className="h-[68px] grid place-items-center shrink-0">
+        <img src="/harvin-logo.png" alt="" width={28} height={28} />
+      </button>
+      <nav className="flex-1 overflow-y-auto py-1 flex flex-col items-center gap-1 w-full px-2">
+        {HEAD_NAV.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button key={item.key} type="button" onClick={() => onLeave(item.href)} title={item.label}
+              className={cx("group relative w-11 h-11 rounded-xl grid place-items-center transition-colors",
+                item.key === "team" ? "bg-[#7A4A3A]/70 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white")}>
+              <Icon size={19} strokeWidth={1.6} />
+              <span className="pointer-events-none absolute left-full ml-2 z-50 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[12px] font-medium text-white opacity-0 group-hover:opacity-100 shadow-lg">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+      <div className="border-t border-white/10 py-3 flex flex-col items-center gap-2 w-full">
+        <button type="button" onClick={() => onLeave("/profile")} title={`${user?.name || "You"} · SDR Head`}><Avatar name={name} size={34} /></button>
+        <button type="button" onClick={logout} title="Sign out" className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10"><LogOut size={16} /></button>
+      </div>
+    </aside>
+  );
+}

@@ -1,3 +1,7 @@
-export function isSdrUser(user: { accountType?: string; entRole?: string } | null | undefined): boolean {
-  return !!user && user.accountType === "enterprise" && user.entRole === "sdr";
+import { sdrViewFor } from "@/lib/sdr-view";
+
+export function isSdrUser(user: { accountType?: string; entRole?: string; email?: string } | null | undefined): boolean {
+  if (!user || user.accountType !== "enterprise") return false;
+  if (user.entRole === "sdr") return true;
+  return user.entRole === "ent_admin" && !!sdrViewFor(user.email);
 }

@@ -2,6 +2,8 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { activeImpersonation } from "@/lib/tenancy";
+import { enterpriseActor } from "@/lib/enterprise";
+import { headers } from "next/headers";
 
 export type SdrIdentity = {
   actor: string;
@@ -25,7 +27,17 @@ export async function sdrIdentity(actorEmail: string): Promise<SdrIdentity | nul
   let email = "";
   let companyId = "";
   let viaImpersonation = false;
-  if (me.accountType === "enterprise" && me.entRole === "sdr" && me.companyId) {
+  let asSdr = "";
+  try { asSdr = ((await headers()).get("x-harvin-as-sdr") || "").toLowerCase().trim(); } catch {}
+  const head = asSdr ? await enterpriseActor(actor) : null;
+  const viewed = head && head.entRole === "ent_admin"
+    ? await UserModel.findOne({ email: asSdr, companyId: head.companyId, accountType: "enterprise", entRole: "sdr" }).select("email").lean<{ email: string } | null>()
+    : null;
+  if (viewed && head) {
+    email = viewed.email.toLowerCase();
+    companyId = head.companyId;
+    viaImpersonation = true;
+  } else if (me.accountType === "enterprise" && me.entRole === "sdr" && me.companyId) {
     email = me.email;
     companyId = me.companyId;
   } else {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  BarChart3, Bell, Building2, CalendarDays, CircleHelp, ClipboardList, FileText, Home, LogOut, Mail, Megaphone,
+  ArrowLeft, BarChart3, Bell, Eye, Building2, CalendarDays, CircleHelp, ClipboardList, FileText, Home, LogOut, Mail, Megaphone,
   PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Trophy, User, Inbox as InboxIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -12,6 +12,8 @@ import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
 import { Avatar, cx } from "@/components/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
+import { HeadRail } from "@/components/head/head-shell";
+import { exitSdrView, useSdrView, type SdrView } from "@/lib/sdr-view";
 
 type Sub = { label: string; href: string; match: (path: string, q: URLSearchParams) => boolean };
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string) => boolean; subs?: Sub[] };
@@ -95,7 +97,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function Sidebar() {
+function Sidebar({ viewing }: { viewing: SdrView | null }) {
   const { user, logout } = useAuth();
   const { collapsed, toggle } = useSidebar();
   const [sdrName, setSdrName] = useState("");
@@ -108,8 +110,8 @@ function Sidebar() {
       .catch(() => undefined);
     return () => { off = true; };
   }, [user?.email, user?.actingAs]);
-  const shownName = sdrName || user?.name || "You";
-  const name = sdrName || user?.name || user?.email || "";
+  const shownName = viewing?.name || sdrName || user?.name || "You";
+  const name = viewing?.name || sdrName || user?.name || user?.email || "";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -207,11 +209,37 @@ function TopBar() {
   );
 }
 
+const HEAD_ONLY = ["/team", "/members", "/command-center", "/settings"];
+
+function ViewStrip({ view, onExit }: { view: SdrView; onExit: () => void }) {
+  return (
+    <div className="sticky top-0 z-40 bg-slate-900 text-white px-5 py-2 flex items-center justify-between gap-3 flex-wrap">
+      <span className="inline-flex items-center gap-2 text-[12.5px]">
+        <Eye size={14} className="text-[#F08A55]" />
+        You&apos;re viewing <b>{view.name}</b>&apos;s SDR workspace as their head of sales
+      </span>
+      <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[12px] font-semibold">
+        <ArrowLeft size={13} /> Back to Team
+      </button>
+    </div>
+  );
+}
+
 export default function SdrShell({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname() || "/";
+  const viewing = useSdrView(user?.email);
+  useEffect(() => {
+    if (viewing && HEAD_ONLY.some((p) => pathname === p || pathname.startsWith(`${p}/`))) exitSdrView();
+  }, [viewing, pathname]);
+  const leave = (href: string) => { exitSdrView(); router.push(href); };
   return (
     <div className="fixed inset-0 flex bg-[#F6F7F9]">
-      <Sidebar />
+      {viewing && <HeadRail onLeave={leave} />}
+      <Sidebar viewing={viewing} />
       <main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
+        {viewing && <ViewStrip view={viewing} onExit={() => leave("/team")} />}
         <WorkspaceBanner />
         <TopBar />
         <div className="flex-1 min-h-0">{children}</div>

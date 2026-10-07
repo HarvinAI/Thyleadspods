@@ -9,6 +9,7 @@ import { useData } from "@/lib/data-context";
 import ProjectTable from "@/components/project-table";
 import CommandCenter from "@/components/command-center/command-center";
 import SdrHome from "@/components/sdr/home/sdr-home";
+import { isSdrUser } from "@/components/sdr/sdr-user";
 import DashboardHeader from "@/components/dashboard-header";
 import StatCards from "@/components/stat-cards";
 import PodDashboard from "@/components/pod-dashboard";
@@ -53,7 +54,7 @@ export default function Dashboard() {
   }, [details]);
 
   const isEnterprise = user?.accountType === "enterprise";
-  const isEntSdr = isEnterprise && user?.entRole === "sdr";
+  const isEntSdr = isSdrUser(user);
   const sdrHome = "";
   const isEntHead = isEnterprise && user?.entRole === "ent_admin";
 

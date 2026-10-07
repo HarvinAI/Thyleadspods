@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { enterSdrView } from "@/lib/sdr-view";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   AlertCircle, BarChart3, CalendarDays, Check, Database, ExternalLink, Mail, MoreHorizontal, Phone, Plus,
@@ -51,8 +53,15 @@ function useNotes(email: string, seed: Note[]): [Note[], (n: Note) => void] {
 
 function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfile; onCoaching: () => void }) {
   const [menu, setMenu] = useState(false);
+  const { user } = useAuth();
+  const router = useRouter();
   const first = sdr.name.split(" ")[0];
-  const workspace = sdr.projectId ? `/client/${encodeURIComponent(sdr.projectId)}` : "";
+  const workspace = !!sdr.email && sdr.real !== false;
+  const openWorkspace = () => {
+    if (!user?.email || !sdr.email) return;
+    enterSdrView({ email: sdr.email, name: sdr.name, owner: user.email });
+    router.push("/");
+  };
   return (
     <div className="mb-5">
       <Breadcrumb items={[{ label: "Team", href: "/team" }, { label: sdr.name }]} />
@@ -78,7 +87,7 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
               <span className="text-slate-300">|</span>
               <Link href="/meetings" className="inline-flex items-center gap-1.5 text-blue-700 hover:underline"><CalendarDays size={16} />Book 1:1</Link>
               {workspace
-                ? <Link href={workspace} className="inline-flex items-center gap-1.5 text-[15px] font-medium text-slate-900 hover:text-[#C94C1E]">open {first} Workspace <ExternalLink size={14} /></Link>
+                ? <button type="button" onClick={openWorkspace} className="inline-flex items-center gap-1.5 text-[15px] font-medium text-slate-900 hover:text-[#C94C1E]">open {first} Workspace <ExternalLink size={14} /></button>
                 : <span className="text-[15px] font-medium text-slate-900">open {first} Workspace</span>}
             </div>
           </div>
@@ -98,7 +107,7 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
                     <Link href="/members" className="block px-3.5 py-2 text-slate-700 hover:bg-slate-50">Adjust target</Link>
                     <Link href="/accounts" className="block px-3.5 py-2 text-slate-700 hover:bg-slate-50">Assign accounts</Link>
                     <Link href="/dialer" className="block px-3.5 py-2 text-slate-700 hover:bg-slate-50">Review calls</Link>
-                    {workspace && <Link href={workspace} className="block px-3.5 py-2 text-slate-700 hover:bg-slate-50">Open workspace</Link>}
+                    {workspace && <button type="button" onClick={openWorkspace} className="block w-full text-left px-3.5 py-2 text-slate-700 hover:bg-slate-50">Open workspace</button>}
                   </div>
                 </>
               )}

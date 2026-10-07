@@ -10,10 +10,12 @@ import WorkspaceBanner from "@/components/workspace-banner";
 import HeadShell, { isHeadUser } from "@/components/head/head-shell";
 import SdrShell from "@/components/sdr/sdr-shell";
 import { isSdrUser } from "@/components/sdr/sdr-user";
+import { useSdrView } from "@/lib/sdr-view";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, hydrated } = useAuth();
   const pathname = usePathname();
+  useSdrView(user?.email);
 
   const isPublic = pathname?.startsWith("/onboarding-form/") || pathname === "/privacy" || pathname === "/terms"
     || pathname === "/auth/magic";
