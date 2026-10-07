@@ -176,7 +176,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
       const rows = sheet ? XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" }) : [];
       if (rows.length === 0) { setReadErr("That file has no rows."); return; }
       const headers = Object.keys(rows[0]).filter((h) => !/^__EMPTY/.test(h));
-      setMapping(autoMatch(chosen.map((c) => c.label), headers));
+      setMapping(autoMatch(chosen.map((c) => c.label), headers, chosen.filter((c) => !c.optional).map((c) => c.label)));
       setPending({ file: f, headers, rowCount: rows.length, first: rows[0] });
     } catch (e) {
       setReadErr(e instanceof Error ? `Couldn't read that file: ${e.message}` : "Couldn't read that file.");

@@ -328,7 +328,7 @@ export default function HeadAccountsPage() {
 
         {current && <SidePanel key={current.domain} account={current} sdrs={options.sdr.filter((s) => s !== ALL)} onClose={() => setSelected("")} />}
       </div>
-      {importOpen && <HeadAccountImport actorEmail={user?.email || ""} onClose={() => setImportOpen(false)} onDone={() => setDataVersion((v) => v + 1)} />}
+      {importOpen && <HeadAccountImport actorEmail={user?.email || ""} onClose={() => setImportOpen(false)} onDone={() => { setDataVersion((v) => v + 1); window.setTimeout(() => setDataVersion((v) => v + 1), 5000); }} />}
     </Page>
   );
 }

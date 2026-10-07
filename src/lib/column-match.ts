@@ -26,15 +26,20 @@ function groupOf(n: string): number {
   return GROUPS.findIndex((g) => g.includes(n));
 }
 
-export function autoMatch(targets: string[], headers: string[]): Record<string, string> {
+export function autoMatch(allTargets: string[], headers: string[], required: string[] = []): Record<string, string> {
   const used = new Set<string>();
   const out: Record<string, string> = {};
+  const req = new Set(required);
   const hn = headers.map((h) => ({ h, n: normHeader(h) }));
   const pick = (label: string, test: (n: string) => boolean) => {
     const hit = hn.find((x) => !used.has(x.h) && test(x.n));
     if (hit) { out[label] = hit.h; used.add(hit.h); }
     return !!hit;
   };
+  for (const tier of [allTargets.filter((t) => req.has(t)), allTargets.filter((t) => !req.has(t))]) matchTier(tier);
+  return out;
+
+  function matchTier(targets: string[]) {
   for (const t of targets) {
     const n = normHeader(t);
     pick(t, (x) => x === n);
@@ -50,7 +55,7 @@ export function autoMatch(targets: string[], headers: string[]): Record<string, 
     if (n.length < 4) continue;
     pick(t, (x) => x.length >= 4 && (x.includes(n) || n.includes(x)));
   }
-  return out;
+  }
 }
 
 export function applyHeaderMapping(rows: Record<string, unknown>[], mapping: Record<string, string>): Record<string, unknown>[] {
