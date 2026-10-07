@@ -2769,7 +2769,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [scopeLoading, setScopeLoading] = useState("");
   const [addedTo, setAddedTo] = useState("");
 
-  const handleUpload = useCallback(async (file: File, columnsJson?: string) => {
+  const handleUpload = useCallback(async (file: File, columnsJson?: string, mappingJson?: string) => {
     if (!actorEmail) return;
     setUploading(true);
     setUploadError("");
@@ -2780,6 +2780,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       fd.append("actor", actorEmail);
       fd.append("projectId", projectId);
       if (columnsJson) fd.append("columnsJson", columnsJson);
+      if (mappingJson) fd.append("mappingJson", mappingJson);
       const res = await fetch("/api/accounts/upload", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) { setUploadError(json.error || "Upload failed"); return; }

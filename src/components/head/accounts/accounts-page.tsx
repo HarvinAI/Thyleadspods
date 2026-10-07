@@ -13,6 +13,7 @@ import {
   Avatar, Badge, Button, Page, PageHeader, Pagination, SearchBox, SelectPill, Table, Td, cx, type Tone,
 } from "@/components/head/kit";
 import { Logo, useHeadAccounts } from "@/components/head/accounts/data";
+import HeadAccountImport from "@/components/head/accounts/head-import";
 import { DEMO_SDR_OPTIONS, type AccountStatus, type HeadAccount, type Intent } from "@/lib/head-demo-accounts";
 
 const STATUS_TONE: Record<AccountStatus, Tone> = {
@@ -161,7 +162,9 @@ function SidePanel({ account, sdrs, onClose }: { account: HeadAccount; sdrs: str
 export default function HeadAccountsPage() {
   const { user } = useAuth();
   const params = useSearchParams();
-  const data = useHeadAccounts(user?.email || "");
+  const [dataVersion, setDataVersion] = useState(0);
+  const [importOpen, setImportOpen] = useState(false);
+  const data = useHeadAccounts(user?.email || "", dataVersion);
   const [tab, setTab] = useState<"total" | "new">("total");
   const [q, setQ] = useState(params.get("q") || "");
   const [industry, setIndustry] = useState(ALL);
@@ -233,7 +236,7 @@ export default function HeadAccountsPage() {
             {addOpen && (
               <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-30">
                 <Link href="/signals" className="block px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">From Live Signals</Link>
-                <button type="button" onClick={() => setAddOpen(false)} className="block w-full text-left px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">Import CSV / Excel</button>
+                <button type="button" onClick={() => { setAddOpen(false); setImportOpen(true); }} className="block w-full text-left px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">Import CSV / Excel</button>
                 <button type="button" onClick={() => setAddOpen(false)} className="block w-full text-left px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">Add a single account</button>
               </div>
             )}
@@ -272,7 +275,7 @@ export default function HeadAccountsPage() {
           ))}
         </div>
         <div className="flex items-center gap-2 pb-2.5">
-          <Button icon={Upload} onClick={() => setAddOpen(true)}>Import</Button>
+          <Button icon={Upload} onClick={() => setImportOpen(true)}>Import</Button>
           <Button icon={Download} onClick={exportCsv}>Export</Button>
         </div>
       </div>
@@ -325,6 +328,7 @@ export default function HeadAccountsPage() {
 
         {current && <SidePanel key={current.domain} account={current} sdrs={options.sdr.filter((s) => s !== ALL)} onClose={() => setSelected("")} />}
       </div>
+      {importOpen && <HeadAccountImport actorEmail={user?.email || ""} onClose={() => setImportOpen(false)} onDone={() => setDataVersion((v) => v + 1)} />}
     </Page>
   );
 }

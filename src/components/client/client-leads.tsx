@@ -239,7 +239,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     return () => window.removeEventListener("thyleads:accounts-changed", onAccountsChanged);
   }, [projectId, fetchData]);
 
-  const handleUpload = useCallback(async (file: File, columnsJson?: string) => {
+  const handleUpload = useCallback(async (file: File, columnsJson?: string, mappingJson?: string) => {
     if (!actorEmail) return;
     setUploading(true);
     setUploadError("");
@@ -250,6 +250,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       fd.append("actor", actorEmail);
       fd.append("projectId", projectId);
       if (columnsJson) fd.append("columnsJson", columnsJson);
+      if (mappingJson) fd.append("mappingJson", mappingJson);
       if (verifiedOnly) fd.append("verifyUploaded", "true");
       const res = await fetch("/api/leads/upload", { method: "POST", body: fd });
       const json = await res.json();

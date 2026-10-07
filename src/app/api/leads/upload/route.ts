@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import * as XLSX from "xlsx";
+import { applyHeaderMapping } from "@/lib/column-match";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
@@ -61,7 +62,9 @@ export async function POST(req: NextRequest) {
   const sheetName = workbook.SheetNames[0];
   if (!sheetName) return NextResponse.json({ error: "no sheets in file" }, { status: 400 });
   const sheet = workbook.Sheets[sheetName];
-  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+  let headerMapping: Record<string, string> = {};
+  try { const m = JSON.parse(String(formData.get("mappingJson") || "{}")); if (m && typeof m === "object") headerMapping = m as Record<string, string>; } catch {  }
+  const rawRows = applyHeaderMapping(XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" }), headerMapping);
 
   if (rawRows.length === 0) {
     return NextResponse.json({ error: "no rows in file" }, { status: 400 });

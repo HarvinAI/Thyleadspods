@@ -88,7 +88,7 @@ function toAccount(it: PageItem, project: Project): HeadAccount | null {
 
 const CACHE: { email: string; state: AccountsState | null } = { email: "", state: null };
 
-export function useHeadAccounts(actor: string): AccountsState {
+export function useHeadAccounts(actor: string, version = 0): AccountsState {
   const [state, setState] = useState<AccountsState>(() => (
     CACHE.email === actor && CACHE.state ? CACHE.state : { loading: true, live: false, accounts: [], totals: DEMO_ACCOUNT_TOTALS, sdrs: [] }
   ));
@@ -129,7 +129,7 @@ export function useHeadAccounts(actor: string): AccountsState {
       }
     })();
     return () => { cancelled = true; };
-  }, [actor]);
+  }, [actor, version]);
   return state;
 }
 

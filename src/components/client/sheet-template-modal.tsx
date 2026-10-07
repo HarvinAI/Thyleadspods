@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { autoMatch } from "@/lib/column-match";
 import { X, Download, Loader2, FileSpreadsheet, Check, ShieldAlert, Plus, Info, ChevronUp, ChevronDown, Trash2, RotateCcw } from "lucide-react";
 
 type Col = { key: string; label: string; system?: boolean; mandatory: boolean; optional?: boolean; custom?: boolean };
@@ -57,7 +58,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
   actorEmail: string;
   clientName?: string;
   onClose: () => void;
-  onUpload?: (file: File, columnsJson?: string) => void | Promise<void>;
+  onUpload?: (file: File, columnsJson?: string, mappingJson?: string) => void | Promise<void>;
   uploading?: boolean;
   uploadFlash?: string;
   uploadError?: string;
@@ -161,7 +162,40 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
     const mandatoryCols = next.filter((c) => c.mandatory).map((c) => c.key);
     void persist({ mandatoryCols });
   }
-  const doUpload = (f: File) => { if (onUpload) void onUpload(f, columnsJson); };
+  const [pending, setPending] = useState<{ file: File; headers: string[]; rowCount: number; first: Record<string, unknown> } | null>(null);
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [reading, setReading] = useState(false);
+  const [readErr, setReadErr] = useState("");
+
+  async function prepare(f: File) {
+    setReadErr(""); setReading(true);
+    try {
+      const XLSX = await import("xlsx");
+      const wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = sheet ? XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" }) : [];
+      if (rows.length === 0) { setReadErr("That file has no rows."); return; }
+      const headers = Object.keys(rows[0]).filter((h) => !/^__EMPTY/.test(h));
+      setMapping(autoMatch(chosen.map((c) => c.label), headers));
+      setPending({ file: f, headers, rowCount: rows.length, first: rows[0] });
+    } catch (e) {
+      setReadErr(e instanceof Error ? `Couldn't read that file: ${e.message}` : "Couldn't read that file.");
+    } finally {
+      setReading(false);
+    }
+  }
+
+  function confirmImport() {
+    if (!pending || !onUpload) return;
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(mapping)) if (v) clean[k] = v;
+    void onUpload(pending.file, columnsJson, JSON.stringify(clean));
+    setPending(null);
+  }
+
+  const doUpload = (f: File) => { void prepare(f); };
+  const missingRequired = pending ? chosen.filter((c) => !c.optional && !mapping[c.label]) : [];
+  const unusedHeaders = pending ? pending.headers.filter((h) => !Object.values(mapping).includes(h)) : [];
 
   return createPortal(
     <>
@@ -304,6 +338,70 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
           </div>
 
           {onUpload && (
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) { doUpload(f); } if (fileRef.current) fileRef.current.value = ""; }}
+            />
+          )}
+
+          {onUpload && pending && (
+            <div className="rounded-xl border border-slate-200 overflow-hidden">
+              <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <p className="text-[13.5px] font-bold text-slate-900">Match your columns</p>
+                  <p className="text-[11.5px] text-slate-500">{pending.file.name} · {pending.rowCount.toLocaleString()} rows. We matched what we could; change any that are wrong.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => fileRef.current?.click()} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Choose a different file</button>
+                  <button onClick={confirmImport} disabled={uploading} className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-60 rounded-lg">
+                    {uploading ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Import {pending.rowCount.toLocaleString()} rows
+                  </button>
+                </div>
+              </div>
+              {missingRequired.length > 0 && (
+                <p className="px-4 py-2 text-[12px] text-amber-800 bg-amber-50 border-b border-amber-200">
+                  Not matched yet: <b>{missingRequired.map((c) => c.label).join(", ")}</b>. Rows without these are set aside as incomplete.
+                </p>
+              )}
+              <div className="max-h-[42vh] overflow-auto">
+                <table className="w-full text-[12.5px]">
+                  <thead className="bg-white sticky top-0 text-slate-500">
+                    <tr className="border-b border-slate-100">
+                      <th className="px-4 py-2 text-left font-semibold">Column in {title}</th>
+                      <th className="px-4 py-2 text-left font-semibold">Column in your file</th>
+                      <th className="px-4 py-2 text-left font-semibold">First row</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {chosen.map((c) => {
+                      const v = mapping[c.label] || "";
+                      return (
+                        <tr key={c.key}>
+                          <td className="px-4 py-2 font-medium text-slate-800">{c.label}{!c.optional && <span className="ml-1.5 text-[10px] font-bold text-[#C94C1E]">REQUIRED</span>}</td>
+                          <td className="px-4 py-2">
+                            <select value={v} onChange={(e) => setMapping((m) => ({ ...m, [c.label]: e.target.value }))}
+                              className={`w-full max-w-[260px] px-2.5 py-1.5 text-[12.5px] border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${v ? "border-slate-200" : !c.optional ? "border-amber-300 bg-amber-50/40" : "border-slate-200"}`}>
+                              <option value="">— Not in my file —</option>
+                              {pending.headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                            </select>
+                          </td>
+                          <td className="px-4 py-2 text-slate-500 truncate max-w-[240px]">{v ? String(pending.first[v] ?? "") || "—" : ""}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {unusedHeaders.length > 0 && (
+                <p className="px-4 py-2 text-[11.5px] text-slate-500 border-t border-slate-100">Also kept as extra columns: {unusedHeaders.slice(0, 12).join(", ")}{unusedHeaders.length > 12 ? ` +${unusedHeaders.length - 12} more` : ""}</p>
+              )}
+            </div>
+          )}
+
+          {onUpload && !pending && (
             <div>
               <div className="rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 px-6 py-7 flex flex-col items-center text-center">
                 <span className="w-12 h-12 rounded-xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center mb-3"><FileSpreadsheet size={22} /></span>
@@ -312,10 +410,11 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                   disabled={uploading}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-60 rounded-xl"
                 >
-                  {uploading ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} {uploading ? "Uploading…" : "Choose Excel File"}
+                  {uploading || reading ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} {uploading ? "Uploading…" : reading ? "Reading file…" : "Choose Excel File"}
                 </button>
                 <p className="text-[11.5px] text-slate-400 mt-2.5">Your file&apos;s headers are matched to the {chosen.length} chosen columns — extra columns are kept too. Supports .xlsx, .xls, .csv{toVerified ? " — imported straight into the Verified Database" : ""}</p>
               </div>
+              {readErr && <div className="mt-3 text-[12px] px-3 py-2 rounded-lg border bg-rose-50 border-rose-200 text-rose-700">{readErr}</div>}
               {(uploadError || uploadFlash) && (
                 <div className={`mt-3 text-[12px] px-3 py-2 rounded-lg border flex items-center justify-between gap-3 w-full ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
                   <span className="inline-flex items-center gap-1.5">{uploadError ? <ShieldAlert size={13} /> : <Check size={13} />} {uploadError || uploadFlash}</span>
@@ -324,13 +423,6 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                   )}
                 </div>
               )}
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                className="hidden"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) { doUpload(f); } if (fileRef.current) fileRef.current.value = ""; }}
-              />
             </div>
           )}
         </div>
