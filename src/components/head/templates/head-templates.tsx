@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { openSdrWorkspace } from "@/lib/open-sdr-workspace";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Archive, CalendarDays, FileText, Filter, Folder, LayoutGrid, List, Mail, MoreHorizontal, Phone, Plus,
@@ -390,7 +391,7 @@ export default function HeadTemplates() {
               {projects.length === 0 && <li className="px-4 py-6 text-center text-[13px] text-slate-500">No SDR workspaces yet. Add an SDR in Team Settings first.</li>}
               {projects.map((p) => (
                 <li key={p.id}>
-                  <button type="button" onClick={() => router.push(`/client/${encodeURIComponent(p.id)}?tab=templates`)} className="w-full text-left px-4 py-3 hover:bg-slate-50 flex items-center gap-2.5">
+                  <button type="button" onClick={() => { setPicker(false); void openSdrWorkspace({ actor: user?.email || "", projectId: p.id, path: "/templates", navigate: (h) => router.push(h) }); }} className="w-full text-left px-4 py-3 hover:bg-slate-50 flex items-center gap-2.5">
                     <Folder size={16} className="text-slate-400" />
                     <span>
                       <span className="block text-[13.5px] font-semibold text-slate-800">{p.name}</span>

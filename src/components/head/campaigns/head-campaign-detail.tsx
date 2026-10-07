@@ -1,6 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { isSdrUser } from "@/components/sdr/sdr-user";
+import { openSdrWorkspace } from "@/lib/open-sdr-workspace";
+import CampaignSettingsPanel from "@/components/client/campaign-settings-panel";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, Clock, Download, Mail, MoreHorizontal, Pencil, Reply,
@@ -418,7 +422,12 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [tab, setTab] = useState("performance");
   const [menu, setMenu] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const router = useRouter();
+  const inSdrView = isSdrUser(user);
   const isDemo = DEMO_HEAD_CAMPAIGNS.some((c) => c.id === id);
+  const say = (t: string) => { setNote(t); window.setTimeout(() => setNote(""), 3500); };
 
   useEffect(() => {
     if (isDemo || !user?.email) return;
@@ -469,13 +478,19 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
         </div>
         <div className="flex items-center gap-2 relative">
           <Button icon={Download} onClick={() => exportCsv(d)}>Export Report</Button>
-          <Button icon={Pencil} href={c.projectId ? `/client/${encodeURIComponent(c.projectId)}?tab=campaigns` : "/campaigns"}>Edit Campaign</Button>
+          <Button icon={Pencil} onClick={() => {
+            if (isDemo || !/^\d+$/.test(c.number)) { say(isDemo ? "This is a sample campaign, so it can't be edited." : "This campaign hasn't been launched yet. Finish setting it up from Campaigns."); return; }
+            setEditOpen(true);
+          }}>Edit Campaign</Button>
           <button type="button" onClick={() => setMenu((m) => !m)} className="w-10 h-10 rounded-xl border border-slate-200 bg-white grid place-items-center text-slate-600 hover:bg-slate-50"><MoreHorizontal size={17} /></button>
           {menu && (
             <>
               <div className="fixed inset-0 z-30" onClick={() => setMenu(false)} />
               <div className="absolute right-0 top-11 z-40 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5">
-                {c.projectId && <Link href={`/client/${encodeURIComponent(c.projectId)}?tab=campaigns`} className="block px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50">Open in SDR workspace</Link>}
+                {c.projectId && !inSdrView && (
+                  <button type="button" onClick={() => { setMenu(false); void openSdrWorkspace({ actor: user?.email || "", projectId: c.projectId, path: `/campaigns/${encodeURIComponent(id)}`, navigate: (h) => router.push(h) }).then((err) => { if (err) say(err); }); }}
+                    className="block w-full text-left px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50">Open in SDR workspace</button>
+                )}
                 <Link href="/inbox" className="block px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50">View replies in Inbox</Link>
                 <button type="button" onClick={() => { setMenu(false); exportCsv(d); }} className="block w-full text-left px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50">Download daily report</button>
               </div>
@@ -502,6 +517,11 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
       {tab === "signals" && <Angles d={d} />}
       {tab === "templates" && <Sequences d={d} />}
       {tab === "settings" && <SettingsTab d={d} />}
+      {editOpen && /^\d+$/.test(c.number) && (
+        <CampaignSettingsPanel smartleadCampaignId={Number(c.number)} campaignName={c.name} projectId={c.projectId} actorEmail={user?.email || ""}
+          onClose={() => setEditOpen(false)} onChanged={() => undefined} />
+      )}
+      {note && <div className="fixed bottom-6 right-6 z-[60] px-4 py-3 rounded-xl shadow-lg bg-slate-900 text-white text-[13px]">{note}</div>}
     </Page>
   );
 }

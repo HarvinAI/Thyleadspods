@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, BarChart3, Bell, Eye, Building2, CalendarDays, CircleHelp, ClipboardList, FileText, Home, LogOut, Mail, Megaphone,
+  ArrowLeft, BarChart3, Bell, Building2, CalendarDays, CircleHelp, ClipboardList, FileText, Home, LogOut, Mail, Megaphone,
   PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Trophy, User, Inbox as InboxIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -213,19 +213,83 @@ function TopBar() {
 
 const HEAD_ONLY = ["/team", "/members", "/command-center", "/settings"];
 
-function ViewStrip({ view, onExit }: { view: SdrView; onExit: () => void }) {
+function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => void }) {
+  const { user } = useAuth();
+  const { collapsed, toggle } = useSidebar();
+  const pathname = usePathname() || "/";
+  const params = useSearchParams();
+  const q = new URLSearchParams(params?.toString() || "");
   return (
-    <div className="sticky top-0 z-40 bg-slate-900 text-white px-5 py-2 flex items-center justify-between gap-3 flex-wrap">
-      <span className="inline-flex items-center gap-2 text-[12.5px]">
-        <Eye size={14} className="text-[#F08A55]" />
-        You&apos;re viewing <b>{view.name}</b>&apos;s SDR workspace as their head of sales
-      </span>
-      <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[12px] font-semibold">
-        <ArrowLeft size={13} /> Back to Team
-      </button>
-    </div>
+    <aside className={cx("shrink-0 h-full border-r-2 border-slate-300 bg-slate-50/60 pt-4 pb-6 overflow-y-auto shadow-[inset_-1px_0_0_rgba(15,23,42,0.04)] transition-[width] duration-200",
+      collapsed ? "w-14 px-2" : "w-60 pl-8 pr-6")}>
+      <div className={cx("flex items-center mb-3 px-2", collapsed ? "justify-center" : "justify-between")}>
+        {!collapsed && (
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-[#C94C1E] transition-colors">
+            <ArrowLeft size={12} /> Back
+          </button>
+        )}
+        <button type="button" onClick={toggle} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="p-1 rounded text-slate-400 hover:text-[#C94C1E] hover:bg-slate-100 transition-colors">
+          {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+        </button>
+      </div>
+      {collapsed ? (
+        <div className="flex flex-col items-center gap-2 mb-2">
+          <Avatar name={viewing.name} size={34} />
+          <button type="button" onClick={onBack} title="Back" className="w-full p-1.5 rounded-lg text-slate-400 hover:text-[#C94C1E] hover:bg-slate-100 flex items-center justify-center"><ArrowLeft size={13} /></button>
+        </div>
+      ) : (
+        <div className="px-2 pb-3 mb-2 border-b border-slate-200">
+          <h1 className="text-[16px] font-bold text-slate-900 tracking-tight truncate" title={viewing.name}>{viewing.name}</h1>
+          <p className="text-[11px] text-slate-400 mt-0.5 truncate">SDR workspace</p>
+          <div className="mt-2 flex items-center gap-1 flex-wrap">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Handled by</span>
+            <span className="inline-flex items-center px-1.5 py-0 bg-violet-50 border border-violet-200 text-violet-700 rounded text-[10px] font-semibold">{user?.name || "You"}</span>
+          </div>
+        </div>
+      )}
+      {!collapsed && <div className="px-2 pb-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sections</div>}
+      <nav className="space-y-0.5">
+        {SDR_NAV.map((item) => {
+          const Icon = item.icon;
+          const on = item.match(pathname);
+          if (collapsed) {
+            return (
+              <Link key={item.key} href={item.href} title={item.label}
+                className={cx("w-full p-2 rounded-lg flex items-center justify-center transition-colors", on ? "bg-[#C94C1E] text-white shadow-sm" : "text-slate-700 hover:bg-slate-100")}>
+                <Icon size={16} />
+              </Link>
+            );
+          }
+          return (
+            <div key={item.key}>
+              <Link href={item.href}
+                className={cx("w-full px-2.5 py-2 rounded-lg text-[13px] flex items-center gap-2 transition-colors",
+                  on && !item.subs ? "bg-[#C94C1E] text-white font-semibold shadow-sm" : on ? "text-[#C94C1E] font-semibold" : "text-slate-700 hover:bg-slate-100")}>
+                <Icon size={14} className="shrink-0" /><span className="truncate">{item.label}</span>
+              </Link>
+              {item.subs && (
+                <div className="ml-6 mt-0.5 mb-1 space-y-0.5">
+                  {item.subs.map((sub) => {
+                    const subOn = on && sub.match(pathname, q);
+                    return (
+                      <Link key={sub.label} href={sub.href}
+                        className={cx("w-full px-2.5 py-1.5 rounded-lg text-[12.5px] flex items-center gap-2 transition-colors",
+                          subOn ? "bg-[#C94C1E] text-white font-semibold shadow-sm" : "text-slate-600 hover:bg-slate-100")}>
+                        <span className={cx("w-1.5 h-1.5 rounded-full", subOn ? "bg-white" : "bg-slate-300")} />{sub.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+    </aside>
   );
 }
+
 
 export default function SdrShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -243,9 +307,10 @@ export default function SdrShell({ children }: { children: ReactNode }) {
   return (
     <div className="fixed inset-0 flex bg-[#F6F7F9]">
       {viewing && <HeadRail onLeave={leave} />}
-      <Sidebar viewing={viewing} onExitView={() => leave("/team")} />
+      {viewing
+        ? <Suspense fallback={<div className="w-60 shrink-0" />}><ViewSections viewing={viewing} onBack={() => leave("/team")} /></Suspense>
+        : <Sidebar viewing={null} onExitView={() => leave("/team")} />}
       <main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
-        {viewing && <ViewStrip view={viewing} onExit={() => leave("/team")} />}
         <WorkspaceBanner />
         <TopBar />
         <div className="flex-1 min-h-0">{children}</div>

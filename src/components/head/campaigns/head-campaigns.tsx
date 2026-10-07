@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { openSdrWorkspace } from "@/lib/open-sdr-workspace";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, CalendarDays, Eye, LayoutGrid, List, Mail, MoreVertical, Plus, Send, Upload, Users, X } from "lucide-react";
@@ -216,7 +217,7 @@ export default function HeadCampaigns() {
 
   function goWorkspace(p: ProjectRef) {
     setPicker("");
-    router.push(`/client/${encodeURIComponent(p.id)}?tab=campaigns`);
+    void openSdrWorkspace({ actor: user?.email || "", projectId: p.id, path: "/campaigns?new=1", navigate: (h) => router.push(h) });
   }
 
   return (
@@ -302,7 +303,10 @@ export default function HeadCampaigns() {
           <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-xs bg-white rounded-2xl shadow-2xl border border-slate-200 py-2">
             <p className="px-4 pt-2 pb-2 text-[13px] font-bold text-slate-900 truncate">{menuFor.name}</p>
             <Link href={`/campaigns/${encodeURIComponent(menuFor.id)}`} className="block px-4 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50">Open campaign</Link>
-            {menuFor.projectId && <Link href={`/client/${encodeURIComponent(menuFor.projectId)}?tab=campaigns`} className="block px-4 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50">Open in SDR workspace</Link>}
+            {menuFor.projectId && (
+              <button type="button" onClick={() => { const pid = menuFor.projectId; const cid = menuFor.id; setMenuFor(null); void openSdrWorkspace({ actor: user?.email || "", projectId: pid, path: `/campaigns/${encodeURIComponent(cid)}`, navigate: (h) => router.push(h) }); }}
+                className="block w-full text-left px-4 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50">Open in SDR workspace</button>
+            )}
             <button type="button" onClick={() => setMenuFor(null)} className="block w-full text-left px-4 py-2 text-[13.5px] text-slate-500 hover:bg-slate-50">Close</button>
           </div>
         </>
