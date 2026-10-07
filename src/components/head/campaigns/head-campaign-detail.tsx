@@ -4,11 +4,13 @@ import Link from "next/link";
 import { isSdrUser } from "@/components/sdr/sdr-user";
 import { openSdrWorkspace } from "@/lib/open-sdr-workspace";
 import CampaignSettingsPanel from "@/components/client/campaign-settings-panel";
+import CampaignSetupWizard from "@/components/client/campaign-setup-wizard";
+import { loadWizardSeed, type WizardLead, type WizardSeqStep } from "@/lib/campaign-wizard-seed";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, Clock, Download, Mail, MoreHorizontal, Pencil, Reply,
-  Send, ShieldCheck, Star, UserPlus, Users,
+  Send, ShieldCheck, Star, UserPlus, Users, Loader2, Settings as SettingsIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Badge, BarChart, Button, Card, ChartLegend, Donut, Legend, Page, SearchBox, Table, Tabs, Td, TONE, cx, Kpi } from "@/components/head/kit";
@@ -422,7 +424,10 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [tab, setTab] = useState("performance");
   const [menu, setMenu] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [wizard, setWizard] = useState<{ smartleadCampaignId: number; initialSequences?: WizardSeqStep[]; initialLeads?: WizardLead[]; initialStatus?: string } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [note, setNote] = useState("");
   const router = useRouter();
   const inSdrView = isSdrUser(user);
@@ -442,7 +447,30 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
       .then(([detail, breakup, audience]) => { if (!cancelled) setD(fromReal(id, detail, breakup, audience)); })
       .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : "Could not load this campaign"); });
     return () => { cancelled = true; };
-  }, [id, isDemo, user?.email]);
+  }, [id, isDemo, user?.email, reloadKey]);
+
+  async function editInWizard() {
+    if (!d) return;
+    const card = d.card;
+    if (isDemo) { say("This is a sample campaign, so it can't be edited."); return; }
+    setOpening(true);
+    try {
+      let slId = /^\d+$/.test(card.number) ? Number(card.number) : 0;
+      if (!slId) {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(id)}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: user?.email || "", pushToSmartlead: true }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.campaign?.smartleadCampaignId) { say(data.error || "Couldn't open the campaign builder."); return; }
+        slId = Number(data.campaign.smartleadCampaignId);
+      }
+      const seed = await loadWizardSeed({ localId: id, smartleadId: slId, actor: user?.email || "" });
+      setWizard({ smartleadCampaignId: slId, ...seed, initialStatus: card.status === "draft" ? undefined : card.status });
+    } finally {
+      setOpening(false);
+    }
+  }
 
   if (error) {
     return (
@@ -478,10 +506,13 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
         </div>
         <div className="flex items-center gap-2 relative">
           <Button icon={Download} onClick={() => exportCsv(d)}>Export Report</Button>
-          <Button icon={Pencil} onClick={() => {
-            if (isDemo || !/^\d+$/.test(c.number)) { say(isDemo ? "This is a sample campaign, so it can't be edited." : "This campaign hasn't been launched yet. Finish setting it up from Campaigns."); return; }
-            setEditOpen(true);
-          }}>Edit Campaign</Button>
+          {/^\d+$/.test(c.number) && !isDemo && (
+            <button type="button" onClick={() => setSettingsOpen(true)} title="Sequence, schedule, mailboxes, leads, status"
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-[13.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18]">
+              <SettingsIcon size={15} />Settings
+            </button>
+          )}
+          <Button icon={opening ? Loader2 : Pencil} onClick={() => { void editInWizard(); }}>{opening ? "Opening…" : "Edit Campaign"}</Button>
           <button type="button" onClick={() => setMenu((m) => !m)} className="w-10 h-10 rounded-xl border border-slate-200 bg-white grid place-items-center text-slate-600 hover:bg-slate-50"><MoreHorizontal size={17} /></button>
           {menu && (
             <>
@@ -517,9 +548,24 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
       {tab === "signals" && <Angles d={d} />}
       {tab === "templates" && <Sequences d={d} />}
       {tab === "settings" && <SettingsTab d={d} />}
-      {editOpen && /^\d+$/.test(c.number) && (
+      {settingsOpen && /^\d+$/.test(c.number) && (
         <CampaignSettingsPanel smartleadCampaignId={Number(c.number)} campaignName={c.name} projectId={c.projectId} actorEmail={user?.email || ""}
-          onClose={() => setEditOpen(false)} onChanged={() => undefined} />
+          onClose={() => setSettingsOpen(false)} onChanged={() => setReloadKey((k) => k + 1)} />
+      )}
+      {wizard && (
+        <CampaignSetupWizard
+          smartleadCampaignId={wizard.smartleadCampaignId}
+          campaignName={c.name}
+          clientName={c.owner || ""}
+          localCampaignId={id}
+          initialSequences={wizard.initialSequences}
+          initialLeads={wizard.initialLeads}
+          initialStatus={wizard.initialStatus}
+          projectId={c.projectId}
+          actorEmail={user?.email || ""}
+          onClose={() => setWizard(null)}
+          onDone={() => setReloadKey((k) => k + 1)}
+        />
       )}
       {note && <div className="fixed bottom-6 right-6 z-[60] px-4 py-3 rounded-xl shadow-lg bg-slate-900 text-white text-[13px]">{note}</div>}
     </Page>
