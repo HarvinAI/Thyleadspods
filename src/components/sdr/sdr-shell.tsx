@@ -230,8 +230,12 @@ export default function SdrShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() || "/";
   const viewing = useSdrView(user?.email);
+  const moved = useRef(false);
   useEffect(() => {
-    if (viewing && HEAD_ONLY.some((p) => pathname === p || pathname.startsWith(`${p}/`))) exitSdrView();
+    if (!viewing) { moved.current = false; return; }
+    if (viewing.from && pathname === viewing.from && !moved.current) return;
+    moved.current = true;
+    if (HEAD_ONLY.some((p) => pathname === p || pathname.startsWith(`${p}/`))) exitSdrView();
   }, [viewing, pathname]);
   const leave = (href: string) => { exitSdrView(); router.push(href); };
   return (

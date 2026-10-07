@@ -59,7 +59,7 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
   const workspace = !!sdr.email && sdr.real !== false;
   const openWorkspace = () => {
     if (!user?.email || !sdr.email) return;
-    enterSdrView({ email: sdr.email, name: sdr.name, owner: user.email });
+    enterSdrView({ email: sdr.email, name: sdr.name, owner: user.email, from: window.location.pathname });
     router.push("/");
   };
   return (

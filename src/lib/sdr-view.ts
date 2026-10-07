@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { clearCachedFetch } from "@/lib/use-cached-fetch";
 
-export type SdrView = { email: string; name: string; owner: string };
+export type SdrView = { email: string; name: string; owner: string; from?: string };
 
 const KEY = "harvin_sdr_view";
 export const SDR_VIEW_HEADER = "x-harvin-as-sdr";
@@ -50,7 +50,7 @@ export function sdrViewFor(ownerEmail: string | undefined | null): SdrView | nul
 }
 
 export function enterSdrView(v: SdrView): void {
-  current = { email: v.email.toLowerCase(), name: v.name, owner: v.owner.toLowerCase() };
+  current = { email: v.email.toLowerCase(), name: v.name, owner: v.owner.toLowerCase(), from: v.from || "" };
   try { window.sessionStorage.setItem(KEY, JSON.stringify(current)); } catch {}
   clearCachedFetch();
   emit();
