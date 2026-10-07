@@ -97,7 +97,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function Sidebar({ viewing }: { viewing: SdrView | null }) {
+function Sidebar({ viewing, onExitView }: { viewing: SdrView | null; onExitView: () => void }) {
   const { user, logout } = useAuth();
   const { collapsed, toggle } = useSidebar();
   const [sdrName, setSdrName] = useState("");
@@ -160,7 +160,9 @@ function Sidebar({ viewing }: { viewing: SdrView | null }) {
             </span>
           )}
         </Link>
-        <button type="button" onClick={logout} title="Sign out" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><LogOut size={18} /></button>
+        {viewing
+          ? <button type="button" onClick={onExitView} title="Back to your head view" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><ArrowLeft size={18} /></button>
+          : <button type="button" onClick={logout} title="Sign out" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><LogOut size={18} /></button>}
       </div>
     </aside>
   );
@@ -241,7 +243,7 @@ export default function SdrShell({ children }: { children: ReactNode }) {
   return (
     <div className="fixed inset-0 flex bg-[#F6F7F9]">
       {viewing && <HeadRail onLeave={leave} />}
-      <Sidebar viewing={viewing} />
+      <Sidebar viewing={viewing} onExitView={() => leave("/team")} />
       <main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
         {viewing && <ViewStrip view={viewing} onExit={() => leave("/team")} />}
         <WorkspaceBanner />
