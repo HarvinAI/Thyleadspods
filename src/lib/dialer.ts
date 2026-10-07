@@ -27,8 +27,8 @@ function authHeader(): string {
   return key.split(".").length === 3 ? `Bearer ${key}` : `Api-Key ${key}`;
 }
 
-async function call<T>(path: string, init: RequestInit = {}, base = BASE): Promise<DialerResult<T>> {
-  const auth = authHeader();
+async function call<T>(path: string, init: RequestInit = {}, base = BASE, authOverride = ""): Promise<DialerResult<T>> {
+  const auth = authOverride || authHeader();
   if (!auth) return { ok: false, error: "The dialer is not connected yet.", status: 503 };
   try {
     const res = await fetch(`${base}${path}`, {
@@ -98,7 +98,7 @@ export function toDialerDate(iso: string, endOfDay = false): string {
 }
 
 export async function listCalls(opts: {
-  page?: number; pageSize?: number; userEmail?: string; number?: string; from?: string; to?: string;
+  page?: number; pageSize?: number; userEmail?: string; number?: string; from?: string; to?: string; token?: string;
 } = {}): Promise<DialerResult<DialerCallPage>> {
   const res = await call<{ success: boolean; data: DialerCallPage }>(
     `/integrations/calls/${qs({
@@ -109,6 +109,9 @@ export async function listCalls(opts: {
       date: opts.from ? toDialerDate(opts.from) : undefined,
       date_end: opts.to ? toDialerDate(opts.to, true) : undefined,
     })}`,
+    {},
+    BASE,
+    opts.token ? `Bearer ${opts.token}` : "",
   );
   if (!res.ok) return res;
   const d = res.data?.data;

@@ -134,9 +134,11 @@ export async function identityFor(actor: string): Promise<{ email: string; conne
   }
 
   if (!target) {
-    const own = await DialerIdentity.findOne({ linkedBy: me })
-      .sort({ updatedAt: -1 })
-      .lean<{ email: string; updatedAt?: Date } | null>();
+    const own = await DialerIdentity.findOne({ email: me })
+      .lean<{ email: string; updatedAt?: Date } | null>()
+      || await DialerIdentity.findOne({ linkedBy: me })
+        .sort({ updatedAt: -1 })
+        .lean<{ email: string; updatedAt?: Date } | null>();
     if (!own) return null;
     return { email: own.email, connectedAt: own.updatedAt ? new Date(own.updatedAt).toISOString() : null };
   }
@@ -151,4 +153,16 @@ export async function identityFor(actor: string): Promise<{ email: string; conne
     connectedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null,
     shared: target !== me ? target : undefined,
   };
+}
+
+export async function ownAccountTokenFor(email: string): Promise<string> {
+  const e = (email || "").toLowerCase().trim();
+  if (!e || !oauthConfigured()) return "";
+  await connectDB();
+  const own = await DialerIdentity.findOne({ email: e }).select("email").lean<{ email: string } | null>().catch(() => null);
+  if (!own) return "";
+  const users = await listUsers().catch(() => null);
+  if (users?.ok && users.data.some((u) => (u.email || "").toLowerCase() === e)) return "";
+  const t = await accessTokenFor(e);
+  return t?.token || "";
 }

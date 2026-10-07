@@ -9,6 +9,7 @@ import { identifyNumbers } from "@/lib/dialer-lookup";
 import { notesForCalls } from "@/lib/dialer-call-notes";
 import { clientOptionsFor } from "@/lib/dialer-client-list";
 import { resolveDialerScope } from "@/lib/dialer-scope";
+import { ownAccountTokenFor } from "@/lib/dialer-oauth";
 import { isDemoClientName } from "@/lib/demo-data";
 import { isDemoEnterpriseActor, demoDialerCalls } from "@/lib/demo-linkedin";
 
@@ -43,7 +44,8 @@ export async function GET(req: NextRequest) {
   const from = sp.get("from") || "";
   const to = sp.get("to") || "";
 
-  const cacheKey = `dialer:calls:${seat}:${numberParam}:${from}:${to}`;
+  const ownToken = seat ? await ownAccountTokenFor(seat) : "";
+  const cacheKey = `dialer:calls:${seat}:${ownToken ? "own" : "main"}:${numberParam}:${from}:${to}`;
   const snapshot = await wrap(cacheKey, 20_000, async () => {
     const results: DialerCall[] = [];
     let platformCount = 0;
@@ -51,7 +53,8 @@ export async function GET(req: NextRequest) {
     for (let p = 1; p <= WIDE_MAX_PAGES; p++) {
       const r = await listCalls({
         page: p, pageSize: 100,
-        userEmail: seat || undefined,
+        userEmail: ownToken ? undefined : (seat || undefined),
+        token: ownToken || undefined,
         number: numberParam || undefined,
         from: from || undefined,
         to: to || undefined,
