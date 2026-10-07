@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { accessTokenFor, identityFor, oauthConfigured } from "@/lib/dialer-oauth";
+import { accessTokenFor, identityFor, oauthConfigured, ownAccountTokenFor } from "@/lib/dialer-oauth";
+import { listUsers } from "@/lib/dialer";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ configured: true, connected: false, needsReconnect: true, email: identity.email });
   }
 
+  let virtualNumber = "";
+  if (!identity.shared && (await ownAccountTokenFor(t.email))) {
+    const users = await listUsers(t.token).catch(() => null);
+    const me = users?.ok ? users.data.find((u) => (u.email || "").toLowerCase() === t.email.toLowerCase()) : undefined;
+    const first = (me?.virtual_numbers || [])[0] as { country_code?: string; number?: string | number } | undefined;
+    if (first?.number) virtualNumber = `${String(first.country_code || "")}${String(first.number)}`.replace(/\s+/g, "");
+  }
+
   return NextResponse.json({
     configured: true,
     connected: true,
+    virtualNumber,
     email: t.email,
     token: t.token,
     connectedAt: identity.connectedAt,

@@ -185,6 +185,7 @@ export function useSoftphone(actorEmail: string) {
   const remoteRef = useRef<HTMLAudioElement | null>(null);
   const localRef = useRef<HTMLAudioElement | null>(null);
   const sharedSeatRef = useRef<string>("");
+  const defaultVnRef = useRef<string>("");
   const callRef = useRef<SoftphoneCall | null>(null);
   callRef.current = call;
 
@@ -198,6 +199,21 @@ export function useSoftphone(actorEmail: string) {
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
+  }, [state]);
+
+  useEffect(() => {
+    if (state !== "calling") return;
+    const t = window.setTimeout(() => {
+      if (callRef.current && !callRef.current.answeredAt) {
+        try { void phoneRef.current?.getSession?.end(); } catch {  }
+        setError("The call didn't connect. Your calling line didn't respond, so it was cancelled. Try again.");
+        setState("ready");
+        setCall(null);
+        try { sessionStorage.removeItem(INTERRUPTED_KEY); } catch {  }
+        window.setTimeout(() => setError(""), 8000);
+      }
+    }, 45_000);
+    return () => window.clearTimeout(t);
   }, [state]);
 
   useEffect(() => {
@@ -233,6 +249,7 @@ export function useSoftphone(actorEmail: string) {
       }
       setNeedsReconnect(false);
       sharedSeatRef.current = String(j.shared || "");
+      defaultVnRef.current = String(j.virtualNumber || "");
       setSharedSeat(sharedSeatRef.current);
 
       setState("connecting");
@@ -398,7 +415,8 @@ export function useSoftphone(actorEmail: string) {
       setMuted(false);
       setHeld(false);
       setState("calling");
-      await phoneRef.current.makeCall(e164, virtualNumber);
+      const placed = await phoneRef.current.makeCall(e164, virtualNumber || defaultVnRef.current || undefined);
+      if (placed === false) throw new Error("The call could not be started. Check your calling line and try again.");
       return { ok: true };
     } catch (e) {
       setState("ready");
