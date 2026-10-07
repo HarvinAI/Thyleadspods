@@ -156,8 +156,8 @@ export type DialerUser = {
   roles: unknown[]; virtual_numbers: Array<{ number: number | string; country_code: string; name: string }>;
 };
 
-export async function listUsers(): Promise<DialerResult<DialerUser[]>> {
-  const res = await call<{ data: DialerUser[] }>("/integrations/users/");
+export async function listUsers(token = ""): Promise<DialerResult<DialerUser[]>> {
+  const res = await call<{ data: DialerUser[] }>("/integrations/users/", {}, BASE, token ? `Bearer ${token}` : "");
   return res.ok ? { ok: true, data: res.data?.data || [] } : res;
 }
 
@@ -210,8 +210,8 @@ export async function namesByEmail(): Promise<Record<string, string>> {
   return out;
 }
 
-export async function listNumbers(): Promise<DialerResult<DialerNumber[]>> {
-  const res = await call<{ data: DialerNumber[] }>("/integrations/retrieve-virtual-numbers/");
+export async function listNumbers(token = ""): Promise<DialerResult<DialerNumber[]>> {
+  const res = await call<{ data: DialerNumber[] }>("/integrations/retrieve-virtual-numbers/", {}, BASE, token ? `Bearer ${token}` : "");
   return res.ok ? { ok: true, data: res.data?.data || [] } : res;
 }
 

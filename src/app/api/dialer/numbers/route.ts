@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listNumbers, listUsers, dialerConfigured } from "@/lib/dialer";
 import { resolveDialerScope } from "@/lib/dialer-scope";
+import { ownAccountTokenFor } from "@/lib/dialer-oauth";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
@@ -13,6 +14,28 @@ export async function GET(req: NextRequest) {
   const scope = await resolveDialerScope(req.nextUrl.searchParams.get("actor") || "", "", req.nextUrl.searchParams.get("view") || "");
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
   if (scope.scope === "client") return NextResponse.json({ configured: true, numbers: [] });
+
+  if (scope.scope === "seat") {
+    const ownToken = await ownAccountTokenFor(scope.seatEmail);
+    if (ownToken) {
+      const me = scope.seatEmail.toLowerCase();
+      const [own, ownUsers] = await Promise.all([listNumbers(ownToken), listUsers(ownToken)]);
+      const mineUser = ownUsers.ok ? ownUsers.data.find((u) => (u.email || "").toLowerCase() === me) : undefined;
+      const mineIds = new Set((mineUser?.virtual_numbers || []).map((n) => String((n as { virtual_number_id?: string }).virtual_number_id || "")).filter(Boolean));
+      if (own.ok) {
+        const rows = own.data.filter((n) => mineIds.size === 0 || mineIds.has(n.virtual_number_id));
+        return NextResponse.json({ configured: true, scope: "seat", ownAccount: true, numbers: rows.map((n) => ({ ...n, location: "", region: "", lineType: "", assignedTo: [mineUser ? `${mineUser.first_name || ""} ${mineUser.last_name || ""}`.trim() || me : me], status: "Active" })) });
+      }
+      if (mineUser) {
+        const rows = (mineUser.virtual_numbers || []).map((n) => {
+          const v = n as { virtual_number_id?: string; number?: string | number; country_code?: string; name?: string };
+          return { name: v.name || "", number: String(v.number || ""), country_code: v.country_code || "", virtual_number_id: v.virtual_number_id || "", created_at: "", inbound_user_id: null, outbound_user_ids: [], location: "", region: "", lineType: "", assignedTo: [me], status: "Active" };
+        });
+        return NextResponse.json({ configured: true, scope: "seat", ownAccount: true, numbers: rows });
+      }
+      return NextResponse.json({ configured: true, scope: "seat", ownAccount: true, error: own.error || "Your own calling account did not return any numbers.", numbers: [] }, { status: 200 });
+    }
+  }
 
   const res = await listNumbers();
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, numbers: [] }, { status: res.status });
