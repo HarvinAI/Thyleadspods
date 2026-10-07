@@ -113,6 +113,7 @@ export async function listCalls(opts: {
     BASE,
     opts.token ? `Bearer ${opts.token}` : "",
   );
+  if (!res.ok && /no\s*call\s*log/i.test(res.error)) return { ok: true, data: { count: 0, next: null, previous: null, results: [] } };
   if (!res.ok) return res;
   const d = res.data?.data;
   const results = (d?.results || []).map((r) => {
