@@ -5,9 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDownUp, Building2, CalendarDays, ChevronDown, ChevronUp, Download, Eye, FileSpreadsheet, Info, Mail, MailOpen,
-  MoreVertical, Phone, Plus, Radio, Reply, Send, Star, StarOff, Target, Upload, X,
+  MoreVertical, Phone, Plus, Radio, Reply, Send, Star, StarOff, Target, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import { cx } from "@/components/head/kit";
 import { Logo } from "@/components/head/accounts/data";
 import {
@@ -502,41 +503,43 @@ function ImportModal({ actor, projects, live, onClose, onDone, onError }: {
   actor: string; projects: Array<{ id: string; clientName: string }>; live: boolean; onClose: () => void; onDone: (msg: string) => void; onError: (m: string) => void;
 }) {
   const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState(projects.length === 1);
+  const [uploading, setUploading] = useState(false);
+  const [flash, setFlash] = useState("");
   const [err, setErr] = useState("");
 
-  async function submit() {
-    setErr("");
-    if (projects.length === 0) { setErr("No client is assigned to you yet. Ask your SDR Head to assign one."); return; }
-    if (!projectId) { setErr("Choose which client these accounts are for."); return; }
-    if (!file) { setErr("Choose a .csv or .xlsx file."); return; }
-    setBusy(true);
+  async function upload(file: File, columnsJson?: string, mappingJson?: string) {
+    setErr(""); setFlash(""); setUploading(true);
     const fd = new FormData();
     fd.set("actor", actor); fd.set("projectId", projectId); fd.set("file", file);
+    if (columnsJson) fd.set("columnsJson", columnsJson);
+    if (mappingJson) fd.set("mappingJson", mappingJson);
     const r = await fetch("/api/sdr/accounts/upload", { method: "POST", body: fd }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
-    setBusy(false);
+    setUploading(false);
     if (!r?.ok) { const m = j.error || "Upload failed."; setErr(j.hint ? `${m} ${j.hint}` : m); onError(m); return; }
-    const parts = [`${j.added ?? 0} new`, `${j.alreadyExisted ?? 0} updated`];
+    const parts = [`${j.rowsInFile ?? j.uploaded ?? 0} rows read`, `${j.added ?? 0} new`, `${j.alreadyExisted ?? 0} updated`];
+    if (j.duplicateInFile) parts.push(`${j.duplicateInFile} duplicate rows merged`);
     if (j.skippedNoDomain) parts.push(`${j.skippedNoDomain} without a domain`);
     if (j.rejectedMandatory) parts.push(`${j.rejectedMandatory} missing required fields`);
+    setFlash(parts.join(" · "));
     onDone(`Imported accounts: ${parts.join(", ")}.`);
   }
 
+  if (opened && projectId) {
+    const name = projects.find((p) => p.id === projectId)?.clientName || "";
+    return (
+      <SheetTemplateModal kind="accounts" projectId={projectId} actorEmail={actor} clientName={name}
+        onClose={onClose} onUpload={upload} uploading={uploading} uploadFlash={flash} uploadError={err} />
+    );
+  }
+
   return (
-    <Modal title="Import accounts" subtitle="Upload a CSV or Excel file. Rows are matched by website domain, so re-importing updates instead of duplicating." onClose={onClose}
-      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={submit} busy={busy}>Import</PrimaryBtn></>}>
+    <Modal title="Import accounts" subtitle="Choose which client these accounts are for. You'll match your file's columns next." onClose={onClose}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => { if (!projectId) { setErr("Choose which client these accounts are for."); return; } setOpened(true); }} busy={false}>Continue</PrimaryBtn></>}>
       <div className="space-y-4">
         {!live && projects.length === 0 && <p className="text-[13px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">No client is assigned to you yet, so there is nowhere to import into.</p>}
         <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} />
-        <Field label="File" hint="Needs a Domain (or Website) column. Company, Industry, Employees, Location, Revenue and Tech Stack columns are picked up automatically.">
-          <label className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 py-5 cursor-pointer hover:border-[#C94C1E] hover:bg-[#FFFAF7]">
-            <Upload size={20} className="text-[#C94C1E]" />
-            <span className="text-[13px] text-slate-600 truncate">{file ? file.name : "Choose a .csv, .xlsx or .xls file"}</span>
-            <input type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-          </label>
-        </Field>
         {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
       </div>
     </Modal>
