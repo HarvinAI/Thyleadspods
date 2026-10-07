@@ -220,15 +220,15 @@ export type DialerContactList = {
   created_at: string; updated_at: string;
 };
 
-export async function listContactLists(email: string, page = 1, pageSize = 50): Promise<DialerResult<{ count: number; results: DialerContactList[] }>> {
-  const res = await call<{ data: { count: number; results: DialerContactList[] } }>(`/integrations/contact-list/${qs({ email, page, page_size: pageSize })}`);
+export async function listContactLists(email: string, page = 1, pageSize = 50, token = ""): Promise<DialerResult<{ count: number; results: DialerContactList[] }>> {
+  const res = await call<{ data: { count: number; results: DialerContactList[] } }>(`/integrations/contact-list/${qs({ email, page, page_size: pageSize })}`, {}, BASE, token ? `Bearer ${token}` : "");
   if (!res.ok) return res;
   return { ok: true, data: { count: res.data?.data?.count || 0, results: res.data?.data?.results || [] } };
 }
 
 export type NewContact = { name: string; number: string; role?: string; company?: string };
 
-export async function createContactList(input: { user: string; title: string; contacts: NewContact[] }): Promise<DialerResult<unknown>> {
+export async function createContactList(input: { user: string; title: string; contacts: NewContact[]; token?: string }): Promise<DialerResult<unknown>> {
   const contacts = input.contacts
     .map((c) => {
       const { countryCode, national } = splitE164(c.number);
@@ -249,11 +249,11 @@ export async function createContactList(input: { user: string; title: string; co
   return call("/integrations/contact-list/", {
     method: "POST",
     body: JSON.stringify({ user: input.user, title: input.title, contacts }),
-  });
+  }, BASE, input.token ? `Bearer ${input.token}` : "");
 }
 
-export async function deleteContactList(email: string, listId: string): Promise<DialerResult<unknown>> {
-  return call(`/integrations/contact-list/${qs({ email, list_id: listId })}`, { method: "DELETE" });
+export async function deleteContactList(email: string, listId: string, token = ""): Promise<DialerResult<unknown>> {
+  return call(`/integrations/contact-list/${qs({ email, list_id: listId })}`, { method: "DELETE" }, BASE, token ? `Bearer ${token}` : "");
 }
 
 export async function defaultDialerUser(): Promise<string> {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listContactLists, createContactList, deleteContactList, defaultDialerUser, dialerConfigured } from "@/lib/dialer";
 import { resolveDialerScope } from "@/lib/dialer-scope";
+import { ownAccountTokenFor } from "@/lib/dialer-oauth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   const who = await owner(sp.get("actor") || "", sp.get("email") || "");
   if (!who.ok) return NextResponse.json({ configured: true, error: who.error, lists: [], count: 0 }, { status: who.status });
   const email = who.email;
-  const res = await listContactLists(email, page);
+  const res = await listContactLists(email, page, 50, await ownAccountTokenFor(email));
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, lists: [], count: 0 }, { status: res.status });
   return NextResponse.json({ configured: true, owner: email, count: res.data.count, lists: res.data.results });
 }
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
   if (!title) return NextResponse.json({ error: "A list needs a name" }, { status: 400 });
   if (!user) return NextResponse.json({ error: "Pick the user this list belongs to" }, { status: 400 });
   if (contacts.length === 0) return NextResponse.json({ error: "Add at least one contact" }, { status: 400 });
-  const res = await createContactList({ user, title, contacts });
+  const res = await createContactList({ user, title, contacts, token: await ownAccountTokenFor(user) });
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   return NextResponse.json({ ok: true });
 }
@@ -63,7 +64,7 @@ export async function DELETE(req: NextRequest) {
   if (!who.ok) return NextResponse.json({ error: who.error }, { status: who.status });
   if (who.readOnly) return NextResponse.json({ error: "You're viewing someone else's lists — you can't delete them." }, { status: 403 });
   const email = who.email;
-  const res = await deleteContactList(email, listId);
+  const res = await deleteContactList(email, listId, await ownAccountTokenFor(email));
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   return NextResponse.json({ ok: true });
 }
