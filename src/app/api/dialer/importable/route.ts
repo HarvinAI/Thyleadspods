@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import MasterMeeting from "@/lib/models/master-meeting";
 import ClientDetail from "@/lib/models/client-detail";
 import LeadsSheet from "@/lib/models/leads-sheet";
+import AccountLeadLink from "@/lib/models/account-lead-link";
 import Project from "@/lib/models/project";
 import { toE164 } from "@/lib/dialer-number";
 import { resolveDialerScope } from "@/lib/dialer-scope";
@@ -89,6 +90,45 @@ async function fromMeetings(clientName: string, projectId: string, actor: string
 }
 
 
+const PHONE_KEY = /phone|mobile|contact_?no|whatsapp|^tel|telephone|cell/i;
+
+type SheetLite = { projectId: string; rows?: Array<{ id: string; extras?: Record<string, string> }>; columns?: Array<{ key: string; label?: string }> };
+
+async function leadProjectsInScope(actor: string, onlyProjectId: string): Promise<Array<{ id: string; clientName: string }>> {
+  const projects = await Project.find(onlyProjectId ? { id: onlyProjectId } : await scopeFor(actor)).select("id clientName").lean<Array<{ id: string; clientName?: string }>>();
+  if (projects.length === 0) return [];
+  const sheets = await LeadsSheet.find({ projectId: { $in: projects.map((p) => p.id) }, "rows.0": { $exists: true } })
+    .select("projectId columns").lean<SheetLite[]>();
+  const withPhone = new Set(sheets.filter((sh) => (sh.columns || []).some((c) => PHONE_KEY.test(c.key) || PHONE_KEY.test(c.label || ""))).map((sh) => sh.projectId));
+  return projects.filter((p) => withPhone.has(p.id)).map((p) => ({ id: p.id, clientName: p.clientName || p.id }));
+}
+
+async function fromLeads(targets: Array<{ id: string; clientName: string }>, verifiedOnly: boolean): Promise<Row[]> {
+  const out: Row[] = [];
+  const seen = new Set<string>();
+  for (const t of targets) {
+    const sheet = await LeadsSheet.findOne({ projectId: t.id }).select("projectId rows columns").lean<SheetLite | null>();
+    if (!sheet) continue;
+    const phoneKeys = (sheet.columns || []).filter((c) => PHONE_KEY.test(c.key) || PHONE_KEY.test(c.label || "")).map((c) => c.key);
+    const verified = verifiedOnly
+      ? new Set((await AccountLeadLink.find({ projectId: t.id, verified: true }).select("leadRowId").lean<Array<{ leadRowId: string }>>()).map((l) => l.leadRowId))
+      : null;
+    for (const r of sheet.rows || []) {
+      if (verified && !verified.has(r.id)) continue;
+      const ex = r.extras || {};
+      const keys = phoneKeys.length ? phoneKeys : Object.keys(ex).filter((k) => PHONE_KEY.test(k));
+      let number = "";
+      for (const k of keys) { number = callable(String(ex[k] || "")); if (number) break; }
+      if (!number || seen.has(number)) continue;
+      seen.add(number);
+      const name = String(ex.full_name || `${ex.first_name || ""} ${ex.last_name || ""}`).trim() || String(ex.email || "").trim();
+      out.push({ name, number, role: String(ex.job_title || ex.title || "").trim(), company: String(ex.company_name || ex.company || "").trim(), source: t.clientName });
+      if (out.length >= 5000) return out;
+    }
+  }
+  return out;
+}
+
 export async function GET(req: NextRequest) {
   await connectDB();
   const sp = req.nextUrl.searchParams;
@@ -118,10 +158,9 @@ export async function GET(req: NextRequest) {
       if (hit) hit.count += r.n; else merged.set(k, { name, count: r.n });
     }
     const labelCounts = Array.from(merged.values()).sort((a, b) => b.count - a.count);
-    const sample = await LeadsSheet.findOne({ "rows.0": { $exists: true } }).select("rows").lean<{ rows?: Array<{ extras?: Record<string, string> }> } | null>();
-    const leadKeys = new Set<string>();
-    for (const r of (sample?.rows || []).slice(0, 200)) for (const k of Object.keys(r.extras || {})) leadKeys.add(k);
-    const leadsHavePhone = [...leadKeys].some((k) => /phone|mobile|contact_no|whatsapp/i.test(k));
+    const leadProjects = await leadProjectsInScope(sp.get("actor") || "", scope.scope === "client" ? scope.projectId : "");
+    const leadsHavePhone = leadProjects.length > 0;
+    const leadClients = scope.scope === "client" ? [] : leadProjects.map((p) => p.clientName).sort((a, b) => a.localeCompare(b));
 
     return NextResponse.json({
       scope: scope.scope,
@@ -139,26 +178,29 @@ export async function GET(req: NextRequest) {
           key: "leads",
           label: "Data Building",
           available: leadsHavePhone,
-          clients: [],
-          note: leadsHavePhone ? "" : "Imported leads carry email, title and company but no phone number, so there is nothing to dial.",
+          clients: leadClients,
+          note: leadsHavePhone ? "Leads that have a phone number on file." : "None of your clients' leads have a phone number column, so there is nothing to dial.",
         },
         {
           key: "verified",
           label: "Verified Database",
           available: leadsHavePhone,
-          clients: [],
-          note: leadsHavePhone ? "" : "Built from the same rows as Data Building, which carry no phone number.",
+          clients: leadClients,
+          note: leadsHavePhone ? "Verified leads that have a phone number on file." : "Built from the same rows as Data Building, which carry no phone number.",
         },
       ],
       projects: projects.map((p) => ({ id: p.id, name: p.clientName || p.id })),
     });
   }
 
+  if (source === "leads" || source === "verified") {
+    const all = await leadProjectsInScope(sp.get("actor") || "", scope.scope === "client" ? scope.projectId : "");
+    const targets = client ? all.filter((p) => p.clientName.trim().toLowerCase() === client.trim().toLowerCase()) : all;
+    const rows = await fromLeads(targets, source === "verified");
+    return NextResponse.json({ rows, count: rows.length });
+  }
   if (source !== "meetings") {
-    return NextResponse.json({
-      rows: [],
-      reason: "That source has no phone numbers to import — only Meeting Details records a contact number.",
-    });
+    return NextResponse.json({ rows: [], reason: "Unknown source." });
   }
 
   const projectId = scope.scope === "client" ? scope.projectId : (sp.get("projectId") || "").trim();
