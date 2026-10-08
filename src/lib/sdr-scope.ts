@@ -4,6 +4,7 @@ import Project from "@/lib/models/project";
 import { activeImpersonation } from "@/lib/tenancy";
 import { enterpriseActor } from "@/lib/enterprise";
 import { headers } from "next/headers";
+import { aeIdentity } from "@/lib/ae-scope";
 
 export type SdrIdentity = {
   actor: string;
@@ -15,7 +16,18 @@ export type SdrIdentity = {
   viaImpersonation: boolean;
 };
 
-export async function sdrIdentity(actorEmail: string): Promise<SdrIdentity | null> {
+export async function sdrIdentity(actorEmail: string, opts: { allowAe?: boolean } = {}): Promise<SdrIdentity | null> {
+  const own = await sdrOnlyIdentity(actorEmail);
+  if (own || !opts.allowAe) return own;
+  const ae = await aeIdentity(actorEmail);
+  if (!ae) return null;
+  return {
+    actor: ae.actor, email: ae.email, name: ae.name, companyId: ae.companyId,
+    projectIds: ae.projectIds, projects: ae.projects, viaImpersonation: ae.viaImpersonation,
+  };
+}
+
+async function sdrOnlyIdentity(actorEmail: string): Promise<SdrIdentity | null> {
   const actor = String(actorEmail || "").trim().toLowerCase();
   if (!actor) return null;
   await connectDB();

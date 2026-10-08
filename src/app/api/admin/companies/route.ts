@@ -68,15 +68,16 @@ export async function POST(req: NextRequest) {
   const company = await EnterpriseCompany.findOne({ companyId }).lean<{ companyId: string; name: string } | null>();
   if (!company) return NextResponse.json({ error: "No such company" }, { status: 404 });
 
-  const role = body.role === "sdr" ? "sdr" : "ent_admin";
+  const role = body.role === "sdr" ? "sdr" : body.role === "ae" ? "ae" : "ent_admin";
   let as = "";
-  if (role === "sdr") {
+  if (role === "sdr" || role === "ae") {
     const wanted = String(body.asEmail || "").toLowerCase().trim();
-    const sdr = await UserModel.findOne({
-      companyId, accountType: "enterprise", entRole: "sdr", ...(wanted ? { email: wanted } : {}),
+    const member = await UserModel.findOne({
+      companyId, accountType: "enterprise", entRole: role, ...(wanted ? { email: wanted } : {}),
     }).sort({ createdAt: 1 }).select("email").lean<{ email?: string } | null>();
-    if (!sdr?.email) return NextResponse.json({ error: wanted ? "That SDR is not in this company" : "This company has no SDRs yet" }, { status: 404 });
-    as = sdr.email;
+    const label = role === "sdr" ? "SDR" : "AE";
+    if (!member?.email) return NextResponse.json({ error: wanted ? `That ${label} is not in this company` : `This company has no ${label}s yet` }, { status: 404 });
+    as = member.email;
   }
 
   const until = new Date(Date.now() + SWITCH_MINUTES * 60_000);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle, Building2, CalendarDays, ChevronDown, ChevronRight, DollarSign, ExternalLink, Eye, Filter, GitMerge, Laptop, ListPlus,
-  Loader2, Newspaper, Radar, RefreshCw, Search, Star, TrendingUp, Unplug, Users,
+  Loader2, Newspaper, Radar, RefreshCw, Search, Star, TrendingUp, Unplug, Users, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -40,7 +40,12 @@ function CatChip({ cat }: { cat: Cat }) {
   return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-md text-[12.5px] font-medium whitespace-nowrap", CAT_CHIP[cat])}>{CAT_LABEL[cat]}</span>;
 }
 
-export default function SdrIntelligence() {
+export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter }: {
+  variant?: "sdr" | "ae"; filter?: { domain?: string; company?: string }; onClearFilter?: () => void;
+} = {}) {
+  const ae = variant === "ae";
+  const fDomain = filter?.domain || "";
+  const fCompany = filter?.company || "";
   const { user } = useAuth();
   const actor = user?.email || "";
   const [days, setDays] = useState(30);
@@ -79,6 +84,8 @@ export default function SdrIntelligence() {
       const p = new URLSearchParams({ actor, days: String(days), tab, q: qd, sort, dir, page: String(page), limit: String(limit) });
       if (industry !== ALL_I) p.set("industry", industry);
       if (location !== ALL_L) p.set("location", location);
+      if (fDomain) p.set("domain", fDomain);
+      if (fCompany) p.set("company", fCompany);
       const r = await fetch(`/api/sdr/intelligence?${p.toString()}`, { cache: "no-store" });
       if (!r.ok) throw new Error(await readError(r, "Couldn't load account intelligence"));
       const j = await r.json();
@@ -97,7 +104,7 @@ export default function SdrIntelligence() {
     } finally {
       setLoading(false);
     }
-  }, [actor, days, tab, qd, sort, dir, page, limit, industry, location, toast]);
+  }, [actor, days, tab, qd, sort, dir, page, limit, industry, location, toast, fDomain, fCompany]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -164,7 +171,7 @@ export default function SdrIntelligence() {
   const rangeLabel = RANGES.find((r) => r.days === days)?.label || `Last ${days} days`;
   const filterCount = (industry !== ALL_I ? 1 : 0) + (location !== ALL_L ? 1 : 0);
   const th = "px-3 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap";
-  const acctHref = (r: { domain: string; projectId: string }) => `/accounts/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}`;
+  const acctHref = (r: { domain: string; projectId: string }) => `${ae ? "/ae/accounts" : "/accounts"}/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}`;
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
@@ -172,8 +179,14 @@ export default function SdrIntelligence() {
         <div className="flex items-start gap-4 min-w-0">
           <span className="w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Radar size={26} strokeWidth={1.8} /></span>
           <div className="min-w-0">
-            <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Account Intelligence</h1>
-            <p className="text-[15px] text-slate-500 mt-1">Stay ahead with real-time signals, news and insights on your target accounts.</p>
+            <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{ae ? "Live Signals" : "Account Intelligence"}</h1>
+            <p className="text-[15px] text-slate-500 mt-1">{ae ? "Accounts scored from live signals — funding, hiring, scaling, M&A and layoffs." : "Stay ahead with real-time signals, news and insights on your target accounts."}</p>
+            {(fDomain || fCompany) && (
+              <span className="mt-2.5 inline-flex items-center gap-2 h-8 pl-3 pr-1.5 rounded-lg bg-[#FEF3EE] border border-[#FDDECB] text-[13px] font-medium text-[#C94C1E]">
+                Showing signals for {fCompany || fDomain}
+                {onClearFilter && <button type="button" onClick={onClearFilter} aria-label="Show all signals" className="w-6 h-6 grid place-items-center rounded-md hover:bg-white"><X size={14} /></button>}
+              </span>
+            )}
           </div>
         </div>
         <div className="flex flex-col items-end gap-1.5">
@@ -305,7 +318,7 @@ export default function SdrIntelligence() {
         {selected.size > 0 && (
           <div className="flex flex-wrap items-center gap-3 mx-4 mb-3 px-4 py-2.5 rounded-xl bg-[#FEF3EE] border border-[#FDDECB] text-[13px]">
             <span className="font-semibold text-[#A93D18]">{selected.size} selected</span>
-            <button type="button" onClick={() => openAdd(Array.from(selected.values()))} className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-[#C94C1E]"><ListPlus size={15} />Add to watchlist</button>
+            {!ae && <button type="button" onClick={() => openAdd(Array.from(selected.values()))} className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-[#C94C1E]"><ListPlus size={15} />Add to watchlist</button>}
             <button type="button" onClick={() => void starSelected()} className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-[#C94C1E]"><Star size={15} />Star</button>
             <button type="button" onClick={() => setSelected(new Map())} className="ml-auto font-semibold text-slate-500 hover:text-slate-800">Clear</button>
           </div>
@@ -380,7 +393,7 @@ export default function SdrIntelligence() {
                         <Link href={acctHref(r)} className="inline-flex items-center h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">View</Link>
                         <Kebab items={[
                           { label: r.starred ? "Unstar" : "Star", icon: Star, onClick: () => void setStar(r, !r.starred) },
-                          { label: "Add to watchlist", icon: ListPlus, onClick: () => openAdd([r]) },
+                          ...(ae ? [] : [{ label: "Add to watchlist", icon: ListPlus, onClick: () => openAdd([r]) }]),
                           { label: "View account", icon: Eye, href: acctHref(r) },
                         ]} />
                       </div>

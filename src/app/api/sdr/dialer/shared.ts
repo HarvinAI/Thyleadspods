@@ -17,7 +17,7 @@ export type SdrSeat = { seat: string; borrowed: boolean; canCall: boolean; numbe
 export type SdrContext = { me: SdrIdentity; seat: SdrSeat; demo: boolean };
 
 export async function sdrDialerContext(actor: string): Promise<SdrContext | NextResponse> {
-  const me = await sdrIdentity(actor);
+  const me = await sdrIdentity(actor, { allowAe: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   const demo = await isDemoEnterpriseActor(me.email).catch(() => false);
   await connectDB();

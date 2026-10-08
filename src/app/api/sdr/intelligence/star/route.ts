@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const me = await sdrIdentity(String(body.actor || ""));
+  const me = await sdrIdentity(String(body.actor || ""), { allowAe: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   const ref = String(body.ref || "");
   const p = parseRef(ref);

@@ -23,7 +23,7 @@ function when(publishedAt: string, fallback: number): number {
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const me = await sdrIdentity(sp.get("actor") || "");
+  const me = await sdrIdentity(sp.get("actor") || "", { allowAe: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   const days = [7, 30, 90, 180].includes(Number(sp.get("days"))) ? Number(sp.get("days")) : 30;
   const since = Date.now() - days * 86_400_000;
@@ -67,6 +67,12 @@ export async function GET(req: NextRequest) {
       location: a.location, employees: a.employees,
       items: a.items.map((it) => ({ title: it.title, url: it.url, source: it.source, at: Date.now() - it.hoursAgo * 3_600_000, cat: CAT_OF[it.category] || "news" })),
     }));
+  }
+
+  const onlyDomain = (sp.get("domain") || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+  const onlyCompany = (sp.get("company") || "").trim().toLowerCase();
+  if (onlyDomain || onlyCompany) {
+    accs = accs.filter((a) => (onlyDomain && a.domain.toLowerCase() === onlyDomain) || (!onlyDomain && onlyCompany && a.company.toLowerCase() === onlyCompany));
   }
 
   const rowsAll = accs.map((a) => {

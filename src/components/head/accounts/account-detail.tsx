@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, BarChart3, Building, CalendarDays, CalendarCheck, Check, ChevronDown, Copy, Download, ExternalLink, FileText, Flame,
   Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, Users, Clock, Megaphone, NotebookPen, X,
@@ -253,8 +253,11 @@ function ContactRow({ c, company, onCopy }: { c: Contact; company: string; onCop
   );
 }
 
-export default function HeadAccountDetail({ domain }: { domain: string }) {
+export default function HeadAccountDetail({ domain, variant = "default" }: { domain: string; variant?: "default" | "ae" }) {
   const { user } = useAuth();
+  const router = useRouter();
+  const ae = variant === "ae";
+  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : { href: "/accounts", label: "Back to Accounts" };
   const params = useSearchParams();
   const projectId = params.get("p") || "";
   const [view, setView] = useState<View>(() => demoView(domain));
@@ -432,7 +435,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
   if (failed) {
     return (
       <Page>
-        <Link href="/accounts" className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> Back to Accounts</Link>
+        <Link href={back.href} className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> {back.label}</Link>
         <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-[14px] text-slate-500">This account could not be loaded. It may have been removed, or it belongs to another workspace.</div>
       </Page>
     );
@@ -452,7 +455,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
 
   return (
     <Page>
-      <Link href="/accounts" className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> Back to Accounts</Link>
+      <Link href={back.href} className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> {back.label}</Link>
 
       <div className="flex items-start justify-between gap-x-6 gap-y-4 flex-wrap mb-5">
         <div className="flex items-start gap-5 min-w-0 flex-1">
@@ -476,7 +479,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
           <button type="button" onClick={exportCsv} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[14px] font-semibold text-slate-700"><Download size={15} /> Export</button>
-          <div className="relative" ref={campRef}>
+          {!ae && <div className="relative" ref={campRef}>
             <button type="button" onClick={() => setCampOpen((o) => !o)} disabled={busy === "campaign"}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[14px] font-semibold text-slate-700 disabled:opacity-60">
               {busy === "campaign" ? <Loader2 size={15} className="animate-spin" /> : <Megaphone size={15} />} Add to Campaign <ChevronDown size={15} />
@@ -501,7 +504,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
                 </div>
               </div>
             )}
-          </div>
+          </div>}
           <button type="button" onClick={() => void togglePriority()} disabled={busy === "priority"}
             className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-[14px] font-semibold disabled:opacity-60",
               priority ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700")}>
@@ -584,7 +587,9 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
           </ul>
         </Card>
 
-        <Card title="Recent Company News" icon={<Newspaper size={18} className="text-violet-500" />} action={v.news.length > 3 ? <ViewAll onClick={() => setModal("news")} /> : undefined}>
+        <Card title="Recent Company News" icon={<Newspaper size={18} className="text-violet-500" />} action={ae
+          ? <button type="button" onClick={() => router.push(`/ae/signals?domain=${encodeURIComponent(v.domain || domain)}&company=${encodeURIComponent(v.name)}`)} className="h-8 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">View All</button>
+          : v.news.length > 3 ? <ViewAll onClick={() => setModal("news")} /> : undefined}>
           <ul className="divide-y divide-slate-100">
             {v.news.length === 0 && <li className="py-2 text-[13px] text-slate-500">No recent news.</li>}
             {v.news.slice(0, 3).map((n, i) => (
@@ -601,7 +606,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
 
         <Card title={`Active Campaigns (${v.campaigns.length})`} icon={<Megaphone size={18} className="text-[#C94C1E]" />} action={v.campaigns.length > 3 ? <ViewAll onClick={() => setModal("campaigns")} /> : undefined}>
           <ul className="space-y-4">
-            {v.campaigns.length === 0 && <li className="text-[13px] text-slate-500">None of this account&apos;s contacts are in a campaign yet. Use <span className="font-semibold">Add to Campaign</span> above.</li>}
+            {v.campaigns.length === 0 && <li className="text-[13px] text-slate-500">{ae ? "None of this account's contacts are in a campaign yet." : <>None of this account&apos;s contacts are in a campaign yet. Use <span className="font-semibold">Add to Campaign</span> above.</>}</li>}
             {v.campaigns.slice(0, 3).map((c) => {
               const body = (
                 <>
@@ -612,7 +617,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
               );
               return (
                 <li key={c.id}>
-                  {c.href ? <Link href={c.href} className="flex items-center gap-3 rounded-lg -mx-1 px-1 hover:bg-slate-50">{body}</Link> : <div className="flex items-center gap-3">{body}</div>}
+                  {c.href && !ae ? <Link href={c.href} className="flex items-center gap-3 rounded-lg -mx-1 px-1 hover:bg-slate-50">{body}</Link> : <div className="flex items-center gap-3">{body}</div>}
                 </li>
               );
             })}
@@ -723,7 +728,7 @@ export default function HeadAccountDetail({ domain }: { domain: string }) {
           <ul className="space-y-3">
             {v.campaigns.map((c) => (
               <li key={c.id} className="flex items-center gap-3">
-                <div className="flex-1 min-w-0"><p className="text-[14px] font-semibold text-slate-900 truncate">{c.href ? <Link href={c.href} className="hover:underline">{c.name}</Link> : c.name}</p><p className="text-[12.5px] text-slate-500">{c.sub}</p></div>
+                <div className="flex-1 min-w-0"><p className="text-[14px] font-semibold text-slate-900 truncate">{c.href && !ae ? <Link href={c.href} className="hover:underline">{c.name}</Link> : c.name}</p><p className="text-[12.5px] text-slate-500">{c.sub}</p></div>
                 <Badge tone={campTone(c.status)}>{c.status}</Badge>
               </li>
             ))}

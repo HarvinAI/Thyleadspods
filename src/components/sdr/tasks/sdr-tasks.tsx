@@ -1,17 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown, ArrowUp, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3,
   Copy, MoreHorizontal, Pencil, Plus, Trash2, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { SearchBox, SelectPill, Tabs, cx } from "@/components/head/kit";
+import { Avatar, SearchBox, SelectPill, Tabs, cx } from "@/components/head/kit";
 import { Logo } from "@/components/head/accounts/data";
 import TaskDrawer, { draftFrom, payloadFrom, type TaskDraft } from "./task-drawer";
 import {
-  PRIORITY_META, PriorityPill, STATUS_META, STATUS_ORDER, TYPE_META, TYPE_ORDER, TypeChip, TypeIcon, dueLabel,
+  AE_TYPE_ORDER, PRIORITY_META, PriorityPill, STATUS_META, STATUS_ORDER, TYPE_META, TYPE_ORDER, TypeChip, TypeIcon, dueLabel,
   type Task, type TaskPriority, type TaskStatus, type TaskType,
 } from "./task-meta";
 
@@ -19,11 +19,20 @@ type Stats = {
   total: number; overdue: number; dueToday: number; upcoming: number; completedWeek: number; completedLastWeek: number;
   weekDelta: number; completed: number; completionPct: number; byPriority: Record<string, number>; byType: Record<string, number>;
 };
-type Resp = { tasks: Task[]; total: number; pages: number; stats: Stats; tabs: { mine: number; account: number; campaign: number } };
+type Resp = { tasks: Task[]; total: number; pages: number; stats: Stats; tabs: { mine: number; account: number; campaign: number }; me?: { email: string; name: string } };
 
 const SORTS = ["Due Date (Earliest)", "Due Date (Latest)"];
 const PRIORITIES = ["All priorities", "High", "Medium", "Low"];
 const TYPES = ["All types", ...TYPE_ORDER.map((t) => TYPE_META[t].label)];
+const AE_TYPES = ["All types", ...AE_TYPE_ORDER.map((t) => TYPE_META[t].label)];
+const AE_QUICK: Array<{ type: TaskType; label: string }> = [
+  { type: "email", label: "Email task" },
+  { type: "call", label: "Call task" },
+  { type: "preparation", label: "Meeting prep" },
+  { type: "crm_update", label: "CRM update" },
+  { type: "follow_up", label: "Follow-up" },
+  { type: "research", label: "Research" },
+];
 const STAGES = ["All stages", "In Campaign", "Verified", "Net New", "DNC"];
 const QUICK: Array<{ type: TaskType; label: string }> = [
   { type: "email", label: "Email task" },
@@ -76,9 +85,13 @@ function Ring({ pct }: { pct: number }) {
   );
 }
 
-export default function SdrTasks() {
+export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "sdr" | "ae"; asideExtra?: (reload: () => void) => ReactNode } = {}) {
   const { user } = useAuth();
   const actor = user?.email || "";
+  const ae = variant === "ae";
+  const typeOrder = ae ? AE_TYPE_ORDER : TYPE_ORDER;
+  const typeOptions = ae ? AE_TYPES : TYPES;
+  const quick = ae ? AE_QUICK : QUICK;
   const [tab, setTab] = useState("mine");
   const [sort, setSort] = useState(SORTS[0]);
   const [priority, setPriority] = useState(PRIORITIES[0]);
@@ -115,7 +128,7 @@ export default function SdrTasks() {
 
   const load = useCallback(async () => {
     if (!actor) return;
-    const typeKey = TYPE_ORDER.find((t) => TYPE_META[t].label === type) || "";
+    const typeKey = typeOrder.find((t) => TYPE_META[t].label === type) || "";
     const qs = new URLSearchParams({
       actor, tab, sort: sort === SORTS[1] ? "latest" : "earliest", page: String(page), limit: String(limit),
       tz: String(new Date().getTimezoneOffset()),
@@ -134,7 +147,7 @@ export default function SdrTasks() {
       if (page > (j.pages || 1)) setPage(j.pages || 1);
     } catch { setError("Could not load tasks"); }
     setLoading(false);
-  }, [actor, tab, sort, priority, type, stage, due, q, page, limit]);
+  }, [actor, tab, sort, priority, type, stage, due, q, page, limit, typeOrder]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setSelected(new Set()); }, [tab, sort, priority, type, stage, due, q, page, limit]);
@@ -195,8 +208,10 @@ export default function SdrTasks() {
   function openNew(t?: TaskType) {
     setSplitOpen(false);
     const d = draftFrom({ type: t || "email" });
-    if (t === "meeting") d.title = "Prepare for meeting";
+    if (t === "meeting" || t === "preparation") d.title = "Prepare for meeting";
     if (t === "research") d.title = "Research account";
+    if (t === "crm_update") d.title = "Update CRM after meeting";
+    if (t === "follow_up") d.title = "Follow up";
     setDrawer(d);
   }
 
@@ -220,7 +235,7 @@ export default function SdrTasks() {
       <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div className="min-w-0">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Tasks</h1>
-          <p className="text-[15px] text-slate-500 mt-1">Stay on top of your outreach, follow-ups and action items. Turn your target accounts into conversations.</p>
+          <p className="text-[15px] text-slate-500 mt-1">{ae ? "Stay on top of your outreach, follow-ups and action items. Turn conversations into progress." : "Stay on top of your outreach, follow-ups and action items. Turn your target accounts into conversations."}</p>
         </div>
         <div className="relative shrink-0">
           <div className="inline-flex rounded-xl bg-[#C94C1E] text-white shadow-sm overflow-hidden">
@@ -235,7 +250,7 @@ export default function SdrTasks() {
             <>
               <div className="fixed inset-0 z-30" onClick={() => setSplitOpen(false)} />
               <div className="absolute right-0 z-40 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5">
-                {QUICK.map((it) => (
+                {quick.map((it) => (
                   <button key={it.type} type="button" onClick={() => openNew(it.type)}
                     className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50 text-left">
                     <TypeIcon type={it.type} size={15} />{it.label}
@@ -262,7 +277,9 @@ export default function SdrTasks() {
       <div className="grid grid-cols-1 @min-[1250px]:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
         <section className="@container bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
           <div className="px-5 pt-3">
-            <Tabs value={tab} onChange={(k) => { setTab(k); setPage(1); }} tabs={[
+            <Tabs value={tab} onChange={(k) => { setTab(k); setPage(1); }} tabs={ae ? [
+              { key: "mine", label: <span>My Tasks</span> },
+            ] : [
               { key: "mine", label: <span>My Tasks{data ? <span className="ml-1.5 text-[12px] font-medium text-slate-400">{data.tabs.mine}</span> : null}</span> },
               { key: "account", label: <span>Account Tasks{data ? <span className="ml-1.5 text-[12px] font-medium text-slate-400">{data.tabs.account}</span> : null}</span> },
               { key: "campaign", label: <span>Campaign Tasks{data ? <span className="ml-1.5 text-[12px] font-medium text-slate-400">{data.tabs.campaign}</span> : null}</span> },
@@ -278,8 +295,8 @@ export default function SdrTasks() {
             )}
             <SelectPill value={sort} options={SORTS} onChange={(v) => { setSort(v); setPage(1); }} width={180} />
             <SelectPill value={priority === PRIORITIES[0] ? "Priority" : priority} options={PRIORITIES} onChange={(v) => { setPriority(v); setPage(1); }} width={124} />
-            <SelectPill value={type === TYPES[0] ? "Task Type" : type} options={TYPES} onChange={(v) => { setType(v); setPage(1); }} width={132} />
-            <SelectPill value={stage === STAGES[0] ? "Account Stage" : stage} options={STAGES} onChange={(v) => { setStage(v); setPage(1); }} width={150} />
+            <SelectPill value={type === TYPES[0] ? "Task Type" : type} options={typeOptions} onChange={(v) => { setType(v); setPage(1); }} width={132} />
+            {!ae && <SelectPill value={stage === STAGES[0] ? "Account Stage" : stage} options={STAGES} onChange={(v) => { setStage(v); setPage(1); }} width={150} />}
             <SearchBox placeholder="Search tasks..." value={search} onChange={setSearch} className="w-full @min-[620px]:w-[200px]" />
           </div>
 
@@ -313,17 +330,18 @@ export default function SdrTasks() {
                     <th className="px-3 py-3">Priority</th>
                     <th className="px-3 py-3">Due Date</th>
                     <th className="px-3 py-3">Status</th>
+                    {ae && <th className="px-3 py-3">Assignee</th>}
                     <th className="px-3 py-3 text-right pr-5">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loading && !data && Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={i}><td colSpan={8} className="px-4 py-4"><div className="h-6 rounded-lg bg-slate-100 animate-pulse" /></td></tr>
+                    <tr key={i}><td colSpan={ae ? 9 : 8} className="px-4 py-4"><div className="h-6 rounded-lg bg-slate-100 animate-pulse" /></td></tr>
                   ))}
-                  {error && <tr><td colSpan={8} className="px-4 py-10 text-center text-rose-600 text-[13px]">{error}</td></tr>}
+                  {error && <tr><td colSpan={ae ? 9 : 8} className="px-4 py-10 text-center text-rose-600 text-[13px]">{error}</td></tr>}
                   {data && !error && tasks.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="px-4 py-14">
+                      <td colSpan={ae ? 9 : 8} className="px-4 py-14">
                         {stats?.total === 0 ? (
                           <div className="flex flex-col items-center text-center">
                             <span className="w-16 h-16 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center mb-4"><ClipboardList size={30} strokeWidth={1.7} /></span>
@@ -358,7 +376,7 @@ export default function SdrTasks() {
                               <Logo domain={t.relatedDomain} name={t.relatedCompany || t.relatedDomain} size={32} rounded="rounded-lg" />
                               <span className="min-w-0">
                                 <span className="block text-[13.5px] font-medium text-slate-800 truncate">{t.relatedCompany || t.relatedDomain}</span>
-                                {t.relatedContact && <span className="block text-[12.5px] text-slate-500 truncate">{t.relatedContact}</span>}
+                                {(t.relatedContact || ae) && <span className="block text-[12.5px] text-slate-500 truncate">{t.relatedContact || "Account"}</span>}
                               </span>
                             </span>
                           ) : t.campaignName ? (
@@ -391,6 +409,11 @@ export default function SdrTasks() {
                             </>
                           )}
                         </td>
+                        {ae && (
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-2"><Avatar name={data?.me?.name || user?.name || ""} size={30} /><span className="text-[13px] text-slate-700">{data?.me?.name || user?.name}</span></span>
+                          </td>
+                        )}
                         <td className="px-3 py-3 pr-5 text-right relative">
                           <button type="button" aria-label="Task actions" onClick={() => { setMenu(menu === t.id ? "" : t.id); setConfirmDelete(""); }}
                             className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"><MoreHorizontal size={17} /></button>
@@ -474,7 +497,7 @@ export default function SdrTasks() {
 
           <h4 className="text-[14.5px] font-bold text-slate-900 mt-6 mb-3">Tasks by Type</h4>
           <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
-            {TYPE_ORDER.map((tk) => (
+            {typeOrder.map((tk) => (
               <li key={tk}>
                 <button type="button" onClick={() => { setType(type === TYPE_META[tk].label ? TYPES[0] : TYPE_META[tk].label); setPage(1); }}
                   className={cx("w-full flex items-center gap-2 text-[13px] rounded-lg px-1 py-1 hover:bg-slate-50", type === TYPE_META[tk].label && "bg-slate-50")}>
@@ -485,10 +508,11 @@ export default function SdrTasks() {
               </li>
             ))}
           </ul>
+          {asideExtra?.(() => void load())}
         </aside>
       </div>
 
-      {drawer && <TaskDrawer key={drawer.id || `new-${drawer.type}`} actor={actor} initial={drawer} onClose={() => setDrawer(null)} onSave={save} />}
+      {drawer && <TaskDrawer key={drawer.id || `new-${drawer.type}`} actor={actor} initial={drawer} onClose={() => setDrawer(null)} onSave={save} types={typeOrder} hideScope={ae} />}
 
       {toast && (
         <div className={cx("fixed z-[90] bottom-6 right-6 flex items-center gap-2.5 rounded-xl px-4 py-3 text-[13.5px] font-medium shadow-lg",

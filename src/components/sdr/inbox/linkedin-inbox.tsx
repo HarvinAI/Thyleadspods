@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CheckCheck, ChevronDown, Copy, Eye, ExternalLink, Image as ImageIcon, Loader2, MapPin, MessageSquare, MessageSquareMore,
   MoreHorizontal, Paperclip, PanelRight, RefreshCw, Search, SendHorizontal, Smile, UserRound, Users, X,
@@ -149,12 +149,21 @@ function SenderChip({ name }: { name: string }) {
   );
 }
 
-export default function LinkedInInboxView({ toast }: { toast: ToastFn }) {
+export type LinkedInDetailsInput = { name: string; headline: string; profileUrl: string; avatar: string; location: string; about: string };
+
+export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/linkedin", renderDetails, quickReplies, heading }: {
+  toast: ToastFn;
+  apiPath?: string;
+  renderDetails?: (c: LinkedInDetailsInput) => ReactNode;
+  quickReplies?: string[];
+  heading?: { title: string; sub: string };
+}) {
   const { user } = useAuth();
   const actor = user?.email || "";
   const [items, setItems] = useState<Convo[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "warming" | "error">("loading");
   const [linked, setLinked] = useState(true);
+  const [sendBlocked, setSendBlocked] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [sender, setSender] = useState("all");
   const [q, setQ] = useState("");
@@ -171,12 +180,13 @@ export default function LinkedInInboxView({ toast }: { toast: ToastFn }) {
     if (!actor) return;
     if (manual) setRefreshing(true);
     try {
-      const r = await fetch(`/api/sdr/inbox/linkedin?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
+      const r = await fetch(`${apiPath}?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setState("error"); return; }
       const list = ((j.items || []) as Raw[]).map(toConvo).filter((c) => c.id);
       setItems(list);
       setLinked(!!j.linked);
+      setSendBlocked(typeof j.sendBlocked === "string" ? j.sendBlocked : "");
       if (j.warming) {
         setState(list.length ? "ready" : "warming");
         if (retry.current) clearTimeout(retry.current);
@@ -188,7 +198,7 @@ export default function LinkedInInboxView({ toast }: { toast: ToastFn }) {
     } finally {
       setRefreshing(false);
     }
-  }, [actor, toast]);
+  }, [actor, toast, apiPath]);
 
   useEffect(() => { void load(); return () => { if (retry.current) clearTimeout(retry.current); }; }, [load]);
 
@@ -226,7 +236,7 @@ export default function LinkedInInboxView({ toast }: { toast: ToastFn }) {
     if (!current || !body || sending) return;
     setSending(true);
     try {
-      const r = await fetch("/api/sdr/inbox/linkedin", {
+      const r = await fetch(apiPath, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor, conversationId: current.id, message: body }),
@@ -276,7 +286,7 @@ export default function LinkedInInboxView({ toast }: { toast: ToastFn }) {
     return rows.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
   }, [current]);
 
-  const details = current && (
+  const details = current && (renderDetails ? renderDetails({ name: current.name, headline: current.headline, profileUrl: current.profileUrl, avatar: current.avatar, location: current.location, about: current.about }) : (
     <div className="flex flex-col gap-3 min-h-0 overflow-y-auto">
       <section className="bg-white rounded-2xl border border-slate-200/80 p-4">
         <h3 className="text-[15px] font-bold text-slate-900">Contact Details</h3>
@@ -325,14 +335,14 @@ export default function LinkedInInboxView({ toast }: { toast: ToastFn }) {
         )}
       </section>
     </div>
-  );
+  ));
 
   return (
     <div className="flex-1 min-h-0 flex gap-3">
       <section className="flex flex-col w-[290px] @min-[1100px]:w-[330px] @min-[1500px]:w-[380px] shrink-0 bg-white rounded-2xl border border-slate-200/80 min-h-0">
         <div className="px-5 pt-5 pb-3">
-          <h2 className="text-[26px] font-bold text-slate-900 leading-tight">Unibox</h2>
-          <p className="text-[13px] text-slate-500 mt-1">The central Inbox for all LinkedIn accounts</p>
+          <h2 className="text-[26px] font-bold text-slate-900 leading-tight">{heading?.title ?? "Unibox"}</h2>
+          <p className="text-[13px] text-slate-500 mt-1">{heading?.sub ?? "The central Inbox for all LinkedIn accounts"}</p>
           <div className="relative mt-4 inline-block">
             <button type="button" onClick={() => setMenu(menu === "sender" ? "" : "sender")}
               className="inline-flex items-center gap-3 h-11 px-4 rounded-xl border border-slate-200 text-[14px] text-slate-700 hover:bg-slate-50 max-w-[260px]">
@@ -451,6 +461,17 @@ export default function LinkedInInboxView({ toast }: { toast: ToastFn }) {
                 </div>
               ))}
             </div>
+            {quickReplies && quickReplies.length > 0 && !sendBlocked && (
+              <div className="shrink-0 px-4 pb-2 flex flex-wrap gap-2">
+                {quickReplies.map((qr) => (
+                  <button key={qr} type="button" onClick={() => setText((t) => (t ? `${t} ${qr}` : qr))}
+                    className="h-9 px-3.5 rounded-xl border border-slate-200 text-[13px] text-slate-700 hover:bg-slate-50">{qr}</button>
+                ))}
+              </div>
+            )}
+            {sendBlocked ? (
+              <div className="shrink-0 mx-4 mb-4 p-3.5 rounded-2xl border border-amber-200 bg-amber-50 text-[13px] text-amber-800">{sendBlocked}</div>
+            ) : (
             <div className="shrink-0 px-4 pb-4">
               <div className="rounded-2xl border border-slate-200 bg-white">
                 <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="Type a message..."
@@ -479,6 +500,7 @@ export default function LinkedInInboxView({ toast }: { toast: ToastFn }) {
                 </div>
               </div>
             </div>
+            )}
             {detailsOpen && (
               <div className="@min-[1250px]:hidden absolute inset-0 z-30 flex justify-end bg-slate-900/20" onClick={() => setDetailsOpen(false)}>
                 <div className="w-[320px] max-w-full h-full bg-[#F6F7F9] p-3 overflow-y-auto" onClick={(e) => e.stopPropagation()}>

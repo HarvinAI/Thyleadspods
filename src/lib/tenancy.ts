@@ -31,7 +31,7 @@ export async function tenancyOf(actorEmail: string): Promise<Tenancy> {
     : { kind: "agency" };
 }
 
-export type ActingAs = { companyId: string; until: string; role: "ent_admin" | "sdr"; as: string };
+export type ActingAs = { companyId: string; until: string; role: "ent_admin" | "sdr" | "ae"; as: string };
 
 export async function activeImpersonation(actorEmail: string): Promise<ActingAs | null> {
   const e = String(actorEmail || "").trim().toLowerCase();
@@ -45,7 +45,7 @@ export async function activeImpersonation(actorEmail: string): Promise<ActingAs 
   return {
     companyId: u.impersonatingCompanyId,
     until: new Date(until).toISOString(),
-    role: u.impersonatingRole === "sdr" ? "sdr" : "ent_admin",
+    role: u.impersonatingRole === "sdr" ? "sdr" : u.impersonatingRole === "ae" ? "ae" : "ent_admin",
     as: String(u.impersonatingAs || ""),
   };
 }

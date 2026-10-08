@@ -2,7 +2,7 @@ import mongoose, { Schema } from "mongoose";
 
 const modelName = "SdrTask";
 
-export const TASK_TYPES = ["email", "call", "linkedin", "meeting", "research", "campaign", "note", "analysis", "other"] as const;
+export const TASK_TYPES = ["email", "call", "linkedin", "meeting", "research", "campaign", "note", "analysis", "crm_update", "preparation", "follow_up", "other"] as const;
 export const TASK_PRIORITIES = ["high", "medium", "low"] as const;
 export const TASK_STATUSES = ["pending", "in_progress", "not_started", "done"] as const;
 export const TASK_SCOPES = ["mine", "account", "campaign"] as const;

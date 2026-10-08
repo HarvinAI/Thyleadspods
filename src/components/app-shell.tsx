@@ -10,6 +10,8 @@ import WorkspaceBanner from "@/components/workspace-banner";
 import HeadShell, { isHeadUser } from "@/components/head/head-shell";
 import SdrShell from "@/components/sdr/sdr-shell";
 import { isSdrUser } from "@/components/sdr/sdr-user";
+import AeShell from "@/components/ae/ae-shell";
+import { isAeUser } from "@/components/ae/ae-user";
 import { useSdrView } from "@/lib/sdr-view";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -46,6 +48,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {isAccountDetail ? children : <ClientPortal />}
         <NotificationFlash />
       </div>
+    );
+  }
+
+  if (isAeUser(user)) {
+    return (
+      <>
+        <AeShell>{children}</AeShell>
+        <NotificationFlash />
+      </>
     );
   }
 

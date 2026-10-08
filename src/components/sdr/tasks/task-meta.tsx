@@ -1,11 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { BarChart3, CalendarDays, CircleDashed, FileText, Mail, Phone, Search, Send } from "lucide-react";
+import { BarChart3, CalendarDays, CircleDashed, ClipboardList, Database, FileText, Mail, Phone, RefreshCw, Search, Send } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "@/components/head/kit";
 
-export type TaskType = "email" | "call" | "linkedin" | "meeting" | "research" | "campaign" | "note" | "analysis" | "other";
+export type TaskType = "email" | "call" | "linkedin" | "meeting" | "research" | "campaign" | "note" | "analysis" | "crm_update" | "preparation" | "follow_up" | "other";
 export type TaskPriority = "high" | "medium" | "low";
 export type TaskStatus = "pending" | "in_progress" | "not_started" | "done";
 export type TaskScope = "mine" | "account" | "campaign";
@@ -36,10 +36,15 @@ export const TYPE_META: Record<TaskType, TypeMeta> = {
   campaign: { label: "Campaign", icon: Send, color: "text-indigo-600", bg: "bg-indigo-50 border-indigo-100" },
   note: { label: "Note", icon: FileText, color: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
   analysis: { label: "Analysis", icon: BarChart3, color: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
+  crm_update: { label: "CRM Update", icon: Database, color: "text-indigo-600", bg: "bg-indigo-50 border-indigo-100" },
+  preparation: { label: "Preparation", icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
+  follow_up: { label: "Follow-up", icon: RefreshCw, color: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
   other: { label: "Other", icon: CircleDashed, color: "text-slate-500", bg: "bg-slate-50 border-slate-200" },
 };
 
 export const TYPE_ORDER: TaskType[] = ["email", "linkedin", "call", "meeting", "research", "campaign", "note", "analysis", "other"];
+
+export const AE_TYPE_ORDER: TaskType[] = ["email", "call", "meeting", "crm_update", "research", "preparation", "follow_up", "other"];
 
 export function TypeIcon({ type, size = 15 }: { type: TaskType; size?: number }) {
   const m = TYPE_META[type] || TYPE_META.other;

@@ -58,7 +58,9 @@ function writeHidden(ids: string[]): void {
   try { localStorage.setItem(hiddenKey(), JSON.stringify(ids)); } catch { }
 }
 
-export default function SdrDialer() {
+export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = "/dialer/analytics", rightExtra, subtitle }: {
+  accountsBase?: string; analyticsHref?: string | null; rightExtra?: React.ReactNode; subtitle?: string;
+} = {}) {
   const { user } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
@@ -407,11 +409,12 @@ export default function SdrDialer() {
   const queueRows = showSampleQueue ? [] : displayQueue;
 
   const openAnalytics = () => {
-    if (phone.busy) window.open("/dialer/analytics", "_blank", "noopener");
-    else router.push("/dialer/analytics");
+    if (!analyticsHref) return;
+    if (phone.busy) window.open(analyticsHref, "_blank", "noopener");
+    else router.push(analyticsHref);
   };
 
-  const accountHref = active?.domain ? `/accounts/${encodeURIComponent(active.domain)}` : "";
+  const accountHref = active?.domain ? `${accountsBase}/${encodeURIComponent(active.domain)}` : "";
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
@@ -422,7 +425,7 @@ export default function SdrDialer() {
       <div className="flex items-start justify-between gap-x-6 gap-y-4 flex-wrap @min-[1100px]:flex-nowrap mb-5">
         <div className="min-w-0 flex-1">
           <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight">Dialer</h1>
-          <p className="text-[14px] text-slate-500 mt-1">Make calls, manage your numbers and keep track of your conversations, all in one place.</p>
+          <p className="text-[14px] text-slate-500 mt-1">{subtitle || "Make calls, manage your numbers and keep track of your conversations, all in one place."}</p>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap shrink-0">
           <span className="inline-flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-[13px] font-semibold text-slate-800">
@@ -432,9 +435,11 @@ export default function SdrDialer() {
           <button type="button" onClick={() => setKeypad(true)} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-[#FDDECB] bg-[#FEF3EE] text-[13.5px] font-semibold text-[#C94C1E] hover:bg-[#FDDECB]/60">
             <Grid3x3 size={16} />Open Keypad
           </button>
-          <button type="button" onClick={openAnalytics} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">
-            <BarChart3 size={16} className="text-[#C94C1E]" />View Analytics
-          </button>
+          {analyticsHref && (
+            <button type="button" onClick={openAnalytics} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">
+              <BarChart3 size={16} className="text-[#C94C1E]" />View Analytics
+            </button>
+          )}
           <button type="button" onClick={() => (autodial ? undefined : setAutoConfirm(true))} disabled={!!autodial}
             title={autodial ? "AutoDial is already active. Use the controls below." : "Dial your queue automatically"}
             className="inline-flex items-center gap-2 h-11 px-3 rounded-xl text-[17px] font-bold text-[#C94C1E] hover:bg-[#FEF3EE] disabled:opacity-60">
@@ -734,6 +739,7 @@ export default function SdrDialer() {
               <SetupLink icon={Users} label="Users" onClick={() => setSetup("users")} />
             </div>
           </section>
+          {rightExtra}
         </div>
       </div>
 
@@ -781,7 +787,7 @@ export default function SdrDialer() {
       )}
 
       {contactOpen && (
-        <ContactModal c={contactOpen} onClose={() => setContactOpen(null)} flash={flash}
+        <ContactModal c={contactOpen} accountsBase={accountsBase} onClose={() => setContactOpen(null)} flash={flash}
           onCall={() => { const c = contactOpen; setContactOpen(null); void dial(c.phone, c); }} />
       )}
 
@@ -1076,7 +1082,7 @@ function FullQueueModal({ rows, actor, sample, onClose, onCall, onSelect, onSkip
   );
 }
 
-function ContactModal({ c, onClose, onCall, flash }: { c: QueueContact; onClose: () => void; onCall: () => void; flash: (m: string) => void }) {
+function ContactModal({ c, onClose, onCall, flash, accountsBase = "/accounts" }: { c: QueueContact; onClose: () => void; onCall: () => void; flash: (m: string) => void; accountsBase?: string }) {
   const rows: Array<[string, React.ReactNode]> = [
     ["Title", c.title], ["Company", c.company], ["Email", c.email ? <a href={`mailto:${c.email}`} className="text-blue-600 hover:underline">{c.email}</a> : ""],
     ["Phone", c.phone], ["LinkedIn", c.linkedin ? <a href={c.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline break-all">{c.linkedin}</a> : ""],
@@ -1085,7 +1091,7 @@ function ContactModal({ c, onClose, onCall, flash }: { c: QueueContact; onClose:
   return (
     <Modal title={c.name} subtitle={[c.title, c.company].filter(Boolean).join(" | ")} onClose={onClose} width={480}
       footer={<>
-        {c.domain && <Link href={`/accounts/${encodeURIComponent(c.domain)}`} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">View Account <ArrowRight size={13} /></Link>}
+        {c.domain && <Link href={`${accountsBase}/${encodeURIComponent(c.domain)}`} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">View Account <ArrowRight size={13} /></Link>}
         {c.phone && <button type="button" onClick={() => void navigator.clipboard?.writeText(c.phone).then(() => flash("Number copied."))} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><Copy size={13} />Copy number</button>}
         <button type="button" onClick={onCall} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[13px] font-semibold"><Phone size={14} />Call</button>
       </>}>

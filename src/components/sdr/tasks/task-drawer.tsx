@@ -50,8 +50,8 @@ export function payloadFrom(d: TaskDraft): Record<string, unknown> {
 const label = "block text-[12.5px] font-semibold text-slate-700 mb-1.5";
 const input = "w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10";
 
-export default function TaskDrawer({ actor, initial, onClose, onSave }: {
-  actor: string; initial: TaskDraft; onClose: () => void; onSave: (d: TaskDraft) => Promise<boolean>;
+export default function TaskDrawer({ actor, initial, onClose, onSave, types = TYPE_ORDER, hideScope = false }: {
+  actor: string; initial: TaskDraft; onClose: () => void; onSave: (d: TaskDraft) => Promise<boolean>; types?: TaskType[]; hideScope?: boolean;
 }) {
   const [d, setD] = useState<TaskDraft>(initial);
   const [saving, setSaving] = useState(false);
@@ -152,7 +152,7 @@ export default function TaskDrawer({ actor, initial, onClose, onSave }: {
           <div>
             <label className={label}>Task type</label>
             <div className="grid grid-cols-3 gap-2">
-              {TYPE_ORDER.map((t) => (
+              {types.map((t) => (
                 <button key={t} type="button" onClick={() => set("type", t)}
                   className={cx("inline-flex items-center gap-2 h-9 px-2.5 rounded-lg border text-[12.5px] font-medium transition-colors",
                     d.type === t ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
@@ -235,7 +235,7 @@ export default function TaskDrawer({ actor, initial, onClose, onSave }: {
             <datalist id="sdr-task-contacts">{contactList.map((c) => <option key={c} value={c} />)}</datalist>
           </div>
 
-          <div>
+          {!hideScope && <div>
             <label className={label}>Scope</label>
             <div className="grid grid-cols-3 gap-2">
               {([["mine", "My task"], ["account", "Account"], ["campaign", "Campaign"]] as Array<[TaskScope, string]>).map(([k, l]) => (
@@ -243,9 +243,9 @@ export default function TaskDrawer({ actor, initial, onClose, onSave }: {
                   className={cx("h-9 rounded-lg border text-[13px] font-semibold", d.scope === k ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
               ))}
             </div>
-          </div>
+          </div>}
 
-          {(d.scope === "campaign" || d.type === "campaign" || d.campaignName) && (
+          {!hideScope && (d.scope === "campaign" || d.type === "campaign" || d.campaignName) && (
             <div>
               <label className={label}>Campaign</label>
               <input list="sdr-task-campaigns" value={d.campaignName} onChange={(e) => set("campaignName", e.target.value)} placeholder="Campaign name" className={input} />

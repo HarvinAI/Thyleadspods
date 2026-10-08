@@ -10,9 +10,10 @@ import { saveEmailAccountToSmartlead } from "@/lib/smartlead";
 
 export const dynamic = "force-dynamic";
 
-function back(msg: string, ok: boolean): NextResponse {
+function back(msg: string, ok: boolean, returnTo = "/"): NextResponse {
   const base = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
-  const url = `${base}/?mailbox=${ok ? "connected" : "failed"}&detail=${encodeURIComponent(msg)}`;
+  const path = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
+  const url = `${base}${path}?mailbox=${ok ? "connected" : "failed"}&detail=${encodeURIComponent(msg)}`;
   return NextResponse.redirect(url, 302);
 }
 
@@ -36,9 +37,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
     return back("That sign-in has expired. Start again from Mailboxes.", false);
   }
 
-  let meta: { actor?: string; companyId?: string; fromEmail?: string; fromName?: string; adminConsent?: boolean; tenant?: string } = {};
+  let meta: { actor?: string; owner?: string; companyId?: string; fromEmail?: string; fromName?: string; adminConsent?: boolean; tenant?: string; inboxOnly?: boolean; returnTo?: string } = {};
   try { meta = JSON.parse(pending.meta || "{}"); } catch {  }
   const companyId = String(meta.companyId || "");
+  const returnTo = meta.inboxOnly ? String(meta.returnTo || "/") : "/";
 
   if (meta.adminConsent) {
     try {
@@ -50,19 +52,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
   }
 
   const fromEmail = String(meta.fromEmail || pending.email || "").toLowerCase();
-  if (!companyId || !fromEmail) return back("That sign-in is missing its mailbox.", false);
+  if (!companyId || !fromEmail) return back("That sign-in is missing its mailbox.", false, returnTo);
 
   let grant;
   try {
     grant = await exchangeCode(p, code);
   } catch (e) {
-    return back(e instanceof Error ? e.message : "Could not complete sign-in.", false);
+    return back(e instanceof Error ? e.message : "Could not complete sign-in.", false, returnTo);
   }
 
   if (grant.accountEmail && grant.accountEmail !== fromEmail) {
     return back(
       `You signed in as ${grant.accountEmail} but were attaching ${fromEmail}. Sign in with the same address.`,
       false,
+      returnTo,
     );
   }
 
@@ -81,13 +84,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
         platformError: "",
       },
       $setOnInsert: {
-        ownerEmail: String(meta.actor || "").toLowerCase(),
+        ownerEmail: String(meta.owner || meta.actor || "").toLowerCase(),
         fromName: String(meta.fromName || ""),
         addedBy: String(meta.actor || "").toLowerCase(),
       },
     },
     { upsert: true },
   );
+
+  if (meta.inboxOnly) return back(`${fromEmail} is connected. Your inbox will load in a moment.`, true, returnTo);
 
   if (!relayConfigured()) {
     return back(

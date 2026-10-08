@@ -71,7 +71,7 @@ function tabFilter(tab: string): Record<string, unknown> {
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const me = await sdrIdentity(sp.get("actor") || "");
+  const me = await sdrIdentity(sp.get("actor") || "", { allowAe: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   await connectDB();
 
@@ -203,7 +203,7 @@ function fieldsFrom(b: Body, partial: boolean): Record<string, unknown> {
 
 export async function POST(req: NextRequest) {
   const b = (await req.json().catch(() => ({}))) as Body;
-  const me = await sdrIdentity(String(b.actor || ""));
+  const me = await sdrIdentity(String(b.actor || ""), { allowAe: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   await connectDB();
 
@@ -237,7 +237,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   const b = (await req.json().catch(() => ({}))) as Body;
-  const me = await sdrIdentity(String(b.actor || ""));
+  const me = await sdrIdentity(String(b.actor || ""), { allowAe: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   const id = String(b.id || "");
   if (!id) return NextResponse.json({ error: "Missing task" }, { status: 400 });
@@ -256,7 +256,7 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const me = await sdrIdentity(sp.get("actor") || "");
+  const me = await sdrIdentity(sp.get("actor") || "", { allowAe: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   const id = sp.get("id") || "";
   if (!id) return NextResponse.json({ error: "Missing task" }, { status: 400 });
