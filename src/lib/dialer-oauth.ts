@@ -38,8 +38,14 @@ export function authorizeUrl(redirectUri: string, state: string): string {
 type TokenResponse = {
   success?: boolean; message?: string;
   access_token?: string; refresh_token?: string; expires_in?: number;
+  access?: string; refresh?: string;
   token_type?: string; org_identifier?: string;
 };
+
+function normalized(t: TokenResponse | null): TokenResponse | null {
+  if (!t) return null;
+  return { ...t, access_token: t.access_token || t.access || "", refresh_token: t.refresh_token || t.refresh || "" };
+}
 
 async function tokenCall(path: string, body: Record<string, unknown>): Promise<TokenResponse | null> {
   try {
@@ -51,8 +57,8 @@ async function tokenCall(path: string, body: Record<string, unknown>): Promise<T
       cache: "no-store",
     });
     const j = (await res.json().catch(() => null)) as TokenResponse | null;
-    if (!res.ok) return j?.message ? ({ message: j.message } as TokenResponse) : null;
-    return j;
+    if (!res.ok) return { message: j?.message || `HTTP ${res.status}` } as TokenResponse;
+    return normalized(j);
   } catch { return null; }
 }
 
@@ -97,9 +103,27 @@ export async function accessTokenFor(email: string): Promise<{ token: string; em
     await DialerIdentity.updateOne({ email: e }, { $set: { lastError: "Authorisation expired — reconnect calling." } });
     return null;
   }
+  const now = new Date();
+  const claimed = await DialerIdentity.findOneAndUpdate(
+    { email: e, refreshToken: row.refreshToken, $or: [{ refreshLockUntil: null }, { refreshLockUntil: { $lt: now } }] },
+    { $set: { refreshLockUntil: new Date(now.getTime() + 20_000) } },
+  ).lean();
+  if (!claimed) {
+    for (let i = 0; i < 16; i++) {
+      await new Promise((r) => setTimeout(r, 750));
+      const fresh = await DialerIdentity.findOne({ email: e })
+        .lean<{ email: string; accessToken?: string; expiresAt?: Date; refreshLockUntil?: Date | null } | null>();
+      if (fresh?.accessToken && fresh.expiresAt && new Date(fresh.expiresAt).getTime() - Date.now() > REFRESH_MARGIN_MS) {
+        return { token: fresh.accessToken, email: fresh.email };
+      }
+      if (!fresh?.refreshLockUntil || new Date(fresh.refreshLockUntil).getTime() < Date.now()) break;
+    }
+    return null;
+  }
   const t = await tokenCall("/oauth/token/refresh/", { refresh: row.refreshToken });
   if (!t?.access_token) {
-    await DialerIdentity.updateOne({ email: e }, { $set: { lastError: "Could not refresh — reconnect calling." } });
+    const why = t?.message ? ` (${String(t.message).slice(0, 160)})` : "";
+    await DialerIdentity.updateOne({ email: e }, { $set: { lastError: `Could not refresh — reconnect calling.${why}`, refreshLockUntil: null } });
     return null;
   }
   await DialerIdentity.updateOne({ email: e }, {
@@ -109,6 +133,7 @@ export async function accessTokenFor(email: string): Promise<{ token: string; em
       expiresAt: new Date(Date.now() + (Number(t.expires_in) || 3600) * 1000),
       lastRefreshedAt: new Date(),
       lastError: "",
+      refreshLockUntil: null,
     },
   });
   return { token: t.access_token, email: row.email };
@@ -155,16 +180,22 @@ export async function identityFor(actor: string): Promise<{ email: string; conne
   };
 }
 
-export async function ownAccountTokenFor(email: string): Promise<string> {
+export const RECONNECT_MESSAGE = "Your calling connection has expired. Click Reconnect calling at the top of the Dialer to see your calls, numbers and lists again.";
+
+export async function ownAccountStatus(email: string): Promise<{ own: boolean; token: string }> {
   const e = (email || "").toLowerCase().trim();
-  if (!e || !oauthConfigured()) return "";
+  if (!e || !oauthConfigured()) return { own: false, token: "" };
   await connectDB();
   const own = await DialerIdentity.findOne({ email: e }).select("email").lean<{ email: string } | null>().catch(() => null);
-  if (!own) return "";
+  if (!own) return { own: false, token: "" };
   const users = await listUsers().catch(() => null);
-  if (users?.ok && users.data.some((u) => (u.email || "").toLowerCase() === e)) return "";
+  if (users?.ok && users.data.some((u) => (u.email || "").toLowerCase() === e)) return { own: false, token: "" };
   const t = await accessTokenFor(e);
-  return t?.token || "";
+  return { own: true, token: t?.token || "" };
+}
+
+export async function ownAccountTokenFor(email: string): Promise<string> {
+  return (await ownAccountStatus(email)).token;
 }
 
 export async function ownAccountMembers(): Promise<Array<{ email: string; token: string }>> {

@@ -3,7 +3,7 @@ import { listContactLists, createContactList, deleteContactList, contactListDeta
 import { connectDB } from "@/lib/mongodb";
 import DialerListCopy from "@/lib/models/dialer-list-copy";
 import { resolveDialerScope } from "@/lib/dialer-scope";
-import { ownAccountTokenFor } from "@/lib/dialer-oauth";
+import { ownAccountTokenFor, ownAccountStatus, RECONNECT_MESSAGE } from "@/lib/dialer-oauth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -33,7 +33,9 @@ export async function GET(req: NextRequest) {
   const email = who.email;
   const listId = (sp.get("listId") || "").trim();
   if (listId) return listContacts(email, listId, (sp.get("title") || "").trim());
-  const res = await listContactLists(email, page, 50, await ownAccountTokenFor(email));
+  const ownState = await ownAccountStatus(email);
+  if (ownState.own && !ownState.token) return NextResponse.json({ configured: true, needsReconnect: true, error: RECONNECT_MESSAGE, lists: [], count: 0 });
+  const res = await listContactLists(email, page, 50, ownState.token);
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, lists: [], count: 0 }, { status: res.status });
   return NextResponse.json({ configured: true, owner: email, count: res.data.count, lists: res.data.results });
 }

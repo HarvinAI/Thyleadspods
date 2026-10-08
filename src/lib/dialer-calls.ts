@@ -1,5 +1,5 @@
 import { listCalls, type DialerCall } from "@/lib/dialer";
-import { ownAccountTokenFor, ownAccountMembers } from "@/lib/dialer-oauth";
+import { ownAccountStatus, ownAccountMembers, RECONNECT_MESSAGE } from "@/lib/dialer-oauth";
 
 export type WideCalls =
   | { ok: true; results: DialerCall[]; count: number; truncated: boolean }
@@ -33,8 +33,9 @@ export async function callsAcrossAccounts(opts: { seat?: string; number?: string
   const filter = { number: opts.number || undefined, from: opts.from || undefined, to: opts.to || undefined };
   const seat = (opts.seat || "").toLowerCase().trim();
   if (seat) {
-    const token = await ownAccountTokenFor(seat).catch(() => "");
-    return pages(token ? { ...filter, token } : { ...filter, userEmail: seat }, maxPages);
+    const own = await ownAccountStatus(seat).catch(() => ({ own: false, token: "" }));
+    if (own.own && !own.token) return { ok: false, error: RECONNECT_MESSAGE, status: 409 };
+    return pages(own.token ? { ...filter, token: own.token } : { ...filter, userEmail: seat }, maxPages);
   }
   const [main, members] = await Promise.all([pages(filter, maxPages), ownAccountMembers().catch(() => [])]);
   if (!main.ok) return main;

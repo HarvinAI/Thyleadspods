@@ -9,6 +9,7 @@ const DialerIdentitySchema = new Schema({
   orgIdentifier: { type: String, default: "" },
   lastRefreshedAt: { type: Date, default: null },
   lastError: { type: String, default: "" },
+  refreshLockUntil: { type: Date, default: null },
 }, { timestamps: true });
 
 const modelName = "DialerIdentity";

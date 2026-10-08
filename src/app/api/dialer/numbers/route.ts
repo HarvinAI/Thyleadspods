@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listNumbers, listUsers, dialerConfigured } from "@/lib/dialer";
 import { resolveDialerScope } from "@/lib/dialer-scope";
-import { ownAccountTokenFor } from "@/lib/dialer-oauth";
+import { ownAccountStatus, RECONNECT_MESSAGE } from "@/lib/dialer-oauth";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
@@ -16,7 +16,9 @@ export async function GET(req: NextRequest) {
   if (scope.scope === "client") return NextResponse.json({ configured: true, numbers: [] });
 
   if (scope.scope === "seat") {
-    const ownToken = await ownAccountTokenFor(scope.seatEmail);
+    const ownState = await ownAccountStatus(scope.seatEmail);
+    if (ownState.own && !ownState.token) return NextResponse.json({ configured: true, scope: "seat", ownAccount: true, needsReconnect: true, error: RECONNECT_MESSAGE, numbers: [] });
+    const ownToken = ownState.token;
     if (ownToken) {
       const me = scope.seatEmail.toLowerCase();
       const [own, ownUsers] = await Promise.all([listNumbers(ownToken), listUsers(ownToken)]);
