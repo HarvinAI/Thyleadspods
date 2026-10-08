@@ -206,13 +206,14 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
             <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><FileSpreadsheet size={18} /></span>
             <div>
               <h2 className="text-[16px] font-bold text-slate-900">Import {title}{toVerified ? " to Verified DB" : ""}</h2>
-              <p className="text-[12px] text-slate-500">{clientName ? `${clientName} · ` : ""}download the template, fill it, then choose your file.</p>
+              <p className="text-[12px] text-slate-500">{clientName ? `${clientName} · ` : ""}{pending ? "Step 2 of 2 — match your file's columns, then import." : "download the template, fill it, then choose your file."}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
         </div>
 
         <div className="px-6 py-5 flex-1 overflow-y-auto space-y-5">
+          {!pending && (
           <div className="rounded-xl border border-[#FDDECB] bg-[#FEF3EE]/30 overflow-hidden">
             <div className="px-4 py-2.5 border-b border-[#FDDECB]/70 flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-[13px] font-bold text-[#C94C1E]"><Info size={14} /> Required Format</span>
@@ -336,6 +337,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
               </div>
             </div>
           </div>
+          )}
 
           {onUpload && (
             <input
@@ -355,6 +357,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                   <p className="text-[11.5px] text-slate-500">{pending.file.name} · {pending.rowCount.toLocaleString()} rows. We matched what we could; change any that are wrong.</p>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button onClick={() => setPending(null)} className="px-3 py-1.5 text-[12px] font-semibold text-slate-600 hover:text-[#C94C1E]">Change format</button>
                   <button onClick={() => fileRef.current?.click()} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Choose a different file</button>
                   <button onClick={confirmImport} disabled={uploading} className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-60 rounded-lg">
                     {uploading ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Import {pending.rowCount.toLocaleString()} rows
@@ -366,7 +369,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                   Not matched yet: <b>{missingRequired.map((c) => c.label).join(", ")}</b>. Rows without these are set aside as incomplete.
                 </p>
               )}
-              <div className="max-h-[42vh] overflow-auto">
+              <div className="max-h-[56vh] overflow-auto">
                 <table className="w-full text-[12.5px]">
                   <thead className="bg-white sticky top-0 text-slate-500">
                     <tr className="border-b border-slate-100">
