@@ -354,13 +354,13 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
               <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
                 <div>
                   <p className="text-[13.5px] font-bold text-slate-900">Match your columns</p>
-                  <p className="text-[11.5px] text-slate-500">{pending.file.name} · {pending.rowCount.toLocaleString()} rows. We matched what we could; change any that are wrong.</p>
+                  <p className="text-[11.5px] text-slate-500">{pending.file.name} · {pending.rowCount.toLocaleString()} {pending.rowCount === 1 ? "row" : "rows"}. We matched what we could; change any that are wrong.</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button onClick={() => setPending(null)} className="px-3 py-1.5 text-[12px] font-semibold text-slate-600 hover:text-[#C94C1E]">Change format</button>
                   <button onClick={() => fileRef.current?.click()} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Choose a different file</button>
                   <button onClick={confirmImport} disabled={uploading} className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-60 rounded-lg">
-                    {uploading ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Import {pending.rowCount.toLocaleString()} rows
+                    {uploading ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Import {pending.rowCount.toLocaleString()} {pending.rowCount === 1 ? "row" : "rows"}
                   </button>
                 </div>
               </div>
