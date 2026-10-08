@@ -599,14 +599,10 @@ export default function AttendancePage() {
   const isPunchedIn = !!(today?.punchIn && !today?.punchOut);
   const isPunchedOut = !!(today?.punchIn && today?.punchOut);
 
-  const { hour: currentHour, minute: currentMin } = istParts(new Date(now));
-  const currentTimeMin = currentHour * 60 + currentMin;
-  const punchAllowedFrom = 9 * 60;
-  const punchAllowedUntil = 23 * 60 + 59;
-  const isPunchTimeAllowed = currentTimeMin >= punchAllowedFrom && currentTimeMin <= punchAllowedUntil;
+  const isPunchTimeAllowed = true;
 
   const isMissedPunchOut = (r: AttendanceRecord) =>
-    !!(r.punchIn && !r.punchOut && r.date !== todayDate && r.date < todayDate);
+    !!(r.punchIn && !r.punchOut && r.date !== todayDate && r.date < todayDate && !(isPunchedIn && today?.date === r.date));
   const missedDateSet = new Set(monthRecords.filter(isMissedPunchOut).map((r) => r.date));
 
   function to12h(t: string) {
@@ -626,7 +622,7 @@ export default function AttendancePage() {
       sessionStartAt.punchIn === today.punchIn
         ? sessionStartAt.at
         : null;
-    const inTime = localAnchor ?? new Date(`${todayDate}T${today.punchIn}:00${IST_OFFSET}`).getTime();
+    const inTime = localAnchor ?? new Date(`${today.date || todayDate}T${today.punchIn}:00${IST_OFFSET}`).getTime();
     if (isNaN(inTime)) return 0;
     const currentSession = Math.max(0, Math.floor((now - inTime) / 1000));
     const prevSecs = (today.prevMinutes || 0) * 60;

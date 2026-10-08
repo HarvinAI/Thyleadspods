@@ -46,6 +46,27 @@ function istNow() {
 }
 
 const AUTO_PUNCH_OUT_TIME = "18:30";
+const LIVE_SESSION_MS = 16 * 3600_000;
+const LATE_SHIFT_MS = 9 * 3600_000;
+
+function inMsOf(r: { date: string; punchIn?: string | null }): number {
+  return new Date(`${r.date}T${r.punchIn}:00${IST_OFFSET}`).getTime();
+}
+
+function istDateOf(ms: number): string {
+  return new Date(ms + 5.5 * 3600_000).toISOString().slice(0, 10);
+}
+
+function istTimeOf(ms: number): string {
+  return new Date(ms + 5.5 * 3600_000).toISOString().slice(11, 16);
+}
+
+async function carriedSession(userId: string, todayDate: string, nowMs: number) {
+  const yesterday = istDateOf(new Date(`${todayDate}T12:00:00${IST_OFFSET}`).getTime() - 86_400_000);
+  const r = await Attendance.findOne({ userId, date: yesterday, punchIn: { $ne: null }, punchOut: null });
+  if (!r || !r.punchIn) return null;
+  return nowMs - inMsOf(r) < LIVE_SESSION_MS ? r : null;
+}
 
 interface StaleRecord {
   _id: unknown;
@@ -57,7 +78,7 @@ interface StaleRecord {
 }
 
 async function autoClosePastSessions(filter: Record<string, unknown>) {
-  const { date: todayDate } = istNow();
+  const { date: todayDate, epochMs: nowMs } = istNow();
   const stale = await Attendance.find({
     ...filter,
     date: { $lt: todayDate },
@@ -67,18 +88,21 @@ async function autoClosePastSessions(filter: Record<string, unknown>) {
   if (stale.length === 0) return;
   for (const r of stale) {
     if (!r.punchIn) continue;
-    const inTimeMs = new Date(`${r.date}T${r.punchIn}:00${IST_OFFSET}`).getTime();
-    const outTimeMs = new Date(`${r.date}T${AUTO_PUNCH_OUT_TIME}:00${IST_OFFSET}`).getTime();
+    const inTimeMs = inMsOf(r);
+    if (nowMs - inTimeMs < LIVE_SESSION_MS) continue;
+    const dayEndMs = new Date(`${r.date}T${AUTO_PUNCH_OUT_TIME}:00${IST_OFFSET}`).getTime();
+    const outTimeMs = inTimeMs < dayEndMs ? dayEndMs : inTimeMs + LATE_SHIFT_MS;
+    const outTime = istTimeOf(outTimeMs);
     const sessionMinutes = Math.max(0, Math.round((outTimeMs - inTimeMs) / 60000));
     const totalMinutes = (r.prevMinutes || 0) + sessionMinutes;
     const status = totalMinutes >= 240 ? "present" : "half-day";
-    const autoLog = `Auto punch-out at ${AUTO_PUNCH_OUT_TIME} (missed punch-out)`;
+    const autoLog = `Auto punch-out at ${outTime} (missed punch-out)`;
     const newLog = r.rePunchLog ? `${r.rePunchLog}\n${autoLog}` : autoLog;
     await Attendance.updateOne(
       { _id: r._id },
       {
         $set: {
-          punchOut: AUTO_PUNCH_OUT_TIME,
+          punchOut: outTime,
           totalMinutes,
           status,
           rePunchLog: newLog,
@@ -98,7 +122,12 @@ export async function GET(req: NextRequest) {
   if (userId) await autoClosePastSessions({ userId });
 
   if (userId && date) {
-    const record = await Attendance.findOne({ userId, date }).lean();
+    const record = await Attendance.findOne({ userId, date }).lean<{ punchIn?: string | null; punchOut?: string | null } | null>();
+    const open = !!(record?.punchIn && !record.punchOut);
+    if (!open && date === istNow().date) {
+      const carried = await carriedSession(userId, date, Date.now());
+      if (carried) return NextResponse.json({ record: carried.toObject() });
+    }
     return NextResponse.json({ record: record || null });
   }
 
@@ -149,6 +178,9 @@ export async function POST(req: NextRequest) {
   const { date, time, epochMs: nowMs } = istNow();
 
   if (action === "punchIn") {
+    if (await carriedSession(userId, date, nowMs)) {
+      return NextResponse.json({ error: "Already punched in" }, { status: 400 });
+    }
     const existing = await Attendance.findOne({ userId, date });
     if (existing && existing.punchIn && !existing.punchOut) {
       return NextResponse.json({ error: "Already punched in today" }, { status: 400 });
@@ -176,7 +208,10 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "punchOut") {
-    const record = await Attendance.findOne({ userId, date });
+    const ownDay = await Attendance.findOne({ userId, date });
+    const record = ownDay && ownDay.punchIn && !ownDay.punchOut
+      ? ownDay
+      : (await carriedSession(userId, date, nowMs)) || ownDay;
     if (!record || !record.punchIn) {
       return NextResponse.json({ error: "Not punched in" }, { status: 400 });
     }
@@ -184,7 +219,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Already punched out" }, { status: 400 });
     }
 
-    const inTimeMs = new Date(`${date}T${record.punchIn}:00${IST_OFFSET}`).getTime();
+    const inTimeMs = inMsOf(record);
     const sessionMinutes = Math.max(0, Math.round((nowMs - inTimeMs) / 60000));
     const totalMinutes = (record.prevMinutes || 0) + sessionMinutes;
     const status = totalMinutes >= 240 ? "present" : "half-day";

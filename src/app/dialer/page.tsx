@@ -306,9 +306,9 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
           {tab === "calls" && head && <HeadCallLogs actorEmail={actorEmail} />}
           {tab === "calls" && !head && <CallLogsTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} onCall={setActive} softphone={softphone ?? undefined} />}
           {tab === "autodial" && <AutodialTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} client={client} />}
-          {tab === "lists" && <ContactListsTab actorEmail={actorEmail} client={client} />}
+          {tab === "lists" && <ContactListsTab key={viewMember || "me"} actorEmail={actorEmail} client={client} viewMember={viewMember} />}
           {tab === "users" && <UsersTab actorEmail={actorEmail} />}
-          {tab === "numbers" && <NumbersTab actorEmail={actorEmail} />}
+          {tab === "numbers" && <NumbersTab key={viewMember || "me"} actorEmail={actorEmail} viewMember={viewMember} />}
         </>
       )}
 
@@ -2156,7 +2156,7 @@ function NewAutodialModal({ actorEmail, onClose, onDone, client }: { actorEmail:
 }
 
 
-function ContactListsTab({ actorEmail, client }: { actorEmail: string; client?: string }) {
+function ContactListsTab({ actorEmail, client, viewMember = "" }: { actorEmail: string; client?: string; viewMember?: string }) {
   const [lists, setLists] = useState<ContactList[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -2166,20 +2166,22 @@ function ContactListsTab({ actorEmail, client }: { actorEmail: string; client?: 
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const r = await fetch(`/api/dialer/contact-lists?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+      const r = await fetch(`/api/dialer/contact-lists?actor=${encodeURIComponent(actorEmail)}${viewMember ? `&email=${encodeURIComponent(viewMember)}` : ""}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't load contact lists"); setLists([]); }
       else setLists(j.lists || []);
     } catch { setError("Network error"); } finally { setLoading(false); }
-  }, []);
+  }, [actorEmail, viewMember]);
   useEffect(() => { void load(); }, [load]);
 
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">
-          <Plus size={12} /> New list
-        </button>
+        {!viewMember && (
+          <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">
+            <Plus size={12} /> New list
+          </button>
+        )}
         <button onClick={() => void load()} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
           <RefreshCw size={12} /> Refresh
         </button>
@@ -2201,7 +2203,7 @@ function ContactListsTab({ actorEmail, client }: { actorEmail: string; client?: 
                   <td className="px-3 py-2 text-right tabular-nums">{(l.assigned_contacts || 0).toLocaleString()}</td>
                   <td className="px-3 py-2 text-slate-500">{when(l.created_at)}</td>
                   <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                    <DeleteList listId={l.list_id} title={l.title} actorEmail={actorEmail} onDone={load} />
+                    {!viewMember && <DeleteList listId={l.list_id} title={l.title} actorEmail={actorEmail} onDone={load} />}
                   </td>
                 </tr>
               ))}
@@ -2211,14 +2213,14 @@ function ContactListsTab({ actorEmail, client }: { actorEmail: string; client?: 
       </div>
 
       {creating && <NewListModal actorEmail={actorEmail} client={client} onClose={() => setCreating(false)} onDone={() => { setCreating(false); void load(); }} />}
-      {opened && <ListCaller list={opened} actorEmail={actorEmail} onClose={() => setOpened(null)} />}
+      {opened && <ListCaller list={opened} actorEmail={actorEmail} viewMember={viewMember} onClose={() => setOpened(null)} />}
     </div>
   );
 }
 
 type ListContactRow = { name: string; number: string; role: string; company: string };
 
-function ListCaller({ list, actorEmail, onClose }: { list: ContactList; actorEmail: string; onClose: () => void }) {
+function ListCaller({ list, actorEmail, viewMember = "", onClose }: { list: ContactList; actorEmail: string; viewMember?: string; onClose: () => void }) {
   const phone = useSharedSoftphone();
   const [rows, setRows] = useState<ListContactRow[] | null>(null);
   const [note, setNote] = useState("");
@@ -2231,11 +2233,12 @@ function ListCaller({ list, actorEmail, onClose }: { list: ContactList; actorEma
 
   useEffect(() => {
     const qs = new URLSearchParams({ actor: actorEmail, listId: list.list_id, title: list.title });
+    if (viewMember) qs.set("email", viewMember);
     fetch(`/api/dialer/contact-lists?${qs}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => { setRows(j.contacts || []); setNote(j.note || ""); })
       .catch(() => { setRows([]); setError("Couldn't load this list."); });
-  }, [actorEmail, list.list_id, list.title]);
+  }, [actorEmail, viewMember, list.list_id, list.title]);
 
   const mark = (n: string) => setCalled((prev) => {
     const next = new Set(prev); next.add(n);
@@ -2266,10 +2269,10 @@ function ListCaller({ list, actorEmail, onClose }: { list: ContactList; actorEma
         <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-[15.5px] font-bold text-slate-900 truncate">{list.title}</h3>
-            <p className="text-[12px] text-slate-500 mt-0.5">{rows ? `${rows.length} contacts · ${called.size} called` : "Loading…"} · calls go out from your browser line</p>
+            <p className="text-[12px] text-slate-500 mt-0.5">{rows ? `${rows.length} contacts${viewMember ? "" : ` · ${called.size} called`}` : "Loading…"}{viewMember ? " · read only" : " · calls go out from your browser line"}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {next && (
+            {next && !viewMember && (
               <button onClick={() => void ring(next)} disabled={!ready}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg disabled:opacity-50">
                 <PhoneCall size={13} /> Call next: {next.name || next.number}
@@ -2284,7 +2287,7 @@ function ListCaller({ list, actorEmail, onClose }: { list: ContactList; actorEma
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, company, number…"
               className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
           </div>
-          {!ready && <span className="text-[11.5px] text-amber-700">{busy ? "On a call" : "Browser calling not connected"}</span>}
+          {!ready && !viewMember && <span className="text-[11.5px] text-amber-700">{busy ? "On a call" : "Browser calling not connected"}</span>}
         </div>
         {error && <p className="px-5 py-2 text-[12px] text-rose-700 bg-rose-50 border-b border-rose-100">{error}</p>}
         <div className="flex-1 overflow-auto">
@@ -2303,11 +2306,11 @@ function ListCaller({ list, actorEmail, onClose }: { list: ContactList; actorEma
                     <td className="px-3 py-2 text-slate-600">{c.role || "—"}</td>
                     <td className="px-3 py-2 text-slate-600">{c.company || "—"}</td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
-                      {called.has(c.number) && <span className="mr-2 text-[11px] text-emerald-600 font-semibold">Called</span>}
-                      <button onClick={() => void ring(c)} disabled={!ready} title={ready ? `Call ${c.name || c.number}` : "Browser calling isn't connected"}
+                      {called.has(c.number) && !viewMember && <span className="mr-2 text-[11px] text-emerald-600 font-semibold">Called</span>}
+                      {!viewMember && <button onClick={() => void ring(c)} disabled={!ready} title={ready ? `Call ${c.name || c.number}` : "Browser calling isn't connected"}
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg disabled:opacity-40">
                         <Phone size={12} /> Call
-                      </button>
+                      </button>}
                     </td>
                   </tr>
                 ))}
@@ -3050,7 +3053,7 @@ function NumberPicker({ title, hint, numbers, held, chosen, onToggle }: {
 }
 
 
-function NumbersTab({ actorEmail }: { actorEmail: string }) {
+function NumbersTab({ actorEmail, viewMember = "" }: { actorEmail: string; viewMember?: string }) {
   const [numbers, setNumbers] = useState<Num[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -3063,12 +3066,12 @@ function NumbersTab({ actorEmail }: { actorEmail: string }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`/api/dialer/numbers?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+      const r = await fetch(`/api/dialer/numbers?actor=${encodeURIComponent(actorEmail)}${viewMember ? `&view=${encodeURIComponent(viewMember)}` : ""}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) setError(j.error || "Couldn't load numbers");
       else { setNumbers(j.numbers || []); setError(""); }
     } catch { setError("Network error"); } finally { setLoading(false); }
-  }, [actorEmail]);
+  }, [actorEmail, viewMember]);
   useEffect(() => { void load(); }, [load]);
 
   const locations = useMemo(
