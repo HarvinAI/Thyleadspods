@@ -273,11 +273,14 @@ function ymd(iso: string): string {
   return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : "";
 }
 
-export async function callAnalytics(opts: { from?: string; to?: string } = {}): Promise<DialerResult<DialerAnalyticsRow[]>> {
+export async function callAnalytics(opts: { from?: string; to?: string; token?: string } = {}): Promise<DialerResult<DialerAnalyticsRow[]>> {
   const to = opts.to ? ymd(opts.to) : ymd(new Date().toISOString());
   const from = opts.from ? ymd(opts.from) : ymd(new Date(Date.now() - 30 * 86_400_000).toISOString());
   const res = await call<{ data: DialerAnalyticsRow[] }>(
     `/integrations/call-analytics/${qs({ date_start: from, date_end: to })}`,
+    {},
+    BASE,
+    opts.token ? `Bearer ${opts.token}` : "",
   );
   return res.ok ? { ok: true, data: res.data?.data || [] } : res;
 }

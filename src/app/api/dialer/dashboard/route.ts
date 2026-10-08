@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listCalls, namesByEmail, parseDialerTs, dialerTeamName, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { namesByEmail, parseDialerTs, dialerTeamName, dialerConfigured, type DialerCall } from "@/lib/dialer";
 import { isDemoEnterpriseActor, demoDialerDashboard } from "@/lib/demo-linkedin";
 import { clientsByNumber, clientFor } from "@/lib/dialer-clients";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 import { ownersForCalls } from "@/lib/dialer-owners";
+import { callsAcrossAccounts } from "@/lib/dialer-calls";
 import { isDemoClientName } from "@/lib/demo-data";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
 
-const PAGE_SIZE = 100;
 const MAX_PAGES = 20;
 
 function istDay(iso: string | null): string {
@@ -46,19 +46,10 @@ export async function GET(req: NextRequest) {
   const userFilter = (sp.get("user") || "").trim().toLowerCase();
   const teamFilter = (sp.get("team") || "").trim();
 
-  const all: DialerCall[] = [];
-  let truncated = false;
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await listCalls({ page, pageSize: PAGE_SIZE, from, to, userEmail: seat || undefined });
-    if (!res.ok) {
-      if (page === 1) return NextResponse.json({ configured: true, error: res.error, totals: null, series: [], byUser: [], users: [], teams: [] }, { status: res.status });
-      truncated = true;
-      break;
-    }
-    all.push(...res.data.results);
-    if (!res.data.next) break;
-    if (page === MAX_PAGES) truncated = true;
-  }
+  const wide = await callsAcrossAccounts({ seat, from, to, maxPages: MAX_PAGES });
+  if (!wide.ok) return NextResponse.json({ configured: true, error: wide.error, totals: null, series: [], byUser: [], users: [], teams: [] }, { status: wide.status });
+  const all: DialerCall[] = wide.results;
+  const truncated = wide.truncated;
 
   const team = dialerTeamName();
   const [names, clientMap, owners] = await Promise.all([

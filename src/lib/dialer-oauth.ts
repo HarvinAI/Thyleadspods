@@ -166,3 +166,15 @@ export async function ownAccountTokenFor(email: string): Promise<string> {
   const t = await accessTokenFor(e);
   return t?.token || "";
 }
+
+export async function ownAccountMembers(): Promise<Array<{ email: string; token: string }>> {
+  if (!oauthConfigured()) return [];
+  await connectDB();
+  const rows = await DialerIdentity.find({}).select("email").lean<Array<{ email: string }>>().catch(() => []);
+  if (!rows.length) return [];
+  const users = await listUsers().catch(() => null);
+  const onMain = new Set(users?.ok ? users.data.map((u) => (u.email || "").toLowerCase()) : []);
+  const own = [...new Set(rows.map((r) => (r.email || "").toLowerCase().trim()).filter((e) => e && !onMain.has(e)))];
+  const out = await Promise.all(own.map(async (email) => ({ email, token: (await accessTokenFor(email).catch(() => null))?.token || "" })));
+  return out.filter((m) => m.token);
+}

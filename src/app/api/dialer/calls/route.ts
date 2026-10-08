@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { wrap, invalidateCached } from "@/lib/server-cache";
-import { parseDialerTs, listCalls, updateCall, namesByEmail, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { parseDialerTs, updateCall, namesByEmail, dialerConfigured } from "@/lib/dialer";
 import { dialerTeamName } from "@/lib/dialer";
 import { clientsByNumber, clientFor, manualClientsByCallId } from "@/lib/dialer-clients";
 import { ownersForCalls } from "@/lib/dialer-owners";
@@ -9,7 +9,7 @@ import { identifyNumbers } from "@/lib/dialer-lookup";
 import { notesForCalls } from "@/lib/dialer-call-notes";
 import { clientOptionsFor } from "@/lib/dialer-client-list";
 import { resolveDialerScope } from "@/lib/dialer-scope";
-import { ownAccountTokenFor } from "@/lib/dialer-oauth";
+import { callsAcrossAccounts } from "@/lib/dialer-calls";
 import { isDemoClientName } from "@/lib/demo-data";
 import { isDemoEnterpriseActor, demoDialerCalls } from "@/lib/demo-linkedin";
 
@@ -44,32 +44,10 @@ export async function GET(req: NextRequest) {
   const from = sp.get("from") || "";
   const to = sp.get("to") || "";
 
-  const ownToken = seat ? await ownAccountTokenFor(seat) : "";
-  const cacheKey = `dialer:calls:${seat}:${ownToken ? "own" : "main"}:${numberParam}:${from}:${to}`;
+  const cacheKey = `dialer:calls:v2:${seat}:${numberParam}:${from}:${to}`;
   const snapshot = await wrap(cacheKey, 20_000, async () => {
-    const results: DialerCall[] = [];
-    let platformCount = 0;
-    let truncated = false;
-    for (let p = 1; p <= WIDE_MAX_PAGES; p++) {
-      const r = await listCalls({
-        page: p, pageSize: 100,
-        userEmail: ownToken ? undefined : (seat || undefined),
-        token: ownToken || undefined,
-        number: numberParam || undefined,
-        from: from || undefined,
-        to: to || undefined,
-      });
-      if (!r.ok) {
-        if (p === 1) return { ok: false as const, error: r.error, status: r.status };
-        truncated = true;
-        break;
-      }
-      if (p === 1) platformCount = r.data.count || 0;
-      results.push(...r.data.results);
-      if (!r.data.next) break;
-      if (p === WIDE_MAX_PAGES) truncated = true;
-    }
-    return { ok: true as const, results, platformCount, truncated };
+    const r = await callsAcrossAccounts({ seat, number: numberParam, from, to, maxPages: WIDE_MAX_PAGES });
+    return r.ok ? { ok: true as const, results: r.results, platformCount: r.count, truncated: r.truncated } : r;
   });
 
   if (!snapshot.ok) {

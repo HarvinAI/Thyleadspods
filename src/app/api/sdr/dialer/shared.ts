@@ -4,7 +4,8 @@ import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
 import DialerCallFeedback from "@/lib/models/dialer-call-feedback";
 import { sdrIdentity, type SdrIdentity } from "@/lib/sdr-scope";
 import { isDemoEnterpriseActor } from "@/lib/demo-linkedin";
-import { listCalls, parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { callsAcrossAccounts } from "@/lib/dialer-calls";
 import { ownersForCalls } from "@/lib/dialer-owners";
 import { identifyNumbers } from "@/lib/dialer-lookup";
 import { namesByNumber, numberKey } from "@/lib/dialer-contacts";
@@ -78,19 +79,10 @@ export async function seatCalls(ctx: SdrContext, from: Date, to: Date): Promise<
   const toDay = to.toISOString().slice(0, 10);
   const key = `sdr-dialer:calls:${ctx.seat.seat}:${fromDay}:${toDay}`;
   const snap = await wrap(key, 30_000, async () => {
-    const out: DialerCall[] = [];
-    let truncated = false;
-    for (let p = 1; p <= MAX_PAGES; p++) {
-      const r = await listCalls({ page: p, pageSize: 100, userEmail: ctx.seat.seat, from: `${fromDay}T00:00:00`, to: `${toDay}T23:59:59` });
-      if (!r.ok) {
-        if (p === 1) return { ok: false as const, error: r.error, status: r.status };
-        truncated = true;
-        break;
-      }
-      out.push(...r.data.results);
-      if (!r.data.next) break;
-      if (p === MAX_PAGES) truncated = true;
-    }
+    const r = await callsAcrossAccounts({ seat: ctx.seat.seat, from: `${fromDay}T00:00:00`, to: `${toDay}T23:59:59`, maxPages: MAX_PAGES });
+    if (!r.ok) return { ok: false as const, error: r.error, status: r.status };
+    const out: DialerCall[] = r.results;
+    const truncated = r.truncated;
     return { ok: true as const, calls: out, truncated };
   });
   if (!snap.ok) return snap;

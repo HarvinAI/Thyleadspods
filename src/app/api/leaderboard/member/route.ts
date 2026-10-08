@@ -8,7 +8,8 @@ import Pod from "@/lib/models/pod";
 import { scopeFor } from "@/lib/tenancy";
 import { SQUADS, aliasIndex } from "@/lib/leaderboard-roster";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { listCalls, parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { callsAcrossAccounts } from "@/lib/dialer-calls";
 import { ownersForCalls } from "@/lib/dialer-owners";
 
 export const dynamic = "force-dynamic";
@@ -33,13 +34,8 @@ function inRange(date: string, from: string, to: string): boolean {
 
 async function calling(email: string, from: string, to: string) {
   if (!dialerConfigured()) return null;
-  const all: DialerCall[] = [];
-  for (let page = 1; page <= 10; page++) {
-    const res = await listCalls({ page, pageSize: 100, from: from || undefined, to: to || undefined });
-    if (!res.ok) break;
-    all.push(...res.data.results);
-    if (!res.data.next) break;
-  }
+  const wide = await callsAcrossAccounts({ from: from || undefined, to: to || undefined, maxPages: 10 });
+  const all: DialerCall[] = wide.ok ? wide.results : [];
   if (all.length === 0) return { total: 0, answered: 0, unanswered: 0, minutes: 0 };
   const owners = await ownersForCalls(all);
   const mine = all.filter((c) => {
