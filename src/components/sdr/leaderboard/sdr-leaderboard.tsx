@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronDown, ChevronLeft
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, DemoNote, SelectPill, cx } from "@/components/head/kit";
 import { DEMO_TOP_CAMPAIGNS, DEMO_TOP_INDUSTRIES } from "@/lib/head-demo-ops";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 type Row = {
   email: string; name: string; region: string; avatarUrl: string; happened: number; opps: number; reply: number;
@@ -104,6 +105,7 @@ function PodiumCard({ row, place, metric, label, versus, isMe }: { row?: Row; pl
 export default function SdrLeaderboard() {
   const { user } = useAuth();
   const actor = user?.email || "";
+  const demo = isDemoCompanyUser(user);
   const [period, setPeriod] = useState("This month");
   const [periodOpen, setPeriodOpen] = useState(false);
   const [team, setTeam] = useState("All teams");
@@ -392,10 +394,13 @@ export default function SdrLeaderboard() {
 
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
           <h3 className="text-[15.5px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Target size={19} className="text-rose-500" />Top Performing Campaigns</h3>
+          {!demo && (!data || data.topCampaigns.length === 0) && (
+            <p className="text-[13px] text-slate-500 py-3">No campaign replies recorded {period.toLowerCase()} yet. Your best campaigns show up here once replies come in.</p>
+          )}
           <ol className="space-y-3">
             {(data && data.topCampaigns.length > 0
               ? data.topCampaigns.map((c) => ({ name: c.name, value: `${c.positive} positive repl${c.positive === 1 ? "y" : "ies"}` }))
-              : DEMO_TOP_CAMPAIGNS.map((c) => ({ name: c.name, value: `${c.meetings} meetings` }))
+              : demo ? DEMO_TOP_CAMPAIGNS.map((c) => ({ name: c.name, value: `${c.meetings} meetings` })) : []
             ).map((c, i) => (
               <li key={c.name} className="flex items-center gap-4 text-[13.5px]">
                 <span className="w-6 h-6 rounded-full bg-slate-100 grid place-items-center text-[12px] font-semibold text-slate-600 shrink-0">{i + 1}</span>
@@ -404,13 +409,16 @@ export default function SdrLeaderboard() {
               </li>
             ))}
           </ol>
-          {data && data.topCampaigns.length === 0 && <DemoNote>Sample data — no campaign replies recorded yet.</DemoNote>}
+          {demo && data && data.topCampaigns.length === 0 && <DemoNote>Sample data — no campaign replies recorded yet.</DemoNote>}
         </section>
 
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
           <h3 className="text-[15.5px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Zap size={19} className="text-amber-500 fill-amber-500" />Top Industries by Meetings</h3>
+          {!demo && (!data || data.topIndustries.length === 0) && (
+            <p className="text-[13px] text-slate-500 py-3">No industries tagged on {period.toLowerCase()}&apos;s meetings yet.</p>
+          )}
           <ol className="space-y-3">
-            {(data && data.topIndustries.length > 0 ? data.topIndustries : DEMO_TOP_INDUSTRIES).map((c, i) => (
+            {(data && data.topIndustries.length > 0 ? data.topIndustries : demo ? DEMO_TOP_INDUSTRIES : []).map((c, i) => (
               <li key={c.name} className="flex items-center gap-4 text-[13.5px]">
                 <span className="w-6 h-6 rounded-full bg-slate-100 grid place-items-center text-[12px] font-semibold text-slate-600 shrink-0">{i + 1}</span>
                 <span className="flex-1 min-w-0 truncate text-slate-700">{c.name}</span>
@@ -418,7 +426,7 @@ export default function SdrLeaderboard() {
               </li>
             ))}
           </ol>
-          {data && data.topIndustries.length === 0 && <DemoNote>Sample data — no industry tagged on this period&apos;s meetings yet.</DemoNote>}
+          {demo && data && data.topIndustries.length === 0 && <DemoNote>Sample data — no industry tagged on this period&apos;s meetings yet.</DemoNote>}
         </section>
       </div>
     </div>

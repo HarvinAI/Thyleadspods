@@ -7,6 +7,7 @@ import {
   TrendingUp, Users, Bookmark, ArrowUpDown,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { PageLoader } from "@/components/page-loader";
 import { Card, Donut, Page, SearchBox, SelectPill, Table, Td, cx } from "@/components/head/kit";
 import { Logo } from "@/components/head/accounts/data";
@@ -53,6 +54,15 @@ type Model = {
 
 const DEMO_MODEL: Model = { live: false, tiles: DEMO_SIGNAL_TILES, news: DEMO_TOP_NEWS, mix: DEMO_NEWS_MIX, ranked: DEMO_RANKED, total: 150 };
 
+const EMPTY_MODEL: Model = {
+  live: true,
+  tiles: CATS.map((c) => ({ cat: c, score: 0, accounts: 0, news: 0, delta: 0 })),
+  news: [],
+  mix: CATS.map((c) => ({ cat: c, count: 0, pct: 0 })),
+  ranked: [],
+  total: 0,
+};
+
 function build(accounts: IntelAccount[]): Model | null {
   const withNews = accounts.filter((a) => a.items.length > 0);
   if (withNews.length === 0) return null;
@@ -90,7 +100,8 @@ function build(accounts: IntelAccount[]): Model | null {
 
 export default function HeadLiveSignals() {
   const { user } = useAuth();
-  const [model, setModel] = useState<Model>(DEMO_MODEL);
+  const demo = isDemoCompanyUser(user);
+  const [model, setModel] = useState<Model>(demo ? DEMO_MODEL : EMPTY_MODEL);
   const [busy, setBusy] = useState(false);
   const [newsTab, setNewsTab] = useState<"All" | SignalCat>("All");
   const [geo, setGeo] = useState("All geographies");
@@ -123,14 +134,14 @@ export default function HeadLiveSignals() {
           return (Array.isArray(j.accounts) ? j.accounts : []) as IntelAccount[];
         } catch { return [] as IntelAccount[]; }
       }));
-      setModel(build(all.flat()) || DEMO_MODEL);
+      setModel(build(all.flat()) || (demo ? DEMO_MODEL : EMPTY_MODEL));
     } finally {
       setBusy(false);
       setLoaded(true);
     }
   }
 
-  useEffect(() => { void load(); }, [user?.email]);
+  useEffect(() => { void load(); }, [user?.email, demo]);
 
   const newsShown = useMemo(() => (newsTab === "All" ? model.news : model.news.filter((n) => n.cats.includes(newsTab))).slice(0, 5), [model.news, newsTab]);
   const mixTotal = model.mix.reduce((s, m) => s + m.count, 0);
@@ -235,6 +246,7 @@ export default function HeadLiveSignals() {
           </Card>
           <Card title="High Intent Accounts" action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all <ArrowRight size={13} /></button>}>
             <ul className="space-y-3">
+              {model.ranked.length === 0 && <li className="py-6 text-center text-[13px] text-slate-500">No high-intent accounts yet. Signals appear once your accounts have funding, hiring or expansion news.</li>}
               {model.ranked.slice(0, 5).map((r, i) => (
                 <li key={r.domain} className="flex items-center gap-3">
                   <span className="w-7 h-7 rounded-full border border-slate-200 text-[12px] font-semibold text-slate-600 grid place-items-center shrink-0">{i + 1}</span>
@@ -267,6 +279,12 @@ export default function HeadLiveSignals() {
             onChange={(e) => setChecked(e.target.checked ? new Set(rankedShown.map((r) => r.domain)) : new Set())} />,
           "ACCOUNT", <span key="s" className="inline-flex items-center gap-1">SCORE <ArrowUpDown size={12} /></span>, "SIGNALS", "LATEST EVIDENCE", "SOURCE", "DATE", "ACTIONS",
         ]}>
+          {rankedShown.length === 0 && (
+            <tr><td colSpan={8} className="px-3 py-12 text-center">
+              <p className="text-[15px] font-semibold text-slate-800">{model.ranked.length ? "No accounts match these filters" : "No signals yet"}</p>
+              {!model.ranked.length && <p className="mt-1 text-[13px] text-slate-500">Import accounts and click Refresh news to score them from funding, hiring, scaling, M&amp;A and layoff news.</p>}
+            </td></tr>
+          )}
           {rankedShown.map((r) => (
             <tr key={r.domain}>
               <Td><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={checked.has(r.domain)}

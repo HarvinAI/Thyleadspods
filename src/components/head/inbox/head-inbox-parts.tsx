@@ -5,6 +5,8 @@ import { Mail, Plus, Users } from "lucide-react";
 import type { Channel } from "@/components/channel-toggle";
 import { Avatar, cx } from "@/components/head/kit";
 import { DEMO_INBOX_LABELS } from "@/lib/head-demo-inbox";
+import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 export function HeadInboxFrame({ top, toggle, sync, children }: { top?: ReactNode; toggle: ReactNode; sync?: ReactNode; children: ReactNode }) {
   return (
@@ -51,6 +53,8 @@ export function HeadChannelToggle({ value, onChange }: { value: Channel; onChang
 }
 
 export function HeadCustomLabels() {
+  const { user } = useAuth();
+  if (!isDemoCompanyUser(user)) return null;
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5 px-2">

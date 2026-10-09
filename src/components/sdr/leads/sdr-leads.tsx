@@ -385,7 +385,14 @@ export default function SdrLeads() {
               {!loaded && Array.from({ length: 6 }).map((_, i) => (
                 <tr key={i}><td colSpan={13} className="px-4 py-4"><div className="h-6 rounded-lg bg-slate-100 animate-pulse" /></td></tr>
               ))}
-              {loaded && rows.length === 0 && (
+              {loaded && rows.length === 0 && live && data.stats.total.value === 0 && (
+                <tr><td colSpan={13} className="px-4 py-14 text-center">
+                  <p className="text-[14px] font-semibold text-slate-700">No leads yet</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Import your leads or add one to start working real contacts.</p>
+                  <button type="button" onClick={() => setModal("import")} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Import leads</button>
+                </td></tr>
+              )}
+              {loaded && rows.length === 0 && !(live && data.stats.total.value === 0) && (
                 <tr><td colSpan={13} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No leads match these filters</p>
                   <p className="text-[13px] text-slate-500 mt-1">{owner === "me" ? "Showing leads assigned to you. " : ""}Try a different search or <button type="button" onClick={clearAll} className="text-[#C94C1E] font-semibold">clear all filters</button>.</p>

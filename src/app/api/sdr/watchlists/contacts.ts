@@ -1,4 +1,5 @@
 import type { SdrIdentity } from "@/lib/sdr-scope";
+import { isDemoCompanyId } from "@/lib/demo-company";
 import Watchlist from "@/lib/models/watchlist";
 import AccountLeadLink from "@/lib/models/account-lead-link";
 import LeadsSheet from "@/lib/models/leads-sheet";
@@ -49,6 +50,7 @@ function accountFitOf(pa: PaDoc | undefined): number {
 
 export async function loadContactSet(me: SdrIdentity, id: string, override?: unknown): Promise<ContactSet | null> {
   if (isDemoWatchlistId(id)) {
+    if (!isDemoCompanyId(me.companyId)) return null;
     const d = DEMO_WATCHLISTS.find((w) => w.id === id);
     if (!d) return null;
     const icp = cleanIcp(override);

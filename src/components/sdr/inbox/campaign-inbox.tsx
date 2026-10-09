@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { cx } from "@/components/head/kit";
 import { SDR_CAMPAIGN_LABEL_DEFAULTS, labelColor } from "@/lib/sdr-demo-inbox";
 import { Initials, Popover, MenuItem, categoryTone, fmtListTime, prettyCategory, type ToastFn } from "./parts";
@@ -44,6 +45,7 @@ function readStoredLabels(): string[] {
 
 export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn; registerSync: (fn: () => Promise<void>) => void }) {
   const { user } = useAuth();
+  const demoCompany = isDemoCompanyUser(user);
   const actor = user?.email || "";
   const [folder, setFolder] = useState<FolderKey>("inbox");
   const [cats, setCats] = useState<string[]>([]);
@@ -177,7 +179,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
 
   const labelCatalog = useMemo(() => {
     const names = new Map<string, { name: string; color: string; count: number }>();
-    for (const l of SDR_CAMPAIGN_LABEL_DEFAULTS) names.set(l.name.toLowerCase(), { ...l, count: 0 });
+    if (demoCompany) for (const l of SDR_CAMPAIGN_LABEL_DEFAULTS) names.set(l.name.toLowerCase(), { ...l, count: 0 });
     for (const n of customLabels) if (!names.has(n.toLowerCase())) names.set(n.toLowerCase(), { name: n, color: labelColor(n, SDR_CAMPAIGN_LABEL_DEFAULTS), count: 0 });
     for (const f of data?.facets.labels ?? []) {
       const k = f.name.toLowerCase();
@@ -185,7 +187,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
       names.set(k, { name: prev?.name || f.name, color: prev?.color || labelColor(f.name, SDR_CAMPAIGN_LABEL_DEFAULTS), count: f.count });
     }
     return Array.from(names.values());
-  }, [customLabels, data?.facets.labels]);
+  }, [customLabels, data?.facets.labels, demoCompany]);
 
   function addLabel(name: string) {
     const n = name.trim().slice(0, 32);

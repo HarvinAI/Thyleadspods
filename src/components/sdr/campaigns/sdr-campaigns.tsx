@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, CalendarDays, Check, ChevronDown, FileText, Folder, Loader2, Plus, Send } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { DemoNote, cx } from "@/components/head/kit";
 import CampaignSetupWizard from "@/components/client/campaign-setup-wizard";
 import LinkedInCampaignWizard, { type LeadList, type Sender } from "@/components/heyreach/linkedin-campaign-wizard";
@@ -150,7 +151,7 @@ export default function SdrCampaigns() {
   const loading = loadedKey !== key;
   const warming = !!data?.warming && data.channel === channel;
   const real = data && data.channel === channel ? data : null;
-  const isDemo = !loading && !warming && !!real && real.campaigns.length === 0;
+  const isDemo = isDemoCompanyUser(user) && !loading && !warming && !!real && real.campaigns.length === 0;
   const projects = useMemo<Project[]>(() => real?.projects || [], [real]);
 
   const base = useMemo<SdrCampaignsPayload | null>(() => {

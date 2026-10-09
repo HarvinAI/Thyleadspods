@@ -399,7 +399,14 @@ export default function SdrAccounts() {
               {!loaded && Array.from({ length: 6 }).map((_, i) => (
                 <tr key={i}><td colSpan={11} className="px-4 py-4"><div className="h-6 rounded-lg bg-slate-100 animate-pulse" /></td></tr>
               ))}
-              {loaded && rows.length === 0 && (
+              {loaded && rows.length === 0 && live && data.stats.total === 0 && (
+                <tr><td colSpan={11} className="px-4 py-14 text-center">
+                  <p className="text-[14px] font-semibold text-slate-700">No accounts yet</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Import a list of target accounts to start working them.</p>
+                  <button type="button" onClick={() => setModal("import")} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Import accounts</button>
+                </td></tr>
+              )}
+              {loaded && rows.length === 0 && !(live && data.stats.total === 0) && (
                 <tr><td colSpan={11} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No accounts match these filters</p>
                   <p className="text-[13px] text-slate-500 mt-1">Try a different search or <button type="button" onClick={clearAll} className="text-[#C94C1E] font-semibold">clear all filters</button>.</p>

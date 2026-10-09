@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageLoader } from "@/components/page-loader";
 import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Crown, Download, Info, Star, Target, Trophy, Zap } from "lucide-react";
 import { Avatar, Button, Card, Page, PageHeader, Pagination, SelectPill, cx } from "@/components/head/kit";
+import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { DEMO_LEADERBOARD, DEMO_LEADER_INSIGHTS, DEMO_TOP_CAMPAIGNS, DEMO_TOP_INDUSTRIES, between } from "@/lib/head-demo-ops";
 
 type ApiRow = { email: string; name: string; rank: number; score: number; stats: Record<string, number> };
@@ -42,6 +44,15 @@ function enrich(r: ApiRow): Row {
   };
 }
 
+function metricLabelFor(key: MetricKey): string {
+  return METRICS.find((m) => m.key === key)?.label || "";
+}
+
+function enrichLive(r: ApiRow): Row {
+  const happened = r.stats.happened ?? r.score ?? 0;
+  return { name: r.name, email: r.email, happened, opps: r.stats.open ?? 0, reply: 0, accounts: r.stats.assigned ?? 0, activity: 0, trend: 0 };
+}
+
 const PODIUM = [
   { place: 2, card: "from-[#3A4660] to-[#283246] border-slate-400/40", text: "text-slate-100", lift: "mt-10", w: "w-[210px]" },
   { place: 1, card: "from-[#F5C451] to-[#C98A1A] border-amber-300/60", text: "text-white", lift: "", w: "w-[230px]" },
@@ -70,6 +81,8 @@ function PodiumCard({ row, place, metricLabel, value }: { row?: Row; place: numb
 }
 
 export default function HeadLeaderboard({ actorEmail }: { actorEmail: string }) {
+  const { user } = useAuth();
+  const demo = isDemoCompanyUser(user);
   const [period, setPeriod] = useState("This month");
   const [team, setTeam] = useState("All teams");
   const [metric, setMetric] = useState<MetricKey>("happened");
@@ -91,9 +104,14 @@ export default function HeadLeaderboard({ actorEmail }: { actorEmail: string }) 
 
   const rows: Row[] = useMemo(() => {
     const live = (api || []).filter((r) => (r.stats.happened ?? r.score ?? 0) > 0);
-    const base = live.length > 0 ? (api || []).map(enrich) : DEMO_LEADERBOARD;
+    const base = demo ? (live.length > 0 ? (api || []).map(enrich) : DEMO_LEADERBOARD) : (api || []).map(enrichLive);
     return [...base].sort((a, b) => b[metric] - a[metric] || a.name.localeCompare(b.name));
-  }, [api, metric]);
+  }, [api, metric, demo]);
+  const insights = demo
+    ? (rows[0] ? [`${rows[0].name} leads the team on ${metricLabelFor(metric).toLowerCase()} ${period.toLowerCase()}.`, ...DEMO_LEADER_INSIGHTS.slice(1)] : [...DEMO_LEADER_INSIGHTS])
+    : rows[0] && rows[0][metric] > 0
+      ? [`${rows[0].name} leads the team on ${metricLabelFor(metric).toLowerCase()} ${period.toLowerCase()}.`]
+      : [];
 
   const metricLabel = METRICS.find((m) => m.key === metric)!.label;
   const top = rows.slice(0, 3);
@@ -167,6 +185,7 @@ export default function HeadLeaderboard({ actorEmail }: { actorEmail: string }) 
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
+              {pageRows.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-[13px] text-slate-400">No SDRs to rank yet. Add SDRs to your team to see the leaderboard.</td></tr>}
               {pageRows.map((r, idx) => {
                 const i = (page - 1) * PER_PAGE + idx;
                 return (
@@ -191,21 +210,24 @@ export default function HeadLeaderboard({ actorEmail }: { actorEmail: string }) 
       <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5">
         <Card title="Key Insights" icon={<Star size={18} className="text-amber-400 fill-amber-400" />}>
           <ul className="space-y-3">
-            {(rows[0] ? [`${rows[0].name} leads the team on ${metricLabel.toLowerCase()} ${period.toLowerCase()}.`, ...DEMO_LEADER_INSIGHTS.slice(1)] : DEMO_LEADER_INSIGHTS).map((t) => (
+            {insights.length === 0 && <li className="text-[13px] text-slate-400">Insights appear once your SDRs log meetings {period.toLowerCase()}.</li>}
+            {insights.map((t) => (
               <li key={t} className="flex items-start gap-2.5 text-[13.5px] text-slate-700"><CheckCircle2 size={17} className="text-emerald-500 shrink-0 mt-0.5" />{t}</li>
             ))}
           </ul>
         </Card>
         <Card title="Top Performing Campaigns" icon={<Target size={18} className="text-rose-500" />}>
           <ol className="space-y-3">
-            {DEMO_TOP_CAMPAIGNS.map((c, i) => (
+            {!demo && <li className="text-[13px] text-slate-400">No campaign results yet.</li>}
+            {(demo ? DEMO_TOP_CAMPAIGNS : []).map((c, i) => (
               <li key={c.name} className="flex items-center gap-4 text-[13.5px]"><span className="w-5 text-slate-500">{i + 1}</span><span className="flex-1 text-slate-700">{c.name}</span><span className="text-slate-500">{c.meetings} meetings</span></li>
             ))}
           </ol>
         </Card>
         <Card title="Top Industries by Meetings" icon={<Zap size={18} className="text-amber-500 fill-amber-500" />}>
           <ol className="space-y-3">
-            {DEMO_TOP_INDUSTRIES.map((c, i) => (
+            {!demo && <li className="text-[13px] text-slate-400">No meetings by industry yet.</li>}
+            {(demo ? DEMO_TOP_INDUSTRIES : []).map((c, i) => (
               <li key={c.name} className="flex items-center gap-4 text-[13.5px]"><span className="w-5 text-slate-500">{i + 1}</span><span className="flex-1 text-slate-700">{c.name}</span><span className="text-slate-700 font-semibold">{c.meetings}</span></li>
             ))}
           </ol>

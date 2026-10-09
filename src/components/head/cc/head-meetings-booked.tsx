@@ -9,6 +9,8 @@ import {
 } from "@/components/head/kit";
 import type { MeetingsBookedPayload } from "@/lib/command-center";
 import { CAMPAIGN_CONVERSION, MB_FALLBACK } from "@/lib/head-demo-cc";
+import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { ApiKpiTile, ErrorBox, KpiSkeleton, downloadCsv, presetFor, useCcData, type Period } from "@/components/head/cc/shared";
 
 const CAMPAIGN_DOTS = ["#3B82F6", "#8B5CF6", "#22C55E", "#F59E0B", "#94A3B8", "#14B8A6"];
@@ -25,12 +27,14 @@ function statusTone(key: string, label: string): Tone {
 }
 
 export default function HeadMeetingsBooked() {
+  const { user } = useAuth();
+  const demo = isDemoCompanyUser(user);
   const shared = useHeadRange();
   const [period, setPeriod] = useState<Period>("This Month");
   const preset = presetFor(period);
   const { data, error, reload } = useCcData<MeetingsBookedPayload>("/api/command-center/meetings-booked", preset, shared.range);
 
-  const insights = data?.insights?.length ? data.insights : MB_FALLBACK.insights;
+  const insights = data?.insights?.length ? data.insights : demo ? MB_FALLBACK.insights : [];
   const sourceTotal = (data?.bySource || []).reduce((a, s) => a + s.count, 0);
 
   function exportCsv() {
@@ -92,6 +96,7 @@ export default function HeadMeetingsBooked() {
               />
             </Card>
             <Insights
+              headline={insights.length ? undefined : <span className="text-[13px] font-normal text-slate-500">No insights yet — they appear once your team starts booking meetings.</span>}
               items={insights.map((it) => ({
                 icon: it.tone === "up" ? ChevronUp : it.tone === "down" ? ChevronDown : Lightbulb,
                 tone: (it.tone === "up" ? "green" : it.tone === "down" ? "red" : "purple") as Tone,
@@ -122,7 +127,7 @@ export default function HeadMeetingsBooked() {
                     <Td><span className="inline-flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ background: CAMPAIGN_DOTS[i % CAMPAIGN_DOTS.length] }} />{c.name}</span></Td>
                     <Td>{c.booked}</Td>
                     <Td>{c.share}%</Td>
-                    <Td>{CAMPAIGN_CONVERSION[c.name] !== undefined ? `${CAMPAIGN_CONVERSION[c.name]}%` : "—"}</Td>
+                    <Td>{demo && CAMPAIGN_CONVERSION[c.name] !== undefined ? `${CAMPAIGN_CONVERSION[c.name]}%` : "—"}</Td>
                   </tr>
                 ))}
               </Table>

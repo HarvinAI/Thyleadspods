@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isDemoCompanyId } from "@/lib/demo-company";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/sdr-scope";
 import Watchlist from "@/lib/models/watchlist";
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest) {
   const lists = docs.filter((w) => inScope(w, me));
   let rows: Row[];
   let demo = false;
-  if (lists.length === 0) {
+  if (lists.length === 0 && isDemoCompanyId(me.companyId)) {
     demo = true;
     rows = DEMO_WATCHLISTS.map((d) => ({
       id: d.id, name: d.name, description: d.description, count: d.domains.length,

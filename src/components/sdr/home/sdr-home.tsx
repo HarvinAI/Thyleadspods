@@ -19,6 +19,7 @@ import {
   DEMO_HOME_ACCOUNTS, DEMO_HOME_ACTIVITY, DEMO_HOME_KPIS, demoScheduleFor,
   type ActivityKind, type ChipTone, type HomeAccount, type HomePayload, type HomeScheduleItem, type HomeTag, type ReasonKind, type ScheduleKind,
 } from "@/lib/sdr-demo-home";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 const CACHE: { key: string; data: HomePayload | null } = { key: "", data: null };
 
@@ -337,6 +338,11 @@ const CHIP: Record<ChipTone, string> = {
   red: "bg-rose-50 text-rose-600",
 };
 
+const EMPTY_KPIS: HomePayload["kpis"] = {
+  newReplies: 0, newRepliesDelta: 0, priorityAccounts: 0, priorityFromHead: 0, followUpsDue: 0, followUpsHigh: 0,
+  meetingsToday: 0, meetingsTodaySub: "Nothing booked today", callsRemaining: 0, callsOnTrack: true, meetingsBooked: 0, meetingsBookedDelta: 0,
+};
+
 function RecentActivity({ items }: { items: HomePayload["activity"] }) {
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-5 pt-4 pb-3">
@@ -344,6 +350,9 @@ function RecentActivity({ items }: { items: HomePayload["activity"] }) {
         <h3 className="text-[18px] font-bold text-slate-900">Recent Activity</h3>
         <Link href="/inbox" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700">View All <ArrowRight size={14} /></Link>
       </header>
+      {items.length === 0 && (
+        <p className="py-6 text-center text-[13px] text-slate-500">No activity yet. Replies, calls and meetings on your accounts show up here.</p>
+      )}
       <ul className="divide-y divide-slate-100">
         {items.map((it) => {
           const I = ACT_ICON[it.kind];
@@ -372,6 +381,7 @@ function RecentActivity({ items }: { items: HomePayload["activity"] }) {
 
 export default function SdrHome() {
   const { user } = useAuth();
+  const demo = isDemoCompanyUser(user);
   const actor = user?.email || "";
   const today = todayKey();
   const [data, setData] = useState<HomePayload | null>(() => (CACHE.key === actor && CACHE.data ? CACHE.data : null));
@@ -407,7 +417,7 @@ export default function SdrHome() {
 
   async function changeDay(next: string) {
     setDay(next);
-    if (!data?.live.schedule) {
+    if (demo && !data?.live.schedule) {
       setSchedule({ day: next, items: demoScheduleFor(next, today) });
       return;
     }
@@ -435,10 +445,10 @@ export default function SdrHome() {
     load();
   }
 
-  const k = data?.kpis || DEMO_HOME_KPIS;
-  const accounts = data?.priority || DEMO_HOME_ACCOUNTS;
-  const activity = data?.activity || DEMO_HOME_ACTIVITY;
-  const sched = schedule && schedule.day === day ? schedule.items : day === today ? (data ? data.schedule.items : demoScheduleFor(today, today)) : [];
+  const k = data?.kpis || (demo ? DEMO_HOME_KPIS : EMPTY_KPIS);
+  const accounts = data?.priority || (demo ? DEMO_HOME_ACCOUNTS : []);
+  const activity = data?.activity || (demo ? DEMO_HOME_ACTIVITY : []);
+  const sched = schedule && schedule.day === day ? schedule.items : day === today ? (data ? data.schedule.items : demo ? demoScheduleFor(today, today) : []) : [];
   const firstName = String(data?.name || user?.name || "").trim().split(/\s+/)[0] || "there";
   if (!loaded) return <div className="px-8 pt-6 pb-10 max-w-[1680px]"><PageLoader variant="cards" /></div>;
   const up = (n: number) => (n >= 0 ? <ArrowUp size={12} strokeWidth={2.6} /> : <ArrowUp size={12} strokeWidth={2.6} className="rotate-180" />);
@@ -488,7 +498,10 @@ export default function SdrHome() {
             ))}
             {accounts.length === 0 && (
               <div className="py-10 text-center text-[13px] text-slate-500">
-                <BookOpen size={22} className="mx-auto text-slate-300 mb-2" />No priority accounts yet.
+                <BookOpen size={22} className="mx-auto text-slate-300 mb-2" />
+                <p className="font-semibold text-slate-700">No priority accounts yet</p>
+                <p className="mt-0.5">Accounts your SDR Head prioritises, or that show buying signals, appear here.</p>
+                <Link href="/accounts" className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700">Go to Accounts <ArrowRight size={14} /></Link>
               </div>
             )}
           </div>

@@ -16,9 +16,10 @@ import Template from "@/lib/models/template";
 import EnterpriseMailbox from "@/lib/models/enterprise-mailbox";
 import AccountNews from "@/lib/models/account-news";
 import { tabsForEnterpriseRole, sdrProjectId, logoUrlForDomain } from "@/lib/enterprise";
+import { DEMO_COMPANY } from "@/lib/demo-company";
 
 
-export const DEMO_COMPANY_ID = "ent_demo";
+export const DEMO_COMPANY_ID = DEMO_COMPANY;
 export const DEMO_DOMAIN = "harvin.ai";
 export const DEMO_PASSWORD = "demo@123";
 

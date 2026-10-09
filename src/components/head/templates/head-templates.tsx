@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { Avatar, Badge, Button, Page, PageHeader, SearchBox, SelectPill, Tabs, cx, type Tone } from "@/components/head/kit";
 import { personaOf, segmentOf } from "@/lib/template-grouping";
 import { htmlToPlainPreview } from "@/lib/templates-helpers";
@@ -158,6 +159,7 @@ const FAV_KEY = "head_template_favorites";
 
 export default function HeadTemplates() {
   const { user } = useAuth();
+  const demo = isDemoCompanyUser(user);
   const router = useRouter();
   const me = (user?.email || "").toLowerCase();
   const [rows, setRows] = useState<HeadTemplateRow[] | null>(null);
@@ -196,13 +198,13 @@ export default function HeadTemplates() {
       setProjects(camp.projects || []);
       const list = Array.isArray(lib.templates) ? lib.templates : [];
       if (list.length > 0) setRows(fromLibrary(list, me));
-      else {
+      else if (demo) {
         setRows(DEMO_HEAD_TEMPLATES);
         setFavs((prev) => (prev.size ? prev : new Set(DEMO_HEAD_TEMPLATES.filter((t) => t.starred).map((t) => t.id))));
-      }
+      } else setRows([]);
     });
     return () => { cancelled = true; };
-  }, [user?.email, me]);
+  }, [user?.email, me, demo]);
 
   function toggleFav(id: string) {
     setFavs((prev) => {
@@ -341,7 +343,13 @@ export default function HeadTemplates() {
             <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skln h-14 rounded-xl" />)}</div>
           ) : filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center text-[14px] text-slate-500">
-              {channelTab === "linkedin" ? "No LinkedIn templates yet." : "No templates match these filters."}
+              {rows.length === 0 ? (
+                <>
+                  <p className="text-[15px] font-semibold text-slate-800">No templates yet</p>
+                  <p className="mt-1 text-[13px] text-slate-500">Create email and LinkedIn templates your SDRs can reuse across campaigns.</p>
+                  <div className="mt-4 flex justify-center"><Button variant="primary" icon={Plus} onClick={() => setPicker(true)}>Create template</Button></div>
+                </>
+              ) : channelTab === "linkedin" ? "No LinkedIn templates yet." : "No templates match these filters."}
             </div>
           ) : view === "grid" ? (
             <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 gap-4">

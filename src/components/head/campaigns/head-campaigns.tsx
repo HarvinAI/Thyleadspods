@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, CalendarDays, Eye, LayoutGrid, List, Mail, MoreVertical, Plus, Send, Upload, Users, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { Badge, Button, Kpi, KpiRow, Page, PageHeader, SearchBox, SelectPill, Table, Tabs, Td, cx } from "@/components/head/kit";
 import { DEMO_CAMPAIGN_KPIS, DEMO_HEAD_CAMPAIGNS, type HeadCampaignCard } from "@/lib/head-demo-campaigns";
 
@@ -146,6 +147,7 @@ function WorkspacePicker({ title, projects, onClose, onPick }: { title: string; 
 
 export default function HeadCampaigns() {
   const { user } = useAuth();
+  const demo = isDemoCompanyUser(user);
   const router = useRouter();
   const [rows, setRows] = useState<HeadCampaignCard[] | null>(null);
   const [projects, setProjects] = useState<ProjectRef[]>([]);
@@ -167,11 +169,11 @@ export default function HeadCampaigns() {
       .then((j: { campaigns?: HeadCampaignCard[]; projects?: ProjectRef[] }) => {
         if (cancelled) return;
         setProjects(j.projects || []);
-        setRows(j.campaigns && j.campaigns.length > 0 ? j.campaigns : DEMO_HEAD_CAMPAIGNS);
+        setRows(j.campaigns && j.campaigns.length > 0 ? j.campaigns : demo ? DEMO_HEAD_CAMPAIGNS : []);
       })
-      .catch(() => { if (!cancelled) setRows(DEMO_HEAD_CAMPAIGNS); });
+      .catch(() => { if (!cancelled) setRows(demo ? DEMO_HEAD_CAMPAIGNS : []); });
     return () => { cancelled = true; };
-  }, [user?.email]);
+  }, [user?.email, demo]);
 
   const all = useMemo(() => rows || [], [rows]);
   const isDemo = all.length > 0 && all.every((r) => r.demo);
@@ -270,7 +272,15 @@ export default function HeadCampaigns() {
           {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-[300px] rounded-2xl border border-slate-200 bg-white skln" />)}
         </div>
       ) : shown.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center text-[14px] text-slate-500">No campaigns here yet.</div>
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
+          {all.length === 0 ? (
+            <>
+              <p className="text-[15px] font-semibold text-slate-800">No campaigns yet</p>
+              <p className="mt-1 text-[13px] text-slate-500">Create your first email or LinkedIn campaign for one of your SDR workspaces.</p>
+              <div className="mt-4 flex justify-center"><Button variant="primary" icon={Plus} onClick={() => setPicker("new")}>New Campaign</Button></div>
+            </>
+          ) : <p className="text-[14px] text-slate-500">No campaigns here yet.</p>}
+        </div>
       ) : view === "grid" ? (
         <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 gap-5">
           {shown.map((c) => <CampaignCard key={c.id} c={c} onMenu={setMenuFor} />)}

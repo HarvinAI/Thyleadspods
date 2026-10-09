@@ -5,6 +5,8 @@ import { Clock, MoreHorizontal, Phone, PhoneIncoming, PhoneMissed } from "lucide
 import { Card, ChartLegend, LineChart, PersonCell, SearchBox, SelectPill, cx } from "@/components/head/kit";
 import { StatTile } from "@/components/head/dialer/stat-tile";
 import { DEMO_DIALER } from "@/lib/head-demo-ops";
+import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 type Totals = { totalCalls: number; answered: number; unanswered: number; durationMinutes: number };
 type Series = { date: string; total: number; answered: number; unanswered: number };
@@ -29,6 +31,8 @@ function nameOf(email: string): string {
 }
 
 export function HeadDialerDashboard({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: string }) {
+  const { user } = useAuth();
+  const demo = isDemoCompanyUser(user);
   const [range, setRange] = useState<"Today" | "Yesterday" | "Custom">("Yesterday");
   const [from, setFrom] = useState(() => isoDay(new Date(Date.now() - 86_400_000)));
   const [to, setTo] = useState(() => isoDay(new Date(Date.now() - 86_400_000)));
@@ -59,12 +63,14 @@ export function HeadDialerDashboard({ actorEmail, scopeQs }: { actorEmail: strin
   }, [from, to, userFilter, teamFilter, actorEmail, scopeQs]);
   useEffect(() => { void load(); }, [load]);
 
-  const live = !!data?.totals && (data.totals.totalCalls > 0 || (data.byUser || []).length > 0);
-  const totals = live ? data!.totals! : DEMO_DIALER.totals;
-  const series = live && (data!.series || []).length > 0 ? data!.series : DEMO_DIALER.series;
-  const byUser: ByUser[] = live ? data!.byUser : DEMO_DIALER.users;
-  const users = live ? data!.users : DEMO_DIALER.users.map((u) => u.user);
-  const teams = live ? data!.teams : Array.from(new Set(DEMO_DIALER.users.map((u) => u.team)));
+  const hasCalls = !!data?.totals && (data.totals.totalCalls > 0 || (data.byUser || []).length > 0);
+  const live = hasCalls || !demo;
+  const emptyTotals = { users: 0, totalCalls: 0, uniqueCalls: 0, answered: 0, unanswered: 0, durationMinutes: 0 };
+  const totals = live ? (data?.totals || emptyTotals) : DEMO_DIALER.totals;
+  const series = live ? ((data?.series || []).length > 0 || !demo ? (data?.series || []) : DEMO_DIALER.series) : DEMO_DIALER.series;
+  const byUser: ByUser[] = live ? (data?.byUser || []) : DEMO_DIALER.users;
+  const users = live ? (data?.users || []) : DEMO_DIALER.users.map((u) => u.user);
+  const teams = live ? (data?.teams || []) : Array.from(new Set(DEMO_DIALER.users.map((u) => u.team)));
 
   const connect = totals.totalCalls > 0 ? (totals.answered / totals.totalCalls) * 100 : 0;
   const missed = totals.totalCalls > 0 ? (totals.unanswered / totals.totalCalls) * 100 : 0;
@@ -123,6 +129,14 @@ export function HeadDialerDashboard({ actorEmail, scopeQs }: { actorEmail: strin
             <SelectPill value="Daily" options={["Daily"]} width={110} />
           </div>
         }>
+        {series.length === 0 ? (
+          <div className="h-[240px] grid place-items-center text-center px-6">
+            <div>
+              <p className="text-[14px] font-semibold text-slate-800">No calls in this period</p>
+              <p className="mt-1 text-[12.5px] text-slate-500">Call volume appears here once your team starts dialing.</p>
+            </div>
+          </div>
+        ) : (
         <LineChart
           labels={series.map((s) => dayLabel(s.date))}
           series={[
@@ -132,6 +146,7 @@ export function HeadDialerDashboard({ actorEmail, scopeQs }: { actorEmail: strin
           ]}
           height={240}
         />
+        )}
       </Card>
 
       <Card title="Users" action={<SelectPill value={tableTeam} options={["All teams", ...teams]} onChange={setTableTeam} width={150} />}>

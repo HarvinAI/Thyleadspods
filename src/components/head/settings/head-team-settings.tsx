@@ -6,6 +6,7 @@ import { Avatar, Badge, Button, Card, Page, PageHeader, Pagination, SearchBox, S
 import { StatTile } from "@/components/head/dialer/stat-tile";
 import { useAuth } from "@/lib/auth-context";
 import { DEMO_TEAM_MEMBERS } from "@/lib/head-demo-ops";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 type Member = {
   id: string; name: string; email: string; role: string; status: string; verified: boolean;
@@ -83,8 +84,8 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
   }, [actorEmail]);
   useEffect(() => { void load(); }, [load]);
 
-  const live = (members || []).length > 0;
-  const rows: Member[] = useMemo(() => live ? members! : DEMO_TEAM_MEMBERS.map((d) => ({
+  const live = (members || []).length > 0 || !isDemoCompanyUser(user);
+  const rows: Member[] = useMemo(() => live ? members || [] : DEMO_TEAM_MEMBERS.map((d) => ({
     id: d.id, name: d.name, email: d.email, role: "pod", status: d.status, verified: d.status === "Active",
     accountType: "enterprise", entRole: d.entRole, region: d.region, reportsTo: d.reportsTo, demo: true,
   })), [live, members]);

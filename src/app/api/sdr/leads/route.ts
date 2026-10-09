@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isDemoCompanyId } from "@/lib/demo-company";
 import { sdrIdentity } from "@/lib/sdr-scope";
 import { LEAD_STATUSES, countBy, csvOf, loadLeadBook, type LeadStatus, type SdrLeadRow } from "@/lib/sdr-book";
 import { DEMO_SDR_LEADS } from "@/lib/sdr-demo-accounts";
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
 
   const book = await loadLeadBook(me, sp.get("fresh") === "1");
-  const live = book.rows.length > 0;
+  const live = book.rows.length > 0 || !isDemoCompanyId(me.companyId);
   const rows = live ? book.rows : DEMO_SDR_LEADS.map((l) => ({ ...l, owner: me.name }));
 
   const val = (k: string) => { const v = (sp.get(k) || "").trim(); return v === ALL ? "" : v; };

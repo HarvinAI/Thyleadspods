@@ -88,9 +88,11 @@ function toAccount(it: PageItem, project: Project): HeadAccount | null {
 
 const CACHE: { email: string; state: AccountsState | null } = { email: "", state: null };
 
-export function useHeadAccounts(actor: string, version = 0): AccountsState {
+export const EMPTY_ACCOUNT_TOTALS: typeof DEMO_ACCOUNT_TOTALS = { total: 0, withLeads: 0, highIntent: 0, meetingsBooked: 0, newAccounts: 0, totalDelta: 0, highIntentDelta: 0 };
+
+export function useHeadAccounts(actor: string, version = 0, demo = false): AccountsState {
   const [state, setState] = useState<AccountsState>(() => (
-    CACHE.email === actor && CACHE.state ? CACHE.state : { loading: true, live: false, accounts: [], totals: DEMO_ACCOUNT_TOTALS, sdrs: [] }
+    CACHE.email === actor && CACHE.state ? CACHE.state : { loading: true, live: false, accounts: [], totals: demo ? DEMO_ACCOUNT_TOTALS : EMPTY_ACCOUNT_TOTALS, sdrs: [] }
   ));
   useEffect(() => {
     if (!actor) return;
@@ -109,8 +111,8 @@ export function useHeadAccounts(actor: string, version = 0): AccountsState {
           } catch { return [] as HeadAccount[]; }
         }));
         const real = pages.flat();
-        const live = real.length > 0;
-        const accounts = live ? real : DEMO_ACCOUNTS;
+        const live = real.length > 0 || !demo;
+        const accounts = real.length > 0 ? real : demo ? DEMO_ACCOUNTS : [];
         const sdrs = Array.from(new Set([...projects.map((p) => p.clientName || "").filter(Boolean), ...(live ? [] : accounts.map((a) => a.sdr).filter(Boolean))]));
         const totals = live ? {
           total: real.length,
@@ -125,11 +127,13 @@ export function useHeadAccounts(actor: string, version = 0): AccountsState {
         CACHE.email = actor; CACHE.state = next;
         if (!cancelled) setState(next);
       } catch {
-        if (!cancelled) setState({ loading: false, live: false, accounts: DEMO_ACCOUNTS, totals: DEMO_ACCOUNT_TOTALS, sdrs: [] });
+        if (!cancelled) setState(demo
+          ? { loading: false, live: false, accounts: DEMO_ACCOUNTS, totals: DEMO_ACCOUNT_TOTALS, sdrs: [] }
+          : { loading: false, live: true, accounts: [], totals: EMPTY_ACCOUNT_TOTALS, sdrs: [] });
       }
     })();
     return () => { cancelled = true; };
-  }, [actor, version]);
+  }, [actor, version, demo]);
   return state;
 }
 

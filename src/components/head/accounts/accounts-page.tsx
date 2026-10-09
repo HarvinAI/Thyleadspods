@@ -9,6 +9,7 @@ import {
   Upload, Users, X, MoreHorizontal, Briefcase, CircleDollarSign, Layers,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import {
   Avatar, Badge, Button, Page, PageHeader, Pagination, SearchBox, SelectPill, Table, Td, cx, type Tone,
 } from "@/components/head/kit";
@@ -38,11 +39,11 @@ export function StatusBadge({ status }: { status: AccountStatus }) {
 
 const ALL = "All";
 
-function SidePanel({ account, sdrs, onClose }: { account: HeadAccount; sdrs: string[]; onClose: () => void }) {
+function SidePanel({ account, sdrs, demo, onClose }: { account: HeadAccount; sdrs: string[]; demo: boolean; onClose: () => void }) {
   const [tab, setTab] = useState("Overview");
   const [owner, setOwner] = useState(account.sdr || "Unassigned");
   const [status, setStatus] = useState<string>(account.status);
-  const [tags, setTags] = useState<string[]>(account.tags.length ? account.tags : ["Enterprise"]);
+  const [tags, setTags] = useState<string[]>(account.tags.length ? account.tags : demo ? ["Enterprise"] : []);
   const [adding, setAdding] = useState("");
   const [assignTo, setAssignTo] = useState(account.sdr || sdrs[0] || "");
   const [assigned, setAssigned] = useState("");
@@ -118,8 +119,10 @@ function SidePanel({ account, sdrs, onClose }: { account: HeadAccount; sdrs: str
           </div>
           <div className="rounded-xl border border-slate-200 p-3.5">
             <p className="text-[14px] font-semibold text-slate-800 mb-2">Assign to SDR</p>
-            <SelectPill value={assignTo} options={sdrs.length ? sdrs : DEMO_SDR_OPTIONS} onChange={setAssignTo} />
-            <button type="button" onClick={() => { setAssigned(assignTo); setOwner(assignTo); }}
+            {(sdrs.length || demo)
+              ? <SelectPill value={assignTo} options={sdrs.length ? sdrs : DEMO_SDR_OPTIONS} onChange={setAssignTo} />
+              : <p className="text-[12.5px] text-slate-500">No SDRs in your team yet. Invite SDRs from Team Settings to assign accounts.</p>}
+            <button type="button" disabled={!assignTo} onClick={() => { setAssigned(assignTo); setOwner(assignTo); }}
               className="mt-3 w-full h-11 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2">
               <ArrowRight size={16} /> {assigned ? `Assigned to ${assigned}` : "Assign Account"}
             </button>
@@ -164,7 +167,8 @@ export default function HeadAccountsPage() {
   const params = useSearchParams();
   const [dataVersion, setDataVersion] = useState(0);
   const [importOpen, setImportOpen] = useState(false);
-  const data = useHeadAccounts(user?.email || "", dataVersion);
+  const demo = isDemoCompanyUser(user);
+  const data = useHeadAccounts(user?.email || "", dataVersion, demo);
   const [tab, setTab] = useState<"total" | "new">("total");
   const [q, setQ] = useState(params.get("q") || "");
   const [industry, setIndustry] = useState(ALL);
@@ -298,8 +302,18 @@ export default function HeadAccountsPage() {
             {data.loading && shown.length === 0 && (
               <tr><td colSpan={9} className="px-3 py-10 text-center text-slate-400">Loading accounts…</td></tr>
             )}
-            {!data.loading && shown.length === 0 && (
+            {!data.loading && shown.length === 0 && data.accounts.length > 0 && (
               <tr><td colSpan={9} className="px-3 py-10 text-center text-slate-400">No accounts match these filters.</td></tr>
+            )}
+            {!data.loading && data.accounts.length === 0 && (
+              <tr><td colSpan={9} className="px-3 py-14 text-center">
+                <p className="text-[15px] font-semibold text-slate-800">No accounts yet</p>
+                <p className="mt-1 text-[13px] text-slate-500">Import your target accounts to start assigning them to SDRs and tracking intent.</p>
+                <button type="button" onClick={() => setImportOpen(true)}
+                  className="mt-4 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold">
+                  <Upload size={15} /> Import CSV / Excel
+                </button>
+              </td></tr>
             )}
             {shown.map((a) => (
               <tr key={a.domain + a.projectId} onClick={() => setSelected(a.domain)}
@@ -326,7 +340,7 @@ export default function HeadAccountsPage() {
             summary={`Showing ${shown.length ? (page - 1) * PER + 1 : 0}–${(page - 1) * PER + shown.length} of ${totalShown.toLocaleString()} accounts`} />
         </div>
 
-        {current && <SidePanel key={current.domain} account={current} sdrs={options.sdr.filter((s) => s !== ALL)} onClose={() => setSelected("")} />}
+        {current && <SidePanel key={current.domain} account={current} demo={demo} sdrs={options.sdr.filter((s) => s !== ALL)} onClose={() => setSelected("")} />}
       </div>
       {importOpen && <HeadAccountImport actorEmail={user?.email || ""} onClose={() => setImportOpen(false)} onDone={() => { setDataVersion((v) => v + 1); window.setTimeout(() => setDataVersion((v) => v + 1), 5000); }} />}
     </Page>

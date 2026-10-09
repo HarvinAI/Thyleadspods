@@ -12,6 +12,7 @@ import {
   TONE, ViewLink, cx, type Tone,
 } from "@/components/head/kit";
 import { DEMO_AES, DEMO_CAMPAIGNS, REJECTION_REASONS } from "@/lib/head-demo";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { demoMeetings, fromDetail, statusOf, type HeadMeeting, type MeetingStatusLabel } from "@/lib/head-demo-meetings";
 import InteractionsDrawer from "@/components/head/meetings/interactions-drawer";
 
@@ -105,6 +106,7 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
 export default function MeetingsScreen() {
   const { user } = useAuth();
   const actor = user?.email || "";
+  const demoCo = isDemoCompanyUser(user);
   const [rows, setRows] = useState<HeadMeeting[] | null>(null);
   const [aes, setAes] = useState<Ae[]>([]);
   const [kpi, setKpi] = useState<KpiKey>("all");
@@ -149,11 +151,12 @@ export default function MeetingsScreen() {
           if (m) out.push(m);
         }
       }
-      setRows(out.length > 0 ? out : demoMeetings());
+      setRows(out.length > 0 ? out : demoCo ? demoMeetings() : []);
     } catch {
-      setRows(demoMeetings());
+      if (demoCo) setRows(demoMeetings());
+      else { setRows([]); setError("Couldn't load meetings — check your connection and refresh."); }
     }
-  }, [actor]);
+  }, [actor, demoCo]);
 
   useEffect(() => {
     const t = setTimeout(() => { void load(); }, 0);
@@ -176,8 +179,8 @@ export default function MeetingsScreen() {
   const sdrOptions = useMemo(() => ["All SDRs", ...Array.from(new Set(all.map((m) => m.sdr).filter(Boolean))).sort()], [all]);
   const campaignOptions = useMemo(() => {
     const names = Array.from(new Set(all.map((m) => m.campaign).filter(Boolean)));
-    return ["All Campaigns", ...(names.length ? names.sort() : DEMO_CAMPAIGNS.map((c) => c.name))];
-  }, [all]);
+    return ["All Campaigns", ...(names.length ? names.sort() : demoCo ? DEMO_CAMPAIGNS.map((c) => c.name) : [])];
+  }, [all, demoCo]);
   const aeOptions = useMemo(() => ["All AEs", ...Array.from(new Set(all.map((m) => m.ae).filter(Boolean))).sort()], [all]);
 
   const filtered = useMemo(() => {
@@ -218,9 +221,9 @@ export default function MeetingsScreen() {
     const m = new Map<string, number>();
     for (const row of all) if (row.decision === "rejected" && row.reason) m.set(row.reason, (m.get(row.reason) || 0) + 1);
     const list = Array.from(m.entries()).map(([label, count]) => ({ label, count })).sort((x, y) => y.count - x.count);
-    if (list.length === 0) return REJECTION_REASONS.slice(0, 4).map((r) => ({ label: r.label, count: r.count }));
+    if (list.length === 0) return demoCo ? REJECTION_REASONS.slice(0, 4).map((r) => ({ label: r.label, count: r.count })) : [];
     return list.slice(0, 5);
-  }, [all]);
+  }, [all, demoCo]);
   const reasonTotal = reasons.reduce((s, r) => s + r.count, 0) || 1;
 
   const patchLocal = (key: string, patch: Partial<HeadMeeting>) => {
@@ -275,7 +278,7 @@ export default function MeetingsScreen() {
 
   const toggleKpi = (k: KpiKey) => { setKpi((c) => (c === k ? "all" : k)); setPage(1); };
   const allPicked = visible.length > 0 && visible.every((m) => picked.has(m.key));
-  const aeChoices: Ae[] = aes.length > 0 ? aes : DEMO_AES.map((n) => ({ email: "", name: n }));
+  const aeChoices: Ae[] = aes.length > 0 ? aes : demoCo ? DEMO_AES.map((n) => ({ email: "", name: n })) : [];
   const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 
   return (
@@ -290,7 +293,7 @@ export default function MeetingsScreen() {
         <div className="min-w-0 space-y-5">
           <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1250px]:grid-cols-5 gap-4">
             <FilterTile icon={CalendarDays} tone="blue" value={counts.booked} label="Meetings Booked" active={kpi === "all"} onClick={() => { setKpi("all"); setPage(1); }}
-              sub={<span className="text-emerald-600 font-semibold">↑ 12% <span className="text-slate-500 font-normal">vs last month</span></span>} />
+              sub={demoCo ? <span className="text-emerald-600 font-semibold">↑ 12% <span className="text-slate-500 font-normal">vs last month</span></span> : <span>All time</span>} />
             <FilterTile icon={Check} tone="green" value={counts.accepted} label="Accepted by AEs" active={kpi === "accepted"} onClick={() => toggleKpi("accepted")}
               sub={<><span className="text-emerald-600 font-semibold">{pct(counts.accepted, counts.booked)}%</span> acceptance rate</>} />
             <FilterTile icon={X} tone="red" value={counts.rejected} label="Rejected by AEs" active={kpi === "rejected"} onClick={() => toggleKpi("rejected")}
@@ -342,7 +345,7 @@ export default function MeetingsScreen() {
                     <tr key={i}><td colSpan={9} className="px-3 py-3"><div className="skln h-8 rounded-lg" /></td></tr>
                   ))}
                   {rows !== null && visible.length === 0 && (
-                    <tr><td colSpan={9} className="px-3 py-10 text-center text-[13px] text-slate-500">No meetings match these filters.</td></tr>
+                    <tr><td colSpan={9} className="px-3 py-10 text-center text-[13px] text-slate-500">{all.length === 0 ? "No meetings booked yet. Meetings your SDRs book will appear here." : "No meetings match these filters."}</td></tr>
                   )}
                   {visible.map((m, idx) => {
                     const status = statusOf(m, now);
@@ -416,6 +419,7 @@ export default function MeetingsScreen() {
           </Card>
 
           <Card title="Top Rejection Reasons" action={<ViewLink href="/command-center/ae-acceptance" />}>
+            {reasons.length === 0 && <p className="py-6 text-center text-[13px] text-slate-400">No rejected meetings yet.</p>}
             <HBars labelWidth={150} valueWidth={64} rows={reasons.map((r, i) => ({
               label: r.label, value: r.count, max: reasons[0]?.count || 1, color: REASON_COLORS[i] || "#E2E8F0",
               display: `${r.count} (${Math.round((r.count / reasonTotal) * 100)}%)`,

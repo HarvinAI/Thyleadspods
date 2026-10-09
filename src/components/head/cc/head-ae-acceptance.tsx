@@ -9,7 +9,9 @@ import {
 } from "@/components/head/kit";
 import type { CommandCenterPayload, MeetingsBookedPayload } from "@/lib/command-center";
 import { AE_BY_SDR, AE_INSIGHTS, AE_REASONS, AE_TREND, RECENT_REJECTED, SDR_X_AE } from "@/lib/head-demo-cc";
-import { ErrorBox, KpiSkeleton, deltaProps, downloadCsv, useCcData } from "@/components/head/cc/shared";
+import { CcEmpty, ErrorBox, KpiSkeleton, deltaProps, downloadCsv, useCcData } from "@/components/head/cc/shared";
+import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 const REASON_COLORS = ["#EF4444", "#F87171", "#A78BFA", "#C4B5FD", "#CBD5E1", "#CBD5E1", "#CBD5E1"];
 
@@ -18,6 +20,8 @@ function accTone(p: number): string {
 }
 
 export default function HeadAeAcceptance() {
+  const { user } = useAuth();
+  const demo = isDemoCompanyUser(user);
   const { preset, range, setRange } = useHeadRange();
   const cc = useCcData<CommandCenterPayload>("/api/command-center", preset, range);
   const mb = useCcData<MeetingsBookedPayload>("/api/command-center/meetings-booked", preset, range);
@@ -33,12 +37,24 @@ export default function HeadAeAcceptance() {
   const heldRate = booked > 0 ? Math.round((held / booked) * 100) : 0;
   const reasons = book && book.reasons.length > 0
     ? book.reasons.map((r, i) => ({ label: r.label, count: r.count, pct: r.share, color: REASON_COLORS[i % REASON_COLORS.length] }))
-    : AE_REASONS;
+    : demo ? AE_REASONS : [];
   const top = reasons[0];
+  const bySdr = demo
+    ? AE_BY_SDR.map((r) => ({ name: r.name, meetings: String(r.meetings), held: String(r.held), accepted: String(r.accepted), pct: r.pct, pctText: `${r.pct}%` }))
+    : (book?.bySdr || []).map((r) => ({ name: r.name, meetings: String(r.booked), held: "—", accepted: "—", pct: 100, pctText: "—" }));
+  const liveHeadline = booked === 0
+    ? "No meetings booked in this range yet."
+    : held === 0 ? `${booked} meeting${booked === 1 ? "" : "s"} booked, none held yet.` : `${qualified} of ${held} held meetings were accepted by AEs.`;
+  const liveItems = booked === 0
+    ? ["Acceptance appears once AEs mark the outcome of held meetings."]
+    : [
+      `${heldRate}% of booked meetings were held.`,
+      ...(top ? [`Top rejection reason: ${top.label.toLowerCase()} (${top.pct}%).`] : []),
+    ];
 
   function exportCsv() {
     const out: Array<Array<string | number>> = [["SDR", "Meetings", "Held", "Accepted", "Acceptance %"]];
-    for (const r of AE_BY_SDR) out.push([r.name, r.meetings, r.held, r.accepted, `${r.pct}%`]);
+    for (const r of bySdr) out.push([r.name, r.meetings, r.held, r.accepted, r.pctText]);
     out.push([], ["Reason", "Count", "%"]);
     for (const r of reasons) out.push([r.label, r.count, `${r.pct}%`]);
     downloadCsv(`ae-acceptance-${range.from}-to-${range.to}.csv`, out);
@@ -70,19 +86,19 @@ export default function HeadAeAcceptance() {
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5 mb-5">
             <Card title={<span className="text-[18px]">AE Acceptance Trend</span>} action={<SelectPill options={["Monthly", "Weekly"]} value="Monthly" width={120} />}>
-              <LineChart
+              {!demo ? <CcEmpty title="No trend yet" text="The acceptance trend appears once AEs review meetings over a few months." /> : <LineChart
                 labels={AE_TREND.labels}
                 series={[{ name: "AE Acceptance", color: "#3B82F6", values: AE_TREND.values, area: true, labels: true }]}
                 max={100}
                 unit="%"
                 height={290}
-              />
+              />}
             </Card>
             <section className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5">
               <h3 className="text-[16px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Lightbulb size={20} className="text-rose-500" />AI Insights</h3>
-              <p className="text-[16px] font-bold text-slate-900 leading-snug mb-4">{AE_INSIGHTS.headline}</p>
+              <p className="text-[16px] font-bold text-slate-900 leading-snug mb-4">{demo ? AE_INSIGHTS.headline : liveHeadline}</p>
               <ul className="space-y-3.5">
-                {AE_INSIGHTS.items.map((t) => (
+                {(demo ? [...AE_INSIGHTS.items] : liveItems).map((t) => (
                   <li key={t} className="flex items-start gap-3 text-[14.5px] text-slate-700 leading-snug">
                     <CircleDot size={14} className="mt-1 text-rose-500 shrink-0" />{t}
                   </li>
@@ -95,32 +111,34 @@ export default function HeadAeAcceptance() {
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5 mb-5">
             <Card title={<span className="text-[18px]">Meetings by SDR</span>} action={<ViewLink href="/team">View Team</ViewLink>}>
               <Table head={["SDR", "Meetings", "Held", "Accepted", "Acceptance %"]}>
-                {AE_BY_SDR.map((r) => (
+                {bySdr.length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-[13px] text-slate-400">No meetings booked in this range.</td></tr>}
+                {bySdr.map((r) => (
                   <tr key={r.name}>
                     <Td><span className="inline-flex items-center gap-2.5"><Avatar name={r.name} size={26} />{r.name}</span></Td>
                     <Td className="text-center">{r.meetings}</Td>
                     <Td className="text-center">{r.held}</Td>
                     <Td className={cx("text-center font-semibold", accTone(r.pct))}>{r.accepted}</Td>
-                    <Td className={cx("text-center font-semibold", accTone(r.pct))}>{r.pct}%</Td>
+                    <Td className={cx("text-center font-semibold", accTone(r.pct))}>{r.pctText}</Td>
                   </tr>
                 ))}
               </Table>
             </Card>
             <Card title={<span className="text-[18px]">Reasons for Rejection</span>}>
-              <div className="pt-2">
+              {reasons.length === 0 ? <CcEmpty title="No rejections yet" text="Reasons appear when AEs reject a meeting." /> : <div className="pt-2">
                 <HBars
                   labelWidth={190}
                   valueWidth={70}
                   rows={reasons.map((r) => ({ label: r.label, value: r.count, max: Math.max(...reasons.map((x) => x.count)) * 1.7, display: `${r.count} (${r.pct}%)`, color: r.color }))}
                 />
-              </div>
+              </div>}
             </Card>
           </div>
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
             <Card title={<span className="text-[18px]">SDR × AE Acceptance</span>} action={<ViewLink href="/meetings">View All</ViewLink>}>
               <Table head={["SDR", "AE", "Meetings", "Held", "Accepted", "Acceptance %"]}>
-                {SDR_X_AE.map((r) => (
+                {!demo && <tr><td colSpan={6} className="px-3 py-8 text-center text-[13px] text-slate-400">No AE reviews yet.</td></tr>}
+                {(demo ? SDR_X_AE : []).map((r) => (
                   <tr key={`${r.sdr}-${r.ae}`}>
                     <Td>{r.sdr}</Td>
                     <Td>{r.ae}</Td>
@@ -133,8 +151,9 @@ export default function HeadAeAcceptance() {
               </Table>
             </Card>
             <Card title={<span className="text-[18px]">Recent Rejected Meetings</span>} action={<ViewLink href="/meetings">View All</ViewLink>}>
+              {!demo && <CcEmpty title="No rejected meetings" text="Meetings rejected by AEs will show here." />}
               <ul className="divide-y divide-slate-100">
-                {RECENT_REJECTED.map((r) => (
+                {(demo ? RECENT_REJECTED : []).map((r) => (
                   <li key={`${r.account}-${r.date}`}>
                     <Link href="/meetings" className="grid grid-cols-[1fr_1fr_0.6fr_1.6fr_auto] items-center gap-3 py-3 text-[13.5px] text-slate-700 hover:bg-slate-50 rounded-lg px-1">
                       <span>{r.account}</span>

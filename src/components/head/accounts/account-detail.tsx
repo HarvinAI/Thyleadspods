@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
 import { Avatar, Badge, Card, Page, cx, type Tone } from "@/components/head/kit";
 import { DEMO_ACCOUNTS, DEMO_DETAIL } from "@/lib/head-demo-accounts";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 type NewsItem = { title: string; url: string; source: string; snippet?: string; publishedAt: string; category: string };
 type PushTarget = { localId: string; smartleadId: string; name: string; status: string };
@@ -257,6 +258,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const { user } = useAuth();
   const router = useRouter();
   const ae = variant === "ae";
+  const demo = isDemoCompanyUser(user);
   const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : { href: "/accounts", label: "Back to Accounts" };
   const params = useSearchParams();
   const projectId = params.get("p") || "";
@@ -308,7 +310,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
         }
         if (!r || !r.ok) {
           if (cancelled) return;
-          if (DEMO_ACCOUNTS.some((a) => a.domain === domain)) { setNotes(DEMO_DETAIL.notes); setReady(true); return; }
+          if (demo && DEMO_ACCOUNTS.some((a) => a.domain === domain)) { setNotes(DEMO_DETAIL.notes); setReady(true); return; }
           setFailed(true); setReady(true); return;
         }
         const d = (await r.json()) as Detail;
@@ -326,7 +328,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
       } catch { if (!cancelled) { setFailed(true); setReady(true); } }
     })();
     return () => { cancelled = true; };
-  }, [user?.email, projectId, domain]);
+  }, [user?.email, projectId, domain, demo]);
 
   async function addNote() {
     const body = draft.trim();

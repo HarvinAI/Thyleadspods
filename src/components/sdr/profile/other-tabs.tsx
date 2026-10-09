@@ -10,6 +10,7 @@ import { Badge, DemoNote, cx } from "@/components/head/kit";
 import { useAuth } from "@/lib/auth-context";
 import { inputCls } from "@/components/sdr/meetings/ui";
 import { DEMO_SDR_LINKEDIN, DEMO_SDR_NUMBERS } from "@/lib/sdr-demo-profile";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { niceDate, type CompanyData, type ProfileData } from "@/components/sdr/profile/profile-types";
 
 export function LinkedinMark({ size = 18, className }: { size?: number; className?: string }) {
@@ -240,6 +241,7 @@ export function SecurityTab({ profile, actor, readOnly, toast }: { profile: Prof
 type DialerNum = { virtual_number_id: string; name?: string; number?: string; country_code?: string; location?: string; region?: string; lineType?: string; status?: string };
 
 export function NumbersTab({ actor, toast }: { actor: string; toast: (k: "ok" | "err", t: string) => void }) {
+  const demo = isDemoCompanyUser(useAuth().user);
   const [nums, setNums] = useState<DialerNum[] | null>(null);
   useEffect(() => {
     if (!actor) return;
@@ -271,6 +273,11 @@ export function NumbersTab({ actor, toast }: { actor: string; toast: (k: "ok" | 
       </div>
       {nums === null ? (
         <div className="mt-5 space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 rounded-lg bg-slate-100 animate-pulse" />)}</div>
+      ) : !real && !demo ? (
+        <div className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-10 text-center">
+          <p className="text-[14px] font-semibold text-slate-700">No dialer number assigned yet</p>
+          <p className="mt-1 text-[13px] text-slate-500">Ask your admin to assign you a number, then it shows up here and in the Dialer.</p>
+        </div>
       ) : (
         <>
           <div className="mt-5 overflow-x-auto">
@@ -309,14 +316,21 @@ export function NumbersTab({ actor, toast }: { actor: string; toast: (k: "ok" | 
 }
 
 export function LinkedinTab({ company, toast }: { company: CompanyData; toast: (k: "ok" | "err", t: string) => void }) {
+  const demo = isDemoCompanyUser(useAuth().user);
   return (
     <section className={cx(card, "px-7 py-6")}>
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0"><Head title="My LinkedIn Accounts" sub="LinkedIn profiles your outreach campaigns send from." /></div>
         <Link href="/campaigns?ch=linkedin" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50"><Megaphone size={15} />LinkedIn campaigns</Link>
       </div>
-      <div className="mt-5 grid grid-cols-1 @min-[820px]:grid-cols-2 gap-4">
-        {DEMO_SDR_LINKEDIN.map((a) => (
+      {!demo && (
+        <div className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-10 text-center">
+          <p className="text-[14px] font-semibold text-slate-700">No LinkedIn account linked yet</p>
+          <p className="mt-1 text-[13px] text-slate-500">Once your admin connects a LinkedIn sender for you, it appears here with its daily limits.</p>
+        </div>
+      )}
+      <div className={cx("mt-5 grid grid-cols-1 @min-[820px]:grid-cols-2 gap-4", !demo && "hidden")}>
+        {(demo ? DEMO_SDR_LINKEDIN : []).map((a) => (
           <div key={a.name} className="rounded-2xl border border-slate-200 p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -346,7 +360,7 @@ export function LinkedinTab({ company, toast }: { company: CompanyData; toast: (
           {company.admin && <button type="button" onClick={() => copy(company.admin!.email, toast, "Admin email")} className="ml-1.5 font-semibold underline">Copy email</button>}
         </span>
       </div>
-      <DemoNote>Sample accounts — no LinkedIn sender is linked to your profile yet.</DemoNote>
+      {demo && <DemoNote>Sample accounts — no LinkedIn sender is linked to your profile yet.</DemoNote>}
     </section>
   );
 }

@@ -40,9 +40,30 @@ const INSIGHT_ICON: Record<string, { icon: typeof TrendingDown; tone: Tone }> = 
   down: { icon: TrendingDown, tone: "red" }, up: { icon: TrendingUp, tone: "green" }, idea: { icon: Lightbulb, tone: "amber" }, team: { icon: Users, tone: "purple" },
 };
 
+function EmptyNote({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="py-8 px-4 text-center">
+      <p className="text-[13.5px] font-semibold text-slate-700">{title}</p>
+      <p className="text-[12.5px] text-slate-500 mt-1">{text}</p>
+    </div>
+  );
+}
+
+function liveInsights(sdrs: TeamSdr[]): Array<{ kind: string; title: string; body: string }> {
+  const out: Array<{ kind: string; title: string; body: string }> = [];
+  const withTarget = sdrs.filter((s) => s.target > 0);
+  const atRisk = sdrs.filter((s) => s.health === "At Risk");
+  if (atRisk.length) out.push({ kind: "down", title: `${atRisk.length} SDR${atRisk.length === 1 ? " is" : "s are"} at risk`, body: atRisk.slice(0, 3).map((s) => s.name).join(", ") + " — below 70% of their monthly goal." });
+  const top = [...withTarget].sort((a, b) => b.goalPct - a.goalPct)[0];
+  if (top && top.goalPct > 0) out.push({ kind: "up", title: `${top.name.split(" ")[0]} leads the team`, body: `${top.goalPct}% of monthly goal with ${top.meetings} meeting${top.meetings === 1 ? "" : "s"} booked.` });
+  const noTarget = sdrs.filter((s) => !s.target);
+  if (noTarget.length) out.push({ kind: "idea", title: `${noTarget.length} SDR${noTarget.length === 1 ? " has" : "s have"} no monthly target`, body: "Set targets in Team Settings so goal attainment can be tracked." });
+  return out;
+}
+
 export default function TeamPage() {
   const router = useRouter();
-  const { sdrs, loading: teamLoading } = useTeam();
+  const { sdrs, loading: teamLoading, demo } = useTeam();
   const [q, setQ] = useState("");
   const [territory, setTerritory] = useState("All Territories");
   const [tenure, setTenure] = useState("All Tenures");
@@ -55,8 +76,9 @@ export default function TeamPage() {
   const healthy = sdrs.filter((s) => s.health === "Healthy").length;
   const watch = sdrs.filter((s) => s.health === "Watch").length;
   const atRisk = sdrs.filter((s) => s.health === "At Risk").length;
-  const goalAvg = total ? Math.round(sdrs.reduce((a, s) => a + s.goalPct, 0) / total) : TEAM_KPI.goalPct;
+  const goalAvg = total ? Math.round(sdrs.reduce((a, s) => a + s.goalPct, 0) / total) : demo ? TEAM_KPI.goalPct : 0;
   const pipelineCr = sdrs.reduce((a, s) => a + s.pipelineL, 0) / 100;
+  const insights = demo ? TEAM_INSIGHTS.map((it) => ({ kind: it.kind as string, title: it.title as string, body: it.body as string })) : liveInsights(sdrs);
 
   const rows = useMemo(() => sdrs.filter((s) => {
     if (q && !`${s.name} ${s.email} ${s.territory}`.toLowerCase().includes(q.toLowerCase())) return false;
@@ -82,11 +104,11 @@ export default function TeamPage() {
       />
 
       <KpiRow cols={5}>
-        <Kpi icon={Users} tone="blue" value={total} label="Total SDRs" delta={{ value: TEAM_KPI.sdrsDelta, suffix: "", plain: "vs last month" }} />
+        <Kpi icon={Users} tone="blue" value={total} label="Total SDRs" delta={demo ? { value: TEAM_KPI.sdrsDelta, suffix: "", plain: "vs last month" } : undefined} sub={demo ? undefined : total ? "In your team" : "No SDRs added yet"} />
         <Kpi icon={Target} tone="green" value={healthy} label="On Target" sub={<span><b className="text-emerald-600">{pct(healthy)}%</b> of team</span>} />
         <Kpi icon={AlertTriangle} tone="red" value={atRisk} label="At Risk" sub={<span><b className="text-rose-600">{pct(atRisk)}%</b> of team</span>} />
-        <Kpi icon={BarChart3} tone="purple" value={`${goalAvg}%`} label="Team Goal Attainment" delta={{ value: TEAM_KPI.goalDelta, suffix: "%", plain: "vs last month" }} />
-        <Kpi icon={Database} tone="blue" value={`₹${(pipelineCr || TEAM_KPI.pipelineCr).toFixed(1)}Cr`} label="Pipeline Created" delta={{ value: TEAM_KPI.pipelineDelta, suffix: "%", plain: "vs last month" }} />
+        <Kpi icon={BarChart3} tone="purple" value={`${goalAvg}%`} label="Team Goal Attainment" delta={demo ? { value: TEAM_KPI.goalDelta, suffix: "%", plain: "vs last month" } : undefined} sub={demo ? undefined : "This month"} />
+        <Kpi icon={Database} tone="blue" value={`₹${(demo ? pipelineCr || TEAM_KPI.pipelineCr : pipelineCr).toFixed(1)}Cr`} label="Pipeline Created" delta={demo ? { value: TEAM_KPI.pipelineDelta, suffix: "%", plain: "vs last month" } : undefined} sub={demo ? undefined : "This month"} />
       </KpiRow>
 
       <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-[1.45fr_1fr_1.1fr] gap-5 mb-5">
@@ -99,17 +121,21 @@ export default function TeamPage() {
             { label: "Goal Attainment %", color: "#3B82F6" }, { label: "Meetings Booked", color: "#8B5CF6" },
             { label: "AE Acceptance %", color: "#22C55E" }, { label: "Pipeline Created (₹L)", color: "#F59E0B" },
           ]} />
-          <div className="mt-2">
-            <LineChart
-              labels={TEAM_WEEKS} max={100} unit="%" rightAxis={{ max: 80 }} height={280}
-              series={[
-                { name: "goal", color: "#3B82F6", values: TEAM_TREND.goal },
-                { name: "meetings", color: "#8B5CF6", values: TEAM_TREND.meetings },
-                { name: "accepted", color: "#22C55E", values: TEAM_TREND.accepted },
-                { name: "pipeline", color: "#F59E0B", values: TEAM_TREND.pipeline.map((v) => Math.round((v / 80) * 100)) },
-              ]}
-            />
-          </div>
+          {demo ? (
+            <div className="mt-2">
+              <LineChart
+                labels={TEAM_WEEKS} max={100} unit="%" rightAxis={{ max: 80 }} height={280}
+                series={[
+                  { name: "goal", color: "#3B82F6", values: TEAM_TREND.goal },
+                  { name: "meetings", color: "#8B5CF6", values: TEAM_TREND.meetings },
+                  { name: "accepted", color: "#22C55E", values: TEAM_TREND.accepted },
+                  { name: "pipeline", color: "#F59E0B", values: TEAM_TREND.pipeline.map((v) => Math.round((v / 80) * 100)) },
+                ]}
+              />
+            </div>
+          ) : (
+            <EmptyNote title="No trend yet" text="Weekly trends appear once your SDRs have a few weeks of activity." />
+          )}
         </Card>
 
         <Card title="Team Health">
@@ -125,9 +151,10 @@ export default function TeamPage() {
         </Card>
 
         <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={17} className="text-violet-600" />AI Insights</span>} action={<ViewLink>View All</ViewLink>}>
+          {insights.length === 0 && <EmptyNote title="No insights yet" text="Insights appear once your SDRs start booking meetings." />}
           <ul className="space-y-2.5">
-            {TEAM_INSIGHTS.map((it) => {
-              const meta = INSIGHT_ICON[it.kind];
+            {insights.map((it) => {
+              const meta = INSIGHT_ICON[it.kind] || INSIGHT_ICON.team;
               const Icon = meta.icon;
               return (
                 <li key={it.title} className="flex items-start gap-3 p-3 rounded-xl bg-slate-50/80">
@@ -195,14 +222,21 @@ export default function TeamPage() {
                 {show("health") && <Td><HealthBadge status={s.health} /></Td>}
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={12} className="px-3 py-10 text-center text-[13px] text-slate-400">No SDRs match these filters.</td></tr>}
+            {rows.length === 0 && (
+              <tr><td colSpan={12} className="px-3 py-10 text-center text-[13px] text-slate-400">
+                {total === 0
+                  ? <span>No SDRs on your team yet. <Link href="/members" className="text-[#C94C1E] font-semibold hover:underline">Add SDRs</Link> to see their performance here.</span>
+                  : "No SDRs match these filters."}
+              </td></tr>
+            )}
           </Table>
         </Card>
 
         <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-5 content-start">
-          <Card title="Coaching Priorities" action={<ViewLink>View All</ViewLink>}>
+          <Card title="Coaching Priorities" action={demo ? <ViewLink>View All</ViewLink> : undefined}>
+            {!demo && <EmptyNote title="No coaching priorities yet" text="Priorities appear once AEs leave feedback on booked meetings." />}
             <ul className="space-y-3.5">
-              {COACHING_PRIORITIES.map((c, i) => (
+              {(demo ? COACHING_PRIORITIES : []).map((c, i) => (
                 <li key={c.label} className="flex items-center gap-3">
                   <span className={cx("w-7 h-7 rounded-full grid place-items-center text-[12px] font-bold shrink-0", TONE[c.tone].bg, TONE[c.tone].fg)}>{i + 1}</span>
                   <span className="w-[118px] text-[13px] text-slate-700 shrink-0 leading-tight">{c.label}</span>

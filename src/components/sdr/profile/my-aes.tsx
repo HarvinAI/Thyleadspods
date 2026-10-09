@@ -8,6 +8,8 @@ import {
 import { Avatar, DemoNote, SearchBox, TONE, cx, type Tone } from "@/components/head/kit";
 import { CloseButton, Dropdown, ErrorText, Kebab, Modal, Portal, inputCls, type MenuItem } from "@/components/sdr/meetings/ui";
 import { DEMO_SDR_AES } from "@/lib/sdr-demo-profile";
+import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 type AeRow = {
   email: string; name: string; jobTitle: string; team: string; region: string; status: "active" | "pending" | "inactive";
@@ -90,7 +92,8 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
     return () => document.removeEventListener("mousedown", onDoc);
   }, [filterOpen]);
 
-  const isDemo = !!rows && rows.length === 0 && !loadError;
+  const { user } = useAuth();
+  const isDemo = isDemoCompanyUser(user) && !!rows && rows.length === 0 && !loadError;
   const list: AeRow[] = useMemo(() => {
     if (!isDemo) return rows || [];
     return DEMO_SDR_AES.map((a) => ({ ...a, region: "", meetingsToday: 0, busyNow: a.email.startsWith("sneha"), canManage: false, demo: true, status: a.status as AeRow["status"] }));
@@ -284,7 +287,13 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
                   {rows === null && Array.from({ length: 4 }).map((_, i) => (
                     <tr key={`sk${i}`}><td colSpan={8} className="px-3 py-4"><div className="h-10 rounded-lg bg-slate-100 animate-pulse" /></td></tr>
                   ))}
-                  {rows !== null && filtered.length === 0 && (
+                  {rows !== null && filtered.length === 0 && list.length === 0 && (
+                    <tr><td colSpan={8} className="px-3 py-12 text-center">
+                      <p className="text-[14px] font-semibold text-slate-700">No AEs yet</p>
+                      <p className="text-[13px] text-slate-500 mt-1">Invite the Account Executives you book meetings for and they&apos;ll appear here.</p>
+                    </td></tr>
+                  )}
+                  {rows !== null && filtered.length === 0 && list.length > 0 && (
                     <tr><td colSpan={8} className="px-3 py-12 text-center">
                       <p className="text-[14px] font-semibold text-slate-700">No AEs match</p>
                       <p className="text-[13px] text-slate-500 mt-1">Try another tab or clear the search and filters.</p>

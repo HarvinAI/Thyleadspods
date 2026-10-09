@@ -894,7 +894,9 @@ function BriefPanel({ brief, callCount }: { brief: Brief | null; callCount: numb
           </li>
         ))}
       </ul>
-      {sample && <DemoNote>{brief.demo ? "Sample brief" : "Sample talking points. No activity on record for this contact yet."}</DemoNote>}
+      {brief.demo && <DemoNote>Sample brief</DemoNote>}
+      {!brief.demo && points.length === 0 && <p className="mt-1 text-[13px] text-slate-500">No emails, replies or calls on record for this contact yet.</p>}
+      {!brief.demo && points.length > 0 && sample && <DemoNote>Suggested talking points. No activity on record for this contact yet.</DemoNote>}
     </div>
   );
 }

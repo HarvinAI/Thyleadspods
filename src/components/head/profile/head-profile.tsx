@@ -8,6 +8,7 @@ import {
 import { Avatar, Badge, Button, Card, Page, PageHeader, cx } from "@/components/head/kit";
 import { useAuth } from "@/lib/auth-context";
 import { DEMO_BILLING, DEMO_PROFILE } from "@/lib/head-demo-ops";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 type Tab = "personal" | "billing" | "security";
 type Profile = { name: string; phone: string; jobTitle: string; department: string; location: string; linkedin: string; timezone: string; about: string };
@@ -75,10 +76,14 @@ export default function HeadProfile() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [manage2fa, setManage2fa] = useState(false);
 
-  const defaults: Profile = useMemo(() => ({
+  const demo = isDemoCompanyUser(user);
+  const defaults: Profile = useMemo(() => demo ? {
     name: user?.name || "", phone: DEMO_PROFILE.phone, jobTitle: DEMO_PROFILE.jobTitle, department: DEMO_PROFILE.department,
     location: DEMO_PROFILE.location, linkedin: DEMO_PROFILE.linkedin, timezone: DEMO_PROFILE.timezone, about: DEMO_PROFILE.about,
-  }), [user?.name]);
+  } : {
+    name: user?.name || "", phone: "", jobTitle: "Head of SDR", department: "", location: "", linkedin: "",
+    timezone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })(), about: "",
+  }, [user?.name, demo]);
   const [profile, setProfile] = useState<Profile>(defaults);
 
   useEffect(() => {
@@ -157,8 +162,10 @@ export default function HeadProfile() {
     flash("ok", on ? "Two-factor authentication enabled" : "Two-factor authentication turned off");
   }
 
-  const joined = niceDate(self?.createdAt || DEMO_PROFILE.joined, { month: "short", year: "numeric" });
-  const joinedLong = niceDate(self?.createdAt || DEMO_PROFILE.joined, { month: "long", day: "numeric", year: "numeric" });
+  const joinedAt = self?.createdAt || (demo ? DEMO_PROFILE.joined : "");
+  const joined = joinedAt ? niceDate(joinedAt, { month: "short", year: "numeric" }) : "—";
+  const joinedLong = joinedAt ? niceDate(joinedAt, { month: "long", day: "numeric", year: "numeric" }) : "—";
+  const companyName = user?.company?.name || "";
   const verified = self?.verified ?? true;
   const name = user?.name || profile.name || email;
 
@@ -257,13 +264,19 @@ export default function HeadProfile() {
               <div className="space-y-4 pt-1">
                 <div className="flex items-center gap-4">
                   <span className="w-32 text-[13px] text-slate-600">Reporting Manager</span>
-                  <span className="flex-1 inline-flex items-center gap-3"><Avatar name={DEMO_PROFILE.manager.name} size={38} /><span><span className="block text-[14px] font-medium text-slate-800">{DEMO_PROFILE.manager.name}</span><span className="block text-[12px] text-slate-500">{DEMO_PROFILE.manager.title}</span></span></span>
-                  <button type="button" className="w-10 h-10 rounded-xl border border-slate-200 grid place-items-center text-slate-600"><Mail size={16} /></button>
+                  {demo ? (
+                    <>
+                      <span className="flex-1 inline-flex items-center gap-3"><Avatar name={DEMO_PROFILE.manager.name} size={38} /><span><span className="block text-[14px] font-medium text-slate-800">{DEMO_PROFILE.manager.name}</span><span className="block text-[12px] text-slate-500">{DEMO_PROFILE.manager.title}</span></span></span>
+                      <button type="button" className="w-10 h-10 rounded-xl border border-slate-200 grid place-items-center text-slate-600"><Mail size={16} /></button>
+                    </>
+                  ) : (
+                    <span className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 text-[13.5px] text-slate-400">Not set</span>
+                  )}
                 </div>
-                {[["Team", DEMO_PROFILE.team], ["Employee ID\n(if applicable)", DEMO_PROFILE.employeeId]].map(([k, v]) => (
+                {[["Team", demo ? DEMO_PROFILE.team : companyName || "—"], ["Employee ID\n(if applicable)", demo ? DEMO_PROFILE.employeeId : "—"]].map(([k, v]) => (
                   <div key={k} className="flex items-center gap-4"><span className="w-32 text-[13px] text-slate-600 whitespace-pre-line">{k}</span><span className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 text-[13.5px] text-slate-700">{v}</span></div>
                 ))}
-                <div className="flex items-start gap-4"><span className="w-32 text-[13px] text-slate-600 pt-2.5">Work Address</span><span className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 text-[13.5px] text-slate-700 leading-relaxed">{DEMO_PROFILE.workAddress.map((l) => <span key={l} className="block">{l}</span>)}</span></div>
+                <div className="flex items-start gap-4"><span className="w-32 text-[13px] text-slate-600 pt-2.5">Work Address</span><span className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 text-[13.5px] text-slate-700 leading-relaxed">{demo ? DEMO_PROFILE.workAddress.map((l) => <span key={l} className="block">{l}</span>) : <span className="text-slate-400">Not set</span>}</span></div>
               </div>
             </Card>
             <Card>
@@ -277,7 +290,33 @@ export default function HeadProfile() {
         </div>
       )}
 
-      {tab === "billing" && (
+      {tab === "billing" && !demo && (
+        <div>
+          <h3 className="text-[24px] font-bold text-slate-900">Account &amp; Billing</h3>
+          <p className="text-[14px] text-slate-500 mb-5">Manage your Harvin subscription, usage and billing details.</p>
+          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
+            <Card title="Harvin Subscription" icon={<span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Receipt size={17} /></span>}>
+              <div className="rounded-xl border border-slate-200 p-5">
+                <p className="text-[13px] text-slate-500">Workspace</p>
+                <p className="text-[22px] font-bold text-slate-900 mt-1">{companyName || "Your company"}</p>
+                <p className="text-[13px] text-slate-500 mt-2">Plan, seats and invoices are managed by the Harvin team. Write to support@harvin.ai for changes.</p>
+              </div>
+            </Card>
+            <Card title="Usage & Add-ons" icon={<span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center"><BarChart3 size={17} /></span>}>
+              <p className="text-[13.5px] text-slate-600 mb-4">See the phone numbers and mailboxes connected to your workspace.</p>
+              <div className="flex gap-3 flex-wrap"><Button icon={Settings} href="/dialer">Manage Phone Numbers</Button><Button icon={Settings} href="/mailboxes">Manage Mailboxes</Button></div>
+            </Card>
+            <Card title="Billing History" icon={<span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center"><FileText size={17} /></span>}>
+              <p className="py-6 text-center text-[13px] text-slate-400">No invoices yet.</p>
+            </Card>
+            <Card title="Payment Method" icon={<span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><CreditCard size={17} /></span>}>
+              <p className="py-6 text-center text-[13px] text-slate-400">No payment method on file.</p>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {tab === "billing" && demo && (
         <div>
           <h3 className="text-[24px] font-bold text-slate-900">Account &amp; Billing</h3>
           <p className="text-[14px] text-slate-500 mb-5">Manage your Harvin subscription, usage and billing details.</p>

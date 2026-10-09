@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isDemoCompanyId } from "@/lib/demo-company";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/sdr-scope";
 import ClientCampaign from "@/lib/models/client-campaign";
@@ -172,7 +173,8 @@ export async function GET(req: NextRequest) {
   const today = todayKey();
   const day = dayKey(req.nextUrl.searchParams.get("day") || "") || today;
   const projectIds = me.projectIds;
-  if (projectIds.length === 0) return NextResponse.json(demoPayload(me.name, day, today));
+  const demoCo = isDemoCompanyId(me.companyId);
+  if (projectIds.length === 0 && demoCo) return NextResponse.json(demoPayload(me.name, day, today));
 
   await connectDB();
   const clientName = new Map(me.projects.map((p) => [p.id, p.clientName]));
@@ -288,9 +290,10 @@ export async function GET(req: NextRequest) {
     return `${h % 12 === 0 ? 12 : h % 12}:${String(mins % 60).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
   };
 
-  const hasThreads = !!anyThread;
-  const hasMeetings = meetings.length > 0;
-  const hasCalls = !!anyCalls;
+  const hasThreads = !!anyThread || !demoCo;
+  const hasMeetings = meetings.length > 0 || !demoCo;
+  const hasCalls = !!anyCalls || !demoCo;
+  const hasAccounts = accounts.length > 0 || !demoCo;
   const pctChange = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : a > 0 ? 100 : 0);
   const hot = followUps.filter((t) => /interested|meeting|information/i.test(String(t.category || "")) && !/not interested/i.test(String(t.category || ""))).length;
   const expectedByNow = Math.round((DAILY_CALL_TARGET * Math.min(1, Math.max(0, (nowMins - 9 * 60) / (9 * 60)))));
@@ -298,8 +301,8 @@ export async function GET(req: NextRequest) {
   const kpis = {
     newReplies: hasThreads ? unread : DEMO_HOME_KPIS.newReplies,
     newRepliesDelta: hasThreads ? pctChange(repliesNow, repliesPrev) : DEMO_HOME_KPIS.newRepliesDelta,
-    priorityAccounts: accounts.length ? accounts.length : DEMO_HOME_KPIS.priorityAccounts,
-    priorityFromHead: accounts.length ? priorityDocs.length : DEMO_HOME_KPIS.priorityFromHead,
+    priorityAccounts: hasAccounts ? accounts.length : DEMO_HOME_KPIS.priorityAccounts,
+    priorityFromHead: hasAccounts ? priorityDocs.length : DEMO_HOME_KPIS.priorityFromHead,
     followUpsDue: hasThreads ? followUps.length : DEMO_HOME_KPIS.followUpsDue,
     followUpsHigh: hasThreads ? hot : DEMO_HOME_KPIS.followUpsHigh,
     meetingsToday: hasMeetings ? todays.length : DEMO_HOME_KPIS.meetingsToday,
@@ -350,11 +353,11 @@ export async function GET(req: NextRequest) {
   const realSchedule = scheduleFrom(meetings, day, (id) => clientName.get(id) || "");
   const payload: HomePayload = {
     name: me.name,
-    live: { kpis: hasThreads || hasMeetings || hasCalls || accounts.length > 0, priority: priority.length > 0, schedule: hasMeetings, activity: activity.length > 0 },
+    live: { kpis: hasThreads || hasMeetings || hasCalls || hasAccounts, priority: priority.length > 0 || !demoCo, schedule: hasMeetings, activity: activity.length > 0 || !demoCo },
     kpis,
-    priority: priority.length ? priority : DEMO_HOME_ACCOUNTS,
+    priority: priority.length || !demoCo ? priority : DEMO_HOME_ACCOUNTS,
     schedule: { day, items: hasMeetings ? realSchedule : demoScheduleFor(day, today) },
-    activity: activity.length ? activity.slice(0, 5).map((a) => ({ id: a.id, kind: a.kind, name: a.name, company: a.company, action: a.action, ago: a.ago, chip: a.chip, href: a.href })) : DEMO_HOME_ACTIVITY,
+    activity: activity.length || !demoCo ? activity.slice(0, 5).map((a) => ({ id: a.id, kind: a.kind, name: a.name, company: a.company, action: a.action, ago: a.ago, chip: a.chip, href: a.href })) : DEMO_HOME_ACTIVITY,
   };
   return NextResponse.json(payload);
 }

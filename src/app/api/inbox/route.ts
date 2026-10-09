@@ -125,7 +125,22 @@ export async function GET(req: NextRequest) {
       return UNMATCHED;
     };
 
+    const campaignIdsOf = async (projectFilter: Record<string, unknown>): Promise<number[]> => {
+      const pids = (await Project.find(projectFilter).select("id").lean<Array<{ id: string }>>()).map((p) => p.id);
+      if (!pids.length) return [];
+      const rows = await ClientCampaign.find({ projectId: { $in: pids } }).select("smartleadCampaignId").lean<Array<{ smartleadCampaignId?: number }>>();
+      return rows.map((c) => Number(c.smartleadCampaignId)).filter((n) => Number.isFinite(n) && n > 0);
+    };
+    const facetMatch: Record<string, unknown> = {};
+    if (facetTenancy.kind === "enterprise") {
+      const own = await campaignIdsOf({ id: { $in: Array.from(visibleProjects) } });
+      facetMatch.campaignId = own.length ? { $in: own } : -1;
+    } else {
+      const enterprise = await campaignIdsOf({ companyId: { $nin: ["", null] } });
+      if (enterprise.length) facetMatch.campaignId = { $nin: enterprise };
+    }
     const allCampaigns = await InboxThread.aggregate<{ _id: number; name: string; count: number }>([
+      { $match: facetMatch },
       { $group: { _id: "$campaignId", name: { $last: "$campaignName" }, count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]);

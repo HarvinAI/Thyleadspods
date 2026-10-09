@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isDemoCompanyId } from "@/lib/demo-company";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/sdr-scope";
 import Project from "@/lib/models/project";
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
   const trendRange: DateRange = { from: shiftDay(range.to, -(trendN - 1)), to: range.to };
   const trendDays = daysOf(trendRange);
   const projectIds = me.projectIds;
+  const demoCo = isDemoCompanyId(me.companyId);
 
   await connectDB();
   const [projects, campaigns, snapshots, meetings, heyLinks, templates] = projectIds.length
@@ -185,12 +187,12 @@ export async function GET(req: NextRequest) {
   }
 
   const live = {
-    emails: reachSeen,
-    replies: reachSeen,
-    calls: !!anyCall,
-    linkedin: heyIds.length > 0,
-    meetings: meetings.length > 0,
-    pipeline: meetings.length > 0,
+    emails: reachSeen || !demoCo,
+    replies: reachSeen || !demoCo,
+    calls: !!anyCall || !demoCo,
+    linkedin: heyIds.length > 0 || !demoCo,
+    meetings: meetings.length > 0 || !demoCo,
+    pipeline: meetings.length > 0 || !demoCo,
   };
   const monthlyMeetTarget = projects.reduce((s, p) => s + (Number(p.monthlyTargetInternal) || 0), 0);
   const target = (key: PerfKpiKey) => {
@@ -227,7 +229,8 @@ export async function GET(req: NextRequest) {
     heatCount[r][c] += 1;
     heatHours[r][c][d.getHours()] += 1;
   }
-  const heatLive = heatThreads.length >= 10;
+  const heatReal = heatThreads.length >= 10;
+  const heatLive = heatReal || !demoCo;
   const heatmap: PerfPayload["heatmap"] = heatLive
     ? {
       personas: PERSONAS,
@@ -253,7 +256,8 @@ export async function GET(req: NextRequest) {
     const p = personaOf(String(t.leadTitle || ""));
     personaReplies.set(p, (personaReplies.get(p) || 0) + 1);
   }
-  const personaLive = personaReplies.size > 0 || personaMeet.size > 0;
+  const personaReal = personaReplies.size > 0 || personaMeet.size > 0;
+  const personaLive = personaReal || !demoCo;
   const persona = personaLive
     ? {
       replies: PERSONAS.map((p) => ({ persona: p, value: personaReplies.get(p) || 0 })),
@@ -261,7 +265,7 @@ export async function GET(req: NextRequest) {
     }
     : DEMO_PERSONA;
 
-  const channelLive = live.emails || live.calls || live.linkedin;
+  const channelLive = live.emails || live.calls || live.linkedin || !demoCo;
   const channel = channelLive ? { email: repliesNow, linkedin: liReplies, calls: connected, others: 0 } : DEMO_CHANNEL;
 
   const campaignRows = Array.from(perCampaign.entries())
@@ -280,7 +284,7 @@ export async function GET(req: NextRequest) {
     })
     .filter((r) => r.sent > 0)
     .sort((a, b) => b.sent - a.sent);
-  const campaignsLive = campaignRows.length > 0;
+  const campaignsLive = campaignRows.length > 0 || !demoCo;
 
   const snapBySl = new Map(snapshots.filter((s) => s.smartleadCampaignId).map((s) => [Number(s.smartleadCampaignId), s]));
   const templateRows = templates
@@ -296,9 +300,10 @@ export async function GET(req: NextRequest) {
     })
     .filter((t) => t.used > 0)
     .sort((a, b) => b.replyPct - a.replyPct || b.used - a.used);
-  const templatesLive = templateRows.length > 0;
+  const templatesLive = templateRows.length > 0 || !demoCo;
 
   const insights: PerfInsight[] = [];
+  const pushDemoInsight = (i: number) => { if (demoCo) insights.push(DEMO_INSIGHTS[i]); };
   if (live.emails && emailsNow > 0) {
     const rNow = repliesNow / Math.max(1, emailsNow);
     const rPrev = emailsPrev > 0 ? repliesPrev / emailsPrev : 0;
@@ -307,8 +312,8 @@ export async function GET(req: NextRequest) {
     insights.push(ch >= 0
       ? { kind: "reply", title: "Strong reply rate this period", body: `Your reply rate is ${ch}% higher than the previous period${top ? `, led by ${top.name} (${top.replyPct}%)` : ""}.`, href: "/campaigns" }
       : { kind: "reply", title: "Reply rate dipped", body: `Your reply rate is ${Math.abs(ch)}% lower than the previous period. Review your openers${top ? ` — ${top.name} is still converting at ${top.replyPct}%` : ""}.`, href: "/campaigns" });
-  } else insights.push(DEMO_INSIGHTS[0]);
-  if (heatLive) {
+  } else pushDemoInsight(0);
+  if (heatReal) {
     const byDay = Array.from({ length: 7 }, (_, c) => heatCount.reduce((s, row) => s + row[c], 0));
     const avg = byDay.reduce((a, b) => a + b, 0) / 7;
     const best = byDay.indexOf(Math.max(...byDay));
@@ -317,28 +322,28 @@ export async function GET(req: NextRequest) {
     for (let h = 0; h < 23; h++) if (hours[h] + hours[h + 1] > bn) { bn = hours[h] + hours[h + 1]; bh = h; }
     const dayName = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"][best];
     insights.push({ kind: "time", title: "Best time to reach out", body: `You get ${(byDay[best] / Math.max(1, avg)).toFixed(1)}x more replies on ${dayName} between ${hourLabel(bh)} – ${hourLabel(bh + 2)}.`, href: "/tasks" });
-  } else insights.push(DEMO_INSIGHTS[1]);
-  if (personaLive) {
+  } else pushDemoInsight(1);
+  if (personaReal) {
     const rows = persona.replies.filter((p) => p.persona !== "Others");
     const total = persona.replies.reduce((s, p) => s + p.value, 0);
     const top = rows.slice().sort((a, b) => b.value - a.value)[0];
     if (top && top.value > 0) {
       insights.push({ kind: "persona", title: "Top performing persona", body: `${top.persona} contacts drive ${Math.round((top.value / Math.max(1, total)) * 100)}% of your replies. Consider focusing more outreach here.`, href: "/leads" });
-    } else insights.push(DEMO_INSIGHTS[2]);
-  } else insights.push(DEMO_INSIGHTS[2]);
+    } else pushDemoInsight(2);
+  } else pushDemoInsight(2);
   if (live.meetings) {
     const t = target("meetings");
     const diff = Math.round(((meetNow - t) / t) * 100);
     insights.push(diff >= 0
       ? { kind: "target", title: "You're on track!", body: `You're ${diff}% ahead of your meetings target (${meetNow} of ${t}). Keep the momentum going!`, href: "/meetings" }
       : { kind: "target", title: "Meetings behind target", body: `You've booked ${meetNow} of ${t} meetings — ${t - meetNow} more to hit target. Prioritise follow-ups on warm replies.`, href: "/meetings" });
-  } else insights.push(DEMO_INSIGHTS[3]);
+  } else pushDemoInsight(3);
   if (live.calls && callsNow > 0) {
     insights.push({ kind: "calls", title: "Call connect rate", body: `${connected} of ${callsNow} calls connected (${Math.round((connected / callsNow) * 100)}%) this period.`, href: "/dialer" });
-  } else insights.push(DEMO_INSIGHTS[4]);
+  } else pushDemoInsight(4);
   if (live.linkedin && liNow > 0) {
     insights.push({ kind: "linkedin", title: "LinkedIn activity", body: `${liNow} LinkedIn touches this period (${pctChange(liNow, liPrev) >= 0 ? "up" : "down"} ${Math.abs(pctChange(liNow, liPrev))}% on the previous period).`, href: "/campaigns?ch=linkedin" });
-  } else insights.push(DEMO_INSIGHTS[5]);
+  } else pushDemoInsight(5);
 
   const payload: PerfPayload & { pipelineLabel: string } = {
     range,

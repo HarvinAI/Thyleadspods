@@ -213,6 +213,7 @@ function Insights({ items }: { items: PerfInsight[] }) {
           {all ? <>Show less <ChevronUp size={13} /></> : "View all"}
         </button>
       ) : undefined}>
+      {items.length === 0 && <p className="py-6 text-center text-[13px] text-slate-500">No insights yet. They appear once you have replies, calls and meetings in this period.</p>}
       <ul className="space-y-2">
         {shown.map((it, i) => {
           const s = INSIGHT_STYLE[it.kind];

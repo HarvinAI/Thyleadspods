@@ -13,6 +13,7 @@ import {
   Send, ShieldCheck, Star, UserPlus, Users, Loader2, Settings as SettingsIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { Badge, BarChart, Button, Card, ChartLegend, Donut, Legend, Page, SearchBox, Table, Tabs, Td, TONE, cx, Kpi } from "@/components/head/kit";
 import {
   demoCampaignDetail, forecastFrom, DEMO_HEAD_CAMPAIGNS,
@@ -41,7 +42,7 @@ function stripHtml(html: string): string {
   return html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function fromReal(id: string, detail: Raw, breakup: Raw, audience: Raw | null): HeadCampaignDetail {
+function fromReal(id: string, detail: Raw, breakup: Raw, audience: Raw | null, demo: boolean): HeadCampaignDetail {
   const c = (detail.campaign || {}) as Raw;
   const derived = (detail.derived || {}) as Raw;
   const totals = (breakup.totals || {}) as Raw;
@@ -112,7 +113,7 @@ function fromReal(id: string, detail: Raw, breakup: Raw, audience: Raw | null): 
       name: `${s(l.firstName)} ${s(l.lastName)}`.trim() || s(l.email), email: s(l.email), company: s(l.company), title: s(l.title),
       status: s(l.status) || "Not started", step: n(l.lastSeqSent), opened: !!l.opened, replied: !!l.replied,
     })),
-    angles: angles.length ? angles.map((a, i) => ({ signal: `Angle ${i + 1}`, angle: a, accounts: 0, replyRate: 0 })) : fallback.angles,
+    angles: angles.length ? angles.map((a, i) => ({ signal: `Angle ${i + 1}`, angle: a, accounts: 0, replyRate: 0 })) : demo ? fallback.angles : [],
     sequences: ownSeq.length ? ownSeq : platformSeq,
     settings: {
       timezone: s(schedule.timezone) || "Asia/Kolkata",
@@ -347,6 +348,14 @@ function LeadList({ d }: { d: HeadCampaignDetail }) {
 }
 
 function Angles({ d }: { d: HeadCampaignDetail }) {
+  if (d.angles.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
+        <p className="text-[15px] font-semibold text-slate-800">No messaging angles yet</p>
+        <p className="mt-1 text-[13px] text-slate-500">Angles appear here once they are added to this campaign&apos;s setup.</p>
+      </div>
+    );
+  }
   return (
     <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-5">
       {d.angles.map((a) => (
@@ -420,7 +429,7 @@ function exportCsv(d: HeadCampaignDetail) {
 
 export default function HeadCampaignDetail({ id }: { id: string }) {
   const { user } = useAuth();
-  const [d, setD] = useState<HeadCampaignDetail | null>(() => demoCampaignDetail(id));
+  const [d, setD] = useState<HeadCampaignDetail | null>(() => (isDemoCompanyUser(user) ? demoCampaignDetail(id) : null));
   const [error, setError] = useState("");
   const [tab, setTab] = useState("performance");
   const [menu, setMenu] = useState(false);
@@ -431,7 +440,8 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
   const [note, setNote] = useState("");
   const router = useRouter();
   const inSdrView = isSdrUser(user);
-  const isDemo = DEMO_HEAD_CAMPAIGNS.some((c) => c.id === id);
+  const demoCompany = isDemoCompanyUser(user);
+  const isDemo = demoCompany && DEMO_HEAD_CAMPAIGNS.some((c) => c.id === id);
   const say = (t: string) => { setNote(t); window.setTimeout(() => setNote(""), 3500); };
 
   useEffect(() => {
@@ -444,10 +454,10 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
       fetch(`/api/client-campaigns/${enc}/sequence-breakup?${who}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
       fetch(`/api/client-campaigns/${enc}/audience?${who}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null),
     ])
-      .then(([detail, breakup, audience]) => { if (!cancelled) setD(fromReal(id, detail, breakup, audience)); })
+      .then(([detail, breakup, audience]) => { if (!cancelled) setD(fromReal(id, detail, breakup, audience, demoCompany)); })
       .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : "Could not load this campaign"); });
     return () => { cancelled = true; };
-  }, [id, isDemo, user?.email, reloadKey]);
+  }, [id, isDemo, user?.email, reloadKey, demoCompany]);
 
   async function editInWizard() {
     if (!d) return;

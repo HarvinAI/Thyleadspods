@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Bell, Building2, CalendarDays, ChevronDown, FileText, LogOut, Mail, Megaphone, Phone,
+  Building2, CalendarDays, ChevronDown, FileText, LogOut, Mail, Megaphone, Phone,
   PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Trophy, User, Users, Inbox as InboxIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -14,6 +14,7 @@ import { RangePicker } from "@/components/command-center/command-center-topbar";
 import { DEFAULT_PRESET, resolveRange, type DateRange, type RangePreset } from "@/lib/command-center";
 import { Avatar, cx } from "@/components/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
+import NotificationBell from "@/components/head/notification-bell";
 
 export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[] };
 
@@ -146,10 +147,7 @@ function TopBar({ state }: { state: RangeState }) {
       )}
       <div className="ml-auto flex items-center gap-4">
         <RangePicker preset={state.preset} range={state.range} onChange={state.setRange} />
-        <button type="button" className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Notifications">
-          <Bell size={21} />
-          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold grid place-items-center">12</span>
-        </button>
+        <NotificationBell />
         <span className="w-px h-8 bg-slate-200" />
         <div ref={menuRef} className="relative">
           <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-1.5">

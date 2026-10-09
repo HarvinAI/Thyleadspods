@@ -106,3 +106,12 @@ export function downloadCsv(name: string, rows: Array<Array<string | number>>) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+export function CcEmpty({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="py-10 px-4 text-center">
+      <p className="text-[13.5px] font-semibold text-slate-700">{title}</p>
+      <p className="text-[12.5px] text-slate-500 mt-1 max-w-sm mx-auto">{text}</p>
+    </div>
+  );
+}

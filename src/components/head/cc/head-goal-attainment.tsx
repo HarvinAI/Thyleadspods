@@ -8,7 +8,9 @@ import {
 } from "@/components/head/kit";
 import type { CommandCenterPayload, MeetingsBookedPayload } from "@/lib/command-center";
 import { BEHIND_REASONS, CAMPAIGN_TARGETS, GOAL_INSIGHTS, GOAL_SDRS, GOAL_TREND } from "@/lib/head-demo-cc";
-import { ErrorBox, KpiSkeleton, deltaProps, downloadCsv, useCcData } from "@/components/head/cc/shared";
+import { CcEmpty, ErrorBox, KpiSkeleton, deltaProps, downloadCsv, useCcData } from "@/components/head/cc/shared";
+import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 type Row = { name: string; target: number; achieved: number; pct: number; forecast: number; pipeline: string; health: "On Track" | "Watch" | "At Risk" };
 
@@ -17,6 +19,8 @@ function healthFor(p: number): Row["health"] {
 }
 
 export default function HeadGoalAttainment() {
+  const { user } = useAuth();
+  const demo = isDemoCompanyUser(user);
   const { preset, range, setRange } = useHeadRange();
   const cc = useCcData<CommandCenterPayload>("/api/command-center", preset, range);
   const mb = useCcData<MeetingsBookedPayload>("/api/command-center/meetings-booked", preset, range);
@@ -24,10 +28,10 @@ export default function HeadGoalAttainment() {
   const book = mb.data;
 
   const rows: Row[] = (book?.bySdr || []).map((s) => {
-    const d = GOAL_SDRS[s.name];
+    const d = demo ? GOAL_SDRS[s.name] : undefined;
     return {
       name: s.name, target: s.target, achieved: s.booked, pct: s.toTarget,
-      forecast: d?.forecast ?? Math.round(s.toTarget * 1.07),
+      forecast: d?.forecast ?? (demo ? Math.round(s.toTarget * 1.07) : s.toTarget),
       pipeline: d ? `₹${d.pipelineL}L` : "—",
       health: d?.health ?? healthFor(s.toTarget),
     };
@@ -39,6 +43,17 @@ export default function HeadGoalAttainment() {
   const kBooked = book?.kpis.find((k) => k.key === "booked");
   const kTarget = book?.kpis.find((k) => k.key === "target");
   const comparison = data?.range.comparison || "";
+  const behind = rows.filter((r) => r.target > 0 && r.pct < 100);
+  const liveHeadline = rows.length === 0
+    ? "No SDR targets to track yet."
+    : behind.length === 0 ? "Every SDR with a target is on pace." : `${behind.length} of ${rows.length} SDRs are behind target.`;
+  const liveItems = rows.length === 0
+    ? ["Add SDRs and set monthly targets in Team Settings to track attainment."]
+    : [
+      ...(onTarget ? [`${onTarget} SDR${onTarget === 1 ? " has" : "s have"} hit target.`] : []),
+      ...(atRisk ? [`${atRisk} SDR${atRisk === 1 ? " is" : "s are"} below 85% of target.`] : []),
+      ...rows.filter((r) => !r.target).slice(0, 1).map(() => "Some SDRs have no target set — set one in Team Settings."),
+    ];
 
   function exportCsv() {
     const out: Array<Array<string | number>> = [["SDR", "Target Meetings", "Achieved", "Attainment %", "Forecast", "Pipeline Created", "Health"]];
@@ -81,7 +96,7 @@ export default function HeadGoalAttainment() {
                 { label: "Forecast", color: "#64748B", kind: "dash" },
               ]} /><SelectPill options={["Monthly", "Weekly"]} value="Monthly" width={120} /></div>}
             >
-              <BarChart
+              {!demo ? <CcEmpty title="No trend yet" text="Monthly attainment appears once your team has targets and booked meetings over time." /> : <BarChart
                 labels={GOAL_TREND.labels}
                 series={[
                   { name: "Target", color: "#DBEAFE", values: GOAL_TREND.target },
@@ -92,13 +107,13 @@ export default function HeadGoalAttainment() {
                 max={125}
                 unit="%"
                 height={300}
-              />
+              />}
             </Card>
             <section className="rounded-2xl border border-blue-100 bg-blue-50/40 p-5">
               <h3 className="text-[16px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Lightbulb size={20} className="text-blue-600" />AI Insights</h3>
-              <p className="text-[16px] font-bold text-slate-900 leading-snug mb-4">{GOAL_INSIGHTS.headline}</p>
+              <p className="text-[16px] font-bold text-slate-900 leading-snug mb-4">{demo ? GOAL_INSIGHTS.headline : liveHeadline}</p>
               <ul className="space-y-3">
-                {GOAL_INSIGHTS.items.map((t) => (
+                {(demo ? [...GOAL_INSIGHTS.items] : liveItems).map((t) => (
                   <li key={t} className="flex items-start gap-3 text-[14px] text-slate-700 leading-snug">
                     <span className="mt-1 w-3.5 h-3.5 rounded-full border-[3px] border-blue-600 shrink-0" />{t}
                   </li>
@@ -110,6 +125,7 @@ export default function HeadGoalAttainment() {
 
           <Card title={<span className="text-[18px]">SDR Goal Attainment</span>} action={<ViewLink href="/team">View Team</ViewLink>} className="mb-5">
             <Table head={["SDR", "Target Meetings", "Achieved", "Attainment %", "Forecast", "Pipeline Created", "Health"]}>
+              {rows.length === 0 && <tr><td colSpan={7} className="px-3 py-8 text-center text-[13px] text-slate-400">No SDRs with targets in this range.</td></tr>}
               {rows.map((r) => (
                 <tr key={r.name}>
                   <Td><span className="inline-flex items-center gap-2.5"><Avatar name={r.name} size={26} />{r.name}</span></Td>
@@ -126,11 +142,14 @@ export default function HeadGoalAttainment() {
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5">
             <Card title="Why We Are Behind Target">
-              <HBars labelWidth={170} valueWidth={44} rows={BEHIND_REASONS.map((r) => ({ label: r.label, value: r.pct, max: 40, display: `${r.pct}%`, color: r.color }))} />
+              {demo
+                ? <HBars labelWidth={170} valueWidth={44} rows={BEHIND_REASONS.map((r) => ({ label: r.label, value: r.pct, max: 40, display: `${r.pct}%`, color: r.color }))} />
+                : <CcEmpty title="No reasons recorded" text="Reasons appear once AEs give feedback on rejected meetings." />}
             </Card>
             <Card title="Target Progress by Campaign">
               <Table head={["Campaign", "Target", "Achieved", "Attainment %"]}>
-                {CAMPAIGN_TARGETS.map((c) => {
+                {!demo && <tr><td colSpan={4} className="px-3 py-8 text-center text-[13px] text-slate-400">Campaign targets aren&apos;t set yet.</td></tr>}
+                {(demo ? CAMPAIGN_TARGETS : []).map((c) => {
                   const p = Math.round((c.achieved / c.target) * 100);
                   return (
                     <tr key={c.name}>

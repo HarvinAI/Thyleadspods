@@ -10,6 +10,7 @@ import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, Badge, DemoNote, cx, type Tone } from "@/components/head/kit";
 import { DEMO_HEAD_TEMPLATES } from "@/lib/head-demo-campaigns";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { LinkedInGlyph, Modal, Toast, fmtDate, useOutside } from "@/components/sdr/campaigns/campaign-ui";
 import TemplateEditor, { CATEGORIES, type TemplateChannel, type TemplateDraft } from "./template-editor";
 
@@ -187,6 +188,7 @@ export default function SdrTemplates() {
   const { user } = useAuth();
   const router = useRouter();
   const actor = user?.email || "";
+  const demoCompany = isDemoCompanyUser(user);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [demo, setDemo] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -222,7 +224,7 @@ export default function SdrTemplates() {
         if (cancelled) return;
         setError("");
         setProjects(j.projects || []);
-        if ((j.templates || []).length) { setRows(j.templates); setDemo(false); return; }
+        if ((j.templates || []).length || !demoCompany) { setRows(j.templates || []); setDemo(false); return; }
         let favs: string[] | null = null;
         try { const raw = localStorage.getItem(DEMO_FAV_KEY); favs = raw ? (JSON.parse(raw) as string[]) : null; } catch {}
         setRows(demoRows().map((t) => (favs ? { ...t, favorite: favs.includes(t.id) } : t)));
@@ -230,7 +232,7 @@ export default function SdrTemplates() {
       })
       .catch((e) => { if (!cancelled) { setError(e instanceof Error ? e.message : "Could not load templates"); setRows([]); } });
     return () => { cancelled = true; };
-  }, [actor, tick]);
+  }, [actor, tick, demoCompany]);
 
   const post = useCallback(async (body: Record<string, unknown>): Promise<{ ok: boolean; id?: string; error?: string }> => {
     const r = await fetch("/api/sdr/templates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }) });

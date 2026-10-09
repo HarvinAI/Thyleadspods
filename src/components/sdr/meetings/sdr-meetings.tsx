@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { Avatar, Delta, DemoNote, Pagination, SearchBox, TONE, cx, type Tone } from "@/components/head/kit";
 import { CloseButton, Dropdown, Kebab, Modal, Toast, useToast, type MenuItem } from "@/components/sdr/meetings/ui";
 import ScheduleDrawer, { type DrawerMode } from "@/components/sdr/meetings/schedule-drawer";
@@ -95,6 +96,7 @@ function DetailRow({ icon: Icon, label, children }: { icon: LucideIcon; label: s
 export default function SdrMeetings() {
   const { user } = useAuth();
   const actor = user?.email || "";
+  const demoCompany = isDemoCompanyUser(user);
   const [now, setNow] = useState(() => Date.now());
   const [rows, setRows] = useState<Meeting[] | null>(null);
   const [demoRows, setDemoRows] = useState<Meeting[]>([]);
@@ -139,8 +141,8 @@ export default function SdrMeetings() {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    if (rows && rows.length === 0 && demoRows.length === 0) setDemoRows(demoMeetings(Date.now()));
-  }, [rows, demoRows.length]);
+    if (demoCompany && rows && rows.length === 0 && demoRows.length === 0) setDemoRows(demoMeetings(Date.now()));
+  }, [rows, demoRows.length, demoCompany]);
 
   useEffect(() => {
     if (!filterOpen) return;
@@ -149,7 +151,7 @@ export default function SdrMeetings() {
     return () => document.removeEventListener("mousedown", onDoc);
   }, [filterOpen]);
 
-  const isDemo = !!rows && rows.length === 0 && !loadError;
+  const isDemo = demoCompany && !!rows && rows.length === 0 && !loadError;
   const all = useMemo(() => sortMeetings(isDemo ? demoRows : rows || [], now), [isDemo, demoRows, rows, now]);
 
   const enriched = useMemo(() => all.map((m) => {
@@ -433,7 +435,14 @@ export default function SdrMeetings() {
               {loading && Array.from({ length: 5 }).map((_, i) => (
                 <tr key={`sk${i}`}><td colSpan={9} className="px-3 py-4"><div className="h-9 rounded-lg bg-slate-100 animate-pulse" /></td></tr>
               ))}
-              {!loading && shown.length === 0 && (
+              {!loading && shown.length === 0 && all.length === 0 && (
+                <tr><td colSpan={9} className="px-3 py-14 text-center">
+                  <p className="text-[14px] font-semibold text-slate-700">No meetings yet</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Meetings you book with prospects appear here.</p>
+                  <button type="button" onClick={() => openDrawer("create", null)} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Schedule a meeting</button>
+                </td></tr>
+              )}
+              {!loading && shown.length === 0 && all.length > 0 && (
                 <tr><td colSpan={9} className="px-3 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No meetings match</p>
                   <p className="text-[13px] text-slate-500 mt-1">Try another tab, clear the search or filters, or schedule a new meeting.</p>

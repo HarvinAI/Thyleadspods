@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  BarChart3, Bell, CalendarDays, CalendarRange, CircleHelp, ClipboardList, Inbox as InboxIcon, LogOut, MessageSquareText,
+  BarChart3, CalendarDays, CalendarRange, CircleHelp, ClipboardList, Inbox as InboxIcon, LogOut, MessageSquareText,
   PanelLeftClose, PanelLeftOpen, Phone, Search, Target, User,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
 import { Avatar, cx } from "@/components/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
+import NotificationBell from "@/components/head/notification-bell";
 
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string) => boolean };
 
@@ -131,9 +132,7 @@ function TopBar() {
           className="flex-1 min-w-0 bg-transparent text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
       </form>
       <div className="ml-auto flex items-center gap-3">
-        <Link href="/ae/tasks" className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Notifications">
-          <Bell size={21} />
-        </Link>
+        <NotificationBell />
         <a href="mailto:support@harvin.ai" className="p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Help"><CircleHelp size={21} /></a>
         <div ref={menuRef} className="relative">
           <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center"><Avatar name={name} size={40} /></button>

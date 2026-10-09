@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 import { cx } from "@/components/head/kit";
 import { SDR_WORK_LABEL_DEFAULTS, labelColor, sdrWorkEmails, type SdrWorkEmail, type SdrWorkFolder } from "@/lib/sdr-demo-inbox";
 import { Composer } from "./composer";
@@ -46,6 +47,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
   const { user } = useAuth();
   const actor = user?.email || "";
   const first = (user?.name || "").split(/\s+/)[0] || "";
+  const demo = isDemoCompanyUser(user);
   const [emails, setEmails] = useState<Mail_[]>([]);
   const [mailboxes, setMailboxes] = useState<{ loaded: boolean; rows: Mailbox[] }>({ loaded: false, rows: [] });
   const [folder, setFolder] = useState<Folder>("inbox");
@@ -70,7 +72,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
     loaded.current = true;
     let saved: { emails?: Mail_[]; labels?: string[] } | null = null;
     try { saved = JSON.parse(window.localStorage.getItem(storeKey(actor)) || "null"); } catch { saved = null; }
-    const base = saved?.emails?.length ? saved.emails : sdrWorkEmails({ first, email: actor });
+    const base = !demo ? [] : saved?.emails?.length ? saved.emails : sdrWorkEmails({ first, email: actor });
     const labels = saved?.labels || [];
     void Promise.resolve().then(() => {
       setEmails(base);
@@ -78,12 +80,12 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
       const firstInbox = base.find((e) => e.folder === "inbox");
       if (firstInbox) setSelectedId(firstInbox.id);
     });
-  }, [actor, first]);
+  }, [actor, first, demo]);
 
   useEffect(() => {
-    if (!actor || !loaded.current || !emails.length) return;
+    if (!demo || !actor || !loaded.current || !emails.length) return;
     try { window.localStorage.setItem(storeKey(actor), JSON.stringify({ emails, labels: extraLabels })); } catch {}
-  }, [emails, extraLabels, actor]);
+  }, [emails, extraLabels, actor, demo]);
 
   const loadMailboxes = useCallback(() => {
     if (!actor) return Promise.resolve();
@@ -110,13 +112,13 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
   const primary = mailboxes.rows.find((r) => r.verified) || mailboxes.rows[0];
 
   const labelCatalog = useMemo(() => {
-    const names = [...SDR_WORK_LABEL_DEFAULTS.map((l) => l.name), ...extraLabels];
+    const names = [...(demo ? SDR_WORK_LABEL_DEFAULTS.map((l) => l.name) : []), ...extraLabels];
     return Array.from(new Set(names)).map((n) => ({
       name: n,
       color: labelColor(n, SDR_WORK_LABEL_DEFAULTS),
       count: emails.filter((e) => e.folder !== "trash" && e.labels.includes(n)).length,
     }));
-  }, [extraLabels, emails]);
+  }, [extraLabels, emails, demo]);
   const colorOf = (n: string) => labelColor(n, SDR_WORK_LABEL_DEFAULTS);
 
   const inFolder = useCallback((e: Mail_, f: Folder) => {
@@ -263,6 +265,9 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
           <li className="py-16 px-6 text-center">
             <Mail size={26} className="mx-auto text-slate-300 mb-2" />
             <p className="text-[13.5px] font-semibold text-slate-600">{search ? "No emails match" : "Nothing here"}</p>
+            {!demo && !search && mailboxes.loaded && !primary && (
+              <p className="mt-1 text-[12.5px] text-slate-500">Connect your work email to see your inbox here. <Link href="/mailboxes" className="text-[#C94C1E] font-semibold hover:underline">Connect mailbox</Link></p>
+            )}
           </li>
         )}
         {visible.slice(0, 50).map((e) => {
@@ -493,7 +498,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
               </button>
             )}
           </div>
-          <p className="mt-4 px-3 text-[10.5px] font-semibold uppercase tracking-wider text-amber-600/80">Sample mailbox until your work email syncs</p>
+          {demo && <p className="mt-4 px-3 text-[10.5px] font-semibold uppercase tracking-wider text-amber-600/80">Sample mailbox until your work email syncs</p>}
         </div>
       </aside>
       {list}

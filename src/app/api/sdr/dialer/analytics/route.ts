@@ -46,8 +46,8 @@ export async function GET(req: NextRequest) {
     const fb = await feedbackFor(ctx.me.email, prevFrom);
     reasonRows = fb.filter((f) => f.outcome).map((f) => ({ reason: f.reason || "", at: f.at ? new Date(f.at).getTime() : 0, outcome: f.outcome || "" }));
   }
-  if (ctx.demo || all.length === 0) {
-    sample = !ctx.demo;
+  if (ctx.demo) {
+    sample = false;
     all = demoSdrCalls().filter((c) => Date.parse(c.at || "") >= prevFrom.getTime());
     reasonRows = all.filter((c) => c.outcome).map((c) => ({ reason: c.reason, at: Date.parse(c.at || ""), outcome: c.outcome }));
   }

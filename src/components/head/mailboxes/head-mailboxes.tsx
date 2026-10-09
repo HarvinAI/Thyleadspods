@@ -6,9 +6,11 @@ import { Avatar, Badge, BarChart, Button, Card, ChartLegend, Donut, Legend, Page
 import { StatTile, ProgressLine } from "@/components/head/dialer/stat-tile";
 import { EnterpriseMailboxes } from "@/components/client/enterprise-mailboxes";
 import { DEMO_MAILBOXES, DEMO_SENDING, between, seeded, type DemoMailbox } from "@/lib/head-demo-ops";
+import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/demo-company";
 
 type ApiRow = { id: string; fromEmail: string; fromName: string; ownerEmail: string; verified: boolean; isPrimary: boolean; connected: boolean; platformError: string };
-type View = DemoMailbox & { real: boolean };
+type View = DemoMailbox & { real: boolean; metrics: boolean };
 
 const HEALTH_TONE: Record<View["health"], Tone> = { Healthy: "green", Issues: "amber", Banned: "red", Unassigned: "slate" };
 const HEALTH_COLOR: Record<View["health"], string> = { Healthy: "#22C55E", Issues: "#F59E0B", Banned: "#EF4444", Unassigned: "#94A3B8" };
@@ -19,19 +21,28 @@ function nameOf(email: string): string {
   return email.split("@")[0].split(/[._-]/).filter(Boolean).map((p) => p[0].toUpperCase() + p.slice(1)).join(" ");
 }
 
-function providerOf(email: string): View["provider"] {
+function providerOf(email: string, demo: boolean): View["provider"] {
   const d = email.split("@")[1] || "";
   if (/gmail|googlemail|google/.test(d)) return "google";
   if (/outlook|hotmail|live\.|office365|microsoft/.test(d)) return "microsoft";
+  if (!demo) return "custom";
   return seeded(d, 3) < 0.6 ? "google" : seeded(d, 4) < 0.7 ? "microsoft" : "custom";
 }
 
-function fromApi(r: ApiRow): View {
+function fromApi(r: ApiRow, demo: boolean): View {
   const health: View["health"] = !r.ownerEmail ? "Unassigned" : r.platformError || !r.verified ? "Issues" : "Healthy";
   const limit = seeded(r.fromEmail, 1) < 0.5 ? 50 : 40;
   const idle = health === "Unassigned";
+  if (!demo) {
+    return {
+      id: r.id, real: true, metrics: false, email: r.fromEmail, provider: providerOf(r.fromEmail, false), domain: r.fromEmail.split("@")[1] || "",
+      health, dailyLimit: 0, sentToday: 0, sent7d: 0, replyRate: 0,
+      owner: r.ownerEmail ? (r.fromName && r.ownerEmail === r.fromEmail ? r.fromName : nameOf(r.ownerEmail)) : "",
+      campaigns: 0, lastSync: "",
+    };
+  }
   return {
-    id: r.id, real: true, email: r.fromEmail, provider: providerOf(r.fromEmail), domain: r.fromEmail.split("@")[1] || "",
+    id: r.id, real: true, metrics: true, email: r.fromEmail, provider: providerOf(r.fromEmail, true), domain: r.fromEmail.split("@")[1] || "",
     health, dailyLimit: limit, sentToday: idle ? 0 : between(r.fromEmail, Math.round(limit * 0.5), limit, 2),
     sent7d: idle ? 0 : between(r.fromEmail, 120, 330, 5), replyRate: idle ? 0 : between(r.fromEmail, 60, 135, 6) / 10,
     owner: r.ownerEmail ? (r.fromName && r.ownerEmail === r.fromEmail ? r.fromName : nameOf(r.ownerEmail)) : "",
@@ -67,6 +78,8 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
 }
 
 export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
+  const { user } = useAuth();
+  const demo = isDemoCompanyUser(user);
   const [apiRows, setApiRows] = useState<ApiRow[] | null>(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("All statuses");
@@ -92,9 +105,9 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
   useEffect(() => { load().catch(() => undefined); }, [load]);
 
   const all: View[] = useMemo(() => {
-    if (apiRows && apiRows.length > 0) return apiRows.map(fromApi);
-    return DEMO_MAILBOXES.map((m) => ({ ...m, real: false }));
-  }, [apiRows]);
+    if (apiRows && apiRows.length > 0) return apiRows.map((r) => fromApi(r, demo));
+    return demo ? DEMO_MAILBOXES.map((m) => ({ ...m, real: false, metrics: true })) : [];
+  }, [apiRows, demo]);
 
   const owners = useMemo(() => Array.from(new Set(all.map((m) => m.owner).filter(Boolean))).sort(), [all]);
   const domains = useMemo(() => Array.from(new Set(all.map((m) => m.domain))).sort(), [all]);
@@ -153,7 +166,7 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
       )}
 
       <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 @min-[1060px]:grid-cols-5 gap-4 mb-5">
-        <StatTile icon={Mail} tone="orange" label="Total Mailboxes" value={all.length} delta={{ value: 20, suffix: "%", plain: "from last week" }} />
+        <StatTile icon={Mail} tone="orange" label="Total Mailboxes" value={all.length} {...(demo ? { delta: { value: 20, suffix: "%", plain: "from last week" } } : { sub: "connected to your workspace" })} />
         <StatTile icon={Send} tone="green" label="Healthy" value={count("Healthy")} sub={`${pct(count("Healthy"))}% of total`} onClick={() => { setStatus("Healthy"); setPage(1); }} active={status === "Healthy"} />
         <StatTile icon={TriangleAlert} tone="orange" label="Issues" value={count("Issues")} sub={`${pct(count("Issues"))}% of total`} onClick={() => { setStatus("Issues"); setPage(1); }} active={status === "Issues"} />
         <StatTile icon={Ban} tone="red" label="Banned" value={count("Banned")} sub={`${pct(count("Banned"))}% of total`} onClick={() => { setStatus("Banned"); setPage(1); }} active={status === "Banned"} />
@@ -187,12 +200,21 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
           <div className="flex justify-end mb-1">
             <ChartLegend items={[{ label: "Sent", color: "#F97316" }, { label: "Delivered", color: "#22C55E" }, { label: "Bounced", color: "#EF4444" }]} />
           </div>
-          <BarChart labels={DEMO_SENDING.map((d) => d.day)} valueLabels={false} height={220} max={1500}
-            series={[
-              { name: "Sent", color: "#F97316", values: DEMO_SENDING.map((d) => d.sent) },
-              { name: "Delivered", color: "#22C55E", values: DEMO_SENDING.map((d) => d.delivered) },
-              { name: "Bounced", color: "#EF4444", values: DEMO_SENDING.map((d) => d.bounced) },
-            ]} />
+          {demo ? (
+            <BarChart labels={DEMO_SENDING.map((d) => d.day)} valueLabels={false} height={220} max={1500}
+              series={[
+                { name: "Sent", color: "#F97316", values: DEMO_SENDING.map((d) => d.sent) },
+                { name: "Delivered", color: "#22C55E", values: DEMO_SENDING.map((d) => d.delivered) },
+                { name: "Bounced", color: "#EF4444", values: DEMO_SENDING.map((d) => d.bounced) },
+              ]} />
+          ) : (
+            <div className="h-[220px] grid place-items-center text-center px-6">
+              <div>
+                <p className="text-[14px] font-semibold text-slate-800">No sending activity yet</p>
+                <p className="mt-1 text-[12.5px] text-slate-500">Daily sends, deliveries and bounces appear once your mailboxes are used in campaigns.</p>
+              </div>
+            </div>
+          )}
         </Card>
       </div>
 
@@ -218,7 +240,14 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {pageRows.length === 0 && <tr><td colSpan={12} className="px-3 py-10 text-center text-slate-400">No mailboxes match these filters.</td></tr>}
+              {pageRows.length === 0 && all.length > 0 && <tr><td colSpan={12} className="px-3 py-10 text-center text-slate-400">No mailboxes match these filters.</td></tr>}
+              {all.length === 0 && apiRows !== null && (
+                <tr><td colSpan={12} className="px-3 py-14 text-center">
+                  <p className="text-[15px] font-semibold text-slate-800">No mailboxes yet</p>
+                  <p className="mt-1 text-[13px] text-slate-500">Connect your SDRs&apos; sending mailboxes to use them in campaigns.</p>
+                  <div className="mt-4 flex justify-center"><Button variant="primary" icon={Plus} onClick={() => setManage(true)}>Add Mailbox</Button></div>
+                </td></tr>
+              )}
               {pageRows.map((m) => (
                 <tr key={m.id} className="hover:bg-slate-50/60">
                   <td className="px-3 py-3"><input type="checkbox" checked={selected.has(m.id)} onChange={() => toggle(m.id)} /></td>
@@ -226,11 +255,11 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
                   <td className="px-3 py-3"><span className="inline-flex items-center gap-2"><ProviderMark p={m.provider} />{PROVIDER_LABEL[m.provider]}</span></td>
                   <td className="px-3 py-3 text-slate-600">{m.domain}</td>
                   <td className="px-3 py-3"><Badge tone={HEALTH_TONE[m.health]}>{m.health}</Badge></td>
-                  <td className="px-3 py-3"><ProgressLine value={m.sentToday} max={m.dailyLimit} color={m.health === "Issues" ? "#F59E0B" : "#22C55E"} /></td>
-                  <td className="px-3 py-3 tabular-nums">{m.sent7d}</td>
-                  <td className="px-3 py-3 tabular-nums">{m.replyRate.toFixed(1)}%</td>
+                  <td className="px-3 py-3">{m.metrics ? <ProgressLine value={m.sentToday} max={m.dailyLimit} color={m.health === "Issues" ? "#F59E0B" : "#22C55E"} /> : <span className="text-slate-400">—</span>}</td>
+                  <td className="px-3 py-3 tabular-nums">{m.metrics ? m.sent7d : <span className="text-slate-400">—</span>}</td>
+                  <td className="px-3 py-3 tabular-nums">{m.metrics ? `${m.replyRate.toFixed(1)}%` : <span className="text-slate-400">—</span>}</td>
                   <td className="px-3 py-3">{m.owner ? <span className="inline-flex items-center gap-2"><Avatar name={m.owner} size={24} />{m.owner}</span> : <span className="inline-flex items-center gap-2 text-slate-500"><span className="w-6 h-6 rounded-full bg-slate-100 grid place-items-center">–</span>Unassigned</span>}</td>
-                  <td className="px-3 py-3 tabular-nums text-center">{m.campaigns}</td>
+                  <td className="px-3 py-3 tabular-nums text-center">{m.metrics ? m.campaigns : <span className="text-slate-400">—</span>}</td>
                   <td className="px-3 py-3">{m.lastSync ? <span className="inline-flex items-center gap-1.5"><span className={cx("w-2 h-2 rounded-full", m.health === "Issues" ? "bg-amber-400" : "bg-emerald-500")} />{m.lastSync}</span> : <span className="text-slate-400">—</span>}</td>
                   <td className="px-3 py-3 text-right relative">
                     <button type="button" onClick={() => setMenu(menu === m.id ? "" : m.id)} className="p-1 rounded-lg text-slate-500 hover:bg-slate-100"><MoreHorizontal size={16} /></button>

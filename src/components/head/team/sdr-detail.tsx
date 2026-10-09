@@ -18,6 +18,32 @@ import { REJECTION_REASONS } from "@/lib/head-demo";
 import { TEAM_WEEKS, profileFor, type SdrProfile } from "@/lib/head-demo-team";
 import { teamAverages, tenureLabel, useTeam, type TeamSdr } from "@/components/head/team/use-team";
 
+function liveProfile(sdr: TeamSdr): SdrProfile {
+  return {
+    phone: "",
+    role: "SDR",
+    kpis: {
+      goal: sdr.goalPct, goalDelta: 0, activity: 0, activityVsTeam: 0, connect: 0, connectDelta: 0,
+      meetings: sdr.meetings, meetingsDelta: 0, accepted: 0, acceptedVsTeam: 0, pipelineL: sdr.pipelineL, pipelineDelta: 0,
+    },
+    trend: { goal: [], activity: [], meetings: [], accepted: [] },
+    vsTeam: [],
+    takeaways: [],
+    actions: [],
+    activity: [],
+    meetings: [],
+    skills: [],
+    notes: [],
+    alert: null,
+  };
+}
+
+function Blank({ text }: { text: string }) {
+  return <p className="py-8 px-3 text-center text-[13px] text-slate-400">{text}</p>;
+}
+
+const isLive = (p: SdrProfile) => p.trend.goal.length === 0;
+
 function Linkedin({ size = 16, className }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
@@ -80,8 +106,8 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
             <p className="text-[14px] text-slate-500 mt-1">{profile.role} <span className="mx-2 text-slate-300">|</span> {sdr.territory} <span className="mx-2 text-slate-300">|</span> {tenureLabel(sdr.tenureMonths)} tenure</p>
             <div className="flex items-center gap-x-4 gap-y-2 flex-wrap mt-2.5 text-[14px] text-slate-600">
               <a href={`mailto:${sdr.email}`} className="inline-flex items-center gap-1.5 hover:text-slate-900"><Mail size={16} />{sdr.email}</a>
-              <span className="text-slate-300">|</span>
-              <span className="inline-flex items-center gap-1.5"><Phone size={16} />{profile.phone}</span>
+              {profile.phone && <span className="text-slate-300">|</span>}
+              {profile.phone && <span className="inline-flex items-center gap-1.5"><Phone size={16} />{profile.phone}</span>}
               <span className="text-slate-300">|</span>
               <a href={`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(sdr.name)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-blue-700 hover:underline"><Linkedin size={16} className="text-[#0A66C2]" />LinkedIn</a>
               <span className="text-slate-300">|</span>
@@ -130,6 +156,16 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
 
 function KpiStrip({ p }: { p: SdrProfile }) {
   const k = p.kpis;
+  if (isLive(p)) {
+    return (
+      <KpiRow cols={4}>
+        <Kpi icon={Target} tone="green" value={`${k.goal}%`} label="Goal Attainment" sub="This month" />
+        <Kpi icon={CalendarDays} tone="blue" value={k.meetings} label="Meetings Booked" sub="This month" />
+        <Kpi icon={Database} tone="purple" value={`₹${k.pipelineL}L`} label="Pipeline Created" sub="This month" />
+        <Kpi icon={Check} tone="green" value="—" label="AE Acceptance" sub="Appears once AEs review meetings" />
+      </KpiRow>
+    );
+  }
   return (
     <KpiRow cols={6}>
       <Kpi icon={Target} tone="green" value={`${k.goal}%`} label="Goal Attainment" delta={{ value: k.goalDelta, suffix: "%", plain: "vs last month" }} />
@@ -149,14 +185,14 @@ function TrendCard({ p, title = "Performance Trend" }: { p: SdrProfile; title?: 
         { label: "Goal Attainment %", color: "#3B82F6" }, { label: "Activity %", color: "#8B5CF6" },
         { label: "Meetings Booked", color: "#22C55E" }, { label: "AE Acceptance %", color: "#F59E0B" },
       ]} />
-      <div className="mt-2">
+      {isLive(p) ? <Blank text="The weekly trend appears after a few weeks of activity." /> : <div className="mt-2">
         <LineChart labels={TEAM_WEEKS} max={100} unit="%" series={[
           { name: "goal", color: "#3B82F6", values: p.trend.goal },
           { name: "activity", color: "#8B5CF6", values: p.trend.activity },
           { name: "meetings", color: "#22C55E", values: p.trend.meetings },
           { name: "accepted", color: "#F59E0B", values: p.trend.accepted },
         ]} />
-      </div>
+      </div>}
     </Card>
   );
 }
@@ -165,18 +201,25 @@ function VsTeamCard({ p, first }: { p: SdrProfile; first: string }) {
   return (
     <Card title="Performance vs Team" action={<SelectPill options={["This Month", "Last Month", "This Quarter"]} value="This Month" />}>
       <div className="flex justify-center"><ChartLegend items={[{ label: first, color: "#93C5FD", kind: "square" }, { label: "Team Avg", color: "#CBD5E1", kind: "square" }]} /></div>
-      <div className="mt-2">
+      {p.vsTeam.length === 0 ? <Blank text="Comparison with the team appears once there is activity to compare." /> : <div className="mt-2">
         <BarChart labels={p.vsTeam.map((v) => v.label)} max={110} ticks={2} valueLabels
           series={[
             { name: first, color: "#93C5FD", values: p.vsTeam.map((v) => v.me) },
             { name: "Team", color: "#CBD5E1", values: p.vsTeam.map((v) => v.team) },
           ]} />
-      </div>
+      </div>}
     </Card>
   );
 }
 
 function AiSummary({ p, onCoaching }: { p: SdrProfile; onCoaching: () => void }) {
+  if (p.takeaways.length === 0) {
+    return (
+      <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />AI Summary</span>}>
+        <Blank text="A summary appears once this SDR has calls, meetings and AE feedback to analyse." />
+      </Card>
+    );
+  }
   return (
     <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />AI Summary</span>}>
       <div className="rounded-xl bg-slate-50/80 p-3.5">
@@ -203,6 +246,7 @@ function AiSummary({ p, onCoaching }: { p: SdrProfile; onCoaching: () => void })
 function RecentActivity({ p }: { p: SdrProfile }) {
   return (
     <Card title="Recent Activity" action={<ViewLink>View All</ViewLink>}>
+      {p.activity.length === 0 && <Blank text="No activity recorded yet." />}
       <ul className="space-y-2.5">
         {p.activity.map((a) => {
           const Icon = ACTIVITY_ICON[a.key];
@@ -233,6 +277,7 @@ function MeetingsTable({ p, full = false }: { p: SdrProfile; full?: boolean }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
+            {p.meetings.length === 0 && <tr><td colSpan={6} className="px-2 py-8 text-center text-[13px] text-slate-400">No meetings booked yet.</td></tr>}
             {p.meetings.map((m) => (
               <tr key={m.date + m.account}>
                 <td className="px-2 py-2 text-slate-700 whitespace-nowrap">{m.date}</td>
@@ -253,7 +298,9 @@ function MeetingsTable({ p, full = false }: { p: SdrProfile; full?: boolean }) {
 function SkillGaps({ p }: { p: SdrProfile }) {
   return (
     <Card title={<span>Top Skill Gaps <span className="font-normal text-slate-500 text-[13px]">(from call analysis)</span></span>}>
-      <HBars labelWidth={118} valueWidth={40} rows={p.skills.map((s) => ({ label: s.label, value: s.pct, max: 50, display: `${s.pct}%`, color: s.color }))} />
+      {p.skills.length === 0
+        ? <Blank text="Skill gaps appear once calls have been reviewed." />
+        : <HBars labelWidth={118} valueWidth={40} rows={p.skills.map((s) => ({ label: s.label, value: s.pct, max: 50, display: `${s.pct}%`, color: s.color }))} />}
     </Card>
   );
 }
@@ -261,6 +308,7 @@ function SkillGaps({ p }: { p: SdrProfile }) {
 function ManagerNotes({ notes, onAdd }: { notes: Note[]; onAdd: () => void }) {
   return (
     <Card title="Manager Notes" action={<ViewLink>View All</ViewLink>}>
+      {notes.length === 0 && <Blank text="No notes yet." />}
       <ul className="space-y-3.5">
         {notes.slice(0, 3).map((n, i) => (
           <li key={i} className="flex items-start gap-2.5">
@@ -289,10 +337,15 @@ function CoachingModal({ sdr, p, onClose, onSave }: { sdr: TeamSdr; p: SdrProfil
       <div className="fixed z-[80] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 p-6">
         <h3 className="text-[17px] font-bold text-slate-900 inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />Coaching plan for {sdr.name}</h3>
         <label className="block mt-4 text-[12.5px] font-semibold text-slate-700">Focus skill</label>
-        <select value={focus} onChange={(e) => setFocus(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px]">
-          {p.skills.map((s) => <option key={s.label}>{s.label}</option>)}
-        </select>
+        {p.skills.length > 0 ? (
+          <select value={focus} onChange={(e) => setFocus(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px]">
+            {p.skills.map((s) => <option key={s.label}>{s.label}</option>)}
+          </select>
+        ) : (
+          <input value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="e.g. Qualification" className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px]" />
+        )}
         <p className="mt-4 text-[12.5px] font-semibold text-slate-700">Actions</p>
+        {p.actions.length === 0 && <p className="mt-1 text-[12.5px] text-slate-400">Add the focus above; the plan is saved as a manager note.</p>}
         <ul className="mt-2 space-y-2">
           {p.actions.map((a) => (
             <li key={a}>
@@ -313,6 +366,14 @@ function CoachingModal({ sdr, p, onClose, onSave }: { sdr: TeamSdr; p: SdrProfil
 
 function FeedbackTab({ p, first }: { p: SdrProfile; first: string }) {
   const rejected = p.meetings.filter((m) => m.outcome === "Rejected");
+  if (isLive(p)) {
+    return (
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
+        <Card title={`Reasons ${first}'s meetings were rejected`}><Blank text="No rejected meetings yet." /></Card>
+        <Card title="AE Feedback"><Blank text="AE feedback on this SDR's meetings will appear here." /></Card>
+      </div>
+    );
+  }
   return (
     <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
       <Card title={`Reasons ${first}'s meetings were rejected`}>
@@ -356,7 +417,7 @@ function ActivityTab({ p }: { p: SdrProfile }) {
 
 export default function SdrDetail({ id }: { id: string }) {
   const { user } = useAuth();
-  const { sdrs, loading } = useTeam();
+  const { sdrs, loading, demo } = useTeam();
   const [tab, setTab] = useState("overview");
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
@@ -364,7 +425,7 @@ export default function SdrDetail({ id }: { id: string }) {
   const email = decodeURIComponent(id).toLowerCase();
   const sdr = useMemo(() => sdrs.find((s) => s.email.toLowerCase() === email) || null, [sdrs, email]);
   const avg = useMemo(() => teamAverages(sdrs), [sdrs]);
-  const profile = useMemo(() => (sdr ? profileFor(sdr, avg) : null), [sdr, avg]);
+  const profile = useMemo(() => (sdr ? (demo ? profileFor(sdr, avg) : liveProfile(sdr)) : null), [sdr, avg, demo]);
   const seed = useMemo(() => profile?.notes || [], [profile]);
   const [notes, addNote] = useNotes(email, seed);
 
@@ -429,7 +490,7 @@ export default function SdrDetail({ id }: { id: string }) {
           <MeetingsTable p={profile} full />
           <Card title="Calls" action={<ViewLink href="/dialer">Open Dialer</ViewLink>}>
             <ul className="space-y-3 text-[13.5px]">
-              <li className="flex justify-between"><span className="text-slate-600">Calls made</span><b>{profile.activity.find((a) => a.key === "call")?.value}</b></li>
+              <li className="flex justify-between"><span className="text-slate-600">Calls made</span><b>{profile.activity.find((a) => a.key === "call")?.value ?? "—"}</b></li>
               <li className="flex justify-between"><span className="text-slate-600">Connection rate</span><b>{profile.kpis.connect}%</b></li>
               <li className="flex justify-between"><span className="text-slate-600">Meetings booked</span><b>{profile.kpis.meetings}</b></li>
               <li className="flex justify-between"><span className="text-slate-600">AE acceptance</span><b>{profile.kpis.accepted}%</b></li>
