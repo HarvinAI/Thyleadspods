@@ -7,8 +7,9 @@ import { persistCampaignAnalytics } from "@/lib/campaign-analytics-store";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { portalCampaignId } from "@/lib/provider-ids";
+import { healLocalStatuses } from "@/lib/campaign-status-local";
 
-const STATUS_GRACE_MS = 10 * 60_000;
+const STATUS_GRACE_MS = 30 * 60_000;
 
 const EMPTY_TOTALS = {
   sent: 0, replies: 0, uniqueReplies: 0, positiveReplies: 0, bounces: 0, unsubscribes: 0,
@@ -153,6 +154,11 @@ export async function GET(req: NextRequest) {
     for (const r of recentlySet) {
       if (r.smartleadCampaignId != null && r.status) pinnedStatus.set(String(r.smartleadCampaignId), r.status);
     }
+
+    void healLocalStatuses(
+      unionIds.filter((id) => byId.get(id)?.status).map((id) => ({ id, status: String(byId.get(id)?.status || "") })),
+      new Set(pinnedStatus.keys()),
+    ).catch(() => undefined);
 
     const settled = await Promise.all(unionIds.map(async (id) => {
       const meta = byId.get(id);

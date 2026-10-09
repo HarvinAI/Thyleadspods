@@ -4,6 +4,7 @@ import ExecutionBinding from "@/lib/models/execution-binding";
 import ClientCampaign from "@/lib/models/client-campaign";
 import { emailEngine } from "@/lib/execution";
 import { canOperate } from "@/lib/execution/access";
+import { localStatusForAction, recordLocalStatus } from "@/lib/campaign-status-local";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ har
     : action === "pause" ? await emailEngine.pauseCampaign(ctx)
     : await emailEngine.stopCampaign(ctx);
 
-  return NextResponse.json({ ...res, harvinId, accepted: true });
+  const localStatus = res.ok ? localStatusForAction(action) : null;
+  if (localStatus) await recordLocalStatus({ harvinId }, localStatus).catch(() => undefined);
+  return NextResponse.json({ ...res, harvinId, accepted: true, localStatus });
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ harvinId: string }> }) {

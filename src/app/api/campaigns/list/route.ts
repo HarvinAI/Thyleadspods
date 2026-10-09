@@ -38,7 +38,7 @@ type Row = {
   positiveReplyCount: number;
 };
 
-const STATUS_GRACE_MS = 10 * 60_000;
+const STATUS_GRACE_MS = 30 * 60_000;
 
 async function recentlySetStatuses(): Promise<Map<string, string>> {
   const out = new Map<string, string>();
