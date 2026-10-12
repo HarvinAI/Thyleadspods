@@ -7,6 +7,7 @@ import { StatTile } from "@/components/head/dialer/stat-tile";
 import { useAuth } from "@/lib/auth-context";
 import { DEMO_TEAM_MEMBERS } from "@/lib/head-demo-ops";
 import { isDemoCompanyUser } from "@/lib/demo-company";
+import FloatingMenu from "@/components/floating-menu";
 
 type Member = {
   id: string; name: string; email: string; role: string; status: string; verified: boolean;
@@ -264,7 +265,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
                       {menu === m.id && (
                         <>
                           <div className="fixed inset-0 z-30" onClick={() => setMenu("")} />
-                          <div className="absolute right-3 z-40 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-left">
+                          <FloatingMenu onClose={() => setMenu("")} className="z-40 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-left">
                             {m.demo ? (
                               <p className="px-3.5 py-2 text-[12.5px] text-slate-500">Invite your team to manage roles here.</p>
                             ) : (
@@ -277,7 +278,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
                                 {isMe && <p className="px-3.5 py-2 text-[12.5px] text-slate-500">This is you.</p>}
                               </>
                             )}
-                          </div>
+                          </FloatingMenu>
                         </>
                       )}
                     </td>

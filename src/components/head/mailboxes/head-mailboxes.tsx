@@ -8,6 +8,7 @@ import { EnterpriseMailboxes } from "@/components/client/enterprise-mailboxes";
 import { DEMO_MAILBOXES, DEMO_SENDING, between, seeded, type DemoMailbox } from "@/lib/head-demo-ops";
 import { useAuth } from "@/lib/auth-context";
 import { isDemoCompanyUser } from "@/lib/demo-company";
+import FloatingMenu from "@/components/floating-menu";
 
 type ApiRow = { id: string; fromEmail: string; fromName: string; ownerEmail: string; verified: boolean; isPrimary: boolean; connected: boolean; platformError: string };
 type View = DemoMailbox & { real: boolean; metrics: boolean };
@@ -266,10 +267,10 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
                     {menu === m.id && (
                       <>
                         <div className="fixed inset-0 z-30" onClick={() => setMenu("")} />
-                        <div className="absolute right-3 z-40 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-left">
+                        <FloatingMenu onClose={() => setMenu("")} className="z-40 w-44 bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-left">
                           <button type="button" onClick={() => { setMenu(""); setManage(true); }} className="block w-full px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left">Manage connection</button>
                           {m.real && <button type="button" onClick={() => void remove(m)} className="w-full px-3.5 py-2 text-[13px] text-rose-600 hover:bg-rose-50 inline-flex items-center gap-2"><Trash2 size={13} /> Remove</button>}
-                        </div>
+                        </FloatingMenu>
                       </>
                     )}
                   </td>

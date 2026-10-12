@@ -9,6 +9,7 @@ import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, BarChart, ChartLegend, Donut, Legend, SearchBox, SelectPill, cx } from "@/components/head/kit";
 import { EnterpriseMailboxes } from "@/components/client/enterprise-mailboxes";
+import FloatingMenu from "@/components/floating-menu";
 
 type Health = "Healthy" | "Issues" | "Banned" | "Unassigned";
 type Provider = "google" | "microsoft" | "custom";
@@ -421,7 +422,7 @@ export default function SdrMailboxes() {
                     {menu === m.id && (
                       <>
                         <div className="fixed inset-0 z-30" onClick={() => setMenu("")} />
-                        <div className="absolute right-5 z-40 mt-1 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-left">
+                        <FloatingMenu onClose={() => setMenu("")} className="z-40 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-left">
                           {confirmRemove === m.id ? (
                             <div className="px-3.5 py-2.5">
                               <p className="text-[12.5px] text-slate-700 mb-2">Remove {m.email}?</p>
@@ -438,7 +439,7 @@ export default function SdrMailboxes() {
                               {!m.isPrimary && <button type="button" onClick={() => setConfirmRemove(m.id)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] text-rose-600 hover:bg-rose-50"><Trash2 size={14} />Remove</button>}
                             </>
                           )}
-                        </div>
+                        </FloatingMenu>
                       </>
                     )}
                   </td>

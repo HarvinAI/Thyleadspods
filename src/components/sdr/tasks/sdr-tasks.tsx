@@ -9,6 +9,7 @@ import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, SearchBox, SelectPill, Tabs, cx } from "@/components/head/kit";
 import { Logo } from "@/components/head/accounts/data";
+import FloatingMenu from "@/components/floating-menu";
 import TaskDrawer, { draftFrom, payloadFrom, type TaskDraft } from "./task-drawer";
 import {
   AE_TYPE_ORDER, PRIORITY_META, PriorityPill, STATUS_META, STATUS_ORDER, TYPE_META, TYPE_ORDER, TypeChip, TypeIcon, dueLabel,
@@ -420,7 +421,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
                           {menu === t.id && (
                             <>
                               <div className="fixed inset-0 z-30" onClick={() => setMenu("")} />
-                              <div className="absolute right-4 z-40 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-left">
+                              <FloatingMenu onClose={() => setMenu("")} className="z-40 w-44 bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-left">
                                 {confirmDelete === t.id ? (
                                   <div className="px-3.5 py-2.5">
                                     <p className="text-[12.5px] text-slate-700 mb-2">Delete this task?</p>
@@ -438,7 +439,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
                                     <button type="button" onClick={() => setConfirmDelete(t.id)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] text-rose-600 hover:bg-rose-50"><Trash2 size={14} />Delete</button>
                                   </>
                                 )}
-                              </div>
+                              </FloatingMenu>
                             </>
                           )}
                         </td>

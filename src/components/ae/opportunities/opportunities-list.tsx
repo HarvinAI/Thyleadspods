@@ -9,6 +9,7 @@ import { CompanyLogo, Empty, StageBadge, STAGE_TEXT, ago, aeSend, fmtDate, inr, 
 import { Btn, CreateOpportunityModal, PlatformMark, Toast, useToast } from "./parts";
 import { CreateDealRoomFlow } from "./deal-room";
 import type { Opp, OppListResponse } from "./types";
+import FloatingMenu from "@/components/floating-menu";
 
 const PER = 8;
 const DAY = 86_400_000;
@@ -72,7 +73,7 @@ function RowMenu({ opp, onStage, onDelete, onOpen }: { opp: Opp; onStage: (s: st
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-40 mt-1 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1">
+          <FloatingMenu onClose={() => setOpen(false)} className="z-40 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1">
             {!stages ? (
               <>
                 <button type="button" onClick={() => { setOpen(false); onOpen(); }} className="w-full text-left px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">Open</button>
@@ -83,7 +84,7 @@ function RowMenu({ opp, onStage, onDelete, onOpen }: { opp: Opp; onStage: (s: st
               <button key={k} type="button" onClick={() => { setOpen(false); onStage(k); }}
                 className="w-full flex items-center justify-between px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">{t}{k === opp.stage && <Check size={14} className="text-[#C94C1E]" />}</button>
             ))}
-          </div>
+          </FloatingMenu>
         </>
       )}
     </div>
