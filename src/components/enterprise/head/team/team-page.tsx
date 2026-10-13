@@ -14,6 +14,7 @@ import {
 } from "@/components/enterprise/head/kit";
 import { COACHING_PRIORITIES, TEAM_INSIGHTS, TEAM_KPI, TEAM_TREND, TEAM_WEEKS } from "@/lib/enterprise/head-demo-team";
 import { useTeam, tenureLabel, type TeamSdr } from "@/components/enterprise/head/team/use-team";
+import CoachingPlans from "@/components/enterprise/coaching/coaching-plans";
 
 type ColKey = "territory" | "tenure" | "goal" | "activity" | "connect" | "meetings" | "accepted" | "pipeline" | "health";
 const COLS: Array<{ key: ColKey; label: string }> = [
@@ -64,6 +65,7 @@ function liveInsights(sdrs: TeamSdr[]): Array<{ kind: string; title: string; bod
 export default function TeamPage() {
   const router = useRouter();
   const { sdrs, loading: teamLoading, demo } = useTeam();
+  const [coachOpen, setCoachOpen] = useState(false);
   const [q, setQ] = useState("");
   const [territory, setTerritory] = useState("All Territories");
   const [tenure, setTenure] = useState("All Tenures");
@@ -233,8 +235,9 @@ export default function TeamPage() {
         </Card>
 
         <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-5 content-start">
-          <Card title="Coaching Priorities" action={demo ? <ViewLink>View All</ViewLink> : undefined}>
-            {!demo && <EmptyNote title="No coaching priorities yet" text="Priorities appear once AEs leave feedback on booked meetings." />}
+          <CoachingPlans mode="head" limit={5} openCreate={coachOpen} onCreateHandled={() => setCoachOpen(false)} />
+          {demo && (
+          <Card title="Coaching Priorities" action={<ViewLink>View All</ViewLink>}>
             <ul className="space-y-3.5">
               {(demo ? COACHING_PRIORITIES : []).map((c, i) => (
                 <li key={c.label} className="flex items-center gap-3">
@@ -246,6 +249,7 @@ export default function TeamPage() {
               ))}
             </ul>
           </Card>
+          )}
           <Card title="Quick Actions">
             <div className="grid grid-cols-2 gap-2.5">
               {[
@@ -260,7 +264,7 @@ export default function TeamPage() {
                 const cls = "flex items-center gap-2.5 h-11 px-3 rounded-xl border border-slate-200 text-[13px] text-slate-700 hover:bg-slate-50";
                 return a.href
                   ? <Link key={a.label} href={a.href} className={cls}><Icon size={16} className="text-[#C94C1E]" />{a.label}</Link>
-                  : <button key={a.label} type="button" className={cls}><Icon size={16} className="text-violet-600" />{a.label}</button>;
+                  : <button key={a.label} type="button" onClick={() => setCoachOpen(true)} className={cls}><Icon size={16} className="text-violet-600" />{a.label}</button>;
               })}
             </div>
           </Card>

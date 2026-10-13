@@ -328,12 +328,12 @@ export function GhostBtn({ children, onClick }: { children: ReactNode; onClick: 
   return <button type="button" onClick={onClick} className="h-10 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">{children}</button>;
 }
 
-export function ProjectSelect({ projects, value, onChange }: { projects: Array<{ id: string; clientName: string }>; value: string; onChange: (v: string) => void }) {
+export function ProjectSelect({ projects, value, onChange, label = "Client" }: { projects: Array<{ id: string; clientName: string }>; value: string; onChange: (v: string) => void; label?: string }) {
   if (projects.length <= 1) return null;
   return (
-    <Field label="Client">
+    <Field label={label}>
       <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
-        <option value="">Choose a client…</option>
+        <option value="">{label === "Client" ? "Choose a client…" : `Choose ${label.toLowerCase().startsWith("sdr") ? "an" : "a"} ${label}…`}</option>
         {projects.map((p) => <option key={p.id} value={p.id}>{p.clientName}</option>)}
       </select>
     </Field>

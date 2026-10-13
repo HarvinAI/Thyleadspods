@@ -13,6 +13,7 @@ import {
   TONE, ViewLink, cx, type Tone,
 } from "@/components/enterprise/head/kit";
 import { NoteModal } from "@/components/notes/note-modal";
+import CoachingPlans from "@/components/enterprise/coaching/coaching-plans";
 import { useAuth } from "@/lib/auth-context";
 import { REJECTION_REASONS } from "@/lib/enterprise/head-demo";
 import { TEAM_WEEKS, profileFor, type SdrProfile } from "@/lib/enterprise/head-demo-team";
@@ -328,42 +329,6 @@ function ManagerNotes({ notes, onAdd }: { notes: Note[]; onAdd: () => void }) {
   );
 }
 
-function CoachingModal({ sdr, p, onClose, onSave }: { sdr: TeamSdr; p: SdrProfile; onClose: () => void; onSave: (plan: string) => void }) {
-  const [picked, setPicked] = useState<Set<string>>(new Set(p.actions));
-  const [focus, setFocus] = useState(p.skills[0]?.label || "");
-  return (
-    <>
-      <div className="fixed inset-0 z-[80] bg-black/40" onClick={onClose} />
-      <div className="fixed z-[80] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 p-6">
-        <h3 className="text-[17px] font-bold text-slate-900 inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />Coaching plan for {sdr.name}</h3>
-        <label className="block mt-4 text-[12.5px] font-semibold text-slate-700">Focus skill</label>
-        {p.skills.length > 0 ? (
-          <select value={focus} onChange={(e) => setFocus(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px]">
-            {p.skills.map((s) => <option key={s.label}>{s.label}</option>)}
-          </select>
-        ) : (
-          <input value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="e.g. Qualification" className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px]" />
-        )}
-        <p className="mt-4 text-[12.5px] font-semibold text-slate-700">Actions</p>
-        {p.actions.length === 0 && <p className="mt-1 text-[12.5px] text-slate-400">Add the focus above; the plan is saved as a manager note.</p>}
-        <ul className="mt-2 space-y-2">
-          {p.actions.map((a) => (
-            <li key={a}>
-              <label className="flex items-center gap-2.5 text-[13px] text-slate-700">
-                <input type="checkbox" className="accent-[#C94C1E]" checked={picked.has(a)} onChange={() => setPicked((s) => { const n = new Set(s); if (n.has(a)) n.delete(a); else n.add(a); return n; })} />{a}
-              </label>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-6 flex justify-end gap-2">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" onClick={() => onSave(`Coaching plan — focus: ${focus}. ${Array.from(picked).join("; ")}.`)}>Save plan</Button>
-        </div>
-      </div>
-    </>
-  );
-}
-
 function FeedbackTab({ p, first }: { p: SdrProfile; first: string }) {
   const rejected = p.meetings.filter((m) => m.outcome === "Rejected");
   if (isLive(p)) {
@@ -443,11 +408,16 @@ export default function SdrDetail({ id }: { id: string }) {
 
   return (
     <Page>
-      <Header sdr={sdr} profile={profile} onCoaching={() => setCoaching(true)} />
+      <Header sdr={sdr} profile={profile} onCoaching={() => { setTab("coaching"); setCoaching(true); }} />
       <Tabs className="mb-5" value={tab} onChange={setTab} tabs={[
         { key: "overview", label: "Overview" }, { key: "performance", label: "Performance" }, { key: "activity", label: "Activity" },
-        { key: "calls", label: "Calls & Meetings" }, { key: "feedback", label: "AE Feedback" },
+        { key: "calls", label: "Calls & Meetings" }, { key: "feedback", label: "AE Feedback" }, { key: "coaching", label: "Coaching" },
       ]} />
+
+      {tab === "coaching" && (
+        <CoachingPlans mode="head" member={sdr.email.toLowerCase()} presetMember={sdr.email.toLowerCase()} title={`${first}'s coaching plans`}
+          openCreate={coaching} onCreateHandled={() => setCoaching(false)} />
+      )}
 
       {tab === "overview" && (
         <>
@@ -455,7 +425,7 @@ export default function SdrDetail({ id }: { id: string }) {
           <div className="grid gap-5 grid-cols-1 [grid-template-areas:'trend'_'vs'_'ai'_'act'_'meet'_'skill'_'notes'] @min-[760px]:grid-cols-2 @min-[760px]:[grid-template-areas:'trend_vs'_'ai_skill'_'ai_act'_'meet_notes'] @min-[1240px]:grid-cols-[0.66fr_1.05fr_1fr_1.02fr] @min-[1240px]:[grid-template-areas:'trend_trend_vs_ai'_'act_meet_skill_notes'] [&>div>section]:h-full">
             <div className="[grid-area:trend]"><TrendCard p={profile} /></div>
             <div className="[grid-area:vs]"><VsTeamCard p={profile} first={first} /></div>
-            <div className="[grid-area:ai]"><AiSummary p={profile} onCoaching={() => setCoaching(true)} /></div>
+            <div className="[grid-area:ai]"><AiSummary p={profile} onCoaching={() => { setTab("coaching"); setCoaching(true); }} /></div>
             <div className="[grid-area:act]"><RecentActivity p={profile} /></div>
             <div className="[grid-area:meet]"><MeetingsTable p={profile} /></div>
             <div className="[grid-area:skill]"><SkillGaps p={profile} /></div>
@@ -510,10 +480,6 @@ export default function SdrDetail({ id }: { id: string }) {
           onClose={() => { setNoteOpen(false); setNoteText(""); }}
           onSave={() => { addNote({ by: me, at: stamp(), text: noteText.trim() }); setNoteOpen(false); setNoteText(""); }}
         />
-      )}
-      {coaching && (
-        <CoachingModal sdr={sdr} p={profile} onClose={() => setCoaching(false)}
-          onSave={(plan) => { addNote({ by: me, at: stamp(), text: plan }); setCoaching(false); }} />
       )}
     </Page>
   );

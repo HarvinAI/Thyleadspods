@@ -8,10 +8,13 @@ import {
 } from "lucide-react";
 import { BarChart, ChartLegend, Delta, cx } from "@/components/enterprise/head/kit";
 import { STAGE_TEXT, aeSend, inr, useAeActor, useAeData } from "@/components/enterprise/ae/ae-ui";
+import CoachingPlans from "@/components/enterprise/coaching/coaching-plans";
+import { useSearchParams } from "next/navigation";
 
 type Perf = {
   range: { year: number; q: number; start: number; end: number };
   quota: number;
+  quotaFromTargets?: boolean;
   sources: string[];
   kpis: { attainment: number; revenue: number; revenueDelta: number; openPipeline: number; openCount: number; coverage: number; winRate: number; winRateDelta: number; avgDeal: number; avgDealDelta: number };
   stages: Array<{ stage: string; label: string; count: number; amount: number }>;
@@ -95,6 +98,7 @@ function QuotaEditor({ quota, onSave }: { quota: number; onSave: (n: number) => 
 
 export default function AePerformance() {
   const actor = useAeActor();
+  const coachingId = useSearchParams()?.get("coaching") || undefined;
   const [now] = useState(() => new Date());
   const curQ = Math.floor(now.getMonth() / 3) + 1;
   const [period, setPeriod] = useState(`${now.getFullYear()}-${curQ}`);
@@ -163,7 +167,7 @@ export default function AePerformance() {
               <KpiCard icon={<Target size={18} />} tone="bg-orange-50 text-orange-500" label="Quota Attainment" value={data.quota ? `${k.attainment}%` : "—"}>
                 <div className="flex items-center justify-between gap-2"><span>{data.quota ? `${inr(k.revenue)} / ${inr(data.quota)}` : "No quota set"}</span></div>
                 <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#E8622C]" style={{ width: `${Math.min(100, k.attainment)}%` }} /></div>
-                <div className="mt-1.5"><QuotaEditor quota={data.quota} onSave={saveQuota} /></div>
+                <div className="mt-1.5">{data.quotaFromTargets ? <span className="text-[12.5px] text-slate-500">Set by your Head of SDR from monthly targets</span> : <QuotaEditor quota={data.quota} onSave={saveQuota} />}</div>
               </KpiCard>
               <KpiCard icon={<Trophy size={18} />} tone="bg-amber-50 text-amber-600" label="Closed Won Revenue" value={inr(k.revenue)}><Delta value={k.revenueDelta} suffix="%" plain="vs. last quarter" /></KpiCard>
               <KpiCard icon={<Coins size={18} />} tone="bg-rose-50 text-rose-500" label="Open Pipeline" value={inr(k.openPipeline)}>{k.openCount} opportunit{k.openCount === 1 ? "y" : "ies"}</KpiCard>
@@ -297,6 +301,7 @@ export default function AePerformance() {
             </div>
           </>
         ) : null}
+      <CoachingPlans mode="member" title="My Coaching" className="mt-5" openPlanId={coachingId} />
     </div>
   );
 }

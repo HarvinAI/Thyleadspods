@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isDemoCompanyId } from "@/lib/enterprise/demo-company";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
+import { loadCompanyTargets, meetingsLookup } from "@/lib/enterprise/member-targets";
 import Project from "@/lib/models/project";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
@@ -14,7 +15,7 @@ import HeyReachEvent from "@/lib/models/heyreach-event";
 import Template from "@/lib/models/template";
 import { dayKey, dayKeyToDate, shiftDay } from "@/lib/day-key";
 import {
-  DEFAULT_PRESET, LOST_STATUSES, daysOf, formatInrCompact, previousRange, proratedTarget, resolveRange, sanitizeRange,
+  DEFAULT_PRESET, LOST_STATUSES, daysOf, formatInrCompact, previousRange, proratedTarget, proratedTargetByMonth, resolveRange, sanitizeRange,
   type DateRange, type RangePreset,
 } from "@/lib/enterprise/command-center";
 import {
@@ -195,7 +196,13 @@ export async function GET(req: NextRequest) {
     pipeline: meetings.length > 0 || !demoCo,
   };
   const monthlyMeetTarget = projects.reduce((s, p) => s + (Number(p.monthlyTargetInternal) || 0), 0);
+  const myTargets = demoCo ? new Map() : await loadCompanyTargets(me.companyId);
+  const meetLookup = meetingsLookup(myTargets, me.email, monthlyMeetTarget);
   const target = (key: PerfKpiKey) => {
+    if (key === "meetings" && !demoCo) {
+      const t = proratedTargetByMonth(meetLookup, range);
+      if (t > 0) return Math.max(1, Math.round(t));
+    }
     const monthly = key === "meetings" && monthlyMeetTarget > 0 ? monthlyMeetTarget : MONTHLY_TARGETS[key];
     return Math.max(1, Math.round(proratedTarget(monthly, range)));
   };

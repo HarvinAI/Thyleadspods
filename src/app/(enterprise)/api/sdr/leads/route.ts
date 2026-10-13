@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isDemoCompanyId } from "@/lib/enterprise/demo-company";
-import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
+import { narrowToWorkspace, sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { LEAD_STATUSES, countBy, csvOf, loadLeadBook, type LeadStatus, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
 import { DEMO_SDR_LEADS } from "@/lib/enterprise/sdr-demo-accounts";
 
@@ -47,15 +47,15 @@ function dayMs(key: string): number {
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const me = await sdrIdentity(sp.get("actor") || "");
+  const me = await sdrIdentity(sp.get("actor") || "", { allowHead: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
 
-  const book = await loadLeadBook(me, sp.get("fresh") === "1");
+  const book = await loadLeadBook(narrowToWorkspace(me, sp.get("workspace") || ""), sp.get("fresh") === "1");
   const live = book.rows.length > 0 || !isDemoCompanyId(me.companyId);
   const rows = live ? book.rows : DEMO_SDR_LEADS.map((l) => ({ ...l, owner: me.name }));
 
   const val = (k: string) => { const v = (sp.get(k) || "").trim(); return v === ALL ? "" : v; };
-  const ownerRaw = (sp.get("owner") || "me").trim();
+  const ownerRaw = (sp.get("owner") || (me.head ? "all" : "me")).trim();
   const f: Filters = {
     q: val("q").toLowerCase(),
     account: val("account").toLowerCase(),
@@ -125,6 +125,7 @@ export async function GET(req: NextRequest) {
     live,
     me: { name: me.name, email: me.email },
     projects: me.projects,
+    head: !!me.head,
     stats: {
       total: { value: rows.length, period: addedCur, delta: delta(addedCur, addedPrev) },
       engaged: statStatus("Engaged"),

@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   let form: FormData;
   try { form = await req.formData(); }
   catch { return NextResponse.json({ error: "expected multipart/form-data" }, { status: 400 }); }
-  const me = await sdrIdentity(String(form.get("actor") || ""));
+  const me = await sdrIdentity(String(form.get("actor") || ""), { allowHead: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   const projectId = String(form.get("projectId") || "").trim() || (me.projectIds.length === 1 ? me.projectIds[0] : "");
   if (!projectId) return NextResponse.json({ error: "Pick which client these accounts are for." }, { status: 400 });

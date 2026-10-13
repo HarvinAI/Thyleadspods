@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CreditCard, Phone, ShieldCheck, User, Users } from "lucide-react";
+import { CreditCard, Phone, ShieldCheck, Sparkles, User, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { useAuth } from "@/lib/auth-context";
@@ -11,8 +11,9 @@ import PersonalTab from "@/components/enterprise/sdr/profile/personal-tab";
 import MyAes from "@/components/enterprise/sdr/profile/my-aes";
 import { BillingTab, LinkedinMark, LinkedinTab, NumbersTab, SecurityTab } from "@/components/enterprise/sdr/profile/other-tabs";
 import type { ProfileData, ProfileResponse } from "@/components/enterprise/sdr/profile/profile-types";
+import CoachingPlans from "@/components/enterprise/coaching/coaching-plans";
 
-type TabKey = "personal" | "billing" | "security" | "aes" | "numbers" | "linkedin";
+type TabKey = "personal" | "billing" | "security" | "aes" | "numbers" | "linkedin" | "coaching";
 
 const TABS: Array<{ key: TabKey; label: string; icon: LucideIcon | "linkedin" }> = [
   { key: "personal", label: "Personal Information", icon: User },
@@ -21,6 +22,7 @@ const TABS: Array<{ key: TabKey; label: string; icon: LucideIcon | "linkedin" }>
   { key: "aes", label: "My AEs", icon: Users },
   { key: "numbers", label: "My Numbers", icon: Phone },
   { key: "linkedin", label: "My LinkedIn Accounts", icon: "linkedin" },
+  { key: "coaching", label: "My Coaching", icon: Sparkles },
 ];
 
 function isTab(v: string | null): v is TabKey {
@@ -118,6 +120,7 @@ function ProfileInner() {
       {data && tab === "security" && <SecurityTab profile={data.profile} actor={actor} readOnly={readOnly} toast={toast} />}
       {tab === "numbers" && <NumbersTab actor={actor} toast={toast} />}
       {data && tab === "linkedin" && <LinkedinTab company={data.company} toast={toast} />}
+      {tab === "coaching" && <CoachingPlans mode="member" title="My coaching plans" openPlanId={params?.get("plan") || undefined} />}
 
       <Toast msg={msg} />
     </div>

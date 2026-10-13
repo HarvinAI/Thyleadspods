@@ -16,14 +16,21 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import NotificationBell from "@/components/enterprise/head/notification-bell";
 
-export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[] };
+export type HeadNavSub = { label: string; href: string; match: string[] };
+export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[]; subs?: HeadNavSub[] };
 
 export const HEAD_NAV: HeadNavItem[] = [
   { key: "command", href: "/", label: "Command Center", icon: SquareTerminal, match: ["/", "/command-center"] },
   { key: "team", href: "/team", label: "Team", icon: Users, match: ["/team"] },
   { key: "meetings", href: "/meetings", label: "Meetings", icon: CalendarDays, match: ["/meetings"] },
   { key: "inbox", href: "/inbox", label: "Inbox", icon: InboxIcon, match: ["/inbox"] },
-  { key: "accounts", href: "/accounts", label: "Accounts", icon: Building2, match: ["/accounts", "/signals"] },
+  {
+    key: "database", href: "/accounts", label: "Database Building", icon: Building2, match: ["/accounts", "/leads", "/signals"],
+    subs: [
+      { label: "Accounts", href: "/accounts", match: ["/accounts", "/signals"] },
+      { label: "Leads", href: "/leads", match: ["/leads"] },
+    ],
+  },
   { key: "campaigns", href: "/campaigns", label: "Campaigns", icon: Megaphone, match: ["/campaigns"] },
   { key: "templates", href: "/templates", label: "Templates", icon: FileText, match: ["/templates"] },
   { key: "dialer", href: "/dialer", label: "Dialer", icon: Phone, match: ["/dialer"] },
@@ -49,8 +56,12 @@ export function isHeadUser(user: { accountType?: string; entRole?: string } | nu
   return !!user && user.accountType === "enterprise" && user.entRole === "ent_admin";
 }
 
+function matchesPath(pathname: string, match: string[]): boolean {
+  return match.some((m) => (m === "/" ? pathname === "/" : pathname === m || pathname.startsWith(`${m}/`)));
+}
+
 function active(pathname: string, item: HeadNavItem): boolean {
-  return item.match.some((m) => (m === "/" ? pathname === "/" : pathname === m || pathname.startsWith(`${m}/`)));
+  return matchesPath(pathname, item.match);
 }
 
 function Sidebar() {
@@ -95,14 +106,32 @@ function Sidebar() {
           const on = active(pathname, item);
           const Icon = item.icon;
           return (
-            <Link key={item.key} href={item.href} title={collapsed ? item.label : undefined}
-              className={cx("relative flex items-center h-12 rounded-xl text-[15px] transition-colors",
-                collapsed ? "justify-center px-0" : "gap-3.5 px-4",
-                on ? "bg-[#7A4A3A]/70 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
-              {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#E56B2C]" />}
-              <Icon size={21} strokeWidth={1.6} className="shrink-0" />
-              {!collapsed && <span className="truncate">{item.label}</span>}
-            </Link>
+            <div key={item.key}>
+              <Link href={item.href} title={collapsed ? item.label : undefined}
+                className={cx("relative flex items-center h-12 rounded-xl text-[15px] transition-colors",
+                  collapsed ? "justify-center px-0" : "gap-3.5 px-4",
+                  on ? "bg-[#7A4A3A]/70 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
+                {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#E56B2C]" />}
+                <Icon size={21} strokeWidth={1.6} className="shrink-0" />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </Link>
+              {!collapsed && item.subs && (
+                <ul className="mt-0.5 mb-1.5 ml-[52px] space-y-0.5">
+                  {item.subs.map((sub) => {
+                    const subOn = on && matchesPath(pathname, sub.match);
+                    return (
+                      <li key={sub.label}>
+                        <Link href={sub.href} className={cx("flex items-center gap-2.5 h-7 text-[14px] rounded-md",
+                          subOn ? "text-[#F08A55] font-semibold" : "text-slate-300 hover:text-white")}>
+                          <span className={cx("w-1.5 h-1.5 rounded-full", subOn ? "bg-[#F08A55]" : "bg-slate-500")} />
+                          {sub.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           );
         })}
       </nav>

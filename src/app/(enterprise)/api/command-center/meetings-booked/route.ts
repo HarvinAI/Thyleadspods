@@ -6,6 +6,8 @@ import ClientDetail from "@/lib/models/client-detail";
 import ProjectAccount from "@/lib/models/project-account";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { enterpriseActor } from "@/lib/enterprise/enterprise";
+import { loadCompanyTargets, meetingsLookup } from "@/lib/enterprise/member-targets";
+import { proratedTargetByMonth } from "@/lib/enterprise/command-center";
 import { countsAsAchieved, MEETING_STATUS_LABELS, OUTREACH_STATUS_LABELS } from "@/lib/client-data";
 import { meetingDomainOf } from "@/lib/meeting-account-key";
 import { dayKey, daysInRange, rangeLabel, shiftDay } from "@/lib/day-key";
@@ -16,7 +18,6 @@ import {
   LOST_STATUSES,
   pct,
   previousRange,
-  proratedTarget,
   QUALIFIED_STATUSES,
   resolveRange,
   sanitizeRange,
@@ -92,6 +93,9 @@ export async function GET(req: NextRequest) {
   ]);
   const headEmails = new Set(memberDocs.filter((m) => m.entRole === "ent_admin").map((m) => m.email.toLowerCase()));
   const allProjectIds = projectDocs.map((p) => String(p.id)).filter(Boolean);
+  const monthTargets = await loadCompanyTargets(ent.companyId);
+  const projectTarget = (p: { sdrEmail?: string; monthlyTargetInternal?: number }, r: DateRange) =>
+    proratedTargetByMonth(meetingsLookup(monthTargets, String(p.sdrEmail || ""), Number(p.monthlyTargetInternal) || 0), r);
   const sdrProjects = projectDocs.filter((p) => !headEmails.has(String(p.sdrEmail || "").toLowerCase()) && !p.archived);
 
   const trendFrom = shiftDay(range.from, -span * 3);
@@ -123,7 +127,7 @@ export async function GET(req: NextRequest) {
   const pipelinePrev = inPrev
     .filter((r) => !LOST_STATUSES.has(String(r.meetingStatus || "")))
     .reduce((s, r) => s + (Number(r.contractAmount) || 0), 0);
-  const target = sdrProjects.reduce((s, p) => s + proratedTarget(Number(p.monthlyTargetInternal) || 0, range), 0);
+  const target = sdrProjects.reduce((s, p) => s + projectTarget(p, range), 0);
 
   const snapshots = await CampaignSnapshot.find({ projectId: { $in: allProjectIds } })
     .select("dailyReach").limit(500)
@@ -152,7 +156,7 @@ export async function GET(req: NextRequest) {
     return {
       label: rangeLabel(window.from, window.to),
       booked: count,
-      target: Math.round(sdrProjects.reduce((s, p) => s + proratedTarget(Number(p.monthlyTargetInternal) || 0, window), 0)),
+      target: Math.round(sdrProjects.reduce((s, p) => s + projectTarget(p, window), 0)),
       conversion: contacted >= 20 ? Number(((count / contacted) * 100).toFixed(1)) : null,
     };
   });
@@ -161,7 +165,7 @@ export async function GET(req: NextRequest) {
     .map((p) => {
       const mine = inNow.filter((r) => r.projectId === p.id);
       const minePrev = inPrev.filter((r) => r.projectId === p.id);
-      const t = proratedTarget(Number(p.monthlyTargetInternal) || 0, range);
+      const t = projectTarget(p, range);
       return {
         id: String(p.id),
         name: String(p.clientName || p.id),

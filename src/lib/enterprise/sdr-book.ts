@@ -170,7 +170,12 @@ async function cached<T>(key: string, fresh: boolean, load: () => Promise<T>): P
 }
 
 export function invalidateSdrBook(identity: SdrIdentity) {
-  for (const k of Array.from(CACHE.keys())) if (k.endsWith(`:${identity.email}`)) CACHE.delete(k);
+  const pids = new Set(identity.projectIds);
+  for (const k of Array.from(CACHE.keys())) {
+    const parts = k.split(":");
+    const keyPids = (parts[1] || "").split(",").filter(Boolean);
+    if (k.endsWith(`:${identity.email}`) || keyPids.some((p) => pids.has(p))) CACHE.delete(k);
+  }
 }
 
 type ThreadDoc = { leadEmail?: string; category?: string; lastReplyAt?: Date | null };
@@ -409,7 +414,8 @@ export function loadLeadBook(identity: SdrIdentity, fresh = false): Promise<Lead
           || pickExtra(aex, [/^location$/i, /headquarter/i, /location/i, /country/i, /^city$/i, /geography/i]);
         const linkedin = pickExtra(ex, [/contact.?linkedin/i, /^linkedin/i, /linkedin/i], /company/i);
         const phone = pickExtra(ex, [/phone/i, /mobile/i, /contact.?number/i, /^number$/i]);
-        const owner = pickExtra(ex, [/lead.?owner/i, /^owner$/i, /assigned/i, /^sdr$/i]) || identity.name;
+        const owner = pickExtra(ex, [/lead.?owner/i, /^owner$/i, /assigned/i, /^sdr$/i])
+          || (identity.head ? identity.projects.find((p) => p.id === sheet.projectId)?.clientName || identity.name : identity.name);
         const source = pickExtra(ex, [/lead.?source/i, /^source$/i]) || sourceLabel;
 
         const meetingAt = email ? meetingByEmail.get(email) : undefined;

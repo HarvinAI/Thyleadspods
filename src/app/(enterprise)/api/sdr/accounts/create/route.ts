@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const me = await sdrIdentity(String(body.actor || ""));
+  const me = await sdrIdentity(String(body.actor || ""), { allowHead: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   const projectId = String(body.projectId || "").trim() || (me.projectIds.length === 1 ? me.projectIds[0] : "");
   if (!projectId) return NextResponse.json({ error: "Pick which client this account is for." }, { status: 400 });

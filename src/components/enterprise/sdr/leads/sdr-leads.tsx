@@ -7,6 +7,8 @@ import {
   Ban, Building2, CalendarDays, Copy, Download, Ellipsis, Filter, Info, Mail, Phone, Plus, Send, Target, Upload, UserCheck, Users, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { isHeadUser } from "@/components/enterprise/head/head-shell";
+import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { RangePicker } from "@/components/enterprise/command-center/command-center-topbar";
@@ -28,6 +30,7 @@ type Stat = { value: number; period: number; delta: number };
 
 type Resp = {
   live: boolean;
+  head?: boolean;
   me: { name: string; email: string };
   projects: Array<{ id: string; clientName: string }>;
   stats: { total: Stat; engaged: Stat; interested: Stat; notInterested: Stat; meetings: Stat };
@@ -156,7 +159,10 @@ export default function SdrLeads() {
   const [industry, setIndustry] = useState("");
   const [status, setStatus] = useState("");
   const [source, setSource] = useState("");
-  const [owner, setOwner] = useState("me");
+  const headMode = isHeadUser(user) && !isSdrUser(user);
+  const defaultOwner = headMode ? "" : "me";
+  const [owner, setOwner] = useState(defaultOwner);
+  const [workspace, setWorkspace] = useState("");
   const [location, setLocation] = useState("");
   const [hasPhone, setHasPhone] = useState(false);
   const [hasLinkedin, setHasLinkedin] = useState(false);
@@ -188,8 +194,9 @@ export default function SdrLeads() {
     if (hasPhone) sp.set("hasPhone", "1");
     if (hasLinkedin) sp.set("hasLinkedin", "1");
     if (inCampaign) sp.set("inCampaign", inCampaign);
+    if (workspace) sp.set("workspace", workspace);
     return sp;
-  }, [actor, range, tab, page, per, owner, debQ, account, industry, status, source, location, hasPhone, hasLinkedin, inCampaign]);
+  }, [actor, range, tab, page, per, owner, debQ, account, industry, status, source, location, hasPhone, hasLinkedin, inCampaign, workspace]);
 
   useEffect(() => {
     if (!actor) return;
@@ -218,11 +225,11 @@ export default function SdrLeads() {
   const rows = data.items;
   const allOnPage = rows.length > 0 && rows.every((r) => checked.has(r.id));
   const tabCount = (k: string) => data.tabs.find((t) => t.key === k)?.count ?? 0;
-  const anyFilter = !!(debQ.trim() || account || industry || status || source || owner !== "me" || location || hasPhone || hasLinkedin || inCampaign || tab !== "all");
+  const anyFilter = !!(debQ.trim() || account || industry || status || source || owner !== defaultOwner || workspace || location || hasPhone || hasLinkedin || inCampaign || tab !== "all");
   const st = data.stats;
 
   function clearAll() {
-    setQ(""); setDebQ(""); setAccount(""); setIndustry(""); setStatus(""); setSource(""); setOwner("me");
+    setQ(""); setDebQ(""); setAccount(""); setIndustry(""); setStatus(""); setSource(""); setOwner(defaultOwner); setWorkspace("");
     setLocation(""); setHasPhone(false); setHasLinkedin(false); setInCampaign(""); setTab("all"); setPage(1);
   }
 
@@ -277,7 +284,7 @@ export default function SdrLeads() {
     return data.campaigns.filter((c) => pids.has(c.projectId));
   }, [campaignLeads, data.campaigns]);
 
-  const ownerOptions: Option[] = [{ value: "me", label: "Me" }, ...data.options.owner.filter((o) => o.value).map((o) => ({ value: o.value.toLowerCase(), label: o.value, count: o.count }))];
+  const ownerOptions: Option[] = [...(headMode ? [] : [{ value: "me", label: "Me" }]), ...data.options.owner.filter((o) => o.value).map((o) => ({ value: o.value.toLowerCase(), label: o.value, count: o.count }))];
   const selected = Array.from(checked.values());
   const from = data.filteredTotal ? (data.page - 1) * data.per + 1 : 0;
   const to = Math.min(data.filteredTotal, data.page * data.per);
@@ -288,7 +295,7 @@ export default function SdrLeads() {
       <div className="flex flex-wrap @min-[1000px]:flex-nowrap items-start justify-between gap-x-6 gap-y-3 mb-5">
         <div className="min-w-0 flex-1">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Leads</h1>
-          <p className="text-[15px] text-slate-500 mt-1">All your leads in one place. Track engagement, manage outreach, and move them to meetings.</p>
+          <p className="text-[15px] text-slate-500 mt-1">{headMode ? "Every lead across your SDR workspaces. Filter by SDR, track engagement and see what's moving to meetings." : "All your leads in one place. Track engagement, manage outreach, and move them to meetings."}</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
           <RangePicker preset={preset} range={range} onChange={({ preset: p, range: r }) => { setPreset(p); setRange(r || resolveRange(p)); setPage(1); }} />
@@ -343,6 +350,9 @@ export default function SdrLeads() {
           <LabeledSelect label="Industry" value={industry} options={data.options.industry} onChange={reset(setIndustry)} width={150} />
           <LabeledSelect label="Lead Status" value={status} options={data.options.status} onChange={reset(setStatus)} width={150} />
           <LabeledSelect label="Source" value={source} options={data.options.source} onChange={reset(setSource)} width={140} />
+          {data.head && data.projects.length > 1 && (
+            <LabeledSelect label="SDR" value={workspace} allLabel="All SDRs" options={data.projects.map((p) => ({ value: p.id, label: p.clientName }))} onChange={reset(setWorkspace)} width={160} />
+          )}
           <LabeledSelect label="Assigned To" value={owner} options={ownerOptions} onChange={reset(setOwner)} allLabel="Everyone" width={150} />
           <MoreFilters location={location} setLocation={reset(setLocation)} locations={data.options.location}
             hasPhone={hasPhone} setHasPhone={reset(setHasPhone)} hasLinkedin={hasLinkedin} setHasLinkedin={reset(setHasLinkedin)}
@@ -462,8 +472,8 @@ export default function SdrLeads() {
           summary={`Showing ${from.toLocaleString()}–${to.toLocaleString()} of ${data.filteredTotal.toLocaleString()} leads`} />
       </section>
 
-      {modal === "import" && <ImportLeadsModal actor={actor} projects={data.projects} onClose={() => setModal("")} onDone={(m) => { setModal(""); say(true, m); reload(); }} />}
-      {modal === "single" && <AddLeadModal actor={actor} projects={data.projects} onClose={() => setModal("")} onDone={(m) => { setModal(""); say(true, m); reload(); }} />}
+      {modal === "import" && <ImportLeadsModal actor={actor} projects={data.projects} head={!!data.head} onClose={() => setModal("")} onDone={(m) => { setModal(""); say(true, m); reload(); }} />}
+      {modal === "single" && <AddLeadModal actor={actor} projects={data.projects} head={!!data.head} onClose={() => setModal("")} onDone={(m) => { setModal(""); say(true, m); reload(); }} />}
       {modal === "campaign" && <CampaignModal targets={campaignTargets} count={campaignLeads.length} noun="lead" onClose={() => setModal("")} onPick={pushToCampaign} />}
       {toastNode}
     </div>
@@ -478,7 +488,7 @@ function BulkBtn({ icon: Icon, onClick, children }: { icon: React.ComponentType<
   );
 }
 
-function ImportLeadsModal({ actor, projects, onClose, onDone }: { actor: string; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (m: string) => void }) {
+function ImportLeadsModal({ actor, projects, onClose, onDone, head = false }: { actor: string; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (m: string) => void; head?: boolean }) {
   const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -486,8 +496,8 @@ function ImportLeadsModal({ actor, projects, onClose, onDone }: { actor: string;
 
   async function submit() {
     setErr("");
-    if (projects.length === 0) { setErr("No client is assigned to you yet. Ask your SDR Head to assign one."); return; }
-    if (!projectId) { setErr("Choose which client these leads are for."); return; }
+    if (projects.length === 0) { setErr(head ? "No SDR workspaces yet. Add SDRs from Team Settings first." : "No client is assigned to you yet. Ask your SDR Head to assign one."); return; }
+    if (!projectId) { setErr(head ? "Choose which SDR workspace these leads are for." : "Choose which client these leads are for."); return; }
     if (!file) { setErr("Choose a .csv or .xlsx file."); return; }
     setBusy(true);
     const fd = new FormData();
@@ -503,7 +513,7 @@ function ImportLeadsModal({ actor, projects, onClose, onDone }: { actor: string;
     <Modal title="Import leads" subtitle="Upload a CSV or Excel file. Leads are matched by email, so re-importing updates instead of duplicating." onClose={onClose}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={submit} busy={busy}>Import</PrimaryBtn></>}>
       <div className="space-y-4">
-        <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} />
+        <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} label={head ? "SDR workspace" : "Client"} />
         <Field label="File" hint="Columns like First Name, Last Name, Email, Job Title, Company Name, Domain, LinkedIn and Phone are detected automatically.">
           <label className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 py-5 cursor-pointer hover:border-[#C94C1E] hover:bg-[#FFFAF7]">
             <Upload size={20} className="text-[#C94C1E]" />
@@ -517,7 +527,7 @@ function ImportLeadsModal({ actor, projects, onClose, onDone }: { actor: string;
   );
 }
 
-function AddLeadModal({ actor, projects, onClose, onDone }: { actor: string; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (m: string) => void }) {
+function AddLeadModal({ actor, projects, onClose, onDone, head = false }: { actor: string; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (m: string) => void; head?: boolean }) {
   const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
   const [f, setF] = useState({ firstName: "", lastName: "", email: "", title: "", company: "", domain: "", linkedin: "", phone: "", location: "" });
   const [busy, setBusy] = useState(false);
@@ -527,8 +537,8 @@ function AddLeadModal({ actor, projects, onClose, onDone }: { actor: string; pro
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
     setErr("");
-    if (projects.length === 0) { setErr("No client is assigned to you yet. Ask your SDR Head to assign one."); return; }
-    if (!projectId) { setErr("Choose which client this lead is for."); return; }
+    if (projects.length === 0) { setErr(head ? "No SDR workspaces yet. Add SDRs from Team Settings first." : "No client is assigned to you yet. Ask your SDR Head to assign one."); return; }
+    if (!projectId) { setErr(head ? "Choose which SDR workspace this lead is for." : "Choose which client this lead is for."); return; }
     if (!f.firstName.trim() && !f.lastName.trim()) { setErr("Enter the lead's name."); return; }
     if (!f.email.trim() && !f.linkedin.trim()) { setErr("Add a work email or a LinkedIn profile."); return; }
     setBusy(true);
@@ -546,7 +556,7 @@ function AddLeadModal({ actor, projects, onClose, onDone }: { actor: string; pro
     <Modal title="Add a lead" onClose={onClose} width={560}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => submit()} busy={busy}>Add lead</PrimaryBtn></>}>
       <form onSubmit={submit} className="grid grid-cols-1 @min-[400px]:grid-cols-2 gap-3.5">
-        <div className="@min-[400px]:col-span-2"><ProjectSelect projects={projects} value={projectId} onChange={setProjectId} /></div>
+        <div className="@min-[400px]:col-span-2"><ProjectSelect projects={projects} value={projectId} onChange={setProjectId} label={head ? "SDR workspace" : "Client"} /></div>
         <Field label="First name *"><input className={inputCls} value={f.firstName} onChange={set("firstName")} placeholder="Divya" /></Field>
         <Field label="Last name"><input className={inputCls} value={f.lastName} onChange={set("lastName")} placeholder="Patel" /></Field>
         <Field label="Work email"><input className={inputCls} type="email" value={f.email} onChange={set("email")} placeholder="divya@acme.com" /></Field>

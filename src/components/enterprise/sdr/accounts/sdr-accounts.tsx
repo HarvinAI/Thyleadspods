@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDownUp, Building2, CalendarDays, ChevronDown, ChevronUp, Download, Eye, FileSpreadsheet, Info, Mail, MailOpen,
-  MoreVertical, Phone, Plus, Radio, Reply, Send, Star, StarOff, Target, X,
+  MoreVertical, Phone, Plus, Radio, Reply, Send, Star, StarOff, Target, UserPlus, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
@@ -27,6 +27,7 @@ type Row = {
 
 type Resp = {
   live: boolean;
+  head?: boolean;
   projects: Array<{ id: string; clientName: string }>;
   stats: { total: number; netNew: number; engaged: number; engagedPct: number; engagedDelta: number; priority: number; quarter: string };
   options: { tech: Option[]; industry: Option[]; size: Option[]; stage: Option[] };
@@ -122,6 +123,7 @@ export default function SdrAccounts() {
   const [industry, setIndustry] = useState("");
   const [size, setSize] = useState("");
   const [stage, setStage] = useState("");
+  const [workspace, setWorkspace] = useState("");
   const [sort, setSort] = useState("-fit");
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(10);
@@ -129,7 +131,8 @@ export default function SdrAccounts() {
   const [doneKey, setDoneKey] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [checked, setChecked] = useState<Map<string, Row>>(new Map());
-  const [modal, setModal] = useState<"" | "import" | "single" | "campaign">("");
+  const [modal, setModal] = useState<"" | "import" | "single" | "campaign" | "assign">("");
+  const [assignRows, setAssignRows] = useState<Row[]>([]);
   const [campaignRows, setCampaignRows] = useState<Row[]>([]);
   const [tick, setTick] = useState(0);
   const fresh = useRef(false);
@@ -156,8 +159,9 @@ export default function SdrAccounts() {
     if (industry) sp.set("industry", industry);
     if (size) sp.set("size", size);
     if (stage) sp.set("stage", stage);
+    if (workspace) sp.set("workspace", workspace);
     return sp;
-  }, [actor, sort, page, per, debQ, card, tech, industry, size, stage]);
+  }, [actor, sort, page, per, debQ, card, tech, industry, size, stage, workspace]);
 
   useEffect(() => {
     if (!actor) return;
@@ -184,12 +188,14 @@ export default function SdrAccounts() {
   const s = data.stats;
   const rows = data.items;
   const live = data.live;
+  const head = !!data.head;
+  const wsLabel = head ? "SDR workspace" : "Client";
   const keyOf = (r: Row) => `${r.projectId}|${r.domain}`;
   const allOnPage = rows.length > 0 && rows.every((r) => checked.has(keyOf(r)));
-  const anyFilter = !!(debQ.trim() || card || tech || industry || size || stage);
+  const anyFilter = !!(debQ.trim() || card || tech || industry || size || stage || workspace);
 
   function toggleCard(c: Card) { setCard((cur) => (cur === c ? "" : c)); setPage(1); }
-  function clearAll() { setQ(""); setDebQ(""); setCard(""); setTech(""); setIndustry(""); setSize(""); setStage(""); setPage(1); if (params.get("q") || params.get("priority")) router.replace("/accounts"); }
+  function clearAll() { setQ(""); setDebQ(""); setCard(""); setTech(""); setIndustry(""); setSize(""); setStage(""); setWorkspace(""); setPage(1); if (params.get("q") || params.get("priority")) router.replace("/accounts"); }
 
   const detailHref = (r: Row, contacts?: boolean) => {
     const sp = new URLSearchParams();
@@ -232,6 +238,12 @@ export default function SdrAccounts() {
     if (!ok) say(false, "Export failed. Try again.");
   }
 
+  function openAssign(list: Row[]) {
+    if (demoGuard() || list.length === 0) return;
+    setAssignRows(list);
+    setModal("assign");
+  }
+
   function openCampaign(list: Row[]) {
     if (demoGuard() || list.length === 0) return;
     setCampaignRows(list);
@@ -267,8 +279,8 @@ export default function SdrAccounts() {
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 mb-5">
         <div className="min-w-0">
-          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">My Accounts</h1>
-          <p className="text-[15px] text-slate-500 mt-1">All your target accounts in one place. Research, plan and execute outreach with Harvin.</p>
+          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{head ? "Accounts" : "My Accounts"}</h1>
+          <p className="text-[15px] text-slate-500 mt-1">{head ? "Every target account across your SDR workspaces. Filter by SDR, import into a workspace, or assign accounts to an SDR." : "All your target accounts in one place. Research, plan and execute outreach with Harvin."}</p>
         </div>
         <SplitButton label="Add Accounts" icon={<Plus size={17} />} onMain={() => setModal("import")}
           items={[
@@ -357,6 +369,10 @@ export default function SdrAccounts() {
           <LabeledSelect label="Industry" value={industry} options={data.options.industry} onChange={(v) => { setIndustry(v); setPage(1); }} width={150} />
           <LabeledSelect label="Company Size" value={size} options={data.options.size} onChange={(v) => { setSize(v); setPage(1); }} width={150} />
           <LabeledSelect label="Account Stage" value={stage} options={data.options.stage} onChange={(v) => { setStage(v); setPage(1); }} width={160} />
+          {head && data.projects.length > 1 && (
+            <LabeledSelect label="SDR" value={workspace} allLabel="All SDRs" options={data.projects.map((p) => ({ value: p.id, label: p.clientName }))}
+              onChange={(v) => { setWorkspace(v); setPage(1); setChecked(new Map()); }} width={170} />
+          )}
           <div className="flex-1" />
           <button type="button" onClick={() => exportRows()} title="Download the filtered accounts as CSV"
             className="w-11 h-11 rounded-xl border border-slate-200 grid place-items-center text-slate-600 hover:bg-slate-50 shrink-0" aria-label="Export">
@@ -368,6 +384,7 @@ export default function SdrAccounts() {
           <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#F3C3AE] bg-[#FFFAF7] px-3.5 py-2">
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
             <BulkBtn icon={Send} onClick={() => openCampaign(selected)}>Add to campaign</BulkBtn>
+            {head && <BulkBtn icon={UserPlus} onClick={() => openAssign(selected)}>Assign to SDR</BulkBtn>}
             <BulkBtn icon={Star} onClick={() => setPriority(selected, true)}>Mark priority</BulkBtn>
             <BulkBtn icon={StarOff} onClick={() => setPriority(selected, false)}>Remove priority</BulkBtn>
             <BulkBtn icon={Download} onClick={() => exportRows(selected)}>Export</BulkBtn>
@@ -430,7 +447,7 @@ export default function SdrAccounts() {
                             <span className="truncate">{r.name}</span>
                             {r.priority && <Star size={13} className="fill-amber-400 text-amber-500 shrink-0" />}
                           </span>
-                          {data.projects.length > 1 && <span className="block text-[11.5px] text-slate-400 truncate max-w-[190px]">{r.clientName}</span>}
+                          {(head || data.projects.length > 1) && <span className="block text-[11.5px] text-slate-400 truncate max-w-[190px]">{r.clientName}</span>}
                         </span>
                       </Link>
                     </td>
@@ -471,6 +488,7 @@ export default function SdrAccounts() {
                       <KebabMenu trigger={<MoreVertical size={17} />} items={[
                         { label: "View account", icon: Eye, onClick: () => router.push(detailHref(r)) },
                         { label: "Add to campaign", icon: Send, onClick: () => openCampaign([r]) },
+                        ...(head ? [{ label: "Assign to SDR", icon: UserPlus, onClick: () => openAssign([r]) }] : []),
                         { label: r.priority ? "Unmark priority" : "Mark as priority", icon: r.priority ? StarOff : Star, onClick: () => setPriority([r], !r.priority) },
                         { label: "Export", icon: Download, onClick: () => exportRows([r]) },
                       ]} />
@@ -486,8 +504,10 @@ export default function SdrAccounts() {
           summary={`Showing ${from.toLocaleString()}–${to.toLocaleString()} of ${data.filteredTotal.toLocaleString()} accounts`} />
       </section>
 
-      {modal === "import" && <ImportModal actor={actor} projects={data.projects} live={live} onClose={() => setModal("")} onDone={(msg) => { setModal(""); say(true, msg); reload(); }} onError={(m) => say(false, m)} />}
-      {modal === "single" && <SingleModal actor={actor} projects={data.projects} onClose={() => setModal("")} onDone={(msg) => { setModal(""); say(true, msg); reload(); }} />}
+      {modal === "assign" && <AssignModal actor={actor} rows={assignRows} projects={data.projects} onClose={() => setModal("")}
+        onDone={(msg) => { setModal(""); setChecked(new Map()); say(true, msg); reload(); }} />}
+      {modal === "import" && <ImportModal actor={actor} projects={data.projects} live={live} label={wsLabel} onClose={() => setModal("")} onDone={(msg) => { setModal(""); say(true, msg); reload(); }} onError={(m) => say(false, m)} />}
+      {modal === "single" && <SingleModal actor={actor} projects={data.projects} label={wsLabel} onClose={() => setModal("")} onDone={(msg) => { setModal(""); say(true, msg); reload(); }} />}
       {modal === "campaign" && <CampaignModal targets={campaignTargets} count={campaignRows.length} noun="account" onClose={() => setModal("")} onPick={pushToCampaign} />}
       {toastNode}
     </div>
@@ -506,9 +526,10 @@ function BulkBtn({ icon: Icon, onClick, children }: { icon: React.ComponentType<
   );
 }
 
-function ImportModal({ actor, projects, live, onClose, onDone, onError }: {
-  actor: string; projects: Array<{ id: string; clientName: string }>; live: boolean; onClose: () => void; onDone: (msg: string) => void; onError: (m: string) => void;
+function ImportModal({ actor, projects, live, onClose, onDone, onError, label = "Client" }: {
+  actor: string; projects: Array<{ id: string; clientName: string }>; live: boolean; onClose: () => void; onDone: (msg: string) => void; onError: (m: string) => void; label?: string;
 }) {
+  const noun = label === "Client" ? "client" : "SDR workspace";
   const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
   const [opened, setOpened] = useState(projects.length === 1);
   const [uploading, setUploading] = useState(false);
@@ -542,19 +563,19 @@ function ImportModal({ actor, projects, live, onClose, onDone, onError }: {
   }
 
   return (
-    <Modal title="Import accounts" subtitle="Choose which client these accounts are for. You'll match your file's columns next." onClose={onClose}
-      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => { if (!projectId) { setErr("Choose which client these accounts are for."); return; } setOpened(true); }} busy={false}>Continue</PrimaryBtn></>}>
+    <Modal title="Import accounts" subtitle={`Choose which ${noun} these accounts are for. You'll match your file's columns next.`} onClose={onClose}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => { if (!projectId) { setErr(`Choose which ${noun} these accounts are for.`); return; } setOpened(true); }} busy={false}>Continue</PrimaryBtn></>}>
       <div className="space-y-4">
-        {!live && projects.length === 0 && <p className="text-[13px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">No client is assigned to you yet, so there is nowhere to import into.</p>}
-        <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} />
+        {projects.length === 0 && <p className="text-[13px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">{label === "Client" ? "No client is assigned to you yet, so there is nowhere to import into." : "No SDR workspaces yet. Add SDRs from Team Settings first."}</p>}
+        <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} label={label} />
         {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
       </div>
     </Modal>
   );
 }
 
-function SingleModal({ actor, projects, onClose, onDone }: {
-  actor: string; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (msg: string) => void;
+function SingleModal({ actor, projects, onClose, onDone, label = "Client" }: {
+  actor: string; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (msg: string) => void; label?: string;
 }) {
   const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
   const [f, setF] = useState({ company: "", domain: "", industry: "", employees: "", location: "", revenue: "", tech: "" });
@@ -565,8 +586,8 @@ function SingleModal({ actor, projects, onClose, onDone }: {
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
     setErr("");
-    if (projects.length === 0) { setErr("No client is assigned to you yet. Ask your SDR Head to assign one."); return; }
-    if (!projectId) { setErr("Choose which client this account is for."); return; }
+    if (projects.length === 0) { setErr(label === "Client" ? "No client is assigned to you yet. Ask your SDR Head to assign one." : "No SDR workspaces yet. Add SDRs from Team Settings first."); return; }
+    if (!projectId) { setErr(`Choose which ${label === "Client" ? "client" : "SDR workspace"} this account is for.`); return; }
     if (!f.domain.trim()) { setErr("Website domain is required."); return; }
     setBusy(true);
     const r = await fetch("/api/sdr/accounts/create", {
@@ -583,7 +604,7 @@ function SingleModal({ actor, projects, onClose, onDone }: {
     <Modal title="Add a single account" onClose={onClose}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => submit()} busy={busy}>Add account</PrimaryBtn></>}>
       <form onSubmit={submit} className="grid grid-cols-1 @min-[400px]:grid-cols-2 gap-3.5">
-        <div className="@min-[400px]:col-span-2"><ProjectSelect projects={projects} value={projectId} onChange={setProjectId} /></div>
+        <div className="@min-[400px]:col-span-2"><ProjectSelect projects={projects} value={projectId} onChange={setProjectId} label={label} /></div>
         <Field label="Company name"><input className={inputCls} value={f.company} onChange={set("company")} placeholder="Acme Corp" /></Field>
         <Field label="Website domain *"><input className={inputCls} value={f.domain} onChange={set("domain")} placeholder="acme.com" /></Field>
         <Field label="Industry"><input className={inputCls} value={f.industry} onChange={set("industry")} placeholder="SaaS" /></Field>
@@ -594,6 +615,63 @@ function SingleModal({ actor, projects, onClose, onDone }: {
         {err && <p className="@min-[400px]:col-span-2 text-[12.5px] text-rose-600">{err}</p>}
         <button type="submit" className="hidden" />
       </form>
+    </Modal>
+  );
+}
+
+function AssignModal({ actor, rows, projects, onClose, onDone }: {
+  actor: string; rows: Row[]; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (msg: string) => void;
+}) {
+  const from = new Set(rows.map((r) => r.projectId));
+  const choices = projects.filter((p) => !(from.size === 1 && from.has(p.id)));
+  const [projectId, setProjectId] = useState(choices.length === 1 ? choices[0].id : "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const target = projects.find((p) => p.id === projectId);
+
+  async function assign() {
+    setErr("");
+    if (!projectId) { setErr("Choose the SDR to assign these accounts to."); return; }
+    setBusy(true);
+    let added = 0, existed = 0, failed = 0;
+    for (const r of rows) {
+      if (r.projectId === projectId) { existed += 1; continue; }
+      const res = await fetch("/api/sdr/accounts/create", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actor, projectId, domain: r.domain, company: r.name, industry: r.industry, employees: r.employees,
+          revenue: r.revenue, location: r.location, tech: r.tech.join(", "),
+        }),
+      }).catch(() => null);
+      const j = res ? await res.json().catch(() => ({})) : {};
+      if (!res?.ok) failed += 1;
+      else if (j.existed) existed += 1;
+      else added += 1;
+    }
+    setBusy(false);
+    if (failed && !added && !existed) { setErr("Could not assign these accounts. Check that the SDR's import format allows them."); return; }
+    const parts = [`${added} assigned`];
+    if (existed) parts.push(`${existed} already with ${target?.clientName || "that SDR"}`);
+    if (failed) parts.push(`${failed} failed`);
+    onDone(`${target?.clientName || "SDR"}: ${parts.join(", ")}.`);
+  }
+
+  return (
+    <Modal title="Assign to SDR" subtitle={`Add ${rows.length === 1 ? rows[0].name : `${rows.length} accounts`} to an SDR's workspace so they can work ${rows.length === 1 ? "it" : "them"}.`} onClose={onClose}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={assign} busy={busy}>Assign</PrimaryBtn></>}>
+      <div className="space-y-4">
+        {choices.length === 0
+          ? <p className="text-[13px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">There is no other SDR workspace to assign to. Add SDRs from Team Settings first.</p>
+          : (
+            <Field label="SDR">
+              <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className={inputCls}>
+                <option value="">Choose an SDR…</option>
+                {choices.map((p) => <option key={p.id} value={p.id}>{p.clientName}</option>)}
+              </select>
+            </Field>
+          )}
+        {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
+      </div>
     </Modal>
   );
 }

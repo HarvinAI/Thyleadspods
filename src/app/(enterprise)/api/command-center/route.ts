@@ -9,6 +9,8 @@ import AccountNews from "@/lib/models/account-news";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import ClientCampaign from "@/lib/models/client-campaign";
 import { enterpriseActor } from "@/lib/enterprise/enterprise";
+import { loadCompanyTargets, meetingsLookup } from "@/lib/enterprise/member-targets";
+import { proratedTargetByMonth } from "@/lib/enterprise/command-center";
 import { countsAsAchieved } from "@/lib/client-data";
 import { getCalendarEvents } from "@/lib/google-calendar";
 import { dayKey, dayKeyToDate, daysInRange, rangeLabel, todayKey } from "@/lib/day-key";
@@ -22,7 +24,6 @@ import {
   minutesOfDay,
   pct,
   previousRange,
-  proratedTarget,
   QUALIFIED_STATUSES,
   resolveRange,
   sanitizeRange,
@@ -160,6 +161,9 @@ export async function GET(req: NextRequest) {
     memberDocs.filter((m) => m.entRole === "ent_admin").map((m) => String(m.email || "").toLowerCase()),
   );
   const allProjectIds = projectDocs.map((p) => String(p.id)).filter(Boolean);
+  const monthTargets = await loadCompanyTargets(ent.companyId);
+  const projectTarget = (p: { sdrEmail?: string; monthlyTargetInternal?: number }, r: DateRange) =>
+    proratedTargetByMonth(meetingsLookup(monthTargets, String(p.sdrEmail || ""), Number(p.monthlyTargetInternal) || 0), r);
   const sdrProjects = projectDocs.filter((p) => !headEmails.has(String(p.sdrEmail || "").toLowerCase()) && !p.archived);
 
   const windowFrom = [prev.from, range.from, today].sort()[0];
@@ -180,8 +184,8 @@ export async function GET(req: NextRequest) {
   const now = bucketFor(rows, range);
   const before = bucketFor(rows, prev);
 
-  const targetNow = sdrProjects.reduce((s, p) => s + proratedTarget(Number(p.monthlyTargetInternal) || 0, range), 0);
-  const targetPrev = sdrProjects.reduce((s, p) => s + proratedTarget(Number(p.monthlyTargetInternal) || 0, prev), 0);
+  const targetNow = sdrProjects.reduce((s, p) => s + projectTarget(p, range), 0);
+  const targetPrev = sdrProjects.reduce((s, p) => s + projectTarget(p, prev), 0);
   const attainNow = targetNow > 0 ? Math.round((now.held / targetNow) * 100) : 0;
   const attainPrev = targetPrev > 0 ? Math.round((before.held / targetPrev) * 100) : 0;
 
@@ -545,7 +549,7 @@ export async function GET(req: NextRequest) {
     const mine = rows.filter((r) => r.projectId === p.id);
     const a = bucketFor(mine, range);
     const b = bucketFor(mine, prev);
-    const target = proratedTarget(Number(p.monthlyTargetInternal) || 0, range);
+    const target = projectTarget(p, range);
     return {
       id: String(p.id),
       name: String(p.clientName || p.id),

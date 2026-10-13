@@ -294,3 +294,21 @@ export function quoteForDay(now: Date = new Date()): string {
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 9973;
   return HEADER_QUOTES[h % HEADER_QUOTES.length];
 }
+
+export function proratedTargetByMonth(monthly: (monthKey: string) => number, range: DateRange): number {
+  let total = 0;
+  let cursor = range.from;
+  while (cursor <= range.to) {
+    const d = dayKeyToDate(cursor);
+    const year = d.getFullYear();
+    const month = d.getMonth();
+    const lastOfMonth = new Date(year, month + 1, 0).getDate();
+    const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+    const monthEndKey = `${monthKey}-${String(lastOfMonth).padStart(2, "0")}`;
+    const sliceEnd = monthEndKey < range.to ? monthEndKey : range.to;
+    const value = Number(monthly(monthKey)) || 0;
+    if (value > 0) total += (value * daysInRange(cursor, sliceEnd)) / lastOfMonth;
+    cursor = shiftDay(sliceEnd, 1);
+  }
+  return total;
+}

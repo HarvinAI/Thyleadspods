@@ -20,6 +20,7 @@ import {
   type ActivityKind, type ChipTone, type HomeAccount, type HomePayload, type HomeScheduleItem, type HomeTag, type ReasonKind, type ScheduleKind,
 } from "@/lib/enterprise/sdr-demo-home";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
+import CoachingPlans from "@/components/enterprise/coaching/coaching-plans";
 
 const CACHE: { key: string; data: HomePayload | null } = { key: "", data: null };
 
@@ -480,6 +481,7 @@ export default function SdrHome() {
         </div>
       </div>
 
+      <CoachingPlans mode="member" title="Your coaching plan" hideWhenEmpty limit={3} className="mb-5" />
       <div className="grid gap-5 items-start @min-[1180px]:grid-cols-[minmax(0,1fr)_360px] @min-[1450px]:grid-cols-[minmax(0,1fr)_400px]">
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-4 pt-4 pb-4 min-w-0">
           <header className="flex items-start justify-between gap-3 px-1 mb-3 flex-wrap">

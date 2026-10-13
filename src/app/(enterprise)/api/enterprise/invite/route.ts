@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import MemberTarget from "@/lib/models/member-target";
+import { monthKeyOf } from "@/lib/enterprise/member-targets";
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
@@ -158,6 +160,19 @@ export async function PATCH(req: NextRequest) {
 
   const r = await UserModel.updateOne({ email, companyId: actor.companyId }, { $set: set });
   if (!r.matchedCount) return NextResponse.json({ error: "Not part of your company" }, { status: 404 });
+
+  if (admin && body.monthlyTarget !== undefined) {
+    const role = await UserModel.findOne({ email, companyId: actor.companyId }).select("entRole").lean<{ entRole?: string } | null>();
+    if (role?.entRole === "sdr" || role?.entRole === "ae") {
+      const month = monthKeyOf();
+      const existing = await MemberTarget.findOne({ companyId: actor.companyId, email, month }).select("revenue").lean<{ revenue?: number } | null>();
+      await MemberTarget.updateOne(
+        { companyId: actor.companyId, email, month },
+        { $set: { role: role.entRole, meetings: Number(body.monthlyTarget) || 0, revenue: Number(existing?.revenue) || 0, updatedBy: actor.email } },
+        { upsert: true },
+      ).catch(() => undefined);
+    }
+  }
 
   const after = await UserModel.findOne({ email }).select("name region monthlyTarget weeklyTarget entRole")
     .lean<{ name?: string; region?: string; monthlyTarget?: number; weeklyTarget?: number; entRole?: string } | null>();

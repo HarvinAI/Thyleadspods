@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { DEMO_TEAM_MEMBERS } from "@/lib/enterprise/head-demo-ops";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import FloatingMenu from "@/components/floating-menu";
+import MonthlyTargets from "./monthly-targets";
 
 type Member = {
   id: string; name: string; email: string; role: string; status: string; verified: boolean;
@@ -221,6 +222,8 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
           </ul>
         )}
       </Card>
+
+      <MonthlyTargets actorEmail={actorEmail} />
 
       <Card>
         <div className="flex items-center gap-2.5 flex-wrap mb-3">

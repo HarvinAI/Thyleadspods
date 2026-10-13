@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { enterpriseCanEditFormat } from "@/lib/enterprise/enterprise";
 import * as XLSX from "xlsx";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
@@ -88,7 +89,7 @@ export async function GET(req: NextRequest) {
     excludedCols: sheet?.templateExcludedAccountsCols || [],
     presetKey,
     presetLabel,
-    canEditMandatory: role === "admin" || role === "superadmin",
+    canEditMandatory: role === "admin" || role === "superadmin" || await enterpriseCanEditFormat(actor, projectId),
   });
 }
 
@@ -99,7 +100,7 @@ export async function POST(req: NextRequest) {
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   const role = await actorRole(String(body.actor || ""));
   if (!isStaff(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const isAdmin = role === "admin" || role === "superadmin";
+  const isAdmin = role === "admin" || role === "superadmin" || await enterpriseCanEditFormat(String(body.actor || ""), String(body.projectId || ""));
   await connectDB();
   const slugCol = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
 

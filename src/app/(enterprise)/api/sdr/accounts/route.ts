@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isDemoCompanyId } from "@/lib/enterprise/demo-company";
-import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
+import { narrowToWorkspace, sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { ACCOUNT_STAGES, SIZE_ORDER, countBy, csvOf, loadAccountBook, type SdrAccountRow } from "@/lib/enterprise/sdr-book";
 import { DEMO_SDR_ACCOUNTS } from "@/lib/enterprise/sdr-demo-accounts";
 
@@ -48,10 +48,10 @@ function quarterLabel(now = new Date()): string {
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const me = await sdrIdentity(sp.get("actor") || "");
+  const me = await sdrIdentity(sp.get("actor") || "", { allowHead: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
 
-  const book = await loadAccountBook(me, sp.get("fresh") === "1");
+  const book = await loadAccountBook(narrowToWorkspace(me, sp.get("workspace") || ""), sp.get("fresh") === "1");
   const live = book.rows.length > 0 || !isDemoCompanyId(me.companyId);
   const rows = live ? book.rows : DEMO_SDR_ACCOUNTS;
 
@@ -98,6 +98,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     live,
     projects: me.projects,
+    head: !!me.head,
     viaImpersonation: me.viaImpersonation,
     stats: {
       total,

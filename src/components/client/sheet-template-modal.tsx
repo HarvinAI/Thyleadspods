@@ -221,7 +221,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
             </div>
             <div className="px-4 py-3">
               <p className="text-[11.5px] text-slate-600 mb-2.5">
-                Choose which columns to include and reorder them, or <span className="font-semibold text-slate-700">add your own</span> below. {canEditMandatory ? <>As an admin you can click a column&apos;s <span className="font-semibold text-[#C94C1E]">Req/Opt</span> badge to set which are <span className="font-semibold">mandatory</span> (rows missing them are rejected on import).</> : <><span className="text-[#C94C1E] font-semibold">Req</span> columns are mandatory and can&apos;t be unselected.</>}
+                Choose which columns to include and reorder them, or <span className="font-semibold text-slate-700">add your own</span> below. {canEditMandatory ? <>Click a column&apos;s <span className="font-semibold text-[#C94C1E]">Req/Opt</span> badge to set which are <span className="font-semibold">mandatory</span> (rows missing them are rejected on import).</> : <><span className="text-[#C94C1E] font-semibold">Req</span> columns are mandatory and can&apos;t be unselected.</>}
               </p>
 
               {loading ? (

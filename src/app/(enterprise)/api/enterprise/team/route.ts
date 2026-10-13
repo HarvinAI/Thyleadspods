@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import ClientDetail from "@/lib/models/client-detail";
 import { enterpriseActor, companyMembers } from "@/lib/enterprise/enterprise";
 import { companyProjectIds } from "@/lib/meeting-scope";
+import { loadCompanyTargets, monthKeyOf } from "@/lib/enterprise/member-targets";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -38,6 +39,8 @@ export async function GET(req: NextRequest) {
 
   await connectDB();
   const members = await companyMembers(actor.companyId);
+  const thisMonth = monthKeyOf();
+  const monthTargets = await loadCompanyTargets(actor.companyId, [thisMonth]);
 
   const pids = await companyProjectIds(actor.companyId);
   const filter: Record<string, unknown> = { projectId: { $in: pids } };
@@ -66,7 +69,8 @@ export async function GET(req: NextRequest) {
     const achieved = meetings.filter((d) => isAchieved(d.meetingStatus || "")).length;
     const cancelled = meetings.filter((d) => isMissed(d.meetingStatus || "")).length;
     const pipeline = meetings.reduce((sum, d) => sum + (Number(d.contractAmount) || 0), 0);
-    const monthlyTarget = m.monthlyTarget || 0;
+    const setThisMonth = monthTargets.get(String(m.email || "").toLowerCase())?.get(thisMonth);
+    const monthlyTarget = setThisMonth ? setThisMonth.meetings : m.monthlyTarget || 0;
     const completionPct = monthlyTarget > 0 ? Math.min(999, Math.round((achieved / monthlyTarget) * 100)) : null;
 
     const recent = meetings.filter((d) => {

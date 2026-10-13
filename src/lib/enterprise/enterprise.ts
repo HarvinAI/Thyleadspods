@@ -232,3 +232,11 @@ export async function companyMembers(companyId: string): Promise<SdrRow[]> {
     lastLoginAt: r.lastLoginAt ? new Date(r.lastLoginAt).toISOString() : null,
   }));
 }
+
+export async function enterpriseCanEditFormat(email: string, projectId: string): Promise<boolean> {
+  const actor = await enterpriseActor(email);
+  if (!actor || !["ent_admin", "sdr", "ae"].includes(actor.entRole)) return false;
+  await connectDB();
+  const p = await Project.findOne({ id: projectId }).select("companyId").lean<{ companyId?: string } | null>();
+  return !!p && p.companyId === actor.companyId;
+}

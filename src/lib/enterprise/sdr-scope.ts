@@ -14,17 +14,49 @@ export type SdrIdentity = {
   projectIds: string[];
   projects: Array<{ id: string; clientName: string }>;
   viaImpersonation: boolean;
+  head?: boolean;
 };
 
-export async function sdrIdentity(actorEmail: string, opts: { allowAe?: boolean } = {}): Promise<SdrIdentity | null> {
+export async function sdrIdentity(actorEmail: string, opts: { allowAe?: boolean; allowHead?: boolean } = {}): Promise<SdrIdentity | null> {
   const own = await sdrOnlyIdentity(actorEmail);
-  if (own || !opts.allowAe) return own;
+  if (own) return own;
+  if (opts.allowHead) {
+    const head = await headIdentity(actorEmail);
+    if (head) return head;
+  }
+  if (!opts.allowAe) return null;
   const ae = await aeIdentity(actorEmail);
   if (!ae) return null;
   return {
     actor: ae.actor, email: ae.email, name: ae.name, companyId: ae.companyId,
     projectIds: ae.projectIds, projects: ae.projects, viaImpersonation: ae.viaImpersonation,
   };
+}
+
+async function headIdentity(actorEmail: string): Promise<SdrIdentity | null> {
+  const actor = String(actorEmail || "").trim().toLowerCase();
+  if (!actor) return null;
+  const head = await enterpriseActor(actor);
+  if (!head || head.entRole !== "ent_admin" || !head.companyId) return null;
+  await connectDB();
+  const projects = await Project.find({ companyId: head.companyId }).select("id clientName").sort({ clientName: 1 })
+    .lean<Array<{ id: string; clientName?: string }>>();
+  return {
+    actor,
+    email: String(head.email || actor).toLowerCase(),
+    name: head.name || head.email || actor,
+    companyId: head.companyId,
+    projectIds: projects.map((p) => p.id).filter(Boolean),
+    projects: projects.map((p) => ({ id: p.id, clientName: p.clientName || p.id })),
+    viaImpersonation: false,
+    head: true,
+  };
+}
+
+export function narrowToWorkspace(me: SdrIdentity, workspace: string): SdrIdentity {
+  const ws = String(workspace || "").trim();
+  if (!me.head || !ws || !me.projectIds.includes(ws)) return me;
+  return { ...me, projectIds: [ws], projects: me.projects.filter((p) => p.id === ws) };
 }
 
 async function sdrOnlyIdentity(actorEmail: string): Promise<SdrIdentity | null> {

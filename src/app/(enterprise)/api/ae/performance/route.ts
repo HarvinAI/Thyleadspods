@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { loadCompanyTargets } from "@/lib/enterprise/member-targets";
 import { connectDB } from "@/lib/mongodb";
 import Opportunity, { type OppStage } from "@/lib/models/opportunity";
 import UserModel from "@/lib/models/user";
@@ -69,7 +70,11 @@ export async function GET(req: NextRequest) {
   const last = windowStats(opps, prev.start, prev.end);
   const open = opps.filter(isOpen);
   const openValue = open.reduce((s, o) => s + o.amount, 0);
-  const quota = Number(user?.aeQuota) || 0;
+  const qMonths = [0, 1, 2].map((i) => `${year}-${String((q - 1) * 3 + i + 1).padStart(2, "0")}`);
+  const monthTargets = (await loadCompanyTargets(me.companyId, qMonths)).get(me.email.toLowerCase());
+  const monthQuota = qMonths.reduce((s, m) => s + (monthTargets?.get(m)?.revenue || 0), 0);
+  const quotaFromTargets = monthQuota > 0;
+  const quota = quotaFromTargets ? monthQuota : Number(user?.aeQuota) || 0;
   const remaining = Math.max(0, quota - cur.revenue);
   const coverage = quota ? Math.round((openValue / Math.max(1, remaining || quota)) * 10) / 10 : 0;
 
@@ -108,6 +113,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     range: { year, q, start, end },
     quota,
+    quotaFromTargets,
     sources,
     kpis: {
       attainment: quota ? Math.round((cur.revenue / quota) * 100) : 0,
