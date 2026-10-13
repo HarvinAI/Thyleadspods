@@ -7,7 +7,7 @@ import { createChallenge, magicLinkUrl } from "@/lib/login-challenge";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { twoFactorEnabled } from "@/lib/two-factor";
 import { publicUserPayload } from "@/lib/auth-payload";
-import { PORTAL_EMAIL_DOMAIN } from "@/lib/client-portal-user";
+import { PORTAL_EMAIL_DOMAIN } from "@/lib/agencies/client-portal-user";
 
 function clientUserPayload(user: { name?: string; email: string; role: string; projectId?: string; approverId?: string; avatarUrl?: string; orgId?: string; orgRole?: string; clientAccess?: Record<string, string> }) {
   return {

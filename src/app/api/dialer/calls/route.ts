@@ -10,8 +10,8 @@ import { notesForCalls } from "@/lib/dialer-call-notes";
 import { clientOptionsFor } from "@/lib/dialer-client-list";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 import { callsAcrossAccounts } from "@/lib/dialer-calls";
-import { isDemoClientName } from "@/lib/demo-data";
-import { isDemoEnterpriseActor, demoDialerCalls } from "@/lib/demo-linkedin";
+import { isDemoClientName } from "@/lib/thyleads/demo-data";
+import { isDemoEnterpriseActor, demoDialerCalls } from "@/lib/enterprise/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;

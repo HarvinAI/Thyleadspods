@@ -3,10 +3,10 @@ import { AGENCY_PROJECTS } from "@/lib/agency-scope";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import UserModel from "@/lib/models/user";
-import { ensureClientPortalUser } from "@/lib/client-portal-user";
+import { ensureClientPortalUser } from "@/lib/agencies/client-portal-user";
 import { purgeProject } from "@/lib/purge-project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { enterpriseActor } from "@/lib/enterprise";
+import { enterpriseActor } from "@/lib/enterprise/enterprise";
 import { removeImportedTemplatesForCampaign } from "@/lib/templates-sync";
 
 type ProjectDoc = {

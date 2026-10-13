@@ -8,7 +8,7 @@ import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import SmartleadCache from "@/lib/models/smartlead-cache";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { PORTAL_EMAIL_DOMAIN } from "@/lib/client-portal-user";
+import { PORTAL_EMAIL_DOMAIN } from "@/lib/agencies/client-portal-user";
 
 export const dynamic = "force-dynamic";
 

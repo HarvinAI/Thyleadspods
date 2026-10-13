@@ -5,7 +5,7 @@ import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
-import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
+import { isDemoProject, demoAccountsList } from "@/lib/thyleads/demo-data";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain, rootKeyFor, groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";

@@ -6,7 +6,7 @@ import { type DailyMetric, type ClientMetrics } from "./metrics-data";
 import type { ClientProject } from "./data-types";
 import { useAuth } from "./auth-context";
 import { useNotifications } from "./notification-context";
-import { usePods } from "./pod-context";
+import { usePods } from "./thyleads/pod-context";
 
 export type { ClientProject };
 

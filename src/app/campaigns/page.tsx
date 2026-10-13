@@ -8,10 +8,10 @@ import { Search, Loader2, ExternalLink, RefreshCw, Megaphone, Pause, Check } fro
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { PageLoader } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
-import { isHeadUser } from "@/components/head/head-shell";
-import { isSdrUser } from "@/components/sdr/sdr-user";
-import SdrCampaigns from "@/components/sdr/campaigns/sdr-campaigns";
-import HeadCampaigns from "@/components/head/campaigns/head-campaigns";
+import { isHeadUser } from "@/components/enterprise/head/head-shell";
+import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
+import SdrCampaigns from "@/components/enterprise/sdr/campaigns/sdr-campaigns";
+import HeadCampaigns from "@/components/enterprise/head/campaigns/head-campaigns";
 
 type CampaignRow = {
   id: number;

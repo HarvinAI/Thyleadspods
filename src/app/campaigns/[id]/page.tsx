@@ -6,9 +6,9 @@ import { useAuth } from "@/lib/auth-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { PageLoader } from "@/components/page-loader";
 import { ArrowLeft, ExternalLink, Megaphone, Mail, Users, Send, Layers, Settings, RefreshCw } from "lucide-react";
-import { isHeadUser } from "@/components/head/head-shell";
-import { isSdrUser } from "@/components/sdr/sdr-user";
-import HeadCampaignDetail from "@/components/head/campaigns/head-campaign-detail";
+import { isHeadUser } from "@/components/enterprise/head/head-shell";
+import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
+import HeadCampaignDetail from "@/components/enterprise/head/campaigns/head-campaign-detail";
 
 type Analytics = {
   campaign_id: number;

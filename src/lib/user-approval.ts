@@ -1,5 +1,5 @@
 import Notification from "@/lib/models/notification";
-import { getSeedUser } from "./seed-users";
+import { getSeedUser } from "./thyleads/seed-users";
 
 export const SUPERADMIN_EMAIL = "akash@thyleads.com";
 

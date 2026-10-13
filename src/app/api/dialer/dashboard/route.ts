@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { namesByEmail, parseDialerTs, dialerTeamName, dialerConfigured, type DialerCall } from "@/lib/dialer";
-import { isDemoEnterpriseActor, demoDialerDashboard } from "@/lib/demo-linkedin";
+import { isDemoEnterpriseActor, demoDialerDashboard } from "@/lib/enterprise/demo-linkedin";
 import { clientsByNumber, clientFor } from "@/lib/dialer-clients";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 import { ownersForCalls } from "@/lib/dialer-owners";
 import { callsAcrossAccounts } from "@/lib/dialer-calls";
-import { isDemoClientName } from "@/lib/demo-data";
+import { isDemoClientName } from "@/lib/thyleads/demo-data";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;

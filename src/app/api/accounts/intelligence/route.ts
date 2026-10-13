@@ -4,10 +4,10 @@ import UserModel from "@/lib/models/user";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import AccountNews from "@/lib/models/account-news";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { isDemoProject, demoIntelligence } from "@/lib/demo-data";
+import { isDemoProject, demoIntelligence } from "@/lib/thyleads/demo-data";
 import { configuredProviders, isNewsConfigured, normalizeWindowDays, searchCompanyNews, type NewsItem } from "@/lib/news-search";
 import { extractProjectSignals } from "@/lib/account-signals-store";
-import { clientOwnsProject } from "@/lib/portal-access";
+import { clientOwnsProject } from "@/lib/agencies/portal-access";
 
 export const maxDuration = 120;
 export const dynamic = "force-dynamic";

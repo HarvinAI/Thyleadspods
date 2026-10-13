@@ -5,7 +5,7 @@ import UserModel from "@/lib/models/user";
 import OtpModel from "@/lib/models/otp";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendOtpEmail } from "@/lib/mailer";
-import { ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole, ensureSdrProject, asEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise";
+import { ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole, ensureSdrProject, asEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise/enterprise";
 
 export const maxDuration = 30;
 

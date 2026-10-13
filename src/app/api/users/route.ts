@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { tabsForEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise";
+import { tabsForEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise/enterprise";
 import Project from "@/lib/models/project";
 import { purgeProject } from "@/lib/purge-project";
 import { connectDB } from "@/lib/mongodb";
@@ -7,7 +7,7 @@ import UserModel from "@/lib/models/user";
 import { memberFootprint, handOverMember } from "@/lib/member-handover";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { REMOVED_SEED_EMAILS, getSeedUser } from "@/lib/seed-users";
+import { REMOVED_SEED_EMAILS, getSeedUser } from "@/lib/thyleads/seed-users";
 import { tenancyOf, companyScope, agencyPeopleFilter } from "@/lib/tenancy";
 
 const REMOVED_EMAIL_SET = new Set(REMOVED_SEED_EMAILS.map((e) => e.toLowerCase()));

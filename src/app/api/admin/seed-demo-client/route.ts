@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { seedDemoClient } from "@/lib/demo-seed";
+import { seedDemoClient } from "@/lib/thyleads/demo-seed";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();

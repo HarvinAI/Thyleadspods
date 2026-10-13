@@ -7,8 +7,8 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { sendEmail } from "@/lib/onboarding/email";
-import { ensureClientPortalUser } from "@/lib/client-portal-user";
-import { ensureOrganization } from "@/lib/org";
+import { ensureClientPortalUser } from "@/lib/agencies/client-portal-user";
+import { ensureOrganization } from "@/lib/agencies/org";
 import PortalCredentialSend from "@/lib/models/portal-credential-send";
 
 export const maxDuration = 60;

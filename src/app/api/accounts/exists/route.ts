@@ -3,8 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import ProjectAccount from "@/lib/models/project-account";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { clientOwnsProject } from "@/lib/portal-access";
-import { isDemoProject } from "@/lib/demo-data";
+import { clientOwnsProject } from "@/lib/agencies/portal-access";
+import { isDemoProject } from "@/lib/thyleads/demo-data";
 import { resolveMeetingAccounts, type MeetingKey } from "@/lib/meeting-account-link";
 
 async function actorRole(email: string): Promise<string> {

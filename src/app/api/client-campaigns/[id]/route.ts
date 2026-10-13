@@ -16,9 +16,9 @@ import {
   createSmartleadCampaign,
   renameSmartleadCampaign,
 } from "@/lib/smartlead";
-import { isDemoCampaignLocalId, demoCampaignIntel } from "@/lib/demo-data";
+import { isDemoCampaignLocalId, demoCampaignIntel } from "@/lib/thyleads/demo-data";
 import { enforceCampaignName, defaultCampaignName } from "@/lib/campaign-naming";
-import { sdrDeniesProject } from "@/lib/sdr-campaign-scope";
+import { sdrDeniesProject } from "@/lib/enterprise/sdr-campaign-scope";
 import { removeImportedTemplatesForCampaign } from "@/lib/templates-sync";
 
 type LeanCampaign = Record<string, unknown> & {

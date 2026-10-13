@@ -3,11 +3,11 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import HeyreachLink from "@/lib/models/heyreach-link";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { clientOwnsProject } from "@/lib/portal-access";
+import { clientOwnsProject } from "@/lib/agencies/portal-access";
 import { heyreachConfigured, heyreachAllCampaigns, heyreachStatsFor, type HeyreachDayStat } from "@/lib/heyreach";
 import { wrap } from "@/lib/server-cache";
-import { isDemoProject } from "@/lib/demo-data";
-import { isDemoEnterpriseProject, demoLinkedInSummary } from "@/lib/demo-linkedin";
+import { isDemoProject } from "@/lib/thyleads/demo-data";
+import { isDemoEnterpriseProject, demoLinkedInSummary } from "@/lib/enterprise/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { callAnalytics, dialerTeamName, dialerConfigured } from "@/lib/dialer";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 import { ownAccountTokenFor, ownAccountMembers } from "@/lib/dialer-oauth";
-import { isDemoEnterpriseActor, demoDialerAnalytics } from "@/lib/demo-linkedin";
+import { isDemoEnterpriseActor, demoDialerAnalytics } from "@/lib/enterprise/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;

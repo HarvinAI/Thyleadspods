@@ -16,8 +16,8 @@ import {
 import { swr } from "@/lib/server-cache";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { clientOwnsProject } from "@/lib/portal-access";
-import { isDemoProject, demoReport } from "@/lib/demo-data";
+import { clientOwnsProject } from "@/lib/agencies/portal-access";
+import { isDemoProject, demoReport } from "@/lib/thyleads/demo-data";
 import { scopeFor, tenancyOf } from "@/lib/tenancy";
 
 export const maxDuration = 60;

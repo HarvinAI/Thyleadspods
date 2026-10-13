@@ -5,11 +5,11 @@ import { Trophy, RefreshCw, Search, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
 import { UserAvatar } from "@/components/user-avatar";
-import { MemberProfile } from "@/components/leaderboard/member-profile";
-import { isHeadUser } from "@/components/head/head-shell";
-import { isSdrUser } from "@/components/sdr/sdr-user";
-import SdrLeaderboard from "@/components/sdr/leaderboard/sdr-leaderboard";
-import HeadLeaderboard from "@/components/head/leaderboard/head-leaderboard";
+import { MemberProfile } from "@/components/thyleads/leaderboard/member-profile";
+import { isHeadUser } from "@/components/enterprise/head/head-shell";
+import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
+import SdrLeaderboard from "@/components/enterprise/sdr/leaderboard/sdr-leaderboard";
+import HeadLeaderboard from "@/components/enterprise/head/leaderboard/head-leaderboard";
 
 type Row = {
   email: string; name: string; avatarUrl?: string; rank: number; score: number;

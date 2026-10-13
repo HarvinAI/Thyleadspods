@@ -7,7 +7,7 @@ import { Inbox, Search, RefreshCw, Loader2, Mail, MailOpen, Megaphone, ChevronDo
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { LinkedInInbox } from "@/components/heyreach/linkedin-inbox";
 import { InboxConversation } from "@/components/inbox/inbox-conversation";
-import { HeadInboxFrame, HeadChannelToggle, HeadCustomLabels, HeadThreadAvatar } from "@/components/head/inbox/head-inbox-parts";
+import { HeadInboxFrame, HeadChannelToggle, HeadCustomLabels, HeadThreadAvatar } from "@/components/enterprise/head/inbox/head-inbox-parts";
 
 type Thread = {
   threadKey: string;

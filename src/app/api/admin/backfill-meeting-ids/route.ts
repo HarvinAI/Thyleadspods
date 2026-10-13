@@ -5,7 +5,7 @@ import ClientDetail from "@/lib/models/client-detail";
 import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { generateMeetingId, meetingIdPrefix } from "@/lib/client-data";
-import { resolveAccountAndLead } from "@/lib/master-registry";
+import { resolveAccountAndLead } from "@/lib/thyleads/master-registry";
 
 export const maxDuration = 120;
 

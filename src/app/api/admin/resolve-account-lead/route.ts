@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import ClientDetail from "@/lib/models/client-detail";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { resolveAccountAndLead } from "@/lib/master-registry";
+import { resolveAccountAndLead } from "@/lib/thyleads/master-registry";
 
 export const maxDuration = 30;
 

@@ -3,16 +3,16 @@
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import LoginPage from "@/components/login-page";
-import Sidebar from "@/components/sidebar";
-import ClientPortal from "@/components/client-portal";
+import Sidebar from "@/components/thyleads/sidebar";
+import ClientPortal from "@/components/agencies/client-portal";
 import NotificationFlash from "@/components/notification-flash";
 import WorkspaceBanner from "@/components/workspace-banner";
-import HeadShell, { isHeadUser } from "@/components/head/head-shell";
-import SdrShell from "@/components/sdr/sdr-shell";
-import { isSdrUser } from "@/components/sdr/sdr-user";
-import AeShell from "@/components/ae/ae-shell";
-import { isAeUser } from "@/components/ae/ae-user";
-import { useSdrView } from "@/lib/sdr-view";
+import HeadShell, { isHeadUser } from "@/components/enterprise/head/head-shell";
+import SdrShell from "@/components/enterprise/sdr/sdr-shell";
+import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
+import AeShell from "@/components/enterprise/ae/ae-shell";
+import { isAeUser } from "@/components/enterprise/ae/ae-user";
+import { useSdrView } from "@/lib/enterprise/sdr-view";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, hydrated } = useAuth();

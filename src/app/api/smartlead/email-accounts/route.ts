@@ -3,8 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { fetchAllEmailAccounts } from "@/lib/smartlead";
-import { enterpriseActor } from "@/lib/enterprise";
-import { listMailboxes } from "@/lib/enterprise-mailboxes";
+import { enterpriseActor } from "@/lib/enterprise/enterprise";
+import { listMailboxes } from "@/lib/enterprise/enterprise-mailboxes";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";

@@ -1,5 +1,5 @@
 import UserModel from "@/lib/models/user";
-import { tabsForEnterpriseRole, asEnterpriseRole } from "@/lib/enterprise";
+import { tabsForEnterpriseRole, asEnterpriseRole } from "@/lib/enterprise/enterprise";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { hasTabAccess } from "@/lib/admin-tabs";
 

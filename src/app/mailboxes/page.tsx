@@ -7,10 +7,10 @@ import { Mail, Search, Loader2, RefreshCw, AlertTriangle, CheckCircle2, Flame, B
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { MailboxRow, type Mailbox } from "@/components/client/client-mailboxes";
-import { isHeadUser } from "@/components/head/head-shell";
-import { isSdrUser } from "@/components/sdr/sdr-user";
-import SdrMailboxes from "@/components/sdr/mailboxes/sdr-mailboxes";
-import HeadMailboxes from "@/components/head/mailboxes/head-mailboxes";
+import { isHeadUser } from "@/components/enterprise/head/head-shell";
+import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
+import SdrMailboxes from "@/components/enterprise/sdr/mailboxes/sdr-mailboxes";
+import HeadMailboxes from "@/components/enterprise/head/mailboxes/head-mailboxes";
 
 type ProjectRef = { projectId: string; clientName: string };
 

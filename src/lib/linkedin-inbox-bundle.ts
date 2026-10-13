@@ -2,7 +2,7 @@ import { connectDB } from "@/lib/mongodb";
 import HeyreachLink from "@/lib/models/heyreach-link";
 import { wrap } from "@/lib/server-cache";
 import { heyreachConfigured, heyreachConversationsFor } from "@/lib/heyreach";
-import { isDemoEnterpriseProject, demoLinkedInConversations } from "@/lib/demo-linkedin";
+import { isDemoEnterpriseProject, demoLinkedInConversations } from "@/lib/enterprise/demo-linkedin";
 
 export type Item = Record<string, unknown>;
 export type Bundle = { items: Item[]; configured: boolean; linked: boolean; warming: boolean };

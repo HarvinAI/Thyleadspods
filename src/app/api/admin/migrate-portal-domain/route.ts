@@ -5,7 +5,7 @@ import UserModel from "@/lib/models/user";
 import Organization from "@/lib/models/organization";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { PORTAL_EMAIL_DOMAIN, ALT_PORTAL_EMAIL_DOMAIN } from "@/lib/client-portal-user";
+import { PORTAL_EMAIL_DOMAIN, ALT_PORTAL_EMAIL_DOMAIN } from "@/lib/agencies/client-portal-user";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;

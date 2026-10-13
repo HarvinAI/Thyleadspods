@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
-import { getSeedUser, reconcileRoleFromSeed } from "@/lib/seed-users";
+import { getSeedUser, reconcileRoleFromSeed } from "@/lib/thyleads/seed-users";
 import { expectedStatusForEmail, notifySuperadminOfPendingUser } from "@/lib/user-approval";
 
 interface GooglePayload {

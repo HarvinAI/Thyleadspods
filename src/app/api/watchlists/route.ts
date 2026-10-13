@@ -3,8 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Watchlist from "@/lib/models/watchlist";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { clientOwnsProject } from "@/lib/portal-access";
-import { isDemoProject, demoWatchlists } from "@/lib/demo-data";
+import { clientOwnsProject } from "@/lib/agencies/portal-access";
+import { isDemoProject, demoWatchlists } from "@/lib/thyleads/demo-data";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();

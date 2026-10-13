@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sdrDeniesProject } from "@/lib/sdr-campaign-scope";
+import { sdrDeniesProject } from "@/lib/enterprise/sdr-campaign-scope";
 import { connectDB } from "@/lib/mongodb";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import ClientCampaign from "@/lib/models/client-campaign";
-import { isDemoCampaignLocalId, demoCampaignSeqBreakup } from "@/lib/demo-data";
+import { isDemoCampaignLocalId, demoCampaignSeqBreakup } from "@/lib/thyleads/demo-data";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;

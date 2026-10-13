@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import MasterMeeting from "@/lib/models/master-meeting";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { monthYearIso, todayIso } from "@/lib/master-meeting-dates";
+import { monthYearIso, todayIso } from "@/lib/thyleads/master-meeting-dates";
 
 export const maxDuration = 60;
 

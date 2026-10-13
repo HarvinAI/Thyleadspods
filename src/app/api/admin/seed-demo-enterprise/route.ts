@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { seedDemoEnterprise } from "@/lib/demo-enterprise";
+import { seedDemoEnterprise } from "@/lib/enterprise/demo-enterprise";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

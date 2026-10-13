@@ -1,0 +1,599 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowDownUp, Building2, CalendarDays, ChevronDown, ChevronUp, Download, Eye, FileSpreadsheet, Info, Mail, MailOpen,
+  MoreVertical, Phone, Plus, Radio, Reply, Send, Star, StarOff, Target, X,
+} from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import SheetTemplateModal from "@/components/client/sheet-template-modal";
+import { cx } from "@/components/enterprise/head/kit";
+import { Logo } from "@/components/enterprise/head/accounts/data";
+import {
+  CampaignModal, Field, GhostBtn, KebabMenu, LabeledSelect, LinkedInGlyph, LocationCell, Modal, Pager, PrimaryBtn, ProjectSelect, SplitButton,
+  downloadCsv, fmtAgo, inputCls, useToast, type CampaignTarget, type Option,
+} from "@/components/enterprise/sdr/accounts/ui";
+
+type Stage = "Not Started" | "In Sequence" | "In Campaign" | "Engaged" | "Meeting Booked";
+type Kind = "email" | "opened" | "linkedin" | "reply" | "meeting" | "call" | "campaign" | "";
+
+type Row = {
+  projectId: string; clientName: string; domain: string; name: string; industry: string; location: string; country: string;
+  employees: string; revenue: string; tech: string[]; fit: number | null; stage: Stage;
+  activity: { kind: Kind; text: string; at: string | null }; leads: number; priority: boolean; verified: boolean;
+};
+
+type Resp = {
+  live: boolean;
+  projects: Array<{ id: string; clientName: string }>;
+  stats: { total: number; netNew: number; engaged: number; engagedPct: number; engagedDelta: number; priority: number; quarter: string };
+  options: { tech: Option[]; industry: Option[]; size: Option[]; stage: Option[] };
+  filteredTotal: number; page: number; pages: number; per: number;
+  items: Row[];
+  campaigns: CampaignTarget[];
+};
+
+type Card = "" | "netnew" | "engaged" | "priority";
+
+const STAGE_STYLE: Record<Stage, string> = {
+  "Not Started": "bg-slate-100 text-slate-600 border-slate-200",
+  "In Sequence": "bg-blue-50 text-blue-600 border-blue-100",
+  "In Campaign": "bg-violet-50 text-violet-600 border-violet-100",
+  Engaged: "bg-emerald-50 text-emerald-700 border-emerald-100",
+  "Meeting Booked": "bg-rose-50 text-rose-600 border-rose-100",
+};
+
+const ACTIVITY: Record<Exclude<Kind, "">, { icon: React.ComponentType<{ size?: number; className?: string }>; cls: string }> = {
+  email: { icon: Mail, cls: "text-blue-600" },
+  opened: { icon: MailOpen, cls: "text-blue-600" },
+  linkedin: { icon: LinkedInGlyph as unknown as React.ComponentType<{ size?: number; className?: string }>, cls: "" },
+  reply: { icon: Reply, cls: "text-emerald-600" },
+  meeting: { icon: CalendarDays, cls: "text-violet-600" },
+  call: { icon: Phone, cls: "text-blue-600" },
+  campaign: { icon: Send, cls: "text-[#C94C1E]" },
+};
+
+function fitCls(n: number): string {
+  if (n >= 85) return "bg-emerald-50 text-emerald-700";
+  if (n >= 70) return "bg-amber-50 text-amber-700";
+  if (n >= 50) return "bg-orange-50 text-orange-600";
+  return "bg-rose-50 text-rose-600";
+}
+
+function Ring({ pct }: { pct: number }) {
+  const r = 26, c = 2 * Math.PI * r;
+  const len = Math.max(0, Math.min(100, pct)) / 100 * c;
+  return (
+    <span className="relative inline-grid place-items-center w-[68px] h-[68px] shrink-0">
+      <svg width="68" height="68" className="-rotate-90">
+        <circle cx="34" cy="34" r={r} fill="none" stroke="#EEF2F7" strokeWidth="6" />
+        <circle cx="34" cy="34" r={r} fill="none" stroke="#22C55E" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${len} ${c - len}`} />
+      </svg>
+      <span className="absolute text-[14px] font-bold text-slate-800">{pct}%</span>
+    </span>
+  );
+}
+
+function StatShell({ active, onClick, children, className, title }: { active: boolean; onClick: () => void; children: ReactNode; className?: string; title: string }) {
+  return (
+    <button type="button" onClick={onClick} title={title} aria-pressed={active}
+      className={cx("@container text-left bg-white rounded-2xl border px-4 py-4 min-w-0 transition-all shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
+        active ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15 bg-[#FFFAF7]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm", className)}>
+      {children}
+    </button>
+  );
+}
+
+function SortHead({ label, k, sort, onSort, sub }: { label: string; k: string; sort: string; onSort: (s: string) => void; sub?: ReactNode }) {
+  const on = sort.replace(/^-/, "") === k;
+  const desc = sort.startsWith("-");
+  return (
+    <button type="button" onClick={() => onSort(on ? (desc ? k : `-${k}`) : (k === "fit" || k === "size" ? `-${k}` : k))}
+      className={cx("inline-flex flex-col items-start text-left", on ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
+      <span className="inline-flex items-center gap-1">
+        {label}
+        {on ? (desc ? <ChevronDown size={13} /> : <ChevronUp size={13} />) : <ArrowDownUp size={12} className="text-slate-400" />}
+      </span>
+      {sub}
+    </button>
+  );
+}
+
+const EMPTY: Resp = {
+  live: true, projects: [],
+  stats: { total: 0, netNew: 0, engaged: 0, engagedPct: 0, engagedDelta: 0, priority: 0, quarter: "" },
+  options: { tech: [], industry: [], size: [], stage: [] },
+  filteredTotal: 0, page: 1, pages: 1, per: 10, items: [], campaigns: [],
+};
+
+export default function SdrAccounts() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const params = useSearchParams();
+  const actor = user?.email || "";
+  const [toastNode, say] = useToast();
+
+  const [q, setQ] = useState(params.get("q") || "");
+  const [debQ, setDebQ] = useState(params.get("q") || "");
+  const [card, setCard] = useState<Card>(params.get("priority") === "1" ? "priority" : "");
+  const [tech, setTech] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [size, setSize] = useState("");
+  const [stage, setStage] = useState("");
+  const [sort, setSort] = useState("-fit");
+  const [page, setPage] = useState(1);
+  const [per, setPer] = useState(10);
+  const [data, setData] = useState<Resp>(EMPTY);
+  const [doneKey, setDoneKey] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [checked, setChecked] = useState<Map<string, Row>>(new Map());
+  const [modal, setModal] = useState<"" | "import" | "single" | "campaign">("");
+  const [campaignRows, setCampaignRows] = useState<Row[]>([]);
+  const [tick, setTick] = useState(0);
+  const fresh = useRef(false);
+
+  const paramKey = params.toString();
+  const [seenParams, setSeenParams] = useState(paramKey);
+  if (seenParams !== paramKey) {
+    setSeenParams(paramKey);
+    const next = params.get("q") || "";
+    setQ(next); setDebQ(next); setPage(1);
+    if (params.get("priority") === "1") setCard("priority");
+  }
+
+  useEffect(() => {
+    const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250);
+    return () => window.clearTimeout(t);
+  }, [q]);
+
+  const query = useMemo(() => {
+    const sp = new URLSearchParams({ actor, sort, page: String(page), per: String(per) });
+    if (debQ.trim()) sp.set("q", debQ.trim());
+    if (card) sp.set("card", card);
+    if (tech) sp.set("tech", tech);
+    if (industry) sp.set("industry", industry);
+    if (size) sp.set("size", size);
+    if (stage) sp.set("stage", stage);
+    return sp;
+  }, [actor, sort, page, per, debQ, card, tech, industry, size, stage]);
+
+  useEffect(() => {
+    if (!actor) return;
+    let cancelled = false;
+    const key = `${query.toString()}#${tick}`;
+    const sp = new URLSearchParams(query);
+    if (fresh.current) { sp.set("fresh", "1"); fresh.current = false; }
+    fetch(`/api/sdr/accounts?${sp.toString()}`, { cache: "no-store" })
+      .then(async (r) => {
+        const j = await r.json().catch(() => null);
+        if (cancelled) return;
+        if (!r.ok || !j) { say(false, j?.error || "Could not load your accounts."); return; }
+        setData(j as Resp);
+        if ((j as Resp).page !== page) setPage((j as Resp).page);
+      })
+      .catch(() => { if (!cancelled) say(false, "Could not load your accounts."); })
+      .finally(() => { if (!cancelled) { setDoneKey(key); setLoaded(true); } });
+    return () => { cancelled = true; };
+  }, [actor, query, tick, say, page]);
+
+  const loading = doneKey !== `${query.toString()}#${tick}`;
+  const reload = useCallback(() => { fresh.current = true; setTick((t) => t + 1); }, []);
+
+  const s = data.stats;
+  const rows = data.items;
+  const live = data.live;
+  const keyOf = (r: Row) => `${r.projectId}|${r.domain}`;
+  const allOnPage = rows.length > 0 && rows.every((r) => checked.has(keyOf(r)));
+  const anyFilter = !!(debQ.trim() || card || tech || industry || size || stage);
+
+  function toggleCard(c: Card) { setCard((cur) => (cur === c ? "" : c)); setPage(1); }
+  function clearAll() { setQ(""); setDebQ(""); setCard(""); setTech(""); setIndustry(""); setSize(""); setStage(""); setPage(1); if (params.get("q") || params.get("priority")) router.replace("/accounts"); }
+
+  const detailHref = (r: Row, contacts?: boolean) => {
+    const sp = new URLSearchParams();
+    if (r.projectId) sp.set("p", r.projectId);
+    if (contacts) sp.set("view", "contacts");
+    const qs = sp.toString();
+    return `/accounts/${encodeURIComponent(r.domain)}${qs ? `?${qs}` : ""}`;
+  };
+
+  function demoGuard(): boolean {
+    if (live) return false;
+    say(false, "These are sample accounts. Import your own accounts to work on them.");
+    return true;
+  }
+
+  async function setPriority(list: Row[], on: boolean) {
+    if (demoGuard() || list.length === 0) return;
+    const byProject = new Map<string, string[]>();
+    for (const r of list) byProject.set(r.projectId, [...(byProject.get(r.projectId) || []), r.domain]);
+    setData((d) => ({ ...d, items: d.items.map((it) => (list.some((x) => keyOf(x) === keyOf(it)) ? { ...it, priority: on } : it)) }));
+    let failed = 0;
+    for (const [projectId, domains] of byProject) {
+      const r = await fetch("/api/accounts/tags", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, projectId, domains, ...(on ? { add: ["Priority"] } : { remove: ["Priority"] }) }),
+      }).catch(() => null);
+      if (!r?.ok) failed += domains.length;
+    }
+    if (failed) say(false, `Could not update priority for ${failed} account${failed === 1 ? "" : "s"}.`);
+    else say(true, on ? `Marked ${list.length} account${list.length === 1 ? "" : "s"} as priority.` : `Removed ${list.length} account${list.length === 1 ? "" : "s"} from priority.`);
+    window.setTimeout(reload, 900);
+  }
+
+  async function exportRows(list?: Row[]) {
+    const sp = new URLSearchParams(query);
+    sp.set("format", "csv");
+    sp.delete("page"); sp.delete("per");
+    if (list && list.length) sp.set("domains", list.map((r) => r.domain).join(","));
+    const ok = await downloadCsv(`/api/sdr/accounts?${sp.toString()}`, list && list.length === 1 ? `${list[0].domain}.csv` : "my-accounts.csv");
+    if (!ok) say(false, "Export failed. Try again.");
+  }
+
+  function openCampaign(list: Row[]) {
+    if (demoGuard() || list.length === 0) return;
+    setCampaignRows(list);
+    setModal("campaign");
+  }
+
+  async function pushToCampaign(t: CampaignTarget) {
+    const mine = campaignRows.filter((r) => r.projectId === t.projectId);
+    const skipped = campaignRows.length - mine.length;
+    if (mine.length === 0) { say(false, "None of the selected accounts belong to that campaign's client."); return; }
+    const r = await fetch("/api/accounts/add-to-campaign", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor, projectId: t.projectId, domains: mine.map((m) => m.domain), smartleadCampaignId: t.id, campaignName: t.name }),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r?.ok) { say(false, j.error || "Could not add these accounts to the campaign."); return; }
+    setModal("");
+    setChecked(new Map());
+    say(true, `Added ${j.pushed ?? 0} contact${j.pushed === 1 ? "" : "s"} to ${t.name}${skipped ? ` (${skipped} account${skipped === 1 ? "" : "s"} from another client skipped)` : ""}.`);
+    reload();
+  }
+
+  const campaignTargets = useMemo(() => {
+    const pids = new Set(campaignRows.map((r) => r.projectId));
+    return data.campaigns.filter((c) => pids.has(c.projectId));
+  }, [campaignRows, data.campaigns]);
+
+  const selected = Array.from(checked.values());
+  const from = data.filteredTotal ? (data.page - 1) * data.per + 1 : 0;
+  const to = Math.min(data.filteredTotal, data.page * data.per);
+
+  return (
+    <div className="px-8 pt-2 pb-10 max-w-[1680px]">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 mb-5">
+        <div className="min-w-0">
+          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">My Accounts</h1>
+          <p className="text-[15px] text-slate-500 mt-1">All your target accounts in one place. Research, plan and execute outreach with Harvin.</p>
+        </div>
+        <SplitButton label="Add Accounts" icon={<Plus size={17} />} onMain={() => setModal("import")}
+          items={[
+            { label: "Import CSV / Excel", icon: FileSpreadsheet, onClick: () => setModal("import") },
+            { label: "Add a single account", icon: Plus, onClick: () => setModal("single") },
+            { label: "From Live Signals", icon: Radio, onClick: () => router.push("/signals") },
+          ]} />
+      </div>
+
+      {!live && loaded && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">
+          <Info size={15} className="shrink-0" />
+          <span className="flex-1 min-w-[200px]">You have no accounts assigned yet, so this is sample data. Import a list to start working real accounts.</span>
+          <button type="button" onClick={() => setModal("import")} className="font-semibold underline underline-offset-2">Import accounts</button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1060px]:grid-cols-[1.2fr_1fr_1fr] gap-4 mb-5">
+        <div className="@container grid grid-cols-2 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] @min-[820px]:col-span-2 @min-[1060px]:col-span-1 overflow-hidden">
+          <button type="button" onClick={() => { setCard(""); setPage(1); }} title="Show all accounts"
+            className="flex items-center gap-3.5 px-4 py-4 text-left min-w-0 transition-colors hover:bg-slate-50/70">
+            <span className="hidden @min-[340px]:grid w-14 h-14 rounded-2xl place-items-center bg-blue-50 text-blue-600 shrink-0"><Building2 size={26} strokeWidth={1.7} /></span>
+            <span className="min-w-0">
+              <span className="block text-[26px] font-bold text-slate-900 leading-none tabular-nums">{s.total.toLocaleString()}</span>
+              <span className="block text-[14px] text-slate-600 mt-1.5 truncate">Total Accounts</span>
+              <span className="block text-[12.5px] text-slate-500 mt-0.5 truncate">Assigned for {s.quarter || "this quarter"}</span>
+            </span>
+          </button>
+          <button type="button" onClick={() => toggleCard("netnew")} aria-pressed={card === "netnew"} title="Accounts imported but not yet verified"
+            className={cx("flex flex-col justify-center px-4 py-4 text-left min-w-0 border-l transition-colors",
+              card === "netnew" ? "bg-[#FFFAF7] border-l-[#F3C3AE] shadow-[inset_0_0_0_2px_rgba(201,76,30,0.35)]" : "border-l-slate-200 hover:bg-slate-50/70")}>
+            <span className="block text-[26px] font-bold text-slate-900 leading-none tabular-nums">{s.netNew.toLocaleString()}</span>
+            <span className="block text-[14px] text-slate-600 mt-1.5 truncate">Net New Accounts</span>
+            <span className="block text-[12.5px] text-slate-500 mt-0.5 truncate">{card === "netnew" ? "Filtering the table · click to clear" : "Not yet verified"}</span>
+          </button>
+        </div>
+
+        <StatShell active={card === "engaged"} onClick={() => toggleCard("engaged")} title="Accounts that replied or booked a meeting">
+          <div className="flex items-center gap-3.5">
+            <span className="hidden @min-[300px]:grid w-14 h-14 rounded-2xl place-items-center bg-rose-50 text-rose-500 shrink-0"><Target size={26} strokeWidth={1.8} /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[26px] font-bold text-slate-900 leading-none tabular-nums">{s.engaged.toLocaleString()}</p>
+              <p className="text-[14px] text-slate-600 mt-1.5 truncate">Accounts Engaged</p>
+              <span className={cx("inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md text-[12px] font-semibold",
+                s.engagedDelta >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-600")}>
+                {s.engagedDelta >= 0 ? "↑" : "↓"} {Math.abs(s.engagedDelta)}% from last month
+              </span>
+            </div>
+            <span className="hidden @min-[360px]:inline-grid"><Ring pct={s.engagedPct} /></span>
+          </div>
+        </StatShell>
+
+        <StatShell active={card === "priority"} onClick={() => toggleCard("priority")} title="Accounts tagged Priority by you or your SDR Head">
+          <div className="flex items-center gap-3.5">
+            <span className="hidden @min-[300px]:grid w-14 h-14 rounded-2xl place-items-center bg-orange-50 text-orange-500 shrink-0"><Star size={26} strokeWidth={1.8} /></span>
+            <div className="min-w-0">
+              <p className="text-[26px] font-bold text-slate-900 leading-none tabular-nums">{s.priority.toLocaleString()}</p>
+              <p className="text-[14px] text-slate-600 mt-1.5 truncate">Priority Accounts</p>
+              <p className="text-[12.5px] text-slate-500 mt-0.5 truncate">{card === "priority" ? "Filtering the table · click to clear" : "Marked by you or SDR Head"}</p>
+            </div>
+          </div>
+        </StatShell>
+      </div>
+
+      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
+        <div className="flex items-end justify-between gap-4 px-4 border-b border-slate-200">
+          <div className="relative pt-4 pb-3 text-[15px] font-semibold text-[#C94C1E]">
+            {card === "netnew" ? "Net New Accounts" : card === "engaged" ? "Engaged Accounts" : card === "priority" ? "Priority Accounts" : "All Accounts"} ({data.filteredTotal.toLocaleString()})
+            <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E] rounded" />
+          </div>
+          {anyFilter && (
+            <button type="button" onClick={clearAll} className="mb-3 inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">
+              <X size={13} /> Clear filters
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5">
+          <label className="flex items-center gap-2 h-[52px] px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[200px] max-w-[300px] focus-within:border-[#C94C1E]">
+            <SearchIcon />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts..."
+              className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
+            {q && <button type="button" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700" aria-label="Clear search"><X size={14} /></button>}
+          </label>
+          <LabeledSelect label="By Tech" value={tech} options={data.options.tech} onChange={(v) => { setTech(v); setPage(1); }} width={150} />
+          <LabeledSelect label="Industry" value={industry} options={data.options.industry} onChange={(v) => { setIndustry(v); setPage(1); }} width={150} />
+          <LabeledSelect label="Company Size" value={size} options={data.options.size} onChange={(v) => { setSize(v); setPage(1); }} width={150} />
+          <LabeledSelect label="Account Stage" value={stage} options={data.options.stage} onChange={(v) => { setStage(v); setPage(1); }} width={160} />
+          <div className="flex-1" />
+          <button type="button" onClick={() => exportRows()} title="Download the filtered accounts as CSV"
+            className="w-11 h-11 rounded-xl border border-slate-200 grid place-items-center text-slate-600 hover:bg-slate-50 shrink-0" aria-label="Export">
+            <Download size={18} />
+          </button>
+        </div>
+
+        {selected.length > 0 && (
+          <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#F3C3AE] bg-[#FFFAF7] px-3.5 py-2">
+            <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
+            <BulkBtn icon={Send} onClick={() => openCampaign(selected)}>Add to campaign</BulkBtn>
+            <BulkBtn icon={Star} onClick={() => setPriority(selected, true)}>Mark priority</BulkBtn>
+            <BulkBtn icon={StarOff} onClick={() => setPriority(selected, false)}>Remove priority</BulkBtn>
+            <BulkBtn icon={Download} onClick={() => exportRows(selected)}>Export</BulkBtn>
+            <button type="button" onClick={() => setChecked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
+          </div>
+        )}
+
+        <div className={cx("overflow-x-auto transition-opacity", loading && loaded && "opacity-60")}>
+          <table className="w-full min-w-[1080px] text-[13px]">
+            <thead>
+              <tr className="text-left text-[12.5px] font-semibold text-slate-500 border-y border-slate-200 bg-slate-50/70">
+                <th className="pl-4 pr-2 py-3 w-10">
+                  <input type="checkbox" className="w-4 h-4 accent-[#C94C1E] align-middle" checked={allOnPage} aria-label="Select page"
+                    onChange={(e) => setChecked((p) => { const n = new Map(p); for (const r of rows) { if (e.target.checked) n.set(keyOf(r), r); else n.delete(keyOf(r)); } return n; })} />
+                </th>
+                <th className="px-3 py-3 font-semibold"><SortHead label="Account" k="name" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} /></th>
+                <th className="px-3 py-3 font-semibold"><SortHead label="Domain" k="domain" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} /></th>
+                <th className="px-3 py-3 font-semibold">Industry</th>
+                <th className="px-3 py-3 font-semibold">Location</th>
+                <th className="px-3 py-3 font-semibold"><SortHead label="Size" k="size" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} sub={<span className="text-[11px] font-normal text-slate-400">Employees | Revenue</span>} /></th>
+                <th className="px-3 py-3 font-semibold"><SortHead label="Fit Score" k="fit" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} /></th>
+                <th className="px-3 py-3 font-semibold"><span className="inline-flex items-center gap-1" title="Not Started → In Campaign → In Sequence → Engaged → Meeting Booked, from campaigns, replies and meetings">Stage <Info size={13} className="text-slate-400" /></span></th>
+                <th className="px-3 py-3 font-semibold">Recent Activity</th>
+                <th className="px-3 py-3 font-semibold"><span className="inline-flex items-center gap-1" title="Contacts mapped to this account">Leads <Info size={13} className="text-slate-400" /></span></th>
+                <th className="px-3 py-3 font-semibold text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {!loaded && Array.from({ length: 6 }).map((_, i) => (
+                <tr key={i}><td colSpan={11} className="px-4 py-4"><div className="h-6 rounded-lg bg-slate-100 animate-pulse" /></td></tr>
+              ))}
+              {loaded && rows.length === 0 && live && data.stats.total === 0 && (
+                <tr><td colSpan={11} className="px-4 py-14 text-center">
+                  <p className="text-[14px] font-semibold text-slate-700">No accounts yet</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Import a list of target accounts to start working them.</p>
+                  <button type="button" onClick={() => setModal("import")} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Import accounts</button>
+                </td></tr>
+              )}
+              {loaded && rows.length === 0 && !(live && data.stats.total === 0) && (
+                <tr><td colSpan={11} className="px-4 py-14 text-center">
+                  <p className="text-[14px] font-semibold text-slate-700">No accounts match these filters</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Try a different search or <button type="button" onClick={clearAll} className="text-[#C94C1E] font-semibold">clear all filters</button>.</p>
+                </td></tr>
+              )}
+              {rows.map((r) => {
+                const k = keyOf(r);
+                const act = r.activity.kind ? ACTIVITY[r.activity.kind] : null;
+                const ActIcon = act?.icon;
+                return (
+                  <tr key={k} className={cx("hover:bg-slate-50/70", checked.has(k) && "bg-[#FFFAF7]")}>
+                    <td className="pl-4 pr-2 py-3">
+                      <input type="checkbox" className="w-4 h-4 accent-[#C94C1E] align-middle" checked={checked.has(k)} aria-label={`Select ${r.name}`}
+                        onChange={(e) => setChecked((p) => { const n = new Map(p); if (e.target.checked) n.set(k, r); else n.delete(k); return n; })} />
+                    </td>
+                    <td className="px-3 py-3">
+                      <Link href={detailHref(r)} className="flex items-center gap-3 min-w-0 group">
+                        <Logo domain={r.domain} name={r.name} size={36} rounded="rounded-lg" />
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5 font-semibold text-slate-800 group-hover:text-[#C94C1E] max-w-[190px]">
+                            <span className="truncate">{r.name}</span>
+                            {r.priority && <Star size={13} className="fill-amber-400 text-amber-500 shrink-0" />}
+                          </span>
+                          {data.projects.length > 1 && <span className="block text-[11.5px] text-slate-400 truncate max-w-[190px]">{r.clientName}</span>}
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="px-3 py-3 text-slate-500 whitespace-nowrap">
+                      <a href={`https://${r.domain}`} target="_blank" rel="noreferrer" className="hover:text-slate-800 hover:underline">{r.domain}</a>
+                    </td>
+                    <td className="px-3 py-3 text-slate-700"><span className="block max-w-[150px] truncate" title={r.industry}>{r.industry || <span className="text-slate-400">—</span>}</span></td>
+                    <td className="px-3 py-3 text-slate-700 whitespace-nowrap"><LocationCell country={r.country} location={r.location} /></td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <span className="block text-slate-800">{r.employees || "—"}</span>
+                      <span className="block text-[12px] text-slate-500 max-w-[150px] truncate">{r.revenue || "—"}</span>
+                    </td>
+                    <td className="px-3 py-3">
+                      {r.fit == null ? <span className="text-slate-400">—</span>
+                        : <span className={cx("inline-grid place-items-center min-w-[44px] h-8 px-2 rounded-lg text-[13.5px] font-bold tabular-nums", fitCls(r.fit))}>{r.fit}</span>}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <button type="button" onClick={() => { setStage(stage === r.stage ? "" : r.stage); setPage(1); }} title="Filter by this stage"
+                        className={cx("inline-flex items-center px-2.5 py-1 rounded-lg border text-[12px] font-semibold", STAGE_STYLE[r.stage])}>{r.stage}</button>
+                    </td>
+                    <td className="px-3 py-3">
+                      {act && ActIcon ? (
+                        <span className="flex items-start gap-2.5 min-w-[170px]">
+                          <ActIcon size={18} className={cx("mt-0.5 shrink-0", act.cls)} />
+                          <span className="min-w-0">
+                            <span className={cx("block text-[13px] truncate max-w-[180px]", r.activity.kind === "reply" ? "text-emerald-700" : "text-slate-800")}>{r.activity.text}</span>
+                            <span className="block text-[12px] text-slate-500">{fmtAgo(r.activity.at)}</span>
+                          </span>
+                        </span>
+                      ) : <span className="text-slate-400">—</span>}
+                    </td>
+                    <td className="px-3 py-3">
+                      <Link href={detailHref(r, true)} title={`${r.leads} contact${r.leads === 1 ? "" : "s"} · open the account`}
+                        className={cx("inline-grid place-items-center min-w-[30px] h-7 px-1.5 rounded-md text-[12.5px] font-bold tabular-nums",
+                          r.leads > 0 ? "bg-[#F08A6A] text-white hover:bg-[#E5734F]" : "bg-slate-100 text-slate-500 hover:bg-slate-200")}>{r.leads}</Link>
+                    </td>
+                    <td className="px-3 py-3 text-center">
+                      <KebabMenu trigger={<MoreVertical size={17} />} items={[
+                        { label: "View account", icon: Eye, onClick: () => router.push(detailHref(r)) },
+                        { label: "Add to campaign", icon: Send, onClick: () => openCampaign([r]) },
+                        { label: r.priority ? "Unmark priority" : "Mark as priority", icon: r.priority ? StarOff : Star, onClick: () => setPriority([r], !r.priority) },
+                        { label: "Export", icon: Download, onClick: () => exportRows([r]) },
+                      ]} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <Pager page={data.page} pages={data.pages} onPage={(p) => setPage(p)} per={per} onPer={(n) => { setPer(n); setPage(1); }}
+          summary={`Showing ${from.toLocaleString()}–${to.toLocaleString()} of ${data.filteredTotal.toLocaleString()} accounts`} />
+      </section>
+
+      {modal === "import" && <ImportModal actor={actor} projects={data.projects} live={live} onClose={() => setModal("")} onDone={(msg) => { setModal(""); say(true, msg); reload(); }} onError={(m) => say(false, m)} />}
+      {modal === "single" && <SingleModal actor={actor} projects={data.projects} onClose={() => setModal("")} onDone={(msg) => { setModal(""); say(true, msg); reload(); }} />}
+      {modal === "campaign" && <CampaignModal targets={campaignTargets} count={campaignRows.length} noun="account" onClose={() => setModal("")} onPick={pushToCampaign} />}
+      {toastNode}
+    </div>
+  );
+}
+
+function SearchIcon() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-slate-400 shrink-0"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
+}
+
+function BulkBtn({ icon: Icon, onClick, children }: { icon: React.ComponentType<{ size?: number }>; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">
+      <Icon size={14} />{children}
+    </button>
+  );
+}
+
+function ImportModal({ actor, projects, live, onClose, onDone, onError }: {
+  actor: string; projects: Array<{ id: string; clientName: string }>; live: boolean; onClose: () => void; onDone: (msg: string) => void; onError: (m: string) => void;
+}) {
+  const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
+  const [opened, setOpened] = useState(projects.length === 1);
+  const [uploading, setUploading] = useState(false);
+  const [flash, setFlash] = useState("");
+  const [err, setErr] = useState("");
+
+  async function upload(file: File, columnsJson?: string, mappingJson?: string) {
+    setErr(""); setFlash(""); setUploading(true);
+    const fd = new FormData();
+    fd.set("actor", actor); fd.set("projectId", projectId); fd.set("file", file);
+    if (columnsJson) fd.set("columnsJson", columnsJson);
+    if (mappingJson) fd.set("mappingJson", mappingJson);
+    const r = await fetch("/api/sdr/accounts/upload", { method: "POST", body: fd }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setUploading(false);
+    if (!r?.ok) { const m = j.error || "Upload failed."; setErr(j.hint ? `${m} ${j.hint}` : m); onError(m); return; }
+    const parts = [`${j.rowsInFile ?? j.uploaded ?? 0} rows read`, `${j.added ?? 0} new`, `${j.alreadyExisted ?? 0} updated`];
+    if (j.duplicateInFile) parts.push(`${j.duplicateInFile} duplicate rows merged`);
+    if (j.skippedNoDomain) parts.push(`${j.skippedNoDomain} without a domain`);
+    if (j.rejectedMandatory) parts.push(`${j.rejectedMandatory} missing required fields`);
+    setFlash(parts.join(" · "));
+    onDone(`Imported accounts: ${parts.join(", ")}.`);
+  }
+
+  if (opened && projectId) {
+    const name = projects.find((p) => p.id === projectId)?.clientName || "";
+    return (
+      <SheetTemplateModal kind="accounts" projectId={projectId} actorEmail={actor} clientName={name}
+        onClose={onClose} onUpload={upload} uploading={uploading} uploadFlash={flash} uploadError={err} />
+    );
+  }
+
+  return (
+    <Modal title="Import accounts" subtitle="Choose which client these accounts are for. You'll match your file's columns next." onClose={onClose}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => { if (!projectId) { setErr("Choose which client these accounts are for."); return; } setOpened(true); }} busy={false}>Continue</PrimaryBtn></>}>
+      <div className="space-y-4">
+        {!live && projects.length === 0 && <p className="text-[13px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">No client is assigned to you yet, so there is nowhere to import into.</p>}
+        <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} />
+        {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function SingleModal({ actor, projects, onClose, onDone }: {
+  actor: string; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (msg: string) => void;
+}) {
+  const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
+  const [f, setF] = useState({ company: "", domain: "", industry: "", employees: "", location: "", revenue: "", tech: "" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
+
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault();
+    setErr("");
+    if (projects.length === 0) { setErr("No client is assigned to you yet. Ask your SDR Head to assign one."); return; }
+    if (!projectId) { setErr("Choose which client this account is for."); return; }
+    if (!f.domain.trim()) { setErr("Website domain is required."); return; }
+    setBusy(true);
+    const r = await fetch("/api/sdr/accounts/create", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor, projectId, ...f }),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (!r?.ok) { setErr(j.error || "Could not add the account."); return; }
+    onDone(j.existed ? `${f.company || j.domain} already existed, details updated.` : `${f.company || j.domain} added to your accounts.`);
+  }
+
+  return (
+    <Modal title="Add a single account" onClose={onClose}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => submit()} busy={busy}>Add account</PrimaryBtn></>}>
+      <form onSubmit={submit} className="grid grid-cols-1 @min-[400px]:grid-cols-2 gap-3.5">
+        <div className="@min-[400px]:col-span-2"><ProjectSelect projects={projects} value={projectId} onChange={setProjectId} /></div>
+        <Field label="Company name"><input className={inputCls} value={f.company} onChange={set("company")} placeholder="Acme Corp" /></Field>
+        <Field label="Website domain *"><input className={inputCls} value={f.domain} onChange={set("domain")} placeholder="acme.com" /></Field>
+        <Field label="Industry"><input className={inputCls} value={f.industry} onChange={set("industry")} placeholder="SaaS" /></Field>
+        <Field label="Employees"><input className={inputCls} value={f.employees} onChange={set("employees")} placeholder="500–1,000" /></Field>
+        <Field label="Location"><input className={inputCls} value={f.location} onChange={set("location")} placeholder="Bengaluru, India" /></Field>
+        <Field label="Annual revenue"><input className={inputCls} value={f.revenue} onChange={set("revenue")} placeholder="$50M – $100M" /></Field>
+        <div className="@min-[400px]:col-span-2"><Field label="Tech stack" hint="Comma separated"><input className={inputCls} value={f.tech} onChange={set("tech")} placeholder="HubSpot, AWS" /></Field></div>
+        {err && <p className="@min-[400px]:col-span-2 text-[12.5px] text-rose-600">{err}</p>}
+        <button type="submit" className="hidden" />
+      </form>
+    </Modal>
+  );
+}

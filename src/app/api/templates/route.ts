@@ -9,7 +9,7 @@ import { fetchCampaignWithAnalytics, getCampaignReplyMetrics } from "@/lib/smart
 import { classifyTemperature, type Temperature } from "@/lib/templates-helpers";
 import { syncSmartleadTemplates } from "@/lib/templates-sync";
 import { authorizeTemplatesAccess } from "@/lib/templates-auth";
-import { isDemoProject, demoTemplateRows } from "@/lib/demo-data";
+import { isDemoProject, demoTemplateRows } from "@/lib/thyleads/demo-data";
 import { runOnce, lastRunAt } from "@/lib/background-sync";
 import { wrap, invalidateCached } from "@/lib/server-cache";
 

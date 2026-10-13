@@ -6,7 +6,7 @@ import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { addDomainsToDnc } from "@/lib/account-dnc";
 import { meetingDomainOf } from "@/lib/meeting-account-key";
-import { isDemoProject } from "@/lib/demo-data";
+import { isDemoProject } from "@/lib/thyleads/demo-data";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;

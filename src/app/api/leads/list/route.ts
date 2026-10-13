@@ -16,14 +16,14 @@ import { normalizeCategory } from "@/lib/lead-status";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { resyncAllLeadSheets, recordLeadsSyncError, leadRowIdentity } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
-import { clientOwnsProject } from "@/lib/portal-access";
+import { clientOwnsProject } from "@/lib/agencies/portal-access";
 import { runOnce } from "@/lib/background-sync";
-import { loadMasterLeadsCache, masterLeadsSyncKey, syncMasterLeads } from "@/lib/master-leads-sync";
+import { loadMasterLeadsCache, masterLeadsSyncKey, syncMasterLeads } from "@/lib/thyleads/master-leads-sync";
 import { requiredFormatLeadColumns, mergeFormatIntoColumns, excludedFormatKeys, dropExcludedColumns, restrictToFormat, columnsOutsideFormat } from "@/lib/lead-format-columns";
 
 const LEADS_SYNC_TTL_MS = 60_000;
 import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, applyColumnOrder, canonicalizeLeadColumns, type LeadColumn } from "@/lib/leads-columns";
-import { isDemoProject, demoLeadsList } from "@/lib/demo-data";
+import { isDemoProject, demoLeadsList } from "@/lib/thyleads/demo-data";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();

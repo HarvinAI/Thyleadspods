@@ -8,15 +8,15 @@ import AccountNews from "@/lib/models/account-news";
 import AccountNote from "@/lib/models/account-note";
 import ClientCampaign from "@/lib/models/client-campaign";
 import ClientDetail from "@/lib/models/client-detail";
-import { clientOwnsProject } from "@/lib/portal-access";
+import { clientOwnsProject } from "@/lib/agencies/portal-access";
 import { canActOnProject } from "@/lib/meeting-scope";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { accountDemoScore, isMeaningfulValue } from "@/lib/account-score";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
-import { isDemoProject, demoAccountsList, demoNewsForDomain, demoAccountCampaigns } from "@/lib/demo-data";
+import { isDemoProject, demoAccountsList, demoNewsForDomain, demoAccountCampaigns } from "@/lib/thyleads/demo-data";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { runOnce, isRunning } from "@/lib/background-sync";
-import { loadMasterLeadsCache, syncMasterLeads, masterLeadsSyncKey } from "@/lib/master-leads-sync";
+import { loadMasterLeadsCache, syncMasterLeads, masterLeadsSyncKey } from "@/lib/thyleads/master-leads-sync";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();

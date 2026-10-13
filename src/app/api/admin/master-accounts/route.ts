@@ -4,7 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { visibleProjectIds } from "@/lib/tenancy";
-import { getMasterSnapshot } from "@/lib/master-snapshot";
+import { getMasterSnapshot } from "@/lib/thyleads/master-snapshot";
 
 export const maxDuration = 60;
 

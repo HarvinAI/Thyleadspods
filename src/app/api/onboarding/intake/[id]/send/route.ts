@@ -7,7 +7,7 @@ import Project from "@/lib/models/project";
 import IntakeV13 from "@/lib/models/onboarding/intake-v13";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { sendEmail } from "@/lib/onboarding/email";
-import { ensureClientPortalUser } from "@/lib/client-portal-user";
+import { ensureClientPortalUser } from "@/lib/agencies/client-portal-user";
 
 function generatePassword(): string {
   const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";

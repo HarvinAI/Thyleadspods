@@ -1,0 +1,418 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import Project from "@/lib/models/project";
+import type { SmartleadEmailAccount } from "@/lib/smartlead";
+import { fetchCampaign, fetchCampaignEmailAccounts, fetchAllEmailAccounts } from "@/lib/smartlead";
+import { getCachedResponse } from "@/lib/route-cache";
+import { resolveClientCampaignIds } from "@/lib/templates-sync";
+import { classifyProvider, detectBan, buildIssues, getConnectionFlags, type MailboxIssue, type BanInfo, type WarmupInfo } from "@/lib/mailbox-health";
+import { isDemoProject, demoMailboxes } from "@/lib/thyleads/demo-data";
+
+export const maxDuration = 60;
+
+function domainOf(email: string): string {
+  const at = email.indexOf("@");
+  if (at < 0) return "";
+  return email.slice(at + 1).toLowerCase().trim();
+}
+
+const normBrand = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function domainMatchesClient(domain: string, clientName: string): boolean {
+  const brand = normBrand((domain || "").split(".")[0]);
+  const cn = normBrand(clientName);
+  if (cn.length < 4 || brand.length < 4) return false;
+  return brand.includes(cn) || cn.includes(brand);
+}
+
+function serverOf(host: string | undefined): string {
+  const h = (host || "").trim().toLowerCase();
+  return h || "—";
+}
+
+type MailboxRow = {
+  id: number | string;
+  fromName: string;
+  fromEmail: string;
+  username: string;
+  domain: string;
+  smtpHost: string;
+  dailySent: number;
+  dailyLimit: number;
+  smtpOk: boolean;
+  imapOk: boolean;
+  warmupStatus: string;
+  warmupDailySent: number;
+  warmupTotalSent: number;
+  warmup: WarmupInfo;
+  ban: BanInfo;
+  issues: MailboxIssue[];
+  campaigns: { id: number; name: string; status: string }[];
+};
+
+const WARMUP_TARGET_DEFAULT = 40;
+const WARMUP_RAMP_DEFAULT = 3;
+
+function parseDate(v: string | null | undefined): Date | null {
+  if (!v) return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t) : null;
+}
+
+function buildWarmup(a: SmartleadEmailAccount): WarmupInfo {
+  const w = a.warmup_details || {};
+  const statusRaw = (w.status || "").toString();
+  const status = statusRaw.toLowerCase();
+  const targetPerDay = Number(a.total_warmup_per_day || 0) || WARMUP_TARGET_DEFAULT;
+  const dailyRampup = Number(a.daily_rampup || 0) || WARMUP_RAMP_DEFAULT;
+  const startRaw = w.start_date || w.created_at || a.created_at || null;
+  const start = parseDate(startRaw);
+  const now = new Date();
+  const dailySent = Number(w.daily_sent_count || 0);
+  const totalSent = Number(w.total_sent_count || 0);
+  const totalSpam = Number(w.total_spam_count || 0);
+  const reputation = w.warmup_reputation != null ? String(w.warmup_reputation) : "";
+
+  let daysActive: number | null = null;
+  if (start) {
+    daysActive = Math.max(0, Math.floor((now.getTime() - start.getTime()) / 86400000));
+  }
+
+  let daysToTarget: number | null = null;
+  if (dailyRampup > 0 && targetPerDay > 0) {
+    daysToTarget = Math.ceil(targetPerDay / dailyRampup);
+  }
+
+  let estimatedCompletion: string | null = null;
+  let daysRemaining: number | null = null;
+  let progressPct = 0;
+  const isComplete = status === "completed" || status === "complete";
+
+  if (start && daysToTarget != null) {
+    const end = new Date(start.getTime() + daysToTarget * 86400000);
+    estimatedCompletion = end.toISOString();
+    const remainMs = end.getTime() - now.getTime();
+    daysRemaining = Math.max(0, Math.ceil(remainMs / 86400000));
+    if (daysActive != null) {
+      progressPct = Math.max(0, Math.min(100, Math.round((daysActive / daysToTarget) * 100)));
+    }
+  }
+  if (isComplete) {
+    progressPct = 100;
+    daysRemaining = 0;
+  }
+
+  return {
+    status: statusRaw,
+    dailySent,
+    totalSent,
+    totalSpam,
+    reputation,
+    targetPerDay,
+    dailyRampup,
+    startDate: start ? start.toISOString() : null,
+    daysActive,
+    estimatedCompletion,
+    daysRemaining,
+    progressPct,
+    isComplete,
+  };
+}
+
+type PortalMailboxesPayload = {
+  configured: boolean;
+  reason?: string;
+  mailboxes: MailboxRow[];
+  domains: ReturnType<typeof Array.from>[number] extends never ? never : Array<{ domain: string; mailboxCount: number; dailyCapacity: number; dailySent: number; servers: string[]; healthy: number; issues: number }>;
+  servers: Array<{ server: string; mailboxCount: number; dailyCapacity: number; dailySent: number; domains: string[]; healthy: number; issues: number }>;
+  campaigns: { id: number; name: string; status: string }[];
+  totals: {
+    mailboxes: number; domains: number; servers: number;
+    healthy: number; issues: number; attention: number;
+    warmupActive: number; warmupComplete: number;
+    banned: number; bannedGoogle: number; bannedMicrosoft: number;
+    unassigned: number;
+    dailyCapacity: number; dailySent: number;
+  };
+};
+
+const EMPTY_PORTAL_PAYLOAD: PortalMailboxesPayload = {
+  configured: true,
+  mailboxes: [],
+  domains: [],
+  servers: [],
+  campaigns: [],
+  totals: { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, attention: 0, warmupActive: 0, warmupComplete: 0, banned: 0, bannedGoogle: 0, bannedMicrosoft: 0, unassigned: 0, dailyCapacity: 0, dailySent: 0 },
+};
+
+async function composePortalMailboxes(projectId: string, opts?: { force?: boolean }): Promise<PortalMailboxesPayload> {
+  await connectDB();
+  const [campaignIds, projectDoc] = await Promise.all([
+    resolveClientCampaignIds(projectId),
+    Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string } | null>(),
+  ]);
+  const clientName = (projectDoc?.clientName || "").trim();
+  if (campaignIds.length === 0 && !clientName) return { ...EMPTY_PORTAL_PAYLOAD };
+
+  const [accountsByCampaign, globalAccounts, campaignMetaEntries] = await Promise.all([
+    Promise.all(campaignIds.map(async (id) => {
+      const accounts = await fetchCampaignEmailAccounts(String(id)).catch(() => [] as SmartleadEmailAccount[]);
+      return { campaignId: id, accounts };
+    })),
+    fetchAllEmailAccounts({ force: !!opts?.force }).catch(() => [] as SmartleadEmailAccount[]),
+    Promise.all(campaignIds.map(async (id) => {
+      try {
+        const c = await fetchCampaign(String(id));
+        return [id, { id, name: c.name || `Campaign ${id}`, status: (c.status || "unknown").toString().toLowerCase() }] as const;
+      } catch {
+        return [id, { id, name: `Campaign ${id}`, status: "unknown" }] as const;
+      }
+    })),
+  ]);
+
+  const campaignMeta = new Map<number, { id: number; name: string; status: string }>(campaignMetaEntries);
+
+  const globalByEmail = new Map<string, SmartleadEmailAccount>();
+  for (const g of globalAccounts) {
+    const e = (g.from_email || g.username || "").toLowerCase().trim();
+    if (e) globalByEmail.set(e, g);
+  }
+  function mergeAccount(a: SmartleadEmailAccount): SmartleadEmailAccount {
+    const e = (a.from_email || a.username || "").toLowerCase().trim();
+    const g = e ? globalByEmail.get(e) : undefined;
+    if (!g) return a;
+    return {
+      ...g,
+      ...a,
+      mailbox_issue: a.mailbox_issue ?? g.mailbox_issue,
+      is_blocked: a.is_blocked ?? g.is_blocked,
+      is_banned: a.is_banned ?? g.is_banned,
+      status: a.status ?? g.status,
+      smtp_failure_reason: a.smtp_failure_reason || g.smtp_failure_reason,
+      imap_failure_reason: a.imap_failure_reason || g.imap_failure_reason,
+      total_warmup_per_day: a.total_warmup_per_day ?? g.total_warmup_per_day,
+      daily_rampup: a.daily_rampup ?? g.daily_rampup,
+      created_at: a.created_at || g.created_at,
+      warmup_details: { ...(g.warmup_details || {}), ...(a.warmup_details || {}) },
+    };
+  }
+
+  const mailboxes = new Map<string, MailboxRow>();
+  for (const { campaignId, accounts } of accountsByCampaign) {
+    for (const raw of accounts) {
+      const a = mergeAccount(raw);
+      const fromEmail = (a.from_email || a.username || "").toLowerCase().trim();
+      if (!fromEmail) continue;
+      const key = fromEmail;
+      let row = mailboxes.get(key);
+      if (!row) {
+        const warmup = buildWarmup(a);
+        const ban = detectBan(a);
+        const issues = buildIssues(a, warmup, ban);
+        const flags = getConnectionFlags(a);
+        row = {
+          id: a.id ?? fromEmail,
+          fromName: (a.from_name || "").trim(),
+          fromEmail,
+          username: (a.username || fromEmail).trim(),
+          domain: domainOf(fromEmail),
+          smtpHost: serverOf(a.smtp_host),
+          dailySent: Number(a.daily_sent_count || 0),
+          dailyLimit: Number(a.message_per_day || 0),
+          smtpOk: flags.smtpOk,
+          imapOk: flags.imapOk,
+          warmupStatus: warmup.status,
+          warmupDailySent: warmup.dailySent,
+          warmupTotalSent: warmup.totalSent,
+          warmup,
+          ban,
+          issues,
+          campaigns: [],
+        };
+        mailboxes.set(key, row);
+      }
+      const camp = campaignMeta.get(campaignId);
+      if (camp && !row.campaigns.some((c) => c.id === camp.id)) row.campaigns.push(camp);
+      row.dailySent = Math.max(row.dailySent, Number(a.daily_sent_count || 0));
+    }
+  }
+
+  if (clientName) {
+    for (const g of globalAccounts) {
+      const fromEmail = (g.from_email || g.username || "").toLowerCase().trim();
+      if (!fromEmail || mailboxes.has(fromEmail)) continue;
+      if (!domainMatchesClient(domainOf(fromEmail), clientName)) continue;
+      const warmup = buildWarmup(g);
+      const ban = detectBan(g);
+      const issues = buildIssues(g, warmup, ban);
+      const flags = getConnectionFlags(g);
+      mailboxes.set(fromEmail, {
+        id: g.id ?? fromEmail,
+        fromName: (g.from_name || "").trim(),
+        fromEmail,
+        username: (g.username || fromEmail).trim(),
+        domain: domainOf(fromEmail),
+        smtpHost: serverOf(g.smtp_host),
+        dailySent: Number(g.daily_sent_count || 0),
+        dailyLimit: Number(g.message_per_day || 0),
+        smtpOk: flags.smtpOk,
+        imapOk: flags.imapOk,
+        warmupStatus: warmup.status,
+        warmupDailySent: warmup.dailySent,
+        warmupTotalSent: warmup.totalSent,
+        warmup,
+        ban,
+        issues,
+        campaigns: [],
+      });
+    }
+  }
+
+  const mailboxList = Array.from(mailboxes.values())
+    .sort((a, b) => a.fromEmail.localeCompare(b.fromEmail));
+
+  const domainAgg = new Map<string, { domain: string; mailboxCount: number; dailyCapacity: number; dailySent: number; servers: Set<string>; campaigns: Set<number> }>();
+  const serverAgg = new Map<string, { server: string; mailboxCount: number; dailyCapacity: number; dailySent: number; domains: Set<string>; campaigns: Set<number> }>();
+
+  for (const m of mailboxList) {
+    const d = m.domain || "—";
+    let dRow = domainAgg.get(d);
+    if (!dRow) {
+      dRow = { domain: d, mailboxCount: 0, dailyCapacity: 0, dailySent: 0, servers: new Set(), campaigns: new Set() };
+      domainAgg.set(d, dRow);
+    }
+    dRow.mailboxCount++;
+    dRow.dailyCapacity += m.dailyLimit;
+    dRow.dailySent += m.dailySent;
+    dRow.servers.add(m.smtpHost);
+    for (const c of m.campaigns) dRow.campaigns.add(c.id);
+
+    const s = m.smtpHost || "—";
+    let sRow = serverAgg.get(s);
+    if (!sRow) {
+      sRow = { server: s, mailboxCount: 0, dailyCapacity: 0, dailySent: 0, domains: new Set(), campaigns: new Set() };
+      serverAgg.set(s, sRow);
+    }
+    sRow.mailboxCount++;
+    sRow.dailyCapacity += m.dailyLimit;
+    sRow.dailySent += m.dailySent;
+    sRow.domains.add(m.domain || "—");
+    for (const c of m.campaigns) sRow.campaigns.add(c.id);
+  }
+
+  const healthByDomain = new Map<string, { healthy: number; issues: number }>();
+  const healthByServer = new Map<string, { healthy: number; issues: number }>();
+  for (const m of mailboxList) {
+    const d = m.domain || "—";
+    const s = m.smtpHost || "—";
+    const ok = m.smtpOk && m.imapOk;
+    const dh = healthByDomain.get(d) || { healthy: 0, issues: 0 };
+    if (ok) dh.healthy++; else dh.issues++;
+    healthByDomain.set(d, dh);
+    const sh = healthByServer.get(s) || { healthy: 0, issues: 0 };
+    if (ok) sh.healthy++; else sh.issues++;
+    healthByServer.set(s, sh);
+  }
+
+  const domains = Array.from(domainAgg.values())
+    .map((d) => {
+      const h = healthByDomain.get(d.domain) || { healthy: 0, issues: 0 };
+      return {
+        domain: d.domain,
+        mailboxCount: d.mailboxCount,
+        dailyCapacity: d.dailyCapacity,
+        dailySent: d.dailySent,
+        servers: Array.from(d.servers),
+        healthy: h.healthy,
+        issues: h.issues,
+      };
+    })
+    .sort((a, b) => b.mailboxCount - a.mailboxCount || a.domain.localeCompare(b.domain));
+
+  const servers = Array.from(serverAgg.values())
+    .map((s) => {
+      const h = healthByServer.get(s.server) || { healthy: 0, issues: 0 };
+      return {
+        server: s.server,
+        mailboxCount: s.mailboxCount,
+        dailyCapacity: s.dailyCapacity,
+        dailySent: s.dailySent,
+        domains: Array.from(s.domains),
+        healthy: h.healthy,
+        issues: h.issues,
+      };
+    })
+    .sort((a, b) => b.mailboxCount - a.mailboxCount || a.server.localeCompare(b.server));
+
+  const healthyCount = mailboxList.filter((m) => m.smtpOk && m.imapOk).length;
+  const issuesCount = mailboxList.length - healthyCount;
+  const attentionCount = mailboxList.filter((m) => m.issues.length > 0).length;
+  const warmupActive = mailboxList.filter((m) => !m.warmup.isComplete && m.warmup.status && m.warmup.status.toLowerCase() !== "disabled" && m.warmup.status.toLowerCase() !== "off").length;
+  const warmupComplete = mailboxList.filter((m) => m.warmup.isComplete).length;
+  const bannedCount = mailboxList.filter((m) => m.ban.banned).length;
+  const bannedGoogle = mailboxList.filter((m) => m.ban.banned && m.ban.provider === "google").length;
+  const bannedMicrosoft = mailboxList.filter((m) => m.ban.banned && m.ban.provider === "microsoft").length;
+  const unassignedCount = mailboxList.filter((m) => m.campaigns.length === 0).length;
+
+  const totals = {
+    mailboxes: mailboxList.length,
+    domains: domains.length,
+    servers: servers.filter((s) => s.server && s.server !== "—").length,
+    healthy: healthyCount,
+    issues: issuesCount,
+    attention: attentionCount,
+    warmupActive,
+    warmupComplete,
+    banned: bannedCount,
+    bannedGoogle,
+    bannedMicrosoft,
+    unassigned: unassignedCount,
+    dailyCapacity: mailboxList.reduce((a, m) => a + m.dailyLimit, 0),
+    dailySent: mailboxList.reduce((a, m) => a + m.dailySent, 0),
+  };
+
+  return {
+    configured: true,
+    mailboxes: mailboxList,
+    domains,
+    servers,
+    campaigns: Array.from(campaignMeta.values()),
+    totals,
+  } satisfies PortalMailboxesPayload;
+}
+
+export async function GET(req: NextRequest) {
+  const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
+  if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (isDemoProject(projectId)) return NextResponse.json(demoMailboxes());
+
+  if (!process.env.SMARTLEAD_API_KEY) {
+    return NextResponse.json({
+      ...EMPTY_PORTAL_PAYLOAD,
+      configured: false,
+      reason: "no-key",
+    }, { status: 503 });
+  }
+
+  const refresh = req.nextUrl.searchParams.get("refresh") === "1";
+  const force = req.nextUrl.searchParams.get("force") === "1";
+  if (refresh || force) {
+    const data = await composePortalMailboxes(projectId, { force });
+    return NextResponse.json({ ...data, warming: false, fetchedAt: new Date().toISOString() });
+  }
+
+  const cached = await getCachedResponse<PortalMailboxesPayload>(`route:portal-mailboxes:v6:${projectId}`, {
+    ttlMs: 3 * 60_000,
+    staleMs: 24 * 60 * 60_000,
+    deadlineMs: 2500,
+    coldFallback: { ...EMPTY_PORTAL_PAYLOAD },
+    compute: () => composePortalMailboxes(projectId),
+  });
+
+  return NextResponse.json({
+    ...cached.data,
+    warming: cached.warming,
+    fetchedAt: cached.fetchedAt,
+  }, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}

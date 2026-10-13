@@ -5,7 +5,7 @@ import UploadBatch from "@/lib/models/upload-batch";
 import ProjectAccount from "@/lib/models/project-account";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { clientOwnsProject } from "@/lib/portal-access";
+import { clientOwnsProject } from "@/lib/agencies/portal-access";
 import { leadRowIdentity } from "@/lib/leads-sync";
 import { parseLegacyBatchId, parseLegacyLeadsBatchId, legacyAddedKeys, legacyLeadRowIds } from "@/lib/legacy-uploads";
 

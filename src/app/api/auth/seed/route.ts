@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import bcrypt from "bcryptjs";
-import { SEED_USERS, REMOVED_SEED_EMAILS, reconcileRoleFromSeed } from "@/lib/seed-users";
+import { SEED_USERS, REMOVED_SEED_EMAILS, reconcileRoleFromSeed } from "@/lib/thyleads/seed-users";
 
 export async function POST() {
   await connectDB();

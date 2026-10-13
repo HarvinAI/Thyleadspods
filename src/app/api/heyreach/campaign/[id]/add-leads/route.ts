@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import HeyreachLink from "@/lib/models/heyreach-link";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { clientOwnsProject } from "@/lib/portal-access";
+import { clientOwnsProject } from "@/lib/agencies/portal-access";
 import { heyreachConfigured, heyreachAllLists, heyreachAddLeadsToList, normalizeLinkedInProfileUrl, type HeyreachLeadInput } from "@/lib/heyreach";
 
 export const dynamic = "force-dynamic";

@@ -9,10 +9,10 @@ import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { SkeletonCards } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { htmlToPlainPreview, templateBodyToHtml, type Temperature } from "@/lib/templates-helpers";
-import { isHeadUser } from "@/components/head/head-shell";
-import { isSdrUser } from "@/components/sdr/sdr-user";
-import SdrTemplates from "@/components/sdr/templates/sdr-templates";
-import HeadTemplates from "@/components/head/templates/head-templates";
+import { isHeadUser } from "@/components/enterprise/head/head-shell";
+import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
+import SdrTemplates from "@/components/enterprise/sdr/templates/sdr-templates";
+import HeadTemplates from "@/components/enterprise/head/templates/head-templates";
 
 type Lifecycle = "running" | "past" | "managed";
 type Status = "active" | "paused" | "draft";

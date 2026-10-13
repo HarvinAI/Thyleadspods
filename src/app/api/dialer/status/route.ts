@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dialerConfigured, listUsers } from "@/lib/dialer";
 import { resolveDialerScope } from "@/lib/dialer-scope";
-import { isDemoClientName } from "@/lib/demo-data";
+import { isDemoClientName } from "@/lib/thyleads/demo-data";
 
 export const dynamic = "force-dynamic";
 

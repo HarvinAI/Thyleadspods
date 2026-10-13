@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { pushVerifiedAccounts, pushVerifiedLeads } from "@/lib/master-snapshot";
+import { pushVerifiedAccounts, pushVerifiedLeads } from "@/lib/thyleads/master-snapshot";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";

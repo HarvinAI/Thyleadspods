@@ -11,6 +11,22 @@ Sheets, Google Calendar, and enrichment providers.
 
 ---
 
+## 0. Folder layout — Thyleads · Agencies · Enterprise
+
+Code is grouped by the product it serves. Pages use Next.js **route groups** — a folder name in
+parentheses is ignored in the URL, so every address stays exactly the same.
+
+| Product | Pages & APIs (`src/app`) | Components | Libraries |
+|---------|--------------------------|------------|-----------|
+| **Thyleads** — internal dashboard (Master tabs, clients, pods, attendance) | `src/app/(thyleads)/…` · `src/app/(thyleads)/api/…` | `src/components/thyleads/` | `src/lib/thyleads/` |
+| **Agencies** — what agency clients use (client portal, organizations, org seats) | `src/app/(agencies)/…` · `src/app/(agencies)/api/…` | `src/components/agencies/` | `src/lib/agencies/` |
+| **Enterprise** — SDR Head, SDR and AE workspaces | `src/app/(enterprise)/…` · `src/app/(enterprise)/api/…` | `src/components/enterprise/` (`head`, `sdr`, `ae`, `command-center`) | `src/lib/enterprise/` |
+| **Shared** — used by more than one product | pages that branch by role (`/`, `/campaigns`, `/dialer`, `/inbox`, `/templates`, `/mailboxes`, `/leaderboard`, `/members`, auth) and shared APIs stay in `src/app/` | the rest of `src/components/` (e.g. `client/` = the client workspace shown both inside Thyleads and in the client portal) | the rest of `src/lib/` (models, auth, dialer, Smartlead/Instantly, inbox sync…) |
+
+Rule of thumb: code used by only one product goes in that product's folder; code used by two or more stays shared.
+
+---
+
 ## 1. All Pages (App Router — `src/app`)
 
 | Route | File | Purpose | Access |

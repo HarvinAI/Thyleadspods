@@ -13,11 +13,11 @@ import { accountKeyFor } from "@/lib/accounts-domain";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { ensureProjectAccounts, rebuildProjectAccounts } from "@/lib/accounts-collection";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
-import { isDemoProject, demoAccountsList, demoAccountItems, demoWatchlistDomains } from "@/lib/demo-data";
+import { isDemoProject, demoAccountsList, demoAccountItems, demoWatchlistDomains } from "@/lib/thyleads/demo-data";
 import { resyncAllSheets, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { runOnce, isRunning } from "@/lib/background-sync";
-import { clientOwnsProject } from "@/lib/portal-access";
+import { clientOwnsProject } from "@/lib/agencies/portal-access";
 
 const ACCT_SYNC_TTL_MS = 60_000;
 const LINKS_MAX_AGE_MS = 15 * 60_000;

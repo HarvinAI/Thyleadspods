@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sdrDeniesProject } from "@/lib/sdr-campaign-scope";
+import { sdrDeniesProject } from "@/lib/enterprise/sdr-campaign-scope";
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
@@ -7,7 +7,7 @@ import { externalRefOf } from "@/lib/provider-campaign-sync";
 import ProjectAccount from "@/lib/models/project-account";
 import AccountLeadLink from "@/lib/models/account-lead-link";
 import InboxThread from "@/lib/models/inbox-thread";
-import { isDemoCampaignLocalId, demoCampaignAudience } from "@/lib/demo-data";
+import { isDemoCampaignLocalId, demoCampaignAudience } from "@/lib/thyleads/demo-data";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;

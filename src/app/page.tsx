@@ -4,16 +4,16 @@ import { useState, useMemo, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess, firstAccessibleHref } from "@/lib/admin-tabs";
-import { usePods } from "@/lib/pod-context";
+import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
-import ProjectTable from "@/components/project-table";
-import CommandCenter from "@/components/command-center/command-center";
-import SdrHome from "@/components/sdr/home/sdr-home";
-import { isSdrUser } from "@/components/sdr/sdr-user";
-import DashboardHeader from "@/components/dashboard-header";
+import ProjectTable from "@/components/thyleads/project-table";
+import CommandCenter from "@/components/enterprise/command-center/command-center";
+import SdrHome from "@/components/enterprise/sdr/home/sdr-home";
+import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
+import DashboardHeader from "@/components/thyleads/dashboard-header";
 import StatCards from "@/components/stat-cards";
-import PodDashboard from "@/components/pod-dashboard";
-import SendPortalCredentials from "@/components/send-portal-credentials";
+import PodDashboard from "@/components/thyleads/pod-dashboard";
+import SendPortalCredentials from "@/components/thyleads/send-portal-credentials";
 import { Eye, Sparkles, Loader2, BarChart3 } from "lucide-react";
 
 export default function Dashboard() {

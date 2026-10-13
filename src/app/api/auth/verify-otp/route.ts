@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { consumeByCode } from "@/lib/login-challenge";
-import { reconcileRoleFromSeed } from "@/lib/seed-users";
+import { reconcileRoleFromSeed } from "@/lib/thyleads/seed-users";
 import { publicUserPayload } from "@/lib/auth-payload";
 
 export async function POST(req: NextRequest) {

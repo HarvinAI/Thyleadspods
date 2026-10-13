@@ -5,7 +5,7 @@ import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import CampaignEnrolment from "@/lib/models/campaign-enrolment";
 import { addSmartleadSequences } from "@/lib/smartlead";
 import { emailEngine } from "@/lib/execution";
-import { isDemoProject, demoClientCampaigns } from "@/lib/demo-data";
+import { isDemoProject, demoClientCampaigns } from "@/lib/thyleads/demo-data";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { canWriteFor } from "@/lib/admin-tabs";

@@ -5,7 +5,7 @@ import ActivityLog from "@/lib/models/activity-log";
 import Project from "@/lib/models/project";
 import UserModel from "@/lib/models/user";
 import { scopeFor, tenancyOf } from "@/lib/tenancy";
-import { companyMembers } from "@/lib/enterprise";
+import { companyMembers } from "@/lib/enterprise/enterprise";
 import { SQUADS, aliasIndex, type Squad } from "@/lib/leaderboard-roster";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 

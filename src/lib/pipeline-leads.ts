@@ -5,7 +5,7 @@ import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
 import { fetchAllCampaigns, fetchLeadInCampaign } from "@/lib/smartlead";
 import { nextMeetingId } from "@/lib/meeting-id";
-import { resolveAccountAndLead } from "@/lib/master-registry";
+import { resolveAccountAndLead } from "@/lib/thyleads/master-registry";
 import { isClevertapC4sClient } from "@/lib/client-data";
 
 const TRACKED_CATEGORIES = new Set([

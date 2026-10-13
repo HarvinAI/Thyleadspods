@@ -6,19 +6,19 @@ import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
 import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil, FileText } from "lucide-react";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
-import EditRowModal from "@/components/client/edit-row-modal";
+import EditRowModal from "@/components/thyleads/client/edit-row-modal";
 import { downloadCsv } from "@/lib/csv-download";
-import SheetEmbed from "@/components/client/sheet-embed";
+import SheetEmbed from "@/components/thyleads/client/sheet-embed";
 import { isImportOnlyClient } from "@/lib/client-data";
-import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
+import SharedManageColumnsModal, { type ManageColumn } from "@/components/thyleads/client/manage-columns-modal";
 import { useColumnWidths } from "@/lib/use-column-widths";
-import AccountsFiltersModal, { type AccountFilterGroup } from "@/components/client/accounts-filters-modal";
+import AccountsFiltersModal, { type AccountFilterGroup } from "@/components/thyleads/client/accounts-filters-modal";
 import CampaignSetupWizard, { type LeadInput } from "@/components/client/campaign-setup-wizard";
 import { defaultCampaignName } from "@/lib/campaign-naming";
 import FlipStats from "@/components/flip-stats";
 import { LEAD_STAGES, stageLabel } from "@/lib/lead-stages";
 import { looksNumericColumn, valuesAreNumeric } from "@/lib/numeric-columns";
-import UploadScopePicker, { type UploadScope } from "@/components/client/upload-scope-picker";
+import UploadScopePicker, { type UploadScope } from "@/components/thyleads/client/upload-scope-picker";
 
 const STAGE_ACCENT: Record<string, string> = {
   amber: "bg-amber-100 text-amber-700 ring-amber-200",

@@ -7,7 +7,7 @@ import {
   TrendingUp,
   AlertTriangle,
 } from "lucide-react";
-import { usePods } from "@/lib/pod-context";
+import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
 import { getExpectedMeetingsToDate } from "@/lib/week-range";
 import { countsAsAchieved } from "@/lib/client-data";

@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import AccountLeadLink from "@/lib/models/account-lead-link";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { isDemoProject } from "@/lib/demo-data";
+import { isDemoProject } from "@/lib/thyleads/demo-data";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();

@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Trash2, UserMinus, Shield, AlertTriangle, Check, X, RefreshCcw, UserPlus, Clock, Send, Loader2, Copy, LogIn } from "lucide-react";
 import { useAuth, type User } from "@/lib/auth-context";
-import { usePods } from "@/lib/pod-context";
+import { usePods } from "@/lib/thyleads/pod-context";
 import { UserAvatar } from "@/components/user-avatar";
-import { isHeadUser } from "@/components/head/head-shell";
-import HeadTeamSettings from "@/components/head/settings/head-team-settings";
+import { isHeadUser } from "@/components/enterprise/head/head-shell";
+import HeadTeamSettings from "@/components/enterprise/head/settings/head-team-settings";
 
 const PRIMARY_SUPERADMIN_EMAIL = "akash@thyleads.com";
 

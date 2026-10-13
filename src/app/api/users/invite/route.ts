@@ -5,7 +5,7 @@ import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { sendMail } from "@/lib/mailer";
-import { canAdministerCompany, tabsForEnterpriseRole, ensureSdrProject } from "@/lib/enterprise";
+import { canAdministerCompany, tabsForEnterpriseRole, ensureSdrProject } from "@/lib/enterprise/enterprise";
 
 export const maxDuration = 30;
 

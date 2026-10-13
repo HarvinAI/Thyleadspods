@@ -1,4 +1,4 @@
-import { companyById, tabsForEnterpriseRole, asEnterpriseRole, type CompanyDoc } from "@/lib/enterprise";
+import { companyById, tabsForEnterpriseRole, asEnterpriseRole, type CompanyDoc } from "@/lib/enterprise/enterprise";
 import { activeImpersonation } from "@/lib/tenancy";
 
 

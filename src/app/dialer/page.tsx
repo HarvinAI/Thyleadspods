@@ -10,11 +10,11 @@ import { toE164, looksDialable, pastedNumber } from "@/lib/dialer-number";
 import { announceCallEnded } from "@/components/dialer/call-wrap-up";
 import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
 import { StarRow } from "@/components/dialer/star-row";
-import { isHeadUser } from "@/components/head/head-shell";
-import { isSdrUser } from "@/components/sdr/sdr-user";
-import SdrDialer from "@/components/sdr/dialer/sdr-dialer";
-import { HeadDialerDashboard } from "@/components/head/dialer/head-dialer-dashboard";
-import HeadCallLogs from "@/components/head/dialer/head-call-logs";
+import { isHeadUser } from "@/components/enterprise/head/head-shell";
+import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
+import SdrDialer from "@/components/enterprise/sdr/dialer/sdr-dialer";
+import { HeadDialerDashboard } from "@/components/enterprise/head/dialer/head-dialer-dashboard";
+import HeadCallLogs from "@/components/enterprise/head/dialer/head-call-logs";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
   Search, RefreshCw, AlertTriangle, Play, Plug, Loader2, Trash2, Plus, X, Tag,

@@ -19,8 +19,8 @@ import {
   type HeyreachLeadInput,
 } from "@/lib/heyreach";
 import { invalidateCached } from "@/lib/server-cache";
-import { isDemoProject } from "@/lib/demo-data";
-import { demoLinkedInCampaignList } from "@/lib/demo-linkedin";
+import { isDemoProject } from "@/lib/thyleads/demo-data";
+import { demoLinkedInCampaignList } from "@/lib/enterprise/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 

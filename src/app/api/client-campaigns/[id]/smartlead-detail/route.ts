@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { externalRefOf } from "@/lib/provider-campaign-sync";
-import { isDemoCampaignLocalId, demoCampaignSmartleadDetail } from "@/lib/demo-data";
+import { isDemoCampaignLocalId, demoCampaignSmartleadDetail } from "@/lib/thyleads/demo-data";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
