@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, BadgeCheck, Star, Target, Sparkles, Search } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
@@ -98,6 +98,7 @@ export default function Sidebar() {
     { key: "reports", href: "/reports", icon: BarChart3, label: "Master Report", exact: false, roles: ["superadmin", "admin"] },
     { key: "onboarding", href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false, roles: ["superadmin", "admin"] },
     { key: "dialer", href: "/dialer", icon: Phone, label: "Dialer", exact: false, roles: ["superadmin", "admin", "pod"] },
+    { key: "twilio", href: "/twilio", icon: PhoneCall, label: "Twilio", exact: false, roles: ["superadmin", "admin"] },
     { key: "attendance", href: "/attendance", icon: Clock, label: "Attendance", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "leaderboard", href: "/leaderboard", icon: Trophy, label: "Leaderboard", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "signatures", href: "/signatures", icon: FileSignature, label: "Signatures", exact: false, roles: ["superadmin", "pod"] },
@@ -133,6 +134,7 @@ export default function Sidebar() {
     if (it.key === "companies") return isPlatformSide && it.roles.includes(role);
     if (it.key === "settings") return true;
     if (it.key === "execution") return isSuperadmin && isPlatformSide;
+    if (it.key === "twilio" && isEnterprise) return false;
     if (Array.isArray(accessTabs)) return accessTabs.includes(it.key);
     return it.roles.includes(role);
   });

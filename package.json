@@ -20,6 +20,7 @@
     "@react-oauth/google": "^0.13.5",
     "@resvg/resvg-js": "^2.6.2",
     "@tanstack/react-virtual": "^3.13.26",
+    "@twilio/voice-sdk": "^2.18.5",
     "axios": "^1.19.0",
     "bcryptjs": "^3.0.3",
     "canvas-confetti": "^1.9.4",
@@ -34,6 +35,7 @@
     "react-dom": "19.2.4",
     "sharp": "^0.34.5",
     "tsx": "^4.23.13",
+    "twilio": "^6.2.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
