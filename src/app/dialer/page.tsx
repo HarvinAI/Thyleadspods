@@ -29,7 +29,7 @@ type Call = {
   id: number; call_id: string | null; candidate_name: string; candidate_number: string | null;
   creator: string; virtual_number: string | null; call_reason: string | null; call_outcome: string | null;
   cost: string | null; notes: string | null; call_type: string | null; call_start_time: string | null;
-  status: string; call_duration: number; recording_url: string; campaign_name: string | null;
+  status: string; call_duration: number; recording_url: string; link?: string | null; campaign_name: string | null;
   tags: Tag[]; team: string; creatorName?: string; client?: string;
   memberEmail?: string; memberName?: string; contactNamed?: boolean;
   note?: { rating: number; notes: string; memberName: string; memberEmail: string } | null;
@@ -1138,7 +1138,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                       }`}>{c.call_type || "—"}</span>
                     </td>
                     <td className="px-3 py-2.5">
-                      <Recording url={c.recording_url} minutes={c.call_duration} />
+                      <Recording url={c.recording_url} minutes={c.call_duration} link={c.link || ""} />
                     </td>
                     <td className="px-3 py-2">
                       <Picker
@@ -1298,11 +1298,12 @@ const ACTIVE_CALL_KEY = "dialer.activeCall";
 
 export type ActiveCall = { number: string; name?: string; from: string; startedAt: number; answeredAt?: number; actor?: string };
 
-function Recording({ url, minutes }: { url: string; minutes: number }) {
+function Recording({ url, minutes, link = "" }: { url: string; minutes: number; link?: string }) {
   const src = url ? `/api/dialer/recording?u=${encodeURIComponent(url)}` : "";
   const [playing, setPlaying] = useState(false);
   const [at, setAt] = useState(0);
   const [total, setTotal] = useState(0);
+  const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLAudioElement | null>(null);
 
   const length = total || Math.max(0, Math.floor((Number(minutes) || 0) * 60));
@@ -1326,9 +1327,19 @@ function Recording({ url, minutes }: { url: string; minutes: number }) {
 
   if (!url) return <span className="text-slate-400">—</span>;
 
+  if (failed) {
+    return (
+      <span className="inline-flex items-center gap-2 text-[11.5px]">
+        <span className="text-slate-500" title="FreJun refused to send this recording">Recording unavailable</span>
+        {link && <a href={link} target="_blank" rel="noreferrer" className="font-semibold text-[#C94C1E] hover:underline whitespace-nowrap">Open in FreJun ↗</a>}
+      </span>
+    );
+  }
+
   return (
     <div className="inline-flex items-center gap-2">
       <audio
+        onError={() => { setPlaying(false); setFailed(true); }}
         ref={ref}
         data-recording
         preload="none"
