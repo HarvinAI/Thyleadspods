@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Briefcase, Building2, CalendarCheck2, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, ChevronUp, FileText, Info,
+  Briefcase, Building2, CalendarCheck2, CalendarDays, Check, CheckCircle2, ChevronRight, ChevronUp, FileText, Info,
   Loader2, Megaphone, Phone, Send, User, Users, Video, Link2, Globe2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
+import AvailabilityGrid, { type Block } from "./availability-grid";
 import {
   CloseButton, Combo, Dropdown, ErrorText, FieldLabel, Modal, Portal, inputCls,
 } from "@/components/enterprise/sdr/meetings/ui";
@@ -25,7 +26,6 @@ type Form = {
 
 type Errors = Partial<Record<keyof Form | "slot", string>>;
 
-const SLOT_MINUTES = Array.from({ length: 18 }, (_, i) => 9 * 60 + i * 30);
 const NOTES_MAX = 500;
 
 function businessDays(now: number, offset: number): number[] {
@@ -236,8 +236,16 @@ export default function ScheduleDrawer({
     return () => { off = true; };
   }, [actor, form.aeEmail, rangeFrom, rangeTo]);
   const calBusy = useMemo(() => (gcal && gcal.ae === form.aeEmail && gcal.from === rangeFrom ? gcal.busy : []), [gcal, form.aeEmail, rangeFrom]);
-  const inCalendar = (t: number) => calBusy.some((b) => b.start < t + 30 * 60_000 && b.end > t);
-  const isBusy = (t: number) => busy.some((b) => Math.abs(b - t) < 30 * 60_000) || inCalendar(t);
+  const gridBlocks = useMemo(() => {
+    if (!form.aeEmail) return [] as Block[];
+    const out: Block[] = calBusy.map((b) => ({ start: b.start, end: b.end, label: "Busy", kind: "calendar" as const }));
+    for (const m of meetings) {
+      if (!m.real || m.sdrState === "cancelled" || !m.at || m.aeEmail !== form.aeEmail) continue;
+      if (meeting && m.key === meeting.key) continue;
+      out.push({ start: m.at, end: m.at + (m.durationMin || 30) * 60_000, label: m.company || m.prospect || "Meeting", kind: "harvin" });
+    }
+    return out;
+  }, [calBusy, meetings, form.aeEmail, meeting]);
 
   useEffect(() => {
     if (mode === "edit") return;
@@ -321,21 +329,23 @@ export default function ScheduleDrawer({
   return (
     <>
       <Portal>
+        <div className="fixed inset-0 z-[59] bg-slate-900/30 backdrop-blur-[1px]" aria-hidden />
         <aside role="dialog" aria-label={title}
-          className="fixed top-0 right-0 bottom-0 z-[60] w-full max-w-[520px] bg-white border-l border-slate-200 shadow-[-12px_0_32px_rgba(15,23,42,0.10)] flex flex-col">
+          className="fixed top-0 right-0 bottom-0 z-[60] w-full max-w-[1240px] bg-white border-l border-slate-200 shadow-[-12px_0_32px_rgba(15,23,42,0.10)] flex flex-col">
           <header className="px-7 pt-6 pb-0 shrink-0">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[20px] font-bold text-slate-900 tracking-tight">{title}</h2>
               <CloseButton onClick={onClose} />
             </div>
-            <div className="mt-5 pb-4 border-b border-slate-200 flex items-center justify-between gap-3">
+            <div className="mt-5 pb-4 border-b border-slate-200 flex items-center justify-between gap-3 max-w-[760px]">
               <Step n={1} label="Meeting Details" state={step === 1 ? "active" : "done"} onClick={() => scroller.current?.scrollTo({ top: 0, behavior: "smooth" })} />
               <Step n={2} label="Find Time" state={step === 2 ? "active" : step > 2 ? "done" : "todo"} onClick={() => scrollTo(timeRef.current)} />
               <Step n={3} label="Confirm" state={step === 3 ? "active" : "todo"} onClick={submit} />
             </div>
           </header>
 
-          <div ref={scroller} className="relative flex-1 overflow-y-auto px-7 pb-6">
+          <div ref={scroller} className="relative flex-1 min-h-0 overflow-y-auto lg:overflow-hidden px-7 lg:grid lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-7">
+            <div className="lg:overflow-y-auto lg:pr-2 pb-6 lg:min-h-0">
             {mode === "reschedule" && meeting && (
               <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12.5px] text-amber-800">
                 Currently {meeting.at ? fmtLong(meeting.at, meeting.durationMin) : "unscheduled"}. Pick a new slot below.
@@ -427,65 +437,6 @@ export default function ScheduleDrawer({
               <ErrorText>{errors.aeEmail}</ErrorText>
             </div>
 
-            <div ref={timeRef} className="mt-6">
-              <div className="flex items-baseline justify-between gap-3 mb-2">
-                <h3 className="text-[16px] font-bold text-slate-900">Find a Time</h3>
-                <span className="text-[11.5px] text-slate-500">30 min{tz ? ` · ${tz}` : ""}</span>
-              </div>
-              <div className={cx("rounded-xl border overflow-hidden", errors.slot ? "border-rose-300" : "border-slate-200")}>
-                <div className="flex items-center justify-between px-2 py-2 border-b border-slate-200">
-                  <button type="button" disabled={week === 0} onClick={() => setWeek((w) => Math.max(0, w - 1))} aria-label="Previous week"
-                    className="w-8 h-8 rounded-lg border border-slate-200 grid place-items-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"><ChevronLeft size={16} /></button>
-                  <span className="text-[13.5px] font-semibold text-slate-800">{rangeLabel(days)}</span>
-                  <button type="button" onClick={() => setWeek((w) => Math.min(25, w + 1))} aria-label="Next week"
-                    className="w-8 h-8 rounded-lg border border-slate-200 grid place-items-center text-slate-600 hover:bg-slate-50"><ChevronRight size={16} /></button>
-                </div>
-                <div className="grid grid-cols-5 divide-x divide-slate-100">
-                  {days.map((d) => (
-                    <div key={d} className="text-center py-2 border-b border-slate-100">
-                      <p className="text-[13px] font-medium text-slate-800">{new Date(d).toLocaleDateString("en-US", { weekday: "short" })}</p>
-                      <p className="text-[11.5px] text-slate-500">{new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="max-h-[188px] overflow-y-auto">
-                  <div className="grid grid-cols-5 divide-x divide-slate-100">
-                    {days.map((d) => (
-                      <div key={d} className="flex flex-col gap-2 p-1.5">
-                        {SLOT_MINUTES.map((min) => {
-                          const t = d + min * 60_000;
-                          const past = t < now + 15 * 60_000;
-                          const taken = isBusy(t);
-                          const on = slot === t;
-                          return (
-                            <button key={min} type="button" disabled={(past || taken) && !on}
-                              title={taken ? (inCalendar(t) ? `${aeName || "The AE"} is busy then in their calendar` : `${aeName || "The AE"} already has a meeting then`) : past ? "This time has passed" : undefined}
-                              onClick={() => { setSlot(t); if (errors.slot) setErrors((e) => ({ ...e, slot: undefined })); }}
-                              className={cx("h-8 rounded-md text-[11.5px] font-medium border transition-colors whitespace-nowrap",
-                                on ? "bg-[#C94C1E] border-[#C94C1E] text-white" :
-                                taken ? "bg-slate-50 border-slate-100 text-slate-300 line-through cursor-not-allowed" :
-                                past ? "bg-white border-slate-100 text-slate-300 cursor-not-allowed" :
-                                "bg-white border-slate-200 text-slate-700 hover:border-[#C94C1E] hover:text-[#C94C1E]")}>
-                              {new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <ErrorText>{errors.slot}</ErrorText>
-              {slot > 0 && <p className="mt-2 text-[12.5px] text-slate-600"><span className="font-semibold text-slate-800">Selected:</span> {fmtLong(slot)}</p>}
-              {form.aeEmail && gcal?.ae === form.aeEmail && (
-                gcal.connected ? (
-                  <p className="mt-1 text-[11.5px] text-emerald-700 inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Showing {aeName || "this AE"}&apos;s live Google Calendar — greyed-out slots are busy{gcal.error ? ` (${gcal.error})` : ""}.</p>
-                ) : (
-                  <p className="mt-1 text-[11.5px] text-slate-500">{aeName || "This AE"} hasn&apos;t connected a calendar yet, so only their Harvin meetings are greyed out.</p>
-                )
-              )}
-            </div>
-
             <div className="mt-6">
               <FieldLabel optional htmlFor="sdr-mtg-link">Meeting Link</FieldLabel>
               <input id="sdr-mtg-link" value={form.link} onChange={(e) => set("link", e.target.value)} placeholder={linkPlaceholder}
@@ -499,6 +450,24 @@ export default function ScheduleDrawer({
                 placeholder="Add context for the AE (e.g., discussion points, prospect needs, etc.)"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] resize-y" />
               <p className="text-right text-[11.5px] text-slate-400">{form.notes.length}/{NOTES_MAX}</p>
+            </div>
+            </div>
+
+            <div ref={timeRef} className="mt-6 lg:mt-5 pb-6 lg:min-h-0 lg:flex lg:flex-col">
+              <div className="flex items-baseline justify-between gap-3 mb-2.5">
+                <h3 className="text-[16px] font-bold text-slate-900">Find a Time<span className="text-rose-500"> *</span></h3>
+                {slot > 0 && <p className="text-[13px] text-slate-600"><span className="font-semibold text-slate-800">Selected:</span> {fmtLong(slot)}</p>}
+              </div>
+              <div className="h-[520px] lg:h-auto lg:flex-1 lg:min-h-0">
+                <AvailabilityGrid
+                  days={days} now={now} slot={slot} week={week} onWeek={setWeek} rangeLabel={rangeLabel(days)} tz={tz}
+                  onPick={(t) => { setSlot(t); if (errors.slot) setErrors((e) => ({ ...e, slot: undefined })); }}
+                  blocks={gridBlocks} aeName={aeName} hasAe={!!form.aeEmail}
+                  calendar={!form.aeEmail ? "none" : gcal?.ae !== form.aeEmail || gcal?.from !== rangeFrom ? "loading" : gcal.connected ? "connected" : "not_connected"}
+                  error={errors.slot} />
+              </div>
+              <ErrorText>{errors.slot}</ErrorText>
+              {gcal?.ae === form.aeEmail && gcal?.error && <p className="mt-1 text-[11.5px] text-amber-700">{gcal.error}</p>}
             </div>
           </div>
 
