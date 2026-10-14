@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -150,6 +151,8 @@ const ATTENTION_ICON: Record<AttentionItem["icon"], LucideIcon> = {
 const ATTENTION_TONE: Record<AttentionItem["tone"], Tone> = { rose: "red", amber: "amber", blue: "blue", emerald: "green" };
 
 function Attention({ items, onAction }: { items: AttentionItem[]; onAction: (href: string) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, 3);
   return (
     <Card title="Needs Your Attention" sub={items.length ? `${items.length} thing${items.length === 1 ? "" : "s"} to decide on` : "Nothing outstanding"} icon={AlertTriangle} tone={items.length ? "red" : "green"}>
       {items.length === 0 ? (
@@ -162,7 +165,7 @@ function Attention({ items, onAction }: { items: AttentionItem[]; onAction: (hre
         </div>
       ) : (
         <ul className="space-y-3">
-          {items.map((it) => {
+          {shown.map((it) => {
             const Icon = ATTENTION_ICON[it.icon] || AlertTriangle;
             const tone = ATTENTION_TONE[it.tone] || "slate";
             return (
@@ -186,6 +189,13 @@ function Attention({ items, onAction }: { items: AttentionItem[]; onAction: (hre
               </li>
             );
           })}
+          {items.length > 3 && (
+            <li>
+              <button type="button" onClick={() => setAll((v) => !v)} className="w-full text-center text-[12.5px] font-semibold text-[#C94C1E] hover:underline">
+                {all ? "Show fewer" : `Show ${items.length - 3} more`}
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </Card>
