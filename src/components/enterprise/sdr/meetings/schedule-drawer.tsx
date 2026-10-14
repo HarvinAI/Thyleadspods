@@ -222,12 +222,27 @@ export default function ScheduleDrawer({
     return out;
   }, [meetings, form.aeEmail, meeting]);
 
-  const isBusy = (t: number) => busy.some((b) => Math.abs(b - t) < 30 * 60_000);
+  const [gcal, setGcal] = useState<{ ae: string; from: number; connected: boolean; busy: Array<{ start: number; end: number }>; error: string } | null>(null);
+  const rangeFrom = days[0] || 0;
+  const rangeTo = (days[days.length - 1] || 0) + DAY;
+  useEffect(() => {
+    if (!form.aeEmail || !rangeFrom) return;
+    let off = false;
+    const qs = new URLSearchParams({ actor, ae: form.aeEmail, from: String(rangeFrom), to: String(rangeTo) });
+    fetch(`/api/sdr/meetings/ae-busy?${qs}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { if (!off) setGcal({ ae: form.aeEmail, from: rangeFrom, connected: !!j.connected, busy: Array.isArray(j.busy) ? j.busy : [], error: String(j.error || "") }); })
+      .catch(() => { if (!off) setGcal({ ae: form.aeEmail, from: rangeFrom, connected: false, busy: [], error: "" }); });
+    return () => { off = true; };
+  }, [actor, form.aeEmail, rangeFrom, rangeTo]);
+  const calBusy = useMemo(() => (gcal && gcal.ae === form.aeEmail && gcal.from === rangeFrom ? gcal.busy : []), [gcal, form.aeEmail, rangeFrom]);
+  const inCalendar = (t: number) => calBusy.some((b) => b.start < t + 30 * 60_000 && b.end > t);
+  const isBusy = (t: number) => busy.some((b) => Math.abs(b - t) < 30 * 60_000) || inCalendar(t);
 
   useEffect(() => {
     if (mode === "edit") return;
-    setSlot((s) => (s && busy.some((b) => Math.abs(b - s) < 30 * 60_000) ? 0 : s));
-  }, [busy, mode]);
+    setSlot((s) => (s && (busy.some((b) => Math.abs(b - s) < 30 * 60_000) || calBusy.some((b) => b.start < s + 30 * 60_000 && b.end > s)) ? 0 : s));
+  }, [busy, calBusy, mode]);
 
   const ae = aes.find((a) => a.email === form.aeEmail) || null;
   const aeName = ae?.name || meeting?.aeName || "";
@@ -444,7 +459,7 @@ export default function ScheduleDrawer({
                           const on = slot === t;
                           return (
                             <button key={min} type="button" disabled={(past || taken) && !on}
-                              title={taken ? `${aeName || "The AE"} already has a meeting then` : past ? "This time has passed" : undefined}
+                              title={taken ? (inCalendar(t) ? `${aeName || "The AE"} is busy then in their calendar` : `${aeName || "The AE"} already has a meeting then`) : past ? "This time has passed" : undefined}
                               onClick={() => { setSlot(t); if (errors.slot) setErrors((e) => ({ ...e, slot: undefined })); }}
                               className={cx("h-8 rounded-md text-[11.5px] font-medium border transition-colors whitespace-nowrap",
                                 on ? "bg-[#C94C1E] border-[#C94C1E] text-white" :
@@ -462,7 +477,13 @@ export default function ScheduleDrawer({
               </div>
               <ErrorText>{errors.slot}</ErrorText>
               {slot > 0 && <p className="mt-2 text-[12.5px] text-slate-600"><span className="font-semibold text-slate-800">Selected:</span> {fmtLong(slot)}</p>}
-              {form.aeEmail && busy.length > 0 && <p className="mt-1 text-[11.5px] text-slate-500">Greyed-out slots clash with {aeName || "this AE"}&apos;s meetings in Harvin.</p>}
+              {form.aeEmail && gcal?.ae === form.aeEmail && (
+                gcal.connected ? (
+                  <p className="mt-1 text-[11.5px] text-emerald-700 inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Showing {aeName || "this AE"}&apos;s live Google Calendar — greyed-out slots are busy{gcal.error ? ` (${gcal.error})` : ""}.</p>
+                ) : (
+                  <p className="mt-1 text-[11.5px] text-slate-500">{aeName || "This AE"} hasn&apos;t connected a calendar yet, so only their Harvin meetings are greyed out.</p>
+                )
+              )}
             </div>
 
             <div className="mt-6">

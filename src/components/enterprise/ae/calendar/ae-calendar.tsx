@@ -326,6 +326,52 @@ function Legend({ colors, onSave }: { colors: Record<KindKey, string>; onSave: (
   );
 }
 
+type GoogleEvent = { id: string; title: string; start: number; end: number; allDay: boolean; link: string; meetLink: string; location: string };
+
+function googleAsMeeting(e: GoogleEvent): AeMeeting {
+  return {
+    key: `gcal:${e.id}`, source: "google", projectId: "", id: e.id, title: e.title, meetingType: "Google Calendar",
+    company: "", domain: "", prospect: e.location, prospectTitle: "", email: "", phone: "", linkedin: "", industry: "", location: e.location,
+    startAt: e.start, durationMin: Math.max(15, Math.round((e.end - e.start) / 60_000)), tz: "", platform: e.meetLink ? "Google Meet" : "",
+    link: e.link, status: e.end < Date.now() ? "completed" : "upcoming", rawStatus: "", stage: "", outcome: "", feedback: "", disqualReason: "",
+    bookedByName: "", bookedByEmail: "", bookedByRole: "AE", sdrNotes: "", aeNotes: [], client: "", campaign: "", channel: "",
+    opportunityId: "", attendees: "", createdAt: 0,
+  };
+}
+
+function CalendarConnect({ cal, busy, error, count, onConnect, onDisconnect }: {
+  cal: { configured: boolean; connected: boolean; account: string; viaImpersonation: boolean } | null;
+  busy: boolean; error: string; count: number; onConnect: () => void; onDisconnect: () => void;
+}) {
+  if (!cal) return null;
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
+      <div className="flex items-center gap-2.5">
+        <span className="w-9 h-9 rounded-xl bg-[#E6F6F5] text-[#0EA5A4] grid place-items-center shrink-0"><CalendarDays size={17} /></span>
+        <div className="min-w-0">
+          <p className="text-[14px] font-bold text-slate-900">Google Calendar</p>
+          <p className="text-[12px] text-slate-500 truncate">{cal.connected ? `Connected${cal.account ? ` · ${cal.account}` : ""}` : "Not connected"}</p>
+        </div>
+      </div>
+      {cal.connected ? (
+        <>
+          <p className="mt-3 text-[12.5px] text-slate-600 leading-snug">{error ? error : `Your calendar events appear here (${count} this period), and SDRs see when you're busy before booking.`}</p>
+          <button type="button" disabled={busy} onClick={onDisconnect} className="mt-3 w-full h-9 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Disconnect</button>
+        </>
+      ) : (
+        <>
+          <p className="mt-3 text-[12.5px] text-slate-600 leading-snug">Connect your calendar so your other meetings show here and SDRs only book you when you&apos;re free.</p>
+          {!cal.configured ? (
+            <p className="mt-3 text-[12px] text-amber-700">Google Calendar isn&apos;t set up on this server yet.</p>
+          ) : (
+            <button type="button" disabled={busy} onClick={onConnect} className="mt-3 w-full h-9 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold disabled:opacity-60">{busy ? "Opening Google…" : "Connect Google Calendar"}</button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function AeCalendar() {
   const router = useRouter();
   const actor = useAeActor();
@@ -354,7 +400,66 @@ export default function AeCalendar() {
     return () => clearInterval(t);
   }, []);
 
-  const all = useMemo(() => (data?.meetings || []).filter((m) => m.status !== "cancelled" && m.startAt > 0), [data]);
+  const [cal, setCal] = useState<{ configured: boolean; connected: boolean; account: string; viaImpersonation: boolean } | null>(null);
+  const [calBusy, setCalBusy] = useState(false);
+  const [calTick, setCalTick] = useState(0);
+  const [gEvents, setGEvents] = useState<{ range: string; events: GoogleEvent[]; error: string }>({ range: "", events: [], error: "" });
+  useEffect(() => {
+    if (!actor) return;
+    let off = false;
+    fetch(`/api/ae/calendar?actor=${encodeURIComponent(actor)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (!off && j) setCal({ configured: !!j.configured, connected: !!j.connected, account: String(j.account || ""), viaImpersonation: !!j.viaImpersonation }); })
+      .catch(() => undefined);
+    return () => { off = true; };
+  }, [actor, calTick]);
+  const calState = params?.get("calendar") || "";
+  const [calNoticeShown, setCalNoticeShown] = useState(false);
+  if (calState && !calNoticeShown) {
+    setCalNoticeShown(true);
+    const text = calState === "connected" ? "Google Calendar connected" : calState === "denied" ? "Calendar connection was cancelled" : calState === "no_refresh" ? "Google didn't grant offline access — try connecting again" : "Couldn't connect Google Calendar — try again";
+    setTimeout(() => { showToast(calState === "connected" ? "ok" : "err", text); router.replace("/ae"); }, 0);
+  }
+  const monthStart = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  const rangeFrom = Math.min(startOfWeek(anchor).getTime(), startOfWeek(monthStart).getTime());
+  const rangeTo = Math.max(startOfWeek(anchor).getTime() + 7 * 86_400_000, startOfWeek(monthStart).getTime() + 42 * 86_400_000);
+  const rangeKey = `${rangeFrom}:${rangeTo}`;
+  useEffect(() => {
+    if (!actor || !cal?.connected) return;
+    let off = false;
+    fetch(`/api/ae/calendar/events?actor=${encodeURIComponent(actor)}&from=${rangeFrom}&to=${rangeTo}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { if (!off) setGEvents({ range: rangeKey, events: Array.isArray(j.events) ? j.events : [], error: String(j.error || "") }); })
+      .catch(() => { if (!off) setGEvents({ range: rangeKey, events: [], error: "Couldn't load Google Calendar" }); });
+    return () => { off = true; };
+  }, [actor, cal?.connected, rangeFrom, rangeTo, rangeKey, calTick]);
+
+  async function connectCalendar() {
+    setCalBusy(true);
+    const r = await fetch("/api/ae/calendar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action: "connect", ret: "/ae" }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (r?.ok && j.url) { window.location.href = j.url; return; }
+    setCalBusy(false);
+    showToast("err", j.error || "Couldn't start the Google sign-in");
+  }
+  async function disconnectCalendar() {
+    setCalBusy(true);
+    const r = await fetch("/api/ae/calendar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action: "disconnect" }) }).catch(() => null);
+    setCalBusy(false);
+    if (!r?.ok) { showToast("err", "Couldn't disconnect"); return; }
+    setGEvents({ range: "", events: [], error: "" });
+    setCalTick((t) => t + 1);
+    showToast("ok", "Google Calendar disconnected");
+  }
+
+  const harvin = useMemo(() => (data?.meetings || []).filter((m) => m.status !== "cancelled" && m.startAt > 0), [data]);
+  const google = useMemo(() => {
+    if (!cal?.connected) return [] as AeMeeting[];
+    return gEvents.events
+      .filter((e) => !e.allDay && !harvin.some((m) => Math.abs(m.startAt - e.start) < 60_000))
+      .map((e) => googleAsMeeting(e));
+  }, [cal?.connected, gEvents.events, harvin]);
+  const all = useMemo(() => [...harvin, ...google].sort((a, b) => a.startAt - b.startAt), [harvin, google]);
   const allTypes = useMemo(() => Array.from(new Set(all.map((m) => m.meetingType).filter(Boolean))).sort(), [all]);
   const allStages = useMemo(() => Array.from(new Set(all.map((m) => m.stage).filter(Boolean))), [all]);
   const events = useMemo(() => all.filter((m) => (!kinds.size || kinds.has(kindOf(m)))
@@ -371,7 +476,10 @@ export default function AeCalendar() {
     else if (view === "Week") setAnchor((a) => addDays(a, dir * 7));
     else setAnchor((a) => new Date(a.getFullYear(), a.getMonth() + dir, 1));
   };
-  const open = (m: AeMeeting) => router.push(`/ae/meetings/${encodeURIComponent(m.key)}`);
+  const open = (m: AeMeeting) => {
+    if (m.source === "google") { if (m.link) window.open(m.link, "_blank", "noopener"); return; }
+    router.push(`/ae/meetings/${encodeURIComponent(m.key)}`);
+  };
   const pickDay = (d: Date) => { setAnchor(startOfDay(d)); setView("Day"); };
 
   const today = new Date(now);
@@ -486,6 +594,7 @@ export default function AeCalendar() {
               </ul>
             )}
           </div>
+          <CalendarConnect cal={cal} busy={calBusy} error={gEvents.error} count={google.length} onConnect={() => void connectCalendar()} onDisconnect={() => void disconnectCalendar()} />
           <Legend colors={colors} onSave={(c) => { setColors(c); saveColors(actor, c); showToast("ok", "Calendar colours saved"); }} />
         </div>
       </div>

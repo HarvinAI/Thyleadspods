@@ -16,7 +16,7 @@ export type AeNote = { by: string; byName: string; text: string; at: number };
 
 export type AeMeeting = {
   key: string;
-  source: "sdr" | "ae" | "internal";
+  source: "sdr" | "ae" | "internal" | "google";
   projectId: string;
   id: string;
   title: string;

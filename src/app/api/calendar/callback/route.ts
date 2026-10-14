@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { getOAuth2Client, appOrigin } from "@/lib/google-calendar";
+import { accountEmailFromIdToken, readState, saveConnection } from "@/lib/enterprise/ae-calendar";
 
 function originFromReq(req: NextRequest): string {
   const envOrigin = appOrigin();
@@ -19,6 +20,21 @@ function backTo(req: NextRequest, path: string): URL {
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   const userId = req.nextUrl.searchParams.get("state");
+  const signed = readState(userId || "");
+  if (signed) {
+    const ret = signed.ret || "/ae";
+    const sep = ret.includes("?") ? "&" : "?";
+    if (!code) return NextResponse.redirect(backTo(req, `${ret}${sep}calendar=denied`));
+    try {
+      const { tokens } = await getOAuth2Client().getToken(code);
+      if (!tokens.refresh_token) return NextResponse.redirect(backTo(req, `${ret}${sep}calendar=no_refresh`));
+      const account = await accountEmailFromIdToken(tokens.id_token);
+      await saveConnection(signed.email, tokens.refresh_token, account || signed.email);
+      return NextResponse.redirect(backTo(req, `${ret}${sep}calendar=connected`));
+    } catch {
+      return NextResponse.redirect(backTo(req, `${ret}${sep}calendar=failed`));
+    }
+  }
 
   if (!code || !userId) {
     return NextResponse.redirect(backTo(req, "/attendance?error=missing_params"));

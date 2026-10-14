@@ -1,8 +1,8 @@
 import type { AeMeeting } from "@/lib/enterprise/ae-meetings";
 
-export type KindKey = "discovery" | "evaluation" | "solutioning" | "proposal" | "negotiation" | "ae_other" | "internal";
+export type KindKey = "discovery" | "evaluation" | "solutioning" | "proposal" | "negotiation" | "ae_other" | "internal" | "google";
 
-export const KIND_ORDER: KindKey[] = ["discovery", "evaluation", "solutioning", "proposal", "negotiation", "ae_other", "internal"];
+export const KIND_ORDER: KindKey[] = ["discovery", "evaluation", "solutioning", "proposal", "negotiation", "ae_other", "internal", "google"];
 
 export const KIND_LABEL: Record<KindKey, string> = {
   discovery: "Discovery Call (Booked by SDR)",
@@ -12,6 +12,7 @@ export const KIND_LABEL: Record<KindKey, string> = {
   negotiation: "AE Booked – Negotiation",
   ae_other: "AE Booked – Other stages",
   internal: "Internal Call / Meeting",
+  google: "Google Calendar",
 };
 
 export const DEFAULT_COLORS: Record<KindKey, string> = {
@@ -22,11 +23,13 @@ export const DEFAULT_COLORS: Record<KindKey, string> = {
   negotiation: "#E5484D",
   ae_other: "#6B83A6",
   internal: "#64748B",
+  google: "#0EA5A4",
 };
 
 export const SWATCHES = ["#F06A2A", "#22A06B", "#3B82F6", "#8B5CF6", "#E5484D", "#6B83A6", "#64748B", "#0EA5A4", "#D97706", "#DB2777"];
 
 export function kindOf(m: Pick<AeMeeting, "source" | "stage">): KindKey {
+  if (m.source === "google") return "google";
   if (m.source === "internal") return "internal";
   if (m.source === "sdr") return "discovery";
   if (m.stage === "evaluation" || m.stage === "solutioning" || m.stage === "proposal" || m.stage === "negotiation") return m.stage;
@@ -82,6 +85,7 @@ export function sameDay(a: Date, b: Date): boolean {
 
 export function subLine(m: AeMeeting): string {
   if (m.source === "sdr") return `Booked by ${m.bookedByName}${m.bookedByName ? " (SDR)" : ""}`;
+  if (m.source === "google") return m.prospect || "From your Google Calendar";
   if (m.source === "internal") return m.attendees || m.meetingType || "Internal";
   return m.stage ? `Stage: ${m.stage.charAt(0).toUpperCase()}${m.stage.slice(1).replace("_", " ")}` : m.meetingType;
 }
