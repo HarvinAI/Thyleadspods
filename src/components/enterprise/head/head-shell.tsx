@@ -225,7 +225,7 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
       <button type="button" onClick={() => onLeave("/")} title="Harvin · SDR Head" className="h-[68px] grid place-items-center shrink-0">
         <img src="/harvin-logo.png" alt="" width={28} height={28} />
       </button>
-      <nav className="flex-1 overflow-y-auto py-1 flex flex-col items-center gap-1 w-full px-2">
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-1 flex flex-col items-center gap-1 w-full px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {HEAD_NAV.map((item) => {
           const Icon = item.icon;
           return (
@@ -233,7 +233,6 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
               className={cx("group relative w-11 h-11 rounded-xl grid place-items-center transition-colors",
                 item.key === "team" ? "bg-[#7A4A3A]/70 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white")}>
               <Icon size={19} strokeWidth={1.6} />
-              <span className="pointer-events-none absolute left-full ml-2 z-50 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[12px] font-medium text-white opacity-0 group-hover:opacity-100 shadow-lg">{item.label}</span>
             </button>
           );
         })}

@@ -403,6 +403,18 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
 
   const elapsed = live && phone.call ? Math.round((now - (phone.call.answeredAt || phone.call.startedAt)) / 1000) : target?.ended ? target.durationSec || 0 : 0;
   const showCall = live || phone.state === "incoming" || phone.state === "calling" || phone.state === "ringing" || !!target;
+  const padRef = useRef<HTMLElement | null>(null);
+  const goKeypad = () => {
+    if (live && phone.state === "on-call") { setKeypad(true); return; }
+    setTarget(null);
+    setManual(null);
+    setTimeout(() => {
+      const box = padRef.current;
+      if (!box) return;
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
+      box.querySelector<HTMLInputElement>('input[aria-label="Phone number"]')?.focus();
+    }, 60);
+  };
   const status = phone.state === "incoming" ? "Incoming" : phone.state === "on-call" ? "Live Call" : phone.state === "calling" || phone.state === "ringing" ? "Ringing" : target?.ended ? "Call Ended" : "Idle";
   const remaining = queueDemo && queue.length === 0 ? 0 : displayQueue.length;
   const showSampleQueue = !queueLoading && queue.length === 0;
@@ -432,9 +444,6 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
             <span className="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 grid place-items-center"><Phone size={14} /></span>
             {remaining} call{remaining === 1 ? "" : "s"} remaining today
           </span>
-          <button type="button" onClick={() => setKeypad(true)} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-[#FDDECB] bg-[#FEF3EE] text-[13.5px] font-semibold text-[#C94C1E] hover:bg-[#FDDECB]/60">
-            <Grid3x3 size={16} />Open Keypad
-          </button>
           {analyticsHref && (
             <button type="button" onClick={openAnalytics} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">
               <BarChart3 size={16} className="text-[#C94C1E]" />View Analytics
@@ -469,7 +478,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
       )}
 
       <div className="grid grid-cols-1 @min-[820px]:grid-cols-[minmax(290px,0.85fr)_minmax(0,1.3fr)] @min-[1250px]:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.35fr)_minmax(330px,1fr)] gap-4 items-start">
-        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 min-w-0">
+        <section ref={padRef} className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 min-w-0">
           {!showCall ? (
             <div>
               <div className="flex items-center justify-between gap-3">
@@ -546,14 +555,14 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
           ) : (
             <div className="mt-6 mb-2 text-center">
               <p className="text-[14px] font-semibold text-slate-700">{queueLoading ? "Loading your queue..." : "No one in your queue right now"}</p>
-              <p className="text-[12.5px] text-slate-500 mt-1">Open the keypad to dial any number.</p>
+              <p className="text-[12.5px] text-slate-500 mt-1">Use the keypad to dial any number.</p>
             </div>
           )}
 
           <div className="grid grid-cols-3 gap-y-4 mt-6">
             <Control icon={phone.muted ? MicOff : Mic} label={phone.muted ? "Unmute" : "Mute"} active={phone.muted} disabled={!live || phone.state !== "on-call"} hint="Available during a browser call" onClick={() => void phone.toggleMute()} />
             <Control icon={phone.held ? Play : Pause} label={phone.held ? "Resume" : "Hold"} active={phone.held} disabled={!live || phone.state !== "on-call"} hint="Available during a browser call" onClick={() => void phone.toggleHold()} />
-            <Control icon={Grid3x3} label="Keypad" onClick={() => setKeypad(true)} />
+            <Control icon={Grid3x3} label="Keypad" disabled={!live || phone.state !== "on-call"} hint="Send keypad tones during a browser call" onClick={() => setKeypad(true)} />
             <Control icon={UserPlus} label="Add Call" disabled hint="Conference calls aren't supported by your calling line yet" onClick={() => undefined} />
             <Control icon={ArrowLeftRight} label="Transfer" disabled hint="Call transfer isn't supported by your calling line yet" onClick={() => undefined} />
           </div>
@@ -572,9 +581,9 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
                 <PhoneOff size={18} />End Call
               </button>
             ) : (
-              <button type="button" onClick={() => (active ? void dial(active.phone, active) : setKeypad(true))}
+              <button type="button" onClick={() => (active ? void dial(active.phone, active) : goKeypad())}
                 className="w-full h-12 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm">
-                <PhoneCall size={18} />{active ? `Call ${active.name.split(" ")[0]}` : "Open Keypad"}
+                <PhoneCall size={18} />{active ? `Call ${active.name.split(" ")[0]}` : "Dial a number"}
               </button>
             )}
             {!live && phone.state !== "incoming" && target && (
@@ -678,7 +687,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
               {queueLoading ? (
                 <div className="py-8 grid place-items-center text-slate-400"><Loader2 size={18} className="animate-spin" /></div>
               ) : showSampleQueue ? (
-                <EmptyQueue onKeypad={() => setKeypad(true)} />
+                <EmptyQueue onKeypad={goKeypad} />
               ) : queueRows.length === 0 ? (
                 <p className="py-6 text-center text-[13px] text-slate-500">Everyone in your queue has been called today.</p>
               ) : (

@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
   fwd.set("actor", me.actor);
   fwd.set("projectId", projectId);
   fwd.set("file", file, (file as File).name || "leads.xlsx");
+  for (const k of ["columnsJson", "mappingJson"]) { const v = form.get(k); if (typeof v === "string" && v) fwd.set(k, v); }
   const res = await uploadLeads(new NextRequest(new URL("/api/leads/upload", req.url), { method: "POST", body: fwd }));
   const body = await res.json().catch(() => ({}));
   if (res.ok) {

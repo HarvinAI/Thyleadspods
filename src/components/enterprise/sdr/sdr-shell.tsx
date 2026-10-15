@@ -220,7 +220,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
   const params = useSearchParams();
   const q = new URLSearchParams(params?.toString() || "");
   return (
-    <aside className={cx("shrink-0 h-full border-r-2 border-slate-300 bg-slate-50/60 pt-4 pb-6 overflow-y-auto shadow-[inset_-1px_0_0_rgba(15,23,42,0.04)] transition-[width] duration-200",
+    <aside className={cx("shrink-0 h-full border-r-2 border-slate-300 bg-slate-50/60 pt-4 pb-6 overflow-y-auto overflow-x-hidden shadow-[inset_-1px_0_0_rgba(15,23,42,0.04)] transition-[width] duration-200",
       collapsed ? "w-14 px-2" : "w-60 pl-8 pr-6")}>
       <div className={cx("flex items-center mb-3 px-2", collapsed ? "justify-center" : "justify-between")}>
         {!collapsed && (

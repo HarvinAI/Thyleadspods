@@ -13,6 +13,7 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { RangePicker } from "@/components/enterprise/command-center/command-center-topbar";
 import { resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise/command-center";
+import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import {
   CampaignModal, Field, GhostBtn, KebabMenu, LabeledSelect, LinkedInGlyph, LocationCell, Modal, Pager, PrimaryBtn, ProjectSelect, SplitButton,
   downloadCsv, inputCls, useToast, type CampaignTarget, type Option,
@@ -112,7 +113,7 @@ function MoreFilters({ location, setLocation, locations, hasPhone, setHasPhone, 
   return (
     <div ref={box} className="relative shrink-0">
       <button type="button" onClick={() => setOpen((o) => !o)}
-        className={cx("inline-flex items-center gap-2 h-[52px] px-4 rounded-xl border bg-white text-[13.5px] font-semibold",
+        className={cx("inline-flex items-center gap-2 h-[52px] px-3.5 rounded-xl border bg-white text-[13px] font-semibold whitespace-nowrap",
           active ? "border-[#F3C3AE] text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
         <Filter size={15} /> More Filters{active ? ` (${active})` : ""}
       </button>
@@ -340,20 +341,20 @@ export default function SdrLeads() {
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5">
-          <label className="flex items-center gap-2 h-[52px] px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[200px] max-w-[340px] focus-within:border-[#C94C1E]">
+          <label className="flex items-center gap-2 h-[52px] px-3.5 rounded-xl border border-slate-200 bg-white grow basis-[300px] min-w-[260px] max-w-[460px] focus-within:border-[#C94C1E]">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-slate-400 shrink-0"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads by name, account, title..."
               className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
             {q && <button type="button" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700" aria-label="Clear search"><X size={14} /></button>}
           </label>
-          <LabeledSelect label="Account" value={account} options={data.options.account} onChange={reset(setAccount)} width={160} searchable />
-          <LabeledSelect label="Industry" value={industry} options={data.options.industry} onChange={reset(setIndustry)} width={150} />
-          <LabeledSelect label="Lead Status" value={status} options={data.options.status} onChange={reset(setStatus)} width={150} />
-          <LabeledSelect label="Source" value={source} options={data.options.source} onChange={reset(setSource)} width={140} />
+          <LabeledSelect label="Account" value={account} options={data.options.account} onChange={reset(setAccount)} width={136} searchable />
+          <LabeledSelect label="Industry" value={industry} options={data.options.industry} onChange={reset(setIndustry)} width={124} />
+          <LabeledSelect label="Lead Status" value={status} options={data.options.status} onChange={reset(setStatus)} width={128} />
+          <LabeledSelect label="Source" value={source} options={data.options.source} onChange={reset(setSource)} width={116} />
           {data.head && data.projects.length > 1 && (
-            <LabeledSelect label="SDR" value={workspace} allLabel="All SDRs" options={data.projects.map((p) => ({ value: p.id, label: p.clientName }))} onChange={reset(setWorkspace)} width={160} />
+            <LabeledSelect label="SDR" value={workspace} allLabel="All SDRs" options={data.projects.map((p) => ({ value: p.id, label: p.clientName }))} onChange={reset(setWorkspace)} width={136} />
           )}
-          <LabeledSelect label="Assigned To" value={owner} options={ownerOptions} onChange={reset(setOwner)} allLabel="Everyone" width={150} />
+          <LabeledSelect label="Assigned To" value={owner} options={ownerOptions} onChange={reset(setOwner)} allLabel="Everyone" width={128} />
           <MoreFilters location={location} setLocation={reset(setLocation)} locations={data.options.location}
             hasPhone={hasPhone} setHasPhone={reset(setHasPhone)} hasLinkedin={hasLinkedin} setHasLinkedin={reset(setHasLinkedin)}
             inCampaign={inCampaign} setInCampaign={reset(setInCampaign)} />
@@ -490,37 +491,39 @@ function BulkBtn({ icon: Icon, onClick, children }: { icon: React.ComponentType<
 
 function ImportLeadsModal({ actor, projects, onClose, onDone, head = false }: { actor: string; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (m: string) => void; head?: boolean }) {
   const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState(projects.length === 1);
+  const [uploading, setUploading] = useState(false);
+  const [flash, setFlash] = useState("");
   const [err, setErr] = useState("");
 
-  async function submit() {
-    setErr("");
-    if (projects.length === 0) { setErr(head ? "No SDR workspaces yet. Add SDRs from Team Settings first." : "No client is assigned to you yet. Ask your SDR Head to assign one."); return; }
-    if (!projectId) { setErr(head ? "Choose which SDR workspace these leads are for." : "Choose which client these leads are for."); return; }
-    if (!file) { setErr("Choose a .csv or .xlsx file."); return; }
-    setBusy(true);
+  async function upload(file: File, columnsJson?: string, mappingJson?: string) {
+    setErr(""); setFlash(""); setUploading(true);
     const fd = new FormData();
     fd.set("actor", actor); fd.set("projectId", projectId); fd.set("file", file);
+    if (columnsJson) fd.set("columnsJson", columnsJson);
+    if (mappingJson) fd.set("mappingJson", mappingJson);
     const r = await fetch("/api/sdr/leads/upload", { method: "POST", body: fd }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
-    setBusy(false);
+    setUploading(false);
     if (!r?.ok) { setErr(j.error || "Upload failed."); return; }
-    onDone(`Imported ${j.uploaded ?? 0} lead${j.uploaded === 1 ? "" : "s"}${j.rejectedMandatory ? `, ${j.rejectedMandatory} missing required fields` : ""}.`);
+    const msg = `Imported ${j.uploaded ?? 0} lead${j.uploaded === 1 ? "" : "s"}${j.rejectedMandatory ? `, ${j.rejectedMandatory} missing required fields` : ""}.`;
+    setFlash(msg);
+    onDone(msg);
+  }
+
+  if (opened && projectId) {
+    const name = projects.find((p) => p.id === projectId)?.clientName || "";
+    return (
+      <SheetTemplateModal kind="leads" projectId={projectId} actorEmail={actor} clientName={name}
+        onClose={onClose} onUpload={upload} uploading={uploading} uploadFlash={flash} uploadError={err} />
+    );
   }
 
   return (
-    <Modal title="Import leads" subtitle="Upload a CSV or Excel file. Leads are matched by email, so re-importing updates instead of duplicating." onClose={onClose}
-      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={submit} busy={busy}>Import</PrimaryBtn></>}>
+    <Modal title="Import leads" subtitle={head ? "Choose which SDR workspace these leads are for. You'll set the format and match your columns next." : "Choose which client these leads are for. You'll set the format and match your columns next."} onClose={onClose}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => { if (projects.length === 0) { setErr(head ? "No SDR workspaces yet. Add SDRs from Team Settings first." : "No client is assigned to you yet. Ask your SDR Head to assign one."); return; } if (!projectId) { setErr(head ? "Choose which SDR workspace these leads are for." : "Choose which client these leads are for."); return; } setOpened(true); }} busy={false}>Continue</PrimaryBtn></>}>
       <div className="space-y-4">
         <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} label={head ? "SDR workspace" : "Client"} />
-        <Field label="File" hint="Columns like First Name, Last Name, Email, Job Title, Company Name, Domain, LinkedIn and Phone are detected automatically.">
-          <label className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 py-5 cursor-pointer hover:border-[#C94C1E] hover:bg-[#FFFAF7]">
-            <Upload size={20} className="text-[#C94C1E]" />
-            <span className="text-[13px] text-slate-600 truncate">{file ? file.name : "Choose a .csv, .xlsx or .xls file"}</span>
-            <input type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-          </label>
-        </Field>
         {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
       </div>
     </Modal>
