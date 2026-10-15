@@ -4,7 +4,7 @@ const modelName = "User";
 
 const UserSchema = new Schema({
   name: { type: String, required: true },
-  email: { type: String, required: true, unique: true },
+  email: { type: String, required: true },
   password: { type: String, default: "" },
   extraPasswordHashes: { type: [String], default: [] },
   role: { type: String, enum: ["superadmin", "admin", "pod", "client"], default: "pod" },
