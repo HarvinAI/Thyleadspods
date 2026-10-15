@@ -11,6 +11,8 @@ import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
+import AeEmail from "@/components/enterprise/ae/inbox/ae-email";
+import { useToast } from "@/components/enterprise/sdr/inbox/parts";
 import {
   WORK_EMAILS, WORK_FOLDERS, WORK_LABELS, WORK_TAG_STYLE, WORK_TOTAL,
   type WorkEmail as Mail_, type WorkFolder,
@@ -108,38 +110,17 @@ function ComposeModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function NoWorkInbox({ loaded, connectedAs }: { loaded: boolean; connectedAs: string }) {
-  return (
-    <div className="flex-1 grid place-items-center p-10">
-      <div className="max-w-md text-center">
-        <span className="mx-auto w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Mail size={26} /></span>
-        {!loaded ? (
-          <p className="mt-4 text-[14px] text-slate-500">Checking your mailbox…</p>
-        ) : connectedAs ? (
-          <>
-            <p className="mt-4 text-[16px] font-semibold text-slate-900">No work emails to show yet</p>
-            <p className="mt-1 text-[13.5px] text-slate-500">Connected as <b className="text-slate-700">{connectedAs}</b>. Conversations with your SDR team are in the Master Inbox.</p>
-          </>
-        ) : (
-          <>
-            <p className="mt-4 text-[16px] font-semibold text-slate-900">Connect your work email</p>
-            <p className="mt-1 text-[13.5px] text-slate-500">Add your company mailbox to read and reply to your work email here.</p>
-            <Link href="/mailboxes" className="mt-4 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold">
-              <Plus size={15} /> Connect mailbox
-            </Link>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export default function WorkEmail() {
   const { user } = useAuth();
   const own = useOwnMailboxes();
+  const { toast, node } = useToast();
   if (!isDemoCompanyUser(user)) {
-    const primary = own.rows.find((r) => r.verified) || own.rows[0];
-    return <NoWorkInbox loaded={own.loaded} connectedAs={primary?.fromEmail || ""} />;
+    return (
+      <div className="flex-1 min-h-0 flex flex-col">
+        <AeEmail toast={toast} apiPath="/api/enterprise/workmail" showContact={false} />
+        {node}
+      </div>
+    );
   }
   return <SampleWorkEmail own={own} />;
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { seal } from "@/lib/mail-relay/secrets";
 import { connectDB } from "@/lib/mongodb";
 import EnterpriseMailbox from "@/lib/models/enterprise-mailbox";
 import { enterpriseActor } from "@/lib/enterprise/enterprise";
@@ -71,6 +72,9 @@ export async function POST(req: NextRequest) {
         platformConnectedAt: new Date(),
         platformError: "",
         smtpHost, smtpPort, imapHost, imapPort,
+        smtpUser: String(body.username || fromEmail),
+        smtpPortType: String(body.smtpPortType || preset.smtpPortType) === "SSL" ? "SSL" : "TLS",
+        smtpPassSealed: seal(password),
       },
     });
     return NextResponse.json({ ok: true, connected: true, platformAccountId: platformId });

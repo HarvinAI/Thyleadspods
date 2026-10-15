@@ -13,7 +13,7 @@ import ContactPanel from "./contact-panel";
 type Item = { id: string; threadId: string; fromName: string; fromEmail: string; subject: string; snippet: string; at: number; unread: boolean; count: number };
 type Message = { id: string; fromName: string; fromEmail: string; to: string; cc: string; subject: string; at: number; html: string; text: string; messageId: string; references: string };
 type Thread = { id: string; subject: string; messages: Message[] };
-type Status = { connected: boolean; supported?: boolean; mailbox?: { email: string; provider: string }; providers?: string[]; suggested?: string; error?: string };
+type Status = { connected: boolean; supported?: boolean; mode?: string; canSend?: boolean; needsPassword?: boolean; mailbox?: { email: string; provider: string }; providers?: string[]; suggested?: string; error?: string };
 
 const FOLDERS = [
   { key: "inbox", label: "Inbox", icon: InboxIcon },
@@ -39,7 +39,7 @@ function MessageBody({ html, text }: { html: string; text: string }) {
 
 export type AeEmailHandle = { compose: () => void };
 
-const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn }>(function AeEmail({ toast }, ref) {
+const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; showContact?: boolean }>(function AeEmail({ toast, apiPath = "/api/ae/inbox/mail", showContact = true }, ref) {
   const actor = useAeActor();
   const [status, setStatus] = useState<Status | null>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -68,9 +68,9 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn }>(function AeEmail({
     if (query) p.set("q", query);
     if (more) p.set("page", more);
     try {
-      const r = await fetch(`/api/ae/inbox/mail?${p}`, { cache: "no-store" });
+      const r = await fetch(`${apiPath}?${p}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      setStatus({ connected: !!j.connected, supported: j.supported, mailbox: j.mailbox, providers: j.providers, suggested: j.suggested, error: r.ok ? "" : j.error || "Couldn't load your inbox" });
+      setStatus({ connected: !!j.connected, supported: j.supported, mode: j.mode, canSend: j.canSend, needsPassword: j.needsPassword, mailbox: j.mailbox, providers: j.providers, suggested: j.suggested, error: r.ok ? "" : j.error || "Couldn't load your inbox" });
       if (j.suggested) setConnectEmail((e) => e || j.suggested);
       const list = (j.items || []) as Item[];
       setItems((prev) => (more ? [...prev, ...list] : list));
@@ -80,7 +80,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn }>(function AeEmail({
     } finally {
       setLoading(false);
     }
-  }, [actor, folder, query]);
+  }, [actor, folder, query, apiPath]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -103,7 +103,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn }>(function AeEmail({
     if (!actor || !selected) { setThread(null); return; }
     let off = false;
     setThreadLoading(true);
-    fetch(`/api/ae/inbox/mail?actor=${encodeURIComponent(actor)}&thread=${encodeURIComponent(selected)}`, { cache: "no-store" })
+    fetch(`${apiPath}?actor=${encodeURIComponent(actor)}&thread=${encodeURIComponent(selected)}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => {
         if (off) return;
@@ -114,11 +114,11 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn }>(function AeEmail({
       .catch(() => { if (!off) toast("Couldn't open that email", "err"); })
       .finally(() => { if (!off) setThreadLoading(false); });
     return () => { off = true; };
-  }, [actor, selected, toast]);
+  }, [actor, selected, toast, apiPath]);
 
   async function connect(provider: string) {
     setConnecting(provider);
-    const r = await aeSend<{ url: string }>("/api/ae/inbox/mail", "POST", actor, { action: "connect", provider, email: connectEmail });
+    const r = await aeSend<{ url: string }>(apiPath, "POST", actor, { action: "connect", provider, email: connectEmail });
     setConnecting("");
     if (!r.ok || !r.data.url) { toast(r.error || "Couldn't start sign-in", "err"); return; }
     window.location.href = r.data.url;
@@ -126,7 +126,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn }>(function AeEmail({
 
   async function threadAction(action: "archive" | "trash") {
     if (!thread) return;
-    const r = await aeSend("/api/ae/inbox/mail", "POST", actor, { action, thread: thread.id });
+    const r = await aeSend(apiPath, "POST", actor, { action, thread: thread.id });
     if (!r.ok) { toast(r.error, "err"); return; }
     toast(action === "archive" ? "Archived" : "Moved to trash");
     setItems((prev) => prev.filter((i) => i.id !== thread.id));
@@ -152,7 +152,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn }>(function AeEmail({
     }
     const recipient = to;
     if (!recipient) { toast("Add who to forward this to", "warn"); throw new Error("no recipient"); }
-    const r = await aeSend("/api/ae/inbox/mail", "POST", actor, {
+    const r = await aeSend(apiPath, "POST", actor, {
       action: "send", to: recipient, cc, subject, html: body,
       threadId: tab === "forward" ? "" : thread.id, inReplyTo: tab === "forward" ? "" : last.messageId, references: tab === "forward" ? "" : last.references,
     });
@@ -183,6 +183,35 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn }>(function AeEmail({
           {!(status.providers || []).length && <p className="mt-3 text-[12.5px] text-amber-700">Mailbox sign-in isn&apos;t configured on this server yet — ask your admin.</p>}
           {(status.providers || []).includes("microsoft") && <p className="mt-3 text-[12px] text-slate-400">Outlook mailboxes connect, but reading them here is coming soon — Google works fully today.</p>}
         </div>
+      </div>
+    );
+  }
+
+  if (status?.connected && status.supported === false && status.mode === "smtp") {
+    return (
+      <div className="flex-1 grid place-items-center bg-white rounded-2xl border border-slate-200/80 p-8">
+        <div className="max-w-md w-full text-center">
+          <span className={cx("mx-auto w-14 h-14 rounded-2xl grid place-items-center", status.canSend ? "bg-emerald-50 text-emerald-600" : "bg-[#FEF3EE] text-[#C94C1E]")}><Mail size={26} /></span>
+          {status.canSend ? (
+            <>
+              <h2 className="mt-4 text-[19px] font-bold text-slate-900">Sending from {status.mailbox?.email} is on</h2>
+              <p className="mt-1.5 text-[13.5px] text-slate-500">Emails you write here go out from this mailbox. Reading the inbox inside Harvin needs Google sign-in.</p>
+              <button type="button" onClick={() => setComposeOpen(true)} className="mt-5 inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold"><Send size={15} /> New Email</button>
+            </>
+          ) : (
+            <SmtpEnable email={status.mailbox?.email || ""} apiPath={apiPath} toast={toast} onDone={() => void load()} />
+          )}
+          {(status.providers || []).includes("google") && (
+            <div className="mt-6 pt-5 border-t border-slate-100">
+              <p className="text-[12.5px] text-slate-500">Want the full inbox here — read, reply and send?</p>
+              <button type="button" onClick={() => { setConnectEmail(status.mailbox?.email || connectEmail); void connect("google"); }} disabled={!!connecting}
+                className="mt-2 h-10 px-4 rounded-xl border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 inline-flex items-center gap-2">
+                {connecting === "google" && <Loader2 size={14} className="animate-spin" />} Sign in with Google
+              </button>
+            </div>
+          )}
+        </div>
+        {composeOpen && <ComposeModal apiPath={apiPath} toast={toast} onClose={() => setComposeOpen(false)} onSent={() => setComposeOpen(false)} />}
       </div>
     );
   }
@@ -301,20 +330,20 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn }>(function AeEmail({
         )}
       </section>
 
-      {thread && (
+      {thread && showContact && (
         <aside className="hidden @min-[1250px]:flex flex-col w-[320px] @min-[1500px]:w-[360px] shrink-0 min-h-0">
           <ContactPanel probe={{ email: counterpart?.fromEmail, name: counterpart?.fromName }} toast={toast} />
         </aside>
       )}
 
-      {composeOpen && <ComposeModal toast={toast} onClose={() => setComposeOpen(false)} onSent={() => { setComposeOpen(false); if (folder === "sent") void load(); }} />}
+      {composeOpen && <ComposeModal apiPath={apiPath} toast={toast} onClose={() => setComposeOpen(false)} onSent={() => { setComposeOpen(false); if (folder === "sent") void load(); }} />}
     </div>
   );
 });
 
 export default AeEmail;
 
-function ComposeModal({ toast, onClose, onSent }: { toast: ToastFn; onClose: () => void; onSent: () => void }) {
+function ComposeModal({ toast, onClose, onSent, apiPath = "/api/ae/inbox/mail" }: { toast: ToastFn; onClose: () => void; onSent: () => void; apiPath?: string }) {
   const actor = useAeActor();
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("");
@@ -322,7 +351,7 @@ function ComposeModal({ toast, onClose, onSent }: { toast: ToastFn; onClose: () 
   const [busy, setBusy] = useState(false);
   async function send() {
     setBusy(true);
-    const r = await aeSend("/api/ae/inbox/mail", "POST", actor, { action: "send", to, subject, html: textToHtml(body) });
+    const r = await aeSend(apiPath, "POST", actor, { action: "send", to, subject, html: textToHtml(body) });
     setBusy(false);
     if (!r.ok) { toast(r.error, "err"); return; }
     toast(`Email sent to ${to}`);
@@ -338,5 +367,36 @@ function ComposeModal({ toast, onClose, onSent }: { toast: ToastFn; onClose: () 
         <p className="flex items-center gap-1.5 text-[11.5px] text-slate-400"><Paperclip size={12} /> To share a file, paste a link.</p>
       </div>
     </Modal>
+  );
+}
+
+function SmtpEnable({ email, apiPath, toast, onDone }: { email: string; apiPath: string; toast: ToastFn; onDone: () => void }) {
+  const actor = useAeActor();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function enable() {
+    setBusy(true); setErr("");
+    const r = await aeSend(apiPath, "POST", actor, { action: "enable-smtp", password });
+    setBusy(false);
+    if (!r.ok) { setErr(r.error); return; }
+    setPassword("");
+    toast(`Sending from ${email} is on`);
+    onDone();
+  }
+  return (
+    <>
+      <h2 className="mt-4 text-[19px] font-bold text-slate-900">Turn on sending from {email}</h2>
+      <p className="mt-1.5 text-[13.5px] text-slate-500">This mailbox was connected for campaigns, so Harvin doesn&apos;t have its password. Enter the mailbox&apos;s app password once and you can send from here. It&apos;s stored encrypted.</p>
+      <form onSubmit={(e) => { e.preventDefault(); if (password && !busy) void enable(); }} className="mt-5 flex gap-2">
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="App password" autoComplete="new-password"
+          className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#C94C1E]/60" />
+        <button type="submit" disabled={!password || busy} className="h-11 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold disabled:opacity-50 inline-flex items-center gap-2">
+          {busy && <Loader2 size={14} className="animate-spin" />} Turn on
+        </button>
+      </form>
+      {err && <p className="mt-2 text-[12.5px] text-rose-600 text-left">{err}</p>}
+      <p className="mt-3 text-[11.5px] text-slate-400 text-left">For Gmail: Google Account → Security → 2-Step Verification → App passwords. The same password the mailbox uses for campaigns works.</p>
+    </>
   );
 }

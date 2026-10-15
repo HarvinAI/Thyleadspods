@@ -5,6 +5,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Mail, RefreshCw, UserRound, Users } from "lucide-react";
 import CampaignInbox from "./campaign-inbox";
 import WorkEmail from "./work-email";
+import AeEmail from "@/components/enterprise/ae/inbox/ae-email";
+import { useAuth } from "@/lib/auth-context";
+import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import LinkedInInboxView from "./linkedin-inbox";
 import { ChannelSwitch, ViewCard, useToast } from "./parts";
 
@@ -17,6 +20,8 @@ function Inner() {
   const channel = params.get("ch") === "linkedin" ? "linkedin" : "email";
   const view: View = params.get("view") === "work" ? "work" : "campaign";
   const { toast, node } = useToast();
+  const { user } = useAuth();
+  const demo = isDemoCompanyUser(user);
   const syncFn = useRef<(() => Promise<void>) | null>(null);
   const [syncing, setSyncing] = useState(false);
 
@@ -77,7 +82,9 @@ function Inner() {
         </div>
       </div>
       {view === "work"
-        ? <WorkEmail key="work" toast={toast} registerSync={registerSync} />
+        ? (demo
+          ? <WorkEmail key="work" toast={toast} registerSync={registerSync} />
+          : <div key="work" className="flex-1 min-h-0 flex flex-col"><AeEmail toast={toast} apiPath="/api/enterprise/workmail" showContact={false} /></div>)
         : <CampaignInbox key="campaign" toast={toast} registerSync={registerSync} />}
       {node}
     </div>
