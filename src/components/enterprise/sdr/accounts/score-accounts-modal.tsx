@@ -37,23 +37,19 @@ export default function ScoreAccountsModal({
   onComplete,
   onError,
 }: ScoreAccountsModalProps) {
-  // Step: "form" | "scoring" | "preview" | "saving"
   const [step, setStep] = useState<"form" | "scoring" | "preview" | "saving">("form");
 
-  // Form fields
   const [companyName, setCompanyName] = useState(defaultCompanyName);
   const [customerProfile, setCustomerProfile] = useState("");
   const [targetIndustry, setTargetIndustry] = useState("");
   const [minScore, setMinScore] = useState(60);
   const [enrich, setEnrich] = useState(false);
 
-  // Job & Results state
   const [jobId, setJobId] = useState("");
   const [progressMsg, setProgressMsg] = useState("Initializing scoring job...");
   const [results, setResults] = useState<ScoredCompany[]>([]);
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Start scoring job
   async function handleStartScoring() {
     if (!customerProfile.trim()) {
       setErrorMsg("Please describe your Ideal Customer Profile (ICP).");
@@ -94,7 +90,6 @@ export default function ScoreAccountsModal({
       }
 
       if (data.results && Array.isArray(data.results)) {
-        // Direct synchronous results returned
         setResults(data.results);
         setStep("preview");
         return;
@@ -114,7 +109,6 @@ export default function ScoreAccountsModal({
     }
   }
 
-  // Poll job status if jobId is set
   useEffect(() => {
     if (!jobId || step !== "scoring") return;
 
@@ -165,7 +159,6 @@ export default function ScoreAccountsModal({
     };
   }, [jobId, step, actor, companies, onError]);
 
-  // Download CSV of results
   function handleDownloadCsv() {
     if (results.length === 0) return;
     const headers = ["Company Name", "Domain", "Score", "Confidence", "Passed Threshold", "Reason"];
@@ -191,7 +184,6 @@ export default function ScoreAccountsModal({
     URL.revokeObjectURL(url);
   }
 
-  // Confirm and persist to database
   async function handleConfirmSubmit() {
     setStep("saving");
     setErrorMsg("");
@@ -253,7 +245,6 @@ export default function ScoreAccountsModal({
         ) : null
       }
     >
-      {/* STEP 1: FORM */}
       {step === "form" && (
         <div className="space-y-4">
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-[13px] text-slate-700">
@@ -323,7 +314,6 @@ export default function ScoreAccountsModal({
         </div>
       )}
 
-      {/* STEP 2: SCORING PROGRESS */}
       {step === "scoring" && (
         <div className="py-12 flex flex-col items-center justify-center text-center space-y-4">
           <div className="relative">
@@ -338,10 +328,8 @@ export default function ScoreAccountsModal({
         </div>
       )}
 
-      {/* STEP 3: PREVIEW & DOWNLOAD */}
       {(step === "preview" || step === "saving") && (
         <div className="space-y-4">
-          {/* Summary Pills */}
           <div className="flex flex-wrap items-center gap-2.5 text-[12.5px]">
             <span className="px-3 py-1 bg-slate-100 text-slate-700 rounded-lg font-medium">
               Total Scored: <b>{results.length}</b>
@@ -360,7 +348,6 @@ export default function ScoreAccountsModal({
             </span>
           </div>
 
-          {/* Results Table */}
           <div className="border border-slate-200 rounded-xl overflow-hidden max-h-[360px] overflow-y-auto">
             <table className="w-full text-left text-[13px] border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold sticky top-0 z-10">

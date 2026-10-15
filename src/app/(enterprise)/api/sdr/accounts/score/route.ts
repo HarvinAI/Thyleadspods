@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 const LEADGEN_BASE_URL = process.env.LEADGEN_API_URL || "https://data-mining-production-1374.up.railway.app/api/v1";
-const LEADGEN_API_KEY = process.env.LEADGEN_API_KEY || "my-secret-api-123";
+const LEADGEN_API_KEY = process.env.LEADGEN_API_KEY || "";
 
 function leadgenHeaders() {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -19,7 +19,6 @@ function leadgenHeaders() {
   return headers;
 }
 
-// 1. GET: Poll job status and fetch results when completed
 export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
@@ -73,7 +72,6 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Failed status
     return NextResponse.json({
       status: "failed",
       error: job.error || "Job failed during processing.",
@@ -84,7 +82,6 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// 2. POST: Start score job OR Confirm & persist scores
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
@@ -96,7 +93,6 @@ export async function POST(req: NextRequest) {
 
     const action = String(body.action || "start");
 
-    // Action A: Confirm and save scores to MongoDB
     if (action === "confirm") {
       const results = Array.isArray(body.results) ? body.results : [];
       if (results.length === 0) {
@@ -112,15 +108,14 @@ export async function POST(req: NextRequest) {
         const score = typeof item.score === "number" ? Math.round(item.score) : null;
         if (!domain || score === null) continue;
 
+        const wanted = String(item.projectId || "");
+        if (wanted && !me.projectIds.includes(wanted)) continue;
+        if (!wanted && me.projectIds.length === 0) continue;
         const filter: Record<string, unknown> = {
           domain: domain,
+          projectId: wanted ? wanted : { $in: me.projectIds },
         };
-        if (item.projectId) {
-          filter.projectId = item.projectId;
-          touchedProjects.add(item.projectId);
-        } else if (me.projectIds.length > 0) {
-          filter.projectId = { $in: me.projectIds };
-        }
+        if (wanted) touchedProjects.add(wanted);
 
         const updateRes = await ProjectAccount.updateMany(filter, {
           $set: {
@@ -146,13 +141,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Action B: Score Companies via External API (/layers/score)
     const companies = Array.isArray(body.companies) ? body.companies : [];
     if (companies.length === 0) {
       return NextResponse.json({ error: "No companies provided to score." }, { status: 400 });
     }
 
-    // Map domain -> projectId so we can retain project associations
     const projectByDomain = new Map<string, string>();
     for (const c of companies) {
       if (c.domain && c.projectId) {
@@ -160,7 +153,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Parse target_industry: support string array or comma-separated list
     let targetIndustry: string[] | undefined = undefined;
     if (Array.isArray(body.target_industry)) {
       targetIndustry = body.target_industry.map(String).map((s: string) => s.trim()).filter(Boolean);
