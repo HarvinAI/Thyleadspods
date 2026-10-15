@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowDownUp, Building2, CalendarDays, ChevronDown, ChevronUp, Download, Eye, FileSpreadsheet, Info, Mail, MailOpen,
-  MoreVertical, Phone, Plus, Radio, Reply, Send, Star, StarOff, Target, UserPlus, X,
+  ArrowDownUp, Building2, CalendarDays, ChevronDown, ChevronUp, Download, Eye, FileSpreadsheet, Info, Loader2, Mail, MailOpen,
+  MoreVertical, Phone, Plus, Radio, Reply, Send, Sparkles, Star, StarOff, Target, UserPlus, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
+import ScoreAccountsModal from "@/components/enterprise/sdr/accounts/score-accounts-modal";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import {
@@ -131,7 +132,7 @@ export default function SdrAccounts() {
   const [doneKey, setDoneKey] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [checked, setChecked] = useState<Map<string, Row>>(new Map());
-  const [modal, setModal] = useState<"" | "import" | "single" | "campaign" | "assign">("");
+  const [modal, setModal] = useState<"" | "import" | "single" | "campaign" | "assign" | "score">("");
   const [assignRows, setAssignRows] = useState<Row[]>([]);
   const [campaignRows, setCampaignRows] = useState<Row[]>([]);
   const [tick, setTick] = useState(0);
@@ -282,12 +283,23 @@ export default function SdrAccounts() {
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{head ? "Accounts" : "My Accounts"}</h1>
           <p className="text-[15px] text-slate-500 mt-1">{head ? "Every target account across your SDR workspaces. Filter by SDR, import into a workspace, or assign accounts to an SDR." : "All your target accounts in one place. Research, plan and execute outreach with Harvin."}</p>
         </div>
-        <SplitButton label="Add Accounts" icon={<Plus size={17} />} onMain={() => setModal("import")}
-          items={[
-            { label: "Import CSV / Excel", icon: FileSpreadsheet, onClick: () => setModal("import") },
-            { label: "Add a single account", icon: Plus, onClick: () => setModal("single") },
-            { label: "From Live Signals", icon: Radio, onClick: () => router.push("/signals") },
-          ]} />
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => { if (demoGuard()) return; setModal("score"); }}
+            className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-colors"
+            title="Score your accounts with AI"
+          >
+            <Sparkles size={16} className="text-[#C94C1E]" />
+            Score your accounts
+          </button>
+          <SplitButton label="Add Accounts" icon={<Plus size={17} />} onMain={() => setModal("import")}
+            items={[
+              { label: "Import CSV / Excel", icon: FileSpreadsheet, onClick: () => setModal("import") },
+              { label: "Add a single account", icon: Plus, onClick: () => setModal("single") },
+              { label: "From Live Signals", icon: Radio, onClick: () => router.push("/signals") },
+            ]} />
+        </div>
       </div>
 
       {!live && loaded && (
@@ -504,6 +516,25 @@ export default function SdrAccounts() {
           summary={`Showing ${from.toLocaleString()}–${to.toLocaleString()} of ${data.filteredTotal.toLocaleString()} accounts`} />
       </section>
 
+      {modal === "score" && (
+        <ScoreAccountsModal
+          actor={actor}
+          companies={
+            selected.length > 0
+              ? selected.map((r) => ({ company_name: r.name, domain: r.domain, projectId: r.projectId }))
+              : data.items.map((r) => ({ company_name: r.name, domain: r.domain, projectId: r.projectId }))
+          }
+          defaultCompanyName={data.projects?.[0]?.clientName || "Harvin"}
+          onClose={() => setModal("")}
+          onComplete={(count) => {
+            setModal("");
+            say(true, `Successfully updated scores for ${count} account${count === 1 ? "" : "s"}.`);
+            setChecked(new Map());
+            reload();
+          }}
+          onError={(m) => say(false, m)}
+        />
+      )}
       {modal === "assign" && <AssignModal actor={actor} rows={assignRows} projects={data.projects} onClose={() => setModal("")}
         onDone={(msg) => { setModal(""); setChecked(new Map()); say(true, msg); reload(); }} />}
       {modal === "import" && <ImportModal actor={actor} projects={data.projects} live={live} label={wsLabel} onClose={() => setModal("")} onDone={(msg) => { setModal(""); say(true, msg); reload(); }} onError={(m) => say(false, m)} />}
