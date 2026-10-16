@@ -159,7 +159,7 @@ export default function TeamPage() {
         <Kpi icon={Database} tone="blue" value={`₹${(demo ? pipelineCr || TEAM_KPI.pipelineCr : pipelineCr).toFixed(1)}Cr`} label="Pipeline Created" delta={demo ? { value: TEAM_KPI.pipelineDelta, suffix: "%", plain: "vs last month" } : undefined} sub={demo ? undefined : "This month"} />
       </KpiRow>
 
-      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-[1.45fr_1fr_1.1fr] gap-5 mb-5">
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1.1fr)] gap-5 mb-5 min-w-0">
         <Card
           className="@min-[820px]:col-span-2 @min-[1250px]:col-span-1"
           title={<span className="inline-flex items-center gap-1.5">Team Performance Trend <Info size={14} className="text-slate-400" /></span>}
@@ -218,8 +218,8 @@ export default function TeamPage() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 @min-[1250px]:grid-cols-[2.6fr_1fr] gap-5">
-        <Card bodyClassName="pt-4">
+      <div className="min-w-0 mb-5">
+        <Card bodyClassName="pt-4" className="min-w-0">
           <div className="flex items-center justify-between gap-3 mb-3">
             <h3 className="text-[16px] font-bold text-slate-900">SDR Performance</h3>
             <div className="relative">
@@ -301,8 +301,9 @@ export default function TeamPage() {
             )}
           </Table>
         </Card>
+      </div>
 
-        <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-5 content-start">
+      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-3 gap-5 items-start min-w-0">
           <CoachingPlans mode="head" limit={5} presetMember={coachPreset || undefined} openCreate={coachOpen} onCreateHandled={() => setCoachOpen(false)} />
           <OneOnOnesCard openCreate={oneOpen} onCreateHandled={() => setOneOpen(false)} />
           {demo && (
@@ -320,7 +321,7 @@ export default function TeamPage() {
           </Card>
           )}
           <Card title="Quick Actions">
-            <div className="grid grid-cols-1 @min-[500px]:grid-cols-2 @min-[1250px]:grid-cols-1 @min-[1500px]:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2">
               {[
                 { icon: UserCircle, tone: "orange" as Tone, label: "Create 1:1", desc: "Schedule a check-in and invite them", onClick: () => setOneOpen(true) },
                 { icon: Sparkles, tone: "purple" as Tone, label: "Create Coaching Plan", desc: "Set a skill goal with steps", onClick: () => { setCoachPreset(""); setCoachOpen(true); } },
@@ -347,7 +348,6 @@ export default function TeamPage() {
               })}
             </div>
           </Card>
-        </div>
       </div>
     </Page>
   );
