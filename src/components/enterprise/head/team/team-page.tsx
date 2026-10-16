@@ -320,8 +320,8 @@ export default function TeamPage() {
             </ul>
           </Card>
           )}
-          <Card title="Quick Actions">
-            <div className="grid grid-cols-1 gap-2">
+          <Card title="Quick Actions" className="@min-[820px]:col-span-2 @min-[1250px]:col-span-1">
+            <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-2">
               {[
                 { icon: UserCircle, tone: "orange" as Tone, label: "Create 1:1", desc: "Schedule a check-in and invite them", onClick: () => setOneOpen(true) },
                 { icon: Sparkles, tone: "purple" as Tone, label: "Create Coaching Plan", desc: "Set a skill goal with steps", onClick: () => { setCoachPreset(""); setCoachOpen(true); } },
