@@ -25,8 +25,9 @@ export const HEAD_NAV: HeadNavItem[] = [
   { key: "meetings", href: "/meetings", label: "Meetings", icon: CalendarDays, match: ["/meetings"] },
   { key: "inbox", href: "/inbox", label: "Inbox", icon: InboxIcon, match: ["/inbox"] },
   {
-    key: "database", href: "/accounts", label: "Database Building", icon: Building2, match: ["/accounts", "/leads", "/signals"],
+    key: "database", href: "/data-building", label: "Database Building", icon: Building2, match: ["/data-building", "/accounts", "/leads", "/signals"],
     subs: [
+      { label: "Data Building", href: "/data-building", match: ["/data-building"] },
       { label: "Accounts", href: "/accounts", match: ["/accounts", "/signals"] },
       { label: "Leads", href: "/leads", match: ["/leads"] },
     ],

@@ -1,0 +1,223 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { cx } from "@/components/enterprise/head/kit";
+import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
+
+export type Project = { id: string; clientName: string };
+export type ProfileOption = { id: string; name: string; status: string };
+export type Base = { head: boolean; projects: Project[]; profileOptions: ProfileOption[] };
+
+export type Summary = {
+  profiles: number; activeProfiles: number; accounts: number; discovered30: number; scored: number;
+  relevant: number; fitRate: number; tal: number; talCompany: number; limit: number;
+};
+
+export type AccountRow = {
+  projectId: string; domain: string; name: string; owner: string; industry: string; location: string; country: string;
+  employees: string; revenue: string; tech: string[]; leads: number; stage: string;
+  score: number | null; confidence: Confidence | null; status: FitStatus | null; missing: string[];
+  state: "candidate" | "active" | "rejected" | "archived" | null; priority: TalPriority | null;
+  profileId: string; profileName: string; updatedAt: string | null; addedToTalAt: string | null;
+};
+
+export const ORANGE = "#C94C1E";
+
+export function useDb<T>(actor: string, params: Record<string, string | number | undefined>, version: number) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  const [loadedKey, setLoadedKey] = useState("");
+  const sp = new URLSearchParams({ actor });
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") sp.set(k, String(v));
+  const key = `${sp.toString()}#${version}`;
+  const fresh = useRef(false);
+  useEffect(() => {
+    if (!actor) return;
+    let cancelled = false;
+    const url = new URLSearchParams(key.split("#")[0]);
+    if (fresh.current) { url.set("fresh", "1"); fresh.current = false; }
+    fetch(`/api/data-building?${url.toString()}`, { cache: "no-store" })
+      .then(async (r) => {
+        const j = await r.json().catch(() => null);
+        if (cancelled) return;
+        if (!r.ok || !j) { setError(j?.error || "Could not load data."); return; }
+        setError("");
+        setData(j as T);
+      })
+      .catch(() => { if (!cancelled) setError("Could not load data."); })
+      .finally(() => { if (!cancelled) setLoadedKey(key); });
+    return () => { cancelled = true; };
+  }, [actor, key]);
+  const markFresh = useCallback(() => { fresh.current = true; }, []);
+  return { data, error, loading: loadedKey !== key, markFresh };
+}
+
+export async function dbPost(actor: string, body: Record<string, unknown>): Promise<{ ok: boolean; json: Record<string, unknown> }> {
+  const r = await fetch("/api/data-building", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }),
+  }).catch(() => null);
+  const json = r ? ((await r.json().catch(() => ({}))) as Record<string, unknown>) : { error: "Network error" };
+  return { ok: !!r?.ok, json };
+}
+
+export function scoreCls(n: number | null): string {
+  if (n == null) return "bg-slate-100 text-slate-500";
+  if (n >= 80) return "bg-emerald-50 text-emerald-700";
+  if (n >= 60) return "bg-amber-50 text-amber-700";
+  return "bg-rose-50 text-rose-600";
+}
+
+export function ScorePill({ n }: { n: number | null }) {
+  return <span className={cx("inline-flex items-center justify-center min-w-[42px] h-7 px-2 rounded-lg text-[13px] font-bold tabular-nums", scoreCls(n))}>{n == null ? "—" : n}</span>;
+}
+
+const CONF: Record<Confidence, string> = { High: "bg-emerald-50 text-emerald-700", Medium: "bg-amber-50 text-amber-700", Low: "bg-rose-50 text-rose-600" };
+export function ConfidencePill({ c }: { c: Confidence | null }) {
+  if (!c) return <span className="text-slate-400">—</span>;
+  return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold", CONF[c])}>{c}</span>;
+}
+
+const STATUS: Record<FitStatus, { label: string; cls: string }> = {
+  relevant: { label: "Relevant", cls: "bg-emerald-50 text-emerald-700" },
+  review: { label: "Needs Review", cls: "bg-amber-50 text-amber-700" },
+  not_relevant: { label: "Not Relevant", cls: "bg-rose-50 text-rose-600" },
+};
+export function StatusPill({ s }: { s: FitStatus | null }) {
+  if (!s) return <span className="text-slate-400">—</span>;
+  return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap", STATUS[s].cls)}>{STATUS[s].label}</span>;
+}
+
+const PRIO: Record<TalPriority, { label: string; cls: string }> = {
+  high: { label: "High", cls: "bg-emerald-50 text-emerald-700" },
+  medium: { label: "Medium", cls: "bg-amber-50 text-amber-700" },
+  low: { label: "Low", cls: "bg-rose-50 text-rose-600" },
+};
+export function PriorityPill({ p }: { p: TalPriority | null }) {
+  if (!p) return <span className="text-slate-400">—</span>;
+  return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold", PRIO[p].cls)}>{PRIO[p].label}</span>;
+}
+
+export function MissingChips({ items }: { items: string[] }) {
+  if (items.length === 0) return <span className="text-slate-400">—</span>;
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      {items.slice(0, 2).map((m) => <span key={m} className="inline-flex items-center h-6 px-2 rounded-md bg-amber-50 text-amber-700 text-[11.5px] font-semibold whitespace-nowrap">{m}</span>)}
+      {items.length > 2 && <span className="inline-flex items-center h-6 px-1.5 rounded-md bg-slate-100 text-slate-500 text-[11.5px] font-semibold">+{items.length - 2}</span>}
+    </span>
+  );
+}
+
+export function Checkbox({ checked, onChange, label, indeterminate }: { checked: boolean; onChange: () => void; label: string; indeterminate?: boolean }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={indeterminate ? "mixed" : checked} aria-label={label} onClick={(e) => { e.stopPropagation(); onChange(); }}
+      className={cx("w-[18px] h-[18px] rounded-[5px] border grid place-items-center transition-colors shrink-0",
+        checked || indeterminate ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "bg-white border-slate-300 hover:border-slate-400")}>
+      {checked ? <Check size={12} strokeWidth={3} /> : indeterminate ? <span className="w-2 h-0.5 bg-white rounded" /> : null}
+    </button>
+  );
+}
+
+export function TagInput({ value, onChange, options = [], placeholder = "Add", invalid, addLabel }: {
+  value: string[]; onChange: (v: string[]) => void; options?: string[]; placeholder?: string; invalid?: boolean; addLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+  const add = (v: string) => {
+    const t = v.trim();
+    if (!t) return;
+    if (!value.some((x) => x.toLowerCase() === t.toLowerCase())) onChange([...value, t]);
+    setQ("");
+  };
+  const needle = q.trim().toLowerCase();
+  const list = options.filter((o) => !value.some((v) => v.toLowerCase() === o.toLowerCase()) && (!needle || o.toLowerCase().includes(needle))).slice(0, 30);
+  return (
+    <div ref={wrap} className="relative">
+      <div onClick={() => setOpen(true)}
+        className={cx("min-h-[52px] w-full flex flex-wrap items-center gap-2 pl-2.5 pr-10 py-2 rounded-xl border bg-white cursor-text transition-colors",
+          open ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
+        {value.map((v) => (
+          <span key={v} className="inline-flex items-center gap-1.5 h-8 pl-3 pr-2 rounded-lg bg-indigo-50 text-indigo-700 text-[13px] font-semibold">
+            {v}
+            <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((x) => x !== v)); }} className="p-0.5 rounded hover:bg-indigo-100"><X size={13} /></button>
+          </span>
+        ))}
+        <input value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if ((e.key === "Enter" || e.key === ",") && q.trim()) { e.preventDefault(); add(q); }
+            if (e.key === "Backspace" && !q && value.length) onChange(value.slice(0, -1));
+            if (e.key === "Escape") setOpen(false);
+          }}
+          placeholder={value.length ? "" : placeholder}
+          className="flex-1 min-w-[110px] h-8 px-1 text-[13.5px] bg-transparent focus:outline-none placeholder:text-slate-400" />
+        <ChevronDown size={16} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+      </div>
+      {open && (list.length > 0 || q.trim()) && (
+        <div className="absolute z-30 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5 max-h-64 overflow-auto">
+          {q.trim() && !options.some((o) => o.toLowerCase() === needle) && (
+            <button type="button" onClick={() => add(q)} className="w-full flex items-center gap-2 px-3.5 py-2 text-[13px] text-[#C94C1E] font-semibold hover:bg-slate-50 text-left">
+              <Plus size={14} />{addLabel || "Add"} “{q.trim()}”
+            </button>
+          )}
+          {list.map((o) => (
+            <button key={o} type="button" onClick={() => add(o)} className="w-full px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left">{o}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function EmptyState({ icon, title, body, action }: { icon: ReactNode; title: string; body: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="px-6 py-14 text-center">
+      <span className="mx-auto w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center">{icon}</span>
+      <p className="mt-4 text-[16px] font-bold text-slate-900">{title}</p>
+      <p className="mt-1.5 text-[13.5px] text-slate-500 max-w-md mx-auto">{body}</p>
+      {action && <div className="mt-5 flex flex-wrap justify-center gap-2.5">{action}</div>}
+    </div>
+  );
+}
+
+export function Btn({ children, onClick, variant = "outline", icon, disabled, busy, className, title }: {
+  children: ReactNode; onClick?: () => void; variant?: "primary" | "outline" | "danger" | "soft"; icon?: ReactNode; disabled?: boolean; busy?: boolean; className?: string; title?: string;
+}) {
+  const cls = variant === "primary" ? "bg-[#C94C1E] text-white border-[#C94C1E] hover:bg-[#A93D18] shadow-sm"
+    : variant === "danger" ? "bg-white text-rose-600 border-rose-200 hover:bg-rose-50"
+      : variant === "soft" ? "bg-[#FEF3EE] text-[#C94C1E] border-[#F6D3C4] hover:bg-[#FDE7DC]"
+        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300";
+  return (
+    <button type="button" onClick={onClick} disabled={disabled || busy} title={title}
+      className={cx("inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border text-[13.5px] font-semibold transition-colors disabled:opacity-50 whitespace-nowrap", cls, className)}>
+      {busy ? <span className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" /> : icon}{children}
+    </button>
+  );
+}
+
+export function UsageBar({ used, limit, compact }: { used: number; limit: number; compact?: boolean }) {
+  const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const tone = pct >= 95 ? "bg-rose-500" : pct >= 80 ? "bg-amber-500" : "bg-emerald-500";
+  return (
+    <div className={cx("min-w-0", compact ? "w-[220px]" : "w-[300px]")}>
+      <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
+        <span className="font-semibold text-slate-600">Active TAL Usage</span>
+        <span className="text-slate-500 tabular-nums"><b className="text-slate-800">{used.toLocaleString()}</b> / {limit.toLocaleString()}</span>
+      </div>
+      <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div className={cx("h-full rounded-full", tone)} style={{ width: `${Math.max(pct, used ? 2 : 0)}%` }} /></div>
+    </div>
+  );
+}
+
+export function TableShell({ children }: { children: ReactNode }) {
+  return <div className="overflow-x-auto">{children}</div>;
+}
+
+export const thCls = "px-3 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap bg-slate-50/70 border-b border-slate-200";
+export const tdCls = "px-3 py-3 text-[13.5px] text-slate-700 border-b border-slate-100 align-middle";

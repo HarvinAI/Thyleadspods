@@ -565,7 +565,7 @@ function BulkBtn({ icon: Icon, onClick, children, danger }: { icon: React.Compon
   );
 }
 
-function ImportModal({ actor, projects, live, onClose, onDone, onError, label = "Client" }: {
+export function ImportModal({ actor, projects, live, onClose, onDone, onError, label = "Client" }: {
   actor: string; projects: Array<{ id: string; clientName: string }>; live: boolean; onClose: () => void; onDone: (msg: string) => void; onError: (m: string) => void; label?: string;
 }) {
   const noun = label === "Client" ? "client" : "SDR workspace";
@@ -613,8 +613,8 @@ function ImportModal({ actor, projects, live, onClose, onDone, onError, label = 
   );
 }
 
-function SingleModal({ actor, projects, onClose, onDone, label = "Client" }: {
-  actor: string; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (msg: string) => void; label?: string;
+export function SingleModal({ actor, projects, onClose, onDone, label = "Client" }: {
+  actor: string; projects: Array<{ id: string; clientName: string }>; onClose: () => void; onDone: (msg: string, added?: { projectId: string; domain: string }) => void; label?: string;
 }) {
   const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
   const [f, setF] = useState({ company: "", domain: "", industry: "", employees: "", location: "", revenue: "", tech: "" });
@@ -636,7 +636,7 @@ function SingleModal({ actor, projects, onClose, onDone, label = "Client" }: {
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
     if (!r?.ok) { setErr(j.error || "Could not add the account."); return; }
-    onDone(j.existed ? `${f.company || j.domain} already existed, details updated.` : `${f.company || j.domain} added to your accounts.`);
+    onDone(j.existed ? `${f.company || j.domain} already existed, details updated.` : `${f.company || j.domain} added to your accounts.`, { projectId, domain: String(j.domain || f.domain) });
   }
 
   return (
