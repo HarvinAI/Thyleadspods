@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Ban, Building2, CalendarDays, Copy, Download, Ellipsis, Filter, Info, Mail, Phone, Plus, Send, Target, Upload, UserCheck, Users, X,
+  Ban, Building2, CalendarDays, Copy, Download, Ellipsis, Filter, Info, Mail, Phone, Plus, Send, Target, Trash2, Upload, UserCheck, Users, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { isHeadUser } from "@/components/enterprise/head/head-shell";
@@ -14,6 +14,7 @@ import { Logo } from "@/components/enterprise/head/accounts/data";
 import { RangePicker } from "@/components/enterprise/command-center/command-center-topbar";
 import { resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise/command-center";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
+import { DeleteLeadsModal } from "@/components/enterprise/sdr/accounts/delete-modal";
 import {
   CampaignModal, Field, GhostBtn, KebabMenu, LabeledSelect, LinkedInGlyph, LocationCell, Modal, Pager, PrimaryBtn, ProjectSelect, SplitButton,
   downloadCsv, inputCls, useToast, type CampaignTarget, type Option,
@@ -175,6 +176,7 @@ export default function SdrLeads() {
   const [loaded, setLoaded] = useState(false);
   const [checked, setChecked] = useState<Map<string, Lead>>(new Map());
   const [modal, setModal] = useState<"" | "import" | "single" | "campaign">("");
+  const [deleteLeads, setDeleteLeads] = useState<Array<{ projectId: string; id: string; name: string }>>([]);
   const [campaignLeads, setCampaignLeads] = useState<Lead[]>([]);
   const [tick, setTick] = useState(0);
   const fresh = useRef(false);
@@ -287,6 +289,11 @@ export default function SdrLeads() {
 
   const ownerOptions: Option[] = [...(headMode ? [] : [{ value: "me", label: "Me" }]), ...data.options.owner.filter((o) => o.value).map((o) => ({ value: o.value.toLowerCase(), label: o.value, count: o.count }))];
   const selected = Array.from(checked.values());
+  const askDelete = (list: typeof selected) => {
+    if (!live) { say(false, "These are sample leads. Import your own leads to manage them."); return; }
+    if (list.length === 0) return;
+    setDeleteLeads(list.map((l) => ({ projectId: l.projectId, id: l.id, name: l.name })));
+  };
   const from = data.filteredTotal ? (data.page - 1) * data.per + 1 : 0;
   const to = Math.min(data.filteredTotal, data.page * data.per);
   const pickTab = (k: string) => { setTab(k); setPage(1); };
@@ -374,6 +381,7 @@ export default function SdrLeads() {
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
             <BulkBtn icon={Send} onClick={() => openCampaign(selected)}>Add to campaign</BulkBtn>
             <BulkBtn icon={Download} onClick={() => exportLeads(selected)}>Export</BulkBtn>
+            <BulkBtn icon={Trash2} danger onClick={() => askDelete(selected)}>Delete</BulkBtn>
             <button type="button" onClick={() => setChecked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
           </div>
         )}
@@ -461,6 +469,7 @@ export default function SdrLeads() {
                       { label: "Call", icon: Phone, onClick: () => call(l) },
                       { label: "Add to campaign", icon: Send, onClick: () => openCampaign([l]) },
                       { label: "Copy email", icon: Copy, onClick: () => copyEmail(l) },
+                      { label: "Delete lead", icon: Trash2, danger: true, onClick: () => askDelete([l]) },
                     ]} />
                   </td>
                 </tr>
@@ -473,6 +482,10 @@ export default function SdrLeads() {
           summary={`Showing ${from.toLocaleString()}–${to.toLocaleString()} of ${data.filteredTotal.toLocaleString()} leads`} />
       </section>
 
+      {deleteLeads.length > 0 && (
+        <DeleteLeadsModal actor={actor} rows={deleteLeads} onClose={() => setDeleteLeads([])}
+          onDone={(m) => { setDeleteLeads([]); setChecked(new Map()); say(true, m); reload(); }} />
+      )}
       {modal === "import" && <ImportLeadsModal actor={actor} projects={data.projects} head={!!data.head} onClose={() => setModal("")} onDone={(m) => { setModal(""); say(true, m); reload(); }} />}
       {modal === "single" && <AddLeadModal actor={actor} projects={data.projects} head={!!data.head} onClose={() => setModal("")} onDone={(m) => { setModal(""); say(true, m); reload(); }} />}
       {modal === "campaign" && <CampaignModal targets={campaignTargets} count={campaignLeads.length} noun="lead" onClose={() => setModal("")} onPick={pushToCampaign} />}
@@ -481,9 +494,9 @@ export default function SdrLeads() {
   );
 }
 
-function BulkBtn({ icon: Icon, onClick, children }: { icon: React.ComponentType<{ size?: number }>; onClick: () => void; children: ReactNode }) {
+function BulkBtn({ icon: Icon, onClick, children, danger }: { icon: React.ComponentType<{ size?: number }>; onClick: () => void; children: ReactNode; danger?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">
+    <button type="button" onClick={onClick} className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border bg-white text-[12.5px] font-semibold", danger ? "border-rose-200 text-rose-600 hover:bg-rose-50" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
       <Icon size={14} />{children}
     </button>
   );

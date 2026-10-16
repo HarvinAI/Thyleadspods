@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, BarChart3, Bell, Building2, CalendarDays, CircleHelp, ClipboardList, FileText, Home, LogOut, Mail, Megaphone,
+  ArrowLeft, BarChart3, Building2, CalendarDays, CircleHelp, ClipboardList, FileText, Home, LogOut, Mail, Megaphone,
   PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Trophy, User, Inbox as InboxIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
+import NotificationBell from "@/components/enterprise/head/notification-bell";
 import { HeadRail } from "@/components/enterprise/head/head-shell";
 import { exitSdrView, useSdrView, type SdrView } from "@/lib/enterprise/sdr-view";
 
@@ -193,9 +194,7 @@ function TopBar() {
         <kbd className="hidden @min-[700px]:inline text-[11px] text-slate-400 border border-slate-200 rounded px-1.5 py-0.5">⌘ K</kbd>
       </form>
       <div className="ml-auto flex items-center gap-3">
-        <Link href="/tasks" className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Notifications">
-          <Bell size={21} />
-        </Link>
+        <NotificationBell />
         <a href="mailto:support@harvin.ai" className="p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Help"><CircleHelp size={21} /></a>
         <div ref={menuRef} className="relative">
           <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center"><Avatar name={name} size={40} /></button>

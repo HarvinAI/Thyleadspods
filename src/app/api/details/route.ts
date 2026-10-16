@@ -8,6 +8,9 @@ import { runOnceAwait } from "@/lib/background-sync";
 import { carryForwardPipeline } from "@/lib/pipeline-carryover";
 import { detailScope, canWriteProjectMeetings, canAssignMeetings } from "@/lib/meeting-scope";
 import { meetingMonthYear } from "@/lib/meeting-month";
+import Project from "@/lib/models/project";
+import { aeConflict } from "@/lib/enterprise/ae-availability";
+import { meetingStartOf } from "@/lib/enterprise/ae-meetings";
 
 async function dncIfMeetingHappened(
   projectId: string,
@@ -88,6 +91,23 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Only an SDR or the workspace admin can assign a meeting" }, { status: 403 });
   }
   const patch = { ...(data || {}) } as Record<string, unknown>;
+  const touchesSlot = ["assignedAe", "meetingDate", "meetingTime", "meetingAt", "durationMin"].some((k) => Object.prototype.hasOwnProperty.call(patch, k));
+  if (touchesSlot && patch.sdrState !== "cancelled") {
+    const proj = await Project.findOne({ id: projectId }).select("companyId").lean<{ companyId?: string } | null>();
+    if (proj?.companyId) {
+      const cur = await ClientDetail.findOne({ projectId, id: detailId }).lean<Record<string, unknown> | null>();
+      const merged = { ...(cur || {}), ...patch };
+      const aeEmail = String(merged.assignedAe || "").toLowerCase();
+      if (aeEmail && merged.sdrState !== "cancelled") {
+        const clash = await aeConflict({
+          companyId: proj.companyId, aeEmail, tz: String(merged.meetingTz || ""),
+          start: meetingStartOf(merged), durationMin: Number(merged.durationMin) || 30,
+          exclude: { projectId: String(projectId), id: String(detailId) },
+        });
+        if (clash) return NextResponse.json({ error: clash, conflict: true }, { status: 409 });
+      }
+    }
+  }
   if (Object.prototype.hasOwnProperty.call(patch, "meetingDate")) {
     const my = meetingMonthYear(String(patch.meetingDate || ""), undefined, undefined);
     if (my.month) { patch.month = my.month; patch.year = my.year; }

@@ -5,11 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDownUp, Building2, CalendarDays, ChevronDown, ChevronUp, Download, Eye, FileSpreadsheet, Info, Loader2, Mail, MailOpen,
-  MoreVertical, Phone, Plus, Radio, Reply, Send, Sparkles, Star, StarOff, Target, UserPlus, X,
+  MoreVertical, Phone, Plus, Radio, Reply, Send, Sparkles, Star, StarOff, Target, Trash2, UserPlus, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import ScoreAccountsModal from "@/components/enterprise/sdr/accounts/score-accounts-modal";
+import { DeleteAccountsModal } from "@/components/enterprise/sdr/accounts/delete-modal";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import {
@@ -134,6 +135,7 @@ export default function SdrAccounts() {
   const [checked, setChecked] = useState<Map<string, Row>>(new Map());
   const [modal, setModal] = useState<"" | "import" | "single" | "campaign" | "assign" | "score">("");
   const [assignRows, setAssignRows] = useState<Row[]>([]);
+  const [deleteRows, setDeleteRows] = useState<Row[]>([]);
   const [campaignRows, setCampaignRows] = useState<Row[]>([]);
   const [tick, setTick] = useState(0);
   const fresh = useRef(false);
@@ -400,6 +402,7 @@ export default function SdrAccounts() {
             <BulkBtn icon={Star} onClick={() => setPriority(selected, true)}>Mark priority</BulkBtn>
             <BulkBtn icon={StarOff} onClick={() => setPriority(selected, false)}>Remove priority</BulkBtn>
             <BulkBtn icon={Download} onClick={() => exportRows(selected)}>Export</BulkBtn>
+            <BulkBtn icon={Trash2} danger onClick={() => { if (demoGuard()) return; setDeleteRows(selected); }}>Delete</BulkBtn>
             <button type="button" onClick={() => setChecked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
           </div>
         )}
@@ -503,6 +506,7 @@ export default function SdrAccounts() {
                         ...(head ? [{ label: "Assign to SDR", icon: UserPlus, onClick: () => openAssign([r]) }] : []),
                         { label: r.priority ? "Unmark priority" : "Mark as priority", icon: r.priority ? StarOff : Star, onClick: () => setPriority([r], !r.priority) },
                         { label: "Export", icon: Download, onClick: () => exportRows([r]) },
+                        { label: "Delete account", icon: Trash2, danger: true, onClick: () => { if (demoGuard()) return; setDeleteRows([r]); } },
                       ]} />
                     </td>
                   </tr>
@@ -537,6 +541,10 @@ export default function SdrAccounts() {
       )}
       {modal === "assign" && <AssignModal actor={actor} rows={assignRows} projects={data.projects} onClose={() => setModal("")}
         onDone={(msg) => { setModal(""); setChecked(new Map()); say(true, msg); reload(); }} />}
+      {deleteRows.length > 0 && (
+        <DeleteAccountsModal actor={actor} rows={deleteRows} onClose={() => setDeleteRows([])}
+          onDone={(msg) => { setDeleteRows([]); setChecked(new Map()); say(true, msg); reload(); }} />
+      )}
       {modal === "import" && <ImportModal actor={actor} projects={data.projects} live={live} label={wsLabel} onClose={() => setModal("")} onDone={(msg) => { setModal(""); say(true, msg); reload(); }} onError={(m) => say(false, m)} />}
       {modal === "single" && <SingleModal actor={actor} projects={data.projects} label={wsLabel} onClose={() => setModal("")} onDone={(msg) => { setModal(""); say(true, msg); reload(); }} />}
       {modal === "campaign" && <CampaignModal targets={campaignTargets} count={campaignRows.length} noun="account" onClose={() => setModal("")} onPick={pushToCampaign} />}
@@ -549,9 +557,9 @@ function SearchIcon() {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-slate-400 shrink-0"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
 }
 
-function BulkBtn({ icon: Icon, onClick, children }: { icon: React.ComponentType<{ size?: number }>; onClick: () => void; children: ReactNode }) {
+function BulkBtn({ icon: Icon, onClick, children, danger }: { icon: React.ComponentType<{ size?: number }>; onClick: () => void; children: ReactNode; danger?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">
+    <button type="button" onClick={onClick} className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border bg-white text-[12.5px] font-semibold", danger ? "border-rose-200 text-rose-600 hover:bg-rose-50" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
       <Icon size={14} />{children}
     </button>
   );

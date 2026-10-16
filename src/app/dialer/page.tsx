@@ -109,7 +109,11 @@ export default function DialerPage() {
 
 export function DialerWorkspace({ actorEmail, client = "", canCall = true, head = false }: { actorEmail: string; client?: string; canCall?: boolean; head?: boolean }) {
 
-  const [tab, setTab] = useState<SubTab>("dashboard");
+  const [tab, setTab] = useState<SubTab>(() => {
+    const wanted = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("tab") || "" : "";
+    const known = SUBTAB_GROUPS.flatMap((g) => g.items.map((i) => i.key as string));
+    return (known.includes(wanted) ? wanted : "dashboard") as SubTab;
+  });
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [viewing, setViewing] = useState<{ seat: string; name: string; canCall?: boolean } | null>(null);
   const [callingResult, setCallingResult] = useState<{ status: string; why: string } | null>(null);

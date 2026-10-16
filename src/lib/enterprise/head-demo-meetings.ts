@@ -23,6 +23,7 @@ export type HeadMeeting = {
   notes: string;
   reason: string;
   noteLog: Array<{ by: string; text: string; at: number }>;
+  cancelled?: boolean;
 };
 
 export type Interaction = {
@@ -163,5 +164,6 @@ export function fromDetail(projectId: string, sdrName: string, d: Record<string,
     notes: remarks || (notesArr.length ? String(notesArr[notesArr.length - 1].text || "") : ""),
     reason: LOST.has(status) ? String((d as { rejectionReason?: string }).rejectionReason || remarks || "") : "",
     noteLog: notesArr.map((n) => ({ by: String(n.byName || n.by || ""), text: String(n.text || ""), at: n.at ? new Date(n.at).getTime() : 0 })),
+    cancelled: String(d.sdrState || "") === "cancelled",
   };
 }

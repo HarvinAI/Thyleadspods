@@ -15,7 +15,7 @@ const TAB_STATUS: Record<string, LeadStatus | ""> = {
 
 type Filters = {
   q: string; account: string; industry: string; status: string; source: string; owner: string;
-  location: string; hasPhone: boolean; hasLinkedin: boolean; inCampaign: string; tab: string;
+  location: string; hasPhone: boolean; hasLinkedin: boolean; hasEmail: boolean; inCampaign: string; tab: string;
 };
 
 function matches(l: SdrLeadRow, f: Filters, skip?: keyof Filters): boolean {
@@ -35,6 +35,7 @@ function matches(l: SdrLeadRow, f: Filters, skip?: keyof Filters): boolean {
   if (skip !== "location" && f.location && l.country !== f.location && l.location !== f.location) return false;
   if (f.hasPhone && !l.phone) return false;
   if (f.hasLinkedin && !l.linkedin) return false;
+  if (f.hasEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l.email || "")) return false;
   if (f.inCampaign === "yes" && !l.inCampaign) return false;
   if (f.inCampaign === "no" && l.inCampaign) return false;
   return true;
@@ -52,7 +53,9 @@ export async function GET(req: NextRequest) {
 
   const book = await loadLeadBook(narrowToWorkspace(me, sp.get("workspace") || ""), sp.get("fresh") === "1");
   const live = book.rows.length > 0 || !isDemoCompanyId(me.companyId);
-  const rows = live ? book.rows : DEMO_SDR_LEADS.map((l) => ({ ...l, owner: me.name }));
+  const projectOnly = (sp.get("project") || "").trim();
+  const allRows = live ? book.rows : DEMO_SDR_LEADS.map((l) => ({ ...l, owner: me.name }));
+  const rows = projectOnly && me.projectIds.includes(projectOnly) && live ? allRows.filter((l) => l.projectId === projectOnly) : allRows;
 
   const val = (k: string) => { const v = (sp.get(k) || "").trim(); return v === ALL ? "" : v; };
   const ownerRaw = (sp.get("owner") || (me.head ? "all" : "me")).trim();
@@ -66,6 +69,7 @@ export async function GET(req: NextRequest) {
     location: val("location"),
     hasPhone: sp.get("hasPhone") === "1",
     hasLinkedin: sp.get("hasLinkedin") === "1",
+    hasEmail: sp.get("hasEmail") === "1",
     inCampaign: val("inCampaign"),
     tab: sp.get("tab") || "all",
   };
@@ -117,7 +121,8 @@ export async function GET(req: NextRequest) {
     accountFacet.set(l.accountDomain, cur);
   }
 
-  const per = Math.min(100, Math.max(5, Number(sp.get("per") || 10)));
+  const wantAll = sp.get("all") === "1";
+  const per = wantAll ? Math.max(1, Math.min(10000, filtered.length)) : Math.min(100, Math.max(5, Number(sp.get("per") || 10)));
   const pages = Math.max(1, Math.ceil(filtered.length / per));
   const page = Math.min(pages, Math.max(1, Number(sp.get("page") || 1)));
 

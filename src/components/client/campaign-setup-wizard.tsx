@@ -15,6 +15,7 @@ import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeToken
 import RegionPicker from "@/components/client/region-picker";
 import { offsetLabel, timezoneOptions } from "@/lib/send-regions";
 import RichBody from "@/components/rich-body-editor";
+import { EnterpriseLeadsPicker } from "@/components/client/enterprise-leads-picker";
 
 const toBodyHtml = (b: string): string => normalizeComposedBodyHtml(b && !/<[a-z][\s\S]*>/i.test(b) ? readableTextToHtml(b) : (b || ""));
 
@@ -185,6 +186,7 @@ export default function CampaignSetupWizard({
   initialStatus,
   onClose,
   onDone,
+  enterprise = false,
 }: {
   smartleadCampaignId: number;
   campaignName: string;
@@ -198,6 +200,7 @@ export default function CampaignSetupWizard({
   initialStatus?: string;
   onClose: () => void;
   onDone?: () => void;
+  enterprise?: boolean;
 }) {
   const isRunning = ["active", "paused", "start", "started", "running", "completed"].includes(String(initialStatus || "").toLowerCase());
   const isEdit = !!((initialSequences && initialSequences.length) || (initialLeads && initialLeads.length));
@@ -299,7 +302,7 @@ export default function CampaignSetupWizard({
 
       <div className="flex-1 overflow-y-auto">
         {step === "leads" && (
-          <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} importedLeads={importedLeads} initialStagedLeads={initialStagedLeads} onImported={addImported} onNext={goNext} />
+          <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} importedLeads={importedLeads} initialStagedLeads={initialStagedLeads} onImported={addImported} onNext={goNext} enterprise={enterprise} />
         )}
         {step === "sequences" && (
           <SequencesStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} value={seqSteps} importedLeads={importedLeads} onChange={setSeqSteps} onDirty={markDirty} onBack={goBack} onNext={goNext} />
@@ -315,14 +318,14 @@ export default function CampaignSetupWizard({
   );
 }
 
-function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedLeads, initialStagedLeads, onImported, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; importedLeads: ReviewLead[]; initialStagedLeads?: LeadInput[]; onImported: (rows: ReviewLead[]) => void; onNext: () => void }) {
+function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedLeads, initialStagedLeads, onImported, onNext, enterprise = false }: { smartleadCampaignId: number; projectId: string; actorEmail: string; importedLeads: ReviewLead[]; initialStagedLeads?: LeadInput[]; onImported: (rows: ReviewLead[]) => void; onNext: () => void; enterprise?: boolean }) {
   const [stagedLeads, setStagedLeads] = useState<LeadInput[]>(() => dedupeLeads(initialStagedLeads || []));
   const [pushing, setPushing] = useState(false);
   const [result, setResult] = useState<string>("");
-  const [source, setSource] = useState<"none" | "verified" | "watchlist">("none");
+  const [source, setSource] = useState<"none" | "verified" | "watchlist" | "workspace">("none");
   const [pendingVerified, setPendingVerified] = useState<LeadInput[]>([]);
   const [q, setQ] = useState("");
-  const [sourceByEmail, setSourceByEmail] = useState<Record<string, "verified" | "watchlist">>({});
+  const [sourceByEmail, setSourceByEmail] = useState<Record<string, "verified" | "watchlist" | "workspace">>({});
   const stagedCount = stagedLeads.length;
 
   async function pushLeads(): Promise<boolean> {
@@ -364,13 +367,13 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
   const stagedEmailSet = useMemo(() => new Set(stagedEmails), [stagedEmails]);
   const importedEmailSet = useMemo(() => new Set(importedLeads.map((l) => l.email)), [importedLeads]);
 
-  const commitFrom = useCallback((src: "verified" | "watchlist", picked: LeadInput[]) => {
+  const commitFrom = useCallback((src: "verified" | "watchlist" | "workspace", picked: LeadInput[]) => {
     setStagedLeads((prev) => {
       const kept = prev.filter((l) => sourceByEmail[l.email] !== src);
       return dedupeLeads([...kept, ...picked]);
     });
     setSourceByEmail((prev) => {
-      const next: Record<string, "verified" | "watchlist"> = {};
+      const next: Record<string, "verified" | "watchlist" | "workspace"> = {};
       for (const [em, s] of Object.entries(prev)) if (s !== src) next[em] = s;
       for (const l of picked) next[l.email] = src;
       return next;
@@ -404,6 +407,17 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
           </p>
         </div>
 
+        {enterprise ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-3xl">
+          <SourceCard
+            icon={<Database size={18} />}
+            title="Accounts & Leads"
+            desc="Pick leads from this workspace's database — the same leads you see on the Leads page."
+            cta="Choose leads"
+            onClick={() => { setPendingVerified(stagedLeads.filter((l) => sourceByEmail[l.email] === "workspace")); setSource("workspace"); }}
+          />
+        </div>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-3xl">
           <SourceCard
             icon={<Database size={18} />}
@@ -420,6 +434,7 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
             onClick={() => setSource("watchlist")}
           />
         </div>
+        )}
 
         <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
@@ -467,7 +482,7 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
                         <td className="px-4 py-2 text-slate-600">{l.job_title || "—"}</td>
                         <td className="px-4 py-2 text-slate-600">{l.company_name || "—"}</td>
                         <td className="px-4 py-2 text-[#C94C1E]">{l.email}</td>
-                        <td className="px-4 py-2 text-slate-400 text-[11.5px]">{src === "watchlist" ? "Watchlist" : src === "verified" ? "Verified DB" : "—"}</td>
+                        <td className="px-4 py-2 text-slate-400 text-[11.5px]">{src === "watchlist" ? "Watchlist" : src === "verified" ? "Verified DB" : src === "workspace" ? "Leads DB" : "—"}</td>
                         <td className="px-3 py-2 text-center">
                           <button onClick={() => removeStaged(l.email)} title="Remove from this campaign" className="text-slate-300 hover:text-rose-600"><Trash2 size={13} /></button>
                         </td>
@@ -516,6 +531,18 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
           onPending={setPendingVerified}
           onCancel={() => setSource("none")}
           onAdd={() => commitFrom("verified", pendingVerified)}
+        />
+      )}
+
+      {source === "workspace" && (
+        <EnterpriseLeadsPicker
+          projectId={projectId}
+          actorEmail={actorEmail}
+          selectedKeys={stagedEmails}
+          pending={pendingVerified}
+          onPending={setPendingVerified}
+          onCancel={() => setSource("none")}
+          onAdd={() => commitFrom("workspace", pendingVerified)}
         />
       )}
 

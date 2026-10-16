@@ -573,6 +573,7 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
           initialStatus={wizard.initialStatus}
           projectId={c.projectId}
           actorEmail={user?.email || ""}
+          enterprise
           onClose={() => setWizard(null)}
           onDone={() => setReloadKey((k) => k + 1)}
         />

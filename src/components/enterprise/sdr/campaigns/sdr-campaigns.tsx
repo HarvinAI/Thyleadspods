@@ -411,6 +411,7 @@ export default function SdrCampaigns() {
           localCampaignId={emailWizard.localCampaignId}
           projectId={emailWizard.projectId}
           actorEmail={actor}
+          enterprise
           onClose={() => { setEmailWizard(null); setReloadTick((t) => t + 1); }}
           onDone={() => { notify("Campaign saved."); setReloadTick((t) => t + 1); }}
         />

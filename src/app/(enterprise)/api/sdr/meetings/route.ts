@@ -9,6 +9,8 @@ import { nextMeetingId } from "@/lib/meeting-id";
 import { meetingMonthYear } from "@/lib/meeting-month";
 import { addDomainsToDnc } from "@/lib/account-dnc";
 import { meetingDomainOf } from "@/lib/meeting-account-key";
+import { aeConflict } from "@/lib/enterprise/ae-availability";
+import { meetingStartOf } from "@/lib/enterprise/ae-meetings";
 
 export const dynamic = "force-dynamic";
 
@@ -202,6 +204,12 @@ export async function POST(req: NextRequest) {
 
   const clientName = me.projects.find((p) => p.id === projectId)?.clientName || "";
   const fields = fieldsFrom(body, ae);
+  const clash = await aeConflict({
+    companyId: me.companyId, aeEmail: ae.email, tz: fields.meetingTz,
+    start: fields.meetingAt || meetingStartOf({ meetingDate: fields.meetingDate, meetingTime: fields.meetingTime }),
+    durationMin: fields.durationMin,
+  });
+  if (clash) return NextResponse.json({ error: clash, conflict: true }, { status: 409 });
   const id = crypto.randomUUID();
   const meetingId = await nextMeetingId(clientName);
   const { month, year } = meetingMonthYear(fields.meetingDate, undefined, undefined);
@@ -244,7 +252,14 @@ export async function PATCH(req: NextRequest) {
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     const ae = await resolveAe(me.companyId, clean(body.aeEmail));
     if (!ae) return NextResponse.json({ error: "That AE isn't part of your company" }, { status: 400 });
-    Object.assign(set, fieldsFrom(body, ae));
+    const next = fieldsFrom(body, ae);
+    const clash = await aeConflict({
+      companyId: me.companyId, aeEmail: ae.email, tz: next.meetingTz,
+      start: next.meetingAt || meetingStartOf({ meetingDate: next.meetingDate, meetingTime: next.meetingTime }),
+      durationMin: next.durationMin, exclude: { projectId, id },
+    });
+    if (clash) return NextResponse.json({ error: clash, conflict: true }, { status: 409 });
+    Object.assign(set, next);
     const link = clean(body.link, 500);
     if (link) set.meetingLink = link;
     else if (!row.meetingLink && set.platform === "Google Meet") set.meetingLink = meetCode();

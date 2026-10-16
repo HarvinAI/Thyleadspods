@@ -7,6 +7,7 @@ import { AE_OUTCOMES, DISQUALIFY_REASONS, loadAeMeeting, loadAeMeetings, updateA
 import { addDomainsToDnc } from "@/lib/account-dnc";
 import { meetingDomainOf } from "@/lib/meeting-account-key";
 import { OPP_STAGES } from "@/lib/models/opportunity";
+import { aeConflict } from "@/lib/enterprise/ae-availability";
 
 export const dynamic = "force-dynamic";
 
@@ -105,6 +106,8 @@ export async function POST(req: NextRequest) {
   if (!f.title) return NextResponse.json({ error: "Give the meeting a title" }, { status: 400 });
   if (!f.startAt) return NextResponse.json({ error: "Pick a date and time" }, { status: 400 });
   if (f.contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.contactEmail)) return NextResponse.json({ error: "Enter a valid email" }, { status: 400 });
+  const clash = await aeConflict({ companyId: me.companyId, aeEmail: me.email, start: f.startAt, durationMin: f.durationMin, tz: f.tz });
+  if (clash) return NextResponse.json({ error: clash, conflict: true }, { status: 409 });
   await connectDB();
   const id = crypto.randomUUID();
   await AeEvent.create({
@@ -168,6 +171,8 @@ export async function PATCH(req: NextRequest) {
   } else if (own && (action === "edit" || action === "reschedule")) {
     const f = eventFields(b);
     if (!f.title || !f.startAt) return NextResponse.json({ error: "Title and time are required" }, { status: 400 });
+    const clash = await aeConflict({ companyId: me.companyId, aeEmail: me.email, start: f.startAt, durationMin: f.durationMin, tz: f.tz, exclude: { eventId: hit.meeting.id } });
+    if (clash) return NextResponse.json({ error: clash, conflict: true }, { status: 409 });
     Object.assign(set, f);
     const link = clean(b.link, 500);
     if (link) set.link = link;

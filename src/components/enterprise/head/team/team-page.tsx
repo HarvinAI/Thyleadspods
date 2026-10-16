@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { PageLoader } from "@/components/page-loader";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle, BarChart3, BookOpen, Check, Database, Download, Info, Lightbulb, PlayCircle, Sparkles,
-  Target, TrendingDown, TrendingUp, UserPlus, Users, UserCircle, Settings2,
+  AlertTriangle, BarChart3, BookOpen, Check, ChevronRight, Database, Download, Info, Lightbulb, Loader2, MessageSquare, PlayCircle, Sparkles,
+  Target, TrendingDown, TrendingUp, UserPlus, Users, UserCircle, Settings2, X,
 } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import { OneOnOnesCard } from "@/components/enterprise/head/team/one-on-ones";
 import {
   Card, ChartLegend, Donut, ExportButton, HealthBadge, Kpi, KpiRow, LineChart, Page, PageHeader, PersonCell,
   SearchBox, SelectPill, Table, Td, TONE, ViewLink, cx, pctTone, type Tone,
@@ -27,13 +29,13 @@ function tenureBucket(m: number): string {
   return m < 3 ? "0–3 months" : m < 6 ? "3–6 months" : m < 12 ? "6–12 months" : "12+ months";
 }
 
-function exportCsv(rows: TeamSdr[]) {
+function exportCsv(rows: TeamSdr[], name = "team.csv") {
   const head = ["SDR", "Email", "Territory", "Tenure (months)", "Goal %", "Activity %", "Connect %", "Meetings", "Accepted %", "Pipeline (₹L)", "Health"];
   const body = rows.map((r) => [r.name, r.email, r.territory, r.tenureMonths, r.goalPct, r.activityPct, r.connectPct, r.meetings, r.acceptedPct, r.pipelineL, r.health]);
   const csv = [head, ...body].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   const a = document.createElement("a");
-  a.href = url; a.download = "team.csv"; a.click();
+  a.href = url; a.download = name; a.click();
   URL.revokeObjectURL(url);
 }
 
@@ -64,15 +66,43 @@ function liveInsights(sdrs: TeamSdr[]): Array<{ kind: string; title: string; bod
 
 export default function TeamPage() {
   const router = useRouter();
+  const { user } = useAuth();
+  const actor = user?.email || "";
   const { sdrs, loading: teamLoading, demo } = useTeam();
   const [coachOpen, setCoachOpen] = useState(false);
+  const [coachPreset, setCoachPreset] = useState("");
+  const [oneOpen, setOneOpen] = useState(false);
+  const [msgOpen, setMsgOpen] = useState(false);
+  const [msgText, setMsgText] = useState("");
+  const [msgBusy, setMsgBusy] = useState(false);
+  const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   const [q, setQ] = useState("");
   const [territory, setTerritory] = useState("All Territories");
   const [tenure, setTenure] = useState("All Tenures");
   const [health, setHealth] = useState("All Health");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [hidden, setHidden] = useState<Set<ColKey>>(new Set());
+  const [hiddenFor, setHiddenFor] = useState("");
   const [customize, setCustomize] = useState(false);
+  const colsKey = `head.team.cols.${actor || "me"}`;
+  if (actor && hiddenFor !== actor) {
+    setHiddenFor(actor);
+    try {
+      const raw = typeof window !== "undefined" ? window.localStorage.getItem(colsKey) : null;
+      if (raw) setHidden(new Set((JSON.parse(raw) as ColKey[]).filter((k) => COLS.some((c) => c.key === k))));
+    } catch {}
+  }
+  const toggleCol = (k: ColKey) => setHidden((h) => {
+    const n = new Set(h);
+    if (n.has(k)) n.delete(k); else n.add(k);
+    try { window.localStorage.setItem(colsKey, JSON.stringify(Array.from(n))); } catch {}
+    return n;
+  });
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 3500);
+    return () => clearTimeout(t);
+  }, [flash]);
 
   const total = sdrs.length;
   const healthy = sdrs.filter((s) => s.health === "Healthy").length;
@@ -94,6 +124,22 @@ export default function TeamPage() {
   const show = (k: ColKey) => !hidden.has(k);
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.email));
   const openSdr = (s: TeamSdr) => router.push(`/team/${encodeURIComponent(s.email)}`);
+  const picked = sdrs.filter((s) => selected.has(s.email));
+  const clearSel = () => setSelected(new Set());
+  const coachFor = (email: string) => { setCoachPreset(email); setCoachOpen(true); };
+  async function sendMessage() {
+    if (!msgText.trim() || !picked.length) return;
+    setMsgBusy(true);
+    const r = await fetch("/api/enterprise/team-message", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor, emails: picked.map((p) => p.email), message: msgText.trim() }),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setMsgBusy(false);
+    if (!r?.ok) { setFlash({ ok: false, text: j.error || "Couldn't send the message" }); return; }
+    setFlash({ ok: true, text: `Message sent to ${j.sent} ${j.sent === 1 ? "person" : "people"}` });
+    setMsgText(""); setMsgOpen(false);
+  }
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
 
   if (teamLoading) return <Page><PageLoader variant="cards" /></Page>;
@@ -178,7 +224,7 @@ export default function TeamPage() {
             <h3 className="text-[16px] font-bold text-slate-900">SDR Performance</h3>
             <div className="relative">
               <button type="button" onClick={() => setCustomize((o) => !o)} className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-[13px] text-slate-700 hover:bg-slate-50">
-                <Download size={14} /> Customize
+                <Settings2 size={14} /> Columns{hidden.size ? ` (${COLS.length - hidden.size}/${COLS.length})` : ""}
               </button>
               {customize && (
                 <>
@@ -187,7 +233,7 @@ export default function TeamPage() {
                     <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1"><Settings2 size={11} />Columns</p>
                     {COLS.map((c) => (
                       <button key={c.key} type="button"
-                        onClick={() => setHidden((h) => { const n = new Set(h); if (n.has(c.key)) n.delete(c.key); else n.add(c.key); return n; })}
+                        onClick={() => toggleCol(c.key)}
                         className="w-full flex items-center gap-2 px-3 py-1.5 text-[13px] text-slate-700 hover:bg-slate-50">
                         <span className={cx("w-4 h-4 rounded border grid place-items-center", show(c.key) ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "border-slate-300")}>{show(c.key) && <Check size={11} />}</span>
                         {c.label}
@@ -204,6 +250,28 @@ export default function TeamPage() {
             <SelectPill options={["All Tenures", "0–3 months", "3–6 months", "6–12 months", "12+ months"]} value={tenure} onChange={setTenure} width={140} />
             <SelectPill options={["All Health", "Healthy", "Watch", "At Risk"]} value={health} onChange={setHealth} width={130} />
           </div>
+          {picked.length > 0 && (
+            <div className="mb-3 rounded-xl border border-[#F3C3AE] bg-[#FEF3EE] px-3.5 py-2.5 flex items-center gap-2 flex-wrap">
+              <span className="text-[13px] font-semibold text-[#C94C1E] mr-1">{picked.length} selected</span>
+              <button type="button" onClick={() => exportCsv(picked, `team-selected-${picked.length}.csv`)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Download size={13} />Export</button>
+              <button type="button" onClick={() => coachFor(picked[0].email)} title={picked.length > 1 ? `Starts with ${picked[0].name}; pick any teammate in the form` : undefined}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Sparkles size={13} className="text-violet-600" />Coaching plan</button>
+              <button type="button" onClick={() => setMsgOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><MessageSquare size={13} />Message</button>
+              <Link href="/members#monthly-targets" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Target size={13} />Set targets</Link>
+              <button type="button" onClick={clearSel} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800"><X size={13} />Clear</button>
+              {msgOpen && (
+                <div className="w-full flex items-center gap-2 pt-1">
+                  <input value={msgText} onChange={(e) => setMsgText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void sendMessage(); }}
+                    placeholder={`Message to ${picked.length === 1 ? picked[0].name : `${picked.length} SDRs`} (sent as an in-app notification)`} maxLength={500}
+                    className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[13px] focus:outline-none focus:border-[#C94C1E]/60" />
+                  <button type="button" onClick={() => void sendMessage()} disabled={msgBusy || !msgText.trim()} className="h-9 px-3.5 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">
+                    {msgBusy && <Loader2 size={13} className="animate-spin" />}Send
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {flash && <p className={cx("mb-3 text-[12.5px] px-3 py-2 rounded-lg", flash.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}>{flash.text}</p>}
           <Table head={[
             <input key="all" type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.email)))} className="accent-[#C94C1E]" />,
             "SDR", ...COLS.filter((c) => show(c.key)).map((c) => c.label),
@@ -235,7 +303,8 @@ export default function TeamPage() {
         </Card>
 
         <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-5 content-start">
-          <CoachingPlans mode="head" limit={5} openCreate={coachOpen} onCreateHandled={() => setCoachOpen(false)} />
+          <CoachingPlans mode="head" limit={5} presetMember={coachPreset || undefined} openCreate={coachOpen} onCreateHandled={() => setCoachOpen(false)} />
+          <OneOnOnesCard openCreate={oneOpen} onCreateHandled={() => setOneOpen(false)} />
           {demo && (
           <Card title="Coaching Priorities" action={<ViewLink>View All</ViewLink>}>
             <ul className="space-y-3.5">
@@ -251,20 +320,30 @@ export default function TeamPage() {
           </Card>
           )}
           <Card title="Quick Actions">
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 @min-[500px]:grid-cols-2 @min-[1250px]:grid-cols-1 @min-[1500px]:grid-cols-2 gap-2.5">
               {[
-                { icon: UserCircle, label: "Create 1:1", href: "/meetings" },
-                { icon: Sparkles, label: "Create Coaching Plan", href: "" },
-                { icon: PlayCircle, label: "Review Calls", href: "/dialer" },
-                { icon: Target, label: "Adjust Targets", href: "/members" },
-                { icon: UserPlus, label: "Assign Accounts", href: "/accounts" },
-                { icon: BookOpen, label: "Share Best Practices", href: "/templates" },
+                { icon: UserCircle, tone: "orange" as Tone, label: "Create 1:1", desc: "Schedule a check-in and invite them", onClick: () => setOneOpen(true) },
+                { icon: Sparkles, tone: "purple" as Tone, label: "Create Coaching Plan", desc: "Set a skill goal with steps", onClick: () => { setCoachPreset(""); setCoachOpen(true); } },
+                { icon: PlayCircle, tone: "blue" as Tone, label: "Review Calls", desc: "Listen to your team's call logs", href: "/dialer?tab=calls" },
+                { icon: Target, tone: "green" as Tone, label: "Adjust Targets", desc: "Monthly targets per SDR and AE", href: "/members#monthly-targets" },
+                { icon: UserPlus, tone: "teal" as Tone, label: "Assign Accounts", desc: "Use Assign to SDR on any account", href: "/accounts" },
+                { icon: BookOpen, tone: "amber" as Tone, label: "Share Best Practices", desc: "Create a template for the team", href: "/templates?new=1" },
               ].map((a) => {
                 const Icon = a.icon;
-                const cls = "flex items-center gap-2.5 h-11 px-3 rounded-xl border border-slate-200 text-[13px] text-slate-700 hover:bg-slate-50";
+                const body = (
+                  <>
+                    <span className={cx("w-9 h-9 rounded-lg grid place-items-center shrink-0", TONE[a.tone].bg, TONE[a.tone].fg)}><Icon size={16} /></span>
+                    <span className="min-w-0 flex-1 text-left">
+                      <span className="block text-[13px] font-semibold text-slate-800 truncate">{a.label}</span>
+                      <span className="block text-[11.5px] text-slate-500 truncate">{a.desc}</span>
+                    </span>
+                    <ChevronRight size={15} className="text-slate-300 group-hover:text-slate-500 shrink-0" />
+                  </>
+                );
+                const cls = "group flex items-center gap-3 px-3 py-2.5 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-colors";
                 return a.href
-                  ? <Link key={a.label} href={a.href} className={cls}><Icon size={16} className="text-[#C94C1E]" />{a.label}</Link>
-                  : <button key={a.label} type="button" onClick={() => setCoachOpen(true)} className={cls}><Icon size={16} className="text-violet-600" />{a.label}</button>;
+                  ? <Link key={a.label} href={a.href} className={cls}>{body}</Link>
+                  : <button key={a.label} type="button" onClick={a.onClick} className={cls}>{body}</button>;
               })}
             </div>
           </Card>

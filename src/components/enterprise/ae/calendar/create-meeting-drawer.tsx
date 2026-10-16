@@ -81,7 +81,11 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
       contactEmail: form.contactEmail.trim(), contactPhone: form.contactPhone.trim(), attendees: form.attendees.trim(), notes: form.notes.trim(),
     });
     setSaving(false);
-    if (!res.ok) { setApiError(res.error); return; }
+    if (!res.ok) {
+      setApiError(res.error);
+      if ((res.data as { conflict?: boolean }).conflict) setErrors({ time: "Pick a different time" });
+      return;
+    }
     onCreated(res.data.meeting || null);
   }
 

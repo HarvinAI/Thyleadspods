@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, Loader2, Save, Target } from "lucide-react";
 import { Avatar, Badge, Button, Card, cx } from "@/components/enterprise/head/kit";
 
@@ -43,6 +43,13 @@ export default function MonthlyTargets({ actorEmail }: { actorEmail: string }) {
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const anchor = useRef<HTMLDivElement | null>(null);
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (scrolled.current || !data || window.location.hash !== "#monthly-targets") return;
+    scrolled.current = true;
+    anchor.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [data]);
   const [state, setState] = useState<Record<string, RowState>>({});
   const [savingAll, setSavingAll] = useState(false);
 
@@ -143,6 +150,7 @@ export default function MonthlyTargets({ actorEmail }: { actorEmail: string }) {
   const maxMonth = shift(thisMonth, 3);
 
   return (
+    <div id="monthly-targets" ref={anchor} className="scroll-mt-6">
     <Card className="mb-5" bodyClassName="px-0 pb-0 pt-0">
       <div className="flex items-center gap-3 flex-wrap px-5 py-4 border-b border-slate-100">
         <Target size={17} className="text-slate-600" />
@@ -230,5 +238,6 @@ export default function MonthlyTargets({ actorEmail }: { actorEmail: string }) {
         </div>
       )}
     </Card>
+    </div>
   );
 }

@@ -185,7 +185,7 @@ export default function HeadTemplates() {
   });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<HeadTemplateRow | null>(null);
-  const [picker, setPicker] = useState(false);
+  const [picker, setPicker] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1");
 
   useEffect(() => {
     if (!user?.email) return;

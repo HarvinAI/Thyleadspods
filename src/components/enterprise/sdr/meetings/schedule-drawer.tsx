@@ -222,35 +222,42 @@ export default function ScheduleDrawer({
     return out;
   }, [meetings, form.aeEmail, meeting]);
 
-  const [gcal, setGcal] = useState<{ ae: string; from: number; connected: boolean; busy: Array<{ start: number; end: number }>; error: string } | null>(null);
+  const [gcal, setGcal] = useState<{ ae: string; from: number; connected: boolean; busy: Array<{ start: number; end: number }>; meetings: Array<{ start: number; end: number; label: string }> | null; error: string } | null>(null);
+  const [busyTick, setBusyTick] = useState(0);
   const rangeFrom = days[0] || 0;
   const rangeTo = (days[days.length - 1] || 0) + DAY;
   useEffect(() => {
     if (!form.aeEmail || !rangeFrom) return;
     let off = false;
     const qs = new URLSearchParams({ actor, ae: form.aeEmail, from: String(rangeFrom), to: String(rangeTo) });
+    if (meeting?.key) qs.set("exclude", meeting.key);
     fetch(`/api/sdr/meetings/ae-busy?${qs}`, { cache: "no-store" })
       .then((r) => r.json())
-      .then((j) => { if (!off) setGcal({ ae: form.aeEmail, from: rangeFrom, connected: !!j.connected, busy: Array.isArray(j.busy) ? j.busy : [], error: String(j.error || "") }); })
-      .catch(() => { if (!off) setGcal({ ae: form.aeEmail, from: rangeFrom, connected: false, busy: [], error: "" }); });
+      .then((j) => { if (!off) setGcal({ ae: form.aeEmail, from: rangeFrom, connected: !!j.connected, busy: Array.isArray(j.busy) ? j.busy : [], meetings: Array.isArray(j.meetings) ? j.meetings : null, error: String(j.error || "") }); })
+      .catch(() => { if (!off) setGcal({ ae: form.aeEmail, from: rangeFrom, connected: false, busy: [], meetings: null, error: "" }); });
     return () => { off = true; };
-  }, [actor, form.aeEmail, rangeFrom, rangeTo]);
+  }, [actor, form.aeEmail, rangeFrom, rangeTo, meeting?.key, busyTick]);
   const calBusy = useMemo(() => (gcal && gcal.ae === form.aeEmail && gcal.from === rangeFrom ? gcal.busy : []), [gcal, form.aeEmail, rangeFrom]);
+  const serverMeetings = useMemo(() => (gcal && gcal.ae === form.aeEmail && gcal.from === rangeFrom ? gcal.meetings : null), [gcal, form.aeEmail, rangeFrom]);
   const gridBlocks = useMemo(() => {
     if (!form.aeEmail) return [] as Block[];
     const out: Block[] = calBusy.map((b) => ({ start: b.start, end: b.end, label: "Busy", kind: "calendar" as const }));
+    if (serverMeetings) {
+      for (const m of serverMeetings) out.push({ start: m.start, end: m.end, label: m.label || "Meeting", kind: "harvin" });
+      return out;
+    }
     for (const m of meetings) {
       if (!m.real || m.sdrState === "cancelled" || !m.at || m.aeEmail !== form.aeEmail) continue;
       if (meeting && m.key === meeting.key) continue;
       out.push({ start: m.at, end: m.at + (m.durationMin || 30) * 60_000, label: m.company || m.prospect || "Meeting", kind: "harvin" });
     }
     return out;
-  }, [calBusy, meetings, form.aeEmail, meeting]);
+  }, [calBusy, serverMeetings, meetings, form.aeEmail, meeting]);
 
   useEffect(() => {
     if (mode === "edit") return;
-    setSlot((s) => (s && (busy.some((b) => Math.abs(b - s) < 30 * 60_000) || calBusy.some((b) => b.start < s + 30 * 60_000 && b.end > s)) ? 0 : s));
-  }, [busy, calBusy, mode]);
+    setSlot((s) => (s && (busy.some((b) => Math.abs(b - s) < 30 * 60_000) || gridBlocks.some((b) => b.start < s + 30 * 60_000 && b.end > s)) ? 0 : s));
+  }, [busy, gridBlocks, mode]);
 
   const ae = aes.find((a) => a.email === form.aeEmail) || null;
   const aeName = ae?.name || meeting?.aeName || "";
@@ -305,6 +312,14 @@ export default function ScheduleDrawer({
         body: JSON.stringify(meeting ? { ...payload, projectId: meeting.projectId, id: meeting.id, action: mode === "reschedule" ? "reschedule" : "edit" } : payload),
       });
       const j = await r.json().catch(() => ({}));
+      if (r.status === 409) {
+        toast("err", j.error || "That AE is already booked then — pick another slot");
+        setSlot(0);
+        setConfirming(false);
+        setBusyTick((t) => t + 1);
+        scrollTo(timeRef.current);
+        return;
+      }
       if (!r.ok || !j.meeting) { toast("err", j.error || "Couldn't save the meeting. Please try again."); return; }
       const saved = toMeeting(j.meeting as ApiMeeting);
       onSaved(saved, mode);

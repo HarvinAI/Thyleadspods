@@ -45,6 +45,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     junkDomains?: string[];
     mandatoryColumns?: string[];
     rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }>;
+    removedDomains?: string[];
   }>();
   if (!snapshot) {
     return 0;
@@ -52,7 +53,8 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
 
   const sheetRows = snapshot.rows || [];
   const sheetKeys = new Set(sheetRows.map((r) => accountKeyFor(r.domain, r.company)));
-  const derived = (snapshot.leadDerivedRows || []).filter((r) => !sheetKeys.has(accountKeyFor(r.domain, r.company)));
+  const removed = new Set((snapshot.removedDomains || []).map((d) => normalizeDomain(d)).filter(Boolean));
+  const derived = (snapshot.leadDerivedRows || []).filter((r) => !sheetKeys.has(accountKeyFor(r.domain, r.company)) && !removed.has(normalizeDomain(r.domain)));
   const derivedKeys = new Set(derived.map((r) => accountKeyFor(r.domain, r.company)));
 
   const valueForRow = (r: StoredRow, k: string): string =>

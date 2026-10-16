@@ -15,6 +15,7 @@ import { DEMO_AES, DEMO_CAMPAIGNS, REJECTION_REASONS } from "@/lib/enterprise/he
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import { demoMeetings, fromDetail, statusOf, type HeadMeeting, type MeetingStatusLabel } from "@/lib/enterprise/head-demo-meetings";
 import InteractionsDrawer from "@/components/enterprise/head/meetings/interactions-drawer";
+import FloatingMenu from "@/components/floating-menu";
 
 type KpiKey = "all" | "accepted" | "rejected" | "held" | "upcoming";
 type Ae = { email: string; name: string };
@@ -125,6 +126,10 @@ export default function MeetingsScreen() {
   const [noting, setNoting] = useState<HeadMeeting | null>(null);
   const [noteText, setNoteText] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [bulkAssign, setBulkAssign] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [now] = useState(() => Date.now());
 
   const load = useCallback(async () => {
@@ -163,7 +168,7 @@ export default function MeetingsScreen() {
     return () => clearTimeout(t);
   }, [load]);
 
-  const all = useMemo(() => rows || [], [rows]);
+  const all = useMemo(() => (rows || []).filter((m) => !m.cancelled), [rows]);
   const isDemo = all.length > 0 && !all[0].real;
 
   const counts = useMemo(() => {
@@ -250,6 +255,35 @@ export default function MeetingsScreen() {
     }
   };
 
+  const runBulk = async (list: HeadMeeting[], label: string, data: Record<string, unknown>, local: (m: HeadMeeting) => Partial<HeadMeeting>) => {
+    setError(""); setNotice(""); setBulkBusy(true);
+    let ok = 0;
+    const failures: string[] = [];
+    for (const m of list) {
+      if (!m.real) { patchLocal(m.key, local(m)); ok += 1; continue; }
+      try {
+        const res = await fetch("/api/details", {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId: m.projectId, detailId: m.detailId, data, actor }),
+        });
+        if (res.ok) { patchLocal(m.key, local(m)); ok += 1; }
+        else {
+          const j = await res.json().catch(() => ({}));
+          failures.push(`${m.prospect}: ${j.error || "couldn't be updated"}`);
+        }
+      } catch {
+        failures.push(`${m.prospect}: network error`);
+      }
+    }
+    setBulkBusy(false);
+    if (ok) setNotice(`${label} — ${ok} meeting${ok === 1 ? "" : "s"} updated.`);
+    if (failures.length) setError(failures.slice(0, 3).join(" · ") + (failures.length > 3 ? ` · +${failures.length - 3} more` : ""));
+    setPicked(new Set());
+    if (failures.length) void load();
+  };
+
+  const pickedRows = all.filter((m) => picked.has(m.key));
+
   const assign = (m: HeadMeeting, a: Ae) => {
     void save(m, { assignedAe: a.email, assignedAeName: a.name }, { ae: a.name, aeEmail: a.email, decision: m.decision === "rejected" ? "rejected" : "accepted" });
     setAssigning(null);
@@ -265,14 +299,14 @@ export default function MeetingsScreen() {
     setNoteText("");
   };
 
-  const exportCsv = () => {
+  const exportCsv = (list: HeadMeeting[] = filtered, name = "meetings.csv") => {
     const head = ["Date & Time", "Prospect", "Account", "Email", "SDR", "Campaign", "AE", "Status", "Outcome / Notes"];
-    const lines = [head, ...filtered.map((m) => [fmtWhen(m.at), m.prospect, m.company, m.email, m.sdr, m.campaign, m.ae, statusOf(m, now), m.notes])]
+    const lines = [head, ...list.map((m) => [fmtWhen(m.at), m.prospect, m.company, m.email, m.sdr, m.campaign, m.ae, statusOf(m, now), m.notes])]
       .map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = "meetings.csv"; a.click();
+    a.href = url; a.download = name; a.click();
     URL.revokeObjectURL(url);
   };
 
@@ -285,9 +319,10 @@ export default function MeetingsScreen() {
     <Page>
       <PageHeader icon={CalendarDays} tone="blue" title="Meetings"
         subtitle="Track meetings booked by your team, monitor AE acceptance, and ensure meeting quality."
-        right={<ExportButton onClick={exportCsv} />} />
+        right={<ExportButton onClick={() => exportCsv()} />} />
 
       {error && <p className="mb-4 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-100 text-[13px] text-rose-700">{error}</p>}
+      {notice && <p className="mb-4 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-100 text-[13px] text-emerald-700 flex items-center justify-between gap-3">{notice}<button type="button" onClick={() => setNotice("")} className="text-emerald-600 hover:text-emerald-800" aria-label="Dismiss"><X size={14} /></button></p>}
 
       <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
         <div className="min-w-0 space-y-5">
@@ -312,6 +347,26 @@ export default function MeetingsScreen() {
               <SelectPill options={aeOptions} value={ae} onChange={reset(setAe)} width={150} />
               <div className="ml-auto"><SelectPill icon={CalendarDays} options={RANGES} value={range === "All dates" ? "Date Range" : range} onChange={(v) => { setRange(v === "Date Range" ? "All dates" : v); setPage(1); }} width={160} /></div>
             </div>
+
+            {pickedRows.length > 0 && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#F3C3AE] bg-[#FEF3EE] px-3.5 py-2.5">
+                <span className="text-[13px] font-semibold text-[#C94C1E] mr-1">{pickedRows.length} selected</span>
+                <button type="button" disabled={bulkBusy} onClick={() => exportCsv(pickedRows, "meetings-selected.csv")} className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Export selected</button>
+                <button type="button" disabled={bulkBusy} onClick={() => setBulkAssign(true)} className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 inline-flex items-center gap-1.5"><UserCheck size={13} />Reassign AE</button>
+                <button type="button" disabled={bulkBusy} onClick={() => void runBulk(pickedRows, "Marked as held", { meetingStatus: "done" }, () => ({ held: true, noShow: false }))} className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 inline-flex items-center gap-1.5"><CalendarCheck size={13} />Mark as held</button>
+                {confirmCancel ? (
+                  <span className="inline-flex items-center gap-1.5 text-[12.5px] text-rose-700">
+                    Cancel {pickedRows.length} meeting{pickedRows.length === 1 ? "" : "s"}?
+                    <button type="button" disabled={bulkBusy} onClick={() => { setConfirmCancel(false); void runBulk(pickedRows, "Cancelled", { sdrState: "cancelled", cancelledAt: new Date().toISOString(), cancelledBy: actor }, () => ({ cancelled: true })); }} className="h-8 px-3 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 disabled:opacity-50">Yes, cancel</button>
+                    <button type="button" onClick={() => setConfirmCancel(false)} className="h-8 px-3 rounded-lg bg-white border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50">Keep</button>
+                  </span>
+                ) : (
+                  <button type="button" disabled={bulkBusy} onClick={() => setConfirmCancel(true)} className="h-8 px-3 rounded-lg bg-white border border-rose-200 text-[12.5px] font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 inline-flex items-center gap-1.5"><X size={13} />Cancel meetings</button>
+                )}
+                <button type="button" onClick={() => { setPicked(new Set()); setConfirmCancel(false); }} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
+                {bulkBusy && <span className="text-[12px] text-slate-500">Working…</span>}
+              </div>
+            )}
 
             <div className="overflow-x-auto">
               <table className="w-full text-[13px]">
@@ -382,13 +437,13 @@ export default function MeetingsScreen() {
                           {menu === m.key && (
                             <>
                               <div className="fixed inset-0 z-30" onClick={() => setMenu("")} />
-                              <div className="absolute right-3 top-10 z-40 w-60 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 text-left">
+                              <FloatingMenu onClose={() => setMenu("")} className="z-40 w-60 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 text-left">
                                 <MenuItem icon={History} label="View previous interactions" onClick={() => { setMenu(""); setDrawer(m); }} />
                                 <MenuItem icon={UserCheck} label={m.ae ? "Reassign AE" : "Assign AE"} onClick={() => { setMenu(""); setAssigning(m); }} />
                                 <MenuItem icon={CalendarCheck} label="Mark as held" onClick={() => { setMenu(""); void save(m, { meetingStatus: "done" }, { held: true, noShow: false }); }} />
                                 <MenuItem icon={UserX} label="Mark as no-show" onClick={() => { setMenu(""); void save(m, { meetingStatus: "noShow" }, { held: false, noShow: true }); }} />
                                 <MenuItem icon={StickyNote} label="Add note" onClick={() => { setMenu(""); setNoteText(""); setNoting(m); }} />
-                              </div>
+                              </FloatingMenu>
                             </>
                           )}
                         </td>
@@ -446,6 +501,26 @@ export default function MeetingsScreen() {
                 </button>
               </li>
             ))}
+          </ul>
+        </Modal>
+      )}
+
+      {bulkAssign && (
+        <Modal title={`Reassign AE · ${pickedRows.length} meeting${pickedRows.length === 1 ? "" : "s"}`} onClose={() => setBulkAssign(false)}>
+          <ul className="space-y-1.5 max-h-80 overflow-y-auto">
+            {aeChoices.map((a) => (
+              <li key={a.email || a.name}>
+                <button type="button" onClick={() => { setBulkAssign(false); void runBulk(pickedRows, `Assigned to ${a.name}`, { assignedAe: a.email, assignedAeName: a.name }, (m) => ({ ae: a.name, aeEmail: a.email, decision: m.decision === "rejected" ? "rejected" : "accepted" })); }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border border-slate-200 text-left hover:bg-slate-50">
+                  <Avatar name={a.name} size={30} />
+                  <span className="min-w-0">
+                    <span className="block text-[13.5px] font-semibold text-slate-800">{a.name}</span>
+                    {a.email && <span className="block text-[12px] text-slate-500">{a.email}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {aeChoices.length === 0 && <li className="py-6 text-center text-[13px] text-slate-500">No AEs in your team yet.</li>}
           </ul>
         </Modal>
       )}
