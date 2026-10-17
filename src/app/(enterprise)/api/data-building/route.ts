@@ -8,6 +8,7 @@ import { sdrIdentity, narrowToWorkspace, type SdrIdentity } from "@/lib/enterpri
 import { csvOf, countBy, invalidateSdrBook, loadLeadBook } from "@/lib/enterprise/sdr-book";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { addDomainsToDnc } from "@/lib/account-dnc";
+import { requiredFormatColumns } from "@/lib/lead-format-columns";
 import {
   generateForProfile, keyOf, loadUniverse, logActivity, rescoreActiveProfiles, toProfileDto,
   type ProfileDoc, type TalDoc, type UniverseEntry,
@@ -143,6 +144,37 @@ function rowOut(u: UniverseEntry, r: TalDoc | undefined, profileName: Map<string
     updatedAt: iso(r?.updatedAt) || u.row.addedAt,
     addedToTalAt: iso(r?.addedToTalAt),
   };
+}
+
+type FormatCol = { key: string; label: string };
+
+const slug = (v: string) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+const SHOWN_ELSEWHERE = new Set(["company_name", "company", "domain", "website", "account_name"]);
+
+async function formatColumnsFor(me: SdrIdentity): Promise<FormatCol[]> {
+  const out: FormatCol[] = [];
+  const seen = new Set<string>();
+  for (const p of me.projects) {
+    const cols = await requiredFormatColumns(p.id, p.clientName, "accounts").catch(() => []);
+    for (const c of cols) {
+      const k = slug(c.label) || c.key;
+      if (SHOWN_ELSEWHERE.has(k) || SHOWN_ELSEWHERE.has(c.key) || seen.has(k)) continue;
+      seen.add(k);
+      out.push({ key: c.key, label: c.label });
+    }
+  }
+  return out;
+}
+
+function fieldsOf(raw: Record<string, unknown>, cols: FormatCol[]): Record<string, string> {
+  const bySlug = new Map<string, string>();
+  for (const [k, v] of Object.entries(raw || {})) {
+    const s = String(v ?? "").trim();
+    if (s) bySlug.set(slug(k), s);
+  }
+  const out: Record<string, string> = {};
+  for (const c of cols) out[c.key] = bySlug.get(slug(c.key)) || bySlug.get(slug(c.label)) || "";
+  return out;
 }
 
 function matchesQ(u: UniverseEntry, q: string): boolean {
@@ -285,7 +317,20 @@ export async function GET(req: NextRequest) {
       if (key === "leads") return dir * (a.u.row.leads - b.u.row.leads);
       return dir * ((a.r.score || 0) - (b.r.score || 0)) || a.u.row.name.localeCompare(b.u.row.name);
     });
-    if (sp.get("format") === "csv") return sendCsv(view === "tal" ? "active-tal.csv" : "candidates.csv", filtered.map(({ u, r }) => rowOut(u, r, profileName)));
+    const formatCols = view === "candidates" ? await formatColumnsFor(me) : [];
+    if (sp.get("format") === "csv") {
+      if (view === "candidates") {
+        const body = csvOf(
+          ["Company", "Domain", "ICP Profile", "ICP Score", "Confidence", ...formatCols.map((c) => c.label), "SDR", "Status", "Missing Info"],
+          filtered.map(({ u, r }) => {
+            const f = fieldsOf(u.raw, formatCols);
+            return [u.row.name, u.row.domain, r.profileId ? profileName.get(r.profileId) || "" : "", r.score ?? "", r.confidence || "", ...formatCols.map((c) => f[c.key]), u.row.clientName, r.status || "", (r.missing || []).join("; ")];
+          }),
+        );
+        return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="candidates.csv"' } });
+      }
+      return sendCsv("active-tal.csv", filtered.map(({ u, r }) => rowOut(u, r, profileName)));
+    }
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     const s = await summary(me, universe);
     const stat = { total: pool.length, relevant: 0, review: 0, notRelevant: 0, rejected: 0, archived: 0 };
@@ -304,7 +349,8 @@ export async function GET(req: NextRequest) {
         missing: missingOpts,
       },
       total: filtered.length, page: p, pages, per,
-      items: filtered.slice(from, from + per).map(({ u, r }) => rowOut(u, r, profileName)),
+      formatColumns: formatCols,
+      items: filtered.slice(from, from + per).map(({ u, r }) => ({ ...rowOut(u, r, profileName), fields: fieldsOf(u.raw, formatCols) })),
       unscored: Math.max(0, universe.size - recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).length),
     });
   }

@@ -9,7 +9,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Field, GhostBtn, KebabMenu, LabeledSelect, Modal, Pager, PrimaryBtn, downloadCsv, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
-  Btn, Checkbox, ConfidencePill, EmptyState, MissingChips, ScorePill, StatusPill, TableShell, dbPost, tdCls, thCls, useDb,
+  Btn, Checkbox, ConfidencePill, EmptyState, ScorePill, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -18,7 +18,8 @@ type Resp = Base & {
   summary: Summary;
   stats: { total: number; relevant: number; review: number; notRelevant: number; rejected: number; archived: number };
   options: { industries: Option[]; countries: Option[]; missing: Option[] };
-  total: number; page: number; pages: number; per: number; items: AccountRow[]; unscored: number;
+  total: number; page: number; pages: number; per: number; items: Array<AccountRow & { fields?: Record<string, string> }>; unscored: number;
+  formatColumns?: Array<{ key: string; label: string }>;
 };
 
 type View = { status: string; industry: string; country: string; missing: string; owner: string; state: string };
@@ -73,7 +74,7 @@ export default function Candidates({ ctx }: { ctx: Ctx; initialProfile?: string 
   const [sort, setSort] = useState("-score");
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(10);
-  const [checked, setChecked] = useState<Map<string, AccountRow>>(new Map());
+  const [checked, setChecked] = useState<Map<string, AccountRow & { fields?: Record<string, string> }>>(new Map());
   const [move, setMove] = useState<AccountRow[] | null>(null);
   const [busy, setBusy] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
@@ -84,6 +85,7 @@ export default function Candidates({ ctx }: { ctx: Ctx; initialProfile?: string 
   const query = { view: "candidates", q: debQ, profile, sort, page, per, ...view };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
   const rows = data?.items || [];
+  const fcols = data?.formatColumns || [];
   const key = (r: AccountRow) => `${r.projectId}|${r.domain}`;
   const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
   const selected = Array.from(checked.values());
@@ -122,9 +124,9 @@ export default function Candidates({ ctx }: { ctx: Ctx; initialProfile?: string 
     setExportOpen(false);
     if (onlySelected && selected.length === 0) { ctx.say(false, "Select accounts to export."); return; }
     if (onlySelected) {
-      const head = ["Company", "Domain", "ICP Score", "Confidence", "Status", "Missing Info", "Industry", "Location", "Owner"];
+      const head = ["Company", "Domain", "ICP Score", "Confidence", ...fcols.map((c) => c.label), "SDR"];
       const esc = (v: string | number | null) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-      const csv = [head, ...selected.map((r) => [r.name, r.domain, r.score, r.confidence, r.status, r.missing.join("; "), r.industry, r.location, r.owner])].map((l) => l.map(esc).join(",")).join("\n");
+      const csv = [head, ...selected.map((r) => [r.name, r.domain, r.score, r.confidence, ...fcols.map((c) => r.fields?.[c.key] || ""), r.owner])].map((l) => l.map(esc).join(",")).join("\n");
       const href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
       const a = document.createElement("a"); a.href = href; a.download = "candidates-selected.csv"; document.body.appendChild(a); a.click(); a.remove();
       window.setTimeout(() => URL.revokeObjectURL(href), 1000);
@@ -247,7 +249,7 @@ export default function Candidates({ ctx }: { ctx: Ctx; initialProfile?: string 
                 : <Btn variant="primary" onClick={regenerate} busy={busy === "rescore"} icon={<Sparkles size={16} />}>Score now</Btn>} />
         ) : (
           <TableShell>
-            <table className="w-full min-w-[1180px]">
+            <table className="w-full" style={{ minWidth: 820 + fcols.length * 150 }}>
               <thead>
                 <tr>
                   <th className={cx(thCls, "w-12")}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((r) => checked.has(key(r)))}
@@ -256,20 +258,17 @@ export default function Candidates({ ctx }: { ctx: Ctx; initialProfile?: string 
                   <th className={thCls}>Domain</th>
                   <th className={thCls}><button type="button" onClick={() => setSort(sort === "-score" ? "score" : "-score")} className="hover:text-slate-800">ICP Score {sort.endsWith("score") ? (sort.startsWith("-") ? "↓" : "↑") : ""}</button></th>
                   <th className={thCls}>Confidence</th>
-                  <th className={thCls}>Status</th>
-                  <th className={thCls}>Missing Info</th>
+                  {fcols.map((c) => <th key={c.key} className={thCls}>{c.label}</th>)}
                   <th className={thCls}>{data?.head ? "SDR" : "Outreach"}</th>
-                  <th className={cx(thCls, "text-center")}>Action</th>
                   <th className={cx(thCls, "w-12")} />
                 </tr>
               </thead>
               <tbody>
-                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={10} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-                {data && rows.length === 0 && <tr><td colSpan={10} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No accounts match these filters.</td></tr>}
+                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={7 + fcols.length} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+                {data && rows.length === 0 && <tr><td colSpan={7 + fcols.length} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No accounts match these filters.</td></tr>}
                 {rows.map((r) => {
                   const on = checked.has(key(r));
                   const inTal = r.state === "active";
-                  const closed = r.state === "rejected" || r.state === "archived";
                   return (
                     <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("cursor-pointer transition-colors", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50/70")}>
                       <td className={tdCls}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} /></td>
@@ -285,20 +284,23 @@ export default function Candidates({ ctx }: { ctx: Ctx; initialProfile?: string 
                       <td className={cx(tdCls, "text-slate-500")}>{r.domain}</td>
                       <td className={tdCls}><ScorePill n={r.score} /></td>
                       <td className={tdCls}><ConfidencePill c={r.confidence} /></td>
-                      <td className={tdCls}><StatusPill s={r.status} /></td>
-                      <td className={tdCls}><MissingChips items={r.missing} /></td>
+                      {fcols.map((c) => {
+                        const v = r.fields?.[c.key] || "";
+                        const url = /^https?:\/\//i.test(v);
+                        return (
+                          <td key={c.key} className={cx(tdCls, "max-w-[220px]")} title={v}>
+                            {!v ? <span className="text-slate-300">—</span>
+                              : url ? <a href={v} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-indigo-600 hover:underline truncate block">Open</a>
+                                : <span className="block truncate">{v}</span>}
+                          </td>
+                        );
+                      })}
                       <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")}>{data?.head ? r.owner : r.stage}</td>
-                      <td className={cx(tdCls, "text-center")} onClick={(e) => e.stopPropagation()}>
-                        {inTal ? <span className="inline-flex items-center h-9 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-[12.5px] font-semibold">In TAL</span>
-                          : closed ? <button type="button" onClick={() => changeState(ctx, [r], "candidate")} className="h-9 px-3.5 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50">Restore</button>
-                            : r.status === "not_relevant"
-                              ? <button type="button" onClick={() => changeState(ctx, [r], "rejected")} className="h-9 min-w-[76px] px-3.5 rounded-lg border border-[#F3C3AE] text-[13px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE]">Reject</button>
-                              : <button type="button" onClick={() => changeState(ctx, [r], "active")} className="h-9 min-w-[76px] px-3.5 rounded-lg border border-[#F3C3AE] text-[13px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE]">Add</button>}
-                      </td>
                       <td className={tdCls} onClick={(e) => e.stopPropagation()}>
                         <KebabMenu trigger={<MoreVertical size={17} />} items={[
                           { label: "View details", icon: Eye, onClick: () => ctx.openAccount(r) },
                           { label: "Add to Active TAL", icon: Plus, onClick: () => changeState(ctx, [r], "active"), hidden: inTal },
+                          { label: "Restore to candidates", icon: RefreshCw, onClick: () => changeState(ctx, [r], "candidate"), hidden: r.state !== "rejected" && r.state !== "archived" },
                           { label: "Reject", icon: Ban, onClick: () => changeState(ctx, [r], "rejected"), hidden: r.state === "rejected" },
                           { label: "Archive", icon: Archive, onClick: () => changeState(ctx, [r], "archived"), hidden: r.state === "archived" },
                           { label: "Move to ICP", icon: Shuffle, onClick: () => setMove([r]) },

@@ -16,6 +16,7 @@ export type UniverseEntry = {
   row: SdrAccountRow;
   facts: AccountFacts;
   extra: { founded: string; linkedin: string; website: string; description: string; aiScore: number | null; aiReason: string; aiAt: string };
+  raw: Record<string, unknown>;
 };
 
 export type ProfileDoc = {
@@ -69,8 +70,9 @@ export async function loadUniverse(me: SdrIdentity, fresh = false): Promise<Map<
     const ex = extrasByKey.get(key)?.extras || {};
     const bm = pick(ex, [/business.?model/i, /^model$/i, /b2b|b2c/i, /^type$/i, /customer.?type/i]);
     const mauRaw = pick(ex, [/^mau$/i, /monthly.?active/i, /\bmau\b/i, /active.?users/i]);
+    const industry = row.industry || pick(ex, [/category/i, /segment/i, /domain.?type/i, /^type$/i], /sub/i);
     const facts: AccountFacts = {
-      industry: row.industry,
+      industry,
       location: row.location,
       country: row.country,
       employees: row.employeeCount > 0 ? (employeesOf(row.employees) ?? row.employeeCount) : employeesOf(row.employees),
@@ -80,7 +82,7 @@ export async function loadUniverse(me: SdrIdentity, fresh = false): Promise<Map<
       businessModel: normalizeBusinessModel(bm),
     };
     out.set(key, {
-      key, row, facts,
+      key, row: industry === row.industry ? row : { ...row, industry }, facts, raw: ex,
       extra: {
         founded: pick(ex, [/founded/i, /year.?established/i, /inception/i]),
         linkedin: pick(ex, [/company.?linkedin/i, /linkedin/i], /contact|person|lead/i),
