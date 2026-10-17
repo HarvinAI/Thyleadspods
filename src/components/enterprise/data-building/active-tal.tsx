@@ -113,7 +113,7 @@ function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base | null;
         <div className="text-center py-6">
           <span className="mx-auto w-14 h-14 rounded-2xl bg-sky-50 text-sky-600 grid place-items-center"><FileSpreadsheet size={26} /></span>
           <p className="mt-3 text-[15px] font-bold text-slate-900">Upload a sheet of accounts</p>
-          <p className="mt-1 text-[13.5px] text-slate-500 max-w-md mx-auto">CSV or Excel. You&apos;ll map your columns to the required fields (marked REQ) before anything is imported. New accounts are scored against your active ICP profiles and appear in Candidates.</p>
+          <p className="mt-1 text-[13.5px] text-slate-500 max-w-md mx-auto">CSV or Excel. You&apos;ll map your columns to the required fields (marked REQ) before anything is imported. New accounts are scored against your active ICP profiles and appear in Accounts.</p>
           <div className="mt-5"><Btn variant="primary" onClick={() => { onClose(); ctx.openUpload(); }} icon={<FileSpreadsheet size={16} />}>Choose file</Btn></div>
         </div>
       )}
@@ -133,7 +133,7 @@ function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base | null;
 function ReplaceModal({ ctx, rows, onClose, onDone }: { ctx: Ctx; rows: AccountRow[]; onClose: () => void; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title="Replace accounts" subtitle={`Archive ${rows.length === 1 ? rows[0].name : `${rows.length} accounts`} and fill the slots with your highest-scoring relevant candidates.`} onClose={onClose}
+    <Modal title="Replace accounts" subtitle={`Archive ${rows.length === 1 ? rows[0].name : `${rows.length} accounts`} and fill the slots with your highest-scoring relevant accounts.`} onClose={onClose}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={async () => {
         setBusy(true);
         const r = await dbPost(ctx.actor, { action: "replace", items: rows.map(itemOf) });
@@ -260,8 +260,8 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
         {data && data.total === 0 && !anyFilter ? (
           <EmptyState icon={<Sparkles size={26} />} title="Your Active TAL is empty"
-            body="Add the accounts you want your team to work. Pick the best matches from Candidates, search your database, or upload a sheet."
-            action={<><Btn variant="primary" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review relevant candidates</Btn><Btn onClick={() => setModal("add")} icon={<Plus size={16} />}>Add Accounts</Btn></>} />
+            body="Add the accounts you want your team to work. Pick the best matches from Accounts, search your database, or upload a sheet."
+            action={<><Btn variant="primary" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review relevant accounts</Btn><Btn onClick={() => setModal("add")} icon={<Plus size={16} />}>Add Accounts</Btn></>} />
         ) : (
           <TableShell>
             <table className="w-full min-w-[1100px]">

@@ -327,7 +327,7 @@ export async function GET(req: NextRequest) {
             return [u.row.name, u.row.domain, r.profileId ? profileName.get(r.profileId) || "" : "", r.score ?? "", r.confidence || "", ...formatCols.map((c) => f[c.key]), u.row.clientName, r.status || "", (r.missing || []).join("; ")];
           }),
         );
-        return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="candidates.csv"' } });
+        return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="accounts.csv"' } });
       }
       return sendCsv("active-tal.csv", filtered.map(({ u, r }) => rowOut(u, r, profileName)));
     }
@@ -546,7 +546,7 @@ export async function POST(req: NextRequest) {
     if (!me.head && p.createdBy && p.createdBy !== me.email) return bad("Only the person who created this profile or your SDR Head can delete it.", 403);
     await IcpProfile.deleteOne({ id: p.id });
     const removed = await TalAccount.deleteMany({ companyId: me.companyId, profileId: p.id, state: "candidate" });
-    await logActivity(me, "icp", `ICP profile deleted: ${p.name}`, `${plural(removed.deletedCount || 0, "candidate")} removed; Active TAL kept`);
+    await logActivity(me, "icp", `ICP profile deleted: ${p.name}`, `${plural(removed.deletedCount || 0, "unreviewed account")} removed; Active TAL kept`);
     return NextResponse.json({ ok: true });
   }
 
@@ -556,7 +556,7 @@ export async function POST(req: NextRequest) {
     if (n === 0) return bad("Choose at least one account.");
     const r = await setState(me, items, state, String(body.note || "").slice(0, 200));
     if ("error" in r) return bad(r.error as string, 409);
-    const verb = state === "active" ? "added to Active TAL" : state === "rejected" ? "rejected" : state === "archived" ? "archived" : "moved back to candidates";
+    const verb = state === "active" ? "added to Active TAL" : state === "rejected" ? "rejected" : state === "archived" ? "archived" : "removed from Active TAL";
     const kind = state === "active" ? "tal_add" : state === "rejected" ? "reject" : state === "archived" ? "archive" : "tal_remove";
     const names = items.slice(0, 3).map((i) => i.domain).join(", ");
     await logActivity(me, kind, `${plural(n)} ${verb}`, `${names}${n > 3 ? ` and ${n - 3} more` : ""}${body.note ? ` · ${String(body.note).slice(0, 80)}` : ""}`);
@@ -620,8 +620,8 @@ export async function POST(req: NextRequest) {
       .sort({ score: -1 }).limit(count * 3).select("projectId domain").lean<Item[]>();
     const picks = pool.filter((x) => !excluded.has(keyOf(x.projectId, x.domain)) && universe.has(keyOf(x.projectId, x.domain))).slice(0, count);
     if (picks.length) await setState(me, picks, "active");
-    await logActivity(me, "tal_add", `${plural(n)} replaced in Active TAL`, `${plural(picks.length, "top relevant candidate")} added in their place`);
-    return NextResponse.json({ ok: true, message: picks.length ? `Replaced ${plural(n)} with ${plural(picks.length, "top candidate")}.` : `Removed ${plural(n)}. No relevant candidates were left to add.` });
+    await logActivity(me, "tal_add", `${plural(n)} replaced in Active TAL`, `${plural(picks.length, "top relevant account")} added in their place`);
+    return NextResponse.json({ ok: true, message: picks.length ? `Replaced ${plural(n)} with ${plural(picks.length, "top account")}.` : `Removed ${plural(n)}. No relevant accounts were left to add.` });
   }
 
   if (action === "dnc") {

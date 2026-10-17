@@ -128,13 +128,13 @@ export default function Candidates({ ctx }: { ctx: Ctx; initialProfile?: string 
       const esc = (v: string | number | null) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
       const csv = [head, ...selected.map((r) => [r.name, r.domain, r.score, r.confidence, ...fcols.map((c) => r.fields?.[c.key] || ""), r.owner])].map((l) => l.map(esc).join(",")).join("\n");
       const href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-      const a = document.createElement("a"); a.href = href; a.download = "candidates-selected.csv"; document.body.appendChild(a); a.click(); a.remove();
+      const a = document.createElement("a"); a.href = href; a.download = "accounts-selected.csv"; document.body.appendChild(a); a.click(); a.remove();
       window.setTimeout(() => URL.revokeObjectURL(href), 1000);
       return;
     }
     const sp = new URLSearchParams({ actor: ctx.actor, format: "csv" });
     for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
-    const ok = await downloadCsv(`/api/data-building?${sp.toString()}`, "candidates.csv");
+    const ok = await downloadCsv(`/api/data-building?${sp.toString()}`, "accounts.csv");
     if (!ok) ctx.say(false, "Export failed.");
   }
 
@@ -223,7 +223,7 @@ export default function Candidates({ ctx }: { ctx: Ctx; initialProfile?: string 
               <LabeledSelect label="Missing info" value={view.missing} onChange={(v) => setV("missing", v)} allLabel="Any"
                 options={[{ value: "any", label: "Has missing info" }, { value: "none", label: "Complete data" }, ...(data?.options.missing || [])]} width={190} />
               {data?.head && <LabeledSelect label="SDR workspace" value={view.owner} onChange={(v) => setV("owner", v)} allLabel="All SDRs" options={(data?.projects || []).map((p) => ({ value: p.id, label: p.clientName }))} width={200} />}
-              <LabeledSelect label="Show" value={view.state} onChange={(v) => setV("state", v)} allLabel="Open candidates"
+              <LabeledSelect label="Show" value={view.state} onChange={(v) => setV("state", v)} allLabel="Open accounts"
                 options={[{ value: "active", label: "Already in Active TAL" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} width={200} />
             </div>
           )}
@@ -242,8 +242,8 @@ export default function Candidates({ ctx }: { ctx: Ctx; initialProfile?: string 
         )}
 
         {data && data.stats.total === 0 && !anyFilter ? (
-          <EmptyState icon={<Sparkles size={26} />} title={data.summary.profiles === 0 ? "Create an ICP profile to find candidates" : data.summary.accounts === 0 ? "Upload accounts to score" : "Generate your ICP profile"}
-            body={data.summary.profiles === 0 ? "Candidates are the accounts in your database that Harvin scores against your ICP profiles." : data.summary.accounts === 0 ? "Your database is empty. Upload a sheet with the required fields and it's scored automatically." : `${data.unscored.toLocaleString()} accounts haven't been scored yet.`}
+          <EmptyState icon={<Sparkles size={26} />} title={data.summary.profiles === 0 ? "Create an ICP profile to find accounts" : data.summary.accounts === 0 ? "Upload accounts to score" : "Generate your ICP profile"}
+            body={data.summary.profiles === 0 ? "Accounts here are the ones in your database that Harvin scores against your ICP profiles." : data.summary.accounts === 0 ? "Your database is empty. Upload a sheet with the required fields and it's scored automatically." : `${data.unscored.toLocaleString()} accounts haven't been scored yet.`}
             action={data.summary.profiles === 0 ? <Btn variant="primary" onClick={ctx.createProfile} icon={<Target size={16} />}>Create ICP Profile</Btn>
               : data.summary.accounts === 0 ? <Btn variant="primary" onClick={ctx.openUpload}>Upload Sheet</Btn>
                 : <Btn variant="primary" onClick={regenerate} busy={busy === "rescore"} icon={<Sparkles size={16} />}>Score now</Btn>} />
@@ -300,7 +300,7 @@ export default function Candidates({ ctx }: { ctx: Ctx; initialProfile?: string 
                         <KebabMenu trigger={<MoreVertical size={17} />} items={[
                           { label: "View details", icon: Eye, onClick: () => ctx.openAccount(r) },
                           { label: "Add to Active TAL", icon: Plus, onClick: () => changeState(ctx, [r], "active"), hidden: inTal },
-                          { label: "Restore to candidates", icon: RefreshCw, onClick: () => changeState(ctx, [r], "candidate"), hidden: r.state !== "rejected" && r.state !== "archived" },
+                          { label: "Restore to accounts", icon: RefreshCw, onClick: () => changeState(ctx, [r], "candidate"), hidden: r.state !== "rejected" && r.state !== "archived" },
                           { label: "Reject", icon: Ban, onClick: () => changeState(ctx, [r], "rejected"), hidden: r.state === "rejected" },
                           { label: "Archive", icon: Archive, onClick: () => changeState(ctx, [r], "archived"), hidden: r.state === "archived" },
                           { label: "Move to ICP", icon: Shuffle, onClick: () => setMove([r]) },

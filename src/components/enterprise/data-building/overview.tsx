@@ -140,7 +140,7 @@ export default function Overview({ ctx, data, loading, error }: { ctx: Ctx; data
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-2">
             <Quick icon={ClipboardList} title="Create New ICP Profile" sub="Define a new market segment" onClick={ctx.createProfile} />
             <Quick icon={Upload} title="Upload Accounts (Sheet)" sub="Add your own list with the required fields" onClick={ctx.openUpload} />
-            <Quick icon={Filter} title="View Candidates" sub="Review matched accounts" onClick={() => ctx.go("candidates")} />
+            <Quick icon={Filter} title="View Accounts" sub="Review matched accounts" onClick={() => ctx.go("candidates")} />
             <Quick icon={Target} title="View Active TAL" sub="Manage your target list" onClick={() => ctx.go("tal")} />
           </div>
         </section>

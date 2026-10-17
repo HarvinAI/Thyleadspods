@@ -523,7 +523,7 @@ export default function IcpWizard({ ctx, editId, onExit }: { ctx: Ctx; editId: s
                 ["Match accounts in your database", `Harvin checks all ${totalAccounts.toLocaleString()} accounts you've uploaded against this profile.`],
                 ["Score and categorise", "Each account gets an ICP score and is marked Relevant, Needs Review or Not Relevant, with the missing info listed."],
                 ["Fill the gaps", "Accounts with missing data are flagged so you can enrich them or upload a fuller sheet."],
-                ["Review and add to Active TAL", "You review the results in Candidates and choose which accounts to activate (up to 5,000)."],
+                ["Review and add to Active TAL", "You review the results in Accounts and choose which accounts to activate (up to 5,000)."],
               ].map(([t, d], i) => (
                 <li key={t} className="flex gap-4">
                   <span className="w-9 h-9 rounded-full border-2 border-slate-200 grid place-items-center text-[14px] font-bold text-slate-600 shrink-0">{i + 1}</span>

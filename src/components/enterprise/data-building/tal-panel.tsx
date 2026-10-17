@@ -12,7 +12,7 @@ import type { RuleOutcome } from "@/lib/enterprise/data-building-rules";
 
 type Detail = AccountRow & { outcomes: RuleOutcome[]; stateNote: string };
 
-const STATE_LABEL: Record<string, string> = { candidate: "Candidate", active: "In Active TAL", rejected: "Rejected", archived: "Archived" };
+const STATE_LABEL: Record<string, string> = { candidate: "Not in TAL", active: "In Active TAL", rejected: "Rejected", archived: "Archived" };
 
 export default function TalPanel({ actor, projectId, domain }: { actor: string; projectId: string; domain: string }) {
   const router = useRouter();

@@ -20,7 +20,7 @@ export type Tab = "overview" | "profiles" | "candidates" | "tal" | "leads" | "ac
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: "overview", label: "Overview" },
   { key: "profiles", label: "ICP Profiles" },
-  { key: "candidates", label: "Candidates" },
+  { key: "candidates", label: "Accounts" },
   { key: "tal", label: "Active TAL" },
   { key: "leads", label: "Leads" },
   { key: "activity", label: "Activity & Enrichment" },
@@ -133,7 +133,7 @@ export default function DataBuilding() {
             say(true, `${msg} Scoring against your active ICP profiles…`);
             const r = await dbPost(actor, { action: "logUpload", detail: msg.replace(/^Imported accounts:\s*/, "") });
             refresh(true);
-            if (r.ok && Number(r.json.profiles) > 0) say(true, "Upload scored against your ICP profiles. New matches are in Candidates.");
+            if (r.ok && Number(r.json.profiles) > 0) say(true, "Upload scored against your ICP profiles. New matches are in Accounts.");
           }} />
       )}
       {toast}

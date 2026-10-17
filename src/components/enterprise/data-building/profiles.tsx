@@ -54,7 +54,7 @@ export default function Profiles({ ctx }: { ctx: Ctx }) {
       {data && list.length === 0 && (
         <div className="bg-white rounded-2xl border border-slate-200/80">
           <EmptyState icon={<Target size={26} />} title="No ICP profiles yet"
-            body="An ICP profile describes the accounts you want to win. Harvin scores every account in your database against it and lists the matches in Candidates."
+            body="An ICP profile describes the accounts you want to win. Harvin scores every account in your database against it and lists the matches in Accounts."
             action={<><Btn variant="primary" onClick={ctx.createProfile} icon={<Plus size={16} />}>Create ICP Profile</Btn><Btn onClick={ctx.openUpload}>Upload Sheet</Btn></>} />
         </div>
       )}
@@ -81,7 +81,7 @@ export default function Profiles({ ctx }: { ctx: Ctx }) {
                 <KebabMenu trigger={<MoreVertical size={17} />} items={[
                   { label: "Edit profile", icon: Pencil, onClick: () => ctx.editProfile(p.id) },
                   { label: "Regenerate accounts", icon: RefreshCw, onClick: () => run(p, { action: "generate" }, "Regenerated.") },
-                  { label: "View candidates", icon: Filter, onClick: () => ctx.go("candidates", { profile: p.id }) },
+                  { label: "View accounts", icon: Filter, onClick: () => ctx.go("candidates", { profile: p.id }) },
                   { label: "Duplicate", icon: Copy, onClick: () => duplicate(p) },
                   { label: p.status === "active" ? "Pause profile" : "Activate profile", icon: p.status === "active" ? Pause : Play, onClick: () => run(p, { action: "profileStatus", status: p.status === "active" ? "paused" : "active" }, p.status === "active" ? `${p.name} paused. New uploads won't be scored against it.` : `${p.name} is active again.`) },
                   { label: "Delete profile", icon: Trash2, danger: true, onClick: () => setConfirm(p) },
@@ -120,7 +120,7 @@ export default function Profiles({ ctx }: { ctx: Ctx }) {
                   <span className="text-[12px] text-slate-400 truncate">{p.generatedAt ? `Generated ${fmtAgo(p.generatedAt)}` : `Created ${fmtAgo(p.createdAt)}`}{p.createdByName ? ` · ${p.createdByName}` : ""}</span>
                   <div className="flex gap-2 shrink-0">
                     <Btn onClick={() => run(p, { action: "generate" }, "Regenerated.")} busy={busy === p.id} icon={<RefreshCw size={14} />} className="h-9 px-3 text-[12.5px]">{c.analysed ? "Regenerate" : "Generate"}</Btn>
-                    <Btn variant="soft" onClick={() => ctx.go("candidates", { profile: p.id })} className="h-9 px-3 text-[12.5px]">Candidates</Btn>
+                    <Btn variant="soft" onClick={() => ctx.go("candidates", { profile: p.id })} className="h-9 px-3 text-[12.5px]">Accounts</Btn>
                   </div>
                 </div>
               </div>
@@ -130,7 +130,7 @@ export default function Profiles({ ctx }: { ctx: Ctx }) {
       </div>
 
       {confirm && (
-        <Modal title={`Delete ${confirm.name}?`} subtitle="Its unreviewed candidates are removed. Accounts already in your Active TAL stay there." onClose={() => setConfirm(null)}
+        <Modal title={`Delete ${confirm.name}?`} subtitle="Its unreviewed accounts are removed from Data Building (they stay in your database). Accounts already in your Active TAL stay there." onClose={() => setConfirm(null)}
           footer={<><GhostBtn onClick={() => setConfirm(null)}>Cancel</GhostBtn><Btn variant="danger" busy={busy === confirm.id} onClick={async () => { await run(confirm, { action: "deleteProfile" }, `${confirm.name} deleted.`); setConfirm(null); }}>Delete profile</Btn></>}>
           <p className="text-[13.5px] text-slate-600">This can&apos;t be undone. You can always create the profile again.</p>
         </Modal>

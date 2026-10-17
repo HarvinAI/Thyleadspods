@@ -72,7 +72,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
 
         {data && data.stats.accounts === 0 ? (
           <EmptyState icon={<Users size={26} />} title="No Active TAL yet" body="Leads here are the stakeholders at the accounts you're actively targeting. Add accounts to your Active TAL first."
-            action={<Btn variant="primary" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review candidates</Btn>} />
+            action={<Btn variant="primary" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review accounts</Btn>} />
         ) : (
           <TableShell>
             <table className="w-full min-w-[980px]">
