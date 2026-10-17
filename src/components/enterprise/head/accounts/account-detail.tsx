@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import TalPanel from "@/components/enterprise/data-building/tal-panel";
 import {
   ArrowLeft, ArrowRight, BarChart3, Building, CalendarDays, CalendarCheck, Check, ChevronDown, Copy, Download, ExternalLink, FileText, Flame,
   Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, Users, Clock, Megaphone, NotebookPen, X,
@@ -259,8 +260,9 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const router = useRouter();
   const ae = variant === "ae";
   const demo = isDemoCompanyUser(user);
-  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : { href: "/accounts", label: "Back to Accounts" };
   const params = useSearchParams();
+  const fromDb = !ae && (params.get("from") || "").startsWith("/data-building");
+  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: params.get("from") || "/data-building", label: "Back to Data Building" } : { href: "/accounts", label: "Back to Accounts" };
   const projectId = params.get("p") || "";
   const [view, setView] = useState<View>(() => demoView(domain));
   const [live, setLive] = useState(false);
@@ -514,6 +516,8 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           </button>
         </div>
       </div>
+
+      {fromDb && user?.email && (pid || projectId) && <TalPanel actor={user.email} projectId={pid || projectId} domain={domain} />}
 
       <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-[1.25fr_1fr_1fr_1fr_1fr] gap-4 mb-5">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-4 min-w-0 @min-[620px]:col-span-2 @min-[1060px]:col-span-1">

@@ -14,7 +14,6 @@ import Candidates from "@/components/enterprise/data-building/candidates";
 import ActiveTal from "@/components/enterprise/data-building/active-tal";
 import TalLeads from "@/components/enterprise/data-building/tal-leads";
 import ActivityTab from "@/components/enterprise/data-building/activity";
-import AccountDrawer from "@/components/enterprise/data-building/account-drawer";
 
 export type Tab = "overview" | "profiles" | "candidates" | "tal" | "leads" | "activity";
 
@@ -62,7 +61,6 @@ export default function DataBuilding() {
   const [version, setVersion] = useState(0);
   const [toast, say] = useToast();
   const [upload, setUpload] = useState(false);
-  const [account, setAccount] = useState<{ projectId: string; domain: string } | null>(null);
   const ov = useDb<OverviewResp>(actor, { view: "overview" }, version);
 
   const refresh = useCallback((fresh?: boolean) => { if (fresh) ov.markFresh(); setVersion((v) => v + 1); }, [ov]);
@@ -76,7 +74,10 @@ export default function DataBuilding() {
 
   const ctx: Ctx = {
     actor, version, refresh, say, go,
-    openAccount: setAccount,
+    openAccount: (a) => {
+      const here = `${pathname}${params.toString() ? `?${params.toString()}` : ""}`;
+      router.push(`/accounts/${encodeURIComponent(a.domain)}?p=${encodeURIComponent(a.projectId)}&from=${encodeURIComponent(here)}`);
+    },
     openUpload: () => setUpload(true),
     createProfile: () => router.push(`${pathname}?tab=profiles&mode=create`),
     editProfile: (id) => router.push(`${pathname}?tab=profiles&mode=edit&id=${encodeURIComponent(id)}`),
@@ -123,7 +124,6 @@ export default function DataBuilding() {
         </>
       )}
 
-      {account && <AccountDrawer ctx={ctx} target={account} profiles={base?.profileOptions || []} onClose={() => setAccount(null)} />}
       {upload && (
         <ImportModal actor={actor} projects={base?.projects || []} live label={base?.head ? "SDR workspace" : "Client"}
           onClose={() => setUpload(false)}
