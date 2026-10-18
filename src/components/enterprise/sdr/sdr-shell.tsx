@@ -35,9 +35,7 @@ export const SDR_NAV: Item[] = [
     key: "database", label: "Database", href: "/data-building", icon: Building2,
     match: (p) => starts(p, "/data-building") || starts(p, "/accounts") || starts(p, "/leads") || starts(p, "/watchlists"),
     subs: [
-      { label: "Data Building", href: "/data-building", match: (p) => starts(p, "/data-building") },
-      { label: "Accounts", href: "/accounts", match: (p) => starts(p, "/accounts") },
-      { label: "Leads", href: "/leads", match: (p) => starts(p, "/leads") },
+      { label: "TAL Builder", href: "/data-building", match: (p) => starts(p, "/data-building") || starts(p, "/accounts") || starts(p, "/leads") },
       { label: "Watchlists", href: "/watchlists", match: (p) => starts(p, "/watchlists") },
     ],
   },

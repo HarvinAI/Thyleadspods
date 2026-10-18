@@ -26,11 +26,6 @@ export const HEAD_NAV: HeadNavItem[] = [
   { key: "inbox", href: "/inbox", label: "Inbox", icon: InboxIcon, match: ["/inbox"] },
   {
     key: "database", href: "/data-building", label: "Database Building", icon: Building2, match: ["/data-building", "/accounts", "/leads", "/signals"],
-    subs: [
-      { label: "Data Building", href: "/data-building", match: ["/data-building"] },
-      { label: "Accounts", href: "/accounts", match: ["/accounts", "/signals"] },
-      { label: "Leads", href: "/leads", match: ["/leads"] },
-    ],
   },
   { key: "campaigns", href: "/campaigns", label: "Campaigns", icon: Megaphone, match: ["/campaigns"] },
   { key: "templates", href: "/templates", label: "Templates", icon: FileText, match: ["/templates"] },

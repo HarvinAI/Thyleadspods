@@ -130,7 +130,7 @@ export default function Profiles({ ctx }: { ctx: Ctx }) {
       </div>
 
       {confirm && (
-        <Modal title={`Delete ${confirm.name}?`} subtitle="Its unreviewed accounts are removed from Data Building (they stay in your database). Accounts already in your Active TAL stay there." onClose={() => setConfirm(null)}
+        <Modal title={`Delete ${confirm.name}?`} subtitle="Its unreviewed accounts are removed from Recommendations (they stay in your database). Accounts already in your Active TAL stay there." onClose={() => setConfirm(null)}
           footer={<><GhostBtn onClick={() => setConfirm(null)}>Cancel</GhostBtn><Btn variant="danger" busy={busy === confirm.id} onClick={async () => { await run(confirm, { action: "deleteProfile" }, `${confirm.name} deleted.`); setConfirm(null); }}>Delete profile</Btn></>}>
           <p className="text-[13.5px] text-slate-600">This can&apos;t be undone. You can always create the profile again.</p>
         </Modal>

@@ -17,6 +17,12 @@ export type UniverseEntry = {
   facts: AccountFacts;
   extra: { founded: string; linkedin: string; website: string; description: string; aiScore: number | null; aiReason: string; aiAt: string };
   raw: Record<string, unknown>;
+  territory: string;
+  signals: number;
+  signalScore: number | null;
+  category: string;
+  funding: string;
+  hq: string;
 };
 
 export type ProfileDoc = {
@@ -53,20 +59,24 @@ function employeesOf(raw: string): number | null {
   return parseAmount(raw, false);
 }
 
-export async function loadUniverse(me: SdrIdentity, fresh = false): Promise<Map<string, UniverseEntry>> {
+export async function loadUniverse(me: SdrIdentity, fresh = false, opts: { only?: (projectId: string, domain: string) => boolean } = {}): Promise<Map<string, UniverseEntry>> {
   const out = new Map<string, UniverseEntry>();
   if (me.projectIds.length === 0) return out;
   await connectDB();
   const [book, docs] = await Promise.all([
     loadAccountBook(me, fresh),
     ProjectAccount.find({ projectId: { $in: me.projectIds }, dnc: { $ne: true }, junk: { $ne: true } })
-      .select("projectId domain extras score")
-      .lean<Array<{ projectId: string; domain: string; extras?: Record<string, unknown>; score?: number | null }>>(),
+      .select("projectId domain extras score signals signalScore")
+      .lean<Array<{ projectId: string; domain: string; extras?: Record<string, unknown>; score?: number | null; signals?: Record<string, { detected?: boolean }> | null; signalScore?: number | null }>>(),
   ]);
-  const extrasByKey = new Map<string, { extras: Record<string, unknown>; score: number | null }>();
-  for (const d of docs) extrasByKey.set(keyOf(d.projectId, d.domain), { extras: d.extras || {}, score: d.score ?? null });
+  const extrasByKey = new Map<string, { extras: Record<string, unknown>; score: number | null; signals: number; signalScore: number | null }>();
+  for (const d of docs) {
+    const signals = d.signals ? Object.values(d.signals).filter((x) => x && x.detected).length : 0;
+    extrasByKey.set(keyOf(d.projectId, d.domain), { extras: d.extras || {}, score: d.score ?? null, signals, signalScore: d.signalScore ?? null });
+  }
   for (const row of book.rows) {
     const key = keyOf(row.projectId, row.domain);
+    if (opts.only && !opts.only(row.projectId, normalizeDomain(row.domain))) continue;
     const ex = extrasByKey.get(key)?.extras || {};
     const bm = pick(ex, [/business.?model/i, /^model$/i, /b2b|b2c/i, /^type$/i, /customer.?type/i]);
     const mauRaw = pick(ex, [/^mau$/i, /monthly.?active/i, /\bmau\b/i, /active.?users/i]);
@@ -81,8 +91,17 @@ export async function loadUniverse(me: SdrIdentity, fresh = false): Promise<Map<
       tech: row.tech,
       businessModel: normalizeBusinessModel(bm),
     };
+    const meta = extrasByKey.get(key);
+    const state = pick(ex, [/^state$/i, /province/i, /^region$/i]);
+    const city = pick(ex, [/^city$/i, /^hq.?city$/i]);
     out.set(key, {
       key, row: industry === row.industry ? row : { ...row, industry }, facts, raw: ex,
+      territory: territoryOf(state, city, row.country, row.location),
+      signals: meta?.signals || 0,
+      signalScore: meta?.signalScore ?? null,
+      category: pick(ex, [/category/i, /segment/i], /sub/i),
+      funding: pick(ex, [/funding.?stage/i, /^funding/i, /series/i, /^stage$/i]),
+      hq: [city, state].filter(Boolean).join(", ") || row.location,
       extra: {
         founded: pick(ex, [/founded/i, /year.?established/i, /inception/i]),
         linkedin: pick(ex, [/company.?linkedin/i, /linkedin/i], /contact|person|lead/i),
@@ -95,6 +114,64 @@ export async function loadUniverse(me: SdrIdentity, fresh = false): Promise<Map<
     });
   }
   return out;
+}
+
+const INDIA_REGIONS: Array<[string, RegExp]> = [
+  ["India North", /delhi|haryana|gurgaon|gurugram|noida|punjab|chandigarh|uttar pradesh|lucknow|uttarakhand|dehradun|himachal|jammu|kashmir|rajasthan|jaipur/i],
+  ["India South", /karnataka|bangalore|bengaluru|tamil|chennai|kerala|kochi|andhra|telangana|hyderabad|puducherry|pondicherry|coimbatore|mysore/i],
+  ["India West", /maharashtra|mumbai|pune|gujarat|ahmedabad|surat|goa|nagpur/i],
+  ["India East", /bengal|kolkata|odisha|bhubaneswar|bihar|patna|jharkhand|assam|guwahati|meghalaya|tripura|manipur|nagaland|mizoram|sikkim|arunachal/i],
+  ["India Central", /madhya pradesh|indore|bhopal|chhattisgarh|raipur/i],
+];
+
+export function territoryOf(state: string, city: string, country: string, location: string): string {
+  const hay = `${state} ${city} ${location}`;
+  const isIndia = /india/i.test(country) || /india/i.test(location) || INDIA_REGIONS.some(([, re]) => re.test(hay));
+  if (isIndia) {
+    const hit = INDIA_REGIONS.find(([, re]) => re.test(hay));
+    return hit ? hit[0] : "India";
+  }
+  return country || location || "";
+}
+
+export function outreachOf(stage: string): "Active" | "Paused" | "Not Started" | "Meeting Booked" {
+  if (stage === "Meeting Booked") return "Meeting Booked";
+  if (stage === "In Sequence" || stage === "Engaged") return "Active";
+  if (stage === "In Campaign") return "Paused";
+  return "Not Started";
+}
+
+export const TAL_CHANGE_LIMIT = 1000;
+
+export async function monthlyChanges(me: SdrIdentity): Promise<number> {
+  const start = new Date();
+  start.setDate(1);
+  start.setHours(0, 0, 0, 0);
+  const rows = await DataBuildingActivity.aggregate<{ n: number }>([
+    { $match: { companyId: me.companyId, count: { $gt: 0 }, createdAt: { $gte: start } } },
+    { $group: { _id: null, n: { $sum: "$count" } } },
+  ]);
+  return rows[0]?.n || 0;
+}
+
+export type TalScope = { me: SdrIdentity; base: SdrIdentity; assignedElsewhere: Set<string>; assignedAway: Set<string> };
+
+export async function talScope(base: SdrIdentity): Promise<TalScope> {
+  await connectDB();
+  if (base.head) return { me: base, base, assignedElsewhere: new Set(), assignedAway: new Set() };
+  const [mine, away] = await Promise.all([
+    TalAccount.find({ companyId: base.companyId, ownerEmail: base.email, projectId: { $nin: base.projectIds } }).select("projectId domain").lean<Array<{ projectId: string; domain: string }>>(),
+    TalAccount.find({ companyId: base.companyId, projectId: { $in: base.projectIds }, ownerEmail: { $nin: ["", base.email] } }).select("projectId domain").lean<Array<{ projectId: string; domain: string }>>(),
+  ]);
+  const extra = Array.from(new Set(mine.map((m) => m.projectId)));
+  const me = extra.length ? { ...base, projectIds: [...base.projectIds, ...extra] } : base;
+  return { me, base, assignedElsewhere: new Set(mine.map((m) => keyOf(m.projectId, m.domain))), assignedAway: new Set(away.map((a) => keyOf(a.projectId, a.domain))) };
+}
+
+export function inScope(scope: TalScope, projectId: string, domain: string): boolean {
+  const k = keyOf(projectId, domain);
+  if (scope.assignedAway.has(k)) return false;
+  return scope.base.projectIds.includes(projectId) || scope.assignedElsewhere.has(k);
 }
 
 export function toProfileDto(d: ProfileDoc, active = 0): IcpProfileDto {
@@ -130,9 +207,9 @@ export function toProfileDto(d: ProfileDoc, active = 0): IcpProfileDto {
   };
 }
 
-export async function logActivity(me: SdrIdentity, kind: string, title: string, detail = "") {
+export async function logActivity(me: SdrIdentity, kind: string, title: string, detail = "", count = 0) {
   await DataBuildingActivity.create({
-    companyId: me.companyId, projectIds: me.projectIds, kind, title, detail, actor: me.email, actorName: me.name,
+    companyId: me.companyId, projectIds: me.projectIds, kind, title, detail, count, actor: me.email, actorName: me.name,
   }).catch(() => null);
 }
 

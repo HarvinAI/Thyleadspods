@@ -10,9 +10,11 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { addDomainsToDnc } from "@/lib/account-dnc";
 import { requiredFormatColumns } from "@/lib/lead-format-columns";
 import {
-  generateForProfile, keyOf, loadUniverse, logActivity, rescoreActiveProfiles, toProfileDto,
+  TAL_CHANGE_LIMIT, generateForProfile, inScope, keyOf, loadUniverse, logActivity, monthlyChanges, rescoreActiveProfiles, talScope, toProfileDto,
   type ProfileDoc, type TalDoc, type UniverseEntry,
 } from "@/lib/enterprise/data-building";
+import { buildTal, companyOwners, exportTal, filterTal, sortTal, talKpis, talOptions, type TalFilters } from "@/lib/enterprise/data-building-tal";
+import Notification from "@/lib/models/notification";
 import {
   ATTRIBUTE_ORDER, BUSINESS_MODELS, CONDITIONS_FOR, TAL_LIMIT, priorityFor, scoreAccount,
   type IcpRule, type TalPriority, type TalState,
@@ -184,39 +186,87 @@ function matchesQ(u: UniverseEntry, q: string): boolean {
     || u.row.location.toLowerCase().includes(s) || u.row.tech.some((t) => t.toLowerCase().includes(s));
 }
 
-function sendCsv(name: string, rows: Array<ReturnType<typeof rowOut>>) {
-  const body = csvOf(
-    ["Company", "Domain", "ICP Profile", "ICP Score", "Confidence", "Status", "Missing Info", "State", "Priority", "Owner", "Industry", "Location", "Employees", "Revenue", "Technologies", "Leads"],
-    rows.map((r) => [r.name, r.domain, r.profileName, r.score ?? "", r.confidence || "", r.status || "", r.missing.join("; "), r.state || "", r.priority || "", r.owner, r.industry, r.location, r.employees, r.revenue, r.tech.join("; "), r.leads]),
-  );
-  return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"` } });
-}
-
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const me = await identity(sp.get("actor") || "", sp.get("workspace") || "");
-  if (!me) return bad("Unauthorized", 403);
+  const me0 = await identity(sp.get("actor") || "", sp.get("workspace") || "");
+  if (!me0) return bad("Unauthorized", 403);
   await connectDB();
+  const scope = await talScope(me0);
+  const me = scope.me;
   const view = sp.get("view") || "overview";
   const fresh = sp.get("fresh") === "1";
   const q = (sp.get("q") || "").trim();
   const per = Math.min(100, Math.max(5, Number(sp.get("per")) || 10));
   const page = Math.max(1, Number(sp.get("page")) || 1);
 
-  const universe = await loadUniverse(me, fresh);
+  const universe = await loadUniverse(me, fresh, { only: (p, d) => inScope(scope, p, d) });
   const profilesRaw = await IcpProfile.find({ companyId: me.companyId }).sort({ createdAt: -1 }).lean<ProfileDoc[]>();
   const profileName = new Map(profilesRaw.map((p) => [p.id, p.name]));
   const base = { head: !!me.head, projects: me.projects, profileOptions: profilesRaw.map((p) => ({ id: p.id, name: p.name, status: p.status || "active" })) };
 
   if (view === "overview") {
-    const [s, activity] = await Promise.all([
+    const [s, activity, tal, changes, recs] = await Promise.all([
       summary(me, universe),
       DataBuildingActivity.find({ companyId: me.companyId, ...(me.head ? {} : { projectIds: { $in: me.projectIds } }) }).sort({ createdAt: -1 }).limit(6).lean<Array<{ kind: string; title: string; detail?: string; actorName?: string; createdAt?: Date }>>(),
+      buildTal(me, universe, profileName, fresh),
+      monthlyChanges(me),
+      TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "candidate", status: "relevant" }).select("projectId domain").lean<Item[]>(),
     ]);
+    const k = talKpis(tal.rows);
+    const stakeholders = tal.rows.reduce((n, r) => n + r.stakeholders, 0);
+    const contactable = tal.rows.reduce((n, r) => n + r.contactable, 0);
+    const newRecs = recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).length;
     return NextResponse.json({
       ...base, summary: s,
+      metrics: {
+        active: tal.rows.length, available: Math.max(0, TAL_LIMIT - s.talCompany),
+        newRecommendations: newRecs,
+        stakeholders, perAccount: tal.rows.length ? Math.round((stakeholders / tal.rows.length) * 10) / 10 : 0,
+        contactable, contactablePct: stakeholders ? Math.round((contactable / stakeholders) * 100) : 0,
+        changes, changeLimit: TAL_CHANGE_LIMIT,
+      },
+      attention: { recommendations: newRecs, review: k.review, noStakeholders: k.noStakeholders, slots: Math.max(0, TAL_LIMIT - s.talCompany) },
       activity: activity.map((a) => ({ kind: a.kind, title: a.title, detail: a.detail || "", actor: a.actorName || "", at: iso(a.createdAt) })),
     });
+  }
+
+  if (view === "tal") {
+    const tal = await buildTal(me, universe, profileName, fresh);
+    const f: TalFilters = Object.fromEntries(sp.entries());
+    const filtered = sortTal(filterTal(tal.rows, f), sp.get("sort") || "-score");
+    const s = await summary(me, universe);
+    const { pages, page: p, from } = clampPage(filtered.length, page, per);
+    return NextResponse.json({
+      ...base, summary: s,
+      kpis: talKpis(tal.rows),
+      options: { ...talOptions(tal.rows), owners: tal.owners },
+      total: filtered.length, page: p, pages, per,
+      items: filtered.slice(from, from + per),
+    });
+  }
+
+  if (view === "exclusions") {
+    const recs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: { $in: ["rejected", "archived"] } }).lean<TalDoc[]>();
+    const dnc = await ProjectAccount.find({ projectId: { $in: me0.projectIds }, $or: [{ dnc: true }, { junk: true }] })
+      .select("projectId domain company dnc junk updatedAt").lean<Array<{ projectId: string; domain: string; company?: string; dnc?: boolean; junk?: boolean; updatedAt?: Date }>>();
+    const ws = new Map(me.projects.map((x) => [x.id, x.clientName]));
+    const items = [
+      ...recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).map((r) => ({
+        projectId: r.projectId, domain: r.domain, name: r.name || r.domain, reason: r.state === "rejected" ? "Rejected" : r.stateNote === "Replaced" ? "Replaced" : "Archived",
+        note: r.stateNote || "", score: r.score ?? null, profileName: r.profileId ? profileName.get(r.profileId) || "" : "", workspace: ws.get(r.projectId) || "", at: iso(r.updatedAt), restorable: true,
+      })),
+      ...dnc.map((d) => ({
+        projectId: d.projectId, domain: d.domain, name: d.company || d.domain, reason: d.dnc ? "Do Not Contact" : "Junk",
+        note: "", score: null, profileName: "", workspace: ws.get(d.projectId) || "", at: iso(d.updatedAt), restorable: false,
+      })),
+    ];
+    const reason = sp.get("reason") || "";
+    const filtered = items.filter((i) => (!reason || i.reason === reason) && (!q || i.name.toLowerCase().includes(q.toLowerCase()) || i.domain.includes(q.toLowerCase())))
+      .sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+    const { pages, page: p, from } = clampPage(filtered.length, page, per);
+    const counts: Record<string, number> = {};
+    for (const i of items) counts[i.reason] = (counts[i.reason] || 0) + 1;
+    return NextResponse.json({ ...base, counts, totalAll: items.length, total: filtered.length, page: p, pages, per, items: filtered.slice(from, from + per) });
   }
 
   if (view === "profiles") {
@@ -282,7 +332,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (view === "candidates" || view === "tal") {
+  if (view === "candidates") {
     const recs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds } }).lean<TalDoc[]>();
     const status = sp.get("status") || "";
     const industry = sp.get("industry") || "";
@@ -296,7 +346,7 @@ export async function GET(req: NextRequest) {
     for (const r of recs) {
       const u = universe.get(keyOf(r.projectId, r.domain));
       if (!u) continue;
-      if (view === "tal" ? r.state !== "active" : state ? r.state !== state : r.state === "archived" || r.state === "rejected") continue;
+      if (state ? r.state !== state : r.state !== "candidate") continue;
       pool.push({ u, r });
     }
     const filtered = pool.filter(({ u, r }) =>
@@ -317,9 +367,9 @@ export async function GET(req: NextRequest) {
       if (key === "leads") return dir * (a.u.row.leads - b.u.row.leads);
       return dir * ((a.r.score || 0) - (b.r.score || 0)) || a.u.row.name.localeCompare(b.u.row.name);
     });
-    const formatCols = view === "candidates" ? await formatColumnsFor(me) : [];
+    const formatCols = await formatColumnsFor(me);
     if (sp.get("format") === "csv") {
-      if (view === "candidates") {
+      {
         const body = csvOf(
           ["Company", "Domain", "ICP Profile", "ICP Score", "Confidence", ...formatCols.map((c) => c.label), "SDR", "Status", "Missing Info"],
           filtered.map(({ u, r }) => {
@@ -329,7 +379,6 @@ export async function GET(req: NextRequest) {
         );
         return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="accounts.csv"' } });
       }
-      return sendCsv("active-tal.csv", filtered.map(({ u, r }) => rowOut(u, r, profileName)));
     }
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     const s = await summary(me, universe);
@@ -394,6 +443,8 @@ export async function GET(req: NextRequest) {
     const actives = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).select("projectId domain profileId").lean<Array<Item & { profileId?: string }>>();
     const activeKeys = new Map(actives.map((a) => [keyOf(a.projectId, a.domain), a.profileId || ""]));
     const book = await loadLeadBook(me, fresh);
+    const ownerRecs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active", ownerEmail: { $ne: "" }, stakeholdersFollow: { $ne: false } }).select("projectId domain ownerName ownerEmail").lean<Array<Item & { ownerName?: string; ownerEmail?: string }>>();
+    const ownerByKey = new Map(ownerRecs.map((o) => [keyOf(o.projectId, o.domain), o.ownerName || o.ownerEmail || ""]));
     const status = sp.get("status") || "";
     const rows = book.rows.filter((l) => activeKeys.has(keyOf(l.projectId, l.accountDomain)));
     const filtered = rows.filter((l) => (!status || l.status === status) && (!q || [l.name, l.email, l.title, l.accountName, l.accountDomain].some((v) => v.toLowerCase().includes(q.toLowerCase()))));
@@ -406,7 +457,7 @@ export async function GET(req: NextRequest) {
       total: filtered.length, page: p, pages, per,
       items: filtered.slice(from, from + per).map((l) => ({
         id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
-        accountName: l.accountName, accountDomain: l.accountDomain, status: l.status, owner: l.owner,
+        accountName: l.accountName, accountDomain: l.accountDomain, status: l.status, owner: ownerByKey.get(keyOf(l.projectId, l.accountDomain)) || l.owner,
         profileName: profileName.get(activeKeys.get(keyOf(l.projectId, l.accountDomain)) || "") || "",
       })),
     });
@@ -446,12 +497,19 @@ export async function GET(req: NextRequest) {
 }
 
 async function setState(me: SdrIdentity, items: Item[], state: TalState, note = "") {
-  if (items.length === 0) return { changed: 0 };
+  if (items.length === 0) return { changed: 0, moved: 0 };
+  const already = await TalAccount.countDocuments({ companyId: me.companyId, state: "active", $or: items.map((i) => ({ projectId: i.projectId, domain: i.domain })) });
+  const moved = state === "active" ? items.length - already : already;
   if (state === "active") {
     const current = await activeCount(me);
-    const already = await TalAccount.countDocuments({ companyId: me.companyId, state: "active", $or: items.map((i) => ({ projectId: i.projectId, domain: i.domain })) });
     if (current - already + items.length > TAL_LIMIT) {
       return { error: `Your Active TAL is limited to ${TAL_LIMIT.toLocaleString()} accounts. ${Math.max(0, TAL_LIMIT - current).toLocaleString()} slots are left.` };
+    }
+  }
+  if (moved > 0) {
+    const used = await monthlyChanges(me);
+    if (used + moved > TAL_CHANGE_LIMIT) {
+      return { error: `You can make ${TAL_CHANGE_LIMIT.toLocaleString()} Active TAL changes a month. ${Math.max(0, TAL_CHANGE_LIMIT - used).toLocaleString()} are left this month.` };
     }
   }
   const now = new Date();
@@ -466,14 +524,15 @@ async function setState(me: SdrIdentity, items: Item[], state: TalState, note = 
     },
   }));
   const res = await TalAccount.bulkWrite(ops as Parameters<typeof TalAccount.bulkWrite>[0], { ordered: false });
-  return { changed: (res.modifiedCount || 0) + (res.upsertedCount || 0) };
+  return { changed: (res.modifiedCount || 0) + (res.upsertedCount || 0), moved };
 }
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const me = await identity(String(body.actor || ""));
-  if (!me) return bad("Unauthorized", 403);
+  const me0 = await identity(String(body.actor || ""));
+  if (!me0) return bad("Unauthorized", 403);
   await connectDB();
+  const me = (await talScope(me0)).me;
   const action = String(body.action || "");
   const items = cleanItems(body.items, me);
   const n = items.length;
@@ -559,7 +618,7 @@ export async function POST(req: NextRequest) {
     const verb = state === "active" ? "added to Active TAL" : state === "rejected" ? "rejected" : state === "archived" ? "archived" : "removed from Active TAL";
     const kind = state === "active" ? "tal_add" : state === "rejected" ? "reject" : state === "archived" ? "archive" : "tal_remove";
     const names = items.slice(0, 3).map((i) => i.domain).join(", ");
-    await logActivity(me, kind, `${plural(n)} ${verb}`, `${names}${n > 3 ? ` and ${n - 3} more` : ""}${body.note ? ` · ${String(body.note).slice(0, 80)}` : ""}`);
+    await logActivity(me, kind, `${plural(n)} ${verb}`, `${names}${n > 3 ? ` and ${n - 3} more` : ""}${body.note ? ` · ${String(body.note).slice(0, 80)}` : ""}`, r.moved || 0);
     return NextResponse.json({ ok: true, changed: r.changed, message: `${plural(n)} ${verb}.` });
   }
 
@@ -606,21 +665,22 @@ export async function POST(req: NextRequest) {
     }
     const r = await setState(me, found, "active");
     if ("error" in r) return bad(r.error as string, 409);
-    await logActivity(me, "tal_add", `${plural(found.length)} added to Active TAL`, found.slice(0, 3).map((i) => i.domain).join(", ") + (found.length > 3 ? ` and ${found.length - 3} more` : ""));
+    await logActivity(me, "tal_add", `${plural(found.length)} added to Active TAL`, found.slice(0, 3).map((i) => i.domain).join(", ") + (found.length > 3 ? ` and ${found.length - 3} more` : ""), r.moved || 0);
     return NextResponse.json({ ok: true, message: `${plural(found.length)} added to your Active TAL.` });
   }
 
   if (action === "replace") {
     const count = Math.max(1, Math.min(n || Number(body.count) || 0, 1000));
     if (n === 0) return bad("Choose the TAL accounts to replace.");
-    await setState(me, items, "archived", "Replaced");
+    const out = await setState(me, items, "archived", "Replaced");
+    if ("error" in out) return bad(out.error as string, 409);
     const universe = await loadUniverse(me);
     const excluded = new Set(items.map((i) => keyOf(i.projectId, i.domain)));
     const pool = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "candidate", status: "relevant" })
       .sort({ score: -1 }).limit(count * 3).select("projectId domain").lean<Item[]>();
     const picks = pool.filter((x) => !excluded.has(keyOf(x.projectId, x.domain)) && universe.has(keyOf(x.projectId, x.domain))).slice(0, count);
-    if (picks.length) await setState(me, picks, "active");
-    await logActivity(me, "tal_add", `${plural(n)} replaced in Active TAL`, `${plural(picks.length, "top relevant account")} added in their place`);
+    const inn = picks.length ? await setState(me, picks, "active") : { moved: 0 };
+    await logActivity(me, "tal_add", `${plural(n)} replaced in Active TAL`, `${plural(picks.length, "top relevant account")} added in their place`, (out.moved || 0) + ("moved" in inn ? inn.moved || 0 : 0));
     return NextResponse.json({ ok: true, message: picks.length ? `Replaced ${plural(n)} with ${plural(picks.length, "top account")}.` : `Removed ${plural(n)}. No relevant accounts were left to add.` });
   }
 
@@ -629,10 +689,74 @@ export async function POST(req: NextRequest) {
     const byProject = new Map<string, string[]>();
     for (const i of items) byProject.set(i.projectId, [...(byProject.get(i.projectId) || []), i.domain]);
     for (const [projectId, domains] of byProject) await addDomainsToDnc(projectId, domains, me.email);
-    await setState(me, items, "archived", "Do not contact");
+    const dn = await setState(me, items, "archived", "Do not contact");
     invalidateSdrBook(me);
-    await logActivity(me, "dnc", `${plural(n)} added to DNC`, items.slice(0, 3).map((i) => i.domain).join(", "));
+    await logActivity(me, "dnc", `${plural(n)} added to DNC`, items.slice(0, 3).map((i) => i.domain).join(", "), "moved" in dn ? dn.moved || 0 : 0);
     return NextResponse.json({ ok: true, message: `${plural(n)} added to Do Not Contact.` });
+  }
+
+  if (action === "assign") {
+    if (!me.head) return bad("Only your SDR Head can assign accounts.", 403);
+    if (n === 0) return bad("Choose at least one account.");
+    const { owners } = await companyOwners(me);
+    const mode = body.mode === "distribute" ? "distribute" : "one";
+    const pickEmails = (Array.isArray(body.sdrs) ? (body.sdrs as unknown[]).map((x) => String(x).toLowerCase()) : []).filter((e) => owners.some((o) => o.email === e));
+    const target = String(body.sdr || "").toLowerCase();
+    if (mode === "one" && target !== "unassigned" && !owners.some((o) => o.email === target)) return bad("Choose an SDR.");
+    const pool = mode === "distribute" ? (pickEmails.length ? owners.filter((o) => pickEmails.includes(o.email)) : owners) : [];
+    if (mode === "distribute" && pool.length === 0) return bad("There are no SDRs on your team yet.");
+    const follow = body.stakeholders !== false;
+    const plan: Array<{ item: Item; owner: { email: string; name: string } | null }> = [];
+    if (mode === "one") {
+      const o = target === "unassigned" ? null : owners.find((x) => x.email === target)!;
+      for (const it of items) plan.push({ item: it, owner: o });
+    } else {
+      const load = new Map(pool.map((o) => [o.email, 0]));
+      if (body.strategy === "balance") {
+        const counts = await TalAccount.aggregate<{ _id: string; n: number }>([{ $match: { companyId: me.companyId, state: "active", ownerEmail: { $in: pool.map((o) => o.email) } } }, { $group: { _id: "$ownerEmail", n: { $sum: 1 } } }]);
+        for (const c of counts) load.set(c._id, c.n);
+      }
+      for (const it of items) {
+        const next = pool.reduce((a, b) => ((load.get(a.email) || 0) <= (load.get(b.email) || 0) ? a : b));
+        load.set(next.email, (load.get(next.email) || 0) + 1);
+        plan.push({ item: it, owner: next });
+      }
+    }
+    const now = new Date();
+    await TalAccount.bulkWrite(plan.map(({ item, owner }) => ({
+      updateOne: {
+        filter: { companyId: me.companyId, projectId: item.projectId, domain: item.domain },
+        update: { $set: { ownerEmail: owner?.email || "", ownerName: owner?.name || "", ownerCleared: !owner, stakeholdersFollow: follow, assignedAt: now } },
+      },
+    })) as Parameters<typeof TalAccount.bulkWrite>[0], { ordered: false });
+    const per = new Map<string, number>();
+    for (const p of plan) if (p.owner) per.set(p.owner.email, (per.get(p.owner.email) || 0) + 1);
+    if (body.notify !== false) {
+      for (const [email, count] of per) {
+        await Notification.create({
+          forRole: "pod", forPodId: "__assigned__", forUserEmail: email, kind: "tal_assign",
+          message: `${me.name} assigned you ${plural(count)} in the Active TAL.`, actionLabel: "Open TAL", actionUrl: "/data-building?tab=tal&mine=1",
+        }).catch(() => null);
+      }
+    }
+    const who = Array.from(per.entries()).map(([e, c]) => `${owners.find((o) => o.email === e)?.name || e} (${c})`).join(", ");
+    await logActivity(me, "assign", `${plural(n)} assigned`, who || "Marked unassigned");
+    return NextResponse.json({ ok: true, message: who ? `Assigned ${plural(n)}: ${who}.` : `${plural(n)} marked unassigned.` });
+  }
+
+  if (action === "export") {
+    const profiles = await IcpProfile.find({ companyId: me.companyId }).select("id name").lean<Array<{ id: string; name: string }>>();
+    const scope2 = await talScope(me0);
+    const universe = await loadUniverse(me, false, { only: (p, d) => inScope(scope2, p, d) });
+    const tal = await buildTal(me, universe, new Map(profiles.map((p) => [p.id, p.name])));
+    const mode = String(body.scope || "filtered");
+    let rows = tal.rows;
+    if (mode === "filtered") rows = sortTal(filterTal(rows, (body.filters || {}) as TalFilters), String((body.filters as TalFilters | undefined)?.sort || "-score"));
+    if (mode === "selected") { const keys = new Set(items.map((i) => keyOf(i.projectId, i.domain))); rows = rows.filter((r) => keys.has(keyOf(r.projectId, r.domain))); }
+    if (rows.length === 0) return bad("There are no accounts to export.");
+    const raw = new Map(Array.from(universe.values()).map((u) => [u.key, u.raw]));
+    const file = exportTal(rows, tal.leadsByKey, { include: (body.include || {}) as Record<string, boolean>, format: body.format === "xlsx" ? "xlsx" : "csv" }, raw);
+    return new NextResponse(file.body as BodyInit, { headers: { "Content-Type": file.type, "Content-Disposition": `attachment; filename="${file.name}"` } });
   }
 
   if (action === "logUpload") {

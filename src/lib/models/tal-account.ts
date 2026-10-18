@@ -20,11 +20,17 @@ const TalAccountSchema = new Schema({
   addedToTalBy: { type: String, default: "" },
   stateNote: { type: String, default: "" },
   scoredAt: { type: Date, default: null },
+  ownerEmail: { type: String, default: "", lowercase: true, trim: true },
+  ownerName: { type: String, default: "" },
+  stakeholdersFollow: { type: Boolean, default: true },
+  ownerCleared: { type: Boolean, default: false },
+  assignedAt: { type: Date, default: null },
 }, { timestamps: true });
 
 TalAccountSchema.index({ companyId: 1, projectId: 1, domain: 1 }, { unique: true });
 TalAccountSchema.index({ companyId: 1, state: 1, score: -1 });
 TalAccountSchema.index({ projectId: 1, state: 1 });
+TalAccountSchema.index({ companyId: 1, ownerEmail: 1, state: 1 });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];
 const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };

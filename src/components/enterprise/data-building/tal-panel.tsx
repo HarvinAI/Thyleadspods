@@ -26,7 +26,7 @@ export default function TalPanel({ actor, projectId, domain }: { actor: string; 
   const ctx: Ctx = {
     actor, version, say,
     refresh: () => setVersion((v) => v + 1),
-    go: () => {}, openAccount: () => {}, openUpload: () => {}, createProfile: () => {}, editProfile: () => {},
+    go: () => {}, openAccount: () => {}, openUpload: () => {}, createProfile: () => {}, editProfile: () => {}, headerSlot: null,
   };
 
   async function run(key: string, body: Record<string, unknown>, after?: () => void) {
