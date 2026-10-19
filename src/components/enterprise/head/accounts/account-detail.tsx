@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import TalPanel from "@/components/enterprise/data-building/tal-panel";
+import IcpBadge from "@/components/enterprise/data-building/tal-panel";
+import { Logo } from "@/components/enterprise/head/accounts/data";
 import {
   ArrowLeft, ArrowRight, BarChart3, Building, CalendarDays, CalendarCheck, Check, ChevronDown, Copy, Download, ExternalLink, FileText, Flame,
   Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, Users, Clock, Megaphone, NotebookPen, X,
@@ -463,14 +464,13 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
 
       <div className="flex items-start justify-between gap-x-6 gap-y-4 flex-wrap mb-5">
         <div className="flex items-start gap-5 min-w-0 flex-1">
-          <span className="w-[72px] h-[72px] rounded-2xl bg-slate-900 text-white grid place-items-center text-[24px] font-bold shrink-0">
-            {v.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
-          </span>
+          <span className="shrink-0"><Logo domain={v.domain || domain} name={v.name} size={72} rounded="rounded-2xl" /></span>
           <div className="min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight">{v.name}</h1>
               {priority && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-600 text-[13px] font-semibold"><Star size={14} className="fill-amber-400" /> Priority</span>}
               {v.priority === "High" && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-600 text-[13px] font-semibold"><Flame size={14} /> High Intent</span>}
+              {!ae && user?.email && (pid || projectId) && <IcpBadge actor={user.email} projectId={pid || projectId} domain={domain} />}
             </div>
             <div className="flex items-center gap-x-4 gap-y-1 flex-wrap mt-2 text-[14px] text-slate-600">
               <a href={`https://${v.domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-slate-900 hover:underline"><Link2 size={15} />{v.domain}</a>
@@ -516,8 +516,6 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           </button>
         </div>
       </div>
-
-      {fromDb && user?.email && (pid || projectId) && <TalPanel actor={user.email} projectId={pid || projectId} domain={domain} />}
 
       <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-[1.25fr_1fr_1fr_1fr_1fr] gap-4 mb-5">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-4 min-w-0 @min-[620px]:col-span-2 @min-[1060px]:col-span-1">

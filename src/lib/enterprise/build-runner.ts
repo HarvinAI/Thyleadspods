@@ -384,6 +384,14 @@ async function recordScores(run: Run) {
     return { updateOne: { filter: { companyId: run.companyId, projectId: run.projectId, domain: a.domain }, update: { $set: set, $setOnInsert: { state: "candidate", source: "icp" } }, upsert: true } };
   });
   for (const c of chunks(ops, 500)) await TalAccount.bulkWrite(c as Parameters<typeof TalAccount.bulkWrite>[0], { ordered: false });
+  const scored = accts.filter((a) => typeof a.score === "number");
+  const paOps = scored.map((a) => ({
+    updateMany: {
+      filter: { projectId: run.projectId, domain: a.domain },
+      update: { $set: { score: a.score, "extras.scoreReason": a.reason || "", "extras.scoreConfidence": a.confidence || "", "extras.scoredAt": new Date().toISOString() } },
+    },
+  }));
+  for (const c of chunks(paOps, 500)) await ProjectAccount.bulkWrite(c as Parameters<typeof ProjectAccount.bulkWrite>[0], { ordered: false }).catch(() => null);
   run.counts.passed = accts.filter((a) => a.passed).length;
   return accts.length;
 }

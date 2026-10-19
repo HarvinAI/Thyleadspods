@@ -15,6 +15,7 @@ import { accountDemoScore, isMeaningfulValue } from "@/lib/account-score";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
 import { isDemoProject, demoAccountsList, demoNewsForDomain, demoAccountCampaigns } from "@/lib/thyleads/demo-data";
 import { normalizeDomain } from "@/lib/accounts-domain";
+import { BuildAccount } from "@/lib/models/build-run";
 import { runOnce, isRunning } from "@/lib/background-sync";
 import { loadMasterLeadsCache, syncMasterLeads, masterLeadsSyncKey } from "@/lib/thyleads/master-leads-sync";
 
@@ -49,7 +50,7 @@ function detectKeys(columns: ColumnConfig[], extras: Record<string, string>) {
     intent: find([/intent.?score/i, /^intent$/i]),
     whyNow: find([/why.?new.?score/i, /why.?new/i, /freshness/i]),
     reach: find([/reach.?score/i, /reach(?:ability)?/i]),
-    industry: find([/industry/i, /sector/i, /vertical/i, /^category$/i]),
+    industry: find([/industry/i, /sector/i, /vertical/i, /^category/i]),
     employees: find([/employees?$/i, /headcount/i, /^size$/i, /company.?size/i, /employee.?size/i, /staff/i]),
     location: find([/location/i, /^city$/i, /country/i, /^geo$/i, /geography/i, /region/i]),
     founded: find([/founded/i, /year.?founded/i, /established/i]),
@@ -274,6 +275,14 @@ export async function GET(req: NextRequest) {
     }))
     .sort((a, b) => (b.meetingDate || "").localeCompare(a.meetingDate || ""));
 
+  const built = await BuildAccount.findOne({ projectId, domain: normalizeDomain(account.domain) }).sort({ updatedAt: -1 })
+    .select("enriched estimated").lean<{ enriched?: Record<string, string>; estimated?: Record<string, string> } | null>().catch(() => null);
+  const fromBuild = (k: string) => {
+    const e = String(built?.enriched?.[k] || "").trim();
+    if (e) return e;
+    const est = String(built?.estimated?.[k] || "").trim();
+    return est ? `${est} (est.)` : "";
+  };
   const payload: DetailPayload = {
     domain: account.domain,
     company: account.company || account.domain,
@@ -281,9 +290,9 @@ export async function GET(req: NextRequest) {
     addedOn: account.addedOn || account.createdAt?.toISOString?.() || null,
     leadCount: account.leadCount ?? leads.length,
     profile: {
-      industry: (keys.industry ? extras[keys.industry] : "") || "",
-      employees: (keys.employees ? extras[keys.employees] : "") || "",
-      location: (keys.location ? extras[keys.location] : "") || "",
+      industry: (keys.industry ? extras[keys.industry] : "") || fromBuild("industry") || fromBuild("category"),
+      employees: (keys.employees ? extras[keys.employees] : "") || fromBuild("employee_count"),
+      location: (keys.location ? extras[keys.location] : "") || fromBuild("location"),
       founded: (keys.founded ? extras[keys.founded] : "") || "",
       ownership: (keys.ownership ? extras[keys.ownership] : "") || "",
       owner: (keys.owner ? extras[keys.owner] : "") || "",
