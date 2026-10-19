@@ -40,6 +40,7 @@ function testLimits(): Record<string, number> {
 }
 const MAX_LEAD_ACCOUNTS = 400;
 const MIN_SCORE = 60;
+const LEADS_PER_ACCOUNT = 5;
 
 type Icp = {
   name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[];
@@ -204,21 +205,21 @@ async function addFoundLeads(run: Run, all: LeadDoc[]) {
 
 async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow: "fresh-search" | "score-and-leads" | "leads"; body: Record<string, unknown> } | null> {
   if (t.kind === "fresh") {
-    return { flow: "fresh-search", body: { ...icpBody(run, companyName), limits: { max_keywords: 4, max_results_per_keyword: 25, max_companies_to_score: 50, max_companies_for_leads: 15, max_people_per_company: 3, ...Object.fromEntries(Object.entries(testLimits()).filter(([k]) => k !== "max_lead_accounts")) } } };
+    return { flow: "fresh-search", body: { ...icpBody(run, companyName), limits: { max_keywords: 4, max_results_per_keyword: 25, max_companies_to_score: 50, max_companies_for_leads: 15, max_people_per_company: LEADS_PER_ACCOUNT, ...Object.fromEntries(Object.entries(testLimits()).filter(([k]) => k !== "max_lead_accounts")) } } };
   }
   const accts = await loadAccts(run.id, t.domains);
   const companies = accts.map((a) => ({ company_name: a.name || a.input.company_name || a.domain, domain: a.domain, ...(a.input.company_linkedin_url || a.enriched.company_linkedin_url ? { company_linkedin_url: a.input.company_linkedin_url || a.enriched.company_linkedin_url } : {}) }));
   if (companies.length === 0) return null;
   if (t.kind === "score") {
-    return { flow: "score-and-leads", body: { ...icpBody(run, companyName), companies: companies.map(({ company_name, domain }) => ({ company_name, domain })), min_score: MIN_SCORE, find_leads: true, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: 3 } } };
+    return { flow: "score-and-leads", body: { ...icpBody(run, companyName), companies: companies.map(({ company_name, domain }) => ({ company_name, domain })), min_score: MIN_SCORE, find_leads: true, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: LEADS_PER_ACCOUNT } } };
   }
   if (t.kind === "leads") {
-    return { flow: "leads", body: { label: run.name || "Data Builder", companies, role_groups: roleGroups(run.icp.titles), limits: { max_people_per_company: 3 } } };
+    return { flow: "leads", body: { label: run.name || "Data Builder", companies, role_groups: roleGroups(run.icp.titles), limits: { max_people_per_company: LEADS_PER_ACCOUNT } } };
   }
   const gaps = (await BuildLead.find({ runId: run.id, source: "uploaded", accountDomain: { $in: t.domains } }).lean<LeadDoc[]>()).map(fixLead);
   const titles = Array.from(new Set(gaps.map((g) => String(g.input.job_title || "").trim()).filter(Boolean))).slice(0, 12);
   if (titles.length === 0) return null;
-  return { flow: "leads", body: { label: `${run.name || "Data Builder"} LinkedIn`, companies, role_groups: `MATCH: ${titles.join(", ")}`, limits: { max_people_per_company: 3 } } };
+  return { flow: "leads", body: { label: `${run.name || "Data Builder"} LinkedIn`, companies, role_groups: `MATCH: ${titles.join(", ")}`, limits: { max_people_per_company: LEADS_PER_ACCOUNT } } };
 }
 
 async function applyResults(run: Run, t: Task, results: LeadgenCompany[], companies: LeadgenCompany[]) {

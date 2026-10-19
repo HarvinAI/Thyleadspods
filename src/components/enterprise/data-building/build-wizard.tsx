@@ -302,13 +302,13 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                   {journey === "enrich" ? (
                     <>
                       <Row k="Accounts" v={`${allAccounts.toLocaleString()}${scoring ? ", each scored against this ICP" : ""}`} />
-                      <Row k="Leads" v={`Up to 3 per ${scoring ? "best-fit " : ""}account, following your title order`} />
+                      <Row k="Leads" v={`Up to 5 per ${scoring ? "best-fit " : ""}account, following your title order`} />
                       {leads && <Row k="Your leads" v={`${leadRows.length.toLocaleString()} linked to their accounts${liGaps ? `; LinkedIn searched for ${liGaps.toLocaleString()}` : ""}`} />}
                     </>
                   ) : (
                     <>
                       <Row k="Accounts" v="Up to 50 matching companies, scored 0–100" />
-                      <Row k="Leads" v="Up to 3 per strong-fit account, following your title order" />
+                      <Row k="Leads" v="Up to 5 per strong-fit account, following your title order" />
                       <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                     </>
                   )}

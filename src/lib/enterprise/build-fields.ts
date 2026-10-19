@@ -62,9 +62,9 @@ export function normDomain(input: string): string {
 }
 
 export function estimateMinutes(o: { journey: "enrich" | "generate"; accounts: number; leadSearchAccounts: number; linkedinGaps: number; scoring: boolean }): number {
-  if (o.journey === "generate") return Math.round(4 + o.leadSearchAccounts * 0.07 + 3);
+  if (o.journey === "generate") return Math.round(4 + o.leadSearchAccounts * 0.1 + 3);
   const scoreSec = o.scoring ? o.accounts * 3 + Math.ceil(o.accounts / 200) * 20 : 0;
-  const leadSec = o.leadSearchAccounts * 4;
+  const leadSec = o.leadSearchAccounts * 6;
   const liSec = o.linkedinGaps * 2;
   return Math.max(2, Math.round((scoreSec + leadSec + liSec) / 60) + 1);
 }
