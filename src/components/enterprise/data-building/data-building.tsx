@@ -22,26 +22,26 @@ import ProfileEditor from "@/components/enterprise/data-building/profile-editor"
 
 export type Tab = "overview" | "builds" | "profiles" | "exclusions" | "activity" | "candidates" | "tal" | "leads";
 
-const BUILDER_SUBS: Array<{ key: Tab; label: string }> = [
+const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
   { key: "overview", label: "Overview" },
+  { key: "candidates", label: "New Recommendations" },
   { key: "builds", label: "Builds" },
   { key: "profiles", label: "ICP Profiles" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },
 ];
 
-const PRIMARY: Array<{ key: "builder" | "candidates" | "tal" | "leads"; label: string }> = [
-  { key: "builder", label: "Data Builder" },
-  { key: "candidates", label: "New Recommendations" },
-  { key: "tal", label: "Active TAL" },
+const TAL_TABS: Array<{ key: Tab; label: string }> = [
+  { key: "tal", label: "Accounts" },
   { key: "leads", label: "Stakeholders" },
 ];
 
-const TITLE: Record<string, { title: string; sub: string }> = {
-  builder: { title: "Data Builder", sub: "Configure ICPs, upload data, enrich accounts and leads, and review generated results." },
-  candidates: { title: "New Recommendations", sub: "Accounts that were generated or enriched but aren't in your Active TAL yet." },
-  tal: { title: "Active TAL", sub: "Accounts Harvin is actively maintaining and your SDR team is currently targeting." },
-  leads: { title: "Stakeholders", sub: "The people at your Active TAL accounts." },
+const TAL_KEYS: Tab[] = ["tal", "leads"];
+const pathFor = (t: Tab) => (TAL_KEYS.includes(t) ? "/active-tal" : "/data-building");
+
+const TITLE: Record<"building" | "tal", { title: string; sub: string }> = {
+  building: { title: "Data Building", sub: "Configure ICPs, upload data, enrich accounts and leads, and review recommendations." },
+  tal: { title: "Active TAL", sub: "The accounts your SDR team is actively targeting, and the stakeholders at each." },
 };
 
 export type Ctx = {
@@ -57,17 +57,15 @@ export type Ctx = {
   headerSlot: HTMLElement | null;
 };
 
-const isBuilder = (t: string) => BUILDER_SUBS.some((s) => s.key === t);
-
-export default function DataBuilding() {
+export default function DataBuilding({ section = "building" }: { section?: "building" | "tal" }) {
   const { user } = useAuth();
   const actor = user?.email || "";
   const router = useRouter();
   const pathname = usePathname() || "/data-building";
   const params = useSearchParams();
-  const raw = params.get("tab") || "overview";
-  const tab = ([...BUILDER_SUBS.map((s) => s.key), "candidates", "tal", "leads"] as string[]).includes(raw) ? (raw as Tab) : "overview";
-  const primary = isBuilder(tab) ? "builder" : (tab as "candidates" | "tal" | "leads");
+  const tabs = section === "tal" ? TAL_TABS : BUILDING_TABS;
+  const raw = params.get("tab") || "";
+  const tab = (tabs.some((t) => t.key === raw) ? raw : tabs[0].key) as Tab;
   const mode = params.get("mode") || "";
   const buildId = params.get("build") || "";
   const editId = params.get("edit") || "";
@@ -78,12 +76,12 @@ export default function DataBuilding() {
   const ov = useDb<OverviewResp>(actor, { view: "overview" }, version);
 
   const refresh = useCallback((fresh?: boolean) => { if (fresh) ov.markFresh(); setVersion((v) => v + 1); }, [ov]);
-  const push = useCallback((sp: URLSearchParams) => { const qs = sp.toString(); router.push(`${pathname}${qs ? `?${qs}` : ""}`); }, [router, pathname]);
+  const push = useCallback((sp: URLSearchParams, path = "/data-building") => { const qs = sp.toString(); router.push(`${path}${qs ? `?${qs}` : ""}`); }, [router]);
   const go = useCallback((t: Tab, extra?: Record<string, string>) => {
     const sp = new URLSearchParams();
-    if (t !== "overview") sp.set("tab", t);
+    if (t !== "overview" && t !== "tal") sp.set("tab", t);
     for (const [k, v] of Object.entries(extra || {})) if (v) sp.set(k, v);
-    push(sp);
+    push(sp, pathFor(t));
   }, [push]);
   const start = useCallback((journey?: "enrich" | "generate") => push(new URLSearchParams({ mode: journey || "start" })), [push]);
 
@@ -100,51 +98,40 @@ export default function DataBuilding() {
   };
 
   const s = ov.data?.summary;
-  const focused = mode === "start" || mode === "enrich" || mode === "generate" || !!buildId || !!editId;
+  const focused = section === "building" && (mode === "start" || mode === "enrich" || mode === "generate" || !!buildId || !!editId);
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px] @container">
-      {mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
-      {(mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }))} />}
-      {buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("builds")} />}
-      {editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("profiles")} />}
+      {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
+      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }))} />}
+      {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("builds")} />}
+      {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("profiles")} />}
 
       {!focused && (
         <>
           <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-between gap-x-6 gap-y-3 mb-4">
             <div className="min-w-0 flex-1">
-              <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{TITLE[primary].title}</h1>
-              <p className="text-[15px] text-slate-500 mt-1">{TITLE[primary].sub}</p>
+              <h1 className="text-[28px] leading-tight font-semibold text-slate-900">{TITLE[section].title}</h1>
+              <p className="text-[14.5px] text-slate-500 mt-1">{TITLE[section].sub}</p>
             </div>
             <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-end gap-3 shrink-0">
               <UsageBar used={s?.talCompany || 0} limit={s?.limit || 5000} compact />
-              {primary === "builder" && <Btn onClick={() => setCapacity(true)} icon={<Sparkles size={16} />} className="h-11 border-[#F3C3AE] text-[#C94C1E] hover:bg-[#FEF3EE]">Add TAL Capacity</Btn>}
+              {section === "building" && <Btn onClick={() => setCapacity(true)} icon={<Sparkles size={16} />} className="h-11 border-[#F3C3AE] text-[#C94C1E] hover:bg-[#FEF3EE]">Add TAL Capacity</Btn>}
               <div ref={setHeaderSlot} className="flex flex-wrap items-center gap-2.5 empty:hidden" />
             </div>
           </div>
 
-          <nav className="flex items-end gap-1 border-b border-slate-200 mb-4 overflow-x-auto overflow-y-hidden" aria-label="TAL Builder sections">
-            {PRIMARY.map((t) => (
-              <button key={t.key} type="button" onClick={() => go(t.key === "builder" ? "overview" : t.key)}
-                className={cx("relative h-12 px-5 text-[15px] font-semibold whitespace-nowrap transition-colors", primary === t.key ? "text-[#C94C1E]" : "text-slate-500 hover:text-slate-800")}>
+          <nav className="flex items-end gap-1 border-b border-slate-200 mb-5 overflow-x-auto overflow-y-hidden" aria-label={`${TITLE[section].title} sections`}>
+            {tabs.map((t) => (
+              <button key={t.key} type="button" onClick={() => go(t.key)}
+                className={cx("relative h-11 px-4 text-[14px] font-semibold whitespace-nowrap transition-colors", tab === t.key ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
                 {t.label}
                 {t.key === "tal" && s ? <span className="ml-1.5 text-[11.5px] font-bold text-slate-400 tabular-nums">{s.tal.toLocaleString()}</span> : null}
                 {t.key === "candidates" && ov.data?.metrics ? <span className="ml-1.5 text-[11.5px] font-bold text-slate-400 tabular-nums">{ov.data.metrics.newRecommendations.toLocaleString()}</span> : null}
-                {primary === t.key && <span className="absolute left-2 right-2 -bottom-px h-[3px] rounded-t bg-[#C94C1E]" />}
+                {tab === t.key && <span className="absolute left-2 right-2 -bottom-px h-[2px] rounded-t bg-slate-900" />}
               </button>
             ))}
           </nav>
-
-          {primary === "builder" && (
-            <div className="flex flex-wrap gap-1.5 mb-5" role="tablist" aria-label="Data Builder sections">
-              {BUILDER_SUBS.map((t) => (
-                <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => go(t.key)}
-                  className={cx("h-9 px-4 rounded-full text-[13.5px] font-semibold transition-colors", tab === t.key ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50")}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          )}
 
           {tab === "overview" && <Overview ctx={ctx} data={ov.data} loading={ov.loading && !ov.data} error={ov.error} onStart={start} />}
           {tab === "builds" && <BuildsList ctx={ctx} onStart={start} />}

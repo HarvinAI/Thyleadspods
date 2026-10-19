@@ -262,8 +262,9 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const ae = variant === "ae";
   const demo = isDemoCompanyUser(user);
   const params = useSearchParams();
-  const fromDb = !ae && (params.get("from") || "").startsWith("/data-building");
-  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: params.get("from") || "/data-building", label: "Back to TAL Builder" } : { href: "/accounts", label: "Back to Accounts" };
+  const fromRaw = params.get("from") || "";
+  const fromDb = !ae && (fromRaw.startsWith("/data-building") || fromRaw.startsWith("/active-tal"));
+  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: fromRaw, label: fromRaw.startsWith("/active-tal") ? "Back to Active TAL" : "Back to Data Building" } : { href: "/accounts", label: "Back to Accounts" };
   const projectId = params.get("p") || "";
   const [view, setView] = useState<View>(() => demoView(domain));
   const [live, setLive] = useState(false);

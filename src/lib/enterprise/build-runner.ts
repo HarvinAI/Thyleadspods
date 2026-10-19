@@ -44,8 +44,13 @@ const MIN_SCORE = 60;
 type Icp = {
   name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[];
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
-  technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[];
+  technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
 };
+
+export function roleGroups(titles: string[] | undefined): string {
+  const list = (titles?.length ? titles : ["CEO"]).map((t) => t.replace(/[:;,\n]/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+  return list.map((t, i) => `P${i + 1}_${t.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}: ${t}`).join("\n");
+}
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string };
 type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error"; detail: string; startedAt: Date | null; endedAt: Date | null };
@@ -91,12 +96,13 @@ function icpBody(run: Run, companyName: string) {
     icp.technologies?.length ? `Ideally they use: ${icp.technologies.join(", ")}` : "",
     icp.businessModel && icp.businessModel !== "Both" ? `Business model: ${icp.businessModel}` : "",
     icp.revenueMin || icp.revenueMax ? `Annual revenue between ${icp.revenueMin ? `$${icp.revenueMin.toLocaleString()}` : "any"} and ${icp.revenueMax ? `$${icp.revenueMax.toLocaleString()}` : "any"}` : "",
+    icp.mauMin || icp.mauMax ? `Monthly active users between ${icp.mauMin ? icp.mauMin.toLocaleString() : "any"} and ${icp.mauMax ? icp.mauMax.toLocaleString() : "any"}` : "",
   ].filter(Boolean).join(". ");
   const body: Record<string, unknown> = {
     company_name: clientCompanyName(companyName),
     customer_profile: profile || (icp.industries || []).join(", "),
     target_industry: icp.industries?.length ? icp.industries : ["Any"],
-    target_titles: icp.titles?.length ? icp.titles : ["CEO"],
+    role_groups: roleGroups(icp.titles),
   };
   if (icp.sizeMin) body.headcount_min = icp.sizeMin;
   if (icp.sizeMax) body.headcount_max = icp.sizeMax;
@@ -207,7 +213,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
     return { flow: "score-and-leads", body: { ...icpBody(run, companyName), companies: companies.map(({ company_name, domain }) => ({ company_name, domain })), min_score: MIN_SCORE, find_leads: true, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: 3 } } };
   }
   if (t.kind === "leads") {
-    return { flow: "leads", body: { label: run.name || "Data Builder", companies, target_titles: run.icp.titles?.length ? run.icp.titles : ["CEO"], limits: { max_people_per_company: 3 } } };
+    return { flow: "leads", body: { label: run.name || "Data Builder", companies, role_groups: roleGroups(run.icp.titles), limits: { max_people_per_company: 3 } } };
   }
   const gaps = (await BuildLead.find({ runId: run.id, source: "uploaded", accountDomain: { $in: t.domains } }).lean<LeadDoc[]>()).map(fixLead);
   const titles = Array.from(new Set(gaps.map((g) => String(g.input.job_title || "").trim()).filter(Boolean))).slice(0, 12);

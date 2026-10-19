@@ -171,6 +171,7 @@ export async function POST(req: NextRequest) {
       name: str(icpIn.name, 120), description: str(icpIn.description, 2000), customerProfile: str(icpIn.customerProfile, 2000),
       industries: list(icpIn.industries), locations: list(icpIn.locations), technologies: list(icpIn.technologies), fundingStages: list(icpIn.fundingStages),
       sizeMin: num(icpIn.sizeMin), sizeMax: num(icpIn.sizeMax), revenueMin: num(icpIn.revenueMin), revenueMax: num(icpIn.revenueMax),
+      mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax),
       businessModel: str(icpIn.businessModel, 20), titles: list(icpIn.titles, 25),
     };
     if (!icp.name) return bad("Give this ICP a name.");
@@ -217,7 +218,7 @@ export async function POST(req: NextRequest) {
       businessModel: (["B2B", "B2C", "B2B2C", "Both"].includes(icp.businessModel) ? icp.businessModel : "") as IcpBasics["businessModel"],
     };
     let profileId = str(body.profileId, 60);
-    const profileFields = { ...basics, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, rules: rulesFromBasics(basics) };
+    const profileFields = { ...basics, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, mauMin: icp.mauMin, mauMax: icp.mauMax, rules: rulesFromBasics(basics) };
     if (profileId) {
       const upd = await IcpProfile.updateOne({ id: profileId, companyId: m.companyId }, { $set: profileFields });
       if (upd.matchedCount === 0) profileId = "";
@@ -234,6 +235,7 @@ export async function POST(req: NextRequest) {
 
     const id = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const scoring = body.scoring !== false;
+    if (icp.mauMin != null && icp.mauMax != null && icp.mauMin > icp.mauMax) return bad("MAU minimum is larger than the maximum.");
     const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
     const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });

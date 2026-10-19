@@ -559,6 +559,8 @@ export async function POST(req: NextRequest) {
       titles: strList(p.titles, 25),
       customerProfile: String(p.customerProfile || "").slice(0, 2000),
       fundingStages: strList(p.fundingStages, 10),
+      mauMin: numOrNull(p.mauMin),
+      mauMax: numOrNull(p.mauMax),
     };
     if (doc.rules.length === 0) doc.rules = rulesFromBasics(doc as unknown as IcpBasics);
     const id = String(p.id || "");

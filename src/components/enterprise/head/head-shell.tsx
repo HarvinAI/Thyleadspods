@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Building2, CalendarDays, ChevronDown, FileText, LogOut, Mail, Megaphone, Phone,
+  Building2, CalendarDays, Target, ChevronDown, FileText, LogOut, Mail, Megaphone, Phone,
   PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Trophy, User, Users, Inbox as InboxIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -25,8 +25,9 @@ export const HEAD_NAV: HeadNavItem[] = [
   { key: "meetings", href: "/meetings", label: "Meetings", icon: CalendarDays, match: ["/meetings"] },
   { key: "inbox", href: "/inbox", label: "Inbox", icon: InboxIcon, match: ["/inbox"] },
   {
-    key: "database", href: "/data-building", label: "Database Building", icon: Building2, match: ["/data-building", "/accounts", "/leads", "/signals"],
+    key: "database", href: "/data-building", label: "Data Building", icon: Building2, match: ["/data-building", "/accounts", "/leads", "/signals"],
   },
+  { key: "tal", href: "/active-tal", label: "Active TAL", icon: Target, match: ["/active-tal"] },
   { key: "campaigns", href: "/campaigns", label: "Campaigns", icon: Megaphone, match: ["/campaigns"] },
   { key: "templates", href: "/templates", label: "Templates", icon: FileText, match: ["/templates"] },
   { key: "dialer", href: "/dialer", label: "Dialer", icon: Phone, match: ["/dialer"] },

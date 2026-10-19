@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft, Building2, Check, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, ExternalLink, Loader2, Search, Sparkles, Square, Users, Wand2, X,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, ExternalLink, Loader2, Search, Sparkles, Square, Users,
 } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
@@ -36,78 +36,71 @@ function fmtDur(ms: number) {
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
-function Orb({ journey }: { journey: "enrich" | "generate" }) {
-  const c = journey === "enrich" ? "#C94C1E" : "#4F46E5";
-  return (
-    <div className="relative w-40 h-40 mx-auto" aria-hidden>
-      <span className="absolute inset-0 rounded-full animate-ping opacity-20" style={{ background: c }} />
-      <span className="absolute inset-4 rounded-full opacity-25 animate-pulse" style={{ background: c }} />
-      <svg viewBox="0 0 160 160" className="absolute inset-0 animate-spin [animation-duration:6s]">
-        <circle cx="80" cy="80" r="70" fill="none" stroke={c} strokeOpacity="0.25" strokeWidth="2" strokeDasharray="4 10" />
-        <circle cx="80" cy="10" r="5" fill={c} />
-      </svg>
-      <svg viewBox="0 0 160 160" className="absolute inset-0 animate-spin [animation-duration:10s] [animation-direction:reverse]">
-        <circle cx="80" cy="80" r="52" fill="none" stroke={c} strokeOpacity="0.35" strokeWidth="2" strokeDasharray="20 14" />
-        <circle cx="132" cy="80" r="4" fill={c} />
-      </svg>
-      <span className="absolute inset-[46px] rounded-full grid place-items-center text-white shadow-lg" style={{ background: c }}>
-        {journey === "enrich" ? <Sparkles size={28} /> : <Wand2 size={28} />}
-      </span>
-    </div>
-  );
-}
+const STATUS_TEXT: Record<Stage["status"], { label: string; cls: string }> = {
+  done: { label: "Completed", cls: "text-emerald-700 bg-emerald-50" },
+  running: { label: "In progress", cls: "text-blue-700 bg-blue-50" },
+  pending: { label: "Waiting", cls: "text-slate-500 bg-slate-100" },
+  skipped: { label: "Skipped", cls: "text-slate-500 bg-slate-100" },
+  error: { label: "Failed", cls: "text-rose-700 bg-rose-50" },
+};
 
-function Progress({ ctx, run, onCancel, cancelling }: { ctx: Ctx; run: Run; onCancel: () => void; cancelling: boolean }) {
+const clock = (t: number) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: () => void; cancelling: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
   const started = run.startedAt ? new Date(run.startedAt).getTime() : run.createdAt ? new Date(run.createdAt).getTime() : now;
   const elapsed = now - started;
   const done = run.stages.filter((s) => s.status === "done" || s.status === "skipped").length;
   const pct = Math.round((done / Math.max(1, run.stages.length)) * 100);
-  const remaining = Math.max(0, run.estimateMinutes * 60000 - elapsed);
+  const eta = started + Math.max(run.estimateMinutes * 60000, elapsed + 30000);
   const current = run.stages.find((s) => s.status === "running") || run.stages.find((s) => s.status === "pending");
-  void ctx;
+  const stat = (k: string, v: string) => <div className="min-w-0"><p className="text-[12px] text-slate-500">{k}</p><p className="text-[14.5px] font-semibold text-slate-900 mt-0.5 truncate">{v}</p></div>;
   return (
-    <div className="grid grid-cols-1 @min-[1000px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-6 items-start">
-      <section className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center overflow-hidden">
-        <Orb journey={run.journey} />
-        <p className="mt-6 text-[20px] font-bold text-slate-900">{run.status === "queued" ? "Starting your build…" : current?.label || "Finishing up…"}</p>
-        <p className="mt-1.5 text-[13.5px] text-slate-500 min-h-[20px]">{current?.detail || "This runs in the background. You can leave and come back any time."}</p>
-        <div className="mt-6 h-2.5 rounded-full bg-slate-100 overflow-hidden">
-          <div className={cx("h-full rounded-full transition-all duration-700", run.journey === "enrich" ? "bg-[#C94C1E]" : "bg-indigo-600")} style={{ width: `${Math.max(4, pct)}%` }} />
+    <div className="space-y-5">
+      <section className="bg-white rounded-xl border border-slate-200 px-6 py-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{run.status === "queued" ? "Queued" : "Running"}</p>
+            <p className="text-[17px] font-semibold text-slate-900 mt-1">{current ? `Step ${Math.min(run.stages.length, done + 1)} of ${run.stages.length}: ${current.label}` : "Finishing up"}</p>
+            {current?.detail && <p className="text-[13px] text-slate-500 mt-1">{current.detail}</p>}
+          </div>
+          <button type="button" onClick={onCancel} disabled={cancelling} className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Square size={13} />Stop</button>
         </div>
-        <div className="mt-3 flex items-center justify-between text-[12.5px] text-slate-500">
-          <span>{pct}% · step {Math.min(run.stages.length, done + 1)} of {run.stages.length}</span>
-          <span className="tabular-nums">{fmtDur(elapsed)} elapsed</span>
+        <div className="mt-4 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-slate-900 transition-all duration-700" style={{ width: `${Math.max(3, pct)}%` }} /></div>
+        <div className="mt-4 grid grid-cols-2 @min-[700px]:grid-cols-5 gap-4">
+          {stat("Progress", `${pct}%`)}
+          {stat("Started", clock(started))}
+          {stat("Elapsed", fmtDur(elapsed))}
+          {stat("Estimated finish", clock(eta))}
+          {stat("Batches", `${run.batches.done} of ${run.batches.total || "–"}`)}
         </div>
-        <div className="mt-6 grid grid-cols-3 gap-3 text-left">
-          {[
-            ["Estimated total", `~${run.estimateMinutes < 60 ? `${run.estimateMinutes} min` : `${Math.round(run.estimateMinutes / 6) / 10} h`}`],
-            ["Time left", remaining > 0 ? `~${fmtDur(remaining)}` : "Almost done"],
-            ["Batches", `${run.batches.done}/${run.batches.total || "–"}`],
-          ].map(([k, v]) => <div key={k} className="rounded-xl bg-slate-50 px-3 py-2.5"><p className="text-[11.5px] text-slate-500">{k}</p><p className="text-[15px] font-bold text-slate-900 mt-0.5">{v}</p></div>)}
-        </div>
-        <p className="mt-5 text-[12px] text-slate-400">The time depends on how many accounts there are and how busy the enrichment service is. It&apos;s measured live, so the estimate gets better as each batch finishes.</p>
-        <button type="button" onClick={onCancel} disabled={cancelling} className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-rose-600 disabled:opacity-50"><Square size={13} />Stop this build</button>
+        <p className="mt-4 text-[12.5px] text-slate-500">This runs in the background, so you can leave this page. Time depends on the number of accounts and how busy the enrichment service is.</p>
       </section>
-      <section className="bg-white rounded-2xl border border-slate-200/80 p-6">
-        <h3 className="text-[16px] font-bold text-slate-900 mb-4">What Harvin is doing</h3>
-        <ol className="space-y-1">
-          {run.stages.map((s, i) => (
-            <li key={s.key} className={cx("flex gap-4 rounded-xl px-3 py-3 transition-colors", s.status === "running" && (run.journey === "enrich" ? "bg-[#FFF7F3]" : "bg-indigo-50/60"))}>
-              <span className={cx("w-8 h-8 rounded-full grid place-items-center shrink-0 text-[13px] font-bold",
-                s.status === "done" ? "bg-emerald-500 text-white" : s.status === "skipped" ? "bg-slate-200 text-slate-500" : s.status === "error" ? "bg-rose-500 text-white"
-                  : s.status === "running" ? (run.journey === "enrich" ? "bg-[#C94C1E] text-white" : "bg-indigo-600 text-white") : "bg-slate-100 text-slate-400")}>
-                {s.status === "done" ? <Check size={16} strokeWidth={3} /> : s.status === "running" ? <Loader2 size={16} className="animate-spin" /> : s.status === "error" ? <X size={15} /> : i + 1}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className={cx("text-[14px] font-semibold", s.status === "pending" ? "text-slate-400" : "text-slate-900")}>{s.label}</p>
-                {s.detail && <p className="text-[12.5px] text-slate-500 mt-0.5">{s.detail}</p>}
-              </div>
-              {s.startedAt && s.endedAt && <span className="text-[11.5px] text-slate-400 whitespace-nowrap self-center">{fmtDur(new Date(s.endedAt).getTime() - new Date(s.startedAt).getTime())}</span>}
-            </li>
-          ))}
-        </ol>
+      <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px]">
+            <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50 border-b border-slate-200">
+              <th className="px-5 py-3 w-12">#</th><th className="px-5 py-3">Step</th><th className="px-5 py-3 w-36">Status</th><th className="px-5 py-3">Details</th><th className="px-5 py-3 w-28">Started</th><th className="px-5 py-3 w-28">Duration</th>
+            </tr></thead>
+            <tbody>
+              {run.stages.map((s, i) => {
+                const st = STATUS_TEXT[s.status];
+                const dur = s.startedAt ? (s.endedAt ? new Date(s.endedAt).getTime() : now) - new Date(s.startedAt).getTime() : 0;
+                return (
+                  <tr key={s.key} className="border-t border-slate-100 text-[13.5px]">
+                    <td className="px-5 py-3 text-slate-400 tabular-nums">{i + 1}</td>
+                    <td className={cx("px-5 py-3 font-medium", s.status === "pending" ? "text-slate-400" : "text-slate-900")}>{s.label}</td>
+                    <td className="px-5 py-3"><span className={cx("inline-flex items-center gap-1.5 h-6 px-2 rounded-md text-[12px] font-medium", st.cls)}>{s.status === "running" && <Loader2 size={12} className="animate-spin" />}{st.label}</span></td>
+                    <td className="px-5 py-3 text-slate-600">{s.detail || "—"}</td>
+                    <td className="px-5 py-3 text-slate-500 tabular-nums">{s.startedAt ? clock(new Date(s.startedAt).getTime()) : "—"}</td>
+                    <td className="px-5 py-3 text-slate-500 tabular-nums">{s.startedAt ? fmtDur(dur) : "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );
@@ -248,7 +241,7 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
                                     <td className="px-3 py-2"><CellView c={l.fields.job_title} /></td>
                                     <td className="px-3 py-2"><CellView c={l.fields.email} /></td>
                                     <td className="px-3 py-2"><CellView c={l.fields.linkedin_url} link /></td>
-                                    <td className="px-3 py-2"><span className={cx("inline-flex h-6 px-2 items-center rounded-md text-[11.5px] font-semibold", l.source === "found" ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600")}>{l.source === "found" ? `Found${l.tier ? ` · ${l.tier}` : ""}` : "Your sheet"}</span></td>
+                                    <td className="px-3 py-2"><span className={cx("inline-flex h-6 px-2 items-center rounded-md text-[11.5px] font-semibold", l.source === "found" ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600")}>{l.source === "found" ? `Found${/^P(\d+)_/.test(l.tier) ? ` · priority ${l.tier.match(/^P(\d+)_/)?.[1]}` : ""}` : "Your sheet"}</span></td>
                                   </tr>
                                 ))}
                               </tbody>
@@ -315,25 +308,22 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   const running = run ? live(run.status) : false;
   return (
     <div className="max-w-[1600px]">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800 mb-2"><ArrowLeft size={15} />All builds</button>
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800 mb-2"><ArrowLeft size={15} />Builds</button>
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{error}</p>}
       {!run && !error && <div className="h-80 rounded-2xl bg-slate-100 animate-pulse" />}
       {run && (
         <>
           <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className={cx("w-11 h-11 rounded-xl grid place-items-center shrink-0", run.journey === "enrich" ? "bg-[#FEF3EE] text-[#C94C1E]" : "bg-indigo-50 text-indigo-600")}>{run.journey === "enrich" ? <Building2 size={21} /> : <Wand2 size={21} />}</span>
-              <div className="min-w-0">
-                <p className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400">{run.journey === "enrich" ? "Enrich existing data" : "Generate from scratch"}{run.workspace ? ` · ${run.workspace}` : ""}</p>
-                <h1 className="text-[26px] leading-tight font-bold text-slate-900 tracking-tight truncate">{running ? run.name : `Results: ${run.name}`}</h1>
-              </div>
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{run.journey === "enrich" ? "Enrich existing data" : "Generate from scratch"}{run.workspace ? ` · ${run.workspace}` : ""}</p>
+              <h1 className="text-[26px] leading-tight font-semibold text-slate-900 mt-1 truncate">{run.name}</h1>
             </div>
             <div className="flex items-center gap-2">
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
               {!running && <Btn onClick={() => ctx.go("candidates")} icon={<ExternalLink size={15} />}>New Recommendations</Btn>}
             </div>
           </div>
-          {running && <Progress ctx={ctx} run={run} onCancel={cancel} cancelling={cancelling} />}
+          {running && <Progress run={run} onCancel={cancel} cancelling={cancelling} />}
           {!running && run.status === "cancelled" && <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[13.5px] text-slate-700">{run.message || "This build was stopped."}</p>}
           {!running && run.status === "error" && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{run.message || "This build couldn't finish."} {run.errors[0] ? `(${run.errors[0]})` : ""}</p>}
           {!running && showProgress && <div className="mb-6"><StepsList run={run} /></div>}

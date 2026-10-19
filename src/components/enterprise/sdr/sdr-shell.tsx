@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, BarChart3, Building2, CalendarDays, CircleHelp, ClipboardList, FileText, Home, LogOut, Mail, Megaphone,
-  PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Trophy, User, Inbox as InboxIcon,
+  PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Target, Trophy, User, Inbox as InboxIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -32,13 +32,14 @@ export const SDR_NAV: Item[] = [
   },
   { key: "meetings", label: "Meetings", href: "/meetings", icon: CalendarDays, match: (p) => starts(p, "/meetings") },
   {
-    key: "database", label: "Database", href: "/data-building", icon: Building2,
+    key: "database", label: "Data Building", href: "/data-building", icon: Building2,
     match: (p) => starts(p, "/data-building") || starts(p, "/accounts") || starts(p, "/leads") || starts(p, "/watchlists"),
     subs: [
       { label: "TAL Builder", href: "/data-building", match: (p) => starts(p, "/data-building") || starts(p, "/accounts") || starts(p, "/leads") },
       { label: "Watchlists", href: "/watchlists", match: (p) => starts(p, "/watchlists") },
     ],
   },
+  { key: "tal", label: "Active TAL", href: "/active-tal", icon: Target, match: (p) => starts(p, "/active-tal") },
   { key: "intelligence", label: "Intelligence", href: "/signals", icon: Radio, match: (p) => starts(p, "/signals") },
   { key: "tasks", label: "Tasks", href: "/tasks", icon: ClipboardList, match: (p) => starts(p, "/tasks") },
   {
