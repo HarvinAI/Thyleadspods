@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, CalendarDays, Eye, LayoutGrid, List, Mail, MoreVertical, Plus, Send, Upload, Users, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
+import { isDemoCompanyUser, isDemoLogin } from "@/lib/enterprise/demo-company";
 import { Badge, Button, Kpi, KpiRow, Page, PageHeader, SearchBox, SelectPill, Table, Tabs, Td, cx } from "@/components/enterprise/head/kit";
 import { DEMO_CAMPAIGN_KPIS, DEMO_HEAD_CAMPAIGNS, type HeadCampaignCard } from "@/lib/enterprise/head-demo-campaigns";
 
@@ -169,7 +169,8 @@ export default function HeadCampaigns() {
       .then((j: { campaigns?: HeadCampaignCard[]; projects?: ProjectRef[] }) => {
         if (cancelled) return;
         setProjects(j.projects || []);
-        setRows(j.campaigns && j.campaigns.length > 0 ? j.campaigns : demo ? DEMO_HEAD_CAMPAIGNS : []);
+        const real = j.campaigns || [];
+        setRows(isDemoLogin(user.email) ? [...real, ...DEMO_HEAD_CAMPAIGNS] : real.length > 0 ? real : demo ? DEMO_HEAD_CAMPAIGNS : []);
       })
       .catch(() => { if (!cancelled) setRows(demo ? DEMO_HEAD_CAMPAIGNS : []); });
     return () => { cancelled = true; };

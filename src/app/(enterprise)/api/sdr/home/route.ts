@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isDemoCompanyId } from "@/lib/enterprise/demo-company";
+import { isDemoIdentity } from "@/lib/enterprise/demo-company";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import ClientCampaign from "@/lib/models/client-campaign";
@@ -173,7 +173,7 @@ export async function GET(req: NextRequest) {
   const today = todayKey();
   const day = dayKey(req.nextUrl.searchParams.get("day") || "") || today;
   const projectIds = me.projectIds;
-  const demoCo = isDemoCompanyId(me.companyId);
+  const demoCo = isDemoIdentity(me);
   if (projectIds.length === 0 && demoCo) return NextResponse.json(demoPayload(me.name, day, today));
 
   await connectDB();

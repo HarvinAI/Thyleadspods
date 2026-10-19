@@ -14,6 +14,8 @@ import { proratedTargetByMonth } from "@/lib/enterprise/command-center";
 import { countsAsAchieved } from "@/lib/client-data";
 import { getCalendarEvents } from "@/lib/google-calendar";
 import { dayKey, dayKeyToDate, daysInRange, rangeLabel, todayKey } from "@/lib/day-key";
+import { isDemoLogin } from "@/lib/enterprise/demo-company";
+import { demoCommandCenter } from "@/lib/enterprise/head-demo-cc-payload";
 import {
   clockLabel,
   comparisonLabel,
@@ -145,6 +147,17 @@ export async function GET(req: NextRequest) {
   const range: DateRange = custom || resolveRange(preset);
   const prev = previousRange(range);
   const today = todayKey();
+
+  if (isDemoLogin(actorEmail)) {
+    const name = ent.name || actorEmail.split("@")[0];
+    return NextResponse.json(demoCommandCenter({
+      company: ent.company?.name || "Workspace",
+      person: { name, firstName: name.split(/\s+/)[0], email: actorEmail, avatarUrl: "" },
+      range: { ...range, label: rangeLabel(range.from, range.to), preset, comparison: comparisonLabel(range), prev },
+      preset,
+      today,
+    }));
+  }
 
   await connectDB();
 

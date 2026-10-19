@@ -4,6 +4,7 @@ import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
 import DialerCallFeedback from "@/lib/models/dialer-call-feedback";
 import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { isDemoEnterpriseActor } from "@/lib/enterprise/demo-linkedin";
+import { isDemoLogin } from "@/lib/enterprise/demo-company";
 import { parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
 import { callsAcrossAccounts } from "@/lib/dialer-calls";
 import { ownersForCalls } from "@/lib/dialer-owners";
@@ -19,7 +20,7 @@ export type SdrContext = { me: SdrIdentity; seat: SdrSeat; demo: boolean };
 export async function sdrDialerContext(actor: string): Promise<SdrContext | NextResponse> {
   const me = await sdrIdentity(actor, { allowAe: true });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
-  const demo = await isDemoEnterpriseActor(me.email).catch(() => false);
+  const demo = isDemoLogin(me.actor) || await isDemoEnterpriseActor(me.email).catch(() => false);
   await connectDB();
   const grant = await DialerSeatGrant.findOne({ memberEmail: me.email })
     .select("seatEmail canCall number")

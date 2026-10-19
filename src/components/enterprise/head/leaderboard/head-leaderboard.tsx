@@ -5,7 +5,7 @@ import { PageLoader } from "@/components/page-loader";
 import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, Crown, Download, Info, Star, Target, Trophy, Zap } from "lucide-react";
 import { Avatar, Button, Card, Page, PageHeader, Pagination, SelectPill, cx } from "@/components/enterprise/head/kit";
 import { useAuth } from "@/lib/auth-context";
-import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
+import { isDemoCompanyUser, isDemoLogin } from "@/lib/enterprise/demo-company";
 import { DEMO_LEADERBOARD, DEMO_LEADER_INSIGHTS, DEMO_TOP_CAMPAIGNS, DEMO_TOP_INDUSTRIES, between } from "@/lib/enterprise/head-demo-ops";
 
 type ApiRow = { email: string; name: string; rank: number; score: number; stats: Record<string, number> };
@@ -104,9 +104,10 @@ export default function HeadLeaderboard({ actorEmail }: { actorEmail: string }) 
 
   const rows: Row[] = useMemo(() => {
     const live = (api || []).filter((r) => (r.stats.happened ?? r.score ?? 0) > 0);
-    const base = demo ? (live.length > 0 ? (api || []).map(enrich) : DEMO_LEADERBOARD) : (api || []).map(enrichLive);
+    const padded = isDemoLogin(actorEmail) ? [...live.map(enrich), ...DEMO_LEADERBOARD] : null;
+    const base = padded || (demo ? (live.length > 0 ? (api || []).map(enrich) : DEMO_LEADERBOARD) : (api || []).map(enrichLive));
     return [...base].sort((a, b) => b[metric] - a[metric] || a.name.localeCompare(b.name));
-  }, [api, metric, demo]);
+  }, [api, metric, demo, actorEmail]);
   const insights = demo
     ? (rows[0] ? [`${rows[0].name} leads the team on ${metricLabelFor(metric).toLowerCase()} ${period.toLowerCase()}.`, ...DEMO_LEADER_INSIGHTS.slice(1)] : [...DEMO_LEADER_INSIGHTS])
     : rows[0] && rows[0][metric] > 0

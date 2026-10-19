@@ -12,7 +12,7 @@ import {
   TONE, ViewLink, cx, type Tone,
 } from "@/components/enterprise/head/kit";
 import { DEMO_AES, DEMO_CAMPAIGNS, REJECTION_REASONS } from "@/lib/enterprise/head-demo";
-import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
+import { isDemoCompanyUser, isDemoLogin } from "@/lib/enterprise/demo-company";
 import { demoMeetings, fromDetail, statusOf, type HeadMeeting, type MeetingStatusLabel } from "@/lib/enterprise/head-demo-meetings";
 import InteractionsDrawer from "@/components/enterprise/head/meetings/interactions-drawer";
 import FloatingMenu from "@/components/floating-menu";
@@ -156,7 +156,7 @@ export default function MeetingsScreen() {
           if (m) out.push(m);
         }
       }
-      setRows(out.length > 0 ? out : demoCo ? demoMeetings() : []);
+      setRows(isDemoLogin(actor) ? [...out, ...demoMeetings()] : out.length > 0 ? out : demoCo ? demoMeetings() : []);
     } catch {
       if (demoCo) setRows(demoMeetings());
       else { setRows([]); setError("Couldn't load meetings — check your connection and refresh."); }

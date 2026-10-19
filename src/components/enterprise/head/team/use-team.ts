@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { DEMO_SDRS, type DemoSdr } from "@/lib/enterprise/head-demo";
-import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
+import { isDemoCompanyUser, isDemoLogin } from "@/lib/enterprise/demo-company";
 
 export type TeamSdr = DemoSdr & { real: boolean; projectId: string };
 
@@ -32,6 +32,7 @@ function projectIdFor(companyId: string, email: string): string {
 export function useTeam(): { sdrs: TeamSdr[]; loading: boolean; real: boolean; company: string; demo: boolean } {
   const { user } = useAuth();
   const demo = isDemoCompanyUser(user);
+  const padded = isDemoLogin(user?.email);
   const [state, setState] = useState<{ sdrs: TeamSdr[]; loading: boolean; real: boolean; company: string }>({
     sdrs: [], loading: true, real: false, company: "",
   });
@@ -39,13 +40,14 @@ export function useTeam(): { sdrs: TeamSdr[]; loading: boolean; real: boolean; c
     if (!user?.email) return;
     let cancelled = false;
     const companyId = user.companyId || "";
+    const extra: TeamSdr[] = padded ? DEMO_SDRS.map((d) => ({ ...d, real: false, projectId: "" })) : [];
     fetch(`/api/enterprise/team?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { members?: ApiMember[]; company?: { name?: string } } | null) => {
         if (cancelled) return;
         const members = (j?.members || []).filter((m) => (m.entRole || "sdr") === "sdr");
         if (members.length === 0) {
-          setState((s) => ({ ...s, loading: false, company: j?.company?.name || "" }));
+          setState((s) => ({ ...s, sdrs: extra, loading: false, company: j?.company?.name || "" }));
           return;
         }
         const sdrs: TeamSdr[] = members.map((m, i) => {
@@ -68,11 +70,12 @@ export function useTeam(): { sdrs: TeamSdr[]; loading: boolean; real: boolean; c
             projectId: projectIdFor(companyId, m.email),
           };
         });
-        setState({ sdrs, loading: false, real: true, company: j?.company?.name || "" });
+        const taken = new Set(sdrs.map((x) => x.email.toLowerCase()));
+        setState({ sdrs: [...sdrs, ...extra.filter((x) => !taken.has(x.email))], loading: false, real: true, company: j?.company?.name || "" });
       })
       .catch(() => { if (!cancelled) setState((s) => ({ ...s, loading: false })); });
     return () => { cancelled = true; };
-  }, [user?.email, user?.companyId, demo]);
+  }, [user?.email, user?.companyId, demo, padded]);
   return { ...state, demo };
 }
 

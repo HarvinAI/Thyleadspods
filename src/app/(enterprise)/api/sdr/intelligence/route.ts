@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isDemoCompanyId } from "@/lib/enterprise/demo-company";
+import { isDemoIdentity } from "@/lib/enterprise/demo-company";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import ProjectAccount from "@/lib/models/project-account";
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
       });
     }
   }
-  if (accs.length === 0 && isDemoCompanyId(me.companyId)) {
+  if (accs.length === 0 && isDemoIdentity(me)) {
     demo = true;
     lastUpdated = new Date(Date.now() - 40 * 60_000).toISOString();
     accs = DEMO_INTEL_ACCOUNTS.map((a) => ({

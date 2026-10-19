@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isDemoCompanyId } from "@/lib/enterprise/demo-company";
+import { isDemoIdentity } from "@/lib/enterprise/demo-company";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { loadCompanyTargets, meetingsLookup } from "@/lib/enterprise/member-targets";
@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
   const trendRange: DateRange = { from: shiftDay(range.to, -(trendN - 1)), to: range.to };
   const trendDays = daysOf(trendRange);
   const projectIds = me.projectIds;
-  const demoCo = isDemoCompanyId(me.companyId);
+  const demoCo = isDemoIdentity(me);
 
   await connectDB();
   const [projects, campaigns, snapshots, meetings, heyLinks, templates] = projectIds.length

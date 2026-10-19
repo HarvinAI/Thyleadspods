@@ -3,11 +3,13 @@ import { isDemoProject } from "@/lib/thyleads/demo-data";
 export { isDemoProject };
 
 import { DEMO_COMPANY_ID } from "@/lib/enterprise/demo-enterprise";
+import { isDemoLogin } from "@/lib/enterprise/demo-company";
 
 
 export async function isDemoEnterpriseActor(email: string): Promise<boolean> {
   const e = String(email || "").toLowerCase().trim();
   if (!e) return false;
+  if (isDemoLogin(e)) return true;
   const { connectDB } = await import("@/lib/mongodb");
   const { default: UserModel } = await import("@/lib/models/user");
   await connectDB();

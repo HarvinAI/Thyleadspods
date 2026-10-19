@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isDemoCompanyId } from "@/lib/enterprise/demo-company";
+import { isDemoIdentity } from "@/lib/enterprise/demo-company";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import Watchlist from "@/lib/models/watchlist";
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let meta: { id: string; name: string; description: string; starred: boolean; count: number; icp: unknown; mine: boolean; createdAt: string | null };
   let rows: Row[];
   if (isDemoWatchlistId(id)) {
-    const d = isDemoCompanyId(me.companyId) ? demoDetail(id) : null;
+    const d = isDemoIdentity(me) ? demoDetail(id) : null;
     if (!d) return NextResponse.json({ error: "Watchlist not found" }, { status: 404 });
     demo = true;
     meta = d.watchlist;

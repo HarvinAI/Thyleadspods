@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
 import { enterpriseActor } from "@/lib/enterprise/enterprise";
 import { DEMO_COMPANY_ID } from "@/lib/enterprise/demo-enterprise";
+import { isDemoLogin } from "@/lib/enterprise/demo-company";
 import { seatCalls } from "@/app/(enterprise)/api/sdr/dialer/shared";
 import { demoSdrCalls, type SdrCallRow } from "@/lib/enterprise/sdr-demo-dialer";
 
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
     .lean<Array<{ email: string; name?: string; entRole?: string }>>();
   const team: Member[] = members.map((m) => ({ email: m.email.toLowerCase(), name: m.name || m.email, role: m.entRole === "ent_admin" ? "Head of Sales" : "SDR" }));
 
-  if (me.companyId === DEMO_COMPANY_ID) {
+  if (me.companyId === DEMO_COMPANY_ID || isDemoLogin(actor)) {
     const callers = team.length ? team : [{ email: "sdrdemo@harvin.ai", name: "Marcus Hale", role: "SDR" }];
     const since = from.getTime();
     const rows: HeadCallRow[] = demoSdrCalls()

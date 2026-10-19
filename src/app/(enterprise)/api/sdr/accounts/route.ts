@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isDemoCompanyId } from "@/lib/enterprise/demo-company";
+import { isDemoIdentity } from "@/lib/enterprise/demo-company";
 import { narrowToWorkspace, sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { ACCOUNT_STAGES, SIZE_ORDER, countBy, csvOf, loadAccountBook, type SdrAccountRow } from "@/lib/enterprise/sdr-book";
 import { DEMO_SDR_ACCOUNTS } from "@/lib/enterprise/sdr-demo-accounts";
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
 
   const book = await loadAccountBook(narrowToWorkspace(me, sp.get("workspace") || ""), sp.get("fresh") === "1");
-  const live = book.rows.length > 0 || !isDemoCompanyId(me.companyId);
+  const live = book.rows.length > 0 || !isDemoIdentity(me);
   const rows = live ? book.rows : DEMO_SDR_ACCOUNTS;
 
   const val = (k: string) => { const v = (sp.get(k) || "").trim(); return v === ALL ? "" : v; };
