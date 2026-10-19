@@ -9,7 +9,7 @@ import { Avatar } from "@/components/enterprise/head/kit";
 import { PageLoader } from "@/components/page-loader";
 import { useAeData } from "../ae-ui";
 
-type Workspace = { email: string; name: string; title: string; clients: string[] };
+type Workspace = { email: string; name: string; title: string; clients: string[]; mine: boolean };
 
 export default function AeWorkspaces() {
   const { user } = useAuth();
@@ -62,7 +62,10 @@ export default function AeWorkspaces() {
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar name={w.name} size={38} />
                   <div className="min-w-0">
-                    <p className="text-[14px] font-semibold text-[#1A1714] truncate">{w.name}</p>
+                    <p className="text-[14px] font-semibold text-[#1A1714] truncate">
+                      {w.name}
+                      {w.mine && <span className="ml-2 align-middle px-1.5 py-0.5 rounded bg-[#F6E3D7] text-[10.5px] font-semibold uppercase tracking-wide text-[#C94C1E]">Reports to you</span>}
+                    </p>
                     <p className="text-[12px] text-[#8A7E70] truncate">{w.title} · {w.email}</p>
                   </div>
                 </div>

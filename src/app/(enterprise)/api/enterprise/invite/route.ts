@@ -64,6 +64,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "That person already belongs to another workspace" }, { status: 409 });
   }
 
+  let reportsToAes: string[] | null = null;
+  if (targetRole === "sdr") {
+    const wanted = Array.from(new Set((Array.isArray(body.aes) ? body.aes : []).map((e: unknown) => String(e || "").toLowerCase().trim()).filter(Boolean))) as string[];
+    if (wanted.length > 0) {
+      const found = await UserModel.find({ email: { $in: wanted }, companyId: actor.companyId, accountType: "enterprise", entRole: "ae" })
+        .select("email").lean<Array<{ email: string }>>();
+      if (found.length !== wanted.length) {
+        return NextResponse.json({ error: "Pick account executives from this company" }, { status: 400 });
+      }
+      reportsToAes = wanted;
+    } else if (!existing) {
+      const anyAe = await UserModel.exists({ companyId: actor.companyId, accountType: "enterprise", entRole: "ae" });
+      if (anyAe) return NextResponse.json({ error: "Choose at least one account executive this SDR reports to" }, { status: 400 });
+    }
+  }
+
   const token = crypto.randomBytes(24).toString("hex");
   await UserModel.updateOne(
     { email },
@@ -83,6 +99,7 @@ export async function POST(req: NextRequest) {
         inviteToken: token,
         invitedBy: actor.email,
         invitedAt: new Date(),
+        ...(reportsToAes ? { reportsToAes } : {}),
       },
       $setOnInsert: { verified: false, password: "" },
     },

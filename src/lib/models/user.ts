@@ -26,6 +26,7 @@ const UserSchema = new Schema({
   companyId: { type: String, default: "", index: true },
   entRole: { type: String, enum: ["", "ent_admin", "sdr", "ae"], default: "" },
   reportsTo: { type: String, default: "" },
+  reportsToAes: { type: [String], default: undefined },
   inviteToken: { type: String, default: "" },
   inviteTokenExpiresAt: { type: Date, default: null },
   region: { type: String, default: "" },

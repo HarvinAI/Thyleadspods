@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Clock, Download, MoreHorizontal, Plus, RefreshCw, Trash2, User, UserCheck, Users, X } from "lucide-react";
+import { AlertTriangle, Check, Clock, Download, MoreHorizontal, Plus, RefreshCw, Trash2, User, UserCheck, Users, X } from "lucide-react";
 import { Avatar, Badge, Button, Card, Page, PageHeader, Pagination, SearchBox, SelectPill, cx, type Tone } from "@/components/enterprise/head/kit";
 import { StatTile } from "@/components/enterprise/head/dialer/stat-tile";
 import { useAuth } from "@/lib/auth-context";
@@ -12,7 +12,7 @@ import MonthlyTargets from "./monthly-targets";
 
 type Member = {
   id: string; name: string; email: string; role: string; status: string; verified: boolean;
-  accountType?: string; entRole?: string; rosterOnly?: boolean; region?: string; reportsTo?: string; demo?: boolean;
+  accountType?: string; entRole?: string; rosterOnly?: boolean; region?: string; reportsTo?: string; reportsToAes?: string[]; demo?: boolean;
 };
 type Pending = { id: string; name: string; email: string; createdAt?: string };
 
@@ -48,6 +48,41 @@ function Overlay({ title, onClose, children }: { title: string; onClose: () => v
   );
 }
 
+function AePicker({ options, value, onChange }: { options: Member[]; value: string[]; onChange: (v: string[]) => void }) {
+  const [q, setQ] = useState("");
+  const shown = options.filter((a) => `${a.name} ${a.email} ${a.region || ""}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const toggle = (email: string) => onChange(value.includes(email) ? value.filter((e) => e !== email) : [...value, email]);
+  return (
+    <div>
+      {options.length > 6 && (
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search account executives"
+          className="mb-2 w-full h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#C94C1E]" />
+      )}
+      <ul className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+        {shown.map((a) => {
+          const on = value.includes(a.email.toLowerCase());
+          return (
+            <li key={a.id}>
+              <button type="button" onClick={() => toggle(a.email.toLowerCase())} className={cx("w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50", on && "bg-[#FEF6F1]")}>
+                <span className={cx("w-4 h-4 rounded border grid place-items-center shrink-0", on ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "border-slate-300")}>{on && <Check size={11} strokeWidth={3} />}</span>
+                <Avatar name={a.name || a.email} size={28} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-medium text-slate-800 truncate">{a.name || a.email}</span>
+                  <span className="block text-[11.5px] text-slate-500 truncate">{a.email}{a.region ? ` · ${a.region}` : ""}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {shown.length === 0 && <li className="px-3 py-4 text-center text-[12.5px] text-slate-400">No account executives match.</li>}
+      </ul>
+      <p className={cx("mt-2 text-[12px]", value.length === 0 ? "text-amber-700" : "text-slate-500")}>
+        {value.length === 0 ? "Pick at least one account executive." : `${value.length} selected`}
+      </p>
+    </div>
+  );
+}
+
 export default function HeadTeamSettings({ actorEmail }: { actorEmail: string }) {
   const { user } = useAuth();
   const [members, setMembers] = useState<Member[] | null>(null);
@@ -62,10 +97,11 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [invite, setInvite] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", role: "sdr" as "sdr" | "ae", region: "" });
+  const [form, setForm] = useState({ name: "", email: "", role: "sdr" as "sdr" | "ae", region: "", aes: [] as string[] });
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteErr, setInviteErr] = useState("");
-  const [reassign, setReassign] = useState<Member | null>(null);
+  const [aeEdit, setAeEdit] = useState<{ member: Member; aes: string[] } | null>(null);
+  const [missingOnly, setMissingOnly] = useState(false);
   const [handover, setHandover] = useState<{ member: Member; footprint: Record<string, number>; toId: string; keepMeetings: boolean } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Member | null>(null);
 
@@ -94,12 +130,17 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
 
   const byEmail = useMemo(() => new Map(rows.map((m) => [m.email.toLowerCase(), m])), [rows]);
   const head = rows.find((m) => m.entRole === "ent_admin");
+  const aeOptions = useMemo(() => rows.filter((m) => m.entRole === "ae" && !m.demo), [rows]);
+  const aesOf = (m: Member): string[] => (m.reportsToAes || []).map((e) => e.toLowerCase());
+  const needsAe = (m: Member): boolean => !m.demo && (m.entRole || "sdr") === "sdr" && aesOf(m).length === 0;
+  const sdrsUnder = (ae: Member): Member[] => rows.filter((m) => (m.entRole || "sdr") === "sdr" && aesOf(m).includes(ae.email.toLowerCase()));
   const reportsToName = (m: Member): string => {
     if (m.demo) return m.reportsTo || "";
     if (m.entRole === "ent_admin") return "";
-    if (m.entRole === "ae") return m.reportsTo ? byEmail.get(m.reportsTo.toLowerCase())?.name || m.reportsTo : "Head of Sales";
-    return head?.name || user?.name || "";
+    if (m.entRole === "ae") return head?.name || user?.name || "Head of SDR";
+    return aesOf(m).map((e) => byEmail.get(e)?.name || e).join(", ");
   };
+  const missingCount = rows.filter(needsAe).length;
 
   const territories = useMemo(() => Array.from(new Set(rows.map((m) => m.region || "All"))).sort(), [rows]);
 
@@ -109,10 +150,11 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
       if (role !== "All Roles" && (ROLE_LABEL[m.entRole || "sdr"] || "SDR") !== role) return false;
       if (territory !== "All Territories" && (m.region || "All") !== territory) return false;
       if (status !== "All Statuses" && statusOf(m) !== status) return false;
+      if (missingOnly && !needsAe(m)) return false;
       if (s && !`${m.name} ${m.email} ${ROLE_LABEL[m.entRole || "sdr"]}`.toLowerCase().includes(s)) return false;
       return true;
     });
-  }, [rows, q, role, territory, status]);
+  }, [rows, q, role, territory, status, missingOnly]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const pageRows = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
@@ -132,8 +174,9 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
   async function sendInvite(again?: Member) {
     const payload = again
       ? { actor: actorEmail, name: again.name, email: again.email, role: again.entRole === "ae" ? "ae" : "sdr", region: again.region || "" }
-      : { actor: actorEmail, name: form.name.trim(), email: form.email.trim().toLowerCase(), role: form.role, region: form.region.trim() };
+      : { actor: actorEmail, name: form.name.trim(), email: form.email.trim().toLowerCase(), role: form.role, region: form.region.trim(), aes: form.role === "sdr" ? form.aes : [] };
     if (!payload.name || !payload.email) { setInviteErr("Name and email are required"); return; }
+    if (!again && form.role === "sdr" && aeOptions.length > 0 && form.aes.length === 0) { setInviteErr("Choose at least one account executive this SDR reports to"); return; }
     if (again) setBusy(again.id); else setInviteBusy(true);
     setInviteErr("");
     try {
@@ -141,7 +184,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { if (again) flash("err", j.error || "Could not resend"); else setInviteErr(j.error || "Could not send the invite"); return; }
       flash("ok", again ? `Invite resent to ${again.email}` : `Invite sent to ${payload.email}`);
-      if (!again) { setInvite(false); setForm({ name: "", email: "", role: "sdr", region: "" }); }
+      if (!again) { setInvite(false); setForm({ name: "", email: "", role: "sdr", region: "", aes: [] }); }
       void load();
     } catch { if (again) flash("err", "Network error"); else setInviteErr("Network error"); }
     finally { setBusy(""); setInviteBusy(false); }
@@ -182,7 +225,13 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
     URL.revokeObjectURL(url);
   }
 
-  const sdrOptions = rows.filter((m) => (m.entRole === "sdr" || m.entRole === "ent_admin") && !m.demo);
+  async function saveAes() {
+    if (!aeEdit || aeEdit.aes.length === 0) return;
+    const m = aeEdit.member;
+    const names = aeEdit.aes.map((e) => byEmail.get(e)?.name || e);
+    await patch(m, { reportsToAes: aeEdit.aes }, `${m.name || m.email} now reports to ${names.join(", ")}`);
+    setAeEdit(null);
+  }
 
   return (
     <Page>
@@ -225,6 +274,18 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
 
       <MonthlyTargets actorEmail={actorEmail} />
 
+      {missingCount > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <AlertTriangle size={17} className="text-amber-600 shrink-0" />
+          <p className="flex-1 min-w-[220px] text-[13.5px] text-amber-900">
+            <b>{missingCount} SDR{missingCount === 1 ? "" : "s"}</b> {missingCount === 1 ? "doesn't" : "don't"} report to an account executive yet. Every SDR needs at least one.
+          </p>
+          {aeOptions.length === 0
+            ? <span className="text-[12.5px] text-amber-800">Invite an account executive first.</span>
+            : <Button onClick={() => { setMissingOnly((v) => !v); setPage(1); }}>{missingOnly ? "Show everyone" : "Show them"}</Button>}
+        </div>
+      )}
+
       <Card>
         <div className="flex items-center gap-2.5 flex-wrap mb-3">
           <SearchBox placeholder="Search name, email, or role..." value={q} onChange={(v) => { setQ(v); setPage(1); }} className="w-[420px] max-w-full" />
@@ -260,7 +321,29 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
                     <td className="px-3 py-3 text-slate-600">{m.email}</td>
                     <td className="px-3 py-3"><Badge tone={ROLE_TONE[r] || "slate"}>{ROLE_LABEL[r] || "SDR"}</Badge></td>
                     <td className="px-3 py-3"><span className="px-2.5 py-1 rounded-md bg-slate-100 text-[12.5px] text-slate-700">{m.region || "All"}</span></td>
-                    <td className="px-3 py-3 text-slate-600">{reportsToName(m) || "—"}</td>
+                    <td className="px-3 py-3 text-slate-600 max-w-[280px]">
+                      {!m.demo && r === "sdr" ? (
+                        aesOf(m).length > 0 ? (
+                          <button type="button" onClick={() => setAeEdit({ member: m, aes: aesOf(m) })} title="Change reporting AEs" className="flex flex-wrap gap-1 text-left">
+                            {aesOf(m).slice(0, 2).map((e) => (
+                              <span key={e} className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[12px] text-emerald-800">{byEmail.get(e)?.name || e}</span>
+                            ))}
+                            {aesOf(m).length > 2 && <span className="px-1.5 py-0.5 text-[12px] text-slate-500">+{aesOf(m).length - 2}</span>}
+                          </button>
+                        ) : aeOptions.length > 0 ? (
+                          <button type="button" onClick={() => setAeEdit({ member: m, aes: [] })} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-[12px] font-semibold text-amber-800 hover:bg-amber-100">
+                            <AlertTriangle size={12} /> Assign AE
+                          </button>
+                        ) : <span className="text-[12px] text-amber-700">No AEs yet</span>
+                      ) : (
+                        <>
+                          <span>{reportsToName(m) || "—"}</span>
+                          {!m.demo && r === "ae" && sdrsUnder(m).length > 0 && (
+                            <span className="block text-[11.5px] text-slate-400">{sdrsUnder(m).length === 1 ? "1 SDR reports" : `${sdrsUnder(m).length} SDRs report`} to them</span>
+                          )}
+                        </>
+                      )}
+                    </td>
                     <td className="px-3 py-3"><Badge tone={st === "Active" ? "green" : st === "Invited" ? "amber" : "red"} dot>{st}</Badge></td>
                     <td className="px-3 py-3 text-right relative whitespace-nowrap">
                       {st === "Invited" && <button type="button" onClick={() => void sendInvite(m)} className="mr-6 text-[13px] font-semibold text-blue-600 underline underline-offset-2 hover:text-blue-700">Resend</button>}
@@ -276,7 +359,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
                                 {!isMe && r !== "ent_admin" && <button type="button" onClick={() => { setMenu(""); void patch(m, { entRole: "ent_admin" }, `${m.name} is now Head of SDR`); }} className="block w-full px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left">Make Head of SDR</button>}
                                 {!isMe && r !== "sdr" && <button type="button" onClick={() => { setMenu(""); void patch(m, { entRole: "sdr" }, `${m.name} is now an SDR`); }} className="block w-full px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left">Make SDR</button>}
                                 {!isMe && r !== "ae" && <button type="button" onClick={() => { setMenu(""); void patch(m, { entRole: "ae" }, `${m.name} is now an Account Executive`); }} className="block w-full px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left">Make Account Executive</button>}
-                                {r === "ae" && <button type="button" onClick={() => { setMenu(""); setReassign(m); }} className="block w-full px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left">Change who they report to</button>}
+                                {r === "sdr" && aeOptions.length > 0 && <button type="button" onClick={() => { setMenu(""); setAeEdit({ member: m, aes: aesOf(m) }); }} className="block w-full px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left">Change reporting AEs</button>}
                                 {!isMe && <button type="button" onClick={() => { setMenu(""); setConfirmDelete(m); }} className="w-full px-3.5 py-2 text-[13px] text-rose-600 hover:bg-rose-50 inline-flex items-center gap-2"><Trash2 size={13} /> Remove from team</button>}
                                 {isMe && <p className="px-3.5 py-2 text-[12.5px] text-slate-500">This is you.</p>}
                               </>
@@ -309,19 +392,29 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
                 <option value="sdr">SDR</option><option value="ae">Account Executive</option>
               </select>
             </label>
+            {form.role === "sdr" && (
+              <div>
+                <p className="text-[13px] font-semibold text-slate-700 mb-1.5">Reports to <span className="font-normal text-slate-500">(at least one account executive)</span></p>
+                {aeOptions.length > 0
+                  ? <AePicker options={aeOptions} value={form.aes} onChange={(aes) => setForm({ ...form, aes })} />
+                  : <p className="text-[12.5px] text-amber-700">There are no account executives yet. Invite one, then assign this SDR to them.</p>}
+              </div>
+            )}
             {inviteErr && <p className="text-[12.5px] text-rose-600">{inviteErr}</p>}
             <Button variant="primary" onClick={() => void sendInvite()} className="w-full">{inviteBusy ? "Sending…" : "Send invite"}</Button>
           </div>
         </Overlay>
       )}
 
-      {reassign && (
-        <Overlay title={`Who does ${reassign.name} report to?`} onClose={() => setReassign(null)}>
-          <select defaultValue={reassign.reportsTo || ""} onChange={(e) => { const v = e.target.value; void patch(reassign, { reportsTo: v }, v ? `${reassign.name} now reports to ${byEmail.get(v)?.name || v}` : `${reassign.name} is unassigned`); setReassign(null); }}
-            className="w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] bg-white focus:outline-none focus:border-[#C94C1E]">
-            <option value="">Unassigned</option>
-            {sdrOptions.map((s) => <option key={s.id} value={s.email}>{s.name} · {s.email}</option>)}
-          </select>
+      {aeEdit && (
+        <Overlay title={`Who does ${aeEdit.member.name || aeEdit.member.email} report to?`} onClose={() => setAeEdit(null)}>
+          <p className="text-[13px] text-slate-600 mb-3">Choose the account executives this SDR books meetings for and reports to.</p>
+          <AePicker options={aeOptions} value={aeEdit.aes} onChange={(aes) => setAeEdit({ ...aeEdit, aes })} />
+          <div className="mt-5 flex justify-end gap-2">
+            <Button onClick={() => setAeEdit(null)}>Cancel</Button>
+            <button type="button" disabled={aeEdit.aes.length === 0 || busy === aeEdit.member.id} onClick={() => void saveAes()}
+              className="h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-40 disabled:cursor-not-allowed">Save</button>
+          </div>
         </Overlay>
       )}
 

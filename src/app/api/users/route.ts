@@ -111,6 +111,7 @@ export async function GET(req: NextRequest) {
       accountType?: string;
       entRole?: string;
       reportsTo?: string;
+      reportsToAes?: string[];
       region?: string;
     };
     return {
@@ -126,6 +127,7 @@ export async function GET(req: NextRequest) {
       accountType: x.accountType || "agency",
       entRole: x.entRole || "",
       reportsTo: x.reportsTo || "",
+      reportsToAes: Array.isArray(x.reportsToAes) ? x.reportsToAes : [],
       region: x.region || "",
     };
   });
@@ -327,6 +329,25 @@ export async function PATCH(req: NextRequest) {
       }
     }
     update.reportsTo = to;
+  }
+
+  if (Array.isArray(body.reportsToAes)) {
+    if (!actorCompany && role !== "superadmin") {
+      return NextResponse.json({ error: "Only the head of sales can choose which AEs an SDR reports to" }, { status: 403 });
+    }
+    if (target.accountType !== "enterprise" || target.entRole !== "sdr") {
+      return NextResponse.json({ error: "Only an SDR reports to account executives" }, { status: 400 });
+    }
+    const wanted = Array.from(new Set((body.reportsToAes as unknown[]).map((e) => String(e || "").toLowerCase().trim()).filter(Boolean)));
+    if (wanted.length === 0) {
+      return NextResponse.json({ error: "Every SDR needs at least one account executive to report to" }, { status: 400 });
+    }
+    const aes = await UserModel.find({ email: { $in: wanted }, companyId: target.companyId || "", accountType: "enterprise", entRole: "ae" })
+      .select("email").lean<Array<{ email: string }>>();
+    if (aes.length !== wanted.length) {
+      return NextResponse.json({ error: "Pick account executives from this company" }, { status: 400 });
+    }
+    update.reportsToAes = wanted;
   }
 
   if (typeof body.podId === "string" && role === "superadmin") {

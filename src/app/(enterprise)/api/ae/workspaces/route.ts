@@ -12,8 +12,8 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const [sdrs, projects] = await Promise.all([
     UserModel.find({ companyId: me.companyId, accountType: "enterprise", entRole: "sdr" })
-      .select("email name jobTitle").sort({ name: 1 })
-      .lean<Array<{ email: string; name?: string; jobTitle?: string }>>(),
+      .select("email name jobTitle reportsToAes").sort({ name: 1 })
+      .lean<Array<{ email: string; name?: string; jobTitle?: string; reportsToAes?: string[] }>>(),
     Project.find({ companyId: me.companyId, sdrEmail: { $ne: "" } }).select("id clientName sdrEmail")
       .lean<Array<{ id: string; clientName?: string; sdrEmail?: string }>>(),
   ]);
@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
   const workspaces = sdrs.map((s) => {
     const email = s.email.toLowerCase();
     const clients = (byEmail.get(email) || []).sort((a, b) => a.localeCompare(b));
-    return { email, name: s.name || email.split("@")[0], title: s.jobTitle || "SDR", clients };
-  });
+    const mine = (s.reportsToAes || []).some((e) => String(e).toLowerCase() === me.email);
+    return { email, name: s.name || email.split("@")[0], title: s.jobTitle || "SDR", clients, mine };
+  }).sort((a, b) => Number(b.mine) - Number(a.mine));
   return NextResponse.json({ workspaces });
 }
