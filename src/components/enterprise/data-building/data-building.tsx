@@ -111,13 +111,13 @@ export default function DataBuilding() {
 
       {!focused && (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 mb-4">
-            <div className="min-w-0">
+          <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-between gap-x-6 gap-y-3 mb-4">
+            <div className="min-w-0 flex-1">
               <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{TITLE[primary].title}</h1>
               <p className="text-[15px] text-slate-500 mt-1">{TITLE[primary].sub}</p>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-              <UsageBar used={s?.talCompany || 0} limit={s?.limit || 5000} />
+            <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-end gap-3 shrink-0">
+              <UsageBar used={s?.talCompany || 0} limit={s?.limit || 5000} compact />
               {primary === "builder" && <Btn onClick={() => setCapacity(true)} icon={<Sparkles size={16} />} className="h-11 border-[#F3C3AE] text-[#C94C1E] hover:bg-[#FEF3EE]">Add TAL Capacity</Btn>}
               <div ref={setHeaderSlot} className="flex flex-wrap items-center gap-2.5 empty:hidden" />
             </div>

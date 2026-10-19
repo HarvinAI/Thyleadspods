@@ -94,7 +94,20 @@ export function leadKeyOf(f: Record<string, string>): string {
   return name ? `n:${name}|${dom}` : "";
 }
 
-export async function mergeLeads(projectId: string, input: ImportLead[]): Promise<{ added: number; updated: number; filled: number }> {
+export function withNames(f: Record<string, string>): Record<string, string> {
+  const out = { ...f };
+  const full = String(out.full_name || "").trim().replace(/\s+/g, " ");
+  if (full && (!out.first_name || !out.last_name)) {
+    const parts = full.split(" ");
+    if (!out.first_name) out.first_name = parts[0];
+    if (!out.last_name && parts.length > 1) out.last_name = parts.slice(1).join(" ");
+  }
+  if (!full && (out.first_name || out.last_name)) out.full_name = `${out.first_name || ""} ${out.last_name || ""}`.trim();
+  return out;
+}
+
+export async function mergeLeads(projectId: string, raw: ImportLead[]): Promise<{ added: number; updated: number; filled: number }> {
+  const input = raw.map((l) => ({ fields: withNames(l.fields) }));
   await connectDB();
   const doc = await LeadsSheet.findOne({ projectId }).select("rows columns").lean<{ rows?: Array<{ id: string; extras?: Record<string, unknown>; importedAt?: Date | null }>; columns?: Col[] } | null>();
   const rows = (doc?.rows || []).map((r) => ({ ...r, extras: { ...(r.extras || {}) } }));

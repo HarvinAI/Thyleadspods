@@ -404,10 +404,9 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
   const headerActions = (
     <>
-      <Btn variant="primary" onClick={() => setModal("add")} icon={<Plus size={17} />} className="h-11 px-5">Add Accounts</Btn>
-      <Btn onClick={() => ctx.go("candidates", { status: "relevant" })} className="h-11 border-[#F3C3AE] text-[#C94C1E] hover:bg-[#FEF3EE]">Review Recommendations</Btn>
       <Btn onClick={() => setModal("export")} icon={<Download size={16} />} className="h-11">Export</Btn>
       <KebabMenu width={230} trigger={<span className="grid place-items-center w-11 h-11 rounded-xl border border-slate-200 bg-white"><MoreHorizontal size={18} /></span>} items={[
+        { label: "Add accounts", icon: Plus, onClick: () => setModal("add") },
         { label: "Assign accounts", icon: UserCog, hidden: !head, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts to assign."); return; } setTarget(selected); setModal("assign"); } },
         { label: "Replace accounts", icon: Repeat, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts you want to replace."); return; } setTarget(selected); setModal("replace"); } },
         { label: "Upload sheet", icon: Plus, onClick: ctx.openUpload },
