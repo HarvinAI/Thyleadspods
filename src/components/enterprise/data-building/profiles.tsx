@@ -46,7 +46,7 @@ export default function Profiles({ ctx }: { ctx: Ctx }) {
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <p className="text-[14px] text-slate-500">{list.length} profile{list.length === 1 ? "" : "s"} · {data?.summary.activeProfiles || 0} active · {data?.summary.accounts.toLocaleString() || 0} accounts in your database</p>
-        <Btn variant="primary" onClick={ctx.createProfile} icon={<Plus size={17} />} className="h-11 px-5">Create ICP Profile</Btn>
+        <Btn variant="primary" onClick={ctx.createProfile} icon={<Plus size={17} />} className="h-11 px-5">New build</Btn>
       </div>
 
       {loading && !data && <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-5">{[0, 1].map((i) => <div key={i} className="h-64 rounded-2xl bg-slate-100 animate-pulse" />)}</div>}
@@ -54,8 +54,8 @@ export default function Profiles({ ctx }: { ctx: Ctx }) {
       {data && list.length === 0 && (
         <div className="bg-white rounded-2xl border border-slate-200/80">
           <EmptyState icon={<Target size={26} />} title="No ICP profiles yet"
-            body="An ICP profile describes the accounts you want to win. Harvin scores every account in your database against it and lists the matches in Accounts."
-            action={<><Btn variant="primary" onClick={ctx.createProfile} icon={<Plus size={16} />}>Create ICP Profile</Btn><Btn onClick={ctx.openUpload}>Upload Sheet</Btn></>} />
+            body="An ICP profile describes the accounts you want to win, plus the lead titles to find. You create one when you start a build."
+            action={<><Btn variant="primary" onClick={ctx.openUpload} icon={<Plus size={16} />}>Enrich my data</Btn><Btn onClick={ctx.createProfile}>Generate from scratch</Btn></>} />
         </div>
       )}
 

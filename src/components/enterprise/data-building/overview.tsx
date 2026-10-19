@@ -2,11 +2,13 @@
 
 import type { ReactNode } from "react";
 import {
-  Archive, BadgeCheck, CircleDot, FileSpreadsheet, FileUp, ShieldBan, Sparkles, Target, TriangleAlert, UserCheck, UserMinus, Users, UserRoundSearch, XCircle,
+  Archive, BadgeCheck, CircleDot, FileUp, ShieldBan, Sparkles, Target, TriangleAlert, UserCheck, UserMinus, Users, UserRoundSearch, XCircle,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { GhostBtn, Modal, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, type Base, type Summary } from "@/components/enterprise/data-building/shared";
+import type { Base, Summary } from "@/components/enterprise/data-building/shared";
+import JourneyPicker from "@/components/enterprise/data-building/journeys";
+import { RunCard, useRuns } from "@/components/enterprise/data-building/builds-list";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
 export type Activity = { kind: string; title: string; detail: string; actor: string; at: string | null };
@@ -73,27 +75,26 @@ export function CapacityModal({ used, limit, onClose }: { used: number; limit: n
   );
 }
 
-export default function Overview({ ctx, data, loading, error }: { ctx: Ctx; data: OverviewResp | null; loading: boolean; error: string }) {
-  const s = data?.summary;
+export default function Overview({ ctx, data, loading, error, onStart }: { ctx: Ctx; data: OverviewResp | null; loading: boolean; error: string; onStart: (j?: "enrich" | "generate") => void }) {
+  const runs = useRuns(ctx.actor, ctx.version, 3);
   const m = data?.metrics;
   const a = data?.attention;
   const dots = (v: number | undefined) => (loading || v === undefined ? "…" : v.toLocaleString());
-  const empty = !!s && (s.profiles === 0 || s.accounts === 0);
 
   return (
     <div className="space-y-6">
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
 
-      {empty && (
-        <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-indigo-100 bg-gradient-to-r from-[#F7F8FF] to-white px-6 py-5">
-          <span className="w-12 h-12 rounded-xl bg-white border border-indigo-100 text-indigo-600 grid place-items-center shrink-0"><Target size={22} /></span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[16px] font-bold text-slate-900">{s?.accounts === 0 ? "Start by uploading your accounts" : "Build your first ICP profile"}</p>
-            <p className="text-[13.5px] text-slate-500 mt-0.5">{s?.accounts === 0 ? "Upload a sheet with the required fields. Harvin scores every account against your ICP profiles." : "Define your ideal customer profile and Harvin will recommend the best accounts in your database."}</p>
+      <JourneyPicker onPick={onStart} />
+
+      {runs && runs.length > 0 && (
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-[17px] font-bold text-slate-900">Recent builds</h3>
+            <button type="button" onClick={() => ctx.go("builds")} className="text-[13px] font-semibold text-[#C94C1E] hover:underline">View all</button>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Btn variant="primary" onClick={ctx.createProfile} icon={<Target size={16} />}>Create ICP Profile</Btn>
-            <Btn onClick={ctx.openUpload} icon={<FileSpreadsheet size={16} />}>Upload Sheet</Btn>
+          <div className="grid grid-cols-1 @min-[1000px]:grid-cols-3 gap-4">
+            {runs.slice(0, 3).map((r) => <RunCard key={r.id} run={r} onOpen={() => ctx.go("builds", { build: r.id })} />)}
           </div>
         </section>
       )}

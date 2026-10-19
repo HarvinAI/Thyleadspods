@@ -1,0 +1,113 @@
+import mongoose, { Schema } from "mongoose";
+
+const StageSchema = new Schema({
+  key: { type: String, required: true },
+  label: { type: String, required: true },
+  status: { type: String, enum: ["pending", "running", "done", "skipped", "error"], default: "pending" },
+  detail: { type: String, default: "" },
+  startedAt: { type: Date, default: null },
+  endedAt: { type: Date, default: null },
+}, { _id: false });
+
+const TaskSchema = new Schema({
+  id: { type: String, required: true },
+  kind: { type: String, enum: ["score", "leads", "fresh", "linkedin"], required: true },
+  domains: { type: [String], default: [] },
+  jobId: { type: String, default: "" },
+  status: { type: String, enum: ["pending", "running", "done", "error"], default: "pending" },
+  attempts: { type: Number, default: 0 },
+  progress: { type: String, default: "" },
+  error: { type: String, default: "" },
+  startedAt: { type: Date, default: null },
+  endedAt: { type: Date, default: null },
+}, { _id: false });
+
+const BuildRunSchema = new Schema({
+  id: { type: String, required: true, unique: true },
+  companyId: { type: String, required: true, index: true },
+  projectId: { type: String, required: true },
+  actor: { type: String, default: "", lowercase: true },
+  actorName: { type: String, default: "" },
+  journey: { type: String, enum: ["enrich", "generate"], required: true },
+  name: { type: String, default: "" },
+  profileId: { type: String, default: "" },
+  icp: { type: Schema.Types.Mixed, default: {} },
+  context: { type: Schema.Types.Mixed, default: {} },
+  scoring: { type: Boolean, default: true },
+  uploads: { type: Schema.Types.Mixed, default: {} },
+  status: { type: String, enum: ["queued", "running", "done", "partial", "error", "cancelled"], default: "queued", index: true },
+  stages: { type: [StageSchema], default: [] },
+  tasks: { type: [TaskSchema], default: [] },
+  counts: { type: Schema.Types.Mixed, default: {} },
+  estimateMinutes: { type: Number, default: 0 },
+  message: { type: String, default: "" },
+  errors: { type: [String], default: [] },
+  startedAt: { type: Date, default: null },
+  finishedAt: { type: Date, default: null },
+  leaseUntil: { type: Date, default: null },
+  addedToTal: { type: Number, default: 0 },
+}, { timestamps: true, minimize: false });
+
+BuildRunSchema.index({ companyId: 1, createdAt: -1 });
+BuildRunSchema.index({ status: 1, leaseUntil: 1 });
+
+const BuildAccountSchema = new Schema({
+  runId: { type: String, required: true, index: true },
+  companyId: { type: String, required: true },
+  projectId: { type: String, required: true },
+  domain: { type: String, required: true },
+  name: { type: String, default: "" },
+  source: { type: String, enum: ["uploaded", "from_leads", "discovered"], default: "uploaded" },
+  input: { type: Schema.Types.Mixed, default: {} },
+  enriched: { type: Schema.Types.Mixed, default: {} },
+  estimated: { type: Schema.Types.Mixed, default: {} },
+  score: { type: Number, default: null },
+  confidence: { type: String, default: "" },
+  reason: { type: String, default: "" },
+  passed: { type: Boolean, default: null },
+  contactStatus: { type: String, default: "" },
+  leadSearched: { type: Boolean, default: false },
+  excluded: { type: String, default: "" },
+  addedToTal: { type: Boolean, default: false },
+}, { timestamps: true, minimize: false });
+
+BuildAccountSchema.index({ runId: 1, domain: 1 }, { unique: true });
+BuildAccountSchema.index({ runId: 1, score: -1 });
+
+const BuildLeadSchema = new Schema({
+  runId: { type: String, required: true, index: true },
+  companyId: { type: String, required: true },
+  projectId: { type: String, required: true },
+  key: { type: String, required: true },
+  accountDomain: { type: String, default: "" },
+  source: { type: String, enum: ["uploaded", "found"], default: "uploaded" },
+  input: { type: Schema.Types.Mixed, default: {} },
+  enriched: { type: Schema.Types.Mixed, default: {} },
+  matchedTier: { type: String, default: "" },
+}, { timestamps: true, minimize: false });
+
+BuildLeadSchema.index({ runId: 1, key: 1 }, { unique: true });
+BuildLeadSchema.index({ runId: 1, accountDomain: 1 });
+
+const BuildContextSchema = new Schema({
+  companyId: { type: String, required: true, unique: true },
+  overview: { type: String, default: "" },
+  products: { type: String, default: "" },
+  won: { type: String, default: "" },
+  lost: { type: String, default: "" },
+  clients: { type: String, default: "" },
+  dnc: { type: String, default: "" },
+  updatedBy: { type: String, default: "" },
+}, { timestamps: true });
+
+function model(name: string, schema: Schema) {
+  if (mongoose.models[name]) delete mongoose.models[name];
+  const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };
+  if (schemas.modelSchemas?.[name]) delete schemas.modelSchemas[name];
+  return mongoose.model(name, schema);
+}
+
+export const BuildRun = model("BuildRun", BuildRunSchema);
+export const BuildAccount = model("BuildAccount", BuildAccountSchema);
+export const BuildLead = model("BuildLead", BuildLeadSchema);
+export const BuildContext = model("BuildContext", BuildContextSchema);

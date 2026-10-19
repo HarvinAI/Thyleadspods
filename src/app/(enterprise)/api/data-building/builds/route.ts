@@ -1,0 +1,308 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import { BuildAccount, BuildContext, BuildLead, BuildRun } from "@/lib/models/build-run";
+import IcpProfile from "@/lib/models/icp-profile";
+import TalAccount from "@/lib/models/tal-account";
+import EnterpriseCompany from "@/lib/models/enterprise-company";
+import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
+import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
+import { logActivity, monthlyChanges, TAL_CHANGE_LIMIT } from "@/lib/enterprise/data-building";
+import { TAL_LIMIT, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
+import { ACCOUNT_FIELDS, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
+import { leadKeyOf } from "@/lib/enterprise/build-import";
+import { advance, stagesFor } from "@/lib/enterprise/build-runner";
+import { health } from "@/lib/enterprise/leadgen";
+import { runOnce } from "@/lib/background-sync";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+
+const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
+const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
+const str = (v: unknown, max = 4000) => String(v ?? "").trim().slice(0, max);
+const list = (v: unknown, max = 50) => (Array.isArray(v) ? v.map((x) => str(x, 120)).filter(Boolean).slice(0, max) : []);
+const num = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+
+async function me(actor: string) {
+  const m = await sdrIdentity(actor, { allowHead: true });
+  return m && m.companyId ? m : null;
+}
+
+function canSee(m: SdrIdentity, run: { companyId: string; projectId: string }) {
+  return run.companyId === m.companyId && m.projectIds.includes(run.projectId);
+}
+
+type RunDoc = {
+  id: string; companyId: string; projectId: string; name: string; journey: string; status: string; stages: Array<Record<string, unknown>>; tasks: Array<{ kind: string; status: string; domains: string[] }>;
+  counts: Record<string, number>; estimateMinutes: number; message: string; errors: string[]; createdAt: Date; startedAt: Date | null; finishedAt: Date | null;
+  icp: Record<string, unknown>; context: Record<string, unknown>; uploads: Record<string, unknown>; scoring: boolean; actorName: string; addedToTal: number; profileId: string;
+};
+
+function runOut(r: RunDoc, workspace: string) {
+  return {
+    id: r.id, name: r.name, journey: r.journey, status: r.status, stages: r.stages, counts: r.counts || {}, estimateMinutes: r.estimateMinutes,
+    message: r.message, errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, addedToTal: r.addedToTal || 0,
+    batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
+  };
+}
+
+export async function GET(req: NextRequest) {
+  const sp = req.nextUrl.searchParams;
+  const m = await me(sp.get("actor") || "");
+  if (!m) return bad("Unauthorized", 403);
+  await connectDB();
+  const view = sp.get("view") || "list";
+  const ws = new Map(m.projects.map((p) => [p.id, p.clientName]));
+
+  if (view === "context") {
+    const [ctx, company] = await Promise.all([
+      BuildContext.findOne({ companyId: m.companyId }).lean<Record<string, string> | null>(),
+      EnterpriseCompany.findOne({ companyId: m.companyId }).select("name domain").lean<{ name?: string; domain?: string } | null>(),
+    ]);
+    return NextResponse.json({ context: ctx || {}, company: { name: company?.name || "", domain: company?.domain || "" }, projects: m.projects, head: !!m.head });
+  }
+
+  if (view === "health") {
+    const h = await health();
+    return NextResponse.json({ ok: h.ok, busy: !!h.json?.busy, limits: h.json?.limits || {} });
+  }
+
+  if (view === "list") {
+    const runs = await BuildRun.find({ companyId: m.companyId, projectId: { $in: m.projectIds } }).sort({ createdAt: -1 }).limit(Number(sp.get("limit")) || 20).lean<RunDoc[]>();
+    return NextResponse.json({ runs: runs.map((r) => runOut(r, ws.get(r.projectId) || "")) });
+  }
+
+  const id = sp.get("id") || "";
+  const run = await BuildRun.findOne({ id }).lean<RunDoc | null>();
+  if (!run || !canSee(m, run)) return bad("Build not found", 404);
+
+  if (view === "run") {
+    if (run.status === "queued" || run.status === "running") runOnce(`build:${id}`, 3000, () => advance(id));
+    return NextResponse.json({ run: runOut(run, ws.get(run.projectId) || "") });
+  }
+
+  if (view === "results") {
+    const q = (sp.get("q") || "").trim().toLowerCase();
+    const filter = sp.get("filter") || "all";
+    const per = Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
+    const page = Math.max(1, Number(sp.get("page")) || 1);
+    const base: Record<string, unknown> = { runId: id };
+    if (filter === "fit") base.passed = true;
+    if (filter === "excluded") base.excluded = { $ne: "" };
+    else base.excluded = "";
+    if (filter === "pending") base.addedToTal = false;
+    if (q) base.$or = [{ domain: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }, { name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }];
+    const total = await BuildAccount.countDocuments(base);
+    const pages = Math.max(1, Math.ceil(total / per));
+    const p = Math.min(page, pages);
+    const accts = await BuildAccount.find(base).sort({ score: -1, name: 1 }).skip((p - 1) * per).limit(per).lean<Array<{
+      domain: string; name: string; source: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>;
+      score: number | null; confidence: string; reason: string; passed: boolean | null; contactStatus: string; excluded: string; addedToTal: boolean;
+    }>>();
+    const leads = await BuildLead.find({ runId: id, accountDomain: { $in: accts.map((a) => a.domain) } }).lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>();
+    const tal = await TalAccount.find({ companyId: m.companyId, projectId: run.projectId, domain: { $in: accts.map((a) => a.domain) } }).select("domain state").lean<Array<{ domain: string; state?: string }>>();
+    const stateBy = new Map(tal.map((t) => [t.domain, t.state || "candidate"]));
+    const cell = (f: { key: string }, a: { input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string> }) => {
+      const up = String(a.input?.[f.key] || "").trim();
+      if (up) return { value: up, state: "uploaded" };
+      const en = String(a.enriched?.[f.key] || "").trim();
+      if (en) return { value: en, state: "enriched" };
+      const es = String(a.estimated?.[f.key] || "").trim();
+      if (es) return { value: es, state: "estimated" };
+      return { value: "", state: "missing" };
+    };
+    const [counts] = await Promise.all([
+      BuildAccount.aggregate<{ _id: null; all: number; fit: number; excluded: number; added: number }>([
+        { $match: { runId: id } },
+        { $group: { _id: null, all: { $sum: { $cond: [{ $eq: ["$excluded", ""] }, 1, 0] } }, fit: { $sum: { $cond: [{ $and: [{ $eq: ["$passed", true] }, { $eq: ["$excluded", ""] }] }, 1, 0] } }, excluded: { $sum: { $cond: [{ $ne: ["$excluded", ""] }, 1, 0] } }, added: { $sum: { $cond: ["$addedToTal", 1, 0] } } } },
+      ]),
+    ]);
+    return NextResponse.json({
+      run: runOut(run, ws.get(run.projectId) || ""),
+      accountFields: ACCOUNT_FIELDS.filter((f) => f.key !== "company_name" && f.key !== "domain").map((f) => ({ key: f.key, label: f.label })),
+      leadFields: LEAD_FIELDS.filter((f) => !["first_name", "last_name", "company_name", "company_domain"].includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
+      counts: counts[0] || { all: 0, fit: 0, excluded: 0, added: 0 },
+      total, page: p, pages, per,
+      items: accts.map((a) => ({
+        domain: a.domain, name: a.name || a.input?.company_name || a.domain, source: a.source, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed,
+        excluded: a.excluded, inTal: stateBy.get(a.domain) === "active",
+        fields: Object.fromEntries(ACCOUNT_FIELDS.map((f) => { const c = cell(f, a); return [f.key, a.source === "discovered" && c.state === "uploaded" ? { ...c, state: "enriched" } : c]; })),
+        leads: leads.filter((l) => l.accountDomain === a.domain).map((l) => ({
+          key: l.key, source: l.source, tier: l.matchedTier || "",
+          name: l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim(),
+          fields: Object.fromEntries(LEAD_FIELDS.map((f) => [f.key, l.source === "found"
+            ? (String(l.input?.[f.key] || "").trim() ? { value: String(l.input[f.key]).trim(), state: "enriched" } : { value: "", state: "missing" })
+            : cell(f, { input: l.input || {}, enriched: l.enriched || {}, estimated: {} })])),
+        })),
+      })),
+    });
+  }
+
+  return bad("Unknown view");
+}
+
+function cleanRows(raw: unknown, fields: typeof ACCOUNT_FIELDS, max: number): Array<Record<string, string>> {
+  if (!Array.isArray(raw)) return [];
+  const keys = new Set(fields.map((f) => f.key));
+  const out: Array<Record<string, string>> = [];
+  for (const r of raw.slice(0, max) as Array<Record<string, unknown>>) {
+    if (!r || typeof r !== "object") continue;
+    const row: Record<string, string> = {};
+    for (const [k, v] of Object.entries(r)) if (keys.has(k)) { const s = str(v, 500); if (s) row[k] = s; }
+    out.push(row);
+  }
+  return out;
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const m = await me(str(body.actor, 200));
+  if (!m) return bad("Unauthorized", 403);
+  await connectDB();
+  const action = str(body.action, 40);
+
+  if (action === "create") {
+    const journey = body.journey === "generate" ? "generate" : "enrich";
+    const projectId = str(body.projectId, 120) || (m.projectIds.length === 1 ? m.projectIds[0] : "");
+    if (!projectId || !m.projectIds.includes(projectId)) return bad(m.head ? "Choose which SDR workspace this data is for." : "Your workspace isn't set up yet.");
+    const icpIn = (body.icp || {}) as Record<string, unknown>;
+    const icp = {
+      name: str(icpIn.name, 120), description: str(icpIn.description, 2000), customerProfile: str(icpIn.customerProfile, 2000),
+      industries: list(icpIn.industries), locations: list(icpIn.locations), technologies: list(icpIn.technologies), fundingStages: list(icpIn.fundingStages),
+      sizeMin: num(icpIn.sizeMin), sizeMax: num(icpIn.sizeMax), revenueMin: num(icpIn.revenueMin), revenueMax: num(icpIn.revenueMax),
+      businessModel: str(icpIn.businessModel, 20), titles: list(icpIn.titles, 25),
+    };
+    if (!icp.name) return bad("Give this ICP a name.");
+    if (icp.industries.length === 0) return bad("Pick at least one target industry.");
+    if (icp.titles.length === 0) return bad("Add at least one lead title, e.g. CEO.");
+    if (!icp.customerProfile && !icp.description) return bad("Describe the companies you want to target.");
+
+    const ctxIn = (body.context || {}) as Record<string, unknown>;
+    const context = journey === "generate" ? {
+      overview: str(ctxIn.overview), products: str(ctxIn.products), won: str(ctxIn.won), lost: str(ctxIn.lost), clients: str(ctxIn.clients, 20000), dnc: str(ctxIn.dnc, 20000),
+    } : {};
+    if (journey === "generate" && !context.overview) return bad("Tell us what your company does.");
+
+    const accounts = journey === "enrich" ? cleanRows(body.accounts, ACCOUNT_FIELDS, 5000) : [];
+    const leads = journey === "enrich" ? cleanRows(body.leads, LEAD_FIELDS, 10000) : [];
+    if (journey === "enrich" && accounts.length === 0 && leads.length === 0) return bad("Upload an accounts sheet, a leads sheet, or both.");
+
+    const seen = new Set<string>();
+    const acctDocs: Array<Record<string, unknown>> = [];
+    let invalid = 0, dupes = 0;
+    for (const a of accounts) {
+      const d = normDomain(a.domain || "");
+      if (!d) { invalid += 1; continue; }
+      if (seen.has(d)) { dupes += 1; continue; }
+      seen.add(d);
+      acctDocs.push({ domain: d, name: a.company_name || d, source: "uploaded", input: { ...a, domain: d } });
+    }
+    const leadSeen = new Set<string>();
+    const leadDocs: Array<Record<string, unknown>> = [];
+    let leadInvalid = 0, leadDupes = 0;
+    for (const l of leads) {
+      if (!l.full_name && (l.first_name || l.last_name)) l.full_name = `${l.first_name || ""} ${l.last_name || ""}`.trim();
+      const d = normDomain(l.company_domain || l.email || "");
+      if (d) l.company_domain = d;
+      const key = leadKeyOf(l);
+      if (!key || (!l.full_name && !l.email)) { leadInvalid += 1; continue; }
+      if (leadSeen.has(key)) { leadDupes += 1; continue; }
+      leadSeen.add(key);
+      leadDocs.push({ key, accountDomain: d, source: "uploaded", input: l });
+    }
+    const basics: IcpBasics = {
+      name: icp.name, description: icp.description || icp.customerProfile, industries: icp.industries, locations: icp.locations,
+      sizeMin: icp.sizeMin, sizeMax: icp.sizeMax, revenueMin: icp.revenueMin, revenueMax: icp.revenueMax, technologies: icp.technologies,
+      businessModel: (["B2B", "B2C", "B2B2C", "Both"].includes(icp.businessModel) ? icp.businessModel : "") as IcpBasics["businessModel"],
+    };
+    let profileId = str(body.profileId, 60);
+    const profileFields = { ...basics, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, rules: rulesFromBasics(basics) };
+    if (profileId) {
+      const upd = await IcpProfile.updateOne({ id: profileId, companyId: m.companyId }, { $set: profileFields });
+      if (upd.matchedCount === 0) profileId = "";
+    }
+    if (!profileId) {
+      const same = await IcpProfile.findOne({ companyId: m.companyId, name: icp.name }).select("id").lean<{ id: string } | null>();
+      if (same) { profileId = same.id; await IcpProfile.updateOne({ id: profileId }, { $set: profileFields }); }
+    }
+    if (!profileId) {
+      profileId = `icp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      await IcpProfile.create({ ...profileFields, id: profileId, companyId: m.companyId, status: "active", createdBy: m.email, createdByName: m.name });
+    }
+    if (journey === "generate") await BuildContext.updateOne({ companyId: m.companyId }, { $set: { ...context, updatedBy: m.email } }, { upsert: true });
+
+    const id = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const scoring = body.scoring !== false;
+    const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
+    const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
+    const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });
+    await BuildRun.create({
+      id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring,
+      uploads: {
+        accounts: accounts.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName, 200), rows: accounts.length, kept: acctDocs.length, invalid, duplicates: dupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.missing) } : null,
+        leads: leads.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 200), rows: leads.length, kept: leadDocs.length, invalid: leadInvalid, duplicates: leadDupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.missing) } : null,
+      },
+      stages: stagesFor(journey), tasks: [], counts: {}, estimateMinutes: estimate, status: "queued",
+    });
+    if (acctDocs.length) {
+      for (let i = 0; i < acctDocs.length; i += 500) {
+        await BuildAccount.insertMany(acctDocs.slice(i, i + 500).map((a) => ({ ...a, runId: id, companyId: m.companyId, projectId })), { ordered: false });
+      }
+    }
+    if (leadDocs.length) {
+      for (let i = 0; i < leadDocs.length; i += 500) {
+        await BuildLead.insertMany(leadDocs.slice(i, i + 500).map((l) => ({ ...l, runId: id, companyId: m.companyId, projectId })), { ordered: false });
+      }
+    }
+    await logActivity(m, journey === "enrich" ? "upload" : "icp", journey === "enrich" ? `Enrichment started: ${icp.name}` : `Generation started: ${icp.name}`,
+      journey === "enrich" ? `${acctDocs.length.toLocaleString()} accounts, ${leadDocs.length.toLocaleString()} leads uploaded` : `${icp.industries.join(", ")} · ${icp.titles.join(", ")}`);
+    runOnce(`build:${id}`, 1000, () => advance(id));
+    return NextResponse.json({ ok: true, id, estimateMinutes: estimate });
+  }
+
+  const id = str(body.id, 60);
+  const run = await BuildRun.findOne({ id }).lean<RunDoc | null>();
+  if (!run || !canSee(m, run)) return bad("Build not found", 404);
+
+  if (action === "cancel") {
+    if (run.status !== "queued" && run.status !== "running") return bad("This build has already finished.");
+    await BuildRun.updateOne({ id }, { $set: { status: "cancelled", finishedAt: new Date(), message: "Stopped by you. Everything finished so far is kept." } });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (action === "addToTal") {
+    const all = body.all === true;
+    const domains = Array.isArray(body.domains) ? (body.domains as unknown[]).map((d) => normDomain(String(d))).filter(Boolean) : [];
+    const q: Record<string, unknown> = { runId: id, excluded: "" };
+    if (!all) q.domain = { $in: domains };
+    else q.passed = true;
+    const picks = await BuildAccount.find(q).select("domain name").lean<Array<{ domain: string; name: string }>>();
+    if (picks.length === 0) return bad("Select at least one account.");
+    const exists = await TalAccount.find({ companyId: m.companyId, projectId: run.projectId, domain: { $in: picks.map((p) => p.domain) } }).select("domain state").lean<Array<{ domain: string; state?: string }>>();
+    const already = new Set(exists.filter((e) => e.state === "active").map((e) => e.domain));
+    const fresh = picks.filter((p) => !already.has(p.domain));
+    const active = await TalAccount.countDocuments({ companyId: m.companyId, state: "active" });
+    if (active + fresh.length > TAL_LIMIT) return bad(`Your Active TAL is limited to ${TAL_LIMIT.toLocaleString()} accounts. ${Math.max(0, TAL_LIMIT - active).toLocaleString()} slots are left.`, 409);
+    const used = await monthlyChanges(m);
+    if (used + fresh.length > TAL_CHANGE_LIMIT) return bad(`You can make ${TAL_CHANGE_LIMIT.toLocaleString()} Active TAL changes a month. ${Math.max(0, TAL_CHANGE_LIMIT - used).toLocaleString()} are left this month.`, 409);
+    const now = new Date();
+    if (fresh.length) {
+      await TalAccount.bulkWrite(fresh.map((p) => ({
+        updateOne: {
+          filter: { companyId: m.companyId, projectId: run.projectId, domain: p.domain },
+          update: { $set: { state: "active", addedToTalAt: now, addedToTalBy: m.email, stateNote: "" }, $setOnInsert: { name: p.name, profileId: run.profileId, source: "icp", status: "review", score: 0 } },
+          upsert: true,
+        },
+      })) as Parameters<typeof TalAccount.bulkWrite>[0], { ordered: false });
+    }
+    await BuildAccount.updateMany({ runId: id, domain: { $in: picks.map((p) => p.domain) } }, { $set: { addedToTal: true } });
+    const leadCount = await BuildLead.countDocuments({ runId: id, accountDomain: { $in: picks.map((p) => p.domain) } });
+    await BuildRun.updateOne({ id }, { $inc: { addedToTal: fresh.length } });
+    await logActivity(m, "tal_add", `${fresh.length.toLocaleString()} account${fresh.length === 1 ? "" : "s"} added to Active TAL`, `From ${run.name} · ${leadCount.toLocaleString()} leads moved with them`, fresh.length);
+    invalidateSdrBook(m);
+    return NextResponse.json({ ok: true, added: fresh.length, alreadyIn: picks.length - fresh.length, leads: leadCount, message: `${fresh.length.toLocaleString()} account${fresh.length === 1 ? "" : "s"} added to your Active TAL with ${leadCount.toLocaleString()} lead${leadCount === 1 ? "" : "s"}.${picks.length - fresh.length ? ` ${picks.length - fresh.length} ${picks.length - fresh.length === 1 ? "was" : "were"} already in it.` : ""}` });
+  }
+
+  return bad("Unknown action");
+}

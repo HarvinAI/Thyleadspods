@@ -16,8 +16,8 @@ import {
 import { buildTal, companyOwners, exportTal, filterTal, sortTal, talKpis, talOptions, type TalFilters } from "@/lib/enterprise/data-building-tal";
 import Notification from "@/lib/models/notification";
 import {
-  ATTRIBUTE_ORDER, BUSINESS_MODELS, CONDITIONS_FOR, TAL_LIMIT, priorityFor, scoreAccount,
-  type IcpRule, type TalPriority, type TalState,
+  ATTRIBUTE_ORDER, BUSINESS_MODELS, CONDITIONS_FOR, TAL_LIMIT, priorityFor, rulesFromBasics, scoreAccount,
+  type IcpBasics, type IcpRule, type TalPriority, type TalState,
 } from "@/lib/enterprise/data-building-rules";
 
 export const dynamic = "force-dynamic";
@@ -556,7 +556,11 @@ export async function POST(req: NextRequest) {
       technologies: strList(p.technologies),
       businessModel: (BUSINESS_MODELS as string[]).includes(bm) ? bm : "",
       rules: sanitizeRules(p.rules),
+      titles: strList(p.titles, 25),
+      customerProfile: String(p.customerProfile || "").slice(0, 2000),
+      fundingStages: strList(p.fundingStages, 10),
     };
+    if (doc.rules.length === 0) doc.rules = rulesFromBasics(doc as unknown as IcpBasics);
     const id = String(p.id || "");
     let saved: ProfileDoc | null;
     if (id) {

@@ -1,0 +1,56 @@
+"use client";
+
+import { useState } from "react";
+import { ArrowLeft, RefreshCw } from "lucide-react";
+import { Btn, dbPost, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import IcpForm, { draftFromProfile, icpErrors, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
+import type { Ctx } from "@/components/enterprise/data-building/data-building";
+import type { IcpProfileDto } from "@/lib/enterprise/data-building-rules";
+
+export default function ProfileEditor({ ctx, id, onExit }: { ctx: Ctx; id: string; onExit: () => void }) {
+  const { data, error } = useDb<Base & { profile: IcpProfileDto }>(ctx.actor, { view: "profile", id }, 0);
+  const [draft, setDraft] = useState<IcpDraft | null>(null);
+  const [loaded, setLoaded] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<"" | "save" | "regen">("");
+  if (data?.profile && loaded !== data.profile.id) { setLoaded(data.profile.id); setDraft(draftFromProfile(data.profile)); }
+
+  async function save(regenerate: boolean) {
+    if (!draft) return;
+    const e = icpErrors(draft);
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(regenerate ? "regen" : "save");
+    const r = await dbPost(ctx.actor, {
+      action: "saveProfile", generate: regenerate,
+      profile: { ...data!.profile, ...draft, id, description: draft.customerProfile, rules: [] },
+    });
+    setBusy("");
+    if (!r.ok) { ctx.say(false, String(r.json.error || "Could not save.")); return; }
+    ctx.say(true, regenerate ? "Saved and re-scored your database against this profile." : "Profile saved.");
+    ctx.refresh();
+    onExit();
+  }
+
+  return (
+    <div className="max-w-[1180px]">
+      <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800 mb-2"><ArrowLeft size={15} />ICP Profiles</button>
+      <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight mb-1">Edit ICP profile</h1>
+      <p className="text-[14px] text-slate-500 mb-6">Changes apply to new builds straight away. Re-score to update existing recommendations.</p>
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{error}</p>}
+      {!draft && !error && <div className="h-96 rounded-2xl bg-slate-100 animate-pulse" />}
+      {draft && (
+        <>
+          <IcpForm value={draft} onChange={setDraft} errors={errors} />
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-6 mt-6 border-t border-slate-100">
+            <Btn onClick={onExit} className="h-12 px-6">Cancel</Btn>
+            <div className="flex gap-2">
+              <Btn onClick={() => save(false)} busy={busy === "save"} disabled={!!busy} className="h-12 px-5">Save</Btn>
+              <Btn variant="primary" onClick={() => save(true)} busy={busy === "regen"} disabled={!!busy} icon={<RefreshCw size={16} />} className="h-12 px-6">Save & re-score</Btn>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

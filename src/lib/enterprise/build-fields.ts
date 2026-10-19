@@ -1,0 +1,70 @@
+export type BuildField = { key: string; label: string; required?: boolean; enrichable?: boolean; aliases: string[] };
+
+export const ACCOUNT_FIELDS: BuildField[] = [
+  { key: "company_name", label: "Company Name", aliases: ["company", "company name", "name", "account", "account name", "organisation", "organization"] },
+  { key: "domain", label: "Domain", required: true, aliases: ["domain", "website", "url", "site", "company domain", "company website", "web"] },
+  { key: "industry", label: "Industry", enrichable: true, aliases: ["industry", "sector", "vertical"] },
+  { key: "category", label: "Category", enrichable: true, aliases: ["category", "segment", "category or segment", "sub category", "subcategory"] },
+  { key: "business_type", label: "Business Model", enrichable: true, aliases: ["business model", "business type", "b2b b2c", "model", "type"] },
+  { key: "employee_count", label: "Employee Count", enrichable: true, aliases: ["employees", "employee count", "headcount", "company size", "size", "no of employees", "employee size"] },
+  { key: "annual_revenue", label: "Annual Revenue", aliases: ["revenue", "annual revenue", "turnover", "arr"] },
+  { key: "location", label: "Headquarters", enrichable: true, aliases: ["location", "headquarters", "hq", "city", "address", "hq location"] },
+  { key: "country", label: "Country", enrichable: true, aliases: ["country", "geo", "geography", "region"] },
+  { key: "company_linkedin_url", label: "Company LinkedIn URL", enrichable: true, aliases: ["company linkedin", "linkedin", "company linkedin url", "linkedin url", "linkedin page"] },
+  { key: "technologies", label: "Technologies", aliases: ["technologies", "tech stack", "tech", "tools"] },
+  { key: "funding_stage", label: "Funding Stage", aliases: ["funding", "funding stage", "stage", "series"] },
+];
+
+export const LEAD_FIELDS: BuildField[] = [
+  { key: "full_name", label: "Full Name", aliases: ["name", "full name", "contact name", "lead name", "contact"] },
+  { key: "first_name", label: "First Name", aliases: ["first name", "firstname", "given name"] },
+  { key: "last_name", label: "Last Name", aliases: ["last name", "lastname", "surname", "family name"] },
+  { key: "job_title", label: "Job Title", aliases: ["title", "job title", "designation", "position", "role"] },
+  { key: "email", label: "Email", aliases: ["email", "email address", "work email", "mail"] },
+  { key: "phone", label: "Phone", aliases: ["phone", "mobile", "phone number", "contact number", "number"] },
+  { key: "linkedin_url", label: "LinkedIn Profile URL", enrichable: true, aliases: ["linkedin", "linkedin url", "linkedin profile", "profile url", "person linkedin", "contact linkedin"] },
+  { key: "company_name", label: "Company Name", aliases: ["company", "company name", "account", "organisation", "organization"] },
+  { key: "company_domain", label: "Company Domain", aliases: ["domain", "website", "company domain", "company website", "url"] },
+];
+
+export const DEFAULT_TITLES = ["CEO", "CTO", "Head of Marketing", "VP of Sales"];
+export const TITLE_SUGGESTIONS = ["CEO", "Founder", "Co-Founder", "CTO", "CFO", "COO", "CMO", "CRO", "Head of Marketing", "VP of Marketing", "VP of Sales", "Head of Sales", "Head of Growth", "Head of Product", "VP Engineering", "Head of IT", "Head of Procurement", "Head of HR", "Head of Ecommerce", "Head of Finance", "Managing Director"];
+
+export type Mapping = Record<string, { column: string; manual?: boolean } | undefined>;
+
+const norm = (s: string) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+export function autoMap(fields: BuildField[], headers: string[]): Mapping {
+  const out: Mapping = {};
+  const used = new Set<string>();
+  const hs = headers.map((h) => ({ h, n: norm(h) }));
+  for (const f of fields) {
+    const exact = hs.find((x) => !used.has(x.h) && (x.n === norm(f.label) || f.aliases.includes(x.n)));
+    const loose = exact || hs.find((x) => !used.has(x.h) && f.aliases.some((a) => a.length > 3 && x.n.includes(a)));
+    if (loose) { out[f.key] = { column: loose.h }; used.add(loose.h); }
+  }
+  return out;
+}
+
+export function resolveColumn(headers: string[], pick: { column: string; manual?: boolean } | undefined): string {
+  if (!pick || !pick.column) return "";
+  if (headers.includes(pick.column)) return pick.column;
+  const n = norm(pick.column);
+  return headers.find((h) => norm(h) === n) || "";
+}
+
+export function normDomain(input: string): string {
+  let d = String(input || "").trim().toLowerCase();
+  if (!d) return "";
+  if (d.includes("@")) d = d.split("@").pop() || "";
+  d = d.replace(/^https?:\/\//, "").split("/")[0].split("?")[0].split("#")[0].replace(/^www\./, "").replace(/[.,;]+$/, "");
+  return d.includes(".") ? d : "";
+}
+
+export function estimateMinutes(o: { journey: "enrich" | "generate"; accounts: number; leadSearchAccounts: number; linkedinGaps: number; scoring: boolean }): number {
+  if (o.journey === "generate") return Math.round(4 + o.leadSearchAccounts * 0.07 + 3);
+  const scoreSec = o.scoring ? o.accounts * 3 + Math.ceil(o.accounts / 200) * 20 : 0;
+  const leadSec = o.leadSearchAccounts * 4;
+  const liSec = o.linkedinGaps * 2;
+  return Math.max(2, Math.round((scoreSec + leadSec + liSec) / 60) + 1);
+}

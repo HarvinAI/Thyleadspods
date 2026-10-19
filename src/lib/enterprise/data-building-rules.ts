@@ -34,6 +34,9 @@ export type IcpBasics = {
 
 export type IcpProfileDto = IcpBasics & {
   id: string;
+  titles: string[];
+  customerProfile: string;
+  fundingStages: string[];
   status: "active" | "paused";
   rules: IcpRule[];
   createdBy: string;

@@ -15,4 +15,6 @@ export async function register() {
   startInstantlyBackgroundSync();
   const { startAutodialEngine } = await import("@/lib/autodial");
   startAutodialEngine();
+  const { startBuildWorker } = await import("@/lib/enterprise/build-runner");
+  startBuildWorker();
 }
