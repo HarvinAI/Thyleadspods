@@ -21,18 +21,18 @@ export default function MiniCalendar({ selected, today, busyDays, onPick }: {
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
   const rows = cells[35].getMonth() !== month.getMonth() ? cells.slice(0, 35) : cells;
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
+    <div className="bg-white rounded-xl border border-[#E6DBCB] p-4">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-[15px] font-bold text-slate-900">{month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
+        <p className="text-[14px] font-semibold text-[#1A1714]">{month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
         <div className="flex items-center gap-1">
           <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
-            className="p-1 rounded-lg text-slate-500 hover:bg-slate-100"><ChevronLeft size={16} /></button>
+            className="p-1 rounded-md text-[#8A7E70] hover:bg-[#F6F1E8] hover:text-[#1A1714]"><ChevronLeft size={16} /></button>
           <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
-            className="p-1 rounded-lg text-slate-500 hover:bg-slate-100"><ChevronRight size={16} /></button>
+            className="p-1 rounded-md text-[#8A7E70] hover:bg-[#F6F1E8] hover:text-[#1A1714]"><ChevronRight size={16} /></button>
         </div>
       </div>
-      <div className="grid grid-cols-7 text-center text-[11px] font-medium text-slate-400 mb-1">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <span key={d}>{d}</span>)}
+      <div className="grid grid-cols-7 text-center text-[10.5px] font-semibold uppercase tracking-wide text-[#8A7E70] mb-1">
+        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span key={i}>{d}</span>)}
       </div>
       <div className="grid grid-cols-7 gap-y-1 text-center">
         {rows.map((d) => {
@@ -43,9 +43,9 @@ export default function MiniCalendar({ selected, today, busyDays, onPick }: {
           return (
             <button key={d.toISOString()} type="button" onClick={() => onPick(d)}
               className={cx("relative mx-auto w-8 h-8 rounded-full text-[12.5px] tabular-nums transition-colors",
-                isToday ? "bg-[#E8602C] text-white font-bold" : isSel ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold ring-1 ring-[#F3B79A]" : inMonth ? "text-slate-700 hover:bg-slate-100" : "text-slate-300 hover:bg-slate-50")}>
+                isToday ? "bg-[#1A1714] text-white font-semibold" : isSel ? "bg-[#F6E3D7] text-[#C94C1E] font-semibold" : inMonth ? "text-[#4A433C] hover:bg-[#F6F1E8]" : "text-[#CFC4B4] hover:bg-[#FBF8F3]")}>
               {d.getDate()}
-              {busy && !isToday && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#E8602C]" />}
+              {busy && !isToday && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#C94C1E]" />}
             </button>
           );
         })}

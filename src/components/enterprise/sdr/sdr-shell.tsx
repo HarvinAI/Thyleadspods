@@ -224,7 +224,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
       <div className={cx("flex items-center mb-3 px-2", collapsed ? "justify-center" : "justify-between")}>
         {!collapsed && (
           <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-[#C94C1E] transition-colors">
-            <ArrowLeft size={12} /> Back
+            <ArrowLeft size={12} /> {user?.entRole === "ae" ? "All SDR workspaces" : "Back"}
           </button>
         )}
         <button type="button" onClick={toggle} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -296,19 +296,25 @@ export default function SdrShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
   const viewing = useSdrView(user?.email);
   const moved = useRef(false);
+  const asAe = user?.entRole === "ae";
+  const home = asAe ? "/ae/workspaces" : "/team";
   useEffect(() => {
     if (!viewing) { moved.current = false; return; }
     if (viewing.from && pathname === viewing.from && !moved.current) return;
     moved.current = true;
-    if (HEAD_ONLY.some((p) => pathname === p || pathname.startsWith(`${p}/`))) exitSdrView();
-  }, [viewing, pathname]);
-  const leave = (href: string) => { exitSdrView(); router.push(href); };
+    if ((asAe ? ["/ae"] : HEAD_ONLY).some((p) => pathname === p || pathname.startsWith(`${p}/`))) exitSdrView();
+  }, [viewing, pathname, asAe]);
+  const leave = (href: string) => {
+    if (asAe && viewing) { router.push(href); return; }
+    exitSdrView();
+    router.push(href);
+  };
   return (
     <div className="fixed inset-0 flex bg-[#F6F7F9]">
-      {viewing && <HeadRail onLeave={leave} />}
+      {viewing && !asAe && <HeadRail onLeave={leave} />}
       {viewing
-        ? <Suspense fallback={<div className="w-60 shrink-0" />}><ViewSections viewing={viewing} onBack={() => leave("/team")} /></Suspense>
-        : <Sidebar viewing={null} onExitView={() => leave("/team")} />}
+        ? <Suspense fallback={<div className="w-60 shrink-0" />}><ViewSections viewing={viewing} onBack={() => leave(home)} /></Suspense>
+        : <Sidebar viewing={null} onExitView={() => leave(home)} />}
       <main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
         <WorkspaceBanner />
         <TopBar />

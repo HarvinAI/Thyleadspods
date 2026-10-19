@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3, CalendarDays, CalendarRange, CircleHelp, ClipboardList, Inbox as InboxIcon, LogOut, MessageSquareText,
-  PanelLeftClose, PanelLeftOpen, Phone, Search, Target, User,
+  PanelLeftClose, PanelLeftOpen, Phone, Search, Target, User, Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -24,6 +24,7 @@ export const AE_NAV: Item[] = [
   { key: "meetings", label: "Meetings", href: "/ae/meetings", icon: CalendarDays, match: (p) => starts(p, "/ae/meetings") || starts(p, "/ae/accounts") || starts(p, "/ae/signals") },
   { key: "opportunities", label: "Opportunities", href: "/ae/opportunities", icon: Target, match: (p) => starts(p, "/ae/opportunities") },
   { key: "tasks", label: "Tasks", href: "/ae/tasks", icon: ClipboardList, match: (p) => starts(p, "/ae/tasks") },
+  { key: "workspaces", label: "SDR Workspaces", href: "/ae/workspaces", icon: Users, match: (p) => starts(p, "/ae/workspaces") },
   { key: "dialer", label: "Dialer", href: "/ae/dialer", icon: Phone, match: (p) => starts(p, "/ae/dialer") },
   { key: "performance", label: "Performance", href: "/ae/performance", icon: BarChart3, match: (p) => starts(p, "/ae/performance") },
   { key: "feedback", label: "Feedback", href: "/ae/feedback", icon: MessageSquareText, match: (p) => starts(p, "/ae/feedback") },

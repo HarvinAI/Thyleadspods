@@ -51,19 +51,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (isAeUser(user)) {
+  if (isSdrUser(user)) {
     return (
       <>
-        <AeShell>{children}</AeShell>
+        <SdrShell>{children}</SdrShell>
         <NotificationFlash />
       </>
     );
   }
 
-  if (isSdrUser(user)) {
+  if (isAeUser(user)) {
     return (
       <>
-        <SdrShell>{children}</SdrShell>
+        <AeShell>{children}</AeShell>
         <NotificationFlash />
       </>
     );

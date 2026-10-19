@@ -74,7 +74,7 @@ async function sdrOnlyIdentity(actorEmail: string): Promise<SdrIdentity | null> 
   let asSdr = "";
   try { asSdr = ((await headers()).get("x-harvin-as-sdr") || "").toLowerCase().trim(); } catch {}
   const head = asSdr ? await enterpriseActor(actor) : null;
-  const viewed = head && head.entRole === "ent_admin"
+  const viewed = head && (head.entRole === "ent_admin" || head.entRole === "ae")
     ? await UserModel.findOne({ email: asSdr, companyId: head.companyId, accountType: "enterprise", entRole: "sdr" }).select("email").lean<{ email: string } | null>()
     : null;
   if (viewed && head) {
