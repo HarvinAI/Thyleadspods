@@ -330,7 +330,7 @@ export default function HeadCommandCenter() {
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
   return (
-    <div className="min-h-full" style={{ background: C.beige }}>
+    <div className="min-h-full">
       <div className="px-8 pt-6 pb-10 max-w-[1680px] space-y-5">
         <div className="flex items-end justify-between gap-6 flex-wrap pb-5 border-b" style={{ borderColor: C.line }}>
           <div className="min-w-0">
