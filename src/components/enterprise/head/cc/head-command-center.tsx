@@ -211,9 +211,9 @@ const SCHEDULE_LOOK: Record<ScheduleItem["kind"], { icon: LucideIcon; label: str
   followup: { icon: Clock, label: "Follow-up" },
 };
 
-function Schedule({ items, note }: { items: ScheduleItem[]; note: string }) {
+function Schedule({ items, note, className }: { items: ScheduleItem[]; note: string; className?: string }) {
   return (
-    <Panel title="Today's schedule" sub="Team meetings and your calendar" action={<TextLink href="/meetings">All meetings</TextLink>}>
+    <Panel className={className} title="Today's schedule" sub="Team meetings and your calendar" action={<TextLink href="/meetings">All meetings</TextLink>}>
       {items.length === 0 ? (
         <p className="py-8 text-center text-[13px]" style={{ color: C.muted }}>{note || "Nothing scheduled for today."}</p>
       ) : (
@@ -275,9 +275,9 @@ const REPORTS: Array<{ label: string; sub: string; href: string; icon: LucideIco
   { label: "Data Building", sub: "ICPs, builds and recommendations", href: "/data-building", icon: Building2 },
 ];
 
-function Reports() {
+function Reports({ className }: { className?: string }) {
   return (
-    <Panel title="Reports" sub="The detail behind these numbers">
+    <Panel className={className} title="Reports" sub="The detail behind these numbers">
       <ul className="-my-1">
         {REPORTS.map((q) => {
           const Icon = q.icon;
@@ -355,15 +355,16 @@ export default function HeadCommandCenter() {
           <>
             <KpiStrip kpis={data.kpis} comparison={data.range.comparison} />
 
-            <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-5 items-start">
-              <Funnel stages={data.funnel} comparison={data.range.comparison} insight={data.insight} />
-              <Attention items={data.attention} onAction={(href) => router.push(href)} />
-            </div>
-
-            <div className="grid grid-cols-1 @min-[760px]:grid-cols-2 @min-[1180px]:grid-cols-3 gap-5 items-start">
-              <Schedule items={data.schedule} note={data.scheduleNote} />
-              <Signals highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
-              <Reports />
+            <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-5">
+              <div className="flex flex-col gap-5 min-w-0">
+                <Funnel stages={data.funnel} comparison={data.range.comparison} insight={data.insight} />
+                <Schedule items={data.schedule} note={data.scheduleNote} className="flex-1" />
+              </div>
+              <div className="flex flex-col gap-5 min-w-0">
+                <Attention items={data.attention} onAction={(href) => router.push(href)} />
+                <Signals highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
+                <Reports className="flex-1" />
+              </div>
             </div>
           </>
         )}
