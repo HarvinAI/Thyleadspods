@@ -5,15 +5,26 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
-  AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, BarChart3, Building2, CalendarDays, CalendarRange, Check, CheckCircle2,
-  ChevronRight, Clock, Gauge, Lightbulb, Megaphone, MessageSquareReply, Minus, Phone, Radio, RefreshCw, Target, TrendingUp, Users, Video,
+  ArrowDownRight, ArrowRight, ArrowUpRight, Building2, CalendarDays, CalendarRange, CheckCircle2, ChevronRight, Clock,
+  Gauge, Megaphone, Minus, RefreshCw, Target, Users, Video,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useHeadRange } from "@/components/enterprise/head/head-shell";
 import { RangePicker } from "@/components/enterprise/command-center/command-center-topbar";
-import { TONE, cx, type Tone } from "@/components/enterprise/head/kit";
-import { greetingFor, quoteForDay, type AttentionItem, type CommandCenterPayload, type Delta, type FunnelStage, type ScheduleItem } from "@/lib/enterprise/command-center";
-import { ErrorBox, KpiSkeleton, useCcData } from "@/components/enterprise/head/cc/shared";
+import { cx } from "@/components/enterprise/head/kit";
+import { greetingFor, type AttentionItem, type CommandCenterPayload, type Delta, type FunnelStage, type ScheduleItem } from "@/lib/enterprise/command-center";
+import { useCcData } from "@/components/enterprise/head/cc/shared";
+
+const C = {
+  amber: "#C94C1E",
+  amberSoft: "#F6E3D7",
+  ink: "#1A1714",
+  inkSoft: "#4A433C",
+  muted: "#8A7E70",
+  beige: "#F6F1E8",
+  beigeDeep: "#EFE6D8",
+  line: "#E6DBCB",
+};
 
 const KPI_HREF: Record<string, string> = {
   sdrs: "/team",
@@ -25,277 +36,287 @@ const KPI_HREF: Record<string, string> = {
   replies: "/inbox",
 };
 
-const KPI_LOOK: Record<string, { icon: LucideIcon; tone: Tone }> = {
-  sdrs: { icon: Users, tone: "blue" },
-  attainment: { icon: Target, tone: "green" },
-  booked: { icon: CalendarDays, tone: "purple" },
-  held: { icon: Phone, tone: "orange" },
-  qualified: { icon: Check, tone: "teal" },
-  pipeline: { icon: BarChart3, tone: "pink" },
-  replies: { icon: MessageSquareReply, tone: "sky" },
-};
-
-const FUNNEL_COLORS = ["#3B82F6", "#0EA5E9", "#8B5CF6", "#A855F7", "#F43F5E", "#F59E0B", "#10B981"];
-
-function Card({ title, sub, icon: Icon, tone = "slate", action, children, className }: {
-  title: string; sub?: string; icon?: LucideIcon; tone?: Tone; action?: React.ReactNode; children: React.ReactNode; className?: string;
-}) {
+function Panel({ title, sub, action, children, className }: { title: string; sub?: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cx("bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col min-w-0", className)}>
-      <header className="flex items-start gap-3 px-5 pt-4 pb-3">
-        {Icon && <span className={cx("w-9 h-9 rounded-xl grid place-items-center shrink-0", TONE[tone].bg, TONE[tone].fg)}><Icon size={17} /></span>}
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[15.5px] font-bold text-slate-900 leading-tight">{title}</h2>
-          {sub && <p className="text-[12.5px] text-slate-500 mt-0.5">{sub}</p>}
+    <section className={cx("bg-white rounded-xl border flex flex-col min-w-0", className)} style={{ borderColor: C.line }}>
+      <header className="flex items-start justify-between gap-3 px-5 py-4 border-b" style={{ borderColor: C.line }}>
+        <div className="min-w-0">
+          <h2 className="text-[14.5px] font-semibold leading-tight" style={{ color: C.ink }}>{title}</h2>
+          {sub && <p className="text-[12.5px] mt-0.5" style={{ color: C.muted }}>{sub}</p>}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </header>
-      <div className="px-5 pb-5 flex-1 min-h-0">{children}</div>
+      <div className="px-5 py-4 flex-1 min-h-0">{children}</div>
     </section>
   );
 }
 
-function DeltaPill({ d, comparison }: { d: Delta; comparison: string }) {
-  if (!d) return <span className="text-[12px] text-slate-400">No comparison yet</span>;
+function TextLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return <Link href={href} className="inline-flex items-center gap-1 text-[12.5px] font-semibold hover:underline" style={{ color: C.amber }}>{children}<ArrowRight size={13} /></Link>;
+}
+
+function DeltaTag({ d, comparison }: { d: Delta; comparison?: string }) {
+  if (!d) return <span className="text-[12px]" style={{ color: C.muted }}>No prior period</span>;
   const good = d.dir === "flat" ? null : (d.dir === "up") !== !!d.inverse;
   const Icon = d.dir === "up" ? ArrowUpRight : d.dir === "down" ? ArrowDownRight : Minus;
   const unit = d.unit === "count" ? "" : d.unit === "points" ? " pts" : "%";
+  const style = good === null ? { background: C.beigeDeep, color: C.inkSoft } : good ? { background: C.ink, color: "#fff" } : { background: C.amberSoft, color: C.amber };
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px]">
-      <span className={cx("inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md font-semibold",
-        good === null ? "bg-slate-100 text-slate-500" : good ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-600")}>
-        <Icon size={12} />{Math.abs(d.value)}{unit}
-      </span>
-      <span className="text-slate-400 truncate">{comparison}</span>
+    <span className="inline-flex items-center gap-1.5 text-[12px] min-w-0">
+      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-semibold tabular-nums shrink-0" style={style}><Icon size={12} />{Math.abs(d.value)}{unit}</span>
+      {comparison && <span className="truncate" style={{ color: C.muted }}>{comparison}</span>}
     </span>
   );
 }
 
-function Spark({ values, color }: { values: number[]; color: string }) {
-  if (values.length < 2 || values.every((v) => v === 0)) return null;
+function Spark({ values }: { values: number[] }) {
+  if (values.length < 2 || values.every((v) => v === 0)) return <div className="h-7 mt-3" />;
   const max = Math.max(...values, 1);
-  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${28 - (v / max) * 24}`).join(" ");
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${26 - (v / max) * 22}`).join(" ");
   return (
-    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="w-full h-8 mt-2" aria-hidden>
-      <polyline points={pts} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+    <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="w-full h-7 mt-3" aria-hidden>
+      <polyline points={`0,28 ${pts} 100,28`} fill={C.amberSoft} stroke="none" opacity={0.7} />
+      <polyline points={pts} fill="none" stroke={C.amber} strokeWidth={1.75} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
 
-function KpiCard({ k, comparison }: { k: CommandCenterPayload["kpis"][number]; comparison: string }) {
-  const look = KPI_LOOK[k.key] || { icon: Gauge, tone: "slate" as Tone };
-  const Icon = look.icon;
-  const href = KPI_HREF[k.key] || k.href;
-  const body = (
-    <div className="h-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 flex flex-col hover:border-slate-300 hover:shadow-md transition-all group">
-      <div className="flex items-center gap-2.5">
-        <span className={cx("w-9 h-9 rounded-xl grid place-items-center shrink-0", TONE[look.tone].bg, TONE[look.tone].fg)}><Icon size={17} /></span>
-        <span className="text-[13px] font-semibold text-slate-600 leading-tight flex-1 min-w-0">{k.label}</span>
-        {href && <ChevronRight size={15} className="text-slate-300 group-hover:text-slate-500 shrink-0" />}
-      </div>
-      <p className="mt-3 text-[28px] leading-none font-bold text-slate-900 tracking-tight tabular-nums">{k.display}</p>
-      <p className="mt-1.5 text-[12px] text-slate-500 truncate" title={k.hint}>{k.sub || k.hint}</p>
-      <div className="mt-2"><DeltaPill d={k.delta} comparison={comparison} /></div>
-      <Spark values={k.spark || []} color={TONE[look.tone].solid} />
-    </div>
+function KpiStrip({ kpis, comparison }: { kpis: CommandCenterPayload["kpis"]; comparison: string }) {
+  return (
+    <section className="bg-white rounded-xl border grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1200px]:grid-cols-6 overflow-hidden" style={{ borderColor: C.line }}>
+      {kpis.map((k) => {
+        const href = KPI_HREF[k.key] || k.href;
+        const body = (
+          <div className="h-full px-5 py-4 transition-colors hover:bg-[#FBF8F3] group">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] truncate" style={{ color: C.muted }}>{k.label}</p>
+              {href && <ChevronRight size={14} className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: C.amber }} />}
+            </div>
+            <p className="mt-2 text-[28px] leading-none font-semibold tracking-tight tabular-nums" style={{ color: C.ink }}>{k.display}</p>
+            <p className="mt-1.5 text-[12px] truncate" style={{ color: C.muted }} title={k.hint}>{k.sub || k.hint}</p>
+            <div className="mt-2"><DeltaTag d={k.delta} comparison={comparison} /></div>
+            <Spark values={k.spark || []} />
+          </div>
+        );
+        return (
+          <div key={k.key} className="min-w-0 border-r border-b -mr-px -mb-px" style={{ borderColor: C.line }}>
+            {href ? <Link href={href} title={k.hint} className="block h-full">{body}</Link> : body}
+          </div>
+        );
+      })}
+    </section>
   );
-  return href ? <Link href={href} title={k.hint} className="block h-full">{body}</Link> : body;
 }
 
-function Funnel({ stages, comparison, insight, control }: {
-  stages: FunnelStage[]; comparison: string; insight: CommandCenterPayload["insight"]; control: React.ReactNode;
-}) {
+function Funnel({ stages, comparison, insight }: { stages: FunnelStage[]; comparison: string; insight: CommandCenterPayload["insight"] }) {
   const top = Math.max(...stages.map((s) => s.value), 0);
   const empty = top === 0;
   return (
-    <Card title="Team Funnel" sub="How this period's work moves from accounts to qualified meetings" icon={TrendingUp} tone="blue" action={control}>
-      {empty && (
-        <div className="mb-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-3 text-[12.5px] text-slate-600">
-          Nothing has moved through the funnel in this period yet. Numbers fill in as your SDRs add accounts, reach out and book meetings.
-        </div>
-      )}
-      <ol className="space-y-2.5">
-        {stages.map((s, i) => {
-          const width = empty ? 0 : Math.max(s.value > 0 ? 6 : 0, (s.value / top) * 100);
-          const color = FUNNEL_COLORS[i % FUNNEL_COLORS.length];
-          return (
-            <li key={s.key} className="grid grid-cols-[140px_minmax(0,1fr)_64px_128px] items-center gap-3">
-              <span className="text-[13px] font-medium text-slate-700 truncate">{s.label}</span>
-              <span className="h-8 rounded-lg bg-slate-100 overflow-hidden relative">
-                <span className="absolute inset-y-0 left-0 rounded-lg transition-[width] duration-500" style={{ width: `${width}%`, background: color }} />
-                {i > 0 && s.conversion !== null && (
-                  <span className={cx("absolute inset-y-0 right-2 grid place-items-center text-[11px] font-semibold", width > 80 ? "text-white" : "text-slate-500")}>
-                    {s.conversion}% of previous
-                  </span>
-                )}
-              </span>
-              <span className="text-right text-[18px] font-bold text-slate-900 tabular-nums">{s.value.toLocaleString()}</span>
-              <span className="text-right"><DeltaPill d={s.delta} comparison="" /></span>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-100 px-3.5 py-2.5">
-        <Lightbulb size={15} className="text-amber-500 mt-0.5 shrink-0" />
-        <p className="text-[12.5px] text-slate-600 leading-snug">
-          {insight ? <><b className="text-slate-800">{insight.headline}</b> {insight.detail}</> : `Changes are shown ${comparison}.`}
+    <Panel title="Team funnel" sub="From accounts worked to qualified meetings in this period">
+      {empty && <p className="mb-4 rounded-lg px-4 py-3 text-[12.5px]" style={{ background: C.beige, color: C.inkSoft }}>Nothing has moved through the funnel in this period yet.</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px]">
+          <thead>
+            <tr className="text-left text-[11.5px] font-semibold uppercase tracking-[0.06em]" style={{ color: C.muted }}>
+              <th className="pb-2 w-[150px]">Stage</th><th className="pb-2" /><th className="pb-2 w-[80px] text-right">Count</th><th className="pb-2 w-[90px] text-right">Conversion</th><th className="pb-2 w-[110px] text-right">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stages.map((s, i) => {
+              const width = empty ? 0 : Math.max(s.value > 0 ? 3 : 0, (s.value / top) * 100);
+              const shade = Math.max(0.35, 1 - i * 0.11);
+              return (
+                <tr key={s.key} className="border-t" style={{ borderColor: C.line }}>
+                  <td className="py-2.5 pr-3 text-[13px] font-medium" style={{ color: C.ink }}>{s.label}</td>
+                  <td className="py-2.5 pr-4">
+                    <div className="h-2.5 rounded-full overflow-hidden" style={{ background: C.beige }}>
+                      <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${width}%`, background: C.amber, opacity: shade }} />
+                    </div>
+                  </td>
+                  <td className="py-2.5 text-right text-[15px] font-semibold tabular-nums" style={{ color: C.ink }}>{s.value.toLocaleString()}</td>
+                  <td className="py-2.5 text-right text-[12.5px] tabular-nums" style={{ color: C.inkSoft }}>{i > 0 && s.conversion !== null ? `${s.conversion}%` : "—"}</td>
+                  <td className="py-2.5 text-right"><DeltaTag d={s.delta} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-4 rounded-lg px-4 py-3 border-l-[3px]" style={{ background: C.beige, borderColor: C.amber }}>
+        <p className="text-[12.5px] leading-snug" style={{ color: C.inkSoft }}>
+          {insight ? <><b style={{ color: C.ink }}>{insight.headline}</b> {insight.detail}</> : `Changes are compared ${comparison}.`}
         </p>
       </div>
-    </Card>
+    </Panel>
   );
 }
 
-const ATTENTION_ICON: Record<AttentionItem["icon"], LucideIcon> = {
-  person: Users, campaign: Megaphone, calendar: CalendarDays, workload: Gauge, accounts: Building2,
-};
-const ATTENTION_TONE: Record<AttentionItem["tone"], Tone> = { rose: "red", amber: "amber", blue: "blue", emerald: "green" };
+const ATTENTION_ICON: Record<AttentionItem["icon"], LucideIcon> = { person: Users, campaign: Megaphone, calendar: CalendarDays, workload: Gauge, accounts: Building2 };
 
 function Attention({ items, onAction }: { items: AttentionItem[]; onAction: (href: string) => void }) {
   const [all, setAll] = useState(false);
-  const shown = all ? items : items.slice(0, 3);
+  const shown = all ? items : items.slice(0, 4);
   return (
-    <Card title="Needs Your Attention" sub={items.length ? `${items.length} thing${items.length === 1 ? "" : "s"} to decide on` : "Nothing outstanding"} icon={AlertTriangle} tone={items.length ? "red" : "green"}>
+    <Panel title="Needs your attention" sub={items.length ? `${items.length} item${items.length === 1 ? "" : "s"} to review` : "Nothing outstanding"}
+      action={items.length ? <span className="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full text-[12px] font-semibold text-white" style={{ background: C.amber }}>{items.length}</span> : undefined}>
       {items.length === 0 ? (
-        <div className="h-full min-h-[180px] rounded-xl bg-emerald-50/50 border border-emerald-100 grid place-items-center text-center px-6">
+        <div className="min-h-[180px] grid place-items-center text-center px-6 rounded-lg" style={{ background: C.beige }}>
           <div>
-            <CheckCircle2 size={26} className="mx-auto text-emerald-500" />
-            <p className="mt-2 text-[14px] font-semibold text-slate-800">All clear</p>
-            <p className="text-[12.5px] text-slate-500 mt-0.5">No SDR behind pace, no campaign slipping and every upcoming meeting has an owner.</p>
+            <CheckCircle2 size={24} className="mx-auto" style={{ color: C.ink }} />
+            <p className="mt-2 text-[14px] font-semibold" style={{ color: C.ink }}>All clear</p>
+            <p className="text-[12.5px] mt-0.5" style={{ color: C.muted }}>No SDR behind pace, no campaign slipping, every meeting has an owner.</p>
           </div>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="-my-1">
           {shown.map((it) => {
-            const Icon = ATTENTION_ICON[it.icon] || AlertTriangle;
-            const tone = ATTENTION_TONE[it.tone] || "slate";
+            const Icon = ATTENTION_ICON[it.icon] || Gauge;
+            const urgent = it.tone === "rose" || it.tone === "amber";
             return (
-              <li key={it.id} className={cx("rounded-xl border p-3.5", TONE[tone].ring, "bg-white")}>
+              <li key={it.id} className="py-3 border-t first:border-t-0" style={{ borderColor: C.line }}>
                 <div className="flex items-start gap-3">
-                  <span className={cx("w-8 h-8 rounded-lg grid place-items-center shrink-0", TONE[tone].bg, TONE[tone].fg)}><Icon size={15} /></span>
+                  <span className="w-8 h-8 rounded-lg grid place-items-center shrink-0" style={urgent ? { background: C.amberSoft, color: C.amber } : { background: C.beige, color: C.ink }}><Icon size={15} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13.5px] font-semibold text-slate-900">{it.title}</p>
-                    <p className="text-[12.5px] text-slate-500 mt-0.5 leading-snug">{it.detail}</p>
+                    <p className="text-[13.5px] font-semibold" style={{ color: C.ink }}>{it.title}</p>
+                    <p className="text-[12.5px] mt-0.5 leading-snug" style={{ color: C.muted }}>{it.detail}</p>
                     {it.facts && it.facts.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {it.facts.map((f) => <span key={f} className={cx("px-2 py-0.5 rounded-md text-[11.5px] font-medium", TONE[tone].bg, TONE[tone].fg)}>{f}</span>)}
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {it.facts.map((f) => <span key={f} className="px-1.5 py-0.5 rounded text-[11.5px] font-medium" style={{ background: C.beige, color: C.inkSoft }}>{f}</span>)}
                       </div>
                     )}
+                    <button type="button" onClick={() => onAction(it.action.href)} className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold hover:underline" style={{ color: C.amber }}>
+                      {it.action.label}<ArrowRight size={13} />
+                    </button>
                   </div>
                 </div>
-                <button type="button" onClick={() => onAction(it.action.href)}
-                  className="mt-3 w-full h-8 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center gap-1.5">
-                  {it.action.label}<ArrowRight size={13} />
-                </button>
               </li>
             );
           })}
-          {items.length > 3 && (
-            <li>
-              <button type="button" onClick={() => setAll((v) => !v)} className="w-full text-center text-[12.5px] font-semibold text-[#C94C1E] hover:underline">
-                {all ? "Show fewer" : `Show ${items.length - 3} more`}
+          {items.length > 4 && (
+            <li className="pt-3 border-t" style={{ borderColor: C.line }}>
+              <button type="button" onClick={() => setAll((v) => !v)} className="text-[12.5px] font-semibold hover:underline" style={{ color: C.ink }}>
+                {all ? "Show fewer" : `Show ${items.length - 4} more`}
               </button>
             </li>
           )}
         </ul>
       )}
-    </Card>
+    </Panel>
   );
 }
 
-const SCHEDULE_LOOK: Record<ScheduleItem["kind"], { icon: LucideIcon; tone: Tone; label: string }> = {
-  meeting: { icon: Video, tone: "purple", label: "Meeting" },
-  event: { icon: CalendarRange, tone: "blue", label: "Calendar" },
-  followup: { icon: Clock, tone: "amber", label: "Follow-up" },
+const SCHEDULE_LOOK: Record<ScheduleItem["kind"], { icon: LucideIcon; label: string }> = {
+  meeting: { icon: Video, label: "Meeting" },
+  event: { icon: CalendarRange, label: "Calendar" },
+  followup: { icon: Clock, label: "Follow-up" },
 };
 
 function Schedule({ items, note }: { items: ScheduleItem[]; note: string }) {
   return (
-    <Card title="Today's Schedule" sub="Team meetings and your calendar" icon={CalendarDays} tone="purple"
-      action={<Link href="/meetings" className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">All meetings</Link>}>
+    <Panel title="Today's schedule" sub="Team meetings and your calendar" action={<TextLink href="/meetings">All meetings</TextLink>}>
       {items.length === 0 ? (
-        <p className="py-8 text-center text-[13px] text-slate-500">{note || "Nothing scheduled for today."}</p>
+        <p className="py-8 text-center text-[13px]" style={{ color: C.muted }}>{note || "Nothing scheduled for today."}</p>
       ) : (
-        <ol className="relative border-l border-slate-200 ml-[66px] space-y-3">
+        <ol className="-my-1">
           {items.map((it) => {
             const look = SCHEDULE_LOOK[it.kind] || SCHEDULE_LOOK.event;
             const Icon = look.icon;
             const row = (
-              <div className="relative pl-4">
-                <span className="absolute -left-[74px] top-2 w-[60px] text-right text-[12px] font-semibold text-slate-500 tabular-nums">{it.time}</span>
-                <span className={cx("absolute -left-[5px] top-3 w-2.5 h-2.5 rounded-full border-2 border-white", TONE[look.tone].bg)} style={{ background: TONE[look.tone].solid }} />
-                <div className="rounded-xl border border-slate-200 px-3 py-2.5 flex items-center gap-2.5 hover:bg-slate-50">
-                  <span className={cx("w-7 h-7 rounded-lg grid place-items-center shrink-0", TONE[look.tone].bg, TONE[look.tone].fg)}><Icon size={14} /></span>
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 py-2.5 items-center rounded-md hover:bg-[#FBF8F3] -mx-2 px-2">
+                <span className="text-[12.5px] font-semibold tabular-nums" style={{ color: it.kind === "meeting" ? C.amber : C.inkSoft }}>{it.time}</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Icon size={15} className="shrink-0" style={{ color: C.muted }} />
                   <div className="min-w-0">
-                    <p className="text-[13px] font-semibold text-slate-900 truncate">{it.title}</p>
-                    <p className="text-[11.5px] text-slate-500 truncate">{it.sub || look.label}</p>
+                    <p className="text-[13px] font-medium truncate" style={{ color: C.ink }}>{it.title}</p>
+                    <p className="text-[11.5px] truncate" style={{ color: C.muted }}>{it.sub || look.label}</p>
                   </div>
                 </div>
               </div>
             );
-            return <li key={it.id}>{it.href ? <Link href={it.href}>{row}</Link> : row}</li>;
+            return <li key={it.id} className="border-t first:border-t-0" style={{ borderColor: C.line }}>{it.href ? <Link href={it.href}>{row}</Link> : row}</li>;
           })}
         </ol>
       )}
-      {items.length > 0 && note && <p className="mt-3 text-[11.5px] text-slate-400">{note}</p>}
-    </Card>
+      {items.length > 0 && note && <p className="mt-3 text-[11.5px]" style={{ color: C.muted }}>{note}</p>}
+    </Panel>
   );
 }
 
 function Signals({ highIntent, rows, window }: CommandCenterPayload["signals"]) {
   const max = Math.max(...rows.map((r) => r.count), 1);
   return (
-    <Card title="Live Signals" sub={`Buying signals on your accounts · last ${window} days`} icon={Radio} tone="green"
-      action={<Link href="/signals" className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">View signals</Link>}>
+    <Panel title="Live signals" sub={`Buying signals on your accounts, last ${window} days`} action={<TextLink href="/signals">View signals</TextLink>}>
       <div className="flex items-baseline gap-2">
-        <span className="text-[30px] font-bold text-slate-900 tabular-nums leading-none">{highIntent}</span>
-        <span className="text-[13px] text-slate-500">high-intent account{highIntent === 1 ? "" : "s"}</span>
+        <span className="text-[30px] font-semibold tabular-nums leading-none" style={{ color: C.ink }}>{highIntent}</span>
+        <span className="text-[13px]" style={{ color: C.muted }}>high-intent account{highIntent === 1 ? "" : "s"}</span>
       </div>
       {rows.length === 0 || rows.every((r) => r.count === 0) ? (
-        <p className="mt-3 text-[12.5px] text-slate-500">No fresh funding, hiring or expansion news on the accounts in your book yet.</p>
+        <p className="mt-3 text-[12.5px]" style={{ color: C.muted }}>No fresh funding, hiring or expansion news on your accounts yet.</p>
       ) : (
         <ul className="mt-4 space-y-2.5">
           {rows.map((r) => (
-            <li key={r.key} className="grid grid-cols-[110px_minmax(0,1fr)_32px] items-center gap-2.5">
-              <span className="text-[12.5px] text-slate-600 truncate">{r.label}</span>
-              <span className="h-2 rounded-full bg-slate-100 overflow-hidden"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(r.count / max) * 100}%` }} /></span>
-              <span className="text-right text-[12.5px] font-semibold text-slate-800 tabular-nums">{r.count}</span>
+            <li key={r.key} className="grid grid-cols-[110px_minmax(0,1fr)_32px] items-center gap-3">
+              <span className="text-[12.5px] truncate" style={{ color: C.inkSoft }}>{r.label}</span>
+              <span className="h-2 rounded-full overflow-hidden" style={{ background: C.beige }}><span className="block h-full rounded-full" style={{ width: `${(r.count / max) * 100}%`, background: C.amber }} /></span>
+              <span className="text-right text-[12.5px] font-semibold tabular-nums" style={{ color: C.ink }}>{r.count}</span>
             </li>
           ))}
         </ul>
       )}
-    </Card>
+    </Panel>
   );
 }
 
-const QUICK: Array<{ label: string; sub: string; href: string; icon: LucideIcon; tone: Tone }> = [
-  { label: "Goal attainment", sub: "Pace vs target by SDR", href: "/command-center/goal-attainment", icon: Target, tone: "green" },
-  { label: "Meetings booked", sub: "Trend, sources and campaigns", href: "/command-center/meetings-booked", icon: CalendarDays, tone: "purple" },
-  { label: "AE acceptance", sub: "Qualified vs rejected meetings", href: "/command-center/ae-acceptance", icon: CheckCircle2, tone: "teal" },
-  { label: "Team", sub: "Health, coaching and targets", href: "/team", icon: Users, tone: "blue" },
-  { label: "Database Building", sub: "Accounts and leads", href: "/accounts", icon: Building2, tone: "orange" },
+const REPORTS: Array<{ label: string; sub: string; href: string; icon: LucideIcon }> = [
+  { label: "Goal attainment", sub: "Pace vs target by SDR", href: "/command-center/goal-attainment", icon: Target },
+  { label: "Meetings booked", sub: "Trend, sources and campaigns", href: "/command-center/meetings-booked", icon: CalendarDays },
+  { label: "AE acceptance", sub: "Qualified vs rejected meetings", href: "/command-center/ae-acceptance", icon: CheckCircle2 },
+  { label: "Team", sub: "Health, coaching and targets", href: "/team", icon: Users },
+  { label: "Data Building", sub: "ICPs, builds and recommendations", href: "/data-building", icon: Building2 },
 ];
 
-function QuickLinks() {
+function Reports() {
   return (
-    <Card title="Go deeper" sub="Detailed reports behind these numbers" icon={BarChart3} tone="orange">
-      <ul className="space-y-1.5">
-        {QUICK.map((q) => {
+    <Panel title="Reports" sub="The detail behind these numbers">
+      <ul className="-my-1">
+        {REPORTS.map((q) => {
           const Icon = q.icon;
           return (
-            <li key={q.href}>
-              <Link href={q.href} className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-slate-50 group">
-                <span className={cx("w-8 h-8 rounded-lg grid place-items-center shrink-0", TONE[q.tone].bg, TONE[q.tone].fg)}><Icon size={15} /></span>
+            <li key={q.href} className="border-t first:border-t-0" style={{ borderColor: C.line }}>
+              <Link href={q.href} className="flex items-center gap-3 py-2.5 -mx-2 px-2 rounded-md hover:bg-[#FBF8F3]">
+                <Icon size={16} className="shrink-0" style={{ color: C.inkSoft }} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-semibold text-slate-800">{q.label}</span>
-                  <span className="block text-[11.5px] text-slate-500 truncate">{q.sub}</span>
+                  <span className="block text-[13px] font-medium" style={{ color: C.ink }}>{q.label}</span>
+                  <span className="block text-[11.5px] truncate" style={{ color: C.muted }}>{q.sub}</span>
                 </span>
-                <ChevronRight size={15} className="text-slate-300 group-hover:text-slate-500" />
+                <ChevronRight size={15} className="shrink-0" style={{ color: C.muted }} />
               </Link>
             </li>
           );
         })}
       </ul>
-    </Card>
+    </Panel>
+  );
+}
+
+function ErrorBox({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-5 py-4 rounded-xl border bg-white" style={{ borderColor: C.amber }}>
+      <p className="text-[13.5px]" style={{ color: C.ink }}>{error}</p>
+      <button type="button" onClick={onRetry} className="h-9 px-3.5 rounded-lg text-[12.5px] font-semibold text-white" style={{ background: C.ink }}>Try again</button>
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="space-y-5" aria-busy>
+      <div className="h-[150px] rounded-xl border bg-white animate-pulse" style={{ borderColor: C.line }} />
+      <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-5">
+        <div className="h-[340px] rounded-xl border bg-white animate-pulse" style={{ borderColor: C.line }} />
+        <div className="h-[340px] rounded-xl border bg-white animate-pulse" style={{ borderColor: C.line }} />
+      </div>
+    </div>
   );
 }
 
@@ -305,51 +326,48 @@ export default function HeadCommandCenter() {
   const { preset, range, setRange } = useHeadRange();
   const { data, error, reload } = useCcData<CommandCenterPayload>("/api/command-center", preset, range);
   const firstName = data?.person.firstName || (user?.name || "").split(/\s+/)[0] || "there";
-  const when = preset === "this-week" ? "this week" : preset === "this-month" ? "this month" : `from ${data?.range.label || ""}`;
   const updated = data?.generatedAt ? new Date(data.generatedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+  const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
   return (
-    <div className="px-8 pt-5 pb-10 max-w-[1680px] space-y-5">
-      <div className="flex items-start justify-between gap-6 flex-wrap">
-        <div className="min-w-0">
-          {data?.company && <p className="text-[11px] font-semibold text-[#C94C1E] tracking-[0.12em] uppercase mb-1">{data.company} · Command Center</p>}
-          <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight">
-            {greetingFor()}, {firstName}! <span aria-hidden>👋</span>
-          </h1>
-          <p className="text-[14.5px] text-slate-500 mt-1">Here&apos;s what&apos;s happening with your SDR team {when}{data?.range.label ? ` · ${data.range.label}` : ""}.</p>
+    <div className="min-h-full" style={{ background: C.beige }}>
+      <div className="px-8 pt-6 pb-10 max-w-[1680px] space-y-5">
+        <div className="flex items-end justify-between gap-6 flex-wrap pb-5 border-b" style={{ borderColor: C.line }}>
+          <div className="min-w-0">
+            <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.amber }}>{data?.company ? `${data.company} · ` : ""}Command Center</p>
+            <h1 className="mt-1.5 text-[28px] leading-tight font-semibold tracking-tight" style={{ color: C.ink }}>{greetingFor()}, {firstName}</h1>
+            <p className="text-[14px] mt-1" style={{ color: C.muted }}>{today}{data?.range.label ? ` · Showing ${data.range.label}` : ""}</p>
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            {data && (
+              <button type="button" onClick={() => void reload()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border bg-white text-[12.5px] font-medium hover:bg-[#FBF8F3]" style={{ borderColor: C.line, color: C.inkSoft }}>
+                <RefreshCw size={13} />Updated {updated}
+              </button>
+            )}
+            <RangePicker preset={preset} range={range} onChange={setRange} compact />
+          </div>
         </div>
-        <div className="flex flex-col items-end gap-2">
-          <p className="max-w-md text-right text-[14px] italic text-slate-500 leading-relaxed">“{quoteForDay()}”</p>
-          {data && (
-            <button type="button" onClick={() => void reload()} className="inline-flex items-center gap-1.5 text-[12px] text-slate-500 hover:text-slate-800">
-              <RefreshCw size={12} />Updated {updated}
-            </button>
-          )}
-        </div>
+
+        {error && <ErrorBox error={error} onRetry={() => void reload()} />}
+        {!data && !error && <Skeleton />}
+
+        {data && (
+          <>
+            <KpiStrip kpis={data.kpis} comparison={data.range.comparison} />
+
+            <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-5 items-start">
+              <Funnel stages={data.funnel} comparison={data.range.comparison} insight={data.insight} />
+              <Attention items={data.attention} onAction={(href) => router.push(href)} />
+            </div>
+
+            <div className="grid grid-cols-1 @min-[760px]:grid-cols-2 @min-[1180px]:grid-cols-3 gap-5 items-start">
+              <Schedule items={data.schedule} note={data.scheduleNote} />
+              <Signals highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
+              <Reports />
+            </div>
+          </>
+        )}
       </div>
-
-      {error && <ErrorBox error={error} onRetry={() => void reload()} />}
-      {!data && !error && <KpiSkeleton n={6} />}
-
-      {data && (
-        <>
-          <div className="grid grid-cols-2 @min-[700px]:grid-cols-3 @min-[1180px]:grid-cols-6 gap-4">
-            {data.kpis.map((k) => <KpiCard key={k.key} k={k} comparison={data.range.comparison} />)}
-          </div>
-
-          <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-5 items-start">
-            <Funnel stages={data.funnel} comparison={data.range.comparison} insight={data.insight}
-              control={<RangePicker preset={preset} range={range} onChange={setRange} compact />} />
-            <Attention items={data.attention} onAction={(href) => router.push(href)} />
-          </div>
-
-          <div className="grid grid-cols-1 @min-[760px]:grid-cols-2 @min-[1180px]:grid-cols-3 gap-5 items-start">
-            <Schedule items={data.schedule} note={data.scheduleNote} />
-            <Signals highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
-            <QuickLinks />
-          </div>
-        </>
-      )}
     </div>
   );
 }
