@@ -295,7 +295,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         )}
       </Section>
 
-      <Section title="Lead titles" sub="Rank the roles to find at each account. Harvin searches in this order and stops once it has 3 people, so put the most important role first.">
+      <Section title="Lead titles" sub="Rank the roles to find at each account. Harvin searches in this order and stops once it has 5 people, so put the most important role first.">
         <TitlesField value={value.titles} onChange={(v) => set("titles", v)} error={errors.titles} />
       </Section>
     </div>
