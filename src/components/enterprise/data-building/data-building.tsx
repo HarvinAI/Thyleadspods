@@ -25,7 +25,7 @@ export type Tab = "overview" | "builds" | "profiles" | "exclusions" | "activity"
 const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
   { key: "overview", label: "Overview" },
   { key: "candidates", label: "New Recommendations" },
-  { key: "builds", label: "Builds" },
+  { key: "builds", label: "Build New ICP" },
   { key: "profiles", label: "ICP Profiles" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },

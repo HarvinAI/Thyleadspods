@@ -38,7 +38,7 @@ export function useRuns(actor: string, version: number, limit = 20) {
 export function RunCard({ run, onOpen }: { run: Run; onOpen: () => void }) {
   const st = STATUS[run.status] || STATUS.queued;
   const Icon = st.icon;
-  const done = run.stages.filter((s) => s.status === "done" || s.status === "skipped").length;
+  const done = run.stages.filter((s) => s.status === "done" || s.status === "skipped" || s.status === "paused").length;
   const pct = Math.round((done / Math.max(1, run.stages.length)) * 100);
   const live = run.status === "queued" || run.status === "running";
   return (

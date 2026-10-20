@@ -10,7 +10,7 @@ import { LinkedInGlyph, Pager } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, ScorePill } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
-type Stage = { key: string; label: string; status: "pending" | "running" | "done" | "skipped" | "error"; detail: string; startedAt: string | null; endedAt: string | null };
+type Stage = { key: string; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: string | null; endedAt: string | null };
 export type Run = {
   id: string; name: string; journey: "enrich" | "generate"; status: string; stages: Stage[]; counts: Record<string, number>; estimateMinutes: number;
   message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string;
@@ -42,6 +42,7 @@ const STATUS_TEXT: Record<Stage["status"], { label: string; cls: string }> = {
   pending: { label: "Waiting", cls: "text-slate-500 bg-slate-100" },
   skipped: { label: "Skipped", cls: "text-slate-500 bg-slate-100" },
   error: { label: "Failed", cls: "text-rose-700 bg-rose-50" },
+  paused: { label: "Paused", cls: "text-amber-800 bg-amber-50" },
 };
 
 const clock = (t: number) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -51,7 +52,7 @@ function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: () => voi
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
   const started = run.startedAt ? new Date(run.startedAt).getTime() : run.createdAt ? new Date(run.createdAt).getTime() : now;
   const elapsed = now - started;
-  const done = run.stages.filter((s) => s.status === "done" || s.status === "skipped").length;
+  const done = run.stages.filter((s) => s.status === "done" || s.status === "skipped" || s.status === "paused").length;
   const pct = Math.round((done / Math.max(1, run.stages.length)) * 100);
   const eta = started + Math.max(run.estimateMinutes * 60000, elapsed + 30000);
   const current = run.stages.find((s) => s.status === "running") || run.stages.find((s) => s.status === "pending");
@@ -308,7 +309,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   const running = run ? live(run.status) : false;
   return (
     <div className="max-w-[1600px]">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800 mb-2"><ArrowLeft size={15} />Builds</button>
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800 mb-2"><ArrowLeft size={15} />Build New ICP</button>
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{error}</p>}
       {!run && !error && <div className="h-80 rounded-2xl bg-slate-100 animate-pulse" />}
       {run && (

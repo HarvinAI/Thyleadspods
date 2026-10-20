@@ -40,6 +40,11 @@ function testLimits(): Record<string, number> {
 }
 const MAX_LEAD_ACCOUNTS = 400;
 const MIN_SCORE = 60;
+const BLOCKED = "api_error";
+const LEAD_RETRY_MS = 60 * 60_000;
+const MAX_LEAD_RETRIES = 36;
+const PAUSED_DETAIL = "Paused: the lead provider's daily limit was reached. Harvin retries every hour and adds leads here automatically.";
+const istClock = (d: Date) => d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
 const LEADS_PER_ACCOUNT = 5;
 
 type Icp = {
@@ -54,11 +59,11 @@ export function roleGroups(titles: string[] | undefined): string {
 }
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string };
 type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null };
-type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error"; detail: string; startedAt: Date | null; endedAt: Date | null };
+type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
   id: string; companyId: string; projectId: string; actor: string; actorName: string; journey: "enrich" | "generate"; name: string; profileId: string;
   icp: Icp; context: Ctx; scoring: boolean; status: string; stages: Stage[]; tasks: Task[]; counts: Record<string, number>; errors: string[];
-  startedAt: Date | null; uploads: Record<string, unknown>;
+  startedAt: Date | null; uploads: Record<string, unknown>; leadsBlocked?: boolean; leadRetries?: number;
 };
 type AcctDoc = { domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; passed: boolean | null; contactStatus: string; leadSearched: boolean; excluded: string; source: string; confidence: string; reason: string };
 type LeadDoc = { key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> };
@@ -72,7 +77,7 @@ export function stagesFor(journey: "enrich" | "generate"): Stage[] {
 }
 
 async function save(run: Run, extra: Record<string, unknown> = {}) {
-  await BuildRun.updateOne({ id: run.id }, { $set: { stages: run.stages, tasks: run.tasks, counts: run.counts, status: run.status, errors: run.errors.slice(-30), ...extra } });
+  await BuildRun.updateOne({ id: run.id }, { $set: { stages: run.stages, tasks: run.tasks, counts: run.counts, status: run.status, errors: run.errors.slice(-30), leadsBlocked: !!run.leadsBlocked, ...extra } });
 }
 
 function setStage(run: Run, key: StageKey, status: Stage["status"], detail?: string) {
@@ -126,7 +131,7 @@ function applyCompany(a: AcctDoc, c: LeadgenCompany) {
   if (typeof c.passed_threshold === "boolean") a.passed = c.passed_threshold;
   else if (typeof c.score === "number") a.passed = c.score >= MIN_SCORE;
   if (c.contact_status) a.contactStatus = c.contact_status;
-  if (c.contact_status && c.contact_status !== "not_searched") a.leadSearched = true;
+  if (c.contact_status && c.contact_status !== "not_searched" && c.contact_status !== BLOCKED) a.leadSearched = true;
   if (c.category && !has("category")) a.enriched.category = String(c.category);
   if (c.business_type && c.business_type !== "Unknown" && !has("business_type")) a.enriched.business_type = String(c.business_type);
   if (c.industry && !has("industry")) a.enriched.industry = String(c.industry);
@@ -237,6 +242,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
         updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched } }, upsert: true },
       })) as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
     }
+    if (results.length && results.every((c) => c.contact_status === BLOCKED)) run.leadsBlocked = true;
     const leads = results.flatMap((c) => (c.contacts || []).map((p) => contactLead(normalizeDomain(c.domain || ""), String(c.company_name || ""), p)).filter(Boolean) as LeadDoc[]);
     const n = await addFoundLeads(run, leads);
     run.counts.discovered = docs.length;
@@ -272,19 +278,23 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     return;
   }
   const found: LeadDoc[] = [];
+  const blocked = new Set<string>();
   for (const c of rows) {
     const d = normalizeDomain(c.domain || "");
     const a = byDomain.get(d);
     if (!a) continue;
     if (t.kind === "score") applyCompany(a, c);
     else {
-      a.leadSearched = true;
+      if (c.contact_status === BLOCKED) blocked.add(d); else a.leadSearched = true;
       if (c.contact_status) a.contactStatus = c.contact_status;
       if (c.company_linkedin && !a.input.company_linkedin_url && !a.enriched.company_linkedin_url) a.enriched.company_linkedin_url = String(c.company_linkedin);
     }
     for (const p of c.contacts || []) { const l = contactLead(d, a.name || a.input.company_name || "", p); if (l) found.push(l); }
   }
-  if (t.kind === "leads") for (const d of t.domains) { const a = byDomain.get(d); if (a) a.leadSearched = true; }
+  if (t.kind === "leads") {
+    for (const d of t.domains) { const a = byDomain.get(d); if (a && !blocked.has(d)) a.leadSearched = true; }
+    if (rows.length && blocked.size === rows.length) run.leadsBlocked = true;
+  }
   await saveAccts(run.id, Array.from(byDomain.values()));
   const n = await addFoundLeads(run, found);
   run.counts.leadsFound = (run.counts.leadsFound || 0) + n;
@@ -416,11 +426,16 @@ async function finish(run: Run) {
   run.counts.excluded = excluded;
   const failed = run.tasks.filter((t) => t.status === "error").length;
   run.status = failed ? "partial" : "done";
+  const waiting = run.leadsBlocked ? await BuildAccount.countDocuments({ runId: run.id, leadSearched: false, excluded: "", ...(run.scoring || run.journey === "generate" ? { passed: true } : {}) }) : 0;
+  const retryAt = waiting > 0 && (run.leadRetries || 0) < MAX_LEAD_RETRIES ? new Date(Date.now() + LEAD_RETRY_MS) : null;
   const empty = run.journey === "generate" && accounts === 0 && !failed
     ? `Harvin searched ${(run.counts.searched || 0).toLocaleString()} companies, but none scored ${MIN_SCORE} or higher against this ICP. Try broader industries, geography or company size, then run it again.`
     : "";
   setStage(run, "prepare", "done", `${accounts.toLocaleString()} accounts and ${leads.toLocaleString()} leads ready to review`);
-  await save(run, { finishedAt: new Date(), message: failed ? `${failed} step${failed === 1 ? "" : "s"} could not finish; results include everything else.` : empty });
+  const paused = retryAt
+    ? `Accounts are ready. Lead search for ${waiting.toLocaleString()} account${waiting === 1 ? "" : "s"} is paused because the lead provider's daily limit was reached. Harvin retries every hour and adds the leads to this build automatically (next try around ${istClock(retryAt)} IST).`
+    : waiting > 0 ? `Lead search for ${waiting.toLocaleString()} account${waiting === 1 ? "" : "s"} could not run because the lead provider's limit was reached. Run the build again to find them.` : "";
+  await save(run, { finishedAt: new Date(), leadRetryAt: retryAt, message: paused || (failed ? `${failed} step${failed === 1 ? "" : "s"} could not finish; results include everything else.` : empty) });
   await DataBuildingActivity.create({
     companyId: run.companyId, projectIds: [run.projectId], kind: "generate", actor: run.actor, actorName: run.actorName,
     title: run.journey === "enrich" ? `Enrichment finished: ${run.name}` : `Accounts generated: ${run.name}`,
@@ -502,7 +517,11 @@ export async function advance(runId: string): Promise<void> {
       if (stage.key === "find_leads" && stage.status === "pending") {
         if (run.journey === "generate") await applyExclusions(run);
         const n = await queueLeadTasks(run);
-        if (n === 0 && !run.tasks.some((x) => x.kind === "leads" && (x.status === "pending" || x.status === "running"))) { setStage(run, "find_leads", "done", run.counts.leadsFound ? `${run.counts.leadsFound} leads found` : "Every account already had a lead search"); await save(run); return; }
+        if (n === 0 && !run.tasks.some((x) => x.kind === "leads" && (x.status === "pending" || x.status === "running"))) {
+          if (run.leadsBlocked) setStage(run, "find_leads", "paused", PAUSED_DETAIL);
+          else setStage(run, "find_leads", "done", run.counts.leadsFound ? `${run.counts.leadsFound} leads found` : "Every account already had a lead search");
+          await save(run); return;
+        }
       }
       setStage(run, stage.key, "running");
       const t = run.tasks.find((x) => kinds.includes(x.kind) && (x.status === "pending" || x.status === "running"));
@@ -513,6 +532,7 @@ export async function advance(runId: string): Promise<void> {
           : stage.key === "find_leads" ? `${(run.counts.leadsFound || 0).toLocaleString()} leads found`
             : stage.key === "enrich_leads" ? (run.journey === "enrich" ? `${(run.counts.linkedinFilled || 0).toLocaleString()} LinkedIn profiles filled` : "Account and lead details collected")
               : `${(run.counts.discovered || 0).toLocaleString()} accounts discovered`;
+        if (stage.key === "find_leads" && run.leadsBlocked && !failed) { setStage(run, "find_leads", "paused", `${(run.counts.leadsFound || 0) ? `${run.counts.leadsFound} leads found so far. ` : ""}${PAUSED_DETAIL}`); await save(run); return; }
         setStage(run, stage.key, any.length === 0 && stage.key === "enrich_leads" && run.journey === "enrich" ? "skipped" : failed ? "error" : "done", any.length === 0 && stage.key === "enrich_leads" && run.journey === "enrich" ? "No lead gaps to fill" : detail);
         await save(run); return;
       }
@@ -541,6 +561,21 @@ export async function advance(runId: string): Promise<void> {
   }
 }
 
+async function reopenPausedLeadSearches() {
+  const due = await BuildRun.find({ status: { $in: ["done", "partial"] }, leadRetryAt: { $ne: null, $lte: new Date() } }).limit(5).select("id").lean<Array<{ id: string }>>();
+  for (const d of due) {
+    const doc = await BuildRun.findOneAndUpdate({ id: d.id, leadRetryAt: { $ne: null, $lte: new Date() } }, { $set: { leadRetryAt: null } }, { new: true }).lean<Run | null>();
+    if (!doc) continue;
+    const order = doc.stages.findIndex((s) => s.key === "find_leads");
+    if (order < 0) continue;
+    const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+    await BuildRun.updateOne({ id: d.id }, {
+      $set: { stages, tasks: (doc.tasks || []).filter((t) => t.kind !== "leads"), status: "running", leadsBlocked: false, message: "", finishedAt: null },
+      $inc: { leadRetries: 1 },
+    });
+  }
+}
+
 let started = false;
 
 export function startBuildWorker() {
@@ -552,6 +587,7 @@ export function startBuildWorker() {
     busy = true;
     try {
       await connectDB();
+      await reopenPausedLeadSearches();
       const runs = await BuildRun.find({ status: { $in: ["queued", "running"] } }).sort({ createdAt: 1 }).limit(5).select("id").lean<Array<{ id: string }>>();
       for (const r of runs) await advance(r.id);
     } catch {} finally { busy = false; }

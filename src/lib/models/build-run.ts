@@ -3,7 +3,7 @@ import mongoose, { Schema } from "mongoose";
 const StageSchema = new Schema({
   key: { type: String, required: true },
   label: { type: String, required: true },
-  status: { type: String, enum: ["pending", "running", "done", "skipped", "error"], default: "pending" },
+  status: { type: String, enum: ["pending", "running", "done", "skipped", "error", "paused"], default: "pending" },
   detail: { type: String, default: "" },
   startedAt: { type: Date, default: null },
   endedAt: { type: Date, default: null },
@@ -46,6 +46,9 @@ const BuildRunSchema = new Schema({
   finishedAt: { type: Date, default: null },
   leaseUntil: { type: Date, default: null },
   addedToTal: { type: Number, default: 0 },
+  leadsBlocked: { type: Boolean, default: false },
+  leadRetryAt: { type: Date, default: null, index: true },
+  leadRetries: { type: Number, default: 0 },
 }, { timestamps: true, minimize: false });
 
 BuildRunSchema.index({ companyId: 1, createdAt: -1 });

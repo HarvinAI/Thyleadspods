@@ -132,6 +132,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
 
   await connectDB();
 
+  if ((body.action === "reply" || body.action === "forward" || body.action === "schedule-send") && (await threadProvider(threadKey)) === "demo") {
+    if (body.action === "reply" && String(body.body || "").trim()) {
+      const html = body.isHtml === true ? String(body.body) : textToHtml(String(body.body));
+      await InboxMessage.updateOne(
+        { messageId: `demo-sent-${threadKey}-${Date.now()}` },
+        { $set: { threadKey, leadId, campaignId, time: new Date(), type: "SENT", manualReply: true, sentBy: actor, subject: "Re: your message", body: html, fromEmail: "", toEmail: "", syncedAt: new Date() } },
+        { upsert: true },
+      );
+      await InboxThread.updateOne({ threadKey }, { $set: { hasSentReply: true } });
+    }
+    const messages = await InboxMessage.find({ threadKey }).sort({ time: -1 }).lean();
+    return NextResponse.json({ ok: true, demo: true, messages });
+  }
+
   if (body.action === "reply") {
     const replyBody = String(body.body || "").trim();
     if (!replyBody) return NextResponse.json({ error: "Reply body is required" }, { status: 400 });
