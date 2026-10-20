@@ -42,7 +42,7 @@ function runOut(r: RunDoc, workspace: string) {
   return {
     id: r.id, name: r.name, journey: r.journey, status: r.status, stages: r.stages, counts: r.counts || {}, estimateMinutes: r.estimateMinutes,
     message: r.message, errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
-    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, addedToTal: r.addedToTal || 0,
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0,
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
   };
 }

@@ -17,4 +17,6 @@ export async function register() {
   startAutodialEngine();
   const { startBuildWorker } = await import("@/lib/enterprise/build-runner");
   startBuildWorker();
+  const { startContactIndexer } = await import("@/lib/enterprise/contact-index");
+  startContactIndexer();
 }

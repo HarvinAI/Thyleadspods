@@ -9,6 +9,7 @@ import { DEMO_TEAM_MEMBERS } from "@/lib/enterprise/head-demo-ops";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import FloatingMenu from "@/components/floating-menu";
 import MonthlyTargets from "./monthly-targets";
+import CreditsPanel from "./credits-panel";
 
 type Member = {
   id: string; name: string; email: string; role: string; status: string; verified: boolean;
@@ -273,6 +274,8 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
       </Card>
 
       <MonthlyTargets actorEmail={actorEmail} />
+
+      <CreditsPanel actorEmail={actorEmail} />
 
       {missingCount > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">

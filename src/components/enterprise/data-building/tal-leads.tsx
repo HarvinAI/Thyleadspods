@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ExternalLink, Mail, Phone, Search, Users, X } from "lucide-react";
+import { ExternalLink, Search, Users, X } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { LabeledSelect, LinkedInGlyph, Pager, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, EmptyState, TableShell, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
+import { RevealContact } from "@/components/enterprise/reveal-contact";
 
 type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; accountName: string; accountDomain: string; status: string; owner: string; profileName: string };
 type Resp = Base & {
@@ -78,27 +79,21 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
             <table className="w-full min-w-[980px]">
               <thead><tr>
                 <th className={thCls}>Name</th><th className={thCls}>Title</th><th className={thCls}>Account</th><th className={thCls}>ICP Profile</th>
-                <th className={thCls}>Status</th>{data?.head && <th className={thCls}>Owner</th>}<th className={cx(thCls, "text-center")}>Contact</th>
+                <th className={thCls}>Status</th>{data?.head && <th className={thCls}>Owner</th>}<th className={thCls}>Email</th><th className={thCls}>Phone</th>
               </tr></thead>
               <tbody>
-                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={7} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-                {data && data.items.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{debQ || status ? "No leads match these filters." : "None of your TAL accounts have leads yet. Upload leads with these companies' domains."}</td></tr>}
+                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={9} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+                {data && data.items.length === 0 && <tr><td colSpan={9} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{debQ || status ? "No leads match these filters." : "None of your TAL accounts have leads yet. Upload leads with these companies' domains."}</td></tr>}
                 {(data?.items || []).map((l) => (
                   <tr key={l.id} className="hover:bg-slate-50/70">
-                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><Avatar name={l.name} size={30} /><span className="min-w-0"><span className="block font-semibold text-slate-900 truncate max-w-[200px]">{l.name}</span>{l.email && <span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{l.email}</span>}</span></span></td>
+                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><Avatar name={l.name} size={30} /><span className="min-w-0"><span className="flex items-center gap-1.5 font-semibold text-slate-900 max-w-[220px]"><span className="truncate">{l.name}</span>{l.linkedin && <a href={linkOf(l.linkedin)} target="_blank" rel="noreferrer" title="LinkedIn" className="shrink-0 rounded hover:bg-slate-100"><LinkedInGlyph size={14} /></a>}</span></span></span></td>
                     <td className={cx(tdCls, "text-slate-600 truncate max-w-[200px]")}>{l.title || "—"}</td>
                     <td className={tdCls}><button type="button" onClick={() => ctx.openAccount({ projectId: l.projectId, domain: l.accountDomain })} className="text-left min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[180px] hover:text-[#C94C1E]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[180px]">{l.accountDomain}</span></button></td>
                     <td className={cx(tdCls, "text-slate-600 truncate max-w-[160px]")}>{l.profileName || "—"}</td>
                     <td className={tdCls}><span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap", STATUS_CLS[l.status] || "bg-slate-100 text-slate-600")}>{l.status}</span></td>
                     {data?.head && <td className={cx(tdCls, "text-slate-600 truncate max-w-[140px]")}>{l.owner}</td>}
-                    <td className={cx(tdCls, "text-center")}>
-                      <span className="inline-flex items-center gap-1">
-                        {l.linkedin && <a href={linkOf(l.linkedin)} target="_blank" rel="noreferrer" title="LinkedIn" className="p-1.5 rounded-lg hover:bg-slate-100"><LinkedInGlyph size={16} /></a>}
-                        {l.email && <span title={l.email} className="p-1.5 text-slate-500"><Mail size={16} /></span>}
-                        {l.phone && <span title={l.phone} className="p-1.5 text-slate-500"><Phone size={16} /></span>}
-                        {!l.linkedin && !l.email && !l.phone && <span className="text-slate-400">—</span>}
-                      </span>
-                    </td>
+                    <td className={tdCls}><RevealContact kind="email" value={l.email} projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain }} /></td>
+                    <td className={tdCls}><RevealContact kind="phone" value={l.phone} projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain }} /></td>
                   </tr>
                 ))}
               </tbody>

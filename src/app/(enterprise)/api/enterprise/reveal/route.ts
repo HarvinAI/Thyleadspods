@@ -1,0 +1,29 @@
+import { NextRequest, NextResponse } from "next/server";
+import { enterpriseActor } from "@/lib/enterprise/enterprise";
+import { contactKeyOf, reveal, revealedFor, walletOf, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal";
+import { saveRevealToWorkspace } from "@/lib/enterprise/reveal-store";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  const sp = req.nextUrl.searchParams;
+  const me = await enterpriseActor(sp.get("actor") || "");
+  if (!me?.companyId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const keys = (sp.get("keys") || "").split(",").map((k) => k.trim()).filter(Boolean).slice(0, 500);
+  const [wallet, rows] = await Promise.all([walletOf(me.companyId), keys.length ? revealedFor(me.companyId, keys) : Promise.resolve([])]);
+  return NextResponse.json({ wallet, revealed: rows });
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const me = await enterpriseActor(String(body.actor || ""));
+  if (!me?.companyId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const kind: RevealKind = body.kind === "phone" ? "phone" : "email";
+  const input = (body.contact || {}) as RevealInput;
+  const projectId = String(body.projectId || "");
+  const result = await reveal({ companyId: me.companyId, actor: me.email, projectId, kind, input, webhookBase: req.nextUrl.origin.includes("localhost") ? "" : req.nextUrl.origin });
+  if (result.status === "revealed" && result.value && projectId) {
+    await saveRevealToWorkspace(me.companyId, projectId, kind, input, result.value).catch(() => undefined);
+  }
+  return NextResponse.json({ ...result, key: contactKeyOf(input) }, { status: result.status === "error" ? 400 : 200 });
+}

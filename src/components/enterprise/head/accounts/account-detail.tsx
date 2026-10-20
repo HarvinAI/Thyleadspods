@@ -14,6 +14,7 @@ import { PageLoader } from "@/components/page-loader";
 import { Avatar, Badge, Card, Page, cx, type Tone } from "@/components/enterprise/head/kit";
 import { DEMO_ACCOUNTS, DEMO_DETAIL } from "@/lib/enterprise/head-demo-accounts";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
+import { RevealContact } from "@/components/enterprise/reveal-contact";
 
 type NewsItem = { title: string; url: string; source: string; snippet?: string; publishedAt: string; category: string };
 type PushTarget = { localId: string; smartleadId: string; name: string; status: string };
@@ -229,7 +230,7 @@ function FitRing({ score, size }: { score: number | null; size: number }) {
   );
 }
 
-function ContactRow({ c, company, onCopy }: { c: Contact; company: string; onCopy: (email: string) => void }) {
+function ContactRow({ c, company, onCopy, domain, projectId, employees }: { c: Contact; company: string; onCopy: (email: string) => void; domain: string; projectId: string; employees: string }) {
   const li = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${c.name} ${company}`)}`;
   return (
     <li className="flex items-start gap-3">
@@ -237,7 +238,12 @@ function ContactRow({ c, company, onCopy }: { c: Contact; company: string; onCop
       <div className="min-w-0 flex-1">
         <p className="text-[14px] font-semibold text-slate-900 truncate" title={c.name}>{c.name}</p>
         <p className="text-[12.5px] text-slate-600 flex items-center gap-2 min-w-0"><span className="truncate">{c.title || "—"}</span>{c.primary && <span className="shrink-0 text-[11px] font-semibold text-blue-600 bg-blue-50 rounded px-1.5 py-px">Primary</span>}</p>
-        <p className="text-[12.5px] text-slate-500 truncate">{c.email || "No email on file"}</p>
+        {c.email ? <p className="text-[12.5px] text-slate-500 truncate">{c.email}</p> : (
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <RevealContact kind="email" projectId={projectId} contact={{ name: c.name, title: c.title, company, domain, employeeCount: employees }} />
+            <RevealContact kind="phone" projectId={projectId} contact={{ name: c.name, title: c.title, company, domain, employeeCount: employees }} />
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-1 shrink-0">
         <a href={li} target="_blank" rel="noreferrer" title="Find on LinkedIn" className="p-1.5 rounded-lg hover:bg-slate-100">
@@ -248,9 +254,7 @@ function ContactRow({ c, company, onCopy }: { c: Contact; company: string; onCop
             <a href={`mailto:${c.email}`} title="Email" className="p-1.5 rounded-lg text-slate-700 hover:bg-slate-100"><Mail size={17} /></a>
             <button type="button" onClick={() => onCopy(c.email)} title="Copy email" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"><Copy size={15} /></button>
           </>
-        ) : (
-          <span className="p-1.5 text-slate-300" title="No email on file"><Mail size={17} /></span>
-        )}
+        ) : null}
       </div>
     </li>
   );
@@ -561,7 +565,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
         <Card title={`Key Contacts (${v.contactsTotal})`} icon={<Users size={18} className="text-[#C94C1E]" />} action={v.contacts.length > 3 ? <ViewAll onClick={() => setModal("contacts")} /> : undefined}>
           <ul className="space-y-4">
             {v.contacts.length === 0 && <li className="text-[13px] text-slate-500">No contacts mapped yet.</li>}
-            {v.contacts.slice(0, 3).map((c) => <ContactRow key={c.email || c.name} c={c} company={v.name} onCopy={copy} />)}
+            {v.contacts.slice(0, 3).map((c) => <ContactRow key={c.email || c.name} c={c} company={v.name} onCopy={copy} domain={v.domain || domain} projectId={projectId} employees={v.profile.employees} />)}
           </ul>
           {v.contacts.length > 0 && <button type="button" onClick={() => setModal("contacts")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View All Contacts</button>}
         </Card>
@@ -694,7 +698,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
 
       {modal === "contacts" && (
         <Modal title={`Contacts (${v.contacts.length})`} onClose={() => setModal("")}>
-          <ul className="space-y-4">{v.contacts.map((c) => <ContactRow key={c.email || c.name} c={c} company={v.name} onCopy={copy} />)}</ul>
+          <ul className="space-y-4">{v.contacts.map((c) => <ContactRow key={c.email || c.name} c={c} company={v.name} onCopy={copy} domain={v.domain || domain} projectId={projectId} employees={v.profile.employees} />)}</ul>
         </Modal>
       )}
 

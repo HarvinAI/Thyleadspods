@@ -15,6 +15,7 @@ import { RangePicker } from "@/components/enterprise/command-center/command-cent
 import { resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise/command-center";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import { DeleteLeadsModal } from "@/components/enterprise/sdr/accounts/delete-modal";
+import { CreditsBadge, RevealContact } from "@/components/enterprise/reveal-contact";
 import {
   CampaignModal, Field, GhostBtn, KebabMenu, LabeledSelect, LinkedInGlyph, LocationCell, Modal, Pager, PrimaryBtn, ProjectSelect, SplitButton,
   downloadCsv, inputCls, useToast, type CampaignTarget, type Option,
@@ -306,6 +307,7 @@ export default function SdrLeads() {
           <p className="text-[15px] text-slate-500 mt-1">{headMode ? "Every lead across your SDR workspaces. Filter by SDR, track engagement and see what's moving to meetings." : "All your leads in one place. Track engagement, manage outreach, and move them to meetings."}</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+          <CreditsBadge className="h-11" />
           <RangePicker preset={preset} range={range} onChange={({ preset: p, range: r }) => { setPreset(p); setRange(r || resolveRange(p)); setPage(1); }} />
           <button type="button" onClick={() => setModal("import")}
             className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50">
@@ -453,10 +455,10 @@ export default function SdrLeads() {
                       <a href={`mailto:${l.email}`} className="inline-flex items-center gap-2 text-slate-700 hover:text-blue-600">
                         <Mail size={16} className="text-blue-600 shrink-0" /><span className="truncate max-w-[190px]">{l.email}</span>
                       </a>
-                    ) : <span className="text-slate-400">—</span>}
+                    ) : <RevealContact kind="email" projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain }} />}
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap">
-                    {l.phone ? <button type="button" onClick={() => call(l)} className="text-slate-700 hover:text-[#C94C1E] tabular-nums" title="Call with the dialer">{l.phone}</button> : <span className="text-slate-400">—</span>}
+                    {l.phone ? <button type="button" onClick={() => call(l)} className="text-slate-700 hover:text-[#C94C1E] tabular-nums" title="Call with the dialer">{l.phone}</button> : <RevealContact kind="phone" projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain }} />}
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap">
                     <span className={cx("inline-flex items-center px-2.5 py-1 rounded-lg border text-[12px] font-semibold", STATUS_STYLE[l.status])}>{l.status}</span>

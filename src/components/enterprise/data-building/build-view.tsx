@@ -9,11 +9,12 @@ import { Logo } from "@/components/enterprise/head/accounts/data";
 import { LinkedInGlyph, Pager } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, ScorePill } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
+import { RevealContact } from "@/components/enterprise/reveal-contact";
 
 type Stage = { key: string; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: string | null; endedAt: string | null };
 export type Run = {
   id: string; name: string; journey: "enrich" | "generate"; status: string; stages: Stage[]; counts: Record<string, number>; estimateMinutes: number;
-  message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string;
+  message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string; projectId?: string;
   addedToTal: number; batches: { total: number; done: number }; scoring: boolean;
 };
 type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" };
@@ -234,13 +235,14 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
                         <td colSpan={fields.length + 4} className="px-3 py-3">
                           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                             <table className="w-full">
-                              <thead><tr className="text-left text-[12px] font-semibold text-slate-500 bg-slate-50"><th className="px-3 py-2">Lead</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">LinkedIn</th><th className="px-3 py-2">Source</th></tr></thead>
+                              <thead><tr className="text-left text-[12px] font-semibold text-slate-500 bg-slate-50"><th className="px-3 py-2">Lead</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">Phone</th><th className="px-3 py-2">LinkedIn</th><th className="px-3 py-2">Source</th></tr></thead>
                               <tbody>
                                 {a.leads.map((l) => (
                                   <tr key={l.key} className="border-t border-slate-100 text-[13px]">
                                     <td className="px-3 py-2"><span className="flex items-center gap-2"><Avatar name={l.name} size={24} /><span className="font-semibold text-slate-800">{l.name || "—"}</span></span></td>
                                     <td className="px-3 py-2"><CellView c={l.fields.job_title} /></td>
-                                    <td className="px-3 py-2"><CellView c={l.fields.email} /></td>
+                                    <td className="px-3 py-2">{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
+                                    <td className="px-3 py-2">{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
                                     <td className="px-3 py-2"><CellView c={l.fields.linkedin_url} link /></td>
                                     <td className="px-3 py-2"><span className={cx("inline-flex h-6 px-2 items-center rounded-md text-[11.5px] font-semibold", l.source === "found" ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600")}>{l.source === "found" ? `Found${/^P(\d+)_/.test(l.tier) ? ` · priority ${l.tier.match(/^P(\d+)_/)?.[1]}` : ""}` : "Your sheet"}</span></td>
                                   </tr>

@@ -1,0 +1,124 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, Coins, Copy, Loader2, Lock, Mail, Phone } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import { cx } from "@/components/enterprise/head/kit";
+import { contactKeyOf, costLabel, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
+
+type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; periodKey: string };
+const EVENT = "harvin:credits";
+
+export function useCredits(): Wallet | null {
+  const { user } = useAuth();
+  const [wallet, setWallet] = useState<Wallet | null>(null);
+  useEffect(() => {
+    if (!user?.email) return;
+    let off = false;
+    fetch(`/api/enterprise/credits?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (!off && j?.wallet) setWallet(j.wallet); })
+      .catch(() => undefined);
+    const onChange = (e: Event) => { const b = (e as CustomEvent<number>).detail; setWallet((w) => (w ? { ...w, balance: b } : w)); };
+    window.addEventListener(EVENT, onChange);
+    return () => { off = true; window.removeEventListener(EVENT, onChange); };
+  }, [user?.email]);
+  return wallet;
+}
+
+export function CreditsBadge({ className }: { className?: string }) {
+  const w = useCredits();
+  if (!w) return null;
+  const low = w.balance < 20;
+  return (
+    <span title={`${w.allowanceLeft.toLocaleString()} of ${w.monthlyAllowance.toLocaleString()} monthly credits left${w.topupLeft ? ` + ${w.topupLeft.toLocaleString()} top-up` : ""}. Email reveals cost 1-3 credits, phone reveals 10-18.`}
+      className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[12.5px] font-semibold tabular-nums whitespace-nowrap", low ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-700", className)}>
+      <Coins size={14} className={low ? "text-amber-600" : "text-[#C94C1E]"} />
+      {w.balance.toLocaleString()} credits
+    </span>
+  );
+}
+
+type State = { status: "idle" | "loading" | "revealed" | "pending" | "not_found" | "no_credits" | "error"; value: string; message: string };
+
+export function RevealContact({ kind, value, contact, projectId, className }: {
+  kind: RevealKind; value?: string; contact: RevealInput; projectId?: string; className?: string;
+}) {
+  const { user } = useAuth();
+  const [st, setSt] = useState<State>({ status: value ? "revealed" : "idle", value: value || "", message: "" });
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const key = contactKeyOf(contact);
+  const cost = costLabel(kind, contact.title, contact.employeeCount);
+
+  useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
+
+  const poll = () => {
+    if (timer.current || !user?.email || !key) return;
+    const started = Date.now();
+    timer.current = setInterval(async () => {
+      if (Date.now() - started > 20 * 60_000) { if (timer.current) clearInterval(timer.current); timer.current = null; return; }
+      const j = await fetch(`/api/enterprise/reveal?actor=${encodeURIComponent(user.email)}&keys=${encodeURIComponent(key)}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+      const row = (j?.revealed || []).find((r: { kind: string }) => r.kind === kind) as { status: string; value: string } | undefined;
+      if (!row || row.status === "pending") return;
+      if (timer.current) clearInterval(timer.current);
+      timer.current = null;
+      if (j?.wallet) window.dispatchEvent(new CustomEvent(EVENT, { detail: j.wallet.balance }));
+      setSt(row.status === "revealed" ? { status: "revealed", value: row.value, message: "" } : { status: "not_found", value: "", message: "No phone number found. Credits refunded." });
+    }, 15_000);
+  };
+
+  const run = async () => {
+    if (!user?.email || st.status === "loading") return;
+    setSt({ status: "loading", value: "", message: "" });
+    const r = await fetch("/api/enterprise/reveal", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor: user.email, kind, projectId: projectId || "", contact }),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => null) : null;
+    if (!j) { setSt({ status: "error", value: "", message: "Network error. Try again." }); return; }
+    if (typeof j.balance === "number") window.dispatchEvent(new CustomEvent(EVENT, { detail: j.balance }));
+    if (j.status === "pending") poll();
+    setSt({ status: j.status, value: j.value || "", message: j.message || "" });
+  };
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(st.value); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+  };
+
+  if (st.status === "revealed" && st.value) {
+    const Icon = kind === "email" ? Mail : Phone;
+    return (
+      <span className={cx("inline-flex items-center gap-1.5 min-w-0 max-w-full", className)}>
+        <Icon size={13} className="text-slate-400 shrink-0" />
+        <a href={kind === "email" ? `mailto:${st.value}` : `tel:${st.value.replace(/[^\d+]/g, "")}`} className="truncate text-[12.5px] text-slate-700 hover:text-[#C94C1E] hover:underline" title={st.value}>{st.value}</a>
+        <button type="button" onClick={() => void copy()} title="Copy" className="p-0.5 rounded text-slate-400 hover:text-slate-700 shrink-0">{copied ? <Check size={12} /> : <Copy size={12} />}</button>
+      </span>
+    );
+  }
+
+  if (st.status === "pending") {
+    return <span className={cx("inline-flex items-center gap-1.5 text-[12px] text-slate-500", className)} title={st.message}><Loader2 size={12} className="animate-spin" /> Finding phone…</span>;
+  }
+
+  if (st.status === "not_found" || st.status === "no_credits" || st.status === "error") {
+    return (
+      <span className={cx("inline-flex items-center gap-1.5 text-[12px]", st.status === "not_found" ? "text-slate-400" : "text-amber-700", className)} title={st.message}>
+        {st.status === "not_found" ? (kind === "email" ? "No email found" : "No phone found") : st.status === "no_credits" ? "Not enough credits" : "Couldn't reveal"}
+        {st.status !== "not_found" && <button type="button" onClick={() => void run()} className="underline underline-offset-2 hover:text-amber-900">Retry</button>}
+      </span>
+    );
+  }
+
+  const disabled = !key;
+  return (
+    <button type="button" onClick={() => void run()} disabled={disabled || st.status === "loading"}
+      title={disabled ? "Needs a LinkedIn URL, or a name and company domain" : `Reveal ${kind} · ${cost} credit${cost === "1" ? "" : "s"}`}
+      className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[12px] font-semibold whitespace-nowrap transition-colors",
+        disabled ? "border-slate-200 text-slate-300 cursor-not-allowed" : "border-[#C94C1E]/40 text-[#C94C1E] bg-[#FEF6F1] hover:bg-[#FBE7DB]", className)}>
+      {st.status === "loading" ? <Loader2 size={12} className="animate-spin" /> : <Lock size={12} />}
+      {kind === "email" ? "Reveal email" : "Reveal phone"}
+      <span className="font-normal text-[11px] opacity-75">{cost}cr</span>
+    </button>
+  );
+}

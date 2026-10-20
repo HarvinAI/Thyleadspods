@@ -1,0 +1,47 @@
+import mongoose, { Schema } from "mongoose";
+
+const CreditWalletSchema = new Schema({
+  companyId: { type: String, required: true, unique: true },
+  monthlyAllowance: { type: Number, default: 500 },
+  periodKey: { type: String, default: "" },
+  allowanceLeft: { type: Number, default: 0 },
+  topupLeft: { type: Number, default: 0 },
+}, { timestamps: true });
+
+const RevealRecordSchema = new Schema({
+  companyId: { type: String, required: true },
+  contactKey: { type: String, required: true },
+  kind: { type: String, enum: ["email", "phone"], required: true },
+  status: { type: String, enum: ["revealed", "not_found", "pending", "refunded"], default: "revealed" },
+  value: { type: String, default: "" },
+  credits: { type: Number, default: 0 },
+  fromAllowance: { type: Number, default: 0 },
+  fromTopup: { type: Number, default: 0 },
+  source: { type: String, default: "" },
+  actor: { type: String, default: "", lowercase: true },
+  projectId: { type: String, default: "" },
+  name: { type: String, default: "" },
+  title: { type: String, default: "" },
+  company: { type: String, default: "" },
+  domain: { type: String, default: "" },
+  linkedin: { type: String, default: "" },
+  token: { type: String, default: "" },
+}, { timestamps: true });
+
+RevealRecordSchema.index({ companyId: 1, contactKey: 1, kind: 1 }, { unique: true });
+RevealRecordSchema.index({ companyId: 1, createdAt: -1 });
+RevealRecordSchema.index({ status: 1, createdAt: 1 });
+
+const CreditGrantSchema = new Schema({
+  companyId: { type: String, required: true, index: true },
+  amount: { type: Number, required: true },
+  note: { type: String, default: "" },
+  by: { type: String, default: "", lowercase: true },
+}, { timestamps: true });
+
+export const CreditWallet = (mongoose.models.CreditWallet as mongoose.Model<mongoose.InferSchemaType<typeof CreditWalletSchema>>)
+  || mongoose.model("CreditWallet", CreditWalletSchema);
+export const RevealRecord = (mongoose.models.RevealRecord as mongoose.Model<mongoose.InferSchemaType<typeof RevealRecordSchema>>)
+  || mongoose.model("RevealRecord", RevealRecordSchema);
+export const CreditGrant = (mongoose.models.CreditGrant as mongoose.Model<mongoose.InferSchemaType<typeof CreditGrantSchema>>)
+  || mongoose.model("CreditGrant", CreditGrantSchema);

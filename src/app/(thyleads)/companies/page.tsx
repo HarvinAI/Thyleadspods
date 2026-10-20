@@ -5,6 +5,7 @@ import { reloadIntoWorkspace } from "@/lib/workspace-switch";
 import { Building2, Loader2, LogIn, LogOut, Users, FolderKanban, ShieldAlert, Trash2, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import CompanyMembersDrawer from "@/components/thyleads/company-members-drawer";
+import CompanyCredits, { type CompanyWallet } from "@/components/thyleads/company-credits";
 
 
 type Company = {
@@ -61,9 +62,14 @@ export default function CompaniesPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [wallets, setWallets] = useState<Record<string, CompanyWallet>>({});
 
   const load = useCallback(async () => {
     if (!user?.email) return;
+    fetch(`/api/admin/credits?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { companies?: CompanyWallet[] } | null) => { if (j?.companies) setWallets(Object.fromEntries(j.companies.map((w) => [w.companyId, w]))); })
+      .catch(() => undefined);
     try {
       const res = await fetch(`/api/admin/companies?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
       const json = await res.json();
@@ -160,6 +166,9 @@ export default function CompaniesPage() {
                     </div>
                   ))}
                 </div>
+
+                <CompanyCredits key={`${c.companyId}-${wallets[c.companyId]?.monthlyAllowance ?? ""}`} actor={user?.email || ""} wallet={wallets[c.companyId]}
+                  onSaved={(w) => setWallets((prev) => ({ ...prev, [c.companyId]: w }))} />
 
                 <div className="mt-3 flex items-center gap-2">
                   <button onClick={() => setOpenCompany(c.companyId)} className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">

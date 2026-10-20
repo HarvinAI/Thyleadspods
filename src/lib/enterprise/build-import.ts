@@ -4,7 +4,8 @@ import LeadsSheet from "@/lib/models/leads-sheet";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
-import { ACCOUNT_FIELDS, LEAD_FIELDS, type BuildField } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, LEAD_FIELDS, normDomain, type BuildField } from "@/lib/enterprise/build-fields";
+import { nameKey } from "@/lib/enterprise/reveal";
 
 type Col = { key: string; label: string; type?: string; needles?: string[]; system?: boolean; custom?: boolean; sourceHeader?: string };
 
@@ -155,4 +156,29 @@ export async function mergeLeads(projectId: string, raw: ImportLead[]): Promise<
   );
   await buildAccountLeadLinks(projectId).then(() => rebuildProjectAccounts(projectId)).catch(() => 0);
   return { added, updated, filled };
+}
+
+const liSlug = (u: string) => (String(u || "").toLowerCase().match(/linkedin\.com\/(?:in|pub)\/([^/?#\s]+)/) || [])[1] || "";
+
+export async function fillLeadContact(projectId: string, person: Record<string, string>, field: "email" | "phone", value: string): Promise<"filled" | "exists" | "added"> {
+  await connectDB();
+  const doc = await LeadsSheet.findOne({ projectId }).select("rows columns").lean<{ rows?: Array<{ id: string; extras?: Record<string, unknown>; importedAt?: Date | null }>; columns?: Col[] } | null>();
+  const rows = doc?.rows || [];
+  const { map, columns } = resolveColumns(LEAD_FIELDS, ["full_name", "linkedin_url", "company_domain", field], doc?.columns || []);
+  const get = (r: { extras?: Record<string, unknown> }, fk: string) => { const ck = map.get(fk); return ck ? String(r.extras?.[ck] ?? "").trim() : ""; };
+  const want = withNames(person);
+  const li = liSlug(want.linkedin_url || "");
+  const nm = nameKey(want.full_name || "");
+  const dom = normDomain(want.company_domain || "");
+  const idx = rows.findIndex((r) => {
+    if (li && liSlug(get(r, "linkedin_url")) === li) return true;
+    const rn = nameKey(get(r, "full_name") || `${get(r, "first_name")} ${get(r, "last_name")}`);
+    return !!nm && rn === nm && !!dom && normDomain(get(r, "company_domain") || get(r, "email")) === dom;
+  });
+  if (idx < 0) { await mergeLeads(projectId, [{ fields: { ...want, [field]: value } }]); return "added"; }
+  const ck = map.get(field);
+  if (!ck || get(rows[idx], field)) return "exists";
+  await LeadsSheet.updateOne({ projectId, "rows.id": rows[idx].id }, { $set: { [`rows.$.extras.${ck}`]: value, columns, updatedAt: new Date() } });
+  if (field === "email") await buildAccountLeadLinks(projectId).then(() => rebuildProjectAccounts(projectId)).catch(() => 0);
+  return "filled";
 }
