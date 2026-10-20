@@ -888,7 +888,7 @@ export default function MasterInbox({ variant, headTop, initialChannel }: { vari
                                 <span className="truncate">{t.campaignName}</span>
                               </span>
                             )}
-                            {t.provider && t.provider !== "smartlead" && (
+                            {t.provider && t.provider !== "smartlead" && t.provider !== "demo" && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8a6410] bg-[#D9A441]/15 border border-[#D9A441]/40 rounded-md px-2 py-0.5 capitalize" title={`Reply received via ${t.provider}`}>
                                 {t.provider}
                               </span>
