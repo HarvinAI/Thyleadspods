@@ -117,7 +117,9 @@ async function apolloMatch(input: RevealInput, opts: { phone?: boolean; webhookU
       method: "POST", headers: { "Content-Type": "application/json", "X-Api-Key": key, "Cache-Control": "no-cache" },
       body: JSON.stringify(body), signal: ctrl.signal,
     }).finally(() => clearTimeout(t));
-    if (!r.ok) return { person: null, error: `Apollo returned ${r.status}` };
+    if (r.status === 401 || r.status === 403) return { person: null, error: "The contact lookup service isn't connected right now. No credits were used. Ask your admin to check the Apollo key." };
+    if (r.status === 429) return { person: null, error: "The contact lookup service is busy. Try again in a minute. No credits were used." };
+    if (!r.ok) return { person: null, error: `The contact lookup failed (${r.status}). No credits were used.` };
     const j = await r.json().catch(() => ({})) as { person?: ApolloPerson | null };
     return { person: j.person || null, error: "" };
   } catch (e) {
