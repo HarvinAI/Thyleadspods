@@ -1,4 +1,4 @@
-const BASE = (process.env.LEADGEN_API_URL || "https://data-mining-production-1374.up.railway.app/api/v1").replace(/\/+$/, "");
+const BASE = (process.env.LEADGEN_API_URL || "https://leadgen-api-124505732717.asia-south1.run.app/api/v1").replace(/\/+$/, "");
 const KEY = process.env.LEADGEN_API_KEY || "";
 
 export type LeadgenContact = { name?: string; title?: string; linkedin_url?: string; matched_tier?: string };
