@@ -2,7 +2,7 @@ import { connectDB } from "@/lib/mongodb";
 import mongoose from "mongoose";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import ContactDirectory from "@/lib/models/contact-directory";
-import { contactKeyOf, expirePendingPhones, linkedinKey, nameKey, splitName } from "@/lib/enterprise/reveal";
+import { contactKeyOf, expirePendingPhones, linkedinKey, nameKey, pollPendingPhones, splitName } from "@/lib/enterprise/reveal";
 import { normDomain } from "@/lib/enterprise/build-fields";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -102,4 +102,10 @@ export function startContactIndexer() {
   setTimeout(() => { void run(); }, 60_000);
   setInterval(() => { void run(); }, INDEX_EVERY_MS);
   setInterval(() => { void expirePendingPhones().catch(() => 0); }, 5 * 60_000);
+  let polling = false;
+  setInterval(() => {
+    if (polling) return;
+    polling = true;
+    void pollPendingPhones().catch(() => 0).finally(() => { polling = false; });
+  }, 30_000);
 }

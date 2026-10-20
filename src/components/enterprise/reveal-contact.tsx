@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Coins, Copy, Loader2, Lock, Mail, Phone } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
@@ -40,6 +40,53 @@ export function CreditsBadge({ className }: { className?: string }) {
 }
 
 type State = { status: "idle" | "loading" | "revealed" | "pending" | "not_found" | "no_credits" | "error"; value: string; message: string };
+type Known = { kind: RevealKind; status: string; value: string };
+
+const known = new Map<string, Known[]>();
+const listeners = new Map<string, Set<(rows: Known[]) => void>>();
+const queued = new Map<string, Set<string>>();
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flush() {
+  flushTimer = null;
+  for (const [actor, keys] of queued) {
+    queued.delete(actor);
+    const list = Array.from(keys);
+    for (let i = 0; i < list.length; i += 80) {
+      const chunk = list.slice(i, i + 80);
+      fetch(`/api/enterprise/reveal?actor=${encodeURIComponent(actor)}&keys=${encodeURIComponent(chunk.join(","))}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: { revealed?: Array<{ contactKey: string } & Known> } | null) => {
+          const by = new Map<string, Known[]>();
+          for (const k of chunk) by.set(k, []);
+          for (const r of j?.revealed || []) by.get(r.contactKey)?.push({ kind: r.kind, status: r.status, value: r.value });
+          for (const [k, rows] of by) { known.set(k, rows); listeners.get(k)?.forEach((fn) => fn(rows)); }
+        })
+        .catch(() => undefined);
+    }
+  }
+}
+
+function watchKey(actor: string, key: string, fn: (rows: Known[]) => void): () => void {
+  const set = listeners.get(key) || new Set();
+  set.add(fn);
+  listeners.set(key, set);
+  const cached = known.get(key);
+  if (cached) fn(cached);
+  else {
+    const q = queued.get(actor) || new Set<string>();
+    q.add(key);
+    queued.set(actor, q);
+    if (!flushTimer) flushTimer = setTimeout(flush, 60);
+  }
+  return () => { set.delete(fn); };
+}
+
+function remember(key: string, row: Known) {
+  const rows = (known.get(key) || []).filter((r) => r.kind !== row.kind);
+  rows.push(row);
+  known.set(key, rows);
+}
 
 export function RevealContact({ kind, value, contact, projectId, className }: {
   kind: RevealKind; value?: string; contact: RevealInput; projectId?: string; className?: string;
@@ -48,25 +95,39 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
   const [st, setSt] = useState<State>({ status: value ? "revealed" : "idle", value: value || "", message: "" });
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const actor = user?.email || "";
   const key = contactKeyOf(contact);
   const cost = costLabel(kind, contact.title, contact.employeeCount);
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
 
-  const poll = () => {
-    if (timer.current || !user?.email || !key) return;
+
+  const poll = useCallback(() => {
+    if (timer.current || !actor || !key) return;
     const started = Date.now();
     timer.current = setInterval(async () => {
       if (Date.now() - started > 20 * 60_000) { if (timer.current) clearInterval(timer.current); timer.current = null; return; }
-      const j = await fetch(`/api/enterprise/reveal?actor=${encodeURIComponent(user.email)}&keys=${encodeURIComponent(key)}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+      const j = await fetch(`/api/enterprise/reveal?actor=${encodeURIComponent(actor)}&keys=${encodeURIComponent(key)}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
       const row = (j?.revealed || []).find((r: { kind: string }) => r.kind === kind) as { status: string; value: string } | undefined;
       if (!row || row.status === "pending") return;
       if (timer.current) clearInterval(timer.current);
       timer.current = null;
       if (j?.wallet) window.dispatchEvent(new CustomEvent(EVENT, { detail: j.wallet.balance }));
+      remember(key, { kind, status: row.status, value: row.value });
       setSt(row.status === "revealed" ? { status: "revealed", value: row.value, message: "" } : { status: "not_found", value: "", message: "No phone number found. Credits refunded." });
     }, 15_000);
-  };
+  }, [actor, key, kind]);
+
+  useEffect(() => {
+    if (value || !key || !actor) return;
+    return watchKey(actor, key, (rows) => {
+      const row = rows.find((r) => r.kind === kind);
+      if (!row) return;
+      if (row.status === "revealed" && row.value) setSt({ status: "revealed", value: row.value, message: "" });
+      else if (row.status === "pending") { setSt({ status: "pending", value: "", message: "" }); poll(); }
+      else if (row.status === "not_found") setSt({ status: "not_found", value: "", message: "" });
+    });
+  }, [key, kind, value, actor, poll]);
 
   const run = async () => {
     if (!user?.email || st.status === "loading") return;
@@ -79,6 +140,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     if (!j) { setSt({ status: "error", value: "", message: "Network error. Try again." }); return; }
     if (typeof j.balance === "number") window.dispatchEvent(new CustomEvent(EVENT, { detail: j.balance }));
     if (j.status === "pending") poll();
+    if (key && (j.status === "revealed" || j.status === "pending")) remember(key, { kind, status: j.status, value: j.value || "" });
     setSt({ status: j.status, value: j.value || "", message: j.message || "" });
   };
 

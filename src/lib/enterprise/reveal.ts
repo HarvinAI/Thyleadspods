@@ -97,7 +97,7 @@ type ApolloPerson = {
   phone_numbers?: Array<{ sanitized_number?: string; raw_number?: string }>;
 };
 
-async function apolloMatch(input: RevealInput, opts: { phone?: boolean; webhookUrl?: string } = {}): Promise<{ person: ApolloPerson | null; error: string }> {
+async function apolloMatch(input: RevealInput, opts: { phone?: boolean; webhookUrl?: string } = {}): Promise<{ person: ApolloPerson | null; error: string; requestId?: string }> {
   const key = (process.env.APOLLO_API_KEY || "").trim();
   if (!key) return { person: null, error: "Apollo is not configured on this server." };
   const { first, last, full } = splitName(input);
@@ -120,8 +120,8 @@ async function apolloMatch(input: RevealInput, opts: { phone?: boolean; webhookU
     if (r.status === 401 || r.status === 403) return { person: null, error: "The contact lookup service isn't connected right now. No credits were used. Ask your admin to check the Apollo key." };
     if (r.status === 429) return { person: null, error: "The contact lookup service is busy. Try again in a minute. No credits were used." };
     if (!r.ok) return { person: null, error: `The contact lookup failed (${r.status}). No credits were used.` };
-    const j = await r.json().catch(() => ({})) as { person?: ApolloPerson | null };
-    return { person: j.person || null, error: "" };
+    const j = await r.json().catch(() => ({})) as { person?: ApolloPerson | null; request_id_str?: string; request_id?: number | string };
+    return { person: j.person || null, error: "", requestId: String(j.request_id_str || j.request_id || "") };
   } catch (e) {
     return { person: null, error: e instanceof Error && e.name === "AbortError" ? "Apollo did not respond in time." : "Could not reach Apollo." };
   }
@@ -198,7 +198,8 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   const token = crypto.randomBytes(18).toString("hex");
   await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "pending", value: "", credits: estimate, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup, source: "apollo", token } }, { upsert: true });
   const hook = `${(opts.webhookBase || process.env.APP_URL || "https://portal-thyleads.com").replace(/\/+$/, "")}/api/enterprise/reveal/phone-callback?t=${token}`;
-  const { person, error } = await apolloMatch(input, { phone: true, webhookUrl: hook });
+  const { person, error, requestId } = await apolloMatch(input, { phone: true, webhookUrl: hook });
+  if (requestId) await RevealRecord.updateOne({ token }, { $set: { apolloRequestId: requestId } });
   if (error) {
     await refund(companyId, held.fromAllowance, held.fromTopup);
     await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { status: "refunded" } });
@@ -227,6 +228,33 @@ export async function completePhone(token: string, payload: unknown): Promise<Ph
   await RevealRecord.updateOne({ token }, { $set: { status: "not_found", credits: 0, token: "" } });
   await ContactDirectory.updateOne({ key: rec.contactKey }, { $set: { phoneNotFoundAt: new Date(), phoneCheckedAt: new Date() } });
   return { handled: true, companyId: rec.companyId, projectId: rec.projectId, phone: "", input };
+}
+
+export async function pollPendingPhones(): Promise<number> {
+  await connectDB();
+  const key = (process.env.APOLLO_API_KEY || "").trim();
+  if (!key) return 0;
+  const pending = await RevealRecord.find({ kind: "phone", status: "pending", apolloRequestId: { $ne: "" }, token: { $ne: "" } })
+    .limit(20).select("token apolloRequestId").lean<Array<{ token: string; apolloRequestId: string }>>();
+  let done = 0;
+  for (const p of pending) {
+    try {
+      const r = await fetch(`https://api.apollo.io/api/v1/webhook_result/${encodeURIComponent(p.apolloRequestId)}`, { headers: { "X-Api-Key": key }, cache: "no-store" });
+      if (!r.ok) continue;
+      const j = await r.json().catch(() => null) as { webhook_status?: string; webhook_result?: { status?: string } } | null;
+      const status = String(j?.webhook_result?.status || j?.webhook_status || "").toLowerCase();
+      if (!j || !/success|failed|error|complete/.test(status)) continue;
+      const res = await completePhone(p.token, j.webhook_result || j);
+      if (res.handled) {
+        done += 1;
+        if (res.phone && res.projectId) {
+          const { saveRevealToWorkspace } = await import("@/lib/enterprise/reveal-store");
+          await saveRevealToWorkspace(res.companyId, res.projectId, "phone", res.input, res.phone).catch(() => undefined);
+        }
+      }
+    } catch {}
+  }
+  return done;
 }
 
 export async function expirePendingPhones(): Promise<number> {

@@ -26,6 +26,7 @@ const RevealRecordSchema = new Schema({
   domain: { type: String, default: "" },
   linkedin: { type: String, default: "" },
   token: { type: String, default: "" },
+  apolloRequestId: { type: String, default: "" },
 }, { timestamps: true });
 
 RevealRecordSchema.index({ companyId: 1, contactKey: 1, kind: 1 }, { unique: true });
