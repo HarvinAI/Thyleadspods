@@ -118,7 +118,14 @@ export async function GET(req: NextRequest) {
 
   try {
     const manualSet = new Set(campaignIds);
-    const unionIds = Array.from(manualSet);
+    const launched = await ClientCampaign.find({
+      projectId,
+      archived: { $ne: true },
+      status: { $in: ["active", "paused", "completed"] },
+      smartleadCampaignId: { $gt: 0 },
+      activeProvider: { $in: ["", null, "smartlead"] },
+    }).select("smartleadCampaignId").lean<Array<{ smartleadCampaignId?: number }>>();
+    const unionIds = Array.from(new Set([...manualSet, ...launched.map((c) => String(c.smartleadCampaignId))]));
 
     if (unionIds.length === 0) {
       const providerOnly = await providerCampaignsFor(projectId);

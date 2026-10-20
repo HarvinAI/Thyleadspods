@@ -18,6 +18,7 @@ import { resyncAllSheets, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { runOnce, isRunning } from "@/lib/background-sync";
 import { clientOwnsProject } from "@/lib/agencies/portal-access";
+import ClientCampaign from "@/lib/models/client-campaign";
 
 const ACCT_SYNC_TTL_MS = 60_000;
 const LINKS_MAX_AGE_MS = 15 * 60_000;
@@ -222,7 +223,10 @@ export async function GET(req: NextRequest) {
 
   const accountIds = (codesDoc?.accountIds || {}) as Record<string, string>;
 
-  const campaignIds = (project.smartleadCampaignIds || []).map((c) => Number(c)).filter((n) => Number.isFinite(n));
+  const owned = await ClientCampaign.find({ projectId, archived: { $ne: true }, smartleadCampaignId: { $gt: 0 } })
+    .select("smartleadCampaignId").lean<Array<{ smartleadCampaignId?: number }>>();
+  const campaignIds = Array.from(new Set([...(project.smartleadCampaignIds || []), ...owned.map((c) => c.smartleadCampaignId)]
+    .map((c) => Number(c)).filter((n) => Number.isFinite(n) && n > 0)));
   const domainStatus = new Map<string, ReturnType<typeof bestStatus>>();
   const leadStatusesByDomain = new Map<string, string[]>();
   if (campaignIds.length > 0) {

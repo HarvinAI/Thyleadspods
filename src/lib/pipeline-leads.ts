@@ -7,6 +7,7 @@ import { fetchAllCampaigns, fetchLeadInCampaign } from "@/lib/smartlead";
 import { nextMeetingId } from "@/lib/meeting-id";
 import { resolveAccountAndLead } from "@/lib/thyleads/master-registry";
 import { isClevertapC4sClient } from "@/lib/client-data";
+import ClientCampaign from "@/lib/models/client-campaign";
 
 const TRACKED_CATEGORIES = new Set([
   "interested",
@@ -149,6 +150,13 @@ async function buildProjectCache(): Promise<void> {
       const n = Number(String(raw).trim());
       if (Number.isFinite(n)) projectCacheById.set(n, { projectId: p.id, clientName: p.clientName || p.id });
     }
+  }
+  const nameById = new Map(projects.map((p) => [p.id, p.clientName || p.id]));
+  const owned = await ClientCampaign.find({ smartleadCampaignId: { $gt: 0 } })
+    .select("projectId smartleadCampaignId").lean<Array<{ projectId: string; smartleadCampaignId?: number }>>();
+  for (const c of owned) {
+    const n = Number(c.smartleadCampaignId);
+    if (Number.isFinite(n) && !projectCacheById.has(n) && nameById.has(c.projectId)) projectCacheById.set(n, { projectId: c.projectId, clientName: nameById.get(c.projectId) || c.projectId });
   }
   const byLength = [...projectTokenList].sort((a, b) => b.token.length - a.token.length);
   const all = await fetchAllCampaigns().catch(() => []);
