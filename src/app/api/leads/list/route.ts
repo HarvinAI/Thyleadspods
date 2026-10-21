@@ -237,8 +237,8 @@ export async function GET(req: NextRequest) {
     const campaigns = Array.from(new Set([...linkCampaigns, ...liveCampaigns, ...threadCamps, ...snapCamps]));
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0 || campaigns.length > 0;
     const { identity: _identity, importedAt: _importedAt, ...plain } = r;
-    void _identity; void _importedAt;
-    return { ...plain, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc, addedAt: _importedAt || (l?.addedAt ? new Date(l.addedAt).toISOString() : "") || firstUploadByIdentity.get(_identity) || sheetCreated };
+    void _importedAt;
+    return { ...plain, identity: _identity, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc, addedAt: _importedAt || (l?.addedAt ? new Date(l.addedAt).toISOString() : "") || firstUploadByIdentity.get(_identity) || sheetCreated };
   });
 
   const acctDocs = await ProjectAccount.find({ projectId }).select("acctKey domain dnc verified extras").lean<{ acctKey?: string; domain?: string; dnc?: boolean; verified?: boolean; extras?: Record<string, string> }[]>();

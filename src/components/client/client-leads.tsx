@@ -406,7 +406,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     if (!deleteIds) return;
     const idSet = new Set(deleteIds);
     const identities = (rows || []).filter((r) => idSet.has(r.id)).map((r) => r.identity || "").filter(Boolean);
-    if (identities.length === 0) { setDeleteIds(null); return; }
+    if (identities.length === 0) { alert("Couldn't identify the selected leads. Refresh the page and try again."); return; }
     setDeleteBusy(true);
     try {
       const res = await fetch("/api/leads/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, identities }) });
