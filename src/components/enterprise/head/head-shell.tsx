@@ -15,6 +15,7 @@ import { DEFAULT_PRESET, resolveRange, type DateRange, type RangePreset } from "
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import NotificationBell from "@/components/enterprise/head/notification-bell";
+import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
 export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[]; subs?: HeadNavSub[] };
@@ -172,6 +173,7 @@ function TopBar({ state }: { state: RangeState }) {
       </form>
       )}
       <div className="ml-auto flex items-center gap-4">
+        {DATA_PAGE.test(pathname) && <CreditsPill />}
         <RangePicker preset={state.preset} range={state.range} onChange={state.setRange} />
         <NotificationBell />
         <span className="w-px h-8 bg-slate-200" />
@@ -207,6 +209,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
           {pathname === "/" && <TopBar state={state} />}
+          {pathname !== "/" && DATA_PAGE.test(pathname) && <div className="shrink-0 px-8 pt-4 -mb-1 flex justify-end"><CreditsPill /></div>}
           <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner />{children}</main>
         </div>
       </div>

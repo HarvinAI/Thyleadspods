@@ -39,6 +39,28 @@ export function CreditsBadge({ className }: { className?: string }) {
   );
 }
 
+export const DATA_PAGE = /^\/(data-building|active-tal|leads|accounts|watchlists?|intelligence|signals)(\/|$)/;
+
+export function CreditsPill() {
+  const w = useCredits();
+  if (!w) return null;
+  const low = w.balance < 20;
+  const usedPct = w.monthlyAllowance ? Math.min(100, Math.round(((w.monthlyAllowance - w.allowanceLeft) / w.monthlyAllowance) * 100)) : 0;
+  return (
+    <div title={`Email reveals cost 1 credit (3 for a senior title at a 1,000+ employee company). Phone reveals cost 10 (18). Nothing is charged when nothing is found.${w.topupLeft ? ` Includes ${w.topupLeft.toLocaleString()} top-up credits.` : ""}`}
+      className={cx("flex items-center gap-3 h-11 pl-2 pr-4 rounded-xl border shadow-sm", low ? "border-amber-300 bg-amber-50" : "border-[#F3C3AE] bg-gradient-to-r from-[#FEF3EE] to-white")}>
+      <span className={cx("w-8 h-8 rounded-lg grid place-items-center shrink-0", low ? "bg-amber-500 text-white" : "bg-[#C94C1E] text-white")}><Coins size={16} /></span>
+      <span className="leading-tight">
+        <span className={cx("block text-[16px] font-bold tabular-nums", low ? "text-amber-800" : "text-slate-900")}>{w.balance.toLocaleString()} <span className="text-[12px] font-semibold text-slate-500">credits</span></span>
+        <span className="flex items-center gap-1.5 text-[10.5px] text-slate-500">
+          <span className="w-14 h-1 rounded-full bg-slate-200 overflow-hidden"><span className={cx("block h-full rounded-full", low ? "bg-amber-500" : "bg-[#C94C1E]")} style={{ width: `${100 - usedPct}%` }} /></span>
+          {w.allowanceLeft.toLocaleString()} of {w.monthlyAllowance.toLocaleString()} this month
+        </span>
+      </span>
+    </div>
+  );
+}
+
 type State = { status: "idle" | "loading" | "revealed" | "pending" | "not_found" | "no_credits" | "error"; value: string; message: string };
 type Known = { kind: RevealKind; status: string; value: string };
 

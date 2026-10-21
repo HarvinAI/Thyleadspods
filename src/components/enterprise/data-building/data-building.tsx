@@ -2,12 +2,11 @@
 
 import { useCallback, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
 import { useToast } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, UsageBar, useDb } from "@/components/enterprise/data-building/shared";
-import Overview, { CapacityModal, type OverviewResp } from "@/components/enterprise/data-building/overview";
+import { UsageBar, useDb } from "@/components/enterprise/data-building/shared";
+import Overview, { type OverviewResp } from "@/components/enterprise/data-building/overview";
 import Profiles from "@/components/enterprise/data-building/profiles";
 import Candidates from "@/components/enterprise/data-building/candidates";
 import ActiveTal from "@/components/enterprise/data-building/active-tal";
@@ -19,7 +18,6 @@ import BuildView from "@/components/enterprise/data-building/build-view";
 import BuildsList from "@/components/enterprise/data-building/builds-list";
 import JourneyPicker from "@/components/enterprise/data-building/journeys";
 import ProfileEditor from "@/components/enterprise/data-building/profile-editor";
-import { CreditsBadge } from "@/components/enterprise/reveal-contact";
 
 export type Tab = "overview" | "builds" | "profiles" | "exclusions" | "activity" | "candidates" | "tal" | "leads";
 
@@ -72,7 +70,6 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const editId = params.get("edit") || "";
   const [version, setVersion] = useState(0);
   const [toast, say] = useToast();
-  const [capacity, setCapacity] = useState(false);
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const ov = useDb<OverviewResp>(actor, { view: "overview" }, version);
 
@@ -116,9 +113,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
               <p className="text-[14.5px] text-slate-500 mt-1">{TITLE[section].sub}</p>
             </div>
             <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-end gap-3 shrink-0">
-              <CreditsBadge className="h-11" />
               <UsageBar used={s?.talCompany || 0} limit={s?.limit || 5000} compact />
-              {section === "building" && <Btn onClick={() => setCapacity(true)} icon={<Sparkles size={16} />} className="h-11 border-[#F3C3AE] text-[#C94C1E] hover:bg-[#FEF3EE]">Add TAL Capacity</Btn>}
               <div ref={setHeaderSlot} className="flex flex-wrap items-center gap-2.5 empty:hidden" />
             </div>
           </div>
@@ -146,7 +141,6 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
         </>
       )}
 
-      {capacity && <CapacityModal used={s?.talCompany || 0} limit={s?.limit || 5000} onClose={() => setCapacity(false)} />}
       {toast}
     </div>
   );

@@ -15,6 +15,7 @@ import WorkspaceBanner from "@/components/workspace-banner";
 import NotificationBell from "@/components/enterprise/head/notification-bell";
 import { HeadRail } from "@/components/enterprise/head/head-shell";
 import { exitSdrView, useSdrView, type SdrView } from "@/lib/enterprise/sdr-view";
+import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
 
 type Sub = { label: string; href: string; match: (path: string, q: URLSearchParams) => boolean };
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string) => boolean; subs?: Sub[] };
@@ -170,6 +171,7 @@ function Sidebar({ viewing, onExitView }: { viewing: SdrView | null; onExitView:
 }
 
 function TopBar() {
+  const pathname = usePathname() || "/";
   const { user, logout } = useAuth();
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -194,6 +196,7 @@ function TopBar() {
         <kbd className="hidden @min-[700px]:inline text-[11px] text-slate-400 border border-slate-200 rounded px-1.5 py-0.5">⌘ K</kbd>
       </form>
       <div className="ml-auto flex items-center gap-3">
+        {DATA_PAGE.test(pathname) && <CreditsPill />}
         <NotificationBell />
         <a href="mailto:support@harvin.ai" className="p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Help"><CircleHelp size={21} /></a>
         <div ref={menuRef} className="relative">
