@@ -7,6 +7,7 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 import type { SdrIdentity } from "@/lib/enterprise/sdr-scope";
+import { leadRowIdentity } from "@/lib/leads-sync";
 
 function group<T extends { projectId: string }>(me: SdrIdentity, items: T[]): Map<string, T[]> {
   const allowed = new Set(me.projectIds);
@@ -35,11 +36,16 @@ function variants(domains: string[]): string[] {
 
 async function removeLeadRows(projectId: string, rowIds: string[]): Promise<number> {
   if (rowIds.length === 0) return 0;
-  const before = await LeadsSheet.findOne({ projectId }).select("rows.id").lean<{ rows?: Array<{ id: string }> } | null>();
-  const present = new Set((before?.rows || []).map((r) => String(r.id)));
-  const hit = rowIds.filter((id) => present.has(id));
+  const before = await LeadsSheet.findOne({ projectId }).select("rows.id rows.extras").lean<{ rows?: Array<{ id: string; extras?: Record<string, string> }> } | null>();
+  const want = new Set(rowIds);
+  const doomed = (before?.rows || []).filter((r) => want.has(String(r.id)));
+  const hit = doomed.map((r) => String(r.id));
   if (hit.length === 0) return 0;
-  await LeadsSheet.updateOne({ projectId }, { $pull: { rows: { id: { $in: hit } } }, $inc: { "totals.uploaded": -hit.length } });
+  const identities = doomed.map((r) => leadRowIdentity(r.extras || {})).filter((k) => k && !k.startsWith("h:"));
+  await LeadsSheet.updateOne({ projectId }, {
+    $pull: { rows: { id: { $in: hit } } }, $inc: { "totals.uploaded": -hit.length },
+    ...(identities.length ? { $addToSet: { removedLeadIdentities: { $each: identities } } } : {}),
+  });
   await AccountLeadLink.deleteMany({ projectId, leadRowId: { $in: hit } });
   await AccountsSheet.updateOne({ projectId }, { $pull: { verifiedLeadRowIds: { $in: hit } } }).catch(() => undefined);
   return hit.length;
@@ -62,11 +68,31 @@ export async function countLeadsOfAccounts(me: SdrIdentity, items: Array<{ proje
 }
 
 export async function deleteAccounts(me: SdrIdentity, items: Array<{ projectId: string; domain: string }>, alsoLeads: boolean): Promise<{ accounts: number; leads: number }> {
+  return deleteAccountsGrouped(group(me, items), alsoLeads);
+}
+
+export async function deleteProjectAccounts(projectId: string, domains: string[], alsoLeads: boolean): Promise<{ accounts: number; leads: number }> {
+  return deleteAccountsGrouped(new Map([[projectId, domains.map((domain) => ({ projectId, domain }))]]), alsoLeads);
+}
+
+export async function deleteProjectLeads(projectId: string, rowIds: string[]): Promise<number> {
+  await connectDB();
+  const n = await removeLeadRows(projectId, rowIds);
+  if (n > 0) await relink([projectId]);
+  return n;
+}
+
+export async function countProjectAccountLeads(projectId: string, domains: string[]): Promise<number> {
+  await connectDB();
+  return AccountLeadLink.countDocuments({ projectId, accountDomain: { $in: variants(domains) }, leadRowId: { $ne: "" } });
+}
+
+async function deleteAccountsGrouped(groups: Map<string, Array<{ projectId: string; domain: string }>>, alsoLeads: boolean): Promise<{ accounts: number; leads: number }> {
   await connectDB();
   let accounts = 0;
   let leads = 0;
   const touched: string[] = [];
-  for (const [pid, list] of group(me, items)) {
+  for (const [pid, list] of groups) {
     const domains = variants(list.map((i) => i.domain));
     if (domains.length === 0) continue;
     touched.push(pid);

@@ -7,6 +7,7 @@ import { PageLoader } from "@/components/page-loader";
 import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil, FileText } from "lucide-react";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import EditRowModal from "@/components/thyleads/client/edit-row-modal";
+import DeleteRowsModal from "@/components/thyleads/delete-rows-modal";
 import { downloadCsv } from "@/lib/csv-download";
 import SheetEmbed from "@/components/thyleads/client/sheet-embed";
 import { isImportOnlyClient } from "@/lib/client-data";
@@ -47,7 +48,7 @@ type LeadColumn = {
 };
 
 type LeadReplyStatus = { key: string; label: string; tone: string; repliedAt?: string | null };
-type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean; leadDnc?: boolean; accountExtras?: Record<string, string>; campaigns?: string[]; addedAt?: string };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean; leadDnc?: boolean; accountExtras?: Record<string, string>; campaigns?: string[]; addedAt?: string; identity?: string };
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
@@ -398,6 +399,27 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     });
     window.setTimeout(() => { void fetchData(); }, 1200);
   }, [mutate, fetchData]);
+
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  async function confirmDeleteLeads() {
+    if (!deleteIds) return;
+    const idSet = new Set(deleteIds);
+    const identities = (rows || []).filter((r) => idSet.has(r.id)).map((r) => r.identity || "").filter(Boolean);
+    if (identities.length === 0) { setDeleteIds(null); return; }
+    setDeleteBusy(true);
+    try {
+      const res = await fetch("/api/leads/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, identities }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) { alert(json.error || "Couldn't delete these leads"); return; }
+      mutate((prev) => (prev ? { ...prev, rows: (prev.rows || []).filter((r) => !idSet.has(r.id)) } : prev as unknown as LeadListResponse));
+      setSelected(new Set());
+      setDeleteIds(null);
+      window.setTimeout(() => { void fetchData(); }, 1200);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    } finally { setDeleteBusy(false); }
+  }
 
   async function moveToStage(stage: string) {
     const ids = filteredIds.filter((id) => selected.has(id));
@@ -1140,9 +1162,18 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors" title="Download the selected leads as CSV">
               <Download size={12} /> Export CSV
             </button>
+            {isSuperadmin && (
+              <button onClick={() => setDeleteIds(filteredIds.filter((id) => selected.has(id)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition-colors">
+                <Trash2 size={12} /> Delete
+              </button>
+            )}
             </div>
           </div>
         </div>
+      )}
+      {deleteIds && (
+        <DeleteRowsModal kind="leads" count={deleteIds.length} busy={deleteBusy}
+          onCancel={() => setDeleteIds(null)} onConfirm={() => void confirmDeleteLeads()} />
       )}
 
       {campaignOpen && (

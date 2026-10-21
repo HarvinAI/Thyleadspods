@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink , RotateCcw } from "lucide-react";
 import SheetEmbed from "@/components/thyleads/client/sheet-embed";
+import DeleteRowsModal from "@/components/thyleads/delete-rows-modal";
 import { groupAccountRows, pickDisplayDomain, normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
 import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
@@ -2944,6 +2945,40 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     }
   }, [actorEmail, projectId, setData]);
 
+  const [deleteAsk, setDeleteAsk] = useState<{ domains: string[]; leads: number | null } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const askDeleteAccounts = useCallback((domains: string[]) => {
+    const targets = Array.from(new Set(domains.filter(Boolean)));
+    if (targets.length === 0) return;
+    setDeleteAsk({ domains: targets, leads: null });
+    fetch("/api/accounts/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, domains: targets, preview: true }) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j && typeof j.leads === "number") setDeleteAsk((a) => (a ? { ...a, leads: j.leads } : a)); })
+      .catch(() => undefined);
+  }, [actorEmail, projectId]);
+  const confirmDeleteAccounts = useCallback(async (alsoLeads: boolean) => {
+    if (!deleteAsk) return;
+    setDeleteBusy(true);
+    try {
+      const res = await fetch("/api/accounts/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, domains: deleteAsk.domains, alsoLeads }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) { alert(json.error || "Couldn't delete these accounts"); return; }
+      const gone = new Set(deleteAsk.domains);
+      setData((prev) => prev ? {
+        ...prev,
+        groups: prev.groups
+          .map((g) => ({ ...g, domains: g.domains.filter((d) => !gone.has(d.domain)) }))
+          .filter((g) => g.domains.length > 0),
+      } : prev);
+      setSelected(new Set());
+      setDeleteAsk(null);
+      window.dispatchEvent(new CustomEvent("thyleads:accounts-changed", { detail: { projectId } }));
+      void fetchData();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    } finally { setDeleteBusy(false); }
+  }, [deleteAsk, actorEmail, projectId, setData, fetchData]);
+
   const addToDnc = useCallback(async (domains: string[]) => {
     const targets = Array.from(new Set(domains.filter(Boolean)));
     if (targets.length === 0) return;
@@ -4358,12 +4393,22 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Download size={12} /> Export CSV
             </button>
+            {isSuperadmin && (
+              <button onClick={() => askDeleteAccounts(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg">
+                <Trash2 size={12} /> Delete
+              </button>
+            )}
             </div>
           </div>
         </div>
       )}
 
       <p className="hidden">{bandLabel(scoreBandFilter[0] || "all")}</p>
+
+      {deleteAsk && (
+        <DeleteRowsModal kind="accounts" count={deleteAsk.domains.length} linkedLeads={deleteAsk.leads} busy={deleteBusy}
+          onCancel={() => setDeleteAsk(null)} onConfirm={(alsoLeads) => void confirmDeleteAccounts(alsoLeads)} />
+      )}
 
       {tagModalOpen && (
         <AccountTagModal

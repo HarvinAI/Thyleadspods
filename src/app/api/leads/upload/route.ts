@@ -198,6 +198,8 @@ export async function POST(req: NextRequest) {
     },
     { upsert: true },
   );
+  const reuploadedLeads = Array.from(new Set(parsed.map((r) => leadRowIdentity(r.extras)).filter(Boolean)));
+  if (reuploadedLeads.length) await LeadsSheet.updateOne({ projectId }, { $pull: { removedLeadIdentities: { $in: reuploadedLeads } } }).catch(() => undefined);
 
   let verifiedCount = 0;
   if (verifyUploaded && parsed.length > 0) {

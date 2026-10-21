@@ -162,7 +162,7 @@ export async function syncFromGoogleSheet(args: {
 
   type ParsedRow = (typeof parsed)[number];
   type SheetConn = { sheetUrl?: string; spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; connectedAt?: Date | null; connectedBy?: string; lastSyncAt?: Date | null; lastSyncError?: string; domainColumn?: string; companyColumn?: string; lastRowCount?: number; rawRowCount?: number; skippedNoDomain?: number };
-  const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl googleSheets columns totals rows").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string }; googleSheets?: SheetConn[]; columns?: AccountColumn[]; totals?: { uploaded?: number }; rows?: ParsedRow[] }>();
+  const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl googleSheets columns totals rows removedDomains").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string }; googleSheets?: SheetConn[]; columns?: AccountColumn[]; totals?: { uploaded?: number }; rows?: ParsedRow[]; removedDomains?: string[] }>();
   const sheetConnKey = (s: { spreadsheetId?: string; tabSheetId?: number | null; tabTitle?: string }) => `${s.spreadsheetId || ""}:${s.tabSheetId ?? s.tabTitle ?? ""}`;
   const thisKey = sheetConnKey({ spreadsheetId: args.spreadsheetId, tabSheetId: typeof args.tabSheetId === "number" ? args.tabSheetId : null, tabTitle: args.tabTitle });
   const existingConns: SheetConn[] = existing?.googleSheets || [];
@@ -227,7 +227,9 @@ export async function syncFromGoogleSheet(args: {
     const key = accountKeyFor(r.domain, r.company);
     if (key) mergedMap.set(key, r);
   }
+  const removed = new Set((existing?.removedDomains || []).map((d) => String(d).toLowerCase()));
   for (const r of parsed) {
+    if (removed.size && (removed.has(String(r.domain || "").toLowerCase()) || removed.has(normalizeDomain(r.domain || "")))) continue;
     const key = accountKeyFor(r.domain, r.company);
     if (key) mergedMap.set(key, r);
   }

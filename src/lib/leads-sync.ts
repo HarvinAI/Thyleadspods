@@ -72,7 +72,7 @@ export async function syncLeadsFromGoogleSheet(args: {
   const headers = Object.keys(rawRows[0] || {});
 
   type LeadSheetConn = { sheetUrl?: string; spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; connectedAt?: Date | null; connectedBy?: string; lastSyncAt?: Date | null; lastSyncError?: string; detectedHeaders?: string[]; lastRowCount?: number };
-  const existing = await LeadsSheet.findOne({ projectId: args.projectId }).select("_id columns hiddenDefaultKeys totals googleSheet.connectedAt googleSheet.sheetUrl googleSheets rows").lean<{
+  const existing = await LeadsSheet.findOne({ projectId: args.projectId }).select("_id columns hiddenDefaultKeys totals googleSheet.connectedAt googleSheet.sheetUrl googleSheets rows removedLeadIdentities").lean<{
     _id: unknown;
     columns?: LeadColumn[];
     hiddenDefaultKeys?: string[];
@@ -193,8 +193,10 @@ export async function syncLeadsFromGoogleSheet(args: {
     const k = leadRowIdentity(r.extras || {});
     if (k) mergedLeadsMap.set(k, { extras: r.extras || {}, importedAt: (r as { importedAt?: Date | null }).importedAt || null });
   }
+  const removedLeads = new Set(((existing as { removedLeadIdentities?: string[] } | null)?.removedLeadIdentities || []).map(String));
   for (const r of parsed) {
     const k = leadRowIdentity(r.extras || {});
+    if (k && removedLeads.has(k)) continue;
     if (k) mergedLeadsMap.set(k, { extras: r.extras, importedAt: mergedLeadsMap.get(k)?.importedAt || syncedAt });
   }
   const mergedLeadRows = Array.from(mergedLeadsMap.values()).map((r, i) => ({ id: `r${i + 1}`, extras: r.extras, importedAt: r.importedAt }));

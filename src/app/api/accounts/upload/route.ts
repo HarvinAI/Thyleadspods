@@ -328,6 +328,8 @@ export async function POST(req: NextRequest) {
     { $set },
     { upsert: true },
   );
+  const reuploaded = Array.from(new Set(parsed.flatMap((r) => [r.domain, String(r.domain || "").toLowerCase()]).filter(Boolean)));
+  if (reuploaded.length) await AccountsSheet.updateOne({ projectId }, { $pull: { removedDomains: { $in: reuploaded } } }).catch(() => undefined);
 
   await recordDailySnapshot(projectId, {
     totalRows: mergedRows.length,
