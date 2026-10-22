@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Building2, CalendarDays, Target, ChevronDown, FileText, LogOut, Mail, Megaphone, Phone,
-  PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Trophy, User, Users, Inbox as InboxIcon,
+  PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Trophy, User, Users, Inbox as InboxIcon, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -25,6 +25,7 @@ export const HEAD_NAV: HeadNavItem[] = [
   { key: "team", href: "/team", label: "Team", icon: Users, match: ["/team"] },
   { key: "meetings", href: "/meetings", label: "Meetings", icon: CalendarDays, match: ["/meetings"] },
   { key: "inbox", href: "/inbox", label: "Inbox", icon: InboxIcon, match: ["/inbox"] },
+  { key: "inbound", href: "/inbound", label: "Inbound", icon: Workflow, match: ["/inbound"] },
   {
     key: "database", href: "/data-building", label: "Data Building", icon: Building2, match: ["/data-building", "/accounts", "/leads", "/signals"],
   },
