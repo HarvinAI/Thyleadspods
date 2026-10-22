@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (limited(`${source.id}:${ip}`)) return reply(origin, { ok: false, error: "Too many requests" }, 429);
   const pageOrigin = origin || (() => { try { return new URL(String(body.page || "")).origin; } catch { return ""; } })();
   if (!originAllowed(source, pageOrigin)) {
-    await InboundSource.updateOne({ id: source.id }, { $set: { lastError: `Blocked a request from ${pageOrigin || "an unknown site"}: it is not in the allowed domains`, lastErrorAt: new Date() }, $inc: { failures: 1 } });
+    if (body.type === "submit") await InboundSource.updateOne({ id: source.id }, { $set: { lastError: `Blocked a form submission from ${pageOrigin || "an unknown site"}: it is not in the allowed domains`, lastErrorAt: new Date() }, $inc: { failures: 1 } });
     return reply(origin, { ok: false, error: "This site is not allowed for this key" }, 403);
   }
   if (source.status === "paused") return reply(origin, { ok: true, ignored: "paused" }, 202);
