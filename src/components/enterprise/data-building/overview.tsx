@@ -94,7 +94,7 @@ export default function Overview({ ctx, data, loading, error, onStart }: { ctx: 
             <button type="button" onClick={() => ctx.go("builds")} className="text-[13px] font-semibold text-[#C94C1E] hover:underline">View all</button>
           </div>
           <div className="grid grid-cols-1 @min-[1000px]:grid-cols-3 gap-4">
-            {runs.slice(0, 3).map((r) => <RunCard key={r.id} run={r} onOpen={() => ctx.go("builds", { build: r.id })} />)}
+            {runs.slice(0, 3).map((r) => <RunCard key={r.id} run={r} onOpen={() => ctx.go("builds", { build: r.id })} onEdit={r.profileId ? () => ctx.editProfile(r.profileId!) : undefined} />)}
           </div>
         </section>
       )}

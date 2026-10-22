@@ -7,7 +7,6 @@ import { cx } from "@/components/enterprise/head/kit";
 import { useToast } from "@/components/enterprise/sdr/accounts/ui";
 import { UsageBar, useDb } from "@/components/enterprise/data-building/shared";
 import Overview, { type OverviewResp } from "@/components/enterprise/data-building/overview";
-import Profiles from "@/components/enterprise/data-building/profiles";
 import Candidates from "@/components/enterprise/data-building/candidates";
 import ActiveTal from "@/components/enterprise/data-building/active-tal";
 import TalLeads from "@/components/enterprise/data-building/tal-leads";
@@ -19,13 +18,12 @@ import BuildsList from "@/components/enterprise/data-building/builds-list";
 import JourneyPicker from "@/components/enterprise/data-building/journeys";
 import ProfileEditor from "@/components/enterprise/data-building/profile-editor";
 
-export type Tab = "overview" | "builds" | "profiles" | "exclusions" | "activity" | "candidates" | "tal" | "leads";
+export type Tab = "overview" | "builds" | "exclusions" | "activity" | "candidates" | "tal" | "leads";
 
 const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
   { key: "overview", label: "Overview" },
   { key: "candidates", label: "New Recommendations" },
   { key: "builds", label: "Build New ICP" },
-  { key: "profiles", label: "ICP Profiles" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },
 ];
@@ -91,7 +89,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
     },
     openUpload: () => start("enrich"),
     createProfile: () => start(),
-    editProfile: (id) => push(new URLSearchParams({ tab: "profiles", edit: id })),
+    editProfile: (id) => push(new URLSearchParams({ tab: "builds", edit: id })),
     headerSlot,
   };
 
@@ -103,7 +101,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
       {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
       {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }))} />}
       {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("builds")} />}
-      {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("profiles")} />}
+      {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("builds")} />}
 
       {!focused && (
         <>
@@ -132,7 +130,6 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
 
           {tab === "overview" && <Overview ctx={ctx} data={ov.data} loading={ov.loading && !ov.data} error={ov.error} onStart={start} />}
           {tab === "builds" && <BuildsList ctx={ctx} onStart={start} />}
-          {tab === "profiles" && <Profiles ctx={ctx} />}
           {tab === "exclusions" && <Exclusions ctx={ctx} />}
           {tab === "activity" && <ActivityTab ctx={ctx} />}
           {tab === "candidates" && <Candidates ctx={ctx} initialProfile={params.get("profile") || ""} />}

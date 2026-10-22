@@ -15,7 +15,7 @@ type Stage = { key: string; label: string; status: "pending" | "running" | "done
 export type Run = {
   id: string; name: string; journey: "enrich" | "generate"; status: string; stages: Stage[]; counts: Record<string, number>; estimateMinutes: number;
   message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string; projectId?: string;
-  addedToTal: number; batches: { total: number; done: number }; scoring: boolean;
+  addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>;
 };
 type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" };
 type Lead = { key: string; source: string; tier: string; name: string; fields: Record<string, Cell> };
@@ -23,7 +23,9 @@ type Item = {
   domain: string; name: string; source: string; score: number | null; confidence: string; reason: string; passed: boolean | null; excluded: string; inTal: boolean;
   fields: Record<string, Cell>; leads: Lead[];
 };
+type Cover = { key: string; label: string; before: number; harvin: number; total: number };
 type Results = {
+  coverage?: { accounts: Cover[]; leads: Cover[]; accountTotal: number; leadTotal: number };
   run: Run; accountFields: Array<{ key: string; label: string }>; leadFields: Array<{ key: string; label: string }>;
   counts: { all: number; fit: number; excluded: number; added: number }; total: number; page: number; pages: number; per: number; items: Item[];
 };
@@ -135,6 +137,7 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
   const [tick, setTick] = useState(0);
   const [picked, setPicked] = useState<Map<string, number>>(new Map());
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [expandAll, setExpandAll] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
   useEffect(() => {
@@ -162,20 +165,65 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
     if (r?.ok) { setPicked(new Map()); setTick((t) => t + 1); ctx.refresh(); }
   }
 
-  const kpi = (label: string, value: number | string, tone = "text-slate-900") => (
-    <div className="bg-white rounded-2xl border border-slate-200/80 px-5 py-4 min-w-0"><p className="text-[13px] text-slate-500 truncate">{label}</p><p className={cx("text-[26px] font-bold leading-none mt-2 tabular-nums", tone)}>{typeof value === "number" ? value.toLocaleString() : value}</p></div>
+  const pick = (f: string, expand = false) => { setFilter(f); setPage(1); setExpandAll(expand); };
+  const kpi = (label: string, value: number | string, f: string, sub: string, tone = "text-slate-900", expand = false) => (
+    <button type="button" onClick={() => pick(f, expand)}
+      className={cx("text-left bg-white rounded-2xl border px-5 py-4 min-w-0 transition-colors", filter === f ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : "border-slate-200/80 hover:border-slate-300")}>
+      <p className="text-[13px] text-slate-500 truncate">{label}</p>
+      <p className={cx("text-[26px] font-bold leading-none mt-2 tabular-nums", tone)}>{typeof value === "number" ? value.toLocaleString() : value}</p>
+      <p className="text-[11.5px] text-slate-400 mt-1.5 truncate">{sub}</p>
+    </button>
   );
+  const cov = data?.coverage;
+  const coverRow = (x: Cover, kind: "account" | "lead") => {
+    const f = kind === "account" ? `filled:${x.key}` : "leads";
+    const now = x.before + x.harvin;
+    const active = kind === "account" && filter === f;
+    return (
+      <button key={`${kind}:${x.key}`} type="button" onClick={() => pick(f, kind === "lead")} disabled={kind === "account" && x.harvin === 0}
+        className={cx("w-full grid grid-cols-[minmax(120px,1.2fr)_minmax(0,2fr)_auto] items-center gap-3 px-3 py-2 rounded-lg text-left text-[13px] transition-colors disabled:cursor-default",
+          active ? "bg-[#FEF3EE]" : "hover:bg-slate-50")}
+        title={kind === "account" ? `Show accounts where Harvin filled ${x.label}` : "Show accounts with their leads"}>
+        <span className="font-medium text-slate-800 truncate">{x.label}</span>
+        <span className="flex h-2 rounded-full overflow-hidden bg-slate-100">
+          <span className="bg-slate-400" style={{ width: `${(x.before / Math.max(1, x.total)) * 100}%` }} />
+          <span className="bg-indigo-500" style={{ width: `${(x.harvin / Math.max(1, x.total)) * 100}%` }} />
+        </span>
+        <span className="tabular-nums text-slate-500 whitespace-nowrap text-[12.5px]">
+          <b className="text-slate-700">{x.before.toLocaleString()}</b> → <b className="text-slate-900">{now.toLocaleString()}</b><span className="text-slate-400">/{x.total.toLocaleString()}</span>
+          {x.harvin > 0 && <span className="ml-2 inline-flex items-center gap-1 text-indigo-700 font-semibold"><Sparkles size={11} />+{x.harvin.toLocaleString()}</span>}
+        </span>
+      </button>
+    );
+  };
+  const filledLabel = filter.startsWith("filled:") ? cov?.accounts.find((x) => `filled:${x.key}` === filter)?.label || filter.slice(7) : "";
 
   return (
     <div>
-      <div className="grid grid-cols-2 @min-[800px]:grid-cols-3 @min-[1100px]:grid-cols-6 gap-4 mb-5">
-        {kpi("Accounts", c?.all ?? "…")}
-        {kpi("Strong ICP fit", c?.fit ?? "…", "text-emerald-600")}
-        {kpi("Leads found", leadsFound, "text-indigo-600")}
-        {kpi("Fields filled", run.counts.fieldsFilled || 0, "text-indigo-600")}
-        {kpi(run.journey === "enrich" ? "LinkedIn profiles filled" : "Excluded", run.journey === "enrich" ? run.counts.linkedinFilled || 0 : c?.excluded ?? 0)}
-        {kpi("Added to Active TAL", c?.added ?? 0, "text-[#C94C1E]")}
+      <div className="grid grid-cols-3 gap-4 mb-4">
+        {kpi("Accounts", c?.all ?? "…", "all", "Show every account")}
+        {kpi("Leads found", leadsFound, "leads", "Show accounts with their leads", "text-indigo-600", true)}
+        {kpi("Excluded", c?.excluded ?? 0, "excluded", "Clients, DNC or your own company")}
       </div>
+      <section className="bg-white rounded-2xl border border-slate-200/80 p-5 mb-5 min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
+          <div>
+            <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><Sparkles size={15} className="text-indigo-600" />Filled by Harvin</h3>
+            <p className="text-[12.5px] text-slate-500">{run.journey === "enrich" ? "How complete each field was in your data, and after Harvin filled the gaps." : "Every account and lead here was found by Harvin, so each field started empty."} Click a field to see those records.</p>
+          </div>
+          <span className="flex items-center gap-3 text-[11.5px] text-slate-500">
+            <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-slate-400" />Before Harvin</span>
+            <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-indigo-500" />Filled by Harvin</span>
+          </span>
+        </div>
+        {!cov ? <div className="grid grid-cols-1 @min-[1000px]:grid-cols-2 gap-x-8 gap-y-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-7 rounded-lg bg-slate-100 animate-pulse" />)}</div>
+          : cov.accounts.length + cov.leads.length === 0 ? <p className="text-[13px] text-slate-500 py-4">Harvin didn&apos;t fill any fields in this build.</p> : (
+            <div className="grid grid-cols-1 @min-[1000px]:grid-cols-2 gap-x-8 gap-y-3">
+              <div><p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-1">Accounts · {cov.accountTotal.toLocaleString()}</p>{cov.accounts.length ? cov.accounts.map((x) => coverRow(x, "account")) : <p className="px-3 text-[12.5px] text-slate-400">No account fields filled.</p>}</div>
+              <div><p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-1">Leads · {cov.leadTotal.toLocaleString()}</p>{cov.leads.length ? cov.leads.map((x) => coverRow(x, "lead")) : <p className="px-3 text-[12.5px] text-slate-400">No leads in this build.</p>}</div>
+            </div>
+          )}
+      </section>
       {run.message && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 flex items-center gap-2"><CircleAlert size={15} />{run.message}</p>}
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -184,10 +232,15 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
             <Search size={16} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts or domains…" className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
           </label>
-          {[["all", "All accounts"], ["fit", "Strong fit"], ["pending", "Not in TAL yet"], ["excluded", "Excluded"]].map(([k, l]) => (
-            <button key={k} type="button" onClick={() => { setFilter(k); setPage(1); }}
+          {[["all", "All accounts"], ["fit", "Strong fit"], ["pending", "Not in TAL yet"], ["leads", "With leads"], ["excluded", "Excluded"]].map(([k, l]) => (
+            <button key={k} type="button" onClick={() => pick(k, k === "leads")}
               className={cx("h-9 px-3.5 rounded-full border text-[13px] font-semibold", filter === k ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
           ))}
+          {filledLabel && (
+            <button type="button" onClick={() => pick("all")} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-indigo-300 bg-indigo-50 text-[13px] font-semibold text-indigo-700">
+              <Sparkles size={12} />Harvin filled {filledLabel}<span className="text-indigo-400">✕</span>
+            </button>
+          )}
           <div className="ml-auto flex items-center gap-3 text-[12px] text-slate-500">
             <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-indigo-100" />Filled by Harvin</span>
             <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-amber-100" />AI estimate (not saved)</span>
@@ -208,7 +261,7 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
               {data && items.length === 0 && <tr><td colSpan={fields.length + 5} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No accounts here.</td></tr>}
               {items.map((a) => {
                 const on = picked.has(a.domain);
-                const isOpen = open.has(a.domain);
+                const isOpen = open.has(a.domain) || (expandAll && filter === "leads");
                 const can = !a.inTal && !a.excluded;
                 return (
                   <FragmentRow key={a.domain}>
@@ -218,7 +271,10 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
                       <td className="px-3 py-3" title={a.reason}><span className="inline-flex items-center gap-2"><ScorePill n={a.score} />{a.confidence && <span className="text-[11.5px] text-slate-400 capitalize">{a.confidence}</span>}</span></td>
                       {fields.map((f) => <td key={f.key} className="px-3 py-3 text-[13px]"><CellView c={a.fields[f.key]} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-3 py-3">
-                        <button type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; })} disabled={a.leads.length === 0}
+                        <button type="button" onClick={() => {
+                          if (expandAll && filter === "leads") { setExpandAll(false); setOpen(new Set(items.filter((i) => i.leads.length && i.domain !== a.domain).map((i) => i.domain))); return; }
+                          setOpen((s) => { const n = new Set(s); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; });
+                        }} disabled={a.leads.length === 0}
                           className={cx("inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12.5px] font-semibold", a.leads.length ? "bg-indigo-50 text-indigo-700 hover:bg-indigo-100" : "bg-slate-50 text-slate-400")}>
                           <Users size={13} />{a.leads.length}{a.leads.length > 0 && (isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />)}
                         </button>

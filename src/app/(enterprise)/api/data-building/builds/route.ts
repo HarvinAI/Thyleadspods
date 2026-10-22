@@ -42,7 +42,7 @@ function runOut(r: RunDoc, workspace: string) {
   return {
     id: r.id, name: r.name, journey: r.journey, status: r.status, stages: r.stages, counts: r.counts || {}, estimateMinutes: r.estimateMinutes,
     message: r.message, errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
-    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0,
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "",
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
   };
 }
@@ -92,6 +92,13 @@ export async function GET(req: NextRequest) {
     if (filter === "excluded") base.excluded = { $ne: "" };
     else base.excluded = "";
     if (filter === "pending") base.addedToTal = false;
+    if (filter === "leads") base.domain = { $in: await BuildLead.distinct("accountDomain", { runId: id }) };
+    if (filter.startsWith("filled:")) {
+      const k = filter.slice(7).replace(/[^a-z_]/g, "");
+      const has = (path: string) => ({ [path]: { $exists: true, $nin: ["", null] } });
+      const none = (path: string) => ({ $or: [{ [path]: { $exists: false } }, { [path]: { $in: ["", null] } }] });
+      base.$and = [{ $or: [{ source: "discovered", ...has(`input.${k}`) }, { source: "discovered", ...has(`enriched.${k}`) }, { source: { $ne: "discovered" }, ...has(`enriched.${k}`), ...none(`input.${k}`) }] }];
+    }
     if (q) base.$or = [{ domain: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }, { name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }];
     const total = await BuildAccount.countDocuments(base);
     const pages = Math.max(1, Math.ceil(total / per));
@@ -118,7 +125,26 @@ export async function GET(req: NextRequest) {
         { $group: { _id: null, all: { $sum: { $cond: [{ $eq: ["$excluded", ""] }, 1, 0] } }, fit: { $sum: { $cond: [{ $and: [{ $eq: ["$passed", true] }, { $eq: ["$excluded", ""] }] }, 1, 0] } }, excluded: { $sum: { $cond: [{ $ne: ["$excluded", ""] }, 1, 0] } }, added: { $sum: { $cond: ["$addedToTal", 1, 0] } } } },
       ]),
     ]);
+    const allAccts = await BuildAccount.find({ runId: id, excluded: "" }).select("source input enriched").lean<Array<{ source: string; input?: Record<string, string>; enriched?: Record<string, string> }>>();
+    const allLeads = await BuildLead.find({ runId: id }).select("source input enriched").lean<Array<{ source: string; input?: Record<string, string>; enriched?: Record<string, string> }>>();
+    const filled = (v: unknown) => String(v ?? "").trim() !== "";
+    const coverage = (rows: typeof allAccts, fields: Array<{ key: string; label: string }>, harvinSource: string) => fields.map((f) => {
+      let before = 0, harvin = 0;
+      for (const r of rows) {
+        if (r.source === harvinSource) { if (filled(r.input?.[f.key]) || filled(r.enriched?.[f.key])) harvin += 1; continue; }
+        if (filled(r.input?.[f.key])) before += 1;
+        else if (filled(r.enriched?.[f.key])) harvin += 1;
+      }
+      return { key: f.key, label: f.label, before, harvin, total: rows.length };
+    }).filter((c) => c.harvin > 0 || c.before > 0);
+    const ACCT_COVER = ["industry", "category", "business_type", "employee_count", "annual_revenue", "location", "country", "company_linkedin_url", "technologies", "funding_stage"];
+    const LEAD_COVER = ["job_title", "email", "phone", "linkedin_url"];
     return NextResponse.json({
+      coverage: {
+        accounts: coverage(allAccts, ACCOUNT_FIELDS.filter((f) => ACCT_COVER.includes(f.key)), "discovered"),
+        leads: coverage(allLeads, LEAD_FIELDS.filter((f) => LEAD_COVER.includes(f.key)), "found"),
+        accountTotal: allAccts.length, leadTotal: allLeads.length,
+      },
       run: runOut(run, ws.get(run.projectId) || ""),
       accountFields: ACCOUNT_FIELDS.filter((f) => f.key !== "company_name" && f.key !== "domain").map((f) => ({ key: f.key, label: f.label })),
       leadFields: LEAD_FIELDS.filter((f) => !["first_name", "last_name", "company_name", "company_domain"].includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
