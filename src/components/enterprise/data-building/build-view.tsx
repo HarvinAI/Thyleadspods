@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, ExternalLink, Loader2, Search, Sparkles, Square, Users,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, ExternalLink, Loader2, Search, Square, UserRound, Users, X,
 } from "lucide-react";
-import { Avatar, cx } from "@/components/enterprise/head/kit";
+import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { LinkedInGlyph, Pager } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, ScorePill } from "@/components/enterprise/data-building/shared";
@@ -113,12 +113,11 @@ function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: () => voi
 function CellView({ c, link }: { c: Cell | undefined; link?: boolean }) {
   if (!c || c.state === "missing") return <span className="text-slate-300" title="Not available">—</span>;
   const href = /^https?:\/\//i.test(c.value) ? c.value : `https://${c.value}`;
-  const body = link ? <a href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-indigo-600 hover:underline"><LinkedInGlyph size={14} />Open</a> : <span className="truncate">{c.value}</span>;
+  const body = link ? <a href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-slate-700 hover:text-slate-900 hover:underline"><LinkedInGlyph size={14} />Open</a> : <span className="truncate">{c.value}</span>;
   return (
-    <span className={cx("inline-flex items-center gap-1.5 max-w-[200px] rounded-md px-1.5 py-0.5 -mx-1.5",
-      c.state === "enriched" ? "bg-indigo-50 text-indigo-800" : c.state === "estimated" ? "bg-amber-50 text-amber-800" : "text-slate-700")}
-      title={c.state === "enriched" ? `Filled by Harvin: ${c.value}` : c.state === "estimated" ? `AI estimate, not saved: ${c.value}` : c.value}>
-      {c.state === "enriched" && <Sparkles size={11} className="shrink-0" />}
+    <span className={cx("inline-flex items-center gap-1.5 max-w-[200px]",
+      c.state === "enriched" ? "border-l-2 border-[#C94C1E] pl-2 text-slate-800" : c.state === "estimated" ? "border-l-2 border-dashed border-slate-400 pl-2 text-slate-500" : "text-slate-700")}
+      title={c.state === "enriched" ? `Filled by Harvin: ${c.value}` : c.state === "estimated" ? `Estimate, not saved: ${c.value}` : c.value}>
       {body}
       {c.state === "estimated" && <span className="text-[10px] font-bold uppercase">est.</span>}
     </span>
@@ -137,7 +136,6 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
   const [tick, setTick] = useState(0);
   const [picked, setPicked] = useState<Map<string, number>>(new Map());
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [expandAll, setExpandAll] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
   useEffect(() => {
@@ -165,9 +163,9 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
     if (r?.ok) { setPicked(new Map()); setTick((t) => t + 1); ctx.refresh(); }
   }
 
-  const pick = (f: string, expand = false) => { setFilter(f); setPage(1); setExpandAll(expand); };
-  const kpi = (label: string, value: number | string, f: string, sub: string, tone = "text-slate-900", expand = false) => (
-    <button type="button" onClick={() => pick(f, expand)}
+  const pick = (f: string) => { setFilter(f); setPage(1); };
+  const kpi = (label: string, value: number | string, f: string, sub: string, tone = "text-slate-900") => (
+    <button type="button" onClick={() => pick(f)}
       className={cx("text-left bg-white rounded-2xl border px-5 py-4 min-w-0 transition-colors", filter === f ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : "border-slate-200/80 hover:border-slate-300")}>
       <p className="text-[13px] text-slate-500 truncate">{label}</p>
       <p className={cx("text-[26px] font-bold leading-none mt-2 tabular-nums", tone)}>{typeof value === "number" ? value.toLocaleString() : value}</p>
@@ -180,18 +178,18 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
     const now = x.before + x.harvin;
     const active = kind === "account" && filter === f;
     return (
-      <button key={`${kind}:${x.key}`} type="button" onClick={() => pick(f, kind === "lead")} disabled={kind === "account" && x.harvin === 0}
+      <button key={`${kind}:${x.key}`} type="button" onClick={() => pick(f)} disabled={kind === "account" && x.harvin === 0}
         className={cx("w-full grid grid-cols-[minmax(120px,1.2fr)_minmax(0,2fr)_auto] items-center gap-3 px-3 py-2 rounded-lg text-left text-[13px] transition-colors disabled:cursor-default",
           active ? "bg-[#FEF3EE]" : "hover:bg-slate-50")}
-        title={kind === "account" ? `Show accounts where Harvin filled ${x.label}` : "Show accounts with their leads"}>
+        title={kind === "account" ? `Show accounts where Harvin filled ${x.label}` : "Show every lead"}>
         <span className="font-medium text-slate-800 truncate">{x.label}</span>
         <span className="flex h-2 rounded-full overflow-hidden bg-slate-100">
           <span className="bg-slate-400" style={{ width: `${(x.before / Math.max(1, x.total)) * 100}%` }} />
-          <span className="bg-indigo-500" style={{ width: `${(x.harvin / Math.max(1, x.total)) * 100}%` }} />
+          <span className="bg-[#C94C1E]" style={{ width: `${(x.harvin / Math.max(1, x.total)) * 100}%` }} />
         </span>
         <span className="tabular-nums text-slate-500 whitespace-nowrap text-[12.5px]">
           <b className="text-slate-700">{x.before.toLocaleString()}</b> → <b className="text-slate-900">{now.toLocaleString()}</b><span className="text-slate-400">/{x.total.toLocaleString()}</span>
-          {x.harvin > 0 && <span className="ml-2 inline-flex items-center gap-1 text-indigo-700 font-semibold"><Sparkles size={11} />+{x.harvin.toLocaleString()}</span>}
+          {x.harvin > 0 && <span className="ml-2 text-[#C94C1E] font-semibold">+{x.harvin.toLocaleString()}</span>}
         </span>
       </button>
     );
@@ -202,18 +200,18 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
     <div>
       <div className="grid grid-cols-3 gap-4 mb-4">
         {kpi("Accounts", c?.all ?? "…", "all", "Show every account")}
-        {kpi("Leads found", leadsFound, "leads", "Show accounts with their leads", "text-indigo-600", true)}
+        {kpi("Leads found", leadsFound, "leads", "Show every lead and its account")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded", "Clients, DNC or your own company")}
       </div>
       <section className="bg-white rounded-2xl border border-slate-200/80 p-5 mb-5 min-w-0">
         <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
           <div>
-            <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><Sparkles size={15} className="text-indigo-600" />Filled by Harvin</h3>
+            <h3 className="text-[15px] font-bold text-slate-900">Filled by Harvin</h3>
             <p className="text-[12.5px] text-slate-500">{run.journey === "enrich" ? "How complete each field was in your data, and after Harvin filled the gaps." : "Every account and lead here was found by Harvin, so each field started empty."} Click a field to see those records.</p>
           </div>
           <span className="flex items-center gap-3 text-[11.5px] text-slate-500">
             <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-slate-400" />Before Harvin</span>
-            <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-indigo-500" />Filled by Harvin</span>
+            <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-[#C94C1E]" />Filled by Harvin</span>
           </span>
         </div>
         {!cov ? <div className="grid grid-cols-1 @min-[1000px]:grid-cols-2 gap-x-8 gap-y-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-7 rounded-lg bg-slate-100 animate-pulse" />)}</div>
@@ -230,23 +228,24 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
           <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[360px] focus-within:border-[#C94C1E]">
             <Search size={16} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts or domains…" className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={filter === "leads" ? "Search leads, titles or accounts…" : "Search accounts or domains…"} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
           </label>
-          {[["all", "All accounts"], ["fit", "Strong fit"], ["pending", "Not in TAL yet"], ["leads", "With leads"], ["excluded", "Excluded"]].map(([k, l]) => (
-            <button key={k} type="button" onClick={() => pick(k, k === "leads")}
+          {[["all", "All accounts"], ["fit", "Strong fit"], ["pending", "Not in TAL yet"], ["excluded", "Excluded"], ["leads", "Leads"]].map(([k, l]) => (
+            <button key={k} type="button" onClick={() => pick(k)}
               className={cx("h-9 px-3.5 rounded-full border text-[13px] font-semibold", filter === k ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
           ))}
           {filledLabel && (
-            <button type="button" onClick={() => pick("all")} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-indigo-300 bg-indigo-50 text-[13px] font-semibold text-indigo-700">
-              <Sparkles size={12} />Harvin filled {filledLabel}<span className="text-indigo-400">✕</span>
+            <button type="button" onClick={() => pick("all")} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-slate-300 bg-slate-50 text-[13px] font-semibold text-slate-700 hover:bg-slate-100">
+              Harvin filled {filledLabel}<X size={13} className="text-slate-400" />
             </button>
           )}
           <div className="ml-auto flex items-center gap-3 text-[12px] text-slate-500">
-            <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-indigo-100" />Filled by Harvin</span>
-            <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-amber-100" />AI estimate (not saved)</span>
+            <span className="inline-flex items-center gap-1.5"><span className="w-0.5 h-3.5 bg-[#C94C1E]" />Filled by Harvin</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-3.5 border-l-2 border-dashed border-slate-400" />Estimate (not saved)</span>
             <span className="inline-flex items-center gap-1.5"><span className="text-slate-300">—</span>Unavailable</span>
           </div>
         </div>
+        {filter === "leads" ? <LeadsTable ctx={ctx} id={id} q={debQ} run={run} /> : (<>
         <div className="overflow-x-auto">
           <table className="w-full" style={{ minWidth: 760 + fields.length * 140 }}>
             <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50/70 border-b border-slate-200">
@@ -261,7 +260,7 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
               {data && items.length === 0 && <tr><td colSpan={fields.length + 5} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No accounts here.</td></tr>}
               {items.map((a) => {
                 const on = picked.has(a.domain);
-                const isOpen = open.has(a.domain) || (expandAll && filter === "leads");
+                const isOpen = open.has(a.domain);
                 const can = !a.inTal && !a.excluded;
                 return (
                   <FragmentRow key={a.domain}>
@@ -271,11 +270,8 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
                       <td className="px-3 py-3" title={a.reason}><span className="inline-flex items-center gap-2"><ScorePill n={a.score} />{a.confidence && <span className="text-[11.5px] text-slate-400 capitalize">{a.confidence}</span>}</span></td>
                       {fields.map((f) => <td key={f.key} className="px-3 py-3 text-[13px]"><CellView c={a.fields[f.key]} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-3 py-3">
-                        <button type="button" onClick={() => {
-                          if (expandAll && filter === "leads") { setExpandAll(false); setOpen(new Set(items.filter((i) => i.leads.length && i.domain !== a.domain).map((i) => i.domain))); return; }
-                          setOpen((s) => { const n = new Set(s); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; });
-                        }} disabled={a.leads.length === 0}
-                          className={cx("inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12.5px] font-semibold", a.leads.length ? "bg-indigo-50 text-indigo-700 hover:bg-indigo-100" : "bg-slate-50 text-slate-400")}>
+                        <button type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; })} disabled={a.leads.length === 0}
+                          className={cx("inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12.5px] font-semibold", a.leads.length ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-50 text-slate-400")}>
                           <Users size={13} />{a.leads.length}{a.leads.length > 0 && (isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />)}
                         </button>
                       </td>
@@ -295,12 +291,12 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
                               <tbody>
                                 {a.leads.map((l) => (
                                   <tr key={l.key} className="border-t border-slate-100 text-[13px]">
-                                    <td className="px-3 py-2"><span className="flex items-center gap-2"><Avatar name={l.name} size={24} /><span className="font-semibold text-slate-800">{l.name || "—"}</span></span></td>
+                                    <td className="px-3 py-2"><span className="flex items-center gap-2"><PersonIcon /><span className="font-semibold text-slate-800">{l.name || "—"}</span></span></td>
                                     <td className="px-3 py-2"><CellView c={l.fields.job_title} /></td>
                                     <td className="px-3 py-2">{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
                                     <td className="px-3 py-2">{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
                                     <td className="px-3 py-2"><CellView c={l.fields.linkedin_url} link /></td>
-                                    <td className="px-3 py-2"><span className={cx("inline-flex h-6 px-2 items-center rounded-md text-[11.5px] font-semibold", l.source === "found" ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600")}>{l.source === "found" ? `Found${/^P(\d+)_/.test(l.tier) ? ` · priority ${l.tier.match(/^P(\d+)_/)?.[1]}` : ""}` : "Your sheet"}</span></td>
+                                    <td className="px-3 py-2"><SourceChip source={l.source} tier={l.tier} /></td>
                                   </tr>
                                 ))}
                               </tbody>
@@ -316,8 +312,10 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
           </table>
         </div>
         {data && data.total > 0 && <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} accounts`} />}
+        </>)}
       </section>
 
+      {filter !== "leads" && (
       <div className="sticky bottom-4 z-30 mt-5" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
         <div>
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur px-5 py-3.5 shadow-[0_12px_40px_rgba(15,23,42,0.18)]">
@@ -330,7 +328,64 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
           </div>
         </div>
       </div>
+      )}
     </div>
+  );
+}
+
+function PersonIcon() {
+  return <span className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" aria-hidden><UserRound size={15} strokeWidth={1.75} /></span>;
+}
+
+function SourceChip({ source, tier }: { source: string; tier: string }) {
+  const p = tier.match(/^P(\d+)_/)?.[1];
+  return <span className="inline-flex h-6 px-2 items-center rounded-md text-[11.5px] font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">{source === "found" ? `Found by Harvin${p ? ` · priority ${p}` : ""}` : "Your sheet"}</span>;
+}
+
+type LeadRow = { key: string; source: string; tier: string; name: string; accountDomain: string; accountName: string; accountEmployees: string; fields: Record<string, Cell> };
+
+function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run: Run }) {
+  const [page, setPage] = useState(1);
+  const [per, setPer] = useState(25);
+  const [shownQ, setShownQ] = useState(q);
+  const [data, setData] = useState<{ total: number; page: number; pages: number; per: number; items: LeadRow[] } | null>(null);
+  if (shownQ !== q) { setShownQ(q); setPage(1); }
+  useEffect(() => {
+    let off = false;
+    const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, page: String(page), per: String(per) });
+    fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).then((j) => { if (!off && j.items) setData(j); }).catch(() => null);
+    return () => { off = true; };
+  }, [ctx.actor, id, q, page, per]);
+  const items = data?.items || [];
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[1080px]">
+          <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50/70 border-b border-slate-200">
+            <th className="px-4 py-3">Lead</th><th className="px-3 py-3">Account</th><th className="px-3 py-3">Title</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Phone</th><th className="px-3 py-3">LinkedIn</th><th className="px-3 py-3">Source</th>
+          </tr></thead>
+          <tbody>
+            {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={7} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+            {data && items.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{q ? "No leads match your search." : "No leads in this build."}</td></tr>}
+            {items.map((l) => {
+              const contact = { name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: l.accountName, domain: l.accountDomain, employeeCount: l.accountEmployees };
+              return (
+                <tr key={`${l.accountDomain}:${l.key}`} className="border-b border-slate-100 text-[13px] align-middle">
+                  <td className="px-4 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><PersonIcon /><span className="font-semibold text-slate-800 truncate max-w-[200px]">{l.name || "—"}</span></span></td>
+                  <td className="px-3 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={l.accountDomain} name={l.accountName} size={24} rounded="rounded-md" /><span className="min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[200px]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{l.accountDomain}</span></span></span></td>
+                  <td className="px-3 py-2.5"><CellView c={l.fields.job_title} /></td>
+                  <td className="px-3 py-2.5">{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={contact} />}</td>
+                  <td className="px-3 py-2.5">{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={contact} />}</td>
+                  <td className="px-3 py-2.5"><CellView c={l.fields.linkedin_url} link /></td>
+                  <td className="px-3 py-2.5"><SourceChip source={l.source} tier={l.tier} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {data && data.total > 0 && <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} leads`} />}
+    </>
   );
 }
 

@@ -82,6 +82,46 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ run: runOut(run, ws.get(run.projectId) || "") });
   }
 
+  if (view === "leads") {
+    const q = (sp.get("q") || "").trim();
+    const per = Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
+    const page = Math.max(1, Number(sp.get("page")) || 1);
+    const base: Record<string, unknown> = { runId: id };
+    if (q) {
+      const rx = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+      const acctHits = await BuildAccount.find({ runId: id, $or: [{ name: rx }, { domain: rx }] }).distinct("domain");
+      base.$or = [{ "input.full_name": rx }, { "input.first_name": rx }, { "input.last_name": rx }, { "input.job_title": rx }, { "input.email": rx }, { accountDomain: { $in: acctHits } }];
+    }
+    const total = await BuildLead.countDocuments(base);
+    const pages = Math.max(1, Math.ceil(total / per));
+    const p = Math.min(page, pages);
+    const rows = await BuildLead.find(base).sort({ accountDomain: 1, key: 1 }).skip((p - 1) * per).limit(per)
+      .lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>();
+    const accts = await BuildAccount.find({ runId: id, domain: { $in: Array.from(new Set(rows.map((r) => r.accountDomain))) } }).select("domain name input enriched")
+      .lean<Array<{ domain: string; name?: string; input?: Record<string, string>; enriched?: Record<string, string> }>>();
+    const acctBy = new Map(accts.map((a) => [a.domain, a]));
+    const leadCell = (l: (typeof rows)[number], key: string) => {
+      if (l.source === "found") { const v = String(l.input?.[key] || "").trim(); return v ? { value: v, state: "enriched" } : { value: "", state: "missing" }; }
+      const up = String(l.input?.[key] || "").trim();
+      if (up) return { value: up, state: "uploaded" };
+      const en = String(l.enriched?.[key] || "").trim();
+      return en ? { value: en, state: "enriched" } : { value: "", state: "missing" };
+    };
+    return NextResponse.json({
+      total, page: p, pages, per,
+      items: rows.map((l) => {
+        const a = acctBy.get(l.accountDomain);
+        return {
+          key: l.key, source: l.source, tier: l.matchedTier || "",
+          name: l.input?.full_name || `${l.input?.first_name || ""} ${l.input?.last_name || ""}`.trim(),
+          accountDomain: l.accountDomain, accountName: a?.name || a?.input?.company_name || l.input?.company_name || l.accountDomain,
+          accountEmployees: a?.input?.employee_count || a?.enriched?.employee_count || "",
+          fields: Object.fromEntries(LEAD_FIELDS.map((f) => [f.key, leadCell(l, f.key)])),
+        };
+      }),
+    });
+  }
+
   if (view === "results") {
     const q = (sp.get("q") || "").trim().toLowerCase();
     const filter = sp.get("filter") || "all";
