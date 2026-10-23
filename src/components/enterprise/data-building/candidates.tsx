@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
   Archive, Ban, Bookmark, ChevronDown, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Shuffle, Target, X,
@@ -85,9 +86,9 @@ export function FilterSelect({ label, value, onChange, options, allLabel, width 
 export function DbStat({ label, sub, value, active, onClick, tone = "text-slate-900" }: { label: string; sub: string; value: number | undefined; active: boolean; onClick: () => void; tone?: string }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={cx("flex-1 min-w-[220px] text-left bg-white rounded-2xl border px-5 py-4 transition-colors", active ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : "border-slate-200/80 hover:border-slate-300")}>
+      className={cx("w-[260px] max-w-full text-left bg-white rounded-2xl border px-5 py-3.5 transition-colors", active ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : "border-slate-200/80 hover:border-slate-300")}>
       <span className="block text-[13px] text-slate-500">{label}</span>
-      <span className={cx("block text-[28px] font-bold leading-none mt-2 tabular-nums", tone)}>{value == null ? "…" : value.toLocaleString()}</span>
+      <span className={cx("block text-[26px] font-bold leading-none mt-1.5 tabular-nums", tone)}>{value == null ? "…" : value.toLocaleString()}</span>
       <span className="block text-[12px] text-slate-400 mt-1.5">{sub}</span>
     </button>
   );
@@ -99,20 +100,24 @@ const linkOf = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replac
 export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string }) {
   const params = useSearchParams();
   const [kind, setKind] = useState<"accounts" | "leads">(params.get("kind") === "leads" ? "leads" : "accounts");
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div>
-      <div className="inline-flex items-center p-1 rounded-xl border border-slate-200 bg-white mb-4" role="tablist" aria-label="Database">
-        {(["accounts", "leads"] as const).map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
-            className={cx("h-9 px-5 rounded-lg text-[13.5px] font-semibold capitalize transition-colors", kind === k ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900")}>{k}</button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="inline-flex items-center p-1 rounded-xl border border-slate-200 bg-white" role="tablist" aria-label="Database">
+          {(["accounts", "leads"] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
+              className={cx("h-9 px-5 rounded-lg text-[13.5px] font-semibold capitalize transition-colors", kind === k ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900")}>{k}</button>
+          ))}
+        </div>
+        <div ref={setSlot} className="flex flex-wrap items-center gap-2.5 empty:hidden" />
       </div>
-      {kind === "accounts" ? <Accounts ctx={ctx} /> : <DbLeads ctx={ctx} />}
+      {kind === "accounts" ? <Accounts ctx={ctx} slot={slot} /> : <DbLeads ctx={ctx} />}
     </div>
   );
 }
 
-function Accounts({ ctx }: { ctx: Ctx }) {
+function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const params = useSearchParams();
   const [profile, setProfile] = useState(params.get("profile") || "");
   const [q, setQ] = useState("");
@@ -200,16 +205,12 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   return (
     <div>
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
-
-      <div className="flex flex-wrap items-stretch gap-3 mb-4">
-        <DbStat label="Total accounts discovered" sub="Every account in your database" value={st?.all} active={view.state === "all"} onClick={() => setV("state", "all")} />
-        <DbStat label="Net New" sub="Not in your Active TAL yet" value={st?.netNew} active={view.state === ""} onClick={() => setV("state", "")} tone="text-[#C94C1E]" />
-        <div className="flex items-center gap-2.5 ml-auto">
+      {slot && createPortal(<>
           <Btn variant="primary" busy={busy === "active"} onClick={() => bulk("active", selected.length ? selected : rows.filter((r) => r.status === "relevant" && r.state !== "active"))}
-            icon={<Plus size={17} />} className="h-11 px-5" title={selected.length ? "Add the selected accounts" : "Add the relevant accounts on this page"}>
+            icon={<Plus size={17} />} className="h-11 px-5 order-2" title={selected.length ? "Add the selected accounts" : "Add the relevant accounts on this page"}>
             Add to Active TAL{selected.length ? ` (${selected.length})` : ""}
           </Btn>
-          <div className="relative">
+          <div className="relative order-1">
             <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={16} />} className="h-11">Export<ChevronDown size={14} /></Btn>
             {exportOpen && (
               <div className="absolute right-0 mt-1.5 z-30 w-56 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
@@ -218,7 +219,11 @@ function Accounts({ ctx }: { ctx: Ctx }) {
               </div>
             )}
           </div>
-        </div>
+      </>, slot)}
+
+      <div className="flex flex-wrap items-stretch gap-3 mb-4">
+        <DbStat label="Total accounts discovered" sub="Every account in your database" value={st?.all} active={view.state === "all"} onClick={() => setV("state", "all")} />
+        <DbStat label="Net New" sub="Not in your Active TAL yet" value={st?.netNew} active={view.state === ""} onClick={() => setV("state", "")} tone="text-[#C94C1E]" />
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -264,7 +269,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
               : <Btn variant="primary" onClick={regenerate} busy={busy === "rescore"}>Score now</Btn>} />
         ) : (
           <TableShell>
-            <table className="w-full min-w-[1280px]">
+            <table className="w-full min-w-[1340px]">
               <thead>
                 <tr>
                   <th className={cx(thCls, "w-12")}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((r) => checked.has(key(r)))}
@@ -275,7 +280,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                   <th className={thCls}>Employees</th>
                   <th className={thCls}>Revenue</th>
                   <th className={thCls}>Headquarters</th>
-                  <th className={thCls}>LinkedIn</th>
+                  <th className={cx(thCls, "min-w-[170px]")}>LinkedIn</th>
                   <th className={thCls}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">Leads</button></th>
                   <th className={thCls}>{data?.head ? "SDR" : "Stage"}</th>
                   <th className={cx(thCls, "w-12")} />
@@ -308,7 +313,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                       <td className={cx(tdCls, "tabular-nums")}>{r.revenue || dash}</td>
                       <td className={cx(tdCls, "max-w-[220px]")}><span className="block truncate" title={hq}>{hq || dash}</span></td>
                       <td className={tdCls} onClick={(e) => e.stopPropagation()}>
-                        {r.linkedin ? <a href={linkOf(r.linkedin)} target="_blank" rel="noreferrer" title={r.linkedin} className="inline-flex items-center gap-1.5 h-7 px-2 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"><LinkedInGlyph size={13} />Company page</a> : dash}
+                        {r.linkedin ? <a href={linkOf(r.linkedin)} target="_blank" rel="noreferrer" title={r.linkedin} className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"><LinkedInGlyph size={13} />Company page</a> : dash}
                       </td>
                       <td className={cx(tdCls, "tabular-nums")}>{r.leads ? r.leads.toLocaleString() : dash}</td>
                       <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")}>{data?.head ? r.owner : r.stage}</td>

@@ -10,7 +10,6 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { RangePicker } from "@/components/enterprise/command-center/command-center-topbar";
 import { DEFAULT_PRESET, resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise/command-center";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
@@ -150,7 +149,7 @@ function Sidebar() {
   );
 }
 
-function TopBar({ state }: { state: RangeState }) {
+function TopBar() {
   const pathname = usePathname() || "/";
   const { user, logout } = useAuth();
   const router = useRouter();
@@ -164,23 +163,20 @@ function TopBar({ state }: { state: RangeState }) {
   }, []);
   const name = user?.name || user?.email || "";
   return (
-    <header className="h-[68px] shrink-0 px-8 pt-3 flex items-center gap-4">
-      {pathname === "/" && (
+    <header className="h-16 shrink-0 px-8 flex items-center gap-4 border-b border-slate-200/70 bg-white/85 backdrop-blur supports-[backdrop-filter]:bg-white/70 relative z-30">
       <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/accounts?q=${encodeURIComponent(q.trim())}`); }}
-        className="flex items-center gap-2.5 h-11 w-full max-w-[640px] px-4 rounded-xl border border-slate-200 bg-white">
-        <Search size={17} className="text-slate-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for accounts, SDRs, campaigns, meetings..."
-          className="flex-1 min-w-0 bg-transparent text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
+        className="flex items-center gap-2.5 h-10 w-full max-w-[520px] px-3.5 rounded-xl border border-slate-200 bg-slate-50/80 focus-within:bg-white focus-within:border-slate-300 transition-colors">
+        <Search size={16} className="text-slate-400 shrink-0" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts, SDRs, campaigns, meetings…"
+          className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
       </form>
-      )}
-      <div className="ml-auto flex items-center gap-4">
-        {DATA_PAGE.test(pathname) && <CreditsPill />}
-        <RangePicker preset={state.preset} range={state.range} onChange={state.setRange} />
+      <div className="ml-auto flex items-center gap-3">
+        {DATA_PAGE.test(pathname) && <CreditsPill compact />}
         <NotificationBell />
-        <span className="w-px h-8 bg-slate-200" />
+        <span className="w-px h-7 bg-slate-200" />
         <div ref={menuRef} className="relative">
-          <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-1.5">
-            <Avatar name={name} size={40} />
+          <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-2 rounded-xl pl-1 pr-1.5 py-1 hover:bg-slate-100 transition-colors" aria-label="Account menu">
+            <Avatar name={name} size={34} />
             <ChevronDown size={15} className="text-slate-500" />
           </button>
           {menu && (
@@ -197,7 +193,6 @@ function TopBar({ state }: { state: RangeState }) {
 }
 
 export default function HeadShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname() || "/";
   const [preset, setPreset] = useState<RangePreset>(DEFAULT_PRESET);
   const [range, setRange] = useState<DateRange>(() => resolveRange(DEFAULT_PRESET));
   const state = useMemo<RangeState>(() => ({
@@ -209,8 +204,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
       <div className="fixed inset-0 flex bg-[#F6F7F9]">
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
-          {pathname === "/" && <TopBar state={state} />}
-          {pathname !== "/" && DATA_PAGE.test(pathname) && <div className="shrink-0 px-8 pt-4 -mb-1 flex justify-end"><CreditsPill /></div>}
+          <TopBar />
           <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner />{children}</main>
         </div>
       </div>

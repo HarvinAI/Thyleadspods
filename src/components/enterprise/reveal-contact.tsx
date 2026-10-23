@@ -41,11 +41,23 @@ export function CreditsBadge({ className }: { className?: string }) {
 
 export const DATA_PAGE = /^\/(data-building|active-tal|leads|accounts|watchlists?|intelligence|signals)(\/|$)/;
 
-export function CreditsPill() {
+export function CreditsPill({ compact }: { compact?: boolean } = {}) {
   const w = useCredits();
   if (!w) return null;
   const low = w.balance < 20;
   const usedPct = w.monthlyAllowance ? Math.min(100, Math.round(((w.monthlyAllowance - w.allowanceLeft) / w.monthlyAllowance) * 100)) : 0;
+  if (compact) {
+    return (
+      <div title={`${w.allowanceLeft.toLocaleString()} of ${w.monthlyAllowance.toLocaleString()} monthly credits left${w.topupLeft ? `, plus ${w.topupLeft.toLocaleString()} top-up credits` : ""}. Email reveals cost 1 credit (3 for a senior title at a 1,000+ employee company). Phone reveals cost 10 (18). Nothing is charged when nothing is found.`}
+        className={cx("flex items-center gap-2.5 h-10 pl-1.5 pr-3 rounded-xl border", low ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white")}>
+        <span className={cx("w-7 h-7 rounded-lg grid place-items-center shrink-0", low ? "bg-amber-500 text-white" : "bg-[#FEF3EE] text-[#C94C1E]")}><Coins size={15} /></span>
+        <span className="flex flex-col justify-center gap-1">
+          <span className="text-[13px] leading-none whitespace-nowrap"><b className={cx("tabular-nums font-bold", low ? "text-amber-800" : "text-slate-900")}>{w.balance.toLocaleString()}</b> <span className="text-slate-500">credits</span></span>
+          <span className="w-20 h-1 rounded-full bg-slate-200 overflow-hidden"><span className={cx("block h-full rounded-full", low ? "bg-amber-500" : "bg-[#C94C1E]")} style={{ width: `${100 - usedPct}%` }} /></span>
+        </span>
+      </div>
+    );
+  }
   return (
     <div title={`Email reveals cost 1 credit (3 for a senior title at a 1,000+ employee company). Phone reveals cost 10 (18). Nothing is charged when nothing is found.${w.topupLeft ? ` Includes ${w.topupLeft.toLocaleString()} top-up credits.` : ""}`}
       className={cx("flex items-center gap-3 h-11 pl-2 pr-4 rounded-xl border shadow-sm", low ? "border-amber-300 bg-amber-50" : "border-[#F3C3AE] bg-gradient-to-r from-[#FEF3EE] to-white")}>
