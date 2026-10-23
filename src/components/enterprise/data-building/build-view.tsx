@@ -17,7 +17,7 @@ type Stage = { key: string; label: string; status: "pending" | "running" | "done
 export type Run = {
   id: string; name: string; journey: "enrich" | "generate"; status: string; stages: Stage[]; counts: Record<string, number>; estimateMinutes: number;
   message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string; projectId?: string;
-  addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>;
+  addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>; leadMode?: string;
 };
 type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" };
 type Lead = { key: string; source: string; tier: string; name: string; fields: Record<string, Cell> };
@@ -128,7 +128,7 @@ function CellView({ c, link }: { c: Cell | undefined; link?: boolean }) {
 
 const SHOW_ACCT = ["category", "business_type", "employee_count", "location", "country", "company_linkedin_url"];
 
-function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
+function ResultsView({ ctx, id, run, onReopened }: { ctx: Ctx; id: string; run: Run; onReopened: () => void }) {
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
   const [filter, setFilter] = useState("all");
@@ -154,6 +154,16 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
   const fields = useMemo(() => (data?.accountFields || []).filter((f) => SHOW_ACCT.includes(f.key)), [data]);
   const c = data?.counts;
   const leadsFound = run.counts.leadsFound || 0;
+
+  async function findLeads() {
+    if (picked.size === 0) { ctx.say(false, "Select the accounts you want leads for."); return; }
+    setBusy(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "findLeads", id, domains: Array.from(picked.keys()) }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Could not start the lead search.");
+    if (r?.ok) { setPicked(new Map()); onReopened(); }
+  }
 
   async function add(all = false) {
     if (!all && picked.size === 0) { ctx.say(false, "Select the accounts you want in your Active TAL."); return; }
@@ -184,6 +194,12 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
         {kpi("Leads found", leadsFound, "leads", "Show every lead and its account")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded", "Clients, DNC or your own company")}
       </div>
+      {run.leadMode === "selected" && !run.counts.leadsFound && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[13px] text-slate-700">
+          <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Users size={15} /></span>
+          <span className="flex-1 min-w-[220px]"><b className="text-slate-900">Your accounts are scored.</b> Select the ones you want to work, then click <b>Find leads</b> in the bar below. Use <b>Strong fit</b> to see the best matches first.</span>
+        </div>
+      )}
       {run.message && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 flex items-center gap-2"><CircleAlert size={15} />{run.message}</p>}
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -203,7 +219,6 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
           )}
           <div className="ml-auto flex items-center gap-3 text-[12px] text-slate-500">
             <span className="inline-flex items-center gap-1.5"><span className="w-0.5 h-3.5 bg-[#C94C1E]" />Filled by Harvin</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-3.5 border-l-2 border-dashed border-slate-400" />Estimate (not saved)</span>
             <span className="inline-flex items-center gap-1.5"><span className="text-slate-300">—</span>Unavailable</span>
           </div>
         </div>
@@ -285,6 +300,7 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
               <p className="text-[14px] font-bold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select the accounts you want to work"}</p>
               <p className="text-[12.5px] text-slate-500">{picked.size ? `${leadsMoving.toLocaleString()} lead${leadsMoving === 1 ? "" : "s"} move with them. Unselected accounts stay in Discover as Net New.` : "Their leads move with them. Everything else stays in Discover as Net New."}</p>
             </div>
+            {run.journey === "enrich" && <Btn onClick={findLeads} busy={busy} disabled={picked.size === 0} icon={<Users size={15} />} className="h-11">Find leads{picked.size ? ` (${picked.size.toLocaleString()})` : ""}</Btn>}
             {(c?.fit || 0) > 0 && <Btn onClick={() => add(true)} busy={busy} className="h-11">Add all strong fits</Btn>}
             <Btn variant="primary" onClick={() => add(false)} busy={busy} disabled={picked.size === 0} className="h-11 px-6">Add Selected Accounts to Active TAL</Btn>
           </div>
@@ -420,7 +436,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
           {!running && run.status === "cancelled" && <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[13.5px] text-slate-700">{run.message || "This build was stopped."}</p>}
           {!running && run.status === "error" && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{run.message || "This build couldn't finish."} {run.errors[0] ? `(${run.errors[0]})` : ""}</p>}
           {!running && showProgress && <div className="mb-6"><StepsList run={run} /></div>}
-          {!running && <ResultsView ctx={ctx} id={id} run={run} />}
+          {!running && <ResultsView ctx={ctx} id={id} run={run} onReopened={() => setTick((x) => x + 1)} />}
         </>
       )}
     </div>

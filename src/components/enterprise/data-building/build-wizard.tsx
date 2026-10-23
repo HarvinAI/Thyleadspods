@@ -17,8 +17,9 @@ type CtxResp = { context: Partial<CompanyCtx>; company: { name: string; domain: 
 
 const STEPS = {
   enrich: [
-    { title: "ICP and lead titles", sub: "Who to target and which roles to find" },
-    { title: "Upload and map columns", sub: "Your accounts and/or leads sheet" },
+    { title: "Upload accounts or leads", sub: "Your sheet, matched to Harvin's fields" },
+    { title: "How to score them", sub: "What a good account looks like, and the roles to find" },
+    { title: "Lead search", sub: "Find leads for all, or score first and choose" },
     { title: "Review and start", sub: "Confirm and run the enrichment" },
   ],
   generate: [
@@ -72,6 +73,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [leads, setLeads] = useState<SheetUpload | null>(null);
   const [projectId, setProjectId] = useState("");
   const [scoring, setScoring] = useState(true);
+  const [leadMode, setLeadMode] = useState<"all" | "selected">("all");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [loadedCtx, setLoadedCtx] = useState(false);
@@ -98,15 +100,15 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
 
   function validate(n: number): boolean {
     const e: Record<string, string> = {};
-    const icpStep = journey === "enrich" ? 0 : 1;
+    const icpStep = 1;
     if (n === icpStep) Object.assign(e, icpErrors(icp));
     if (journey === "generate" && n === 0 && !company.overview.trim()) e.overview = "Tell us what your company does.";
-    if (journey === "enrich" && n === 1) {
+    if (journey === "enrich" && n === 0) {
       if (!accounts && !leads) e.upload = "Upload an accounts sheet, a leads sheet, or both.";
       const probs = [...(accounts ? uploadProblems("accounts", accounts) : []), ...(leads ? uploadProblems("leads", leads) : [])];
       if (probs.length) e.upload = probs[0];
     }
-    if (n === steps.length - 2 && projects.length > 1 && !projectId) e.project = "Choose which SDR workspace this data is for.";
+    if ((journey === "enrich" ? n === 0 : n === steps.length - 2) && projects.length > 1 && !projectId) e.project = "Choose which SDR workspace this data is for.";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -127,7 +129,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const liGaps = leads ? leadRows.filter((r) => !r.linkedin_url).length : 0;
   const acctCov = accounts ? coverage("accounts", accounts) : [];
   const leadCov = leads ? coverage("leads", leads) : [];
-  const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : Math.round(allAccounts * (scoring ? 0.4 : 1))), linkedinGaps: liGaps, scoring });
+  const scoreOn = journey === "enrich" && leadMode === "selected" ? true : scoring;
+  const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : leadMode === "selected" ? 0 : allAccounts), linkedinGaps: liGaps, scoring: scoreOn });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
   async function submit() {
@@ -141,7 +144,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     const r = await fetch("/api/data-building/builds", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        actor: ctx.actor, action: "create", journey, projectId, scoring, profileId: final.profileId,
+        actor: ctx.actor, action: "create", journey, projectId, scoring: scoreOn, leadMode: journey === "enrich" ? leadMode : undefined, profileId: final.profileId,
         icp: { ...final, description: final.customerProfile }, context: journey === "generate" ? company : undefined,
         accounts: acctRows, leads: leadRows, uploads: { accounts: mapOut(accounts, "accounts"), leads: mapOut(leads, "leads") },
       }),
@@ -207,12 +210,10 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         </nav>
 
         <div className="min-w-0 space-y-5">
-          {journey === "enrich" && step === 0 && icpForm}
-
-          {journey === "enrich" && step === 1 && (
+          {journey === "enrich" && step === 0 && (
             <>
               {workspacePicker}
-              <Section title="Upload sheets" sub="Use your own file, no template needed. Match its columns to the fields below. You can upload accounts, leads, or both.">
+              <Section title="Upload accounts or leads" sub="Use your own file, no template needed. Match its columns to the fields below. Upload accounts, leads, or both.">
                 <div className="space-y-4">
                   {(profilesResp.data?.summary?.accounts || 0) > 0 && <p className="text-[12.5px] text-slate-500">Your workspace already has {(profilesResp.data?.summary.accounts || 0).toLocaleString()} accounts. Matching accounts are updated, not duplicated.</p>}
                   <SheetCard kind="accounts" value={accounts} onChange={setAccounts} onError={(m) => ctx.say(false, m)} />
@@ -220,14 +221,47 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                   {errors.upload && <p className="text-[13px] text-rose-600">{errors.upload}</p>}
                 </div>
               </Section>
-              <Section title="Scoring">
-                <label className="flex items-start gap-3 cursor-pointer">
-                  <input type="checkbox" checked={scoring} onChange={(e) => setScoring(e.target.checked)} className="mt-1 w-4 h-4 accent-slate-900" />
-                  <span><span className="block text-[14px] font-medium text-slate-900">Score accounts against this ICP</span>
-                    <span className="block text-[13px] text-slate-500">Recommended. Scoring also fills category, business model, size and location, and finds leads at the best-fit accounts first.</span></span>
-                </label>
-              </Section>
             </>
+          )}
+
+          {journey === "enrich" && step === 1 && (
+            <>
+              <div className="bg-white rounded-xl border border-slate-200 px-5 py-4">
+                <h2 className="text-[15px] font-semibold text-slate-900">How should Harvin score your accounts?</h2>
+                <p className="text-[13px] text-slate-500 mt-1">Describe the accounts you want to win. Harvin scores each of the {allAccounts ? `${allAccounts.toLocaleString()} ` : ""}uploaded accounts 0–100 against this, so you can filter down to the best fits. The lead titles decide who is searched for at each account.</p>
+              </div>
+              {icpForm}
+            </>
+          )}
+
+          {journey === "enrich" && step === 2 && (
+            <Section title="How do you want to find leads?" sub="You can always find more leads later from the results page.">
+              <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-4">
+                {([
+                  ["all", "Find leads for all uploaded accounts", `Harvin searches every account${allAccounts ? ` (${allAccounts.toLocaleString()})` : ""} for up to 5 people matching your lead titles, in title order.`, "Fastest way to a full list"],
+                  ["selected", "Score accounts first, then choose", "Harvin scores and enriches the accounts. You review the scores, select the accounts worth working, and find leads only for those.", "Best when the sheet is large or mixed"],
+                ] as const).map(([k, title, body, tag], i) => (
+                  <button key={k} type="button" onClick={() => setLeadMode(k)}
+                    className={cx("text-left rounded-xl border-2 p-4 transition-colors", leadMode === k ? "border-slate-900 bg-slate-50" : "border-slate-200 hover:border-slate-300 bg-white")}>
+                    <span className="flex items-start gap-3">
+                      <span className={cx("w-6 h-6 rounded-full grid place-items-center text-[12px] font-bold shrink-0 border", leadMode === k ? "bg-slate-900 border-slate-900 text-white" : "border-slate-300 text-slate-500")}>{i + 1}</span>
+                      <span className="min-w-0">
+                        <span className="block text-[14.5px] font-semibold text-slate-900">{title}</span>
+                        <span className="block text-[13px] text-slate-600 mt-1 leading-relaxed">{body}</span>
+                        <span className="inline-block mt-2 text-[11.5px] font-semibold text-slate-500 bg-white border border-slate-200 rounded-md px-2 py-0.5">{tag}</span>
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {leadMode === "all" && (
+                <label className="mt-4 flex items-start gap-3 cursor-pointer">
+                  <input type="checkbox" checked={scoring} onChange={(e) => setScoring(e.target.checked)} className="mt-1 w-4 h-4 accent-slate-900" />
+                  <span><span className="block text-[14px] font-medium text-slate-900">Also score the accounts against your ICP</span>
+                    <span className="block text-[13px] text-slate-500">Recommended. Scoring also fills category, business model, size and location.</span></span>
+                </label>
+              )}
+            </Section>
           )}
 
           {journey === "generate" && step === 0 && (
@@ -296,7 +330,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     {accounts && <Row k="Accounts sheet" v={<>{accounts.fileName} · {acctRows.length.toLocaleString()} accounts<br /><span className="text-slate-500 text-[12.5px]">{acctCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
                     {leads && <Row k="Leads sheet" v={<>{leads.fileName} · {leadRows.length.toLocaleString()} leads{fromLeads ? ` (${fromLeads} new companies from leads)` : ""}<br /><span className="text-slate-500 text-[12.5px]">{leadCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
                     <Row k="Fields to fill" v={gaps.length ? gaps.map((c) => `${c.kind} ${c.label.toLowerCase()} (${c.column ? `${100 - c.pct}% empty` : "missing"})`).join(", ") : "None"} />
-                    <Row k="Scoring" v={scoring ? "On" : "Off"} />
+                    <Row k="Scoring" v={scoreOn ? "On, against this ICP" : "Off"} />
+                    <Row k="Lead search" v={leadMode === "all" ? "Find leads for all uploaded accounts" : "Score first; you choose which accounts get leads"} />
                   </dl>
                   <p className="text-[12.5px] text-slate-500 mt-3">Only values that can be verified are saved. Anything that can&apos;t be confirmed stays empty.</p>
                 </Section>
@@ -305,8 +340,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                 <dl>
                   {journey === "enrich" ? (
                     <>
-                      <Row k="Accounts" v={`${allAccounts.toLocaleString()}${scoring ? ", each scored against this ICP" : ""}`} />
-                      <Row k="Leads" v={`Up to 5 per ${scoring ? "best-fit " : ""}account, following your title order`} />
+                      <Row k="Accounts" v={`${allAccounts.toLocaleString()}${scoreOn ? ", each scored against this ICP" : ""}`} />
+                      <Row k="Leads" v={leadMode === "all" ? "Up to 5 per account, following your title order" : "None yet. Pick accounts on the results page and click Find leads"} />
                       {leads && <Row k="Your leads" v={`${leadRows.length.toLocaleString()} linked to their accounts${liGaps ? `; LinkedIn searched for ${liGaps.toLocaleString()}` : ""}`} />}
                     </>
                   ) : (

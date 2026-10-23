@@ -9,6 +9,7 @@ import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenCont
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
 import { ACCOUNT_FIELDS } from "@/lib/enterprise/build-fields";
 import { priorityFor } from "@/lib/enterprise/data-building-rules";
+import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 
 export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
 
@@ -63,8 +64,10 @@ type Stage = { key: StageKey; label: string; status: "pending" | "running" | "do
 type Run = {
   id: string; companyId: string; projectId: string; actor: string; actorName: string; journey: "enrich" | "generate"; name: string; profileId: string;
   icp: Icp; context: Ctx; scoring: boolean; status: string; stages: Stage[]; tasks: Task[]; counts: Record<string, number>; errors: string[];
-  startedAt: Date | null; uploads: Record<string, unknown>; leadsBlocked?: boolean; leadRetries?: number;
+  startedAt: Date | null; uploads: Record<string, unknown>; leadsBlocked?: boolean; leadRetries?: number; leadMode?: "" | "all" | "selected";
 };
+
+const onlyPassed = (run: Run) => run.leadMode !== "all" && (run.scoring || run.journey === "generate");
 type AcctDoc = { domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; passed: boolean | null; contactStatus: string; leadSearched: boolean; excluded: string; source: string; confidence: string; reason: string };
 type LeadDoc = { key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> };
 
@@ -147,14 +150,15 @@ function applyCompany(a: AcctDoc, c: LeadgenCompany) {
     } else a.estimated.location = String(c.location);
   }
   if (c.company_linkedin && !has("company_linkedin_url")) a.enriched.company_linkedin_url = String(c.company_linkedin);
-  if (!a.name && c.company_name) a.name = String(c.company_name);
+  if (!a.name && c.company_name) a.name = cleanCompanyName(String(c.company_name));
 }
 
 function contactLead(domain: string, company: string, p: LeadgenContact): LeadDoc | null {
   const li = String(p.linkedin_url || "").trim();
   const name = String(p.name || "").trim();
   if (!li && !name) return null;
-  const input: Record<string, string> = { full_name: name, job_title: String(p.title || ""), linkedin_url: li, company_domain: domain, company_name: company };
+  const nm = splitPersonName(name);
+  const input: Record<string, string> = { full_name: nm.full, first_name: nm.first, last_name: nm.last, job_title: String(p.title || "").trim(), linkedin_url: li, company_domain: domain, company_name: cleanCompanyName(company) };
   const key = leadKeyOf(input);
   return key ? { key, accountDomain: domain, source: "found", input, enriched: {} } : null;
 }
@@ -216,7 +220,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
   const companies = accts.map((a) => ({ company_name: a.name || a.input.company_name || a.domain, domain: a.domain, ...(a.input.company_linkedin_url || a.enriched.company_linkedin_url ? { company_linkedin_url: a.input.company_linkedin_url || a.enriched.company_linkedin_url } : {}) }));
   if (companies.length === 0) return null;
   if (t.kind === "score") {
-    return { flow: "score-and-leads", body: { ...icpBody(run, companyName), companies: companies.map(({ company_name, domain }) => ({ company_name, domain })), min_score: MIN_SCORE, find_leads: true, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: LEADS_PER_ACCOUNT } } };
+    return { flow: "score-and-leads", body: { ...icpBody(run, companyName), companies: companies.map(({ company_name, domain }) => ({ company_name, domain })), min_score: MIN_SCORE, find_leads: !run.leadMode, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: LEADS_PER_ACCOUNT } } };
   }
   if (t.kind === "leads") {
     return { flow: "leads", body: { label: run.name || "Data Builder", companies, role_groups: roleGroups(run.icp.titles), limits: { max_people_per_company: LEADS_PER_ACCOUNT } } };
@@ -233,7 +237,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     for (const c of [...companies, ...results]) { const d = normalizeDomain(c.domain || ""); if (d) all.set(d, { ...(all.get(d) || {}), ...c }); }
     const docs: AcctDoc[] = [];
     for (const [d, c] of all) {
-      const a: AcctDoc = { domain: d, name: String(c.company_name || d), input: { company_name: String(c.company_name || ""), domain: d }, enriched: {}, estimated: {}, score: null, passed: null, contactStatus: "", leadSearched: false, excluded: "", source: "discovered", confidence: "", reason: "" };
+      const a: AcctDoc = { domain: d, name: cleanCompanyName(String(c.company_name || "")) || d, input: { company_name: String(c.company_name || ""), domain: d }, enriched: {}, estimated: {}, score: null, passed: null, contactStatus: "", leadSearched: false, excluded: "", source: "discovered", confidence: "", reason: "" };
       applyCompany(a, c);
       docs.push(a);
     }
@@ -302,8 +306,9 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
 }
 
 async function queueLeadTasks(run: Run) {
+  if (run.leadMode === "selected") return 0;
   const queued = new Set(run.tasks.filter((t) => t.kind === "leads").flatMap((t) => t.domains));
-  const candidates = (await BuildAccount.find({ runId: run.id, leadSearched: false, excluded: "", ...(run.scoring || run.journey === "generate" ? { passed: true } : {}) })
+  const candidates = (await BuildAccount.find({ runId: run.id, leadSearched: false, excluded: "", ...(onlyPassed(run) ? { passed: true } : {}) })
     .sort({ score: -1 }).limit(testLimits().max_lead_accounts ?? MAX_LEAD_ACCOUNTS).select("domain").lean<Array<{ domain: string }>>()).filter((c) => !queued.has(c.domain));
   for (const c of chunks(candidates.map((x) => x.domain), CHUNK)) run.tasks.push({ id: uid(), kind: "leads", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
   return candidates.length;
@@ -365,11 +370,11 @@ async function applyExclusions(run: Run) {
 
 async function fill(run: Run) {
   const accts = (await BuildAccount.find({ runId: run.id, excluded: "" }).lean<AcctDoc[]>()).map(fixAcct);
-  const enrichedAccts = accts.filter((a) => a.source === "discovered" || Object.keys(a.enriched || {}).length > 0);
+  const enrichedAccts = accts.filter((a) => a.source === "discovered" || Object.keys(a.enriched || {}).length > 0 || Object.keys(a.estimated || {}).length > 0);
   let fieldsFilled = 0;
-  for (const a of accts) fieldsFilled += Object.keys(a.enriched || {}).length;
+  for (const a of accts) fieldsFilled += new Set([...Object.keys(a.enriched || {}), ...Object.keys(a.estimated || {})]).size;
   if (enrichedAccts.length) {
-    await mergeAccounts(run.projectId, enrichedAccts.map((a) => ({ domain: a.domain, company: a.name, fields: { ...(a.source === "discovered" ? a.input : {}), ...a.enriched } })));
+    await mergeAccounts(run.projectId, enrichedAccts.map((a) => ({ domain: a.domain, company: a.name, fields: { ...(a.source === "discovered" ? a.input : {}), ...(a.estimated || {}), ...a.enriched } })));
   }
   const excludedDomains = new Set((await BuildAccount.find({ runId: run.id, excluded: { $ne: "" } }).select("domain").lean<Array<{ domain: string }>>()).map((x) => x.domain));
   const found = (await BuildLead.find({ runId: run.id, source: "found" }).lean<LeadDoc[]>()).map(fixLead);
@@ -387,7 +392,7 @@ async function recordScores(run: Run) {
   const accts = (await BuildAccount.find({ runId: run.id, excluded: "" }).lean<AcctDoc[]>()).map(fixAcct);
   const existing = await TalAccount.find({ companyId: run.companyId, projectId: run.projectId, domain: { $in: accts.map((a) => a.domain) } }).select("domain state").lean<Array<{ domain: string; state?: string }>>();
   const stateBy = new Map(existing.map((e) => [e.domain, e.state || "candidate"]));
-  const missingLabel = (a: AcctDoc) => ACCOUNT_FIELDS.filter((f) => f.enrichable && !String(a.input[f.key] || a.enriched[f.key] || "").trim()).map((f) => f.label);
+  const missingLabel = (a: AcctDoc) => ACCOUNT_FIELDS.filter((f) => f.enrichable && !String(a.input[f.key] || a.enriched[f.key] || a.estimated?.[f.key] || "").trim()).map((f) => f.label);
   const conf = (c: string) => (/high/i.test(c) ? "High" : /med/i.test(c) ? "Medium" : "Low");
   const ops = accts.map((a) => {
     const score = typeof a.score === "number" ? a.score : 0;
@@ -426,7 +431,8 @@ async function finish(run: Run) {
   run.counts.excluded = excluded;
   const failed = run.tasks.filter((t) => t.status === "error").length;
   run.status = failed ? "partial" : "done";
-  const waiting = run.leadsBlocked ? await BuildAccount.countDocuments({ runId: run.id, leadSearched: false, excluded: "", ...(run.scoring || run.journey === "generate" ? { passed: true } : {}) }) : 0;
+  const asked = run.leadMode === "selected" ? Array.from(new Set(run.tasks.filter((t) => t.kind === "leads").flatMap((t) => t.domains))) : null;
+  const waiting = run.leadsBlocked ? await BuildAccount.countDocuments({ runId: run.id, leadSearched: false, excluded: "", ...(asked ? { domain: { $in: asked } } : onlyPassed(run) ? { passed: true } : {}) }) : 0;
   const retryAt = waiting > 0 && (run.leadRetries || 0) < MAX_LEAD_RETRIES ? new Date(Date.now() + LEAD_RETRY_MS) : null;
   const empty = run.journey === "generate" && accounts === 0 && !failed
     ? `Harvin searched ${(run.counts.searched || 0).toLocaleString()} companies, but none scored ${MIN_SCORE} or higher against this ICP. Try broader industries, geography or company size, then run it again.`
@@ -518,7 +524,8 @@ export async function advance(runId: string): Promise<void> {
         if (run.journey === "generate") await applyExclusions(run);
         const n = await queueLeadTasks(run);
         if (n === 0 && !run.tasks.some((x) => x.kind === "leads" && (x.status === "pending" || x.status === "running"))) {
-          if (run.leadsBlocked) setStage(run, "find_leads", "paused", PAUSED_DETAIL);
+          if (run.leadMode === "selected" && !run.tasks.some((x) => x.kind === "leads")) setStage(run, "find_leads", "skipped", "Pick accounts on the results page and click Find leads");
+          else if (run.leadsBlocked) setStage(run, "find_leads", "paused", PAUSED_DETAIL);
           else setStage(run, "find_leads", "done", run.counts.leadsFound ? `${run.counts.leadsFound} leads found` : "Every account already had a lead search");
           await save(run); return;
         }
@@ -569,11 +576,34 @@ async function reopenPausedLeadSearches() {
     const order = doc.stages.findIndex((s) => s.key === "find_leads");
     if (order < 0) continue;
     const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+    let tasks = (doc.tasks || []).filter((t) => t.kind !== "leads");
+    if (doc.leadMode === "selected") {
+      const asked = Array.from(new Set((doc.tasks || []).filter((t) => t.kind === "leads").flatMap((t) => t.domains)));
+      const left = (await BuildAccount.find({ runId: d.id, domain: { $in: asked }, leadSearched: false }).select("domain").lean<Array<{ domain: string }>>()).map((x) => x.domain);
+      tasks = [...tasks, ...chunks(left, CHUNK).map((c) => ({ id: uid(), kind: "leads" as const, domains: c, jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }))];
+    }
     await BuildRun.updateOne({ id: d.id }, {
-      $set: { stages, tasks: (doc.tasks || []).filter((t) => t.kind !== "leads"), status: "running", leadsBlocked: false, message: "", finishedAt: null },
+      $set: { stages, tasks, status: "running", leadsBlocked: false, message: "", finishedAt: null },
       $inc: { leadRetries: 1 },
     });
   }
+}
+
+export async function requestLeads(runId: string, domains: string[]): Promise<{ ok: boolean; queued: number; error?: string }> {
+  await connectDB();
+  const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
+  if (!doc) return { ok: false, queued: 0, error: "Build not found" };
+  if (doc.status === "queued" || doc.status === "running") return { ok: false, queued: 0, error: "This build is still running. Try again when it finishes." };
+  const order = doc.stages.findIndex((s) => s.key === "find_leads");
+  if (order < 0) return { ok: false, queued: 0, error: "This build can't search for leads." };
+  const want = (await BuildAccount.find({ runId, domain: { $in: domains.map((d) => normalizeDomain(d)).filter(Boolean) }, excluded: "" }).select("domain").lean<Array<{ domain: string }>>()).map((x) => x.domain);
+  if (want.length === 0) return { ok: false, queued: 0, error: "None of those accounts are in this build." };
+  const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+  const pending = (doc.tasks || []).filter((t) => !(t.kind === "leads" && (t.status === "pending" || t.status === "running")));
+  const fresh = chunks(want, CHUNK).map((c) => ({ id: uid(), kind: "leads" as const, domains: c, jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }));
+  await BuildAccount.updateMany({ runId, domain: { $in: want } }, { $set: { leadSearched: false } });
+  await BuildRun.updateOne({ id: runId }, { $set: { stages, tasks: [...pending, ...fresh], status: "running", leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null } });
+  return { ok: true, queued: want.length };
 }
 
 let started = false;

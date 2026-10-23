@@ -34,6 +34,7 @@ const BuildRunSchema = new Schema({
   icp: { type: Schema.Types.Mixed, default: {} },
   context: { type: Schema.Types.Mixed, default: {} },
   scoring: { type: Boolean, default: true },
+  leadMode: { type: String, enum: ["", "all", "selected"], default: "" },
   uploads: { type: Schema.Types.Mixed, default: {} },
   status: { type: String, enum: ["queued", "running", "done", "partial", "error", "cancelled"], default: "queued", index: true },
   stages: { type: [StageSchema], default: [] },

@@ -12,6 +12,7 @@ import CampaignEnrolment from "@/lib/models/campaign-enrolment";
 import { normalizeDomain, normalizeCompanyName } from "@/lib/accounts-domain";
 import { normalizeCategory } from "@/lib/lead-status";
 import type { SdrIdentity } from "@/lib/enterprise/sdr-scope";
+import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 
 export type AccountStage = "Not Started" | "In Sequence" | "In Campaign" | "Engaged" | "Meeting Booked";
 export const ACCOUNT_STAGES: AccountStage[] = ["Not Started", "In Sequence", "In Campaign", "Engaged", "Meeting Booked"];
@@ -318,7 +319,7 @@ export function loadAccountBook(identity: SdrIdentity, fresh = false): Promise<A
         projectId: d.projectId,
         clientName: clientName.get(d.projectId) || d.projectId,
         domain,
-        name: d.company || domain,
+        name: cleanCompanyName(d.company || "") || domain,
         industry,
         location,
         country: countryOf(location),
@@ -431,10 +432,10 @@ export function loadLeadBook(identity: SdrIdentity, fresh = false): Promise<Lead
         rows.push({
           id: `${sheet.projectId}:${r.id}`,
           projectId: sheet.projectId,
-          name: name || email,
+          name: (name ? cleanPersonName(name) : "") || email,
           email,
           title: pickExtra(ex, [/^job.?title$/i, /^title$/i, /designation/i, /position/i, /title/i]),
-          accountName: acct?.company || pickExtra(ex, [/^company.?name$/i, /^company$/i, /organi[sz]ation/i, /account/i], /linkedin|domain/i) || accountDomain,
+          accountName: cleanCompanyName(acct?.company || pickExtra(ex, [/^company.?name$/i, /^company$/i, /organi[sz]ation/i, /account/i], /linkedin|domain/i) || "") || accountDomain,
           accountDomain,
           industry: pickExtra(aex, [/^industry$/i, /industry/i, /sector/i, /vertical/i, /^category$/i]) || pickExtra(ex, [/industry/i, /sector/i]),
           location,

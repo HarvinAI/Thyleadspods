@@ -6,6 +6,7 @@ import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, normDomain, type BuildField } from "@/lib/enterprise/build-fields";
 import { nameKey } from "@/lib/enterprise/reveal";
+import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 
 type Col = { key: string; label: string; type?: string; needles?: string[]; system?: boolean; custom?: boolean; sourceHeader?: string };
 
@@ -50,12 +51,12 @@ export async function mergeAccounts(projectId: string, input: ImportAccount[]): 
     const domain = normalizeDomain(a.domain);
     if (!domain || !domain.includes(".")) continue;
     removed.delete(domain);
-    const values: Record<string, string> = { ...a.fields, domain, company_name: a.fields.company_name || a.company || "" };
+    const values: Record<string, string> = { ...a.fields, domain, company_name: cleanCompanyName(a.fields.company_name || a.company || "") };
     const i = byDomain.get(domain);
     if (i === undefined) {
       const extras: Record<string, string> = {};
       for (const [k, v] of Object.entries(values)) { const ck = map.get(k); const s = String(v || "").trim(); if (ck && s) extras[ck] = s; }
-      rows.push({ domain, company: a.company || values.company_name || domain, dnc: dnc.has(domain), rootKey: rootKeyFor(domain), extras });
+      rows.push({ domain, company: cleanCompanyName(a.company || values.company_name || "") || domain, dnc: dnc.has(domain), rootKey: rootKeyFor(domain), extras });
       byDomain.set(domain, rows.length - 1);
       added += 1;
       continue;
@@ -97,13 +98,15 @@ export function leadKeyOf(f: Record<string, string>): string {
 
 export function withNames(f: Record<string, string>): Record<string, string> {
   const out = { ...f };
-  const full = String(out.full_name || "").trim().replace(/\s+/g, " ");
-  if (full && (!out.first_name || !out.last_name)) {
-    const parts = full.split(" ");
-    if (!out.first_name) out.first_name = parts[0];
-    if (!out.last_name && parts.length > 1) out.last_name = parts.slice(1).join(" ");
+  const raw = String(out.full_name || "").trim() || `${out.first_name || ""} ${out.last_name || ""}`.trim();
+  if (raw) {
+    const nm = splitPersonName(raw);
+    out.full_name = nm.full;
+    const firstClean = out.first_name ? splitPersonName(out.first_name).full : "";
+    if (!out.first_name || !firstClean || firstClean.split(" ")[0] !== String(out.first_name).trim()) out.first_name = nm.first;
+    if (!out.last_name) out.last_name = nm.last;
   }
-  if (!full && (out.first_name || out.last_name)) out.full_name = `${out.first_name || ""} ${out.last_name || ""}`.trim();
+  if (out.company_name) out.company_name = cleanCompanyName(out.company_name);
   return out;
 }
 

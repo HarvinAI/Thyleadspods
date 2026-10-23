@@ -10,9 +10,10 @@ import { logActivity, monthlyChanges, TAL_CHANGE_LIMIT } from "@/lib/enterprise/
 import { TAL_LIMIT, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
-import { advance, stagesFor } from "@/lib/enterprise/build-runner";
+import { advance, requestLeads, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
+import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -35,14 +36,14 @@ function canSee(m: SdrIdentity, run: { companyId: string; projectId: string }) {
 type RunDoc = {
   id: string; companyId: string; projectId: string; name: string; journey: string; status: string; stages: Array<Record<string, unknown>>; tasks: Array<{ kind: string; status: string; domains: string[] }>;
   counts: Record<string, number>; estimateMinutes: number; message: string; errors: string[]; createdAt: Date; startedAt: Date | null; finishedAt: Date | null;
-  icp: Record<string, unknown>; context: Record<string, unknown>; uploads: Record<string, unknown>; scoring: boolean; actorName: string; addedToTal: number; profileId: string;
+  icp: Record<string, unknown>; context: Record<string, unknown>; uploads: Record<string, unknown>; scoring: boolean; actorName: string; addedToTal: number; profileId: string; leadMode?: string;
 };
 
 function runOut(r: RunDoc, workspace: string) {
   return {
     id: r.id, name: r.name, journey: r.journey, status: r.status, stages: r.stages, counts: r.counts || {}, estimateMinutes: r.estimateMinutes,
     message: r.message, errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
-    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "",
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "",
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
   };
 }
@@ -113,8 +114,8 @@ export async function GET(req: NextRequest) {
         const a = acctBy.get(l.accountDomain);
         return {
           key: l.key, source: l.source, tier: l.matchedTier || "",
-          name: l.input?.full_name || `${l.input?.first_name || ""} ${l.input?.last_name || ""}`.trim(),
-          accountDomain: l.accountDomain, accountName: a?.name || a?.input?.company_name || l.input?.company_name || l.accountDomain,
+          name: cleanPersonName(l.input?.full_name || `${l.input?.first_name || ""} ${l.input?.last_name || ""}`.trim()),
+          accountDomain: l.accountDomain, accountName: cleanCompanyName(a?.name || a?.input?.company_name || l.input?.company_name || "") || l.accountDomain,
           accountEmployees: a?.input?.employee_count || a?.enriched?.employee_count || "",
           fields: Object.fromEntries(LEAD_FIELDS.map((f) => [f.key, leadCell(l, f.key)])),
         };
@@ -153,10 +154,8 @@ export async function GET(req: NextRequest) {
     const cell = (f: { key: string }, a: { input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string> }) => {
       const up = String(a.input?.[f.key] || "").trim();
       if (up) return { value: up, state: "uploaded" };
-      const en = String(a.enriched?.[f.key] || "").trim();
+      const en = String(a.enriched?.[f.key] || a.estimated?.[f.key] || "").trim();
       if (en) return { value: en, state: "enriched" };
-      const es = String(a.estimated?.[f.key] || "").trim();
-      if (es) return { value: es, state: "estimated" };
       return { value: "", state: "missing" };
     };
     const [counts] = await Promise.all([
@@ -191,12 +190,12 @@ export async function GET(req: NextRequest) {
       counts: counts[0] || { all: 0, fit: 0, excluded: 0, added: 0 },
       total, page: p, pages, per,
       items: accts.map((a) => ({
-        domain: a.domain, name: a.name || a.input?.company_name || a.domain, source: a.source, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed,
+        domain: a.domain, name: cleanCompanyName(a.name || a.input?.company_name || "") || a.domain, source: a.source, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed,
         excluded: a.excluded, inTal: stateBy.get(a.domain) === "active",
         fields: Object.fromEntries(ACCOUNT_FIELDS.map((f) => { const c = cell(f, a); return [f.key, a.source === "discovered" && c.state === "uploaded" ? { ...c, state: "enriched" } : c]; })),
         leads: leads.filter((l) => l.accountDomain === a.domain).map((l) => ({
           key: l.key, source: l.source, tier: l.matchedTier || "",
-          name: l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim(),
+          name: cleanPersonName(l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim()),
           fields: Object.fromEntries(LEAD_FIELDS.map((f) => [f.key, l.source === "found"
             ? (String(l.input?.[f.key] || "").trim() ? { value: String(l.input[f.key]).trim(), state: "enriched" } : { value: "", state: "missing" })
             : cell(f, { input: l.input || {}, enriched: l.enriched || {}, estimated: {} })])),
@@ -300,13 +299,14 @@ export async function POST(req: NextRequest) {
     if (journey === "generate") await BuildContext.updateOne({ companyId: m.companyId }, { $set: { ...context, updatedBy: m.email } }, { upsert: true });
 
     const id = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const scoring = body.scoring !== false;
+    const leadMode = journey === "enrich" ? (body.leadMode === "selected" ? "selected" : body.leadMode === "all" ? "all" : "") : "";
+    const scoring = leadMode === "selected" ? true : body.scoring !== false;
     if (icp.mauMin != null && icp.mauMax != null && icp.mauMin > icp.mauMax) return bad("MAU minimum is larger than the maximum.");
     const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
     const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });
     await BuildRun.create({
-      id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring,
+      id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode,
       uploads: {
         accounts: accounts.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName, 200), rows: accounts.length, kept: acctDocs.length, invalid, duplicates: dupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.missing) } : null,
         leads: leads.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 200), rows: leads.length, kept: leadDocs.length, invalid: leadInvalid, duplicates: leadDupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.missing) } : null,
@@ -337,6 +337,15 @@ export async function POST(req: NextRequest) {
     if (run.status !== "queued" && run.status !== "running") return bad("This build has already finished.");
     await BuildRun.updateOne({ id }, { $set: { status: "cancelled", finishedAt: new Date(), message: "Stopped by you. Everything finished so far is kept." } });
     return NextResponse.json({ ok: true });
+  }
+
+  if (action === "findLeads") {
+    const domains = Array.isArray(body.domains) ? (body.domains as unknown[]).map((d) => normDomain(String(d))).filter(Boolean).slice(0, 2000) : [];
+    if (domains.length === 0) return bad("Select the accounts to find leads for.");
+    const r = await requestLeads(id, domains);
+    if (!r.ok) return bad(r.error || "Could not start the lead search.");
+    runOnce(`build:${id}`, 3000, () => advance(id));
+    return NextResponse.json({ ok: true, queued: r.queued, message: `Finding leads for ${r.queued.toLocaleString()} account${r.queued === 1 ? "" : "s"}. They appear here as they're found.` });
   }
 
   if (action === "addToTal") {
