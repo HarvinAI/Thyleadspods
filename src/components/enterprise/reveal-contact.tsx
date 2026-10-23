@@ -230,7 +230,6 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
         disabled ? "border-slate-200 text-slate-300 cursor-not-allowed" : "border-[#C94C1E]/40 text-[#C94C1E] bg-[#FEF6F1] hover:bg-[#FBE7DB]", className)}>
       {st.status === "loading" ? <Loader2 size={12} className="animate-spin" /> : <Lock size={12} />}
       {kind === "email" ? "Reveal email" : "Reveal phone"}
-      <span className="font-normal text-[11px] opacity-75">{cost}cr</span>
     </button>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
-  Archive, Ban, ChevronDown, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Shuffle, Target, X,
+  Archive, Ban, ChevronDown, Columns3, SlidersHorizontal, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Shuffle, Target, X,
 } from "lucide-react";
 import { LinkedInGlyph } from "@/components/enterprise/sdr/accounts/ui";
 import DbLeads from "@/components/enterprise/data-building/db-leads";
@@ -97,6 +97,11 @@ export function DbStat({ label, sub, value, active, onClick, tone = "text-slate-
 const dash = <span className="text-slate-300">—</span>;
 const linkOf = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`);
 
+const OPT_COLS = [
+  { key: "industry", label: "Industry" }, { key: "employees", label: "Employees" }, { key: "revenue", label: "Revenue" },
+  { key: "hq", label: "Headquarters" }, { key: "linkedin", label: "LinkedIn" }, { key: "leads", label: "Leads" }, { key: "owner", label: "SDR" },
+];
+
 export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string }) {
   const params = useSearchParams();
   const [kind, setKind] = useState<"accounts" | "leads">(params.get("kind") === "leads" ? "leads" : "accounts");
@@ -130,6 +135,16 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const [move, setMove] = useState<AccountRow[] | null>(null);
   const [busy, setBusy] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const [colsOpen, setColsOpen] = useState(false);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const colKey = `db.discovery.cols.${ctx.actor}`;
+  useEffect(() => {
+    const t = window.setTimeout(() => { try { setHidden(JSON.parse(localStorage.getItem(colKey) || "[]")); } catch {} }, 0);
+    return () => window.clearTimeout(t);
+  }, [colKey]);
+  const persistCols = (next: string[]) => { setHidden(next); try { localStorage.setItem(colKey, JSON.stringify(next)); } catch {} };
+  const show = (k: string) => !hidden.includes(k);
 
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
 
@@ -179,7 +194,8 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
 
   const st = data?.stats;
   const profiles = data?.profileOptions || [];
-  const cols = 11;
+  const cols = 4 + OPT_COLS.filter((c) => show(c.key)).length;
+  const moreCount = [view.missing, data?.head ? view.owner : "", view.state && view.state !== "all" ? view.state : ""].filter(Boolean).length;
 
   return (
     <div>
@@ -217,13 +233,42 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
             options={[{ value: "relevant", label: "Relevant", count: st?.relevant }, { value: "review", label: "Needs review", count: st?.review }, { value: "not_relevant", label: "Not relevant", count: st?.notRelevant }]} />
           <FilterSelect label="Industry" value={view.industry} onChange={(v) => setV("industry", v)} allLabel="All" options={data?.options.industries || []} />
           <FilterSelect label="Location" value={view.country} onChange={(v) => setV("country", v)} allLabel="All" options={data?.options.countries || []} />
-          <FilterSelect label="Data" value={view.missing} onChange={(v) => setV("missing", v)} allLabel="Any"
-            options={[{ value: "none", label: "Complete" }, { value: "any", label: "Has gaps" }, ...(data?.options.missing || []).map((o) => ({ ...o, label: `Missing ${o.label || o.value}` }))]} />
-          {data?.head && <FilterSelect label="SDR" value={view.owner} onChange={(v) => setV("owner", v)} allLabel="All" options={(data?.projects || []).map((p) => ({ value: p.id, label: p.clientName }))} />}
-          <FilterSelect label="Show" width={186} value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All accounts" : "Net new"}
-            options={[{ value: "all", label: "All accounts" }, { value: "active", label: "In Active TAL" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
+          <div className="relative">
+            <button type="button" onClick={() => { setMore((o) => !o); setColsOpen(false); }}
+              className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", moreCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : more ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+              <SlidersHorizontal size={14} />More filters{moreCount ? ` (${moreCount})` : ""}
+            </button>
+            {more && (
+              <>
+                <div className="fixed inset-0 z-20" onClick={() => setMore(false)} />
+                <div className="absolute left-0 mt-1.5 z-30 w-[300px] bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] p-3 space-y-2">
+                  <FilterSelect label="Data" width={274} value={view.missing} onChange={(v) => setV("missing", v)} allLabel="Any"
+                    options={[{ value: "none", label: "Complete" }, { value: "any", label: "Has gaps" }, ...(data?.options.missing || []).map((o) => ({ ...o, label: `Missing ${o.label || o.value}` }))]} />
+                  {data?.head && <FilterSelect label="SDR" width={274} value={view.owner} onChange={(v) => setV("owner", v)} allLabel="All" options={(data?.projects || []).map((p) => ({ value: p.id, label: p.clientName }))} />}
+                  <FilterSelect label="Show" width={274} value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All accounts" : "Net new"}
+                    options={[{ value: "all", label: "All accounts" }, { value: "active", label: "In Active TAL" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
+                </div>
+              </>
+            )}
+          </div>
           <div className="ml-auto flex items-center gap-1.5">
             {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setProfile(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+            <div className="relative">
+              <button type="button" onClick={() => { setColsOpen((o) => !o); setMore(false); }} title="Choose columns" className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", colsOpen ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}><Columns3 size={14} />Columns</button>
+              {colsOpen && (
+                <>
+                  <div className="fixed inset-0 z-20" onClick={() => setColsOpen(false)} />
+                  <div className="absolute right-0 mt-1.5 z-30 w-56 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-2">
+                    {OPT_COLS.map((c) => (
+                      <label key={c.key} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] text-slate-700 cursor-pointer hover:bg-slate-50">
+                        <Checkbox label={c.label} checked={!hidden.includes(c.key)} onChange={() => persistCols(hidden.includes(c.key) ? hidden.filter((x) => x !== c.key) : [...hidden, c.key])} />{c.key === "owner" && !data?.head ? "Stage" : c.label}
+                      </label>
+                    ))}
+                    <button type="button" onClick={() => persistCols([])} className="w-full text-left px-3.5 pt-2 mt-1 border-t border-slate-100 text-[12.5px] font-semibold text-[#C94C1E]">Show all columns</button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -253,13 +298,13 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                     onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) rows.forEach((r) => n.delete(key(r))); else rows.forEach((r) => n.set(key(r), r)); return n; })} /></th>
                   <th className={thCls}><button type="button" onClick={() => setSort(sort === "name" ? "-name" : "name")} className="hover:text-slate-800">Company</button></th>
                   <th className={thCls}><button type="button" onClick={() => setSort(sort === "-score" ? "score" : "-score")} className="hover:text-slate-800">ICP fit {sort.endsWith("score") ? (sort.startsWith("-") ? "↓" : "↑") : ""}</button></th>
-                  <th className={thCls}>Industry</th>
-                  <th className={thCls}>Employees</th>
-                  <th className={thCls}>Revenue</th>
-                  <th className={thCls}>Headquarters</th>
-                  <th className={cx(thCls, "min-w-[170px]")}>LinkedIn</th>
-                  <th className={thCls}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">Leads</button></th>
-                  <th className={thCls}>{data?.head ? "SDR" : "Stage"}</th>
+                  {show("industry") && <th className={thCls}>Industry</th>}
+                  {show("employees") && <th className={thCls}>Employees</th>}
+                  {show("revenue") && <th className={thCls}>Revenue</th>}
+                  {show("hq") && <th className={thCls}>Headquarters</th>}
+                  {show("linkedin") && <th className={cx(thCls, "min-w-[170px]")}>LinkedIn</th>}
+                  {show("leads") && <th className={thCls}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">Leads</button></th>}
+                  {show("owner") && <th className={thCls}>{data?.head ? "SDR" : "Stage"}</th>}
                   <th className={cx(thCls, "w-12")} />
                 </tr>
               </thead>
@@ -283,17 +328,31 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                         </span>
                       </td>
                       <td className={tdCls}><span className="inline-flex items-center gap-2"><ScorePill n={r.score} /><ConfidencePill c={r.confidence} /></span></td>
+                      {show("industry") && (
                       <td className={cx(tdCls, "max-w-[200px]")}>
                         {r.industry || r.category ? <span className="block min-w-0"><span className="block truncate text-slate-800">{r.industry || r.category}</span>{r.industry && r.category && r.category !== r.industry && <span className="block truncate text-[12px] text-slate-400">{r.category}</span>}</span> : dash}
                       </td>
+                      )}
+                      {show("employees") && (
                       <td className={cx(tdCls, "tabular-nums")}>{r.employees || dash}</td>
+                      )}
+                      {show("revenue") && (
                       <td className={cx(tdCls, "tabular-nums")}>{r.revenue || dash}</td>
+                      )}
+                      {show("hq") && (
                       <td className={cx(tdCls, "max-w-[220px]")}><span className="block truncate" title={hq}>{hq || dash}</span></td>
+                      )}
+                      {show("linkedin") && (
                       <td className={tdCls} onClick={(e) => e.stopPropagation()}>
                         {r.linkedin ? <a href={linkOf(r.linkedin)} target="_blank" rel="noreferrer" title={r.linkedin} className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"><LinkedInGlyph size={13} />Company page</a> : dash}
                       </td>
+                      )}
+                      {show("leads") && (
                       <td className={cx(tdCls, "tabular-nums")}>{r.leads ? r.leads.toLocaleString() : dash}</td>
+                      )}
+                      {show("owner") && (
                       <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")}>{data?.head ? r.owner : r.stage}</td>
+                      )}
                       <td className={tdCls} onClick={(e) => e.stopPropagation()}>
                         <KebabMenu trigger={<MoreVertical size={17} />} items={[
                           { label: "View details", icon: Eye, onClick: () => ctx.openAccount(r) },
