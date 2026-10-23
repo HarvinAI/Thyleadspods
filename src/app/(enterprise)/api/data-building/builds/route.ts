@@ -83,6 +83,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ run: runOut(run, ws.get(run.projectId) || "") });
   }
 
+  if (view === "ranked") {
+    const accts = await BuildAccount.find({ runId: id, excluded: "" }).select("domain name input enriched estimated score passed confidence reason leadSearched")
+      .lean<Array<{ domain: string; name: string; input?: Record<string, string>; enriched?: Record<string, string>; estimated?: Record<string, string>; score: number | null; passed: boolean | null; confidence?: string; reason?: string; leadSearched?: boolean }>>();
+    const pick = (a: (typeof accts)[number], k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
+    const items = accts.map((a) => ({
+      domain: a.domain, name: cleanCompanyName(a.name || a.input?.company_name || "") || a.domain, score: typeof a.score === "number" ? a.score : null, passed: !!a.passed,
+      confidence: a.confidence || "", reason: a.reason || "", industry: pick(a, "industry") || pick(a, "category"), employees: pick(a, "employee_count"),
+      location: pick(a, "location") || pick(a, "country"), searched: !!a.leadSearched,
+    })).sort((x, y) => (y.score ?? -1) - (x.score ?? -1) || x.name.localeCompare(y.name));
+    return NextResponse.json({ run: runOut(run, ws.get(run.projectId) || ""), items });
+  }
+
   if (view === "leads") {
     const q = (sp.get("q") || "").trim();
     const per = Math.min(100, Math.max(10, Number(sp.get("per")) || 25));

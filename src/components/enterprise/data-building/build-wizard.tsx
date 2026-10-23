@@ -10,6 +10,7 @@ import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { estimateMinutes, normDomain, resolveColumn } from "@/lib/enterprise/build-fields";
 import { fmtCompact, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
+import BuildPick from "@/components/enterprise/data-building/build-pick";
 
 type CompanyCtx = { overview: string; products: string; won: string; lost: string; clients: string; dnc: string };
 const EMPTY_CTX: CompanyCtx = { overview: "", products: "", won: "", lost: "", clients: "", dnc: "" };
@@ -74,6 +75,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [projectId, setProjectId] = useState("");
   const [scoring, setScoring] = useState(true);
   const [leadMode, setLeadMode] = useState<"all" | "selected">("all");
+  const [runId, setRunId] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [loadedCtx, setLoadedCtx] = useState(false);
@@ -94,7 +96,9 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   }
 
   const profiles = profilesResp.data?.profiles || [];
-  const steps = STEPS[journey];
+  const steps = journey === "enrich" && leadMode === "selected"
+    ? [...STEPS.enrich.slice(0, 3), { title: "Pick accounts", sub: "Accounts are scored, then you choose who gets leads" }]
+    : STEPS[journey];
   const projects = cdata?.projects || [];
   const final = cleanDraft(icp);
 
@@ -133,7 +137,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : leadMode === "selected" ? 0 : allAccounts), linkedinGaps: liGaps, scoring: scoreOn });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
-  async function submit() {
+  async function submit(pick = false) {
+    if (runId) { setStep(3); return; }
     for (let i = 0; i < steps.length - 1; i++) if (!validate(i)) { setStep(i); return; }
     setBusy(true);
     const mapOut = (u: SheetUpload | null, kind: "accounts" | "leads") => u ? {
@@ -153,6 +158,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     setBusy(false);
     if (!r?.ok) { ctx.say(false, j.error || "Could not start."); return; }
     ctx.refresh();
+    if (pick) { setRunId(String(j.id)); setStep(3); setMaxStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     onStarted(String(j.id));
   }
 
@@ -176,7 +182,9 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   );
 
   const isLast = step === steps.length - 1;
-  const nextLabel = isLast ? (journey === "enrich" ? "Enrich Accounts & Leads + Fill Gaps" : "Generate Accounts & Leads") : `Continue to ${steps[step + 1].title.toLowerCase()}`;
+  const pickMode = journey === "enrich" && leadMode === "selected";
+  const startsScoring = pickMode && step === 2;
+  const nextLabel = isLast ? (journey === "enrich" ? "Enrich Accounts & Leads + Fill Gaps" : "Generate Accounts & Leads") : startsScoring ? (runId ? "Back to account picker" : "Score accounts") : `Continue to ${steps[step + 1].title.toLowerCase()}`;
 
   return (
     <div className="max-w-[1320px]">
@@ -192,7 +200,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       <div className="grid grid-cols-1 @min-[1000px]:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
         <nav aria-label="Steps" className="@min-[1000px]:sticky @min-[1000px]:top-4 bg-white rounded-xl border border-slate-200 p-2">
           {steps.map((s, i) => {
-            const on = i === step, done = i < step || i < maxStep && i !== step, can = i <= maxStep;
+            const on = i === step, done = i < step || i < maxStep && i !== step, can = runId ? i === 3 : i <= maxStep;
             return (
               <button key={s.title} type="button" disabled={!can} onClick={() => goTo(i)}
                 className={cx("w-full flex items-start gap-3 rounded-lg px-3 py-3 text-left disabled:cursor-not-allowed", on ? "bg-slate-100" : can ? "hover:bg-slate-50" : "")}>
@@ -293,7 +301,9 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
 
           {journey === "generate" && step === 1 && <>{icpForm}{workspacePicker}</>}
 
-          {isLast && (
+          {pickMode && step === 3 && runId && <BuildPick ctx={ctx} runId={runId} onDone={() => onStarted(runId)} />}
+
+          {isLast && !pickMode && (
             <>
               {journey === "generate" && (
                 <Section title="Your company">
@@ -357,10 +367,13 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
             </>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3.5">
-            {step === 0 ? <SecondaryButton onClick={onExit}>Cancel</SecondaryButton> : <SecondaryButton onClick={() => setStep(step - 1)}><ArrowLeft size={15} />Back</SecondaryButton>}
-            <PrimaryButton onClick={isLast ? submit : () => goTo(step + 1)} busy={busy}>{nextLabel}</PrimaryButton>
-          </div>
+          {!(pickMode && step === 3) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3.5">
+              {step === 0 ? <SecondaryButton onClick={onExit}>Cancel</SecondaryButton> : <SecondaryButton onClick={() => setStep(step - 1)}><ArrowLeft size={15} />Back</SecondaryButton>}
+              {startsScoring && !runId && <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Starts scoring now. No leads are searched until you pick accounts.</span>}
+              <PrimaryButton onClick={isLast ? () => void submit() : startsScoring ? () => void submit(true) : () => goTo(step + 1)} busy={busy}>{nextLabel}</PrimaryButton>
+            </div>
+          )}
         </div>
       </div>
     </div>
