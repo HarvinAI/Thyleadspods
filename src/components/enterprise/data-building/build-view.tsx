@@ -173,24 +173,19 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
     </button>
   );
   const cov = data?.coverage;
-  const coverRow = (x: Cover, kind: "account" | "lead") => {
+  const coverChip = (x: Cover, kind: "account" | "lead") => {
     const f = kind === "account" ? `filled:${x.key}` : "leads";
     const now = x.before + x.harvin;
     const active = kind === "account" && filter === f;
     return (
-      <button key={`${kind}:${x.key}`} type="button" onClick={() => pick(f)} disabled={kind === "account" && x.harvin === 0}
-        className={cx("w-full grid grid-cols-[minmax(120px,1.2fr)_minmax(0,2fr)_auto] items-center gap-3 px-3 py-2 rounded-lg text-left text-[13px] transition-colors disabled:cursor-default",
-          active ? "bg-[#FEF3EE]" : "hover:bg-slate-50")}
-        title={kind === "account" ? `Show accounts where Harvin filled ${x.label}` : "Show every lead"}>
-        <span className="font-medium text-slate-800 truncate">{x.label}</span>
-        <span className="flex h-2 rounded-full overflow-hidden bg-slate-100">
-          <span className="bg-slate-400" style={{ width: `${(x.before / Math.max(1, x.total)) * 100}%` }} />
-          <span className="bg-[#C94C1E]" style={{ width: `${(x.harvin / Math.max(1, x.total)) * 100}%` }} />
-        </span>
-        <span className="tabular-nums text-slate-500 whitespace-nowrap text-[12.5px]">
-          <b className="text-slate-700">{x.before.toLocaleString()}</b> → <b className="text-slate-900">{now.toLocaleString()}</b><span className="text-slate-400">/{x.total.toLocaleString()}</span>
-          {x.harvin > 0 && <span className="ml-2 text-[#C94C1E] font-semibold">+{x.harvin.toLocaleString()}</span>}
-        </span>
+      <button key={`${kind}:${x.key}`} type="button" onClick={() => pick(f)}
+        title={`${x.label}: ${x.before.toLocaleString()} before Harvin, ${now.toLocaleString()} of ${x.total.toLocaleString()} after. Click to see ${kind === "account" ? "those accounts" : "the leads"}.`}
+        className={cx("inline-flex items-center gap-2 h-8 pl-2.5 pr-3 rounded-lg border text-[12.5px] transition-colors whitespace-nowrap",
+          active ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50")}>
+        <span className="w-0.5 h-4 rounded-full bg-[#C94C1E]" />
+        <span className="font-medium text-slate-700">{x.label}</span>
+        <span className="tabular-nums text-slate-400">{x.before.toLocaleString()} → <b className="text-slate-800 font-semibold">{now.toLocaleString()}</b></span>
+        <span className="tabular-nums font-semibold text-[#C94C1E]">+{x.harvin.toLocaleString()}</span>
       </button>
     );
   };
@@ -203,24 +198,24 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
         {kpi("Leads found", leadsFound, "leads", "Show every lead and its account")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded", "Clients, DNC or your own company")}
       </div>
-      <section className="bg-white rounded-2xl border border-slate-200/80 p-5 mb-5 min-w-0">
-        <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
-          <div>
-            <h3 className="text-[15px] font-bold text-slate-900">Filled by Harvin</h3>
-            <p className="text-[12.5px] text-slate-500">{run.journey === "enrich" ? "How complete each field was in your data, and after Harvin filled the gaps." : "Every account and lead here was found by Harvin, so each field started empty."} Click a field to see those records.</p>
-          </div>
-          <span className="flex items-center gap-3 text-[11.5px] text-slate-500">
-            <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-slate-400" />Before Harvin</span>
-            <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-[#C94C1E]" />Filled by Harvin</span>
-          </span>
-        </div>
-        {!cov ? <div className="grid grid-cols-1 @min-[1000px]:grid-cols-2 gap-x-8 gap-y-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-7 rounded-lg bg-slate-100 animate-pulse" />)}</div>
-          : cov.accounts.length + cov.leads.length === 0 ? <p className="text-[13px] text-slate-500 py-4">Harvin didn&apos;t fill any fields in this build.</p> : (
-            <div className="grid grid-cols-1 @min-[1000px]:grid-cols-2 gap-x-8 gap-y-3">
-              <div><p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-1">Accounts · {cov.accountTotal.toLocaleString()}</p>{cov.accounts.length ? cov.accounts.map((x) => coverRow(x, "account")) : <p className="px-3 text-[12.5px] text-slate-400">No account fields filled.</p>}</div>
-              <div><p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-1">Leads · {cov.leadTotal.toLocaleString()}</p>{cov.leads.length ? cov.leads.map((x) => coverRow(x, "lead")) : <p className="px-3 text-[12.5px] text-slate-400">No leads in this build.</p>}</div>
-            </div>
-          )}
+      <section className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3 mb-5 min-w-0 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="text-[13px] font-bold text-slate-900 shrink-0">Filled by Harvin</span>
+        <span className="text-[12px] text-slate-400 shrink-0">before → after</span>
+        <span className="h-4 w-px bg-slate-200 shrink-0" />
+        {!cov ? <span className="h-8 w-64 rounded-lg bg-slate-100 animate-pulse" /> : (() => {
+          const acc = cov.accounts.filter((x) => x.harvin > 0);
+          const lds = cov.leads.filter((x) => x.harvin > 0);
+          const complete = cov.accounts.length - acc.length;
+          if (!acc.length && !lds.length) return <span className="text-[12.5px] text-slate-500">Nothing needed filling in this build.</span>;
+          return (
+            <>
+              {acc.map((x) => coverChip(x, "account"))}
+              {lds.length > 0 && acc.length > 0 && <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 shrink-0">Leads</span>}
+              {lds.map((x) => coverChip(x, "lead"))}
+              {complete > 0 && <span className="text-[12px] text-slate-400" title={cov.accounts.filter((x) => x.harvin === 0).map((x) => x.label).join(", ")}>{complete} field{complete === 1 ? " was" : "s were"} already filled</span>}
+            </>
+          );
+        })()}
       </section>
       {run.message && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 flex items-center gap-2"><CircleAlert size={15} />{run.message}</p>}
 
