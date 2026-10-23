@@ -10,6 +10,7 @@ import { LinkedInGlyph, Pager } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, ScorePill } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
+import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 type Stage = { key: string; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: string | null; endedAt: string | null };
@@ -174,22 +175,6 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
     </button>
   );
   const cov = data?.coverage;
-  const coverChip = (x: Cover, kind: "account" | "lead") => {
-    const f = kind === "account" ? `filled:${x.key}` : "leads";
-    const now = x.before + x.harvin;
-    const active = kind === "account" && filter === f;
-    return (
-      <button key={`${kind}:${x.key}`} type="button" onClick={() => pick(f)}
-        title={`${x.label}: ${x.before.toLocaleString()} before Harvin, ${now.toLocaleString()} of ${x.total.toLocaleString()} after. Click to see ${kind === "account" ? "those accounts" : "the leads"}.`}
-        className={cx("inline-flex items-center gap-2 h-8 pl-2.5 pr-3 rounded-lg border text-[12.5px] transition-colors whitespace-nowrap",
-          active ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50")}>
-        <span className="w-0.5 h-4 rounded-full bg-[#C94C1E]" />
-        <span className="font-medium text-slate-700">{x.label}</span>
-        <span className="tabular-nums text-slate-400">{x.before.toLocaleString()} → <b className="text-slate-800 font-semibold">{now.toLocaleString()}</b></span>
-        <span className="tabular-nums font-semibold text-[#C94C1E]">+{x.harvin.toLocaleString()}</span>
-      </button>
-    );
-  };
   const filledLabel = filter.startsWith("filled:") ? cov?.accounts.find((x) => `filled:${x.key}` === filter)?.label || filter.slice(7) : "";
 
   return (
@@ -199,25 +184,6 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
         {kpi("Leads found", leadsFound, "leads", "Show every lead and its account")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded", "Clients, DNC or your own company")}
       </div>
-      <section className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3 mb-5 min-w-0 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="text-[13px] font-bold text-slate-900 shrink-0">Filled by Harvin</span>
-        <span className="text-[12px] text-slate-400 shrink-0">before → after</span>
-        <span className="h-4 w-px bg-slate-200 shrink-0" />
-        {!cov ? <span className="h-8 w-64 rounded-lg bg-slate-100 animate-pulse" /> : (() => {
-          const acc = cov.accounts.filter((x) => x.harvin > 0);
-          const lds = cov.leads.filter((x) => x.harvin > 0);
-          const complete = cov.accounts.length - acc.length;
-          if (!acc.length && !lds.length) return <span className="text-[12.5px] text-slate-500">Nothing needed filling in this build.</span>;
-          return (
-            <>
-              {acc.map((x) => coverChip(x, "account"))}
-              {lds.length > 0 && acc.length > 0 && <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 shrink-0">Leads</span>}
-              {lds.map((x) => coverChip(x, "lead"))}
-              {complete > 0 && <span className="text-[12px] text-slate-400" title={cov.accounts.filter((x) => x.harvin === 0).map((x) => x.label).join(", ")}>{complete} field{complete === 1 ? " was" : "s were"} already filled</span>}
-            </>
-          );
-        })()}
-      </section>
       {run.message && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 flex items-center gap-2"><CircleAlert size={15} />{run.message}</p>}
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -317,7 +283,7 @@ function ResultsView({ ctx, id, run }: { ctx: Ctx; id: string; run: Run }) {
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur px-5 py-3.5 shadow-[0_12px_40px_rgba(15,23,42,0.18)]">
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-bold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select the accounts you want to work"}</p>
-              <p className="text-[12.5px] text-slate-500">{picked.size ? `${leadsMoving.toLocaleString()} lead${leadsMoving === 1 ? "" : "s"} move with them. Unselected accounts stay in your Database as Net New.` : "Their leads move with them. Everything else stays in your Database as Net New."}</p>
+              <p className="text-[12.5px] text-slate-500">{picked.size ? `${leadsMoving.toLocaleString()} lead${leadsMoving === 1 ? "" : "s"} move with them. Unselected accounts stay in Discovery as Net New.` : "Their leads move with them. Everything else stays in Discovery as Net New."}</p>
             </div>
             {(c?.fit || 0) > 0 && <Btn onClick={() => add(true)} busy={busy} className="h-11">Add all strong fits</Btn>}
             <Btn variant="primary" onClick={() => add(false)} busy={busy} disabled={picked.size === 0} className="h-11 px-6">Add Selected Accounts to Active TAL</Btn>
@@ -345,6 +311,7 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
   const [per, setPer] = useState(25);
   const [shownQ, setShownQ] = useState(q);
   const [data, setData] = useState<{ total: number; page: number; pages: number; per: number; items: LeadRow[] } | null>(null);
+  const [picked, setPicked] = useState<Map<string, LeadRow>>(new Map());
   if (shownQ !== q) { setShownQ(q); setPage(1); }
   useEffect(() => {
     let off = false;
@@ -353,20 +320,33 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
     return () => { off = true; };
   }, [ctx.actor, id, q, page, per]);
   const items = data?.items || [];
+  const rk = (l: LeadRow) => `${l.accountDomain}:${l.key}`;
+  const allOn = items.length > 0 && items.every((l) => picked.has(rk(l)));
+  const toEnrich: EnrichLead[] = Array.from(picked.values()).map((l) => ({ id: rk(l), name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: l.accountName, domain: l.accountDomain, employeeCount: l.accountEmployees, projectId: run.projectId, email: l.fields.email?.value, phone: l.fields.phone?.value }));
   return (
     <>
+      {picked.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
+          <span className="text-[13px] font-semibold text-slate-800 mr-2">{picked.size.toLocaleString()} selected</span>
+          <EnrichButton leads={toEnrich} />
+          <button type="button" onClick={() => setPicked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1080px]">
           <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50/70 border-b border-slate-200">
+            <th className="px-3 py-3 w-12"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && items.some((l) => picked.has(rk(l)))}
+              onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) items.forEach((l) => n.delete(rk(l))); else items.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
             <th className="px-4 py-3">Lead</th><th className="px-3 py-3">Account</th><th className="px-3 py-3">Title</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Phone</th><th className="px-3 py-3">LinkedIn</th><th className="px-3 py-3">Source</th>
           </tr></thead>
           <tbody>
-            {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={7} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-            {data && items.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{q ? "No leads match your search." : "No leads in this build."}</td></tr>}
+            {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={8} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+            {data && items.length === 0 && <tr><td colSpan={8} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{q ? "No leads match your search." : "No leads in this build."}</td></tr>}
             {items.map((l) => {
               const contact = { name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: l.accountName, domain: l.accountDomain, employeeCount: l.accountEmployees };
               return (
-                <tr key={`${l.accountDomain}:${l.key}`} className="border-b border-slate-100 text-[13px] align-middle">
+                <tr key={rk(l)} className={cx("border-b border-slate-100 text-[13px] align-middle", picked.has(rk(l)) && "bg-[#FFFAF7]")}>
+                  <td className="px-3 py-2.5"><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
                   <td className="px-4 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><PersonIcon /><span className="font-semibold text-slate-800 truncate max-w-[200px]">{l.name || "—"}</span></span></td>
                   <td className="px-3 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={l.accountDomain} name={l.accountName} size={24} rounded="rounded-md" /><span className="min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[200px]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{l.accountDomain}</span></span></span></td>
                   <td className="px-3 py-2.5"><CellView c={l.fields.job_title} /></td>
@@ -419,7 +399,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   return (
     <div className="max-w-[1600px]">
       <div className="flex items-center justify-between gap-4 mb-2">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={15} />ICP Enrichment</button>
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={15} />Enrich</button>
         <HeadCorner />
       </div>
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{error}</p>}
@@ -433,7 +413,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
             </div>
             <div className="flex items-center gap-2">
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
-              {!running && <Btn onClick={() => ctx.go("candidates")} icon={<ExternalLink size={15} />}>Open Database</Btn>}
+              {!running && <Btn onClick={() => ctx.go("candidates")} icon={<ExternalLink size={15} />}>Open Discovery</Btn>}
             </div>
           </div>
           {running && <Progress run={run} onCancel={cancel} cancelling={cancelling} />}

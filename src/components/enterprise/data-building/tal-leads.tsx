@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ExternalLink, Search, Users, X } from "lucide-react";
-import { Avatar, cx } from "@/components/enterprise/head/kit";
-import { LabeledSelect, LinkedInGlyph, Pager, type Option } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, EmptyState, TableShell, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { ExternalLink, Search, UserRound, Users, X } from "lucide-react";
+import { cx } from "@/components/enterprise/head/kit";
+import { LinkedInGlyph, Pager, type Option } from "@/components/enterprise/sdr/accounts/ui";
+import { Btn, Checkbox, EmptyState, TableShell, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { FilterSelect } from "@/components/enterprise/data-building/candidates";
+import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 
-type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; accountName: string; accountDomain: string; status: string; owner: string; profileName: string };
+type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; accountName: string; accountDomain: string; status: string; owner: string; profileName: string; employees?: string };
 type Resp = Base & {
   stats: { leads: number; accounts: number; accountsWithLeads: number; withEmail: number; withPhone: number };
   statuses: Option[];
@@ -29,10 +31,15 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
+  const [picked, setPicked] = useState<Map<string, Lead>>(new Map());
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
   const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "leads", q: debQ, status, page, per }, ctx.version);
   const s = data?.stats;
   const gap = s ? s.accounts - s.accountsWithLeads : 0;
+  const rows = data?.items || [];
+  const rk = (l: Lead) => `${l.projectId}:${l.id}`;
+  const allOn = rows.length > 0 && rows.every((l) => picked.has(rk(l)));
+  const toEnrich: EnrichLead[] = Array.from(picked.values()).map((l) => ({ id: rk(l), name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees, projectId: l.projectId, email: l.email, phone: l.phone }));
 
   const card = (label: string, value: number | undefined, sub: string) => (
     <div className="bg-white rounded-2xl border border-slate-200/80 px-5 py-4 min-w-0">
@@ -46,7 +53,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
     <div>
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
       <div className="grid grid-cols-2 @min-[1000px]:grid-cols-4 gap-4 mb-5">
-        {card("Stakeholders", s?.leads, "At Active TAL accounts")}
+        {card("Leads", s?.leads, "At Active TAL accounts")}
         {card("Accounts covered", s?.accountsWithLeads, `of ${(s?.accounts || 0).toLocaleString()} in your TAL`)}
         {card("With email", s?.withEmail, s?.leads ? `${Math.round(((s.withEmail || 0) / s.leads) * 100)}% reachable by email` : "—")}
         {card("With phone", s?.withPhone, s?.leads ? `${Math.round(((s.withPhone || 0) / s.leads) * 100)}% reachable by phone` : "—")}
@@ -55,45 +62,55 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
       {gap > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">
           <Users size={15} className="shrink-0" />
-          <span className="flex-1 min-w-[200px]">{gap.toLocaleString()} account{gap === 1 ? "" : "s"} in your Active TAL have no stakeholders yet.</span>
+          <span className="flex-1 min-w-[200px]">{gap.toLocaleString()} account{gap === 1 ? "" : "s"} in your Active TAL have no leads yet.</span>
           <button type="button" onClick={() => ctx.go("tal")} className="font-semibold underline underline-offset-2">See which</button>
         </div>
       )}
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
-          <label className="flex items-center gap-2 h-[52px] px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[420px] focus-within:border-[#C94C1E]">
-            <Search size={16} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, title, email or company…" className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
-            {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={15} /></button>}
+          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[280px] max-w-full focus-within:border-[#C94C1E]">
+            <Search size={15} className="text-slate-400 shrink-0" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, title, email or company" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
+            {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
-          <LabeledSelect label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} allLabel="All Status" options={data?.statuses || []} width={180} />
-          <Link href="/leads" className="ml-auto inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Open all leads<ExternalLink size={14} /></Link>
+          <FilterSelect label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} allLabel="All" options={data?.statuses || []} />
+          <Link href="/leads" className="ml-auto inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Open all leads<ExternalLink size={14} /></Link>
         </div>
+        {picked.size > 0 && (
+          <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
+            <span className="text-[13px] font-semibold text-slate-800 mr-2">{picked.size.toLocaleString()} selected</span>
+            <EnrichButton leads={toEnrich} />
+            <button type="button" onClick={() => setPicked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
+          </div>
+        )}
 
         {data && data.stats.accounts === 0 ? (
-          <EmptyState icon={<Users size={26} />} title="No Active TAL yet" body="Leads here are the stakeholders at the accounts you're actively targeting. Add accounts to your Active TAL first."
+          <EmptyState icon={<Users size={26} />} title="No Active TAL yet" body="Leads here are the people at the accounts you're actively targeting. Add accounts to your Active TAL first."
             action={<Btn variant="primary" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review accounts</Btn>} />
         ) : (
           <TableShell>
             <table className="w-full min-w-[980px]">
               <thead><tr>
+                <th className={cx(thCls, "w-12")}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
+                  onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
                 <th className={thCls}>Name</th><th className={thCls}>Title</th><th className={thCls}>Account</th><th className={thCls}>ICP Profile</th>
                 <th className={thCls}>Status</th>{data?.head && <th className={thCls}>Owner</th>}<th className={thCls}>Email</th><th className={thCls}>Phone</th>
               </tr></thead>
               <tbody>
-                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={9} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-                {data && data.items.length === 0 && <tr><td colSpan={9} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{debQ || status ? "No leads match these filters." : "None of your TAL accounts have leads yet. Upload leads with these companies' domains."}</td></tr>}
-                {(data?.items || []).map((l) => (
-                  <tr key={l.id} className="hover:bg-slate-50/70">
-                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><Avatar name={l.name} size={30} /><span className="min-w-0"><span className="flex items-center gap-1.5 font-semibold text-slate-900 max-w-[220px]"><span className="truncate">{l.name}</span>{l.linkedin && <a href={linkOf(l.linkedin)} target="_blank" rel="noreferrer" title="LinkedIn" className="shrink-0 rounded hover:bg-slate-100"><LinkedInGlyph size={14} /></a>}</span></span></span></td>
+                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={10} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+                {data && data.items.length === 0 && <tr><td colSpan={10} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{debQ || status ? "No leads match these filters." : "None of your TAL accounts have leads yet. Upload leads with these companies' domains."}</td></tr>}
+                {rows.map((l) => (
+                  <tr key={l.id} className={cx(picked.has(rk(l)) ? "bg-[#FFFAF7]" : "hover:bg-slate-50/70")}>
+                    <td className={tdCls}><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
+                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><span className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" aria-hidden><UserRound size={16} strokeWidth={1.75} /></span><span className="min-w-0"><span className="flex items-center gap-1.5 font-semibold text-slate-900 max-w-[220px]"><span className="truncate">{l.name}</span>{l.linkedin && <a href={linkOf(l.linkedin)} target="_blank" rel="noreferrer" title="LinkedIn" className="shrink-0 rounded hover:bg-slate-100"><LinkedInGlyph size={14} /></a>}</span></span></span></td>
                     <td className={cx(tdCls, "text-slate-600 truncate max-w-[200px]")}>{l.title || "—"}</td>
                     <td className={tdCls}><button type="button" onClick={() => ctx.openAccount({ projectId: l.projectId, domain: l.accountDomain })} className="text-left min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[180px] hover:text-[#C94C1E]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[180px]">{l.accountDomain}</span></button></td>
                     <td className={cx(tdCls, "text-slate-600 truncate max-w-[160px]")}>{l.profileName || "—"}</td>
                     <td className={tdCls}><span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap", STATUS_CLS[l.status] || "bg-slate-100 text-slate-600")}>{l.status}</span></td>
                     {data?.head && <td className={cx(tdCls, "text-slate-600 truncate max-w-[140px]")}>{l.owner}</td>}
-                    <td className={tdCls}><RevealContact kind="email" value={l.email} projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain }} /></td>
-                    <td className={tdCls}><RevealContact kind="phone" value={l.phone} projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain }} /></td>
+                    <td className={tdCls}><RevealContact kind="email" value={l.email} projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees }} /></td>
+                    <td className={tdCls}><RevealContact kind="phone" value={l.phone} projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees }} /></td>
                   </tr>
                 ))}
               </tbody>

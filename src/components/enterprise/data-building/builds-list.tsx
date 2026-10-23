@@ -115,7 +115,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <p className="text-[14px] text-slate-500">Every enrichment and generation you&apos;ve run. Open one to review its results and add accounts to your Active TAL.</p>
-        <Btn variant="primary" onClick={() => onStart()} icon={<Plus size={17} />} className="h-11 px-5">Build New ICP</Btn>
+        <Btn variant="primary" onClick={() => onStart()} icon={<Plus size={17} />} className="h-11 px-5">Build New List</Btn>
       </div>
       {runs === null && <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-2xl bg-slate-100 animate-pulse" />)}</div>}
       {runs && runs.length === 0 && (

@@ -61,7 +61,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
           <h3 className="text-[16px] font-bold text-slate-900">Enrichment health</h3>
           <p className="text-[12.5px] text-slate-500 mt-0.5">How complete your Active TAL data is. Gaps lower ICP confidence.</p>
           <div className="grid grid-cols-3 gap-3 mt-4">
-            {([["Active TAL", e?.tal ?? 0, ""], ["AI scored", e?.aiScored ?? 0, `${pct(e?.aiScored || 0)}%`], ["With stakeholders", e?.withLeads ?? 0, `${pct(e?.withLeads || 0)}%`]] as Array<[string, number, string]>).map(([l, v, p]) => (
+            {([["Active TAL", e?.tal ?? 0, ""], ["AI scored", e?.aiScored ?? 0, `${pct(e?.aiScored || 0)}%`], ["With leads", e?.withLeads ?? 0, `${pct(e?.withLeads || 0)}%`]] as Array<[string, number, string]>).map(([l, v, p]) => (
               <div key={l} className="rounded-xl bg-slate-50 px-3 py-3 min-w-0">
                 <p className="text-[20px] font-bold text-slate-900 tabular-nums leading-none">{v.toLocaleString()}</p>
                 <p className="text-[12px] text-slate-500 mt-1.5 truncate">{l}{p ? ` · ${p}` : ""}</p>

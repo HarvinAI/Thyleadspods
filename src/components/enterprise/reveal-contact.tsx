@@ -122,6 +122,22 @@ function remember(key: string, row: Known) {
   known.set(key, rows);
 }
 
+export function publishReveal(key: string, kind: RevealKind, status: string, value: string) {
+  if (!key) return;
+  remember(key, { kind, status, value });
+  const rows = known.get(key) || [];
+  listeners.get(key)?.forEach((fn) => fn(rows));
+}
+
+export function knownReveal(key: string, kind: RevealKind): { status: string; value: string } | null {
+  const row = (known.get(key) || []).find((r) => r.kind === kind);
+  return row ? { status: row.status, value: row.value } : null;
+}
+
+export function announceBalance(balance: number) {
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: balance }));
+}
+
 export function RevealContact({ kind, value, contact, projectId, className }: {
   kind: RevealKind; value?: string; contact: RevealInput; projectId?: string; className?: string;
 }) {

@@ -23,15 +23,15 @@ export type Tab = "overview" | "builds" | "exclusions" | "activity" | "candidate
 
 const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
   { key: "overview", label: "Overview" },
-  { key: "candidates", label: "Database" },
-  { key: "builds", label: "ICP Enrichment" },
+  { key: "candidates", label: "Discovery" },
+  { key: "builds", label: "Enrich" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },
 ];
 
 const TAL_TABS: Array<{ key: Tab; label: string }> = [
   { key: "tal", label: "Accounts" },
-  { key: "leads", label: "Stakeholders" },
+  { key: "leads", label: "Leads" },
 ];
 
 const TAL_KEYS: Tab[] = ["tal", "leads"];
@@ -39,7 +39,7 @@ const pathFor = (t: Tab) => (TAL_KEYS.includes(t) ? "/active-tal" : "/data-build
 
 const TITLE: Record<"building" | "tal", { title: string; sub: string }> = {
   building: { title: "Data Building", sub: "Configure ICPs, upload data, enrich accounts and leads, and review recommendations." },
-  tal: { title: "Active TAL", sub: "The accounts your SDR team is actively targeting, and the stakeholders at each." },
+  tal: { title: "Active TAL", sub: "The accounts your SDR team is actively targeting, and the leads at each." },
 };
 
 export type Ctx = {

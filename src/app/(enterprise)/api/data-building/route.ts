@@ -468,6 +468,7 @@ export async function GET(req: NextRequest) {
       items: filtered.slice(from, from + per).map((l) => ({
         id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
         accountName: l.accountName, accountDomain: l.accountDomain, location: l.location || l.country, owner: l.owner, inTal: !isNew(l),
+        employees: universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "",
       })),
     });
   }
@@ -491,6 +492,7 @@ export async function GET(req: NextRequest) {
       items: filtered.slice(from, from + per).map((l) => ({
         id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
         accountName: l.accountName, accountDomain: l.accountDomain, status: l.status, owner: ownerByKey.get(keyOf(l.projectId, l.accountDomain)) || l.owner,
+        employees: universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "",
         profileName: profileName.get(activeKeys.get(keyOf(l.projectId, l.accountDomain)) || "") || "",
       })),
     });

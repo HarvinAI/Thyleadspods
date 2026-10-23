@@ -4,14 +4,14 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
-  Bookmark, Building2, ChevronDown, Columns3, Download, Eye, Flag, MoreHorizontal, MoreVertical, Plus, Radio, Repeat, Search, ShieldBan, Shuffle,
-  SlidersHorizontal, Sparkles, Target, Trash2, UserCog, UserMinus, Users, X,
+  Building2, Columns3, Download, Eye, Flag, MoreHorizontal, MoreVertical, Plus, Radio, Repeat, Search, ShieldBan, Shuffle,
+  SlidersHorizontal, Sparkles, Target, UserCog, UserMinus, Users, X,
 } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, fmtAgo, inputCls } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, tdCls, thCls, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
-import { MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
+import { FilterSelect, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
 import { AddAccountsModal, ReplaceModal } from "@/components/enterprise/data-building/tal-modals";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import type { TalPriority } from "@/lib/enterprise/data-building-rules";
@@ -39,7 +39,7 @@ const COLS: Array<{ key: string; label: string; sort?: string; always?: boolean 
   { key: "priority", label: "Priority", sort: "priority" },
   { key: "owner", label: "Owner", sort: "owner" },
   { key: "territory", label: "Territory" },
-  { key: "stakeholders", label: "Stakeholders", sort: "stakeholders" },
+  { key: "stakeholders", label: "Leads", sort: "stakeholders" },
   { key: "contactable", label: "Contactable", sort: "contactable" },
   { key: "signals", label: "Signals", sort: "signals" },
   { key: "outreach", label: "Outreach" },
@@ -55,20 +55,6 @@ const QUICK_KEYS = ["profile", "owner", "territory", "priority", "card", "fitMin
 
 const split = (v?: string) => String(v || "").split("|").filter(Boolean);
 const join = (v: string[]) => v.join("|");
-
-function Dropdown({ label, value, options, onChange, width = 180 }: { label: string; value: string; options: Array<{ value: string; label: string }>; onChange: (v: string) => void; width?: number }) {
-  return (
-    <span className="relative inline-block shrink-0">
-      <select value={value} onChange={(e) => onChange(e.target.value)} style={{ width }} aria-label={label}
-        className={cx("appearance-none h-11 pl-3.5 pr-9 rounded-xl border bg-white text-[13.5px] font-semibold focus:outline-none focus:border-[#C94C1E] truncate",
-          value ? "border-[#F3C3AE] text-slate-900" : "border-slate-200 text-slate-700")}>
-        <option value="">{label}</option>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-      <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-    </span>
-  );
-}
 
 function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
   return (
@@ -116,7 +102,7 @@ function FiltersPanel({ data, value, onApply, onClose }: { data: Resp | null; va
     { key: "profile", label: "Account Profile", icon: Building2 },
     { key: "intel", label: "Harvin Intelligence", icon: Sparkles },
     { key: "owner", label: "Ownership", icon: Users },
-    { key: "stake", label: "Stakeholder Coverage", icon: UserCog },
+    { key: "stake", label: "Lead Coverage", icon: UserCog },
     { key: "engage", label: "Engagement", icon: Radio },
     { key: "tal", label: "TAL", icon: Target },
   ];
@@ -170,9 +156,9 @@ function FiltersPanel({ data, value, onApply, onClose }: { data: Resp | null; va
           )}
           {sec === "stake" && (
             <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-5">
-              <Field2 label="Stakeholders (at least)">{pick("stakeMin", [["1", "1+"], ["2", "2+"], ["3", "3+"], ["5", "5+"], ["10", "10+"]])}</Field2>
+              <Field2 label="Leads (at least)">{pick("stakeMin", [["1", "1+"], ["2", "2+"], ["3", "3+"], ["5", "5+"], ["10", "10+"]])}</Field2>
               <Field2 label="Contactable (at least)">{pick("contactableMin", [["1", "1+"], ["2", "2+"], ["3", "3+"], ["5", "5+"]])}</Field2>
-              <div className="@min-[700px]:col-span-2"><Toggle on={f.card === "nostake"} onChange={(v) => set("card", v ? "nostake" : "")} label="Only accounts without stakeholders" /></div>
+              <div className="@min-[700px]:col-span-2"><Toggle on={f.card === "nostake"} onChange={(v) => set("card", v ? "nostake" : "")} label="Only accounts without leads" /></div>
             </div>
           )}
           {sec === "engage" && (
@@ -248,7 +234,7 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
             </div>
           )}
           <div className="space-y-3 pt-1">
-            <Toggle on={stake} onChange={setStake} label="Reassign associated stakeholders as well" sub="Their contacts show the new owner in Stakeholders" />
+            <Toggle on={stake} onChange={setStake} label="Reassign their leads as well" sub="Their leads show the new owner in Leads" />
             <Toggle on={notify} onChange={setNotify} label="Notify SDRs about the assignment" sub="Each SDR gets a notification with their count" />
           </div>
           {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
@@ -311,8 +297,8 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
         <div className="space-y-5 @min-[600px]:border-l @min-[600px]:border-slate-100 @min-[600px]:pl-6">
           <div className="space-y-2.5">
             <p className="text-[14px] font-bold text-slate-900">Export structure</p>
-            {box("stakeholders", "Stakeholders (basic info)")}{box("emails", "Email addresses")}{box("phones", "Phone numbers")}{box("engagement", "Engagement activity")}
-            <p className="text-[12px] text-slate-500">With stakeholders, emails or phones ticked you get one row per stakeholder.</p>
+            {box("stakeholders", "Leads (basic info)")}{box("emails", "Email addresses")}{box("phones", "Phone numbers")}{box("engagement", "Engagement activity")}
+            <p className="text-[12px] text-slate-500">With leads, emails or phones ticked you get one row per lead.</p>
           </div>
           <div>
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Format</p>
@@ -351,21 +337,16 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const [modal, setModal] = useState<"" | "add" | "replace" | "move" | "filters" | "assign" | "export">("");
   const [target, setTarget] = useState<Row[]>([]);
   const [colsOpen, setColsOpen] = useState(false);
-  const [viewsOpen, setViewsOpen] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
-  const [views, setViews] = useState<Array<{ name: string; filters: Filters; sort: string }>>([]);
-  const [viewName, setViewName] = useState("");
   const colKey = `tal.cols.${ctx.actor}`;
-  const viewsKey = `tal.views.${ctx.actor}`;
 
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
   useEffect(() => {
     const t = window.setTimeout(() => {
       try { setHidden(JSON.parse(localStorage.getItem(colKey) || "[]")); } catch {}
-      try { setViews(JSON.parse(localStorage.getItem(viewsKey) || "[]")); } catch {}
     }, 0);
     return () => window.clearTimeout(t);
-  }, [colKey, viewsKey]);
+  }, [colKey]);
 
   const query = { view: "tal", q: debQ, sort, page, per, ...filters };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
@@ -381,7 +362,6 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
   const setF = (k2: string, v: string) => { setFilters((f) => { const n = { ...f }; if (v) n[k2] = v; else delete n[k2]; return n; }); setPage(1); };
   const persistCols = (next: string[]) => { setHidden(next); try { localStorage.setItem(colKey, JSON.stringify(next)); } catch {} };
-  const persistViews = (next: typeof views) => { setViews(next); try { localStorage.setItem(viewsKey, JSON.stringify(next)); } catch {} };
 
   async function setPrio(list: Row[], p: TalPriority) {
     const r = await dbPost(ctx.actor, { action: "priority", priority: p, items: list.map(itemOf) });
@@ -445,7 +425,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       <div className="grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1050px]:grid-cols-5 gap-4 mb-5">
         {kpi("All Accounts", k?.all, "text-slate-900", "")}
         {kpi("Unassigned", k?.unassigned, "text-amber-600", "unassigned")}
-        {kpi("Without Stakeholders", k?.noStakeholders, "text-rose-600", "nostake")}
+        {kpi("Without Leads", k?.noStakeholders, "text-rose-600", "nostake")}
         {kpi("High Priority", k?.high, "text-amber-600", "high")}
         {kpi("In Outreach", k?.outreach, "text-emerald-600", "outreach")}
       </div>
@@ -459,26 +439,26 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
-          <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[360px] focus-within:border-[#C94C1E]">
-            <Search size={16} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts, domain or keyword…" className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
-            {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={15} /></button>}
+          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[250px] max-w-full focus-within:border-[#C94C1E]">
+            <Search size={15} className="text-slate-400 shrink-0" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
+            {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
-          <Dropdown label="ICP Profile" value={split(filters.profile).length === 1 ? filters.profile : ""} onChange={(v) => setF("profile", v)} options={(data?.profileOptions || []).map((p) => ({ value: p.id, label: p.name }))} width={150} />
-          <Dropdown label="Owner" value={split(filters.owner).length === 1 ? filters.owner : ""} onChange={(v) => setF("owner", v)} options={ownerOpts} width={130} />
-          <Dropdown label="Territory" value={split(filters.territory).length === 1 ? filters.territory : ""} onChange={(v) => setF("territory", v)} options={(data?.options.territories || []).map((t) => ({ value: t.value, label: `${t.value} (${t.count})` }))} width={140} />
-          <Dropdown label="Fit Score" value={fitOpts.some((o) => o.value === fitVal) ? fitVal : ""}
+          <FilterSelect label="ICP" value={split(filters.profile).length === 1 ? filters.profile : ""} onChange={(v) => setF("profile", v)} allLabel="All" options={(data?.profileOptions || []).map((p) => ({ value: p.id, label: p.name }))} />
+          <FilterSelect label="Owner" value={split(filters.owner).length === 1 ? filters.owner : ""} onChange={(v) => setF("owner", v)} allLabel="Anyone" options={ownerOpts} />
+          <FilterSelect label="Territory" value={split(filters.territory).length === 1 ? filters.territory : ""} onChange={(v) => setF("territory", v)} allLabel="All" options={(data?.options.territories || []).map((t) => ({ value: t.value, label: t.value, count: t.count }))} />
+          <FilterSelect label="Fit" value={fitOpts.some((o) => o.value === fitVal) ? fitVal : ""} allLabel="Any"
             onChange={(v) => { const [a, b] = v ? v.split("-") : ["", ""]; setFilters((f) => { const n = { ...f }; if (a) { n.fitMin = a; n.fitMax = b; } else { delete n.fitMin; delete n.fitMax; } return n; }); setPage(1); }}
-            options={fitOpts} width={130} />
-          <Dropdown label="Priority" value={split(filters.priority).length === 1 ? filters.priority : ""} onChange={(v) => setF("priority", v)} options={[{ value: "high", label: "High" }, { value: "medium", label: "Medium" }, { value: "low", label: "Low" }]} width={125} />
+            options={fitOpts} />
+          <FilterSelect label="Priority" value={split(filters.priority).length === 1 ? filters.priority : ""} onChange={(v) => setF("priority", v)} allLabel="Any" options={[{ value: "high", label: "High" }, { value: "medium", label: "Medium" }, { value: "low", label: "Low" }]} />
           <button type="button" onClick={() => setModal("filters")}
-            className={cx("h-11 px-3.5 rounded-xl border text-[13.5px] font-semibold inline-flex items-center gap-1.5", panelCount ? "border-[#F3C3AE] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
-            <SlidersHorizontal size={15} />More Filters{panelCount ? ` (${panelCount})` : ""}
+            className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", panelCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+            <SlidersHorizontal size={14} />More filters{panelCount ? ` (${panelCount})` : ""}
           </button>
-          <div className="ml-auto flex items-center gap-2">
-            {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setFilters({}); setPage(1); }} className="text-[13px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+          <div className="ml-auto flex items-center gap-1.5">
+            {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setFilters({}); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
             <div className="relative">
-              <Btn onClick={() => { setColsOpen((o) => !o); setViewsOpen(false); }} icon={<Columns3 size={15} />} className="h-11">Columns<ChevronDown size={14} /></Btn>
+              <button type="button" onClick={() => setColsOpen((o) => !o)} title="Choose columns" className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", colsOpen ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}><Columns3 size={14} />Columns</button>
               {colsOpen && (
                 <div className="absolute right-0 mt-1.5 z-30 w-56 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-2">
                   {COLS.filter((c) => !c.always).map((c) => (
@@ -487,25 +467,6 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
                     </label>
                   ))}
                   <button type="button" onClick={() => persistCols([])} className="w-full text-left px-3.5 pt-2 mt-1 border-t border-slate-100 text-[12.5px] font-semibold text-[#C94C1E]">Show all columns</button>
-                </div>
-              )}
-            </div>
-            <div className="relative">
-              <Btn onClick={() => { setViewsOpen((o) => !o); setColsOpen(false); }} icon={<Bookmark size={15} />} className="h-11">Saved Views<ChevronDown size={14} /></Btn>
-              {viewsOpen && (
-                <div className="absolute right-0 mt-1.5 z-30 w-72 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-2">
-                  {views.length === 0 && <p className="px-3.5 py-1.5 text-[12.5px] text-slate-400">No saved views yet.</p>}
-                  {views.map((v) => (
-                    <div key={v.name} className="flex items-center gap-2 px-3.5 py-1.5 hover:bg-slate-50">
-                      <button type="button" onClick={() => { setFilters(v.filters); setSort(v.sort); setPage(1); setViewsOpen(false); }} className="flex-1 text-left text-[13px] text-slate-700 truncate">{v.name}</button>
-                      <button type="button" aria-label={`Delete ${v.name}`} onClick={() => persistViews(views.filter((x) => x.name !== v.name))} className="text-slate-400 hover:text-rose-600"><Trash2 size={14} /></button>
-                    </div>
-                  ))}
-                  <form onSubmit={(e) => { e.preventDefault(); const n = viewName.trim(); if (!n) return; persistViews([...views.filter((x) => x.name !== n), { name: n, filters, sort }]); setViewName(""); ctx.say(true, `Saved view "${n}".`); }}
-                    className="flex gap-2 px-3 pt-2 mt-1 border-t border-slate-100">
-                    <input value={viewName} onChange={(e) => setViewName(e.target.value)} placeholder="Name this view" className="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#C94C1E]" />
-                    <button type="submit" className="h-9 px-3 rounded-lg bg-[#C94C1E] text-white text-[12.5px] font-semibold">Save</button>
-                  </form>
                 </div>
               )}
             </div>

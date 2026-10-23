@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Ban, Building2, CalendarDays, Copy, Download, Ellipsis, Filter, Info, Mail, Phone, Plus, Send, Target, Trash2, Upload, UserCheck, Users, X,
+  Ban, Building2, CalendarDays, Copy, Download, Ellipsis, Filter, Info, Mail, Phone, Plus, Send, Target, Trash2, Upload, UserCheck, UserRound, Users, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { isHeadUser } from "@/components/enterprise/head/head-shell";
@@ -16,6 +16,7 @@ import { resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import { DeleteLeadsModal } from "@/components/enterprise/sdr/accounts/delete-modal";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
+import { EnrichButton } from "@/components/enterprise/enrich-leads";
 import {
   CampaignModal, Field, GhostBtn, KebabMenu, LabeledSelect, LinkedInGlyph, LocationCell, Modal, Pager, PrimaryBtn, ProjectSelect, SplitButton,
   downloadCsv, inputCls, useToast, type CampaignTarget, type Option,
@@ -380,6 +381,7 @@ export default function SdrLeads() {
         {selected.length > 0 && (
           <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#F3C3AE] bg-[#FFFAF7] px-3.5 py-2">
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
+            <EnrichButton leads={selected.map((l) => ({ id: `${l.projectId}:${l.id}`, name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, projectId: l.projectId, email: l.email, phone: l.phone }))} />
             <BulkBtn icon={Send} onClick={() => openCampaign(selected)}>Add to campaign</BulkBtn>
             <BulkBtn icon={Download} onClick={() => exportLeads(selected)}>Export</BulkBtn>
             <BulkBtn icon={Trash2} danger onClick={() => askDelete(selected)}>Delete</BulkBtn>
@@ -426,7 +428,7 @@ export default function SdrLeads() {
                   </td>
                   <td className="px-3 py-3">
                     <span className="flex items-center gap-2.5 min-w-0">
-                      <Avatar name={l.name} size={30} />
+                      <span className="w-[30px] h-[30px] rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" aria-hidden><UserRound size={15} strokeWidth={1.75} /></span>
                       <span className="font-medium text-slate-800 truncate max-w-[150px]" title={l.name}>{l.name}</span>
                     </span>
                   </td>

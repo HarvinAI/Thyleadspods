@@ -102,8 +102,8 @@ export default function Overview({ ctx, data, loading, error, onStart }: { ctx: 
       <div className="grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1050px]:grid-cols-5 gap-4">
         <Kpi label="Active Accounts" value={dots(m?.active)} tone="text-emerald-600" sub={`${(m?.available ?? 0).toLocaleString()} available`} onClick={() => ctx.go("tal")} />
         <Kpi label="Net New accounts" value={dots(m?.newRecommendations)} tone="text-[#C94C1E]" sub="High fit, not in Active TAL" onClick={() => ctx.go("candidates", { status: "relevant" })} />
-        <Kpi label="Stakeholders Mapped" value={dots(m?.stakeholders)} tone="text-emerald-600" sub={`${m?.perAccount ?? 0} per account`} onClick={() => ctx.go("leads")} />
-        <Kpi label="Contactable Stakeholders" value={dots(m?.contactable)} tone="text-emerald-600" sub={`${m?.contactablePct ?? 0}% have email or phone`} onClick={() => ctx.go("leads")} />
+        <Kpi label="Leads Mapped" value={dots(m?.stakeholders)} tone="text-emerald-600" sub={`${m?.perAccount ?? 0} per account`} onClick={() => ctx.go("leads")} />
+        <Kpi label="Contactable Leads" value={dots(m?.contactable)} tone="text-emerald-600" sub={`${m?.contactablePct ?? 0}% have email or phone`} onClick={() => ctx.go("leads")} />
         <Kpi label="TAL Changes (This month)" value={loading || !m ? "…" : <><span className="text-[#C94C1E]">{m.changes.toLocaleString()}</span><span className="text-slate-900"> / {m.changeLimit.toLocaleString()}</span></>}
           tone="" sub={`${Math.max(0, (m?.changeLimit ?? 0) - (m?.changes ?? 0)).toLocaleString()} remaining`} onClick={() => ctx.go("activity")} />
       </div>
@@ -114,7 +114,7 @@ export default function Overview({ ctx, data, loading, error, onStart }: { ctx: 
           <div className="divide-y divide-slate-100 pb-2">
             <Attention icon={Sparkles} cls="bg-indigo-50 text-indigo-600" count={a?.recommendations || 0} title="new accounts match your ICP" sub="High fit accounts ready for review" action="Review Recommendations" onClick={() => ctx.go("candidates", { status: "relevant" })} />
             <Attention icon={TriangleAlert} cls="bg-amber-50 text-amber-600" count={a?.review || 0} title="Active TAL accounts need review" sub="No longer meet criteria or missing key data" action="Review Accounts" onClick={() => ctx.go("tal", { card: "review" })} />
-            <Attention icon={UserRoundSearch} cls="bg-rose-50 text-rose-600" count={a?.noStakeholders || 0} title="accounts have no relevant stakeholders" sub="Find and map key contacts" action="Find Stakeholders" onClick={() => ctx.go("tal", { card: "nostake" })} />
+            <Attention icon={UserRoundSearch} cls="bg-rose-50 text-rose-600" count={a?.noStakeholders || 0} title="accounts have no relevant leads" sub="Find and map key contacts" action="Find Leads" onClick={() => ctx.go("tal", { card: "nostake" })} />
             <Attention icon={CircleDot} cls="bg-emerald-50 text-emerald-600" count={a?.slots || 0} title="TAL slots are available" sub="Discover more high fit accounts" action="Discover Accounts" onClick={() => ctx.go("candidates")} />
           </div>
         </section>

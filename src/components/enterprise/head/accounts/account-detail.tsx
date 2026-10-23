@@ -7,7 +7,7 @@ import IcpBadge from "@/components/enterprise/data-building/tal-panel";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import {
   ArrowLeft, ArrowRight, BarChart3, Building, CalendarDays, CalendarCheck, Check, ChevronDown, Copy, Download, ExternalLink, FileText, Flame,
-  Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, Users, Clock, Megaphone, NotebookPen, X,
+  Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, UserRound, Users, Clock, Megaphone, NotebookPen, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
@@ -15,6 +15,7 @@ import { Avatar, Badge, Card, Page, cx, type Tone } from "@/components/enterpris
 import { DEMO_ACCOUNTS, DEMO_DETAIL } from "@/lib/enterprise/head-demo-accounts";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
+import { EnrichButton } from "@/components/enterprise/enrich-leads";
 
 type NewsItem = { title: string; url: string; source: string; snippet?: string; publishedAt: string; category: string };
 type PushTarget = { localId: string; smartleadId: string; name: string; status: string };
@@ -234,7 +235,7 @@ function ContactRow({ c, company, onCopy, domain, projectId, employees }: { c: C
   const li = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${c.name} ${company}`)}`;
   return (
     <li className="flex items-start gap-3">
-      <Avatar name={c.name} size={40} />
+      <span className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" aria-hidden><UserRound size={19} strokeWidth={1.75} /></span>
       <div className="min-w-0 flex-1">
         <p className="text-[14px] font-semibold text-slate-900 truncate" title={c.name}>{c.name}</p>
         <p className="text-[12.5px] text-slate-600 flex items-center gap-2 min-w-0"><span className="truncate">{c.title || "—"}</span>{c.primary && <span className="shrink-0 text-[11px] font-semibold text-blue-600 bg-blue-50 rounded px-1.5 py-px">Primary</span>}</p>
@@ -562,7 +563,12 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           {v.signals.length > 0 && <button type="button" onClick={() => setModal("signals")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View Intent Details</button>}
         </Card>
 
-        <Card title={`Key Contacts (${v.contactsTotal})`} icon={<Users size={18} className="text-[#C94C1E]" />} action={v.contacts.length > 3 ? <ViewAll onClick={() => setModal("contacts")} /> : undefined}>
+        <Card title={`Key Contacts (${v.contactsTotal})`} icon={<Users size={18} className="text-[#C94C1E]" />} action={v.contacts.length ? (
+          <span className="flex items-center gap-2">
+            <EnrichButton leads={v.contacts.map((c, i) => ({ id: `${i}:${c.email || c.name}`, name: c.name, title: c.title, company: v.name, domain: v.domain || domain, employeeCount: v.profile.employees, projectId, email: c.email }))} />
+            {v.contacts.length > 3 && <ViewAll onClick={() => setModal("contacts")} />}
+          </span>
+        ) : undefined}>
           <ul className="space-y-4">
             {v.contacts.length === 0 && <li className="text-[13px] text-slate-500">No contacts mapped yet.</li>}
             {v.contacts.slice(0, 3).map((c) => <ContactRow key={c.email || c.name} c={c} company={v.name} onCopy={copy} domain={v.domain || domain} projectId={projectId} employees={v.profile.employees} />)}

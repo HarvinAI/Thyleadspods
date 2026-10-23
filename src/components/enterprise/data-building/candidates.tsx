@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
-  Archive, Ban, Bookmark, ChevronDown, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Shuffle, Target, X,
+  Archive, Ban, ChevronDown, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Shuffle, Target, X,
 } from "lucide-react";
 import { LinkedInGlyph } from "@/components/enterprise/sdr/accounts/ui";
 import DbLeads from "@/components/enterprise/data-building/db-leads";
@@ -130,7 +130,6 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const [move, setMove] = useState<AccountRow[] | null>(null);
   const [busy, setBusy] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
-  const saveKey = `db.candidates.view.${ctx.actor}`;
 
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
 
@@ -142,26 +141,6 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const selected = Array.from(checked.values());
   const setV = (k: keyof View, v: string) => { setView((x) => ({ ...x, [k]: v })); setPage(1); };
   const anyFilter = !!(debQ || profile || view.status || view.industry || view.country || view.missing || view.owner);
-
-  function saveView() {
-    try { localStorage.setItem(saveKey, JSON.stringify({ profile, view, sort, per })); ctx.say(true, "View saved. It opens like this next time."); }
-    catch { ctx.say(false, "Could not save this view in your browser."); }
-  }
-  useEffect(() => {
-    if (params.get("profile") || params.get("status")) return;
-    try {
-      const raw = localStorage.getItem(saveKey);
-      if (!raw) return;
-      const v = JSON.parse(raw) as { profile?: string; view?: View; sort?: string; per?: number };
-      const t = window.setTimeout(() => {
-        if (v.profile) setProfile(v.profile);
-        if (v.view) setView({ ...NO_VIEW, ...v.view });
-        if (v.sort) setSort(v.sort);
-        if (v.per) setPer(v.per);
-      }, 0);
-      return () => window.clearTimeout(t);
-    } catch {}
-  }, [saveKey, params]);
 
   async function bulk(state: "active" | "rejected" | "archived", list: AccountRow[]) {
     if (list.length === 0) { ctx.say(false, "Select accounts first."); return; }
@@ -245,8 +224,6 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
             options={[{ value: "all", label: "All accounts" }, { value: "active", label: "In Active TAL" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
           <div className="ml-auto flex items-center gap-1.5">
             {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setProfile(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
-            <button type="button" onClick={regenerate} disabled={busy === "rescore"} title="Score your database again with the latest ICP rules" className="h-10 w-10 rounded-xl border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-50"><RefreshCw size={15} className={busy === "rescore" ? "animate-spin" : ""} /></button>
-            <button type="button" onClick={saveView} title="Save this view" className="h-10 w-10 rounded-xl border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50"><Bookmark size={15} /></button>
           </div>
         </div>
 
@@ -264,8 +241,8 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
 
         {data && data.stats.all === 0 && !anyFilter ? (
           <EmptyState icon={<Target size={26} />} title={data.summary.accounts === 0 ? "Your database is empty" : "Score your accounts"}
-            body={data.summary.accounts === 0 ? "Build a new ICP to discover accounts, or enrich a sheet you already have." : `${data.unscored.toLocaleString()} accounts haven't been scored against an ICP yet.`}
-            action={data.summary.accounts === 0 ? <Btn variant="primary" onClick={ctx.createProfile} icon={<Plus size={16} />}>Build New ICP</Btn>
+            body={data.summary.accounts === 0 ? "Build a new list to discover accounts, or enrich a sheet you already have." : `${data.unscored.toLocaleString()} accounts haven't been scored against an ICP yet.`}
+            action={data.summary.accounts === 0 ? <Btn variant="primary" onClick={ctx.createProfile} icon={<Plus size={16} />}>Build New List</Btn>
               : <Btn variant="primary" onClick={regenerate} busy={busy === "rescore"}>Score now</Btn>} />
         ) : (
           <TableShell>
