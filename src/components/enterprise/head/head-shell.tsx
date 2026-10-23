@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Building2, CalendarDays, Target, ChevronDown, FileText, LogOut, Mail, Megaphone, Phone,
-  PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Trophy, User, Users, Inbox as InboxIcon, Workflow,
+  PanelLeftClose, PanelLeftOpen, Settings, SquareTerminal, Trophy, User, Users, Inbox as InboxIcon, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -149,11 +149,9 @@ function Sidebar() {
   );
 }
 
-function TopBar() {
+function PageCorner() {
   const pathname = usePathname() || "/";
   const { user, logout } = useAuth();
-  const router = useRouter();
-  const [q, setQ] = useState("");
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -163,14 +161,8 @@ function TopBar() {
   }, []);
   const name = user?.name || user?.email || "";
   return (
-    <header className="h-16 shrink-0 px-8 flex items-center gap-4 border-b border-slate-200/70 bg-white/85 backdrop-blur supports-[backdrop-filter]:bg-white/70 relative z-30">
-      <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/accounts?q=${encodeURIComponent(q.trim())}`); }}
-        className="flex items-center gap-2.5 h-10 w-full max-w-[520px] px-3.5 rounded-xl border border-slate-200 bg-slate-50/80 focus-within:bg-white focus-within:border-slate-300 transition-colors">
-        <Search size={16} className="text-slate-400 shrink-0" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts, SDRs, campaigns, meetings…"
-          className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
-      </form>
-      <div className="ml-auto flex items-center gap-3">
+    <div className="relative z-30 flex justify-end px-8 pt-4 max-w-[1680px]">
+      <div className="flex items-center gap-3">
         {DATA_PAGE.test(pathname) && <CreditsPill compact />}
         <NotificationBell />
         <span className="w-px h-7 bg-slate-200" />
@@ -188,7 +180,7 @@ function TopBar() {
           )}
         </div>
       </div>
-    </header>
+    </div>
   );
 }
 
@@ -204,8 +196,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
       <div className="fixed inset-0 flex bg-[#F6F7F9]">
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
-          <TopBar />
-          <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner />{children}</main>
+          <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><PageCorner />{children}</main>
         </div>
       </div>
     </HeadRangeContext.Provider>
