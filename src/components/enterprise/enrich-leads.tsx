@@ -196,8 +196,8 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
             </div>
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               {email && plan.email.list.length > 0 && <Stat icon={Mail} label="Emails found" value={count("found", "email")} of={plan.email.list.length} />}
-              {phone && plan.phone.list.length > 0 && <Stat icon={Phone} label="Phones found" value={count("found", "phone")} of={plan.phone.list.length} sub={count("pending", "phone") ? `${count("pending", "phone")} arriving in a few minutes` : ""} />}
-              <Stat label="Not found" value={count("not_found")} sub="No credits charged" muted />
+              {phone && plan.phone.list.length > 0 && <Stat icon={Phone} label="Phones found" value={count("found", "phone")} of={plan.phone.list.length} />}
+              <Stat label="Not available" value={count("not_found") + count("pending")} sub="No credits charged" muted />
               {count("no_credits") + count("error") > 0 && <Stat label="Skipped" value={count("no_credits") + count("error")} sub={count("no_credits") ? "Ran out of credits" : "Couldn't reach the service"} warn />}
             </div>
           </div>
@@ -221,7 +221,7 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
             </>
           ) : (
             <>
-              <span className="text-[12.5px] text-slate-500">{phase === "running" ? "Running 4 lookups at a time" : "Phone numbers can take a few minutes to arrive."}</span>
+              <span className="text-[12.5px] text-slate-500">{phase === "running" ? "Running 4 lookups at a time" : "Only details that were found are charged."}</span>
               <button type="button" onClick={onClose} disabled={phase === "running"}
                 className="h-10 px-5 rounded-xl bg-slate-900 text-white text-[13.5px] font-semibold hover:bg-slate-800 disabled:opacity-50 inline-flex items-center gap-2">
                 {phase === "running" ? <><Loader2 size={15} className="animate-spin" />Enriching…</> : "Done"}

@@ -23,7 +23,7 @@ export type Tab = "overview" | "builds" | "exclusions" | "activity" | "candidate
 
 const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
   { key: "overview", label: "Overview" },
-  { key: "candidates", label: "Discovery" },
+  { key: "candidates", label: "Discover" },
   { key: "builds", label: "Enrich" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },

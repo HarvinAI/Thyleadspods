@@ -16,11 +16,12 @@ import {
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
+import { FiltersPanel } from "@/components/enterprise/data-building/active-tal";
 
 type Resp = Base & {
   summary: Summary;
   stats: { total: number; relevant: number; review: number; notRelevant: number; rejected: number; archived: number; all: number; netNew: number };
-  options: { industries: Option[]; countries: Option[]; missing: Option[] };
+  options: { industries: Option[]; countries: Option[]; missing: Option[]; categories?: Option[]; tech?: Option[]; funding?: Option[]; territories?: Option[]; locations?: Option[]; owners?: Array<{ email: string; name: string }> };
   total: number; page: number; pages: number; per: number; items: Row[]; unscored: number;
   formatColumns?: Array<{ key: string; label: string }>;
 };
@@ -124,7 +125,10 @@ export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string })
 
 function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const params = useSearchParams();
-  const [profile, setProfile] = useState(params.get("profile") || "");
+  const [panel, setPanel] = useState<Record<string, string>>(() => { const out: Record<string, string> = {}; const pr = params.get("profile"); if (pr) out.profile = pr; return out; });
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const profile = panel.profile && !panel.profile.includes("|") ? panel.profile : "";
+  const setP = (k: string, v: string) => { setPanel((x) => { const n = { ...x }; if (v) n[k] = v; else delete n[k]; return n; }); setPage(1); };
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
   const [view, setView] = useState<View>({ ...NO_VIEW, status: params.get("status") || "" });
@@ -135,7 +139,6 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const [move, setMove] = useState<AccountRow[] | null>(null);
   const [busy, setBusy] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
-  const [more, setMore] = useState(false);
   const [colsOpen, setColsOpen] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const colKey = `db.discovery.cols.${ctx.actor}`;
@@ -148,14 +151,14 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
 
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
 
-  const query = { view: "candidates", q: debQ, profile, sort, page, per, ...view };
+  const query = { view: "candidates", q: debQ, sort, page, per, status: view.status, state: view.state, ...panel };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
   const rows = data?.items || [];
   const key = (r: AccountRow) => `${r.projectId}|${r.domain}`;
   const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
   const selected = Array.from(checked.values());
   const setV = (k: keyof View, v: string) => { setView((x) => ({ ...x, [k]: v })); setPage(1); };
-  const anyFilter = !!(debQ || profile || view.status || view.industry || view.country || view.missing || view.owner);
+  const anyFilter = !!(debQ || view.status || Object.keys(panel).length);
 
   async function bulk(state: "active" | "rejected" | "archived", list: AccountRow[]) {
     if (list.length === 0) { ctx.say(false, "Select accounts first."); return; }
@@ -195,7 +198,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const st = data?.stats;
   const profiles = data?.profileOptions || [];
   const cols = 4 + OPT_COLS.filter((c) => show(c.key)).length;
-  const moreCount = [view.missing, data?.head ? view.owner : "", view.state && view.state !== "all" ? view.state : ""].filter(Boolean).length;
+  const moreCount = Object.entries(panel).filter(([k, v]) => !(["profile", "industry", "location"].includes(k) && !v.includes("|"))).length;
 
   return (
     <div>
@@ -228,33 +231,21 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
-          <FilterSelect label="ICP" value={profile} onChange={(v) => { setProfile(v); setPage(1); }} allLabel="All" options={profiles.map((p) => ({ value: p.id, label: `${p.name}${p.status === "paused" ? " (paused)" : ""}` }))} />
+          <FilterSelect label="ICP" value={profile} onChange={(v) => setP("profile", v)} allLabel="All" options={profiles.map((p) => ({ value: p.id, label: `${p.name}${p.status === "paused" ? " (paused)" : ""}` }))} />
           <FilterSelect label="Fit" value={view.status} onChange={(v) => setV("status", v)} allLabel="Any"
             options={[{ value: "relevant", label: "Relevant", count: st?.relevant }, { value: "review", label: "Needs review", count: st?.review }, { value: "not_relevant", label: "Not relevant", count: st?.notRelevant }]} />
-          <FilterSelect label="Industry" value={view.industry} onChange={(v) => setV("industry", v)} allLabel="All" options={data?.options.industries || []} />
-          <FilterSelect label="Location" value={view.country} onChange={(v) => setV("country", v)} allLabel="All" options={data?.options.countries || []} />
-          <div className="relative">
-            <button type="button" onClick={() => { setMore((o) => !o); setColsOpen(false); }}
-              className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", moreCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : more ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
-              <SlidersHorizontal size={14} />More filters{moreCount ? ` (${moreCount})` : ""}
-            </button>
-            {more && (
-              <>
-                <div className="fixed inset-0 z-20" onClick={() => setMore(false)} />
-                <div className="absolute left-0 mt-1.5 z-30 w-[300px] bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] p-3 space-y-2">
-                  <FilterSelect label="Data" width={274} value={view.missing} onChange={(v) => setV("missing", v)} allLabel="Any"
-                    options={[{ value: "none", label: "Complete" }, { value: "any", label: "Has gaps" }, ...(data?.options.missing || []).map((o) => ({ ...o, label: `Missing ${o.label || o.value}` }))]} />
-                  {data?.head && <FilterSelect label="SDR" width={274} value={view.owner} onChange={(v) => setV("owner", v)} allLabel="All" options={(data?.projects || []).map((p) => ({ value: p.id, label: p.clientName }))} />}
-                  <FilterSelect label="Show" width={274} value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All accounts" : "Net new"}
-                    options={[{ value: "all", label: "All accounts" }, { value: "active", label: "In Active TAL" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
-                </div>
-              </>
-            )}
-          </div>
+          <FilterSelect label="Industry" value={panel.industry && !panel.industry.includes("|") ? panel.industry : ""} onChange={(v) => setP("industry", v)} allLabel="All" options={data?.options.industries || []} />
+          <FilterSelect label="Location" value={panel.location && !panel.location.includes("|") ? panel.location : ""} onChange={(v) => setP("location", v)} allLabel="All" options={data?.options.countries || []} />
+          <FilterSelect label="Show" value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All accounts" : "Net new"}
+            options={[{ value: "all", label: "All accounts" }, { value: "active", label: "In Active TAL" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
+          <button type="button" onClick={() => { setFiltersOpen(true); setColsOpen(false); }}
+            className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", moreCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+            <SlidersHorizontal size={14} />More filters{moreCount ? ` (${moreCount})` : ""}
+          </button>
           <div className="ml-auto flex items-center gap-1.5">
-            {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setProfile(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+            {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
             <div className="relative">
-              <button type="button" onClick={() => { setColsOpen((o) => !o); setMore(false); }} title="Choose columns" className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", colsOpen ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}><Columns3 size={14} />Columns</button>
+              <button type="button" onClick={() => setColsOpen((o) => !o)} title="Choose columns" className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", colsOpen ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}><Columns3 size={14} />Columns</button>
               {colsOpen && (
                 <>
                   <div className="fixed inset-0 z-20" onClick={() => setColsOpen(false)} />
@@ -378,6 +369,20 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
         )}
       </section>
 
+      {filtersOpen && (
+        <FiltersPanel value={panel} onClose={() => setFiltersOpen(false)} onApply={(f) => { setPanel(Object.fromEntries(Object.entries(f).filter(([, v]) => v))); setPage(1); setFiltersOpen(false); }}
+          include={["profile", "intel", "owner", "stake", "engage", "data"]} subtitle="Find the right accounts in Discover"
+          profiles={profiles} options={{
+            industries: (data?.options.industries || []).map((x) => ({ value: x.value, count: x.count || 0 })),
+            categories: (data?.options.categories || []).map((x) => ({ value: x.value, count: x.count || 0 })),
+            countries: (data?.options.locations || data?.options.countries || []).map((x) => ({ value: x.value, count: x.count || 0 })),
+            tech: (data?.options.tech || []).map((x) => ({ value: x.value, count: x.count || 0 })),
+            funding: (data?.options.funding || []).map((x) => ({ value: x.value, count: x.count || 0 })),
+            territories: (data?.options.territories || []).map((x) => ({ value: x.value, count: x.count || 0 })),
+            owners: data?.options.owners || [],
+            missing: data?.options.missing || [],
+          }} />
+      )}
       {move && <MoveModal ctx={ctx} profiles={profiles} rows={move} onClose={() => setMove(null)} onDone={() => { setMove(null); setChecked(new Map()); ctx.refresh(); }} />}
     </div>
   );

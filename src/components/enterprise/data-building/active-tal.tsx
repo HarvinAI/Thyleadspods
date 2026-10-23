@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
   Building2, Columns3, Download, Eye, Flag, MoreHorizontal, MoreVertical, Plus, Radio, Repeat, Search, ShieldBan, Shuffle,
-  SlidersHorizontal, Sparkles, Target, UserCog, UserMinus, Users, X,
+  ShieldCheck, SlidersHorizontal, Sparkles, Target, UserCog, UserMinus, Users, X,
 } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
@@ -50,13 +50,13 @@ const OUTREACH_CLS: Record<string, string> = {
   Active: "bg-emerald-50 text-emerald-700", Paused: "bg-rose-50 text-rose-600", "Not Started": "bg-rose-50 text-rose-600", "Meeting Booked": "bg-violet-50 text-violet-700",
 };
 
-const PANEL_KEYS = ["industry", "category", "sizeMin", "sizeMax", "revMin", "revMax", "location", "hq", "tech", "funding", "fitMin", "fitMax", "confidence", "signalsMin", "owner", "territory", "stakeMin", "contactableMin", "outreach", "activityDays", "profile", "priority", "addedDays", "card"];
+const PANEL_KEYS = ["missing", "industry", "category", "sizeMin", "sizeMax", "revMin", "revMax", "location", "hq", "tech", "funding", "fitMin", "fitMax", "confidence", "signalsMin", "owner", "territory", "stakeMin", "contactableMin", "outreach", "activityDays", "profile", "priority", "addedDays", "card"];
 const QUICK_KEYS = ["profile", "owner", "territory", "priority", "card", "fitMin", "fitMax"];
 
 const split = (v?: string) => String(v || "").split("|").filter(Boolean);
 const join = (v: string[]) => v.join("|");
 
-function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
+export function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex items-center gap-3 text-left">
       <span className={cx("relative w-11 h-6 rounded-full transition-colors shrink-0", on ? "bg-[#C94C1E]" : "bg-slate-300")}>
@@ -67,7 +67,7 @@ function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boole
   );
 }
 
-function Range({ label, min, max, onMin, onMax, steps, fmt }: { label: string; min: string; max: string; onMin: (v: string) => void; onMax: (v: string) => void; steps: number[]; fmt: (n: number) => string }) {
+export function Range({ label, min, max, onMin, onMax, steps, fmt }: { label: string; min: string; max: string; onMin: (v: string) => void; onMax: (v: string) => void; steps: number[]; fmt: (n: number) => string }) {
   const sel = (v: string, set: (v: string) => void, ph: string) => (
     <select value={v} onChange={(e) => set(e.target.value)} className={cx(inputCls, "h-[52px]")} aria-label={`${label} ${ph}`}>
       <option value="">{ph}</option>
@@ -85,19 +85,23 @@ function Range({ label, min, max, onMin, onMax, steps, fmt }: { label: string; m
 const money = (n: number) => (n >= 1e9 ? `$${n / 1e9}B` : n >= 1e6 ? `$${n / 1e6}M` : `$${n / 1e3}K`);
 const count = (n: number) => n.toLocaleString();
 
-function Field2({ label, children }: { label: string; children: ReactNode }) {
+export function Field2({ label, children }: { label: string; children: ReactNode }) {
   return <div><p className="text-[13px] font-semibold text-slate-600 mb-1.5">{label}</p>{children}</div>;
 }
 
-function FiltersPanel({ data, value, onApply, onClose }: { data: Resp | null; value: Filters; onApply: (f: Filters) => void; onClose: () => void }) {
+export type FilterOptions = { industries?: Opt[]; categories?: Opt[]; countries?: Opt[]; tech?: Opt[]; funding?: Opt[]; territories?: Opt[]; owners?: Array<{ email: string; name: string }>; missing?: Array<{ value: string; label?: string; count?: number }> };
+
+export function FiltersPanel({ options, profiles, value, onApply, onClose, include = ["profile", "intel", "owner", "stake", "engage", "tal"], subtitle = "Find the right accounts quickly" }: {
+  options?: FilterOptions; profiles?: Array<{ id: string; name: string }>; value: Filters; onApply: (f: Filters) => void; onClose: () => void; include?: string[]; subtitle?: string;
+}) {
   const [f, setF] = useState<Filters>(value);
-  const [sec, setSec] = useState("profile");
+  const [sec, setSec] = useState(include[0] || "profile");
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
   const multi = (k: string, opts: string[], ph: string) => <TagInput value={split(f[k])} onChange={(v) => set(k, join(v))} options={opts} placeholder={ph} addLabel="Filter by" />;
   const pick = (k: string, opts: Array<[string, string]>, ph = "Any") => (
     <select value={f[k] || ""} onChange={(e) => set(k, e.target.value)} className={cx(inputCls, "h-[52px]")}><option value="">{ph}</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
   );
-  const o = data?.options;
+  const o = options;
   const SECTIONS: Array<{ key: string; label: string; icon: React.ComponentType<{ size?: number }> }> = [
     { key: "profile", label: "Account Profile", icon: Building2 },
     { key: "intel", label: "Harvin Intelligence", icon: Sparkles },
@@ -105,10 +109,11 @@ function FiltersPanel({ data, value, onApply, onClose }: { data: Resp | null; va
     { key: "stake", label: "Lead Coverage", icon: UserCog },
     { key: "engage", label: "Engagement", icon: Radio },
     { key: "tal", label: "TAL", icon: Target },
-  ];
+    { key: "data", label: "Data Quality", icon: ShieldCheck },
+  ].filter((x) => include.includes(x.key));
   const applied = PANEL_KEYS.filter((k) => f[k]).length;
   return (
-    <Modal title="Filters" subtitle={applied ? `${applied} filter${applied === 1 ? "" : "s"} set` : "Find the right accounts quickly"} onClose={onClose} width={980}
+    <Modal title="Filters" subtitle={applied ? `${applied} filter${applied === 1 ? "" : "s"} set` : subtitle} onClose={onClose} width={980}
       footer={<><button type="button" onClick={() => setF(Object.fromEntries(Object.entries(f).filter(([k]) => !PANEL_KEYS.includes(k))))} className="mr-auto text-[13.5px] font-semibold text-[#C94C1E] hover:underline">Clear All</button>
         <GhostBtn onClick={() => setF(value)}>Reset</GhostBtn><PrimaryBtn onClick={() => onApply(f)}>Apply Filters</PrimaryBtn></>}>
       <div className="grid grid-cols-1 @min-[700px]:grid-cols-[220px_minmax(0,1fr)] gap-6">
@@ -147,8 +152,8 @@ function FiltersPanel({ data, value, onApply, onClose }: { data: Resp | null; va
           {sec === "owner" && (
             <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-5">
               <Field2 label="Owner">
-                <TagInput value={split(f.owner).map((e) => (e === "unassigned" ? "Unassigned" : o?.owners.find((x) => x.email === e)?.name || e))}
-                  onChange={(names) => set("owner", join(names.map((n) => (n === "Unassigned" ? "unassigned" : o?.owners.find((x) => x.name === n)?.email || "")).filter(Boolean)))}
+                <TagInput value={split(f.owner).map((e) => (e === "unassigned" ? "Unassigned" : o?.owners?.find((x) => x.email === e)?.name || e))}
+                  onChange={(names) => set("owner", join(names.map((n) => (n === "Unassigned" ? "unassigned" : o?.owners?.find((x) => x.name === n)?.email || "")).filter(Boolean)))}
                   options={["Unassigned", ...(o?.owners || []).map((x) => x.name)]} placeholder="Select owners" />
               </Field2>
               <Field2 label="Territory">{multi("territory", (o?.territories || []).map((x) => x.value), "Select territories")}</Field2>
@@ -170,12 +175,17 @@ function FiltersPanel({ data, value, onApply, onClose }: { data: Resp | null; va
           {sec === "tal" && (
             <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-5">
               <Field2 label="ICP Profile">
-                <TagInput value={split(f.profile).map((id) => data?.profileOptions.find((p) => p.id === id)?.name || id)}
-                  onChange={(names) => set("profile", join(names.map((n) => data?.profileOptions.find((p) => p.name === n)?.id || "").filter(Boolean)))}
-                  options={(data?.profileOptions || []).map((p) => p.name)} placeholder="Select profiles" />
+                <TagInput value={split(f.profile).map((id) => profiles?.find((p) => p.id === id)?.name || id)}
+                  onChange={(names) => set("profile", join(names.map((n) => profiles?.find((p) => p.name === n)?.id || "").filter(Boolean)))}
+                  options={(profiles || []).map((p) => p.name)} placeholder="Select profiles" />
               </Field2>
               <Field2 label="Priority">{multi("priority", ["high", "medium", "low"], "Any priority")}</Field2>
               <Field2 label="Added to TAL within">{pick("addedDays", [["7", "7 days"], ["30", "30 days"], ["90", "90 days"]], "Any time")}</Field2>
+            </div>
+          )}
+          {sec === "data" && (
+            <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-5">
+              <Field2 label="Data completeness">{pick("missing", [["none", "Complete data"], ["any", "Has gaps"], ...((o?.missing || []).map((m) => [m.value, `Missing ${m.label || m.value}`] as [string, string]))])}</Field2>
             </div>
           )}
         </div>
@@ -538,7 +548,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
         )}
       </section>
 
-      {modal === "filters" && <FiltersPanel data={data} value={filters} onClose={() => setModal("")} onApply={(f) => { setFilters(Object.fromEntries(Object.entries(f).filter(([, v]) => v))); setPage(1); setModal(""); }} />}
+      {modal === "filters" && <FiltersPanel options={data?.options} profiles={data?.profileOptions} value={filters} onClose={() => setModal("")} onApply={(f) => { setFilters(Object.fromEntries(Object.entries(f).filter(([, v]) => v))); setPage(1); setModal(""); }} />}
       {modal === "assign" && <AssignModal ctx={ctx} rows={target} owners={data?.options.owners || []} onClose={() => setModal("")} onDone={() => { setModal(""); setChecked(new Map()); ctx.refresh(); }} />}
       {modal === "export" && <ExportModal ctx={ctx} total={k?.all || 0} filtered={data?.total || 0} selected={selected} filters={{ ...filters, q: debQ, sort }} onClose={() => setModal("")} />}
       {modal === "add" && <AddAccountsModal ctx={ctx} base={data} onClose={() => setModal("")} />}

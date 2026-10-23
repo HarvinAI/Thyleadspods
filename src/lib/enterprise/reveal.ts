@@ -17,6 +17,7 @@ export type RevealResult = {
 export const DEFAULT_ALLOWANCE = 500;
 const NOT_FOUND_TTL = 30 * 86_400_000;
 const PHONE_PENDING_TTL = 60 * 60_000;
+const PHONE_INLINE_WAIT = 40_000;
 const periodKey = () => new Date().toISOString().slice(0, 7);
 
 export async function walletOf(companyId: string) {
@@ -206,7 +207,35 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     return out("error", "", 0, error, (await walletOf(companyId)).balance);
   }
   if (person) await upsertContact({ ...input, title: input.title || person.title || "", employeeCount: person.organization?.estimated_num_employees ? String(person.organization.estimated_num_employees) : "", email: usableEmail(person.email, person.email_status) ? person.email : "", emailStatus: person.email_status || "", source: "apollo" });
-  return out("pending", "", estimate, "Looking for the phone number. It usually arrives within a few minutes.", (await walletOf(companyId)).balance);
+  const settled = await awaitPhone(token, requestId || "", PHONE_INLINE_WAIT);
+  if (settled === "found") {
+    const rec = await RevealRecord.findOne({ companyId, contactKey: key, kind }).select("value").lean<{ value?: string } | null>();
+    return out("revealed", rec?.value || "", estimate, "", (await walletOf(companyId)).balance);
+  }
+  if (settled === "not_found") return out("not_found", "", 0, "No phone number found. No credits used.", (await walletOf(companyId)).balance);
+  return out("pending", "", estimate, "Still checking. It shows here if it's found, and you're only charged then.", (await walletOf(companyId)).balance);
+}
+
+async function awaitPhone(token: string, requestId: string, ms: number): Promise<"found" | "not_found" | "pending"> {
+  const key = (process.env.APOLLO_API_KEY || "").trim();
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 3500));
+    const rec = await RevealRecord.findOne({ $or: [{ token }, { apolloRequestId: requestId || "__none__" }], kind: "phone" }).select("status").lean<{ status: string } | null>();
+    if (rec && rec.status === "revealed") return "found";
+    if (rec && rec.status !== "pending") return "not_found";
+    if (!key || !requestId) continue;
+    try {
+      const r = await fetch(`https://api.apollo.io/api/v1/webhook_result/${encodeURIComponent(requestId)}`, { headers: { "X-Api-Key": key }, cache: "no-store" });
+      if (!r.ok) continue;
+      const j = await r.json().catch(() => null) as { webhook_status?: string; webhook_result?: { status?: string } } | null;
+      const status = String(j?.webhook_result?.status || j?.webhook_status || "").toLowerCase();
+      if (!j || !/success|failed|error|complete/.test(status)) continue;
+      const res = await completePhone(token, j.webhook_result || j);
+      if (res.handled) return res.phone ? "found" : "not_found";
+    } catch {}
+  }
+  return "pending";
 }
 
 export type PhoneCompletion = { handled: boolean; companyId: string; projectId: string; phone: string; input: RevealInput };

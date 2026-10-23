@@ -210,13 +210,13 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
   }
 
   if (st.status === "pending") {
-    return <span className={cx("inline-flex items-center gap-1.5 text-[12px] text-slate-500", className)} title={st.message}><Loader2 size={12} className="animate-spin" /> Finding phone…</span>;
+    return <span className={cx("inline-flex items-center text-[12px] text-slate-400", className)} title="Not found yet. If it turns up, it appears here and only then are credits charged.">Not available</span>;
   }
 
   if (st.status === "not_found" || st.status === "no_credits" || st.status === "error") {
     return (
       <span className={cx("inline-flex items-center gap-1.5 text-[12px]", st.status === "not_found" ? "text-slate-400" : "text-amber-700", className)} title={st.message}>
-        {st.status === "not_found" ? (kind === "email" ? "No email found" : "No phone found") : st.status === "no_credits" ? "Not enough credits" : "Couldn't reveal"}
+        {st.status === "not_found" ? "Not available" : st.status === "no_credits" ? "Not enough credits" : "Couldn't reveal"}
         {st.status !== "not_found" && <button type="button" onClick={() => void run()} className="underline underline-offset-2 hover:text-amber-900">Retry</button>}
       </span>
     );
@@ -229,7 +229,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
       className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[12px] font-semibold whitespace-nowrap transition-colors",
         disabled ? "border-slate-200 text-slate-300 cursor-not-allowed" : "border-[#C94C1E]/40 text-[#C94C1E] bg-[#FEF6F1] hover:bg-[#FBE7DB]", className)}>
       {st.status === "loading" ? <Loader2 size={12} className="animate-spin" /> : <Lock size={12} />}
-      {kind === "email" ? "Reveal email" : "Reveal phone"}
+      {st.status === "loading" ? "Revealing…" : kind === "email" ? "Reveal email" : "Reveal phone"}
     </button>
   );
 }

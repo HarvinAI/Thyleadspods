@@ -152,7 +152,7 @@ export function seniorityOf(title: string): string {
   const t = title.toLowerCase();
   if (!t) return "";
   if (/\b(ceo|cto|cfo|coo|cmo|cro|cio|ciso|chief)\b/.test(t)) return "C-Level";
-  if (/founder|owner/.test(t)) return "Founder";
+  if (/founder/.test(t) || (/\bowner\b/.test(t) && !/(product|process|account|project|business process|data|service|content)\s+owner/.test(t))) return "Founder";
   if (/\b(vp|vice president|svp|evp|president)\b/.test(t)) return "VP";
   if (/\bhead\b/.test(t)) return "Head";
   if (/director/.test(t)) return "Director";

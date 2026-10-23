@@ -47,6 +47,28 @@ export async function companyOwners(me: SdrIdentity): Promise<{ owners: TalOwner
   return { owners, byProject };
 }
 
+export function talRowOf(
+  u: UniverseEntry,
+  r: TalDoc & { ownerEmail?: string; ownerName?: string; ownerCleared?: boolean },
+  people: SdrLeadRow[],
+  byProject: Map<string, TalOwner>,
+  profileName: Map<string, string>,
+): TalRow {
+  const owner = r.ownerEmail ? { email: r.ownerEmail, name: r.ownerName || r.ownerEmail } : r.ownerCleared ? null : byProject.get(r.projectId) || null;
+  return {
+    projectId: u.row.projectId, domain: u.row.domain, name: u.row.name, workspace: u.row.clientName,
+    profileId: r.profileId || "", profileName: r.profileId ? profileName.get(r.profileId) || "Deleted profile" : "",
+    score: r.score || 0, confidence: r.confidence || "", status: r.status || "", priority: r.priority || "medium",
+    ownerEmail: owner?.email || "", ownerName: owner?.name || "", territory: u.territory,
+    stakeholders: people.length, contactable: people.filter((p) => p.email || p.phone).length, people: people.slice(0, 3).map((p) => p.name),
+    signals: u.signals, outreach: outreachOf(u.row.stage),
+    lastActivity: u.row.activity.at || iso(r.updatedAt), lastActivityText: u.row.activity.text || "",
+    addedAt: iso(r.addedToTalAt),
+    industry: u.row.industry, category: u.category, location: u.row.location, country: u.row.country, hq: u.hq,
+    employees: u.row.employees, revenue: u.row.revenue, tech: u.row.tech, funding: u.funding, missing: r.missing || [],
+  };
+}
+
 export async function buildTal(me: SdrIdentity, universe: Map<string, UniverseEntry>, profileName: Map<string, string>, fresh = false): Promise<TalContext> {
   const [recs, book, own] = await Promise.all([
     TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).lean<Array<TalDoc & { ownerEmail?: string; ownerName?: string; stakeholdersFollow?: boolean; ownerCleared?: boolean }>>(),
@@ -64,20 +86,7 @@ export async function buildTal(me: SdrIdentity, universe: Map<string, UniverseEn
     const k = keyOf(r.projectId, r.domain);
     const u = universe.get(k);
     if (!u) continue;
-    const people = leadsByKey.get(k) || [];
-    const owner = r.ownerEmail ? { email: r.ownerEmail, name: r.ownerName || r.ownerEmail } : r.ownerCleared ? null : own.byProject.get(r.projectId) || null;
-    rows.push({
-      projectId: u.row.projectId, domain: u.row.domain, name: u.row.name, workspace: u.row.clientName,
-      profileId: r.profileId || "", profileName: r.profileId ? profileName.get(r.profileId) || "Deleted profile" : "",
-      score: r.score || 0, confidence: r.confidence || "", status: r.status || "", priority: r.priority || "medium",
-      ownerEmail: owner?.email || "", ownerName: owner?.name || "", territory: u.territory,
-      stakeholders: people.length, contactable: people.filter((p) => p.email || p.phone).length, people: people.slice(0, 3).map((p) => p.name),
-      signals: u.signals, outreach: outreachOf(u.row.stage),
-      lastActivity: u.row.activity.at || iso(r.updatedAt), lastActivityText: u.row.activity.text || "",
-      addedAt: iso(r.addedToTalAt),
-      industry: u.row.industry, category: u.category, location: u.row.location, country: u.row.country, hq: u.hq,
-      employees: u.row.employees, revenue: u.row.revenue, tech: u.row.tech, funding: u.funding, missing: r.missing || [],
-    });
+    rows.push(talRowOf(u, r, leadsByKey.get(k) || [], own.byProject, profileName));
   }
   return { rows, leadsByKey, owners: own.owners };
 }
