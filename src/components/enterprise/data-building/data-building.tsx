@@ -17,6 +17,7 @@ import BuildView from "@/components/enterprise/data-building/build-view";
 import BuildsList from "@/components/enterprise/data-building/builds-list";
 import JourneyPicker from "@/components/enterprise/data-building/journeys";
 import ProfileEditor from "@/components/enterprise/data-building/profile-editor";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 export type Tab = "overview" | "builds" | "exclusions" | "activity" | "candidates" | "tal" | "leads";
 
@@ -113,6 +114,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
             <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-end gap-3 shrink-0">
               <UsageBar used={s?.talCompany || 0} limit={s?.limit || 5000} compact />
               <div ref={setHeaderSlot} className="flex flex-wrap items-center gap-2.5 empty:hidden" />
+              <HeadCorner />
             </div>
           </div>
 

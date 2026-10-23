@@ -14,6 +14,7 @@ import { RangePicker } from "@/components/enterprise/command-center/command-cent
 import { cx } from "@/components/enterprise/head/kit";
 import { greetingFor, type AttentionItem, type CommandCenterPayload, type Delta, type FunnelStage, type ScheduleItem } from "@/lib/enterprise/command-center";
 import { useCcData } from "@/components/enterprise/head/cc/shared";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 const C = {
   amber: "#C94C1E",
@@ -332,10 +333,14 @@ export default function HeadCommandCenter() {
   return (
     <div className="min-h-full">
       <div className="px-8 pt-6 pb-10 max-w-[1680px] space-y-5">
-        <div className="flex items-end justify-between gap-6 flex-wrap pb-5 border-b" style={{ borderColor: C.line }}>
+        <div className="pb-5 border-b" style={{ borderColor: C.line }}>
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.amber }}>{data?.company ? `${data.company} · ` : ""}Command Center</p>
+          <HeadCorner />
+        </div>
+        <div className="flex items-end justify-between gap-6 flex-wrap">
           <div className="min-w-0">
-            <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em]" style={{ color: C.amber }}>{data?.company ? `${data.company} · ` : ""}Command Center</p>
-            <h1 className="mt-1.5 text-[28px] leading-tight font-semibold tracking-tight" style={{ color: C.ink }}>{greetingFor()}, {firstName}</h1>
+            <h1 className="mt-0.5 text-[28px] leading-tight font-semibold tracking-tight" style={{ color: C.ink }}>{greetingFor()}, {firstName}</h1>
             <p className="text-[14px] mt-1" style={{ color: C.muted }}>{today}{data?.range.label ? ` · Showing ${data.range.label}` : ""}</p>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
@@ -346,6 +351,7 @@ export default function HeadCommandCenter() {
             )}
             <RangePicker preset={preset} range={range} onChange={setRange} compact />
           </div>
+        </div>
         </div>
 
         {error && <ErrorBox error={error} onRetry={() => void reload()} />}

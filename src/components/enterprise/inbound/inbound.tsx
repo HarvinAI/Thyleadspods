@@ -16,6 +16,7 @@ import RoutingTest from "@/components/enterprise/inbound/routing-test";
 import Connect from "@/components/enterprise/inbound/connect";
 import SourceDetail from "@/components/enterprise/inbound/source-detail";
 import Activity from "@/components/enterprise/inbound/activity";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 export type InTab = "overview" | "enquiries" | "qualification" | "routing" | "connect" | "activity";
 
@@ -74,9 +75,12 @@ export default function Inbound() {
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
       {focused || (
         <>
-          <div className="mb-4">
-            <h1 className="text-[28px] leading-tight font-semibold text-slate-900">Inbound</h1>
-            <p className="text-[14.5px] text-slate-500 mt-1">Capture enquiries from your website, qualify them, and route every good lead to the right SDR.</p>
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="text-[28px] leading-tight font-semibold text-slate-900">Inbound</h1>
+              <p className="text-[14.5px] text-slate-500 mt-1">Capture enquiries from your website, qualify them, and route every good lead to the right SDR.</p>
+            </div>
+            <HeadCorner />
           </div>
           <nav className="flex items-end gap-1 border-b border-slate-200 mb-5 overflow-x-auto overflow-y-hidden" aria-label="Inbound sections">
             {TABS.map((t) => (

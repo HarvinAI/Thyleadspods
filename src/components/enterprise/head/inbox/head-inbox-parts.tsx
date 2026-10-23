@@ -7,6 +7,7 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { DEMO_INBOX_LABELS } from "@/lib/enterprise/head-demo-inbox";
 import { useAuth } from "@/lib/auth-context";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 export function HeadInboxFrame({ top, toggle, sync, children }: { top?: ReactNode; toggle: ReactNode; sync?: ReactNode; children: ReactNode }) {
   return (
@@ -14,7 +15,10 @@ export function HeadInboxFrame({ top, toggle, sync, children }: { top?: ReactNod
       <div className="flex items-start justify-between gap-6 shrink-0">
         <div className="min-w-0 flex-1">{top}</div>
         <div className="flex flex-col items-end gap-3 shrink-0">
-          <p className="text-[14px] italic text-slate-500">“Stay in the loop. Move the team forward.”</p>
+          <div className="flex items-center gap-5">
+            <p className="text-[14px] italic text-slate-500 hidden @min-[1100px]:block">“Stay in the loop. Move the team forward.”</p>
+            <HeadCorner />
+          </div>
           <div className="flex items-center gap-3 p-2 rounded-2xl bg-white border border-slate-200/80">
             {toggle}
             {sync}

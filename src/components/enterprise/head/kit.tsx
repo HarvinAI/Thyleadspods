@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Download, Search, Sparkles } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 export type Tone = "blue" | "green" | "purple" | "orange" | "red" | "pink" | "amber" | "slate" | "sky" | "teal";
 
@@ -50,14 +51,17 @@ export function ViewLink({ href, children = "View all" }: { href?: string; child
 
 export function Breadcrumb({ items }: { items: Array<{ label: string; href?: string }> }) {
   return (
-    <nav className="flex items-center gap-1.5 text-[13px] text-slate-500 mb-3">
-      {items.map((it, i) => (
-        <span key={it.label} className="flex items-center gap-1.5">
-          {i > 0 && <ChevronRight size={13} className="text-slate-400" />}
-          {it.href ? <Link href={it.href} className="hover:text-slate-800">{it.label}</Link> : <span className="text-slate-700 underline underline-offset-2">{it.label}</span>}
-        </span>
-      ))}
-    </nav>
+    <div className="flex items-center justify-between gap-4 mb-3">
+      <nav className="flex items-center gap-1.5 text-[13px] text-slate-500 min-w-0">
+        {items.map((it, i) => (
+          <span key={it.label} className="flex items-center gap-1.5">
+            {i > 0 && <ChevronRight size={13} className="text-slate-400" />}
+            {it.href ? <Link href={it.href} className="hover:text-slate-800">{it.label}</Link> : <span className="text-slate-700 underline underline-offset-2">{it.label}</span>}
+          </span>
+        ))}
+      </nav>
+      <HeadCorner />
+    </div>
   );
 }
 
@@ -81,8 +85,11 @@ export function PageHeader({ icon: Icon, tone = "orange", title, subtitle, right
           </div>
         </div>
         <div className="flex flex-col items-end gap-3">
+          <div className="flex items-center gap-4 flex-wrap justify-end">
+            {right && <div className="flex items-center gap-2 flex-wrap justify-end">{right}</div>}
+            {!breadcrumb && <HeadCorner />}
+          </div>
           {quote && <p className="max-w-md text-right text-[14px] italic text-slate-500 leading-relaxed">“{quote}”</p>}
-          {right && <div className="flex items-center gap-2 flex-wrap justify-end">{right}</div>}
         </div>
       </div>
     </div>

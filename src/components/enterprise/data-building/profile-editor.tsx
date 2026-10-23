@@ -6,6 +6,7 @@ import { Btn, dbPost, useDb, type Base } from "@/components/enterprise/data-buil
 import IcpForm, { draftFromProfile, icpErrors, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import type { IcpProfileDto } from "@/lib/enterprise/data-building-rules";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 export default function ProfileEditor({ ctx, id, onExit }: { ctx: Ctx; id: string; onExit: () => void }) {
   const { data, error } = useDb<Base & { profile: IcpProfileDto }>(ctx.actor, { view: "profile", id }, 0);
@@ -34,7 +35,10 @@ export default function ProfileEditor({ ctx, id, onExit }: { ctx: Ctx; id: strin
 
   return (
     <div className="max-w-[1180px]">
-      <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800 mb-2"><ArrowLeft size={15} />ICP Enrichment</button>
+      <div className="flex items-center justify-between gap-4 mb-2">
+        <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={15} />ICP Enrichment</button>
+        <HeadCorner />
+      </div>
       <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight mb-1">Edit ICP profile</h1>
       <p className="text-[14px] text-slate-500 mb-6">Changes apply to new builds straight away. Re-score to update existing recommendations.</p>
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{error}</p>}

@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  Building2, CalendarDays, Target, ChevronDown, FileText, LogOut, Mail, Megaphone, Phone,
-  PanelLeftClose, PanelLeftOpen, Settings, SquareTerminal, Trophy, User, Users, Inbox as InboxIcon, Workflow,
+  Building2, CalendarDays, Target, FileText, LogOut, Mail, Megaphone, Phone,
+  PanelLeftClose, PanelLeftOpen, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -13,8 +13,7 @@ import { useSidebar } from "@/lib/sidebar-context";
 import { DEFAULT_PRESET, resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise/command-center";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
-import NotificationBell from "@/components/enterprise/head/notification-bell";
-import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
+import { HeadCornerProvider } from "@/components/enterprise/head/head-corner";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
 export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[]; subs?: HeadNavSub[] };
@@ -149,41 +148,6 @@ function Sidebar() {
   );
 }
 
-function PageCorner() {
-  const pathname = usePathname() || "/";
-  const { user, logout } = useAuth();
-  const [menu, setMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onDoc = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(false); };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, []);
-  const name = user?.name || user?.email || "";
-  return (
-    <div className="relative z-30 flex justify-end px-8 pt-4 max-w-[1680px]">
-      <div className="flex items-center gap-3">
-        {DATA_PAGE.test(pathname) && <CreditsPill compact />}
-        <NotificationBell />
-        <span className="w-px h-7 bg-slate-200" />
-        <div ref={menuRef} className="relative">
-          <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-2 rounded-xl pl-1 pr-1.5 py-1 hover:bg-slate-100 transition-colors" aria-label="Account menu">
-            <Avatar name={name} size={34} />
-            <ChevronDown size={15} className="text-slate-500" />
-          </button>
-          {menu && (
-            <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40">
-              <Link href="/profile" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><User size={15} /> My Profile</Link>
-              <Link href="/members" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><Settings size={15} /> Team Settings</Link>
-              <button type="button" onClick={logout} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-rose-600 hover:bg-rose-50"><LogOut size={15} /> Sign out</button>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function HeadShell({ children }: { children: ReactNode }) {
   const [preset, setPreset] = useState<RangePreset>(DEFAULT_PRESET);
   const [range, setRange] = useState<DateRange>(() => resolveRange(DEFAULT_PRESET));
@@ -196,7 +160,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
       <div className="fixed inset-0 flex bg-[#F6F7F9]">
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
-          <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><PageCorner />{children}</main>
+          <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{children}</HeadCornerProvider></main>
         </div>
       </div>
     </HeadRangeContext.Provider>

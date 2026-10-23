@@ -9,6 +9,7 @@ import SheetCard, { canonicalRows, coverage, uploadProblems, type SheetUpload } 
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { estimateMinutes, normDomain, resolveColumn } from "@/lib/enterprise/build-fields";
 import { fmtCompact, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 type CompanyCtx = { overview: string; products: string; won: string; lost: string; clients: string; dnc: string };
 const EMPTY_CTX: CompanyCtx = { overview: "", products: "", won: "", lost: "", clients: "", dnc: "" };
@@ -176,7 +177,10 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
 
   return (
     <div className="max-w-[1320px]">
-      <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900 mb-3"><ArrowLeft size={15} />Data Building</button>
+      <div className="flex items-center justify-between gap-4 mb-3">
+        <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button>
+        <HeadCorner />
+      </div>
       <div className="mb-6">
         <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{journey === "enrich" ? "Enrich existing data" : "Generate from scratch"}</p>
         <h1 className="text-[26px] leading-tight font-semibold text-slate-900 mt-1">{journey === "enrich" ? "Enrich accounts and leads" : "Generate accounts and leads"}</h1>
