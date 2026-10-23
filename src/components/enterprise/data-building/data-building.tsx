@@ -22,8 +22,8 @@ export type Tab = "overview" | "builds" | "exclusions" | "activity" | "candidate
 
 const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
   { key: "overview", label: "Overview" },
-  { key: "candidates", label: "New Recommendations" },
-  { key: "builds", label: "Build New ICP" },
+  { key: "candidates", label: "Database" },
+  { key: "builds", label: "ICP Enrichment" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },
 ];
@@ -122,7 +122,6 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
                 className={cx("relative h-11 px-4 text-[14px] font-semibold whitespace-nowrap transition-colors", tab === t.key ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
                 {t.label}
                 {t.key === "tal" && s ? <span className="ml-1.5 text-[11.5px] font-bold text-slate-400 tabular-nums">{s.tal.toLocaleString()}</span> : null}
-                {t.key === "candidates" && ov.data?.metrics ? <span className="ml-1.5 text-[11.5px] font-bold text-slate-400 tabular-nums">{ov.data.metrics.newRecommendations.toLocaleString()}</span> : null}
                 {tab === t.key && <span className="absolute left-2 right-2 -bottom-px h-[2px] rounded-t bg-slate-900" />}
               </button>
             ))}

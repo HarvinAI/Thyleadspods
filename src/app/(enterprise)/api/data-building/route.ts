@@ -346,7 +346,7 @@ export async function GET(req: NextRequest) {
     for (const r of recs) {
       const u = universe.get(keyOf(r.projectId, r.domain));
       if (!u) continue;
-      if (state ? r.state !== state : r.state !== "candidate") continue;
+      if (state === "all" ? !(r.state === "candidate" || r.state === "active") : state ? r.state !== state : r.state !== "candidate") continue;
       pool.push({ u, r });
     }
     const filtered = pool.filter(({ u, r }) =>
@@ -388,10 +388,16 @@ export async function GET(req: NextRequest) {
       else if (r.status === "review") stat.review += 1;
       else stat.notRelevant += 1;
     }
-    for (const r of recs) { if (r.state === "rejected") stat.rejected += 1; if (r.state === "archived") stat.archived += 1; }
+    let netNew = 0, everything = 0;
+    for (const r of recs) {
+      if (r.state === "rejected") stat.rejected += 1;
+      if (r.state === "archived") stat.archived += 1;
+      if (!universe.has(keyOf(r.projectId, r.domain))) continue;
+      if (r.state === "candidate") { netNew += 1; everything += 1; } else if (r.state === "active") everything += 1;
+    }
     const missingOpts = countBy(pool.map((x) => x.r), (r) => r.missing || []).filter((o) => o.value).sort((a, b) => b.count - a.count);
     return NextResponse.json({
-      ...base, summary: s, stats: stat,
+      ...base, summary: s, stats: { ...stat, all: everything, netNew },
       options: {
         industries: countBy(pool, (x) => x.u.row.industry).filter((o) => o.value).sort((a, b) => b.count - a.count).slice(0, 60),
         countries: countBy(pool, (x) => x.u.row.country).filter((o) => o.value).sort((a, b) => b.count - a.count).slice(0, 60),
@@ -399,7 +405,7 @@ export async function GET(req: NextRequest) {
       },
       total: filtered.length, page: p, pages, per,
       formatColumns: formatCols,
-      items: filtered.slice(from, from + per).map(({ u, r }) => ({ ...rowOut(u, r, profileName), fields: fieldsOf(u.raw, formatCols) })),
+      items: filtered.slice(from, from + per).map(({ u, r }) => ({ ...rowOut(u, r, profileName), fields: fieldsOf(u.raw, formatCols), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" })),
       unscored: Math.max(0, universe.size - recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).length),
     });
   }
@@ -437,6 +443,33 @@ export async function GET(req: NextRequest) {
       })
       .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
     return NextResponse.json({ ...base, profileId, items: hits.slice(0, 50), total: hits.length });
+  }
+
+  if (view === "dbleads") {
+    const recs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds } }).select("projectId domain state").lean<Array<Item & { state?: string }>>();
+    const stateBy = new Map(recs.map((r) => [keyOf(r.projectId, r.domain), r.state || "candidate"]));
+    const book = await loadLeadBook(me, fresh);
+    const seg = sp.get("segment") || "all";
+    const owner = sp.get("owner") || "";
+    const contact = sp.get("contact") || "";
+    const isNew = (l: { projectId: string; accountDomain: string }) => (stateBy.get(keyOf(l.projectId, l.accountDomain)) || "candidate") === "candidate";
+    const live = book.rows.filter((l) => { const st = stateBy.get(keyOf(l.projectId, l.accountDomain)); return st !== "rejected" && st !== "archived"; });
+    const ql = q.toLowerCase();
+    const filtered = live.filter((l) => (seg !== "new" || isNew(l))
+      && (!owner || l.projectId === owner)
+      && (!contact || (contact === "email" ? !!l.email : contact === "phone" ? !!l.phone : contact === "linkedin" ? !!l.linkedin : contact === "none" ? !l.email && !l.phone : true))
+      && (!ql || [l.name, l.email, l.title, l.accountName, l.accountDomain].some((v) => (v || "").toLowerCase().includes(ql))));
+    filtered.sort((a, b) => a.accountName.localeCompare(b.accountName) || a.name.localeCompare(b.name));
+    const { pages, page: p, from } = clampPage(filtered.length, page, per);
+    return NextResponse.json({
+      ...base,
+      stats: { all: live.length, netNew: live.filter(isNew).length },
+      total: filtered.length, page: p, pages, per,
+      items: filtered.slice(from, from + per).map((l) => ({
+        id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
+        accountName: l.accountName, accountDomain: l.accountDomain, location: l.location || l.country, owner: l.owner, inTal: !isNew(l),
+      })),
+    });
   }
 
   if (view === "leads") {

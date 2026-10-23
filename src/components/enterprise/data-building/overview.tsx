@@ -101,7 +101,7 @@ export default function Overview({ ctx, data, loading, error, onStart }: { ctx: 
 
       <div className="grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1050px]:grid-cols-5 gap-4">
         <Kpi label="Active Accounts" value={dots(m?.active)} tone="text-emerald-600" sub={`${(m?.available ?? 0).toLocaleString()} available`} onClick={() => ctx.go("tal")} />
-        <Kpi label="New Recommendations" value={dots(m?.newRecommendations)} tone="text-[#C94C1E]" sub="High fit accounts" onClick={() => ctx.go("candidates", { status: "relevant" })} />
+        <Kpi label="Net New accounts" value={dots(m?.newRecommendations)} tone="text-[#C94C1E]" sub="High fit, not in Active TAL" onClick={() => ctx.go("candidates", { status: "relevant" })} />
         <Kpi label="Stakeholders Mapped" value={dots(m?.stakeholders)} tone="text-emerald-600" sub={`${m?.perAccount ?? 0} per account`} onClick={() => ctx.go("leads")} />
         <Kpi label="Contactable Stakeholders" value={dots(m?.contactable)} tone="text-emerald-600" sub={`${m?.contactablePct ?? 0}% have email or phone`} onClick={() => ctx.go("leads")} />
         <Kpi label="TAL Changes (This month)" value={loading || !m ? "…" : <><span className="text-[#C94C1E]">{m.changes.toLocaleString()}</span><span className="text-slate-900"> / {m.changeLimit.toLocaleString()}</span></>}

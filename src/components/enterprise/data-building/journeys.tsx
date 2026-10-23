@@ -28,7 +28,7 @@ export default function JourneyPicker({ onPick, onBack, full }: { onPick: (j: "e
       {full && (
         <>
           {onBack && <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900 mb-3"><ArrowLeft size={15} />Data Building</button>}
-          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">New build</h1>
+          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">Build New ICP</h1>
           <p className="text-[14px] text-slate-500 mt-1 mb-6">Choose how you want to start.</p>
         </>
       )}
