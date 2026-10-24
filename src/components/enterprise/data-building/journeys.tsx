@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, FileSpreadsheet, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, FileSpreadsheet, Search } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
@@ -10,20 +10,20 @@ const JOURNEYS = [
     icon: FileSpreadsheet,
     title: "Enrich existing data",
     body: "You have an accounts sheet, a leads sheet, or both. Fill missing fields, find decision-makers and score every account.",
-    steps: ["ICP and lead titles", "Upload and map columns", "Review and start"],
+    steps: ["Upload", "Lead titles", "Review and start"],
     cta: "Enrich my data",
   },
   {
     key: "generate" as const,
     icon: Search,
     title: "Generate from scratch",
-    body: "No list yet. Describe your company and target customers, and Harvin finds matching accounts and their decision-makers.",
-    steps: ["Your company", "Target companies and titles", "Review and start"],
+    body: "No list yet. Tell Harvin which companies and roles to target, and it finds matching accounts and their decision-makers.",
+    steps: ["Target companies and titles", "Review and start"],
     cta: "Generate accounts",
   },
 ];
 
-export default function JourneyPicker({ onPick, onBack, full }: { onPick: (j: "enrich" | "generate") => void; onBack?: () => void; full?: boolean }) {
+export default function JourneyPicker({ onPick, onBack, full, onCompany }: { onPick: (j: "enrich" | "generate") => void; onBack?: () => void; full?: boolean; onCompany?: () => void }) {
   return (
     <section className={cx(full && "max-w-[1100px]")}>
       {full && (
@@ -33,7 +33,12 @@ export default function JourneyPicker({ onPick, onBack, full }: { onPick: (j: "e
           <p className="text-[14px] text-slate-500 mt-1 mb-6">Choose how you want to start.</p>
         </>
       )}
-      {!full && <h3 className="text-[15px] font-semibold text-slate-900 mb-3">Start a new build</h3>}
+      {!full && (
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <h3 className="text-[15px] font-semibold text-slate-900">Start a new build</h3>
+          {onCompany && <button type="button" onClick={onCompany} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-600 hover:text-slate-900"><Building2 size={15} />Company profile</button>}
+        </div>
+      )}
       <div className="grid grid-cols-1 @min-[860px]:grid-cols-2 gap-4">
         {JOURNEYS.map((j) => {
           const Icon = j.icon;

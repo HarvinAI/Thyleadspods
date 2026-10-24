@@ -36,14 +36,14 @@ function resolveColumns(fields: BuildField[], used: string[], columns: Col[]): {
 
 export type ImportAccount = { domain: string; company: string; fields: Record<string, string> };
 
-export async function mergeAccounts(projectId: string, input: ImportAccount[]): Promise<{ added: number; updated: number; filled: number }> {
+export async function mergeAccounts(projectId: string, input: ImportAccount[], extraFields: BuildField[] = []): Promise<{ added: number; updated: number; filled: number }> {
   await connectDB();
   const doc = await AccountsSheet.findOne({ projectId }).select("rows columns manualDnc removedDomains")
     .lean<{ rows?: Array<{ domain: string; company?: string; dnc?: boolean; rootKey?: string; extras?: Record<string, unknown> }>; columns?: Col[]; manualDnc?: string[]; removedDomains?: string[] } | null>();
   const rows = (doc?.rows || []).map((r) => ({ ...r, extras: { ...(r.extras || {}) } }));
   const byDomain = new Map(rows.map((r, i) => [normalizeDomain(r.domain), i]));
   const used = Array.from(new Set(input.flatMap((r) => Object.keys(r.fields).filter((k) => String(r.fields[k] || "").trim()))));
-  const { map, columns } = resolveColumns(ACCOUNT_FIELDS, Array.from(new Set(["company_name", "domain", ...used])), doc?.columns || []);
+  const { map, columns } = resolveColumns([...ACCOUNT_FIELDS, ...extraFields], Array.from(new Set(["company_name", "domain", ...extraFields.map((f) => f.key), ...used])), doc?.columns || []);
   const dnc = new Set((doc?.manualDnc || []).map(normalizeDomain));
   const removed = new Set((doc?.removedDomains || []).map(normalizeDomain));
   let added = 0, updated = 0, filled = 0;

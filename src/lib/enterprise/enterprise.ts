@@ -195,6 +195,21 @@ export async function ensureSdrProject(input: {
   return id;
 }
 
+export function poolProjectId(companyId: string): string {
+  return `${companyId}__pool`;
+}
+
+export async function ensurePoolProject(companyId: string): Promise<string> {
+  await connectDB();
+  const id = poolProjectId(companyId);
+  await Project.updateOne(
+    { id },
+    { $setOnInsert: { id, companyId, sdrEmail: "", clientName: "Company pool", clientId: "", assignedPod: "", assignedMembers: [], monthlyTargetInternal: 0, monthlyTargetExternal: 0, weeklyTargetExternal: 0 } },
+    { upsert: true },
+  );
+  return id;
+}
+
 export async function removeSdrProject(companyId: string, email: string): Promise<void> {
   await connectDB();
   await Project.deleteOne({ id: sdrProjectId(companyId, email) });

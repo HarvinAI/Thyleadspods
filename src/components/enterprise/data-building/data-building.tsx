@@ -17,6 +17,7 @@ import BuildView from "@/components/enterprise/data-building/build-view";
 import BuildsList from "@/components/enterprise/data-building/builds-list";
 import JourneyPicker from "@/components/enterprise/data-building/journeys";
 import ProfileEditor from "@/components/enterprise/data-building/profile-editor";
+import CompanyProfile from "@/components/enterprise/data-building/company-profile";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 export type Tab = "overview" | "builds" | "exclusions" | "activity" | "candidates" | "tal" | "leads";
@@ -95,11 +96,12 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   };
 
   const s = ov.data?.summary;
-  const focused = section === "building" && (mode === "start" || mode === "enrich" || mode === "generate" || !!buildId || !!editId);
+  const focused = section === "building" && (mode === "start" || mode === "enrich" || mode === "generate" || mode === "company" || !!buildId || !!editId);
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px] @container">
       {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
+      {section === "building" && mode === "company" && <CompanyProfile ctx={ctx} onDone={() => go("overview")} onBack={() => go("overview")} />}
       {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }))} />}
       {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("builds")} />}
       {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("builds")} />}

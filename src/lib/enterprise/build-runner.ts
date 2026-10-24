@@ -10,13 +10,15 @@ import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-imp
 import { ACCOUNT_FIELDS } from "@/lib/enterprise/build-fields";
 import { priorityFor } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
-import { spendUpTo, walletOf } from "@/lib/enterprise/reveal";
+import { reveal, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
+import { isLlmLive, llm } from "@/lib/onboarding/llm";
 
-export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
+export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "extras" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
 
 export const ENRICH_STAGES: Array<{ key: StageKey; label: string }> = [
   { key: "analyse", label: "Analysing uploaded data" },
   { key: "enrich_accounts", label: "Enriching account information" },
+  { key: "extras", label: "Researching the columns you added" },
   { key: "find_leads", label: "Finding relevant leads" },
   { key: "enrich_leads", label: "Enriching lead information" },
   { key: "fill", label: "Filling missing fields" },
@@ -36,6 +38,8 @@ export const GENERATE_STAGES: Array<{ key: StageKey; label: string }> = [
 ];
 
 const CHUNK = 200;
+const RESEARCH_CHUNK = 5;
+const EMAIL_CHUNK = 8;
 
 function testLimits(): Record<string, number> {
   try { return JSON.parse(process.env.BUILD_TEST_LIMITS || "{}") as Record<string, number>; } catch { return {}; }
@@ -60,13 +64,28 @@ export function roleGroups(titles: string[] | undefined): string {
   return list.map((t, i) => `P${i + 1}_${t.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}: ${t}`).join("\n");
 }
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string };
-type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null };
+type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "emails"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
   id: string; companyId: string; projectId: string; actor: string; actorName: string; journey: "enrich" | "generate"; name: string; profileId: string;
   icp: Icp; context: Ctx; scoring: boolean; status: string; stages: Stage[]; tasks: Task[]; counts: Record<string, number>; errors: string[];
-  startedAt: Date | null; uploads: Record<string, unknown>; leadsBlocked?: boolean; leadRetries?: number; leadMode?: "" | "all" | "selected";
+  startedAt: Date | null; uploads: Record<string, unknown>; leadsBlocked?: boolean; leadRetries?: number; leadMode?: "" | "all" | "selected" | "none";
+  fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>;
 };
+
+const wantAcct = (run: Run, k: string) => !run.fields?.accounts?.length || run.fields.accounts.includes(k);
+const wantLead = (run: Run, k: string) => !run.fields?.leads?.length || run.fields.leads.includes(k);
+export const RESEARCH_FIELDS: Array<{ key: string; label: string; hint: string }> = [
+  { key: "annual_revenue", label: "Annual Revenue", hint: "Annual revenue in USD, e.g. $12M" },
+  { key: "mau", label: "MAU", hint: "Monthly active users of their product, e.g. 1.2M" },
+  { key: "technologies", label: "Technologies", hint: "Main tools and platforms they use, comma separated" },
+  { key: "funding_stage", label: "Funding Stage", hint: "Latest funding stage, e.g. Series B" },
+];
+function researchFields(run: Run) {
+  const base = RESEARCH_FIELDS.filter((f) => run.fields?.accounts?.includes(f.key));
+  const custom = (run.customFields || []).filter((f) => run.fields?.accounts?.includes(f.key)).map((f) => ({ ...f, hint: f.label }));
+  return [...base, ...custom];
+}
 
 const onlyPassed = (run: Run) => run.leadMode !== "all" && (run.scoring || run.journey === "generate");
 type AcctDoc = { domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; passed: boolean | null; contactStatus: string; leadSearched: boolean; excluded: string; source: string; confidence: string; reason: string };
@@ -127,13 +146,15 @@ async function companyMeta(companyId: string) {
   return { name: c?.name || "", domain: normalizeDomain(c?.domain || "") };
 }
 
-function applyCompany(a: AcctDoc, c: LeadgenCompany) {
-  const has = (k: string) => String(a.input[k] || a.enriched[k] || "").trim().length > 0;
-  if (typeof c.score === "number") a.score = Math.round(c.score);
-  if (c.confidence) a.confidence = String(c.confidence);
-  if (c.reason) a.reason = String(c.reason);
-  if (typeof c.passed_threshold === "boolean") a.passed = c.passed_threshold;
-  else if (typeof c.score === "number") a.passed = c.score >= MIN_SCORE;
+function applyCompany(a: AcctDoc, c: LeadgenCompany, run?: Run) {
+  const has = (k: string) => (run ? !wantAcct(run, k) : false) || String(a.input[k] || a.enriched[k] || "").trim().length > 0;
+  if (!run || run.scoring || run.journey === "generate") {
+    if (typeof c.score === "number") a.score = Math.round(c.score);
+    if (c.confidence) a.confidence = String(c.confidence);
+    if (c.reason) a.reason = String(c.reason);
+    if (typeof c.passed_threshold === "boolean") a.passed = c.passed_threshold;
+    else if (typeof c.score === "number") a.passed = c.score >= MIN_SCORE;
+  }
   if (c.contact_status) a.contactStatus = c.contact_status;
   if (c.contact_status && c.contact_status !== "not_searched" && c.contact_status !== BLOCKED) a.leadSearched = true;
   if (c.category && !has("category")) a.enriched.category = String(c.category);
@@ -199,6 +220,7 @@ async function chargeFor(run: Run, kind: "account" | "leads", domains: string[])
 async function affordable(run: Run, t: Task): Promise<string[] | null> {
   const { balance } = await walletOf(run.companyId);
   if (t.kind === "fresh") return balance > 0 ? t.domains : null;
+  if (t.kind === "extras" || t.kind === "emails") return t.domains;
   const flag = t.kind === "score" ? "chargedAccount" : "chargedLeads";
   const charged = new Set((await BuildAccount.find({ runId: run.id, domain: { $in: t.domains }, [flag]: true }).select("domain").lean<Array<{ domain: string }>>()).map((x) => x.domain));
   const keep: string[] = [];
@@ -211,6 +233,61 @@ async function affordable(run: Run, t: Task): Promise<string[] | null> {
   const dropped = t.domains.length - keep.length;
   if (dropped > 0) run.counts.creditsShort = (run.counts.creditsShort || 0) + dropped;
   return keep.length ? keep : null;
+}
+
+function customAsFields(run: Run) {
+  return researchFields(run).map((f) => ACCOUNT_FIELDS.find((x) => x.key === f.key) || { key: f.key, label: f.label, enrichable: true, aliases: [f.label.toLowerCase()] });
+}
+
+async function research(run: Run, t: Task) {
+  const fields = researchFields(run);
+  if (fields.length === 0) return;
+  const accts = await loadAccts(run.id, t.domains);
+  const todo = accts.filter((a) => !a.excluded && fields.some((f) => !String(a.input[f.key] || a.enriched[f.key] || a.estimated[f.key] || "").trim()));
+  if (todo.length === 0) return;
+  if (!isLlmLive()) { t.error = "Research isn't available on this server"; return; }
+  const companies = todo.map((a) => ({ domain: a.domain, name: a.name || a.input.company_name || a.domain, industry: a.input.industry || a.enriched.industry || "", country: a.input.country || a.enriched.country || "" }));
+  const out = await llm({
+    model: "sonnet", webSearch: Math.min(10, todo.length * 2), maxTokens: 4000, jsonOnly: true, mockOutput: "{\"results\":[]}",
+    system: "You are a B2B company researcher. For each company you are given, find the requested facts. Search the web when you are unsure. Use null when you can't find a value; never invent precise numbers. Keep each value short.",
+    user: `Fields:\n${fields.map((f) => `- ${f.key}: ${f.label} (${f.hint})`).join("\n")}\n\nCompanies:\n${JSON.stringify(companies)}\n\nReturn {"results":[{"domain":"...","values":{"<field key>":"<value or null>"}}]} with one entry per company.`,
+  });
+  if (out.error) throw new Error(out.error);
+  const at = out.text.lastIndexOf("{\"results\"");
+  const text = out.text.slice(at >= 0 ? at : out.text.indexOf("{"), out.text.lastIndexOf("}") + 1);
+  const parsed = (JSON.parse(text || "{}") as { results?: Array<{ domain?: string; values?: Record<string, unknown> }> }).results || [];
+  const byDomain = new Map(todo.map((a) => [a.domain, a]));
+  let n = 0;
+  for (const r of parsed) {
+    const a = byDomain.get(normalizeDomain(String(r.domain || "")));
+    if (!a) continue;
+    for (const f of fields) {
+      const v = r.values?.[f.key];
+      const s = v == null ? "" : String(v).trim();
+      if (!s || /^(null|unknown|n\/a|none|-)$/i.test(s) || String(a.input[f.key] || a.enriched[f.key] || a.estimated[f.key] || "").trim()) continue;
+      a.estimated[f.key] = s.slice(0, 200);
+      n += 1;
+    }
+  }
+  await saveAccts(run.id, Array.from(byDomain.values()));
+  run.counts.researched = (run.counts.researched || 0) + n;
+}
+
+async function enrichEmails(run: Run, t: Task) {
+  const leads = (await BuildLead.find({ runId: run.id, key: { $in: t.domains } }).lean<LeadDoc[]>()).map(fixLead).filter((l) => !l.input.email && !l.enriched.email);
+  let stop = false;
+  const one = async (l: LeadDoc) => {
+    if (stop) { run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
+    const name = l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim();
+    const r = await reveal({ companyId: run.companyId, actor: run.actor, projectId: run.projectId, kind: "email", input: { linkedin: l.input.linkedin_url || l.enriched.linkedin_url || "", name, company: l.input.company_name || "", domain: l.accountDomain || l.input.company_domain || "", title: l.input.job_title || "" } });
+    if (r.status === "no_credits") { stop = true; run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
+    if (r.status === "revealed" && r.value) {
+      await BuildLead.updateOne({ runId: run.id, key: l.key }, { $set: { "enriched.email": r.value } });
+      run.counts.emailsFound = (run.counts.emailsFound || 0) + 1;
+      run.counts.emailCredits = (run.counts.emailCredits || 0) + (r.credits || 0);
+    }
+  };
+  for (const c of chunks(leads, 4)) await Promise.all(c.map(one));
 }
 
 async function addFoundLeads(run: Run, all: LeadDoc[]) {
@@ -269,7 +346,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     const docs: AcctDoc[] = [];
     for (const [d, c] of all) {
       const a: AcctDoc = { domain: d, name: cleanCompanyName(String(c.company_name || "")) || d, input: { company_name: String(c.company_name || ""), domain: d }, enriched: {}, estimated: {}, score: null, passed: null, contactStatus: "", leadSearched: false, excluded: "", source: "discovered", confidence: "", reason: "" };
-      applyCompany(a, c);
+      applyCompany(a, c, run);
       docs.push(a);
     }
     if (docs.length) {
@@ -325,7 +402,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     const d = normalizeDomain(c.domain || "");
     const a = byDomain.get(d);
     if (!a) continue;
-    if (t.kind === "score") { applyCompany(a, c); enrichedDomains.push(d); }
+    if (t.kind === "score") { applyCompany(a, c, run); enrichedDomains.push(d); }
     else {
       if (c.contact_status === BLOCKED) blocked.add(d); else a.leadSearched = true;
       if (c.contact_status) a.contactStatus = c.contact_status;
@@ -346,7 +423,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
 }
 
 async function queueLeadTasks(run: Run) {
-  if (run.leadMode === "selected") return 0;
+  if (run.leadMode === "selected" || run.leadMode === "none") return 0;
   const queued = new Set(run.tasks.filter((t) => t.kind === "leads").flatMap((t) => t.domains));
   const candidates = (await BuildAccount.find({ runId: run.id, leadSearched: false, excluded: "", ...(onlyPassed(run) ? { passed: true } : {}) })
     .sort({ score: -1 }).limit(testLimits().max_lead_accounts ?? MAX_LEAD_ACCOUNTS).select("domain").lean<Array<{ domain: string }>>()).filter((c) => !queued.has(c.domain));
@@ -359,7 +436,7 @@ async function analyse(run: Run) {
   const leads = (await BuildLead.find({ runId: run.id, source: "uploaded" }).lean<LeadDoc[]>()).map(fixLead);
   const uploadedAccounts = accts.filter((a) => a.source === "uploaded");
   if (uploadedAccounts.length) {
-    await mergeAccounts(run.projectId, uploadedAccounts.map((a) => ({ domain: a.domain, company: a.name, fields: a.input })));
+    await mergeAccounts(run.projectId, uploadedAccounts.map((a) => ({ domain: a.domain, company: a.name, fields: a.input })), customAsFields(run));
   }
   const known = new Set(accts.map((a) => a.domain));
   const derived = new Map<string, string>();
@@ -372,14 +449,22 @@ async function analyse(run: Run) {
   }
   if (leads.length) await mergeLeads(run.projectId, leads.map((l) => ({ fields: l.input })));
   const allDomains = [...accts.map((a) => a.domain), ...derived.keys()];
-  if (run.scoring) for (const c of chunks(allDomains, CHUNK)) run.tasks.push({ id: uid(), kind: "score", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
-  const gapDomains = Array.from(new Set(leads.filter((l) => !l.input.linkedin_url && l.accountDomain && (l.input.full_name || l.input.first_name) && l.input.job_title).map((l) => l.accountDomain)));
-  run.counts.linkedinGaps = leads.filter((l) => !l.input.linkedin_url).length;
-  for (const c of chunks(gapDomains, CHUNK)) run.tasks.push({ id: uid(), kind: "linkedin", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
+  const task = (kind: Task["kind"], domains: string[]): Task => ({ id: uid(), kind, domains, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
+  for (const c of chunks(allDomains, CHUNK)) run.tasks.push(task("score", c));
+  if (researchFields(run).length) for (const c of chunks(allDomains, RESEARCH_CHUNK)) run.tasks.push(task("extras", c));
+  if (wantLead(run, "linkedin_url")) {
+    const gapDomains = Array.from(new Set(leads.filter((l) => !l.input.linkedin_url && l.accountDomain && (l.input.full_name || l.input.first_name) && l.input.job_title).map((l) => l.accountDomain)));
+    run.counts.linkedinGaps = leads.filter((l) => !l.input.linkedin_url).length;
+    for (const c of chunks(gapDomains, CHUNK)) run.tasks.push(task("linkedin", c));
+  }
+  if (run.fields?.leads?.includes("email")) {
+    const need = leads.filter((l) => !l.input.email && (l.input.linkedin_url || ((l.input.full_name || l.input.first_name) && l.accountDomain))).map((l) => l.key);
+    run.counts.emailGaps = need.length;
+    for (const c of chunks(need, EMAIL_CHUNK)) run.tasks.push(task("emails", c));
+  }
   run.counts.accounts = allDomains.length;
   run.counts.uploadedLeads = leads.length;
   setStage(run, "analyse", "done", `${allDomains.length.toLocaleString()} accounts${leads.length ? ` and ${leads.length.toLocaleString()} leads` : ""} ready${derived.size ? ` (${derived.size} accounts taken from your leads)` : ""}`);
-  if (!run.scoring) { setStage(run, "enrich_accounts", "skipped", "Scoring is off, so only LinkedIn pages are looked up"); await queueLeadTasks(run); }
 }
 
 async function applyExclusions(run: Run) {
@@ -414,11 +499,11 @@ async function fill(run: Run) {
   let fieldsFilled = 0;
   for (const a of accts) fieldsFilled += new Set([...Object.keys(a.enriched || {}), ...Object.keys(a.estimated || {})]).size;
   if (enrichedAccts.length) {
-    await mergeAccounts(run.projectId, enrichedAccts.map((a) => ({ domain: a.domain, company: a.name, fields: { ...(a.source === "discovered" ? a.input : {}), ...(a.estimated || {}), ...a.enriched } })));
+    await mergeAccounts(run.projectId, enrichedAccts.map((a) => ({ domain: a.domain, company: a.name, fields: { ...(a.source === "discovered" ? a.input : {}), ...(a.estimated || {}), ...a.enriched } })), customAsFields(run));
   }
   const excludedDomains = new Set((await BuildAccount.find({ runId: run.id, excluded: { $ne: "" } }).select("domain").lean<Array<{ domain: string }>>()).map((x) => x.domain));
   const found = (await BuildLead.find({ runId: run.id, source: "found" }).lean<LeadDoc[]>()).map(fixLead);
-  const fixed = (await BuildLead.find({ runId: run.id, source: "uploaded", "enriched.linkedin_url": { $exists: true } }).lean<LeadDoc[]>()).map(fixLead);
+  const fixed = (await BuildLead.find({ runId: run.id, source: "uploaded", $or: [{ "enriched.linkedin_url": { $exists: true } }, { "enriched.email": { $exists: true } }] }).lean<LeadDoc[]>()).map(fixLead);
   const leadRows = [
     ...found.filter((l) => !excludedDomains.has(l.accountDomain)).map((l) => ({ fields: l.input })),
     ...fixed.map((l) => ({ fields: { ...l.input, ...l.enriched } })),
@@ -432,7 +517,7 @@ async function recordScores(run: Run) {
   const accts = (await BuildAccount.find({ runId: run.id, excluded: "" }).lean<AcctDoc[]>()).map(fixAcct);
   const existing = await TalAccount.find({ companyId: run.companyId, projectId: run.projectId, domain: { $in: accts.map((a) => a.domain) } }).select("domain state").lean<Array<{ domain: string; state?: string }>>();
   const stateBy = new Map(existing.map((e) => [e.domain, e.state || "candidate"]));
-  const missingLabel = (a: AcctDoc) => ACCOUNT_FIELDS.filter((f) => f.enrichable && !String(a.input[f.key] || a.enriched[f.key] || a.estimated?.[f.key] || "").trim()).map((f) => f.label);
+  const missingLabel = (a: AcctDoc) => ACCOUNT_FIELDS.filter((f) => f.enrichable && !f.optional && f.key !== "annual_revenue" && wantAcct(run, f.key) && !String(a.input[f.key] || a.enriched[f.key] || a.estimated?.[f.key] || "").trim()).map((f) => f.label);
   const conf = (c: string) => (/high/i.test(c) ? "High" : /med/i.test(c) ? "Medium" : "Low");
   const ops = accts.map((a) => {
     const score = typeof a.score === "number" ? a.score : 0;
@@ -496,6 +581,13 @@ async function finish(run: Run) {
 }
 
 async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
+  if (t.kind === "extras" || t.kind === "emails") {
+    t.status = "running"; t.startedAt = t.startedAt || new Date(); t.attempts += 1;
+    try { if (t.kind === "extras") await research(run, t); else await enrichEmails(run, t); t.status = "done"; t.progress = ""; }
+    catch (e) { if (t.attempts >= 3) { t.status = "error"; t.error = e instanceof Error ? e.message : String(e); run.errors.push(`${t.kind}: ${t.error}`); } else t.status = "pending"; }
+    t.endedAt = t.status === "done" || t.status === "error" ? new Date() : null;
+    return;
+  }
   if (t.status === "pending") {
     const keep = await affordable(run, t);
     if (!keep) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; if (t.kind === "fresh") run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
@@ -566,14 +658,15 @@ export async function advance(runId: string): Promise<void> {
       await save(run); return;
     }
 
-    const stageKinds: Partial<Record<StageKey, Task["kind"][]>> = { discover: ["fresh"], enrich_accounts: ["score"], find_leads: ["leads"], enrich_leads: ["linkedin"] };
+    const stageKinds: Partial<Record<StageKey, Task["kind"][]>> = { discover: ["fresh"], enrich_accounts: ["score"], extras: ["extras"], find_leads: ["leads"], enrich_leads: ["linkedin", "emails"] };
     const kinds = stageKinds[stage.key];
     if (kinds) {
       if (stage.key === "find_leads" && stage.status === "pending") {
         if (run.journey === "generate") await applyExclusions(run);
         const n = await queueLeadTasks(run);
         if (n === 0 && !run.tasks.some((x) => x.kind === "leads" && (x.status === "pending" || x.status === "running"))) {
-          if (run.leadMode === "selected" && !run.tasks.some((x) => x.kind === "leads")) setStage(run, "find_leads", "skipped", "Pick accounts on the results page and click Find leads");
+          if (run.leadMode === "none") setStage(run, "find_leads", "skipped", "Your sheet already has the leads");
+          else if (run.leadMode === "selected" && !run.tasks.some((x) => x.kind === "leads")) setStage(run, "find_leads", "skipped", "Pick accounts on the results page and click Find leads");
           else if (run.leadsBlocked) setStage(run, "find_leads", "paused", PAUSED_DETAIL);
           else setStage(run, "find_leads", "done", run.counts.leadsFound ? `${run.counts.leadsFound} leads found` : "Every account already had a lead search");
           await save(run); return;
@@ -586,10 +679,12 @@ export async function advance(runId: string): Promise<void> {
         const failed = any.length > 0 && any.every((x) => x.status === "error");
         const detail = stage.key === "enrich_accounts" ? `${(run.counts.scored || 0).toLocaleString()} accounts scored and enriched`
           : stage.key === "find_leads" ? `${(run.counts.leadsFound || 0).toLocaleString()} leads found`
-            : stage.key === "enrich_leads" ? (run.journey === "enrich" ? `${(run.counts.linkedinFilled || 0).toLocaleString()} LinkedIn profiles filled` : "Account and lead details collected")
+            : stage.key === "extras" ? `${(run.counts.researched || 0).toLocaleString()} values found for the columns you added`
+            : stage.key === "enrich_leads" ? (run.journey === "enrich" ? [`${(run.counts.linkedinFilled || 0).toLocaleString()} LinkedIn profiles filled`, run.counts.emailGaps ? `${(run.counts.emailsFound || 0).toLocaleString()} of ${run.counts.emailGaps.toLocaleString()} emails found` : ""].filter(Boolean).join(" · ") : "Account and lead details collected")
               : `${(run.counts.discovered || 0).toLocaleString()} accounts discovered`;
         if (stage.key === "find_leads" && run.leadsBlocked && !failed) { setStage(run, "find_leads", "paused", `${(run.counts.leadsFound || 0) ? `${run.counts.leadsFound} leads found so far. ` : ""}${PAUSED_DETAIL}`); await save(run); return; }
-        setStage(run, stage.key, any.length === 0 && stage.key === "enrich_leads" && run.journey === "enrich" ? "skipped" : failed ? "error" : "done", any.length === 0 && stage.key === "enrich_leads" && run.journey === "enrich" ? "No lead gaps to fill" : detail);
+        const none = any.length === 0 && run.journey === "enrich" && (stage.key === "enrich_leads" || stage.key === "extras");
+        setStage(run, stage.key, none ? "skipped" : failed ? "error" : "done", none ? (stage.key === "extras" ? "No extra columns added" : "No lead gaps to fill") : detail);
         await save(run); return;
       }
       await stepTask(run, t, meta.name);

@@ -15,6 +15,8 @@ import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { walletOf } from "@/lib/enterprise/reveal";
+import { ensurePoolProject } from "@/lib/enterprise/enterprise";
+import type { BuildField } from "@/lib/enterprise/build-fields";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -38,7 +40,17 @@ type RunDoc = {
   id: string; companyId: string; projectId: string; name: string; journey: string; status: string; stages: Array<Record<string, unknown>>; tasks: Array<{ kind: string; status: string; domains: string[] }>;
   counts: Record<string, number>; estimateMinutes: number; message: string; errors: string[]; createdAt: Date; startedAt: Date | null; finishedAt: Date | null;
   icp: Record<string, unknown>; context: Record<string, unknown>; uploads: Record<string, unknown>; scoring: boolean; actorName: string; addedToTal: number; profileId: string; leadMode?: string;
+  fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>;
 };
+
+function runAccountFields(r: Pick<RunDoc, "fields" | "customFields">): Array<BuildField & { extra?: boolean }> {
+  const on = r.fields?.accounts?.length ? new Set(r.fields.accounts) : null;
+  const base = ACCOUNT_FIELDS.filter((f) => f.key === "company_name" || f.key === "domain" || (on ? on.has(f.key) : !f.optional)).map((f) => ({ ...f, extra: !!f.optional }));
+  const custom = (r.customFields || []).filter((f) => !on || on.has(f.key)).map((f) => ({ key: f.key, label: f.label, aliases: [], enrichable: true, extra: true }));
+  return [...base, ...custom];
+}
+
+const customKey = (label: string) => `x_${label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40)}`;
 
 function runOut(r: RunDoc, workspace: string) {
   return {
@@ -198,14 +210,14 @@ export async function GET(req: NextRequest) {
         accountTotal: allAccts.length, leadTotal: allLeads.length,
       },
       run: runOut(run, ws.get(run.projectId) || ""),
-      accountFields: ACCOUNT_FIELDS.filter((f) => f.key !== "company_name" && f.key !== "domain").map((f) => ({ key: f.key, label: f.label })),
+      accountFields: runAccountFields(run).filter((f) => f.key !== "company_name" && f.key !== "domain").map((f) => ({ key: f.key, label: f.label, extra: !!f.extra })),
       leadFields: LEAD_FIELDS.filter((f) => !["first_name", "last_name", "company_name", "company_domain"].includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
       counts: counts[0] || { all: 0, fit: 0, excluded: 0, added: 0 },
       total, page: p, pages, per,
       items: accts.map((a) => ({
         domain: a.domain, name: cleanCompanyName(a.name || a.input?.company_name || "") || a.domain, source: a.source, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed,
         excluded: a.excluded, inTal: stateBy.get(a.domain) === "active",
-        fields: Object.fromEntries(ACCOUNT_FIELDS.map((f) => { const c = cell(f, a); return [f.key, a.source === "discovered" && c.state === "uploaded" ? { ...c, state: "enriched" } : c]; })),
+        fields: Object.fromEntries(runAccountFields(run).map((f) => { const c = cell(f, a); return [f.key, a.source === "discovered" && c.state === "uploaded" ? { ...c, state: "enriched" } : c]; })),
         leads: leads.filter((l) => l.accountDomain === a.domain).map((l) => ({
           key: l.key, source: l.source, tier: l.matchedTier || "",
           name: cleanPersonName(l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim()),
@@ -220,7 +232,7 @@ export async function GET(req: NextRequest) {
   return bad("Unknown view");
 }
 
-function cleanRows(raw: unknown, fields: typeof ACCOUNT_FIELDS, max: number): Array<Record<string, string>> {
+function cleanRows(raw: unknown, fields: Array<{ key: string }>, max: number): Array<Record<string, string>> {
   if (!Array.isArray(raw)) return [];
   const keys = new Set(fields.map((f) => f.key));
   const out: Array<Record<string, string>> = [];
@@ -240,11 +252,20 @@ export async function POST(req: NextRequest) {
   await connectDB();
   const action = str(body.action, 40);
 
+  if (action === "saveContext") {
+    const c = (body.context || {}) as Record<string, unknown>;
+    const context = { overview: str(c.overview), products: str(c.products), won: str(c.won), lost: str(c.lost), clients: str(c.clients, 20000), dnc: str(c.dnc, 20000) };
+    if (!context.overview) return bad("Tell us what your company does.");
+    await BuildContext.updateOne({ companyId: m.companyId }, { $set: { ...context, updatedBy: m.email } }, { upsert: true });
+    await logActivity(m, "icp", "Company profile updated", context.overview.slice(0, 120));
+    return NextResponse.json({ ok: true, context, message: "Company profile saved." });
+  }
+
   if (action === "create") {
     if ((await walletOf(m.companyId)).balance <= 0) return bad("Your team is out of credits. Add credits to enrich accounts and find leads.", 402);
     const journey = body.journey === "generate" ? "generate" : "enrich";
-    const projectId = str(body.projectId, 120) || (m.projectIds.length === 1 ? m.projectIds[0] : "");
-    if (!projectId || !m.projectIds.includes(projectId)) return bad(m.head ? "Choose which SDR workspace this data is for." : "Your workspace isn't set up yet.");
+    const projectId = m.head ? await ensurePoolProject(m.companyId) : (m.projectIds.includes(str(body.projectId, 120)) ? str(body.projectId, 120) : m.projectIds[0] || "");
+    if (!projectId) return bad("Your workspace isn't set up yet.");
     const icpIn = (body.icp || {}) as Record<string, unknown>;
     const icp = {
       name: str(icpIn.name, 120), description: str(icpIn.description, 2000), customerProfile: str(icpIn.customerProfile, 2000),
@@ -253,18 +274,41 @@ export async function POST(req: NextRequest) {
       mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax),
       businessModel: str(icpIn.businessModel, 20), titles: list(icpIn.titles, 25),
     };
-    if (!icp.name) return bad("Give this ICP a name.");
-    if (icp.industries.length === 0) return bad("Pick at least one target industry.");
-    if (icp.titles.length === 0) return bad("Add at least one lead title, e.g. CEO.");
-    if (!icp.customerProfile && !icp.description) return bad("Describe the companies you want to target.");
+    const fieldsIn = (body.fields || {}) as Record<string, unknown>;
+    const customFields = (Array.isArray(body.customFields) ? (body.customFields as Array<Record<string, unknown>>) : []).map((f) => ({ label: str(f.label, 60) })).filter((f) => f.label).slice(0, 10).map((f) => ({ key: customKey(f.label), label: f.label }));
+    const fields = {
+      accounts: list(fieldsIn.accounts, 40).filter((k) => ACCOUNT_FIELDS.some((f) => f.key === k) || customFields.some((f) => f.key === k)),
+      leads: list(fieldsIn.leads, 20).filter((k) => LEAD_FIELDS.some((f) => f.key === k)),
+    };
+    const scoringOn = body.scoring !== false;
+    const usesProfile = journey === "generate" || scoringOn;
+    if (usesProfile && journey === "enrich" && !str(body.profileId, 60)) return bad("Choose the ICP to score against, or untick scoring.");
+    if (journey === "enrich" && scoringOn) {
+      const prof = await IcpProfile.findOne({ id: str(body.profileId, 60), companyId: m.companyId }).lean<Record<string, unknown> | null>();
+      if (!prof) return bad("That ICP profile no longer exists. Choose another one.");
+      const titles = icp.titles.length ? icp.titles : list(prof.titles, 25);
+      Object.assign(icp, {
+        name: str(prof.name, 120), description: str(prof.description, 2000), customerProfile: str(prof.customerProfile, 2000),
+        industries: list(prof.industries), locations: list(prof.locations), technologies: list(prof.technologies), fundingStages: list(prof.fundingStages),
+        sizeMin: num(prof.sizeMin), sizeMax: num(prof.sizeMax), revenueMin: num(prof.revenueMin), revenueMax: num(prof.revenueMax), mauMin: num(prof.mauMin), mauMax: num(prof.mauMax),
+        businessModel: str(prof.businessModel, 20), titles,
+      });
+    }
+    if (journey === "generate") {
+      if (icp.industries.length === 0) return bad("Pick at least one target industry.");
+      if (!icp.name) icp.name = [icp.industries.slice(0, 2).join(" & "), icp.locations.slice(0, 2).join(", ")].filter(Boolean).join(" · ").slice(0, 120);
+      if (!icp.customerProfile && !icp.description) {
+        icp.customerProfile = [`Companies in ${icp.industries.join(", ")}`, icp.locations.length ? `based in ${icp.locations.join(", ")}` : "", icp.sizeMin || icp.sizeMax ? `with ${icp.sizeMin ?? "any"} to ${icp.sizeMax ?? "any"} employees` : "", icp.businessModel ? `selling ${icp.businessModel}` : ""].filter(Boolean).join(" ");
+      }
+    }
+    if (journey === "enrich" && !icp.name) icp.name = str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName || (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 120).replace(/\.(csv|xlsx|xls)$/i, "") || "Enrichment";
+    if (icp.titles.length === 0 && !(journey === "enrich" && body.leadMode === "none")) return bad("Add at least one lead title, e.g. CEO.");
 
-    const ctxIn = (body.context || {}) as Record<string, unknown>;
-    const context = journey === "generate" ? {
-      overview: str(ctxIn.overview), products: str(ctxIn.products), won: str(ctxIn.won), lost: str(ctxIn.lost), clients: str(ctxIn.clients, 20000), dnc: str(ctxIn.dnc, 20000),
-    } : {};
-    if (journey === "generate" && !context.overview) return bad("Tell us what your company does.");
+    const saved = await BuildContext.findOne({ companyId: m.companyId }).lean<Record<string, string> | null>();
+    const context = { overview: saved?.overview || "", products: saved?.products || "", won: saved?.won || "", lost: saved?.lost || "", clients: saved?.clients || "", dnc: saved?.dnc || "" };
+    if (!context.overview) return bad("Fill in your company profile first. Harvin uses it for every build.");
 
-    const accounts = journey === "enrich" ? cleanRows(body.accounts, ACCOUNT_FIELDS, 5000) : [];
+    const accounts = journey === "enrich" ? cleanRows(body.accounts, [...ACCOUNT_FIELDS, ...customFields], 5000) : [];
     const leads = journey === "enrich" ? cleanRows(body.leads, LEAD_FIELDS, 10000) : [];
     if (journey === "enrich" && accounts.length === 0 && leads.length === 0) return bad("Upload an accounts sheet, a leads sheet, or both.");
 
@@ -296,31 +340,30 @@ export async function POST(req: NextRequest) {
       sizeMin: icp.sizeMin, sizeMax: icp.sizeMax, revenueMin: icp.revenueMin, revenueMax: icp.revenueMax, technologies: icp.technologies,
       businessModel: (["B2B", "B2C", "B2B2C", "Both"].includes(icp.businessModel) ? icp.businessModel : "") as IcpBasics["businessModel"],
     };
-    let profileId = str(body.profileId, 60);
+    let profileId = usesProfile ? str(body.profileId, 60) : "";
     const profileFields = { ...basics, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, mauMin: icp.mauMin, mauMax: icp.mauMax, rules: rulesFromBasics(basics) };
     if (profileId) {
-      const upd = await IcpProfile.updateOne({ id: profileId, companyId: m.companyId }, { $set: profileFields });
+      const upd = await IcpProfile.updateOne({ id: profileId, companyId: m.companyId }, { $set: journey === "enrich" ? { titles: icp.titles } : profileFields });
       if (upd.matchedCount === 0) profileId = "";
     }
-    if (!profileId) {
+    if (!profileId && usesProfile) {
       const same = await IcpProfile.findOne({ companyId: m.companyId, name: icp.name }).select("id").lean<{ id: string } | null>();
       if (same) { profileId = same.id; await IcpProfile.updateOne({ id: profileId }, { $set: profileFields }); }
     }
-    if (!profileId) {
+    if (!profileId && usesProfile) {
       profileId = `icp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       await IcpProfile.create({ ...profileFields, id: profileId, companyId: m.companyId, status: "active", createdBy: m.email, createdByName: m.name });
     }
-    if (journey === "generate") await BuildContext.updateOne({ companyId: m.companyId }, { $set: { ...context, updatedBy: m.email } }, { upsert: true });
 
     const id = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const leadMode = journey === "enrich" ? (body.leadMode === "selected" ? "selected" : body.leadMode === "all" ? "all" : "") : "";
-    const scoring = leadMode === "selected" ? true : body.scoring !== false;
+    const leadMode = journey === "enrich" ? (body.leadMode === "selected" && scoringOn ? "selected" : body.leadMode === "none" ? "none" : "all") : "";
+    const scoring = journey === "generate" ? true : scoringOn;
     if (icp.mauMin != null && icp.mauMax != null && icp.mauMin > icp.mauMax) return bad("MAU minimum is larger than the maximum.");
     const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
     const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });
     await BuildRun.create({
-      id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode,
+      id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode, fields, customFields,
       uploads: {
         accounts: accounts.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName, 200), rows: accounts.length, kept: acctDocs.length, invalid, duplicates: dupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.missing) } : null,
         leads: leads.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 200), rows: leads.length, kept: leadDocs.length, invalid: leadInvalid, duplicates: leadDupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.missing) } : null,

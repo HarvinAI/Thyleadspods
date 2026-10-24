@@ -9,6 +9,7 @@ export interface LlmInput {
   mcpServers?: McpServer[];
   cacheSystem?: boolean;
   model?: "sonnet" | "haiku" | "opus";
+  webSearch?: number;
 }
 
 export interface LlmOutput {
@@ -99,6 +100,9 @@ async function callAnthropic(input: LlmInput, userPrompt: string, maxTokens: num
   };
   if (input.mcpServers && input.mcpServers.length > 0) {
     body.mcp_servers = input.mcpServers;
+  }
+  if (input.webSearch) {
+    body.tools = [{ type: "web_search_20250305", name: "web_search", max_uses: input.webSearch }];
   }
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {

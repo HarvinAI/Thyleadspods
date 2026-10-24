@@ -1,22 +1,37 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, CircleAlert, FileSpreadsheet, Loader2, Sparkles, Trash2, Upload, Users, Building2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, ChevronDown, CircleAlert, FileSpreadsheet, Loader2, Plus, Sparkles, Trash2, Upload, Users, Building2, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, autoMap, normDomain, resolveColumn, type BuildField, type Mapping } from "@/lib/enterprise/build-fields";
 
-export type SheetUpload = { fileName: string; headers: string[]; rows: Array<Record<string, unknown>>; mapping: Mapping };
+export type SheetUpload = { fileName: string; headers: string[]; rows: Array<Record<string, unknown>>; mapping: Mapping; active?: string[]; custom?: Array<{ key: string; label: string }> };
+
+export const customKey = (label: string) => `x_${label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40)}`;
+const LOCKED: Record<"accounts" | "leads", string[]> = { accounts: ["company_name", "domain"], leads: ["full_name", "company_domain"] };
 
 const MAX_ROWS = { accounts: 5000, leads: 10000 };
 const NONE = "__none__";
 const MANUAL = "__manual__";
 
-export function fieldsFor(kind: "accounts" | "leads"): BuildField[] {
-  return kind === "accounts" ? ACCOUNT_FIELDS : LEAD_FIELDS;
+export function allFieldsFor(kind: "accounts" | "leads", u?: SheetUpload | null): BuildField[] {
+  const base = kind === "accounts" ? ACCOUNT_FIELDS : LEAD_FIELDS;
+  const custom = (u?.custom || []).map((c) => ({ key: c.key, label: c.label, enrichable: true, aliases: [c.label.toLowerCase()] }));
+  return [...base, ...custom];
+}
+
+export function fieldsFor(kind: "accounts" | "leads", u?: SheetUpload | null): BuildField[] {
+  const all = allFieldsFor(kind, u);
+  if (!u?.active) return all.filter((f) => !f.optional);
+  return all.filter((f) => u.active!.includes(f.key));
+}
+
+export function defaultActive(kind: "accounts" | "leads", mapping: Mapping): string[] {
+  return allFieldsFor(kind).filter((f) => !f.optional || mapping[f.key]?.column).map((f) => f.key);
 }
 
 export function canonicalRows(kind: "accounts" | "leads", u: SheetUpload): Array<Record<string, string>> {
-  const cols = fieldsFor(kind).map((f) => [f.key, resolveColumn(u.headers, u.mapping[f.key])] as const).filter(([, c]) => c);
+  const cols = fieldsFor(kind, u).map((f) => [f.key, resolveColumn(u.headers, u.mapping[f.key])] as const).filter(([, c]) => c);
   return u.rows.map((r) => {
     const o: Record<string, string> = {};
     for (const [k, c] of cols) { const v = String(r[c] ?? "").trim(); if (v) o[k] = v; }
@@ -28,7 +43,7 @@ export type Coverage = { key: string; label: string; enrichable: boolean; column
 
 export function coverage(kind: "accounts" | "leads", u: SheetUpload): Coverage[] {
   const n = Math.max(1, u.rows.length);
-  return fieldsFor(kind).map((f) => {
+  return fieldsFor(kind, u).map((f) => {
     const column = resolveColumn(u.headers, u.mapping[f.key]);
     const filled = column ? u.rows.filter((r) => String(r[column] ?? "").trim()).length : 0;
     return { key: f.key, label: f.label, enrichable: !!f.enrichable, column, filled, pct: Math.round((filled / n) * 100) };
@@ -47,7 +62,7 @@ export function uploadProblems(kind: "accounts" | "leads", u: SheetUpload): stri
     }
   } else {
     if (!has("full_name") && !has("first_name") && !has("email")) out.push("Map a name or email column so Harvin can tell leads apart.");
-    if (!has("company_domain") && !has("email")) out.push("Map the company domain or an email column so leads can be linked to their accounts.");
+    if (!has("company_domain") && !has("email")) out.push("Map the company domain. Harvin uses it to find each lead's account details.");
   }
   return out;
 }
@@ -63,13 +78,13 @@ async function parseFile(file: File): Promise<{ headers: string[]; rows: Array<R
   return { headers, rows };
 }
 
-function FieldRow({ f, u, onPick, cov }: { f: BuildField; u: SheetUpload; onPick: (v: { column: string; manual?: boolean } | undefined) => void; cov: Coverage }) {
+function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: SheetUpload; onPick: (v: { column: string; manual?: boolean } | undefined) => void; cov: Coverage; onRemove?: () => void; note?: string }) {
   const pick = u.mapping[f.key];
   const manual = !!pick?.manual;
   const sel = !pick ? NONE : manual ? MANUAL : pick.column;
   const sample = cov.column ? String(u.rows.find((r) => String(r[cov.column] ?? "").trim())?.[cov.column] ?? "") : "";
   const status = !cov.column
-    ? (manual && pick?.column ? { text: "Column not found in your sheet", cls: "text-rose-600", icon: CircleAlert } : f.enrichable ? { text: "Harvin will fill this", cls: "text-indigo-600", icon: Sparkles } : { text: "Not in your sheet", cls: "text-slate-400", icon: CircleAlert })
+    ? (manual && pick?.column ? { text: "Column not found in your sheet", cls: "text-rose-600", icon: CircleAlert } : f.enrichable ? { text: f.key.startsWith("x_") || f.optional ? "Harvin will research this" : "Harvin will fill this", cls: "text-indigo-600", icon: Sparkles } : { text: "Not in your sheet", cls: "text-slate-400", icon: CircleAlert })
     : cov.pct === 100 ? { text: "Complete", cls: "text-emerald-600", icon: CheckCircle2 }
       : { text: f.enrichable ? `${cov.pct}% filled · Harvin fills the rest` : `${cov.pct}% filled`, cls: f.enrichable ? "text-indigo-600" : "text-amber-600", icon: f.enrichable ? Sparkles : CircleAlert };
   const Icon = status.icon;
@@ -98,7 +113,13 @@ function FieldRow({ f, u, onPick, cov }: { f: BuildField; u: SheetUpload; onPick
         </div>
       </td>
       <td className="px-4 py-3 align-middle text-[12.5px] text-slate-500 max-w-[220px] truncate" title={sample}>{sample || "—"}</td>
-      <td className="px-4 py-3 align-middle"><span className={cx("inline-flex items-center gap-1.5 text-[12.5px] font-semibold whitespace-nowrap", status.cls)}><Icon size={14} />{status.text}</span></td>
+      <td className="px-4 py-3 align-middle">
+        <span className={cx("inline-flex items-center gap-1.5 text-[12.5px] font-semibold whitespace-nowrap", status.cls)}><Icon size={14} />{status.text}</span>
+        {note && <span className="block text-[11.5px] text-slate-500 mt-0.5">{note}</span>}
+      </td>
+      <td className="pr-3 py-3 align-middle w-10">
+        {onRemove && <button type="button" onClick={onRemove} aria-label={`Remove ${f.label}`} title="Remove this column" className="p-1.5 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={15} /></button>}
+      </td>
     </tr>
   );
 }
@@ -107,7 +128,7 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
-  const fields = fieldsFor(kind);
+  const fields = fieldsFor(kind, value);
   const title = kind === "accounts" ? "Accounts sheet" : "Leads sheet";
   const Icon = kind === "accounts" ? Building2 : Users;
 
@@ -119,7 +140,8 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
       const { headers, rows } = await parseFile(file);
       if (rows.length === 0 || headers.length === 0) { onError(`${file.name} has no rows. Check the first sheet has a header row.`); return; }
       if (rows.length > MAX_ROWS[kind]) { onError(`${file.name} has ${rows.length.toLocaleString()} rows. Upload up to ${MAX_ROWS[kind].toLocaleString()} at a time.`); return; }
-      onChange({ fileName: file.name, headers, rows, mapping: autoMap(fields, headers) });
+      const mapping = autoMap(allFieldsFor(kind), headers);
+      onChange({ fileName: file.name, headers, rows, mapping, active: defaultActive(kind, mapping), custom: [] });
     } catch {
       onError(`Couldn't read ${file.name}. Save it as CSV (UTF-8) or Excel and try again.`);
     } finally { setBusy(false); if (ref.current) ref.current.value = ""; }
@@ -143,6 +165,16 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
   }
 
   const cov = coverage(kind, value);
+  const active = value.active || defaultActive(kind, value.mapping);
+  const removable = (k: string) => !LOCKED[kind].includes(k);
+  const hidden = allFieldsFor(kind, value).filter((f) => !active.includes(f.key));
+  const setActive = (next: string[]) => onChange({ ...value, active: next });
+  const addCustom = (label: string) => {
+    const key = customKey(label);
+    if (key === "x_" || active.includes(key)) return;
+    const custom = (value.custom || []).some((c) => c.key === key) ? value.custom || [] : [...(value.custom || []), { key, label }];
+    onChange({ ...value, custom, active: [...active, key] });
+  };
   const problems = uploadProblems(kind, value);
   const mapped = cov.filter((c) => c.column).length;
   const toFill = cov.filter((c) => c.enrichable && c.pct < 100);
@@ -164,18 +196,58 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px]">
           <thead><tr className="bg-slate-50/80 text-left text-[12.5px] font-semibold text-slate-500">
-            <th className="px-4 py-2.5 w-[210px]">Harvin field</th><th className="px-4 py-2.5">Your column</th><th className="px-4 py-2.5">Sample</th><th className="px-4 py-2.5 w-[240px]">Status</th>
+            <th className="px-4 py-2.5 w-[210px]">Harvin field</th><th className="px-4 py-2.5">Your column</th><th className="px-4 py-2.5">Sample</th><th className="px-4 py-2.5 w-[240px]">Status</th><th className="w-10" />
           </tr></thead>
           <tbody>
-            {fields.map((f, i) => <FieldRow key={f.key} f={f} u={value} cov={cov[i]} onPick={(v) => onChange({ ...value, mapping: { ...value.mapping, [f.key]: v } })} />)}
+            {fields.map((f, i) => (
+              <FieldRow key={f.key} f={f} u={value} cov={cov[i]} onPick={(v) => onChange({ ...value, mapping: { ...value.mapping, [f.key]: v } })}
+                onRemove={removable(f.key) ? () => setActive(active.filter((k) => k !== f.key)) : undefined}
+                note={kind === "leads" && f.key === "email" && cov[i].pct < 100 ? "1–3 credits per email found. Remove to reveal emails later instead." : undefined} />
+            ))}
           </tbody>
         </table>
       </div>
+      <AddColumn kind={kind} hidden={hidden} onAdd={(k) => setActive([...active, k])} onCustom={addCustom} />
       {toFill.length > 0 && (
         <p className="px-5 py-3 border-t border-slate-100 text-[12.5px] text-indigo-700 bg-indigo-50/40 flex items-center gap-2">
           <Sparkles size={14} />Missing fields Harvin will try to fill: {toFill.map((c) => c.label).join(", ")}. Values that can&apos;t be verified stay empty.
         </p>
       )}
     </section>
+  );
+}
+
+function AddColumn({ kind, hidden, onAdd, onCustom }: { kind: "accounts" | "leads"; hidden: BuildField[]; onAdd: (k: string) => void; onCustom: (label: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [custom, setCustom] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [open]);
+  if (kind === "leads" && hidden.length === 0) return null;
+  return (
+    <div ref={ref} className="relative px-5 py-3 border-t border-slate-100 flex flex-wrap items-center gap-3">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50">
+        <Plus size={15} />Add column
+      </button>
+      <span className="text-[12.5px] text-slate-500">{kind === "accounts" ? "Add any column you want filled, like MAU or Funding Stage. Harvin researches it for every account." : "Add back a column you removed."}</span>
+      {open && (
+        <div className="absolute left-5 bottom-full mb-1.5 z-30 w-80 bg-white border border-slate-200 rounded-lg shadow-lg py-1">
+          {hidden.map((f) => (
+            <button key={f.key} type="button" onClick={() => { onAdd(f.key); setOpen(false); }} className="w-full text-left px-3.5 py-2 text-[13.5px] text-slate-800 hover:bg-slate-50">{f.label}</button>
+          ))}
+          {kind === "accounts" && (
+            <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { onCustom(custom.trim()); setCustom(""); setOpen(false); } }} className="flex gap-2 px-3 py-2 border-t border-slate-100 mt-1">
+              <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Custom column, e.g. App downloads" maxLength={60}
+                className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-300 text-[13px] focus:outline-none focus:border-slate-900" />
+              <button type="submit" className="h-9 px-3 rounded-lg bg-slate-900 text-white text-[12.5px] font-semibold">Add</button>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

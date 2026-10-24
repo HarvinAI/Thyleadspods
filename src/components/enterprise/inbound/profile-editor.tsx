@@ -228,16 +228,6 @@ export default function ProfileEditor({ ctx, id }: { ctx: InCtx; id: string }) {
             <GroupBox g={draft.criteria} depth={0} set={set} showErrors={showErrors} />
           </section>
 
-          <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
-            <h3 className="text-[15px] font-bold text-slate-900">Score thresholds</h3>
-            <p className="text-[12.5px] text-slate-500 mb-3">Score = optional conditions passed, by weight, out of 100. With no optional conditions, a lead that passes the required ones scores 100.</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label><Label hint="At or above this score the lead is qualified and routed automatically.">Qualify at</Label>
-                <Input value={String(draft.thresholds.qualify)} onChange={(v) => setDraft({ ...draft, thresholds: { ...draft.thresholds, qualify: Number(v.replace(/\D/g, "")) || 0 } })} invalid={showErrors && !(draft.thresholds.qualify > 0 && draft.thresholds.qualify <= 100)} /></label>
-              <label><Label hint="Between this and the qualify score, the lead waits for a person to decide.">Send for review at</Label>
-                <Input value={String(draft.thresholds.review)} onChange={(v) => setDraft({ ...draft, thresholds: { ...draft.thresholds, review: Number(v.replace(/\D/g, "")) || 0 } })} invalid={showErrors && !(draft.thresholds.review < draft.thresholds.qualify)} /></label>
-            </div>
-          </section>
         </div>
 
         <aside className="xl:sticky xl:top-4 space-y-4">
@@ -249,7 +239,7 @@ export default function ProfileEditor({ ctx, id }: { ctx: InCtx; id: string }) {
               <li><span className="font-bold text-slate-800">3. Score from</span>
                 {optList.length ? <ul className="mt-1 space-y-0.5">{optList.map((c) => <li key={c.id} className="flex justify-between gap-2"><span className="truncate">{describe(c)}</span><span className="text-slate-400 shrink-0">×{c.weight || 1}</span></li>)}</ul> : <><br />No optional conditions</>}
               </li>
-              <li><span className="font-bold text-slate-800">4. Result</span><br />≥ {draft.thresholds.qualify} qualified · ≥ {draft.thresholds.review} review · lower is not qualified. Missing data on a required field is an evaluation error.</li>
+              <li><span className="font-bold text-slate-800">4. Result</span><br />Harvin looks up the lead and company first. A lead that meets the criteria is qualified and assigned to the SDR for its region; a borderline one waits for review.</li>
             </ol>
           </section>
           <section className={cx("rounded-2xl border p-4 text-[12.5px]", errs.length ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>

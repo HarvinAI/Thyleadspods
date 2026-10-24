@@ -8,6 +8,7 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { FREE_MAIL, SENSITIVE_FIELD, deriveRegion, guessTarget, seniorityOf, type Lead } from "@/lib/enterprise/inbound/fields";
 import { evaluate, type Evaluation, type ProfileLike } from "@/lib/enterprise/inbound/qualify";
 import { companySdrs, isCustomer, isDnc, loadSettings, routeLead, type RouteResult } from "@/lib/enterprise/inbound/route";
+import { describeFilled, lookupLead } from "@/lib/enterprise/inbound/enrich";
 
 export type Raw = Record<string, unknown>;
 
@@ -181,6 +182,13 @@ export async function processEnquiry(id: string, opts: { test?: boolean; actor?:
   const push = (s: Step) => InboundEnquiry.updateOne({ id }, { $push: { timeline: s } });
   try {
     if (!enq.lead.email && !enq.lead.phone && !enq.lead.name) throw new Error("The submission has no name, email or phone. Check the field mapping.");
+    const found = await lookupLead(enq.lead);
+    if (found.filled.length) {
+      enq.lead = found.lead;
+      await InboundEnquiry.updateOne({ id }, { $set: { lead: found.lead }, $push: { timeline: step("Lead and company looked up", "ok", `${found.source}: filled ${describeFilled(found.filled)}`) } });
+    } else {
+      await push(step("Lead and company looked up", "info", found.error ? `Lookup unavailable (${found.error}); qualifying on the submitted details` : "Nothing new found; qualifying on the submitted details"));
+    }
     const src = enq.sourceId ? await InboundSource.findOne({ id: enq.sourceId }).select("profileId").lean<{ profileId?: string } | null>() : null;
     const profile = await pickProfile(enq.companyId, src?.profileId);
     if (!profile) {

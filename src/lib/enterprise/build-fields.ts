@@ -1,4 +1,4 @@
-export type BuildField = { key: string; label: string; required?: boolean; enrichable?: boolean; aliases: string[] };
+export type BuildField = { key: string; label: string; required?: boolean; enrichable?: boolean; optional?: boolean; aliases: string[] };
 
 export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "company_name", label: "Company Name", aliases: ["company", "company name", "name", "account", "account name", "organisation", "organization"] },
@@ -7,12 +7,13 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "category", label: "Category", enrichable: true, aliases: ["category", "segment", "category or segment", "sub category", "subcategory"] },
   { key: "business_type", label: "Business Model", enrichable: true, aliases: ["business model", "business type", "b2b b2c", "model", "type"] },
   { key: "employee_count", label: "Employee Count", enrichable: true, aliases: ["employees", "employee count", "headcount", "company size", "size", "no of employees", "employee size"] },
-  { key: "annual_revenue", label: "Annual Revenue", aliases: ["revenue", "annual revenue", "turnover", "arr"] },
+  { key: "annual_revenue", label: "Annual Revenue", enrichable: true, aliases: ["revenue", "annual revenue", "turnover", "arr"] },
   { key: "location", label: "Headquarters", enrichable: true, aliases: ["location", "headquarters", "hq", "city", "address", "hq location"] },
   { key: "country", label: "Country", enrichable: true, aliases: ["country", "geo", "geography", "region"] },
   { key: "company_linkedin_url", label: "Company LinkedIn URL", enrichable: true, aliases: ["company linkedin", "linkedin", "company linkedin url", "linkedin url", "linkedin page"] },
-  { key: "technologies", label: "Technologies", aliases: ["technologies", "tech stack", "tech", "tools"] },
-  { key: "funding_stage", label: "Funding Stage", aliases: ["funding", "funding stage", "stage", "series"] },
+  { key: "technologies", label: "Technologies", enrichable: true, optional: true, aliases: ["technologies", "tech stack", "tech", "tools"] },
+  { key: "funding_stage", label: "Funding Stage", enrichable: true, optional: true, aliases: ["funding", "funding stage", "stage", "series"] },
+  { key: "mau", label: "MAU", enrichable: true, optional: true, aliases: ["mau", "monthly active users", "active users", "monthly users"] },
 ];
 
 export const LEAD_FIELDS: BuildField[] = [
@@ -20,7 +21,7 @@ export const LEAD_FIELDS: BuildField[] = [
   { key: "first_name", label: "First Name", aliases: ["first name", "firstname", "given name"] },
   { key: "last_name", label: "Last Name", aliases: ["last name", "lastname", "surname", "family name"] },
   { key: "job_title", label: "Job Title", aliases: ["title", "job title", "designation", "position", "role"] },
-  { key: "email", label: "Email", aliases: ["email", "email address", "work email", "mail"] },
+  { key: "email", label: "Email", enrichable: true, aliases: ["email", "email address", "work email", "mail"] },
   { key: "phone", label: "Phone", aliases: ["phone", "mobile", "phone number", "contact number", "number"] },
   { key: "linkedin_url", label: "LinkedIn Profile URL", enrichable: true, aliases: ["linkedin", "linkedin url", "linkedin profile", "profile url", "person linkedin", "contact linkedin"] },
   { key: "company_name", label: "Company Name", aliases: ["company", "company name", "account", "organisation", "organization"] },

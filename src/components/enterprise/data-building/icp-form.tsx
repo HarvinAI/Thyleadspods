@@ -6,6 +6,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { BUSINESS_MODELS, MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, fmtCompact, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
 import { TITLE_SUGGESTIONS } from "@/lib/enterprise/build-fields";
+import { ALL_KNOWN_TITLES } from "@/lib/enterprise/sdr-watchlist-icp";
 
 export type CriterionKey = "size" | "geography" | "revenue" | "mau" | "technologies" | "funding" | "business";
 
@@ -129,14 +130,72 @@ function RangeRow({ min, max, onMin, onMax, steps, money }: { min: number | null
   );
 }
 
-export function TitlesField({ value, onChange, error }: { value: string[]; onChange: (v: string[]) => void; error?: string }) {
+const ALL_TITLES = Array.from(new Set([...TITLE_SUGGESTIONS, ...ALL_KNOWN_TITLES]));
+
+function matchTitles(q: string, taken: string[]): string[] {
+  const n = q.trim().toLowerCase();
+  if (!n) return [];
+  const have = new Set(taken.map((t) => t.toLowerCase()));
+  const words = n.split(/\s+/);
+  const scored = ALL_TITLES.filter((t) => !have.has(t.toLowerCase())).map((t) => {
+    const l = t.toLowerCase();
+    const rank = l === n ? 0 : l.startsWith(n) ? 1 : l.split(/\s+/).some((w) => w.startsWith(n)) ? 2 : words.every((w) => l.includes(w)) ? 3 : 9;
+    return { t, rank };
+  }).filter((x) => x.rank < 9).sort((a, b) => a.rank - b.rank || a.t.length - b.t.length);
+  return scored.slice(0, 8).map((x) => x.t);
+}
+
+export function TitleInput({ taken, onAdd, invalid, placeholder = "Type a job title, e.g. Director of Technology" }: { taken: string[]; onAdd: (t: string) => void; invalid?: boolean; placeholder?: string }) {
   const [draft, setDraft] = useState("");
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const list = matchTitles(draft, taken);
+  const typed = draft.trim();
+  const options = typed && !list.some((t) => t.toLowerCase() === typed.toLowerCase()) && !taken.some((t) => t.toLowerCase() === typed.toLowerCase()) ? [...list, typed] : list;
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [open]);
+  const pick = (t: string) => { onAdd(t); setDraft(""); setHi(0); setOpen(false); };
+  return (
+    <div ref={ref} className="relative max-w-[560px]">
+      <input value={draft} placeholder={placeholder} role="combobox" aria-controls="title-options" aria-expanded={open && options.length > 0} aria-autocomplete="list"
+        onChange={(e) => { setDraft(e.target.value); setHi(0); setOpen(true); }} onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHi((h) => Math.min(h + 1, options.length - 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+          else if (e.key === "Enter") { e.preventDefault(); const t = options[hi] || typed; if (t) pick(t); }
+          else if (e.key === "Escape") setOpen(false);
+        }}
+        className={cx(inputCls, invalid ? "border-rose-300" : "border-slate-300")} />
+      {open && options.length > 0 && (
+        <ul id="title-options" role="listbox" className="absolute left-0 right-0 mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg py-1 max-h-72 overflow-auto">
+          {options.map((t, i) => {
+            const custom = t === typed && !list.includes(t);
+            return (
+              <li key={`${t}-${i}`} role="option" aria-selected={i === hi}>
+                <button type="button" onMouseEnter={() => setHi(i)} onClick={() => pick(t)}
+                  className={cx("w-full text-left px-3.5 py-2 text-[13.5px]", i === hi ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
+                  {custom ? <>Add &ldquo;<b className="font-semibold">{t}</b>&rdquo;</> : t}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function TitlesField({ value, onChange, error }: { value: string[]; onChange: (v: string[]) => void; error?: string }) {
   const [drag, setDrag] = useState<number | null>(null);
   const add = (t: string) => {
     const s = t.replace(/[:;,]/g, " ").replace(/\s+/g, " ").trim();
-    if (!s || value.some((v) => v.toLowerCase() === s.toLowerCase())) { setDraft(""); return; }
+    if (!s || value.some((v) => v.toLowerCase() === s.toLowerCase())) return;
     onChange([...value, s]);
-    setDraft("");
   };
   const move = (from: number, to: number) => {
     if (to < 0 || to >= value.length || from === to) return;
@@ -145,11 +204,10 @@ export function TitlesField({ value, onChange, error }: { value: string[]; onCha
     next.splice(to, 0, m);
     onChange(next);
   };
-  const suggestions = TITLE_SUGGESTIONS.filter((t) => !value.some((v) => v.toLowerCase() === t.toLowerCase())).slice(0, 12);
   return (
     <div>
       {value.length > 0 && (
-        <ol className="rounded-lg border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+        <ol className="rounded-lg border border-slate-200 divide-y divide-slate-100 overflow-hidden mb-3">
           {value.map((t, i) => (
             <li key={t} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag != null) move(drag, i); setDrag(null); }}
               className={cx("flex items-center gap-3 px-3 py-2.5 bg-white", drag === i && "opacity-50")}>
@@ -166,17 +224,7 @@ export function TitlesField({ value, onChange, error }: { value: string[]; onCha
           ))}
         </ol>
       )}
-      <form onSubmit={(e) => { e.preventDefault(); add(draft); }} className="flex gap-2 mt-3 max-w-[560px]">
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a job title, e.g. Director of Technology" list="title-suggestions"
-          className={cx(inputCls, error ? "border-rose-300" : "border-slate-300")} />
-        <datalist id="title-suggestions">{TITLE_SUGGESTIONS.map((t) => <option key={t} value={t} />)}</datalist>
-        <button type="submit" className="h-11 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50 shrink-0">Add</button>
-      </form>
-      {suggestions.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mt-2.5">
-          {suggestions.map((t) => <button key={t} type="button" onClick={() => add(t)} className="h-7 px-2.5 rounded-md border border-slate-200 bg-slate-50 text-[12.5px] text-slate-600 hover:bg-slate-100">+ {t}</button>)}
-        </div>
-      )}
+      <TitleInput taken={value} onAdd={add} invalid={!!error} />
       {error && <p className="text-[12.5px] text-rose-600 mt-2">{error}</p>}
     </div>
   );
@@ -223,19 +271,36 @@ function CriterionRow({ label, onRemove, children, error }: { label: string; onR
   );
 }
 
-export default function IcpForm({ value, onChange, errors, profiles, onPickProfile, options }: {
+export function targetingErrors(d: IcpDraft): Record<string, string> {
+  const e = icpErrors(d);
+  delete e.name; delete e.customerProfile;
+  return e;
+}
+
+export default function IcpForm({ value, onChange, errors, profiles, onPickProfile, options, variant = "full" }: {
   value: IcpDraft; onChange: (v: IcpDraft) => void; errors: Record<string, string>;
   profiles?: Array<{ id: string; name: string }>; onPickProfile?: (id: string) => void;
-  options?: { industries?: string[]; locations?: string[]; tech?: string[] };
+  options?: { industries?: string[]; locations?: string[]; tech?: string[] }; variant?: "full" | "targeting";
 }) {
   const set = <K extends keyof IcpDraft>(k: K, v: IcpDraft[K]) => onChange({ ...value, [k]: v });
   const merge = (a: string[] = [], b: string[]) => Array.from(new Set([...a, ...b]));
   const on = (k: CriterionKey) => value.criteria.includes(k);
   const remove = (k: CriterionKey) => onChange({ ...value, criteria: value.criteria.filter((x) => x !== k) });
   const ordered = CRITERIA.filter((c) => on(c.key));
+  const targeting = variant === "targeting";
+  const picker = profiles && profiles.length > 0 && onPickProfile ? (
+    <span className="relative">
+      <select value={value.profileId} onChange={(e) => onPickProfile(e.target.value)} aria-label="Saved ICP profile"
+        className="appearance-none h-9 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900">
+        <option value="">Start from a saved ICP…</option>
+        {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+    </span>
+  ) : null;
   return (
     <div className="space-y-5">
-      <Section title="Profile" sub="Name this ICP and describe who you want as customers."
+      {!targeting && <Section title="Profile" sub="Name this ICP and describe who you want as customers."
         action={profiles && profiles.length > 0 && onPickProfile ? (
           <span className="relative">
             <select value={value.profileId} onChange={(e) => onPickProfile(e.target.value)} aria-label="Saved ICP profile"
@@ -265,14 +330,24 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
             {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.industries}</p>}
           </div>
         </div>
-      </Section>
+      </Section>}
 
-      <Section title="Targeting criteria" sub="Add only the filters that matter to you. Remove any you don't need."
-        action={<AddCriterion available={CRITERIA.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} />}>
+      <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Add only the filters that matter to you." : "Add only the filters that matter to you. Remove any you don't need."}
+        action={<div className="flex flex-wrap items-center gap-2">{targeting && picker}<AddCriterion available={CRITERIA.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} /></div>}>
+        {targeting && (
+          <div className="grid grid-cols-1 @min-[760px]:grid-cols-[200px_minmax(0,1fr)_auto] gap-x-5 gap-y-2 pb-4">
+            <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">Industries<span className="text-rose-500 ml-0.5">*</span></p>
+            <div className="min-w-0">
+              <TagInput value={value.industries} onChange={(v) => set("industries", v)} options={merge(options?.industries, INDUSTRIES)} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
+              {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.industries}</p>}
+            </div>
+            <span />
+          </div>
+        )}
         {ordered.length === 0 ? (
-          <p className="text-[13.5px] text-slate-500">No extra criteria. Accounts are matched on industry and your description only.</p>
+          <p className={cx("text-[13.5px] text-slate-500", targeting && "border-t border-slate-100 pt-4")}>{targeting ? "No other filters. Add company size, geography, revenue and more with Add criterion." : "No extra criteria. Accounts are matched on industry and your description only."}</p>
         ) : (
-          <div>
+          <div className={cx(targeting && "border-t border-slate-100 pt-4")}>
             {ordered.map((c) => (
               <CriterionRow key={c.key} label={c.label} onRemove={() => remove(c.key)} error={c.key === "size" ? errors.size : c.key === "revenue" ? errors.revenue : c.key === "mau" ? errors.mau : undefined}>
                 {c.key === "size" && <RangeRow min={value.sizeMin} max={value.sizeMax} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={SIZE_STEPS} />}

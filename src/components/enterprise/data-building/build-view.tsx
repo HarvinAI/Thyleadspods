@@ -28,7 +28,7 @@ type Item = {
 type Cover = { key: string; label: string; before: number; harvin: number; total: number };
 type Results = {
   coverage?: { accounts: Cover[]; leads: Cover[]; accountTotal: number; leadTotal: number };
-  run: Run; accountFields: Array<{ key: string; label: string }>; leadFields: Array<{ key: string; label: string }>;
+  run: Run; accountFields: Array<{ key: string; label: string; extra?: boolean }>; leadFields: Array<{ key: string; label: string }>;
   counts: { all: number; fit: number; excluded: number; added: number }; total: number; page: number; pages: number; per: number; items: Item[];
 };
 
@@ -151,7 +151,7 @@ function ResultsView({ ctx, id, run, onReopened }: { ctx: Ctx; id: string; run: 
   const selectable = items.filter((i) => !i.inTal && !i.excluded);
   const allOn = selectable.length > 0 && selectable.every((i) => picked.has(i.domain));
   const leadsMoving = Array.from(picked.values()).reduce((a, b) => a + b, 0);
-  const fields = useMemo(() => (data?.accountFields || []).filter((f) => SHOW_ACCT.includes(f.key)), [data]);
+  const fields = useMemo(() => (data?.accountFields || []).filter((f) => SHOW_ACCT.includes(f.key) || f.extra), [data]);
   const c = data?.counts;
   const leadsFound = run.counts.leadsFound || 0;
 
