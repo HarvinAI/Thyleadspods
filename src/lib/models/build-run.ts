@@ -11,7 +11,7 @@ const StageSchema = new Schema({
 
 const TaskSchema = new Schema({
   id: { type: String, required: true },
-  kind: { type: String, enum: ["score", "leads", "fresh", "linkedin", "extras", "emails"], required: true },
+  kind: { type: String, enum: ["score", "leads", "fresh", "linkedin", "extras", "lead_extras", "emails"], required: true },
   domains: { type: [String], default: [] },
   jobId: { type: String, default: "" },
   status: { type: String, enum: ["pending", "running", "done", "error"], default: "pending" },
@@ -37,6 +37,7 @@ const BuildRunSchema = new Schema({
   leadMode: { type: String, enum: ["", "all", "selected", "none"], default: "" },
   fields: { type: Schema.Types.Mixed, default: {} },
   customFields: { type: Schema.Types.Mixed, default: [] },
+  leadCustomFields: { type: Schema.Types.Mixed, default: [] },
   uploads: { type: Schema.Types.Mixed, default: {} },
   status: { type: String, enum: ["queued", "running", "done", "partial", "error", "cancelled"], default: "queued", index: true },
   stages: { type: [StageSchema], default: [] },

@@ -276,9 +276,10 @@ export async function POST(req: NextRequest) {
     };
     const fieldsIn = (body.fields || {}) as Record<string, unknown>;
     const customFields = (Array.isArray(body.customFields) ? (body.customFields as Array<Record<string, unknown>>) : []).map((f) => ({ label: str(f.label, 60) })).filter((f) => f.label).slice(0, 10).map((f) => ({ key: customKey(f.label), label: f.label }));
+    const leadCustomFields = (Array.isArray(body.leadCustomFields) ? (body.leadCustomFields as Array<Record<string, unknown>>) : []).map((f) => ({ label: str(f.label, 60) })).filter((f) => f.label).slice(0, 10).map((f) => ({ key: customKey(f.label), label: f.label }));
     const fields = {
       accounts: list(fieldsIn.accounts, 40).filter((k) => ACCOUNT_FIELDS.some((f) => f.key === k) || customFields.some((f) => f.key === k)),
-      leads: list(fieldsIn.leads, 20).filter((k) => LEAD_FIELDS.some((f) => f.key === k)),
+      leads: list(fieldsIn.leads, 30).filter((k) => LEAD_FIELDS.some((f) => f.key === k) || leadCustomFields.some((f) => f.key === k)),
     };
     const scoringOn = body.scoring !== false;
     const usesProfile = journey === "generate" || scoringOn;
@@ -309,7 +310,7 @@ export async function POST(req: NextRequest) {
     if (!context.overview) return bad("Fill in your company profile first. Harvin uses it for every build.");
 
     const accounts = journey === "enrich" ? cleanRows(body.accounts, [...ACCOUNT_FIELDS, ...customFields], 5000) : [];
-    const leads = journey === "enrich" ? cleanRows(body.leads, LEAD_FIELDS, 10000) : [];
+    const leads = journey === "enrich" ? cleanRows(body.leads, [...LEAD_FIELDS, ...leadCustomFields], 10000) : [];
     if (journey === "enrich" && accounts.length === 0 && leads.length === 0) return bad("Upload an accounts sheet, a leads sheet, or both.");
 
     const seen = new Set<string>();
@@ -363,7 +364,7 @@ export async function POST(req: NextRequest) {
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
     const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });
     await BuildRun.create({
-      id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode, fields, customFields,
+      id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode, fields, customFields, leadCustomFields,
       uploads: {
         accounts: accounts.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName, 200), rows: accounts.length, kept: acctDocs.length, invalid, duplicates: dupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.missing) } : null,
         leads: leads.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 200), rows: leads.length, kept: leadDocs.length, invalid: leadInvalid, duplicates: leadDupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.missing) } : null,

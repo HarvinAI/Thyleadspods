@@ -190,6 +190,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         accounts: acctRows, leads: leadRows, uploads: { accounts: mapOut(accounts, "accounts"), leads: mapOut(leads, "leads") },
         fields: { accounts: accounts ? fieldsFor("accounts", accounts).map((f) => f.key) : [], leads: leadKeys },
         customFields: accounts?.custom || [],
+        leadCustomFields: leads?.custom || [],
       };
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "create", ...body }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};

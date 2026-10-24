@@ -64,13 +64,13 @@ export function roleGroups(titles: string[] | undefined): string {
   return list.map((t, i) => `P${i + 1}_${t.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}: ${t}`).join("\n");
 }
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string };
-type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "emails"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null };
+type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
   id: string; companyId: string; projectId: string; actor: string; actorName: string; journey: "enrich" | "generate"; name: string; profileId: string;
   icp: Icp; context: Ctx; scoring: boolean; status: string; stages: Stage[]; tasks: Task[]; counts: Record<string, number>; errors: string[];
   startedAt: Date | null; uploads: Record<string, unknown>; leadsBlocked?: boolean; leadRetries?: number; leadMode?: "" | "all" | "selected" | "none";
-  fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>;
+  fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; leadCustomFields?: Array<{ key: string; label: string }>;
 };
 
 const wantAcct = (run: Run, k: string) => !run.fields?.accounts?.length || run.fields.accounts.includes(k);
@@ -81,6 +81,12 @@ export const RESEARCH_FIELDS: Array<{ key: string; label: string; hint: string }
   { key: "technologies", label: "Technologies", hint: "Main tools and platforms they use, comma separated" },
   { key: "funding_stage", label: "Funding Stage", hint: "Latest funding stage, e.g. Series B" },
 ];
+function leadResearchFields(run: Run) {
+  return (run.leadCustomFields || []).filter((f) => run.fields?.leads?.includes(f.key));
+}
+
+const leadExtraFields = (run: Run) => leadResearchFields(run).map((f) => ({ key: f.key, label: f.label, enrichable: true, aliases: [f.label.toLowerCase()] }));
+
 function researchFields(run: Run) {
   const base = RESEARCH_FIELDS.filter((f) => run.fields?.accounts?.includes(f.key));
   const custom = (run.customFields || []).filter((f) => run.fields?.accounts?.includes(f.key)).map((f) => ({ ...f, hint: f.label }));
@@ -220,7 +226,7 @@ async function chargeFor(run: Run, kind: "account" | "leads", domains: string[])
 async function affordable(run: Run, t: Task): Promise<string[] | null> {
   const { balance } = await walletOf(run.companyId);
   if (t.kind === "fresh") return balance > 0 ? t.domains : null;
-  if (t.kind === "extras" || t.kind === "emails") return t.domains;
+  if (t.kind === "extras" || t.kind === "lead_extras" || t.kind === "emails") return t.domains;
   const flag = t.kind === "score" ? "chargedAccount" : "chargedLeads";
   const charged = new Set((await BuildAccount.find({ runId: run.id, domain: { $in: t.domains }, [flag]: true }).select("domain").lean<Array<{ domain: string }>>()).map((x) => x.domain));
   const keep: string[] = [];
@@ -270,6 +276,43 @@ async function research(run: Run, t: Task) {
     }
   }
   await saveAccts(run.id, Array.from(byDomain.values()));
+  run.counts.researched = (run.counts.researched || 0) + n;
+}
+
+async function askResearch(subjects: unknown[], fields: Array<{ key: string; label: string; hint: string }>, what: string): Promise<Array<{ id?: string; values?: Record<string, unknown> }>> {
+  const out = await llm({
+    model: "sonnet", webSearch: Math.min(10, subjects.length * 2), maxTokens: 4000, jsonOnly: true, mockOutput: "{\"results\":[]}",
+    system: `You are a B2B researcher. For each ${what} you are given, find the requested facts. Search the web when you are unsure. Use null when you can't find a value; never invent precise numbers. Keep each value short.`,
+    user: `Fields:\n${fields.map((f) => `- ${f.key}: ${f.label} (${f.hint})`).join("\n")}\n\n${what}s:\n${JSON.stringify(subjects)}\n\nReturn {"results":[{"id":"...","values":{"<field key>":"<value or null>"}}]} with one entry per ${what}, using the id given.`,
+  });
+  if (out.error) throw new Error(out.error);
+  const at = out.text.lastIndexOf("{\"results\"");
+  const text = out.text.slice(at >= 0 ? at : out.text.indexOf("{"), out.text.lastIndexOf("}") + 1);
+  return (JSON.parse(text || "{}") as { results?: Array<{ id?: string; values?: Record<string, unknown> }> }).results || [];
+}
+
+async function researchLeads(run: Run, t: Task) {
+  const fields = leadResearchFields(run).map((f) => ({ ...f, hint: f.label }));
+  if (fields.length === 0 || !isLlmLive()) return;
+  const leads = (await BuildLead.find({ runId: run.id, key: { $in: t.domains } }).lean<LeadDoc[]>()).map(fixLead)
+    .filter((l) => fields.some((f) => !String(l.input[f.key] || l.enriched[f.key] || "").trim()));
+  if (leads.length === 0) return;
+  const subjects = leads.map((l, i) => ({ id: String(i), name: l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim(), title: l.input.job_title || "", company: l.input.company_name || "", domain: l.accountDomain, linkedin: l.input.linkedin_url || l.enriched.linkedin_url || "" }));
+  const results = await askResearch(subjects, fields, "person");
+  let n = 0;
+  for (const r of results) {
+    const l = leads[Number(r.id)];
+    if (!l) continue;
+    const set: Record<string, string> = {};
+    for (const f of fields) {
+      const v = r.values?.[f.key];
+      const s = v == null ? "" : String(v).trim();
+      if (!s || /^(null|unknown|n\/a|none|-)$/i.test(s) || String(l.input[f.key] || l.enriched[f.key] || "").trim()) continue;
+      set[`enriched.${f.key}`] = s.slice(0, 200);
+      n += 1;
+    }
+    if (Object.keys(set).length) await BuildLead.updateOne({ runId: run.id, key: l.key }, { $set: set });
+  }
   run.counts.researched = (run.counts.researched || 0) + n;
 }
 
@@ -447,7 +490,7 @@ async function analyse(run: Run) {
     })) as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
     await mergeAccounts(run.projectId, Array.from(derived.entries()).map(([domain, company]) => ({ domain, company, fields: { company_name: company } })));
   }
-  if (leads.length) await mergeLeads(run.projectId, leads.map((l) => ({ fields: l.input })));
+  if (leads.length) await mergeLeads(run.projectId, leads.map((l) => ({ fields: l.input })), leadExtraFields(run));
   const allDomains = [...accts.map((a) => a.domain), ...derived.keys()];
   const task = (kind: Task["kind"], domains: string[]): Task => ({ id: uid(), kind, domains, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
   for (const c of chunks(allDomains, CHUNK)) run.tasks.push(task("score", c));
@@ -457,6 +500,7 @@ async function analyse(run: Run) {
     run.counts.linkedinGaps = leads.filter((l) => !l.input.linkedin_url).length;
     for (const c of chunks(gapDomains, CHUNK)) run.tasks.push(task("linkedin", c));
   }
+  if (leadResearchFields(run).length && leads.length) for (const c of chunks(leads.map((l) => l.key), RESEARCH_CHUNK)) run.tasks.push(task("lead_extras", c));
   if (run.fields?.leads?.includes("email")) {
     const need = leads.filter((l) => !l.input.email && (l.input.linkedin_url || ((l.input.full_name || l.input.first_name) && l.accountDomain))).map((l) => l.key);
     run.counts.emailGaps = need.length;
@@ -503,12 +547,12 @@ async function fill(run: Run) {
   }
   const excludedDomains = new Set((await BuildAccount.find({ runId: run.id, excluded: { $ne: "" } }).select("domain").lean<Array<{ domain: string }>>()).map((x) => x.domain));
   const found = (await BuildLead.find({ runId: run.id, source: "found" }).lean<LeadDoc[]>()).map(fixLead);
-  const fixed = (await BuildLead.find({ runId: run.id, source: "uploaded", $or: [{ "enriched.linkedin_url": { $exists: true } }, { "enriched.email": { $exists: true } }] }).lean<LeadDoc[]>()).map(fixLead);
+  const fixed = (await BuildLead.find({ runId: run.id, source: "uploaded", enriched: { $nin: [{}, null] } }).lean<LeadDoc[]>()).map(fixLead);
   const leadRows = [
     ...found.filter((l) => !excludedDomains.has(l.accountDomain)).map((l) => ({ fields: l.input })),
     ...fixed.map((l) => ({ fields: { ...l.input, ...l.enriched } })),
   ];
-  if (leadRows.length) await mergeLeads(run.projectId, leadRows);
+  if (leadRows.length) await mergeLeads(run.projectId, leadRows, leadExtraFields(run));
   run.counts.fieldsFilled = fieldsFilled;
   return { accounts: enrichedAccts.length, fieldsFilled, leads: leadRows.length };
 }
@@ -581,9 +625,9 @@ async function finish(run: Run) {
 }
 
 async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
-  if (t.kind === "extras" || t.kind === "emails") {
+  if (t.kind === "extras" || t.kind === "lead_extras" || t.kind === "emails") {
     t.status = "running"; t.startedAt = t.startedAt || new Date(); t.attempts += 1;
-    try { if (t.kind === "extras") await research(run, t); else await enrichEmails(run, t); t.status = "done"; t.progress = ""; }
+    try { if (t.kind === "extras") await research(run, t); else if (t.kind === "lead_extras") await researchLeads(run, t); else await enrichEmails(run, t); t.status = "done"; t.progress = ""; }
     catch (e) { if (t.attempts >= 3) { t.status = "error"; t.error = e instanceof Error ? e.message : String(e); run.errors.push(`${t.kind}: ${t.error}`); } else t.status = "pending"; }
     t.endedAt = t.status === "done" || t.status === "error" ? new Date() : null;
     return;
@@ -658,7 +702,7 @@ export async function advance(runId: string): Promise<void> {
       await save(run); return;
     }
 
-    const stageKinds: Partial<Record<StageKey, Task["kind"][]>> = { discover: ["fresh"], enrich_accounts: ["score"], extras: ["extras"], find_leads: ["leads"], enrich_leads: ["linkedin", "emails"] };
+    const stageKinds: Partial<Record<StageKey, Task["kind"][]>> = { discover: ["fresh"], enrich_accounts: ["score"], extras: ["extras", "lead_extras"], find_leads: ["leads"], enrich_leads: ["linkedin", "emails"] };
     const kinds = stageKinds[stage.key];
     if (kinds) {
       if (stage.key === "find_leads" && stage.status === "pending") {

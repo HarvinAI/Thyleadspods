@@ -81,6 +81,7 @@ async function parseFile(file: File): Promise<{ headers: string[]; rows: Array<R
 function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: SheetUpload; onPick: (v: { column: string; manual?: boolean } | undefined) => void; cov: Coverage; onRemove?: () => void; note?: string }) {
   const pick = u.mapping[f.key];
   const manual = !!pick?.manual;
+  const added = !!f.optional || f.key.startsWith("x_");
   const sel = !pick ? NONE : manual ? MANUAL : pick.column;
   const sample = cov.column ? String(u.rows.find((r) => String(r[cov.column] ?? "").trim())?.[cov.column] ?? "") : "";
   const status = !cov.column
@@ -99,8 +100,8 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
           <span className="relative">
             <select value={sel} aria-label={`Column for ${f.label}`}
               onChange={(e) => { const v = e.target.value; onPick(v === NONE ? undefined : v === MANUAL ? { column: "", manual: true } : { column: v }); }}
-              className={cx("appearance-none w-full h-10 pl-3 pr-9 rounded-lg border bg-white text-[13.5px] focus:outline-none focus:border-[#C94C1E]", cov.column ? "border-emerald-200" : "border-slate-200")}>
-              <option value={NONE}>— Not in my sheet —</option>
+              className={cx("appearance-none w-full h-10 pl-3 pr-9 rounded-lg border text-[13.5px] focus:outline-none focus:border-[#C94C1E]", cov.column ? "border-emerald-200 bg-white" : added ? "border-indigo-200 bg-indigo-50/40 text-indigo-700 font-medium" : "border-slate-200 bg-white")}>
+              <option value={NONE}>{added ? "Enriched by Harvin" : "— Not in my sheet —"}</option>
               {u.headers.map((h) => <option key={h} value={h}>{h}</option>)}
               <option value={MANUAL}>Type a column name…</option>
             </select>
@@ -227,21 +228,21 @@ function AddColumn({ kind, hidden, onAdd, onCustom }: { kind: "accounts" | "lead
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [open]);
-  if (kind === "leads" && hidden.length === 0) return null;
   return (
     <div ref={ref} className="relative px-5 py-3 border-t border-slate-100 flex flex-wrap items-center gap-3">
       <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50">
         <Plus size={15} />Add column
       </button>
-      <span className="text-[12.5px] text-slate-500">{kind === "accounts" ? "Add any column you want filled, like MAU or Funding Stage. Harvin researches it for every account." : "Add back a column you removed."}</span>
+      <span className="text-[12.5px] text-slate-500">{kind === "accounts" ? "Add any column you want filled, like MAU or Funding Stage. Harvin researches it for every account." : "Add any column you want filled, like Seniority or Department. Harvin researches it for every lead."}</span>
       {open && (
         <div className="absolute left-5 bottom-full mb-1.5 z-30 w-80 bg-white border border-slate-200 rounded-lg shadow-lg py-1">
+          {hidden.length === 0 && <p className="px-3.5 py-2 text-[12.5px] text-slate-500">Name the column you want Harvin to fill.</p>}
           {hidden.map((f) => (
             <button key={f.key} type="button" onClick={() => { onAdd(f.key); setOpen(false); }} className="w-full text-left px-3.5 py-2 text-[13.5px] text-slate-800 hover:bg-slate-50">{f.label}</button>
           ))}
-          {kind === "accounts" && (
+          {(
             <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { onCustom(custom.trim()); setCustom(""); setOpen(false); } }} className="flex gap-2 px-3 py-2 border-t border-slate-100 mt-1">
-              <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Custom column, e.g. App downloads" maxLength={60}
+              <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={kind === "accounts" ? "Custom column, e.g. App downloads" : "Custom column, e.g. Department"} maxLength={60}
                 className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-300 text-[13px] focus:outline-none focus:border-slate-900" />
               <button type="submit" className="h-9 px-3 rounded-lg bg-slate-900 text-white text-[12.5px] font-semibold">Add</button>
             </form>

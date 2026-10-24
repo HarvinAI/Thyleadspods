@@ -110,13 +110,13 @@ export function withNames(f: Record<string, string>): Record<string, string> {
   return out;
 }
 
-export async function mergeLeads(projectId: string, raw: ImportLead[]): Promise<{ added: number; updated: number; filled: number }> {
+export async function mergeLeads(projectId: string, raw: ImportLead[], extraFields: BuildField[] = []): Promise<{ added: number; updated: number; filled: number }> {
   const input = raw.map((l) => ({ fields: withNames(l.fields) }));
   await connectDB();
   const doc = await LeadsSheet.findOne({ projectId }).select("rows columns").lean<{ rows?: Array<{ id: string; extras?: Record<string, unknown>; importedAt?: Date | null }>; columns?: Col[] } | null>();
   const rows = (doc?.rows || []).map((r) => ({ ...r, extras: { ...(r.extras || {}) } }));
   const used = Array.from(new Set(input.flatMap((r) => Object.keys(r.fields).filter((k) => String(r.fields[k] || "").trim()))));
-  const { map, columns } = resolveColumns(LEAD_FIELDS, used, doc?.columns || []);
+  const { map, columns } = resolveColumns([...LEAD_FIELDS, ...extraFields], Array.from(new Set([...extraFields.map((f) => f.key), ...used])), doc?.columns || []);
   const reverse = (row: { extras?: Record<string, unknown> }) => {
     const f: Record<string, string> = {};
     for (const [fk, ck] of map) f[fk] = String(row.extras?.[ck] ?? "").trim();
