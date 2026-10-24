@@ -134,6 +134,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const acctCov = accounts ? coverage("accounts", accounts) : [];
   const leadCov = leads ? coverage("leads", leads) : [];
   const scoreOn = journey === "enrich" && leadMode === "selected" ? true : scoring;
+  const creditCap = (scoreOn ? allAccounts : 0) + (leadMode === "all" ? allAccounts : 0);
   const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : leadMode === "selected" ? 0 : allAccounts), linkedinGaps: liGaps, scoring: scoreOn });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
@@ -246,8 +247,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
             <Section title="How do you want to find leads?" sub="You can always find more leads later from the results page.">
               <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-4">
                 {([
-                  ["all", "Find leads for all uploaded accounts", `Harvin searches every account${allAccounts ? ` (${allAccounts.toLocaleString()})` : ""} for up to 5 people matching your lead titles, in title order.`, "Fastest way to a full list"],
-                  ["selected", "Score accounts first, then choose", "Harvin scores and enriches the accounts. You review the scores, select the accounts worth working, and find leads only for those.", "Best when the sheet is large or mixed"],
+                  ["all", "Find leads for all uploaded accounts", `Harvin searches every account${allAccounts ? ` (${allAccounts.toLocaleString()})` : ""} for up to 5 people matching your lead titles, in title order. 1 credit per account Harvin finds leads for.`, "Fastest way to a full list"],
+                  ["selected", "Score accounts first, then choose", "Harvin scores and enriches the accounts. You review the scores, select the accounts worth working, and find leads only for those. You only pay lead credits for the accounts you pick.", "Best when the sheet is large or mixed"],
                 ] as const).map(([k, title, body, tag], i) => (
                   <button key={k} type="button" onClick={() => setLeadMode(k)}
                     className={cx("text-left rounded-xl border-2 p-4 transition-colors", leadMode === k ? "border-slate-900 bg-slate-50" : "border-slate-200 hover:border-slate-300 bg-white")}>
@@ -361,6 +362,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                       <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                     </>
                   )}
+                  <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits` : "Up to 65 credits"}<br /><span className="text-slate-500 text-[12.5px]">1 credit per account found or enriched, plus 1 credit per account Harvin finds leads for, however many leads it finds. Nothing is charged for accounts with no result.</span></>} />
                   <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding; the job starts when it's back." : ""}`} />
                 </dl>
               </Section>

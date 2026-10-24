@@ -6,14 +6,15 @@ import TalAccount from "@/lib/models/tal-account";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
-import { logActivity, monthlyChanges, TAL_CHANGE_LIMIT } from "@/lib/enterprise/data-building";
-import { TAL_LIMIT, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
+import { logActivity } from "@/lib/enterprise/data-building";
+import { rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
 import { advance, requestLeads, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
+import { walletOf } from "@/lib/enterprise/reveal";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -240,6 +241,7 @@ export async function POST(req: NextRequest) {
   const action = str(body.action, 40);
 
   if (action === "create") {
+    if ((await walletOf(m.companyId)).balance <= 0) return bad("Your team is out of credits. Add credits to enrich accounts and find leads.", 402);
     const journey = body.journey === "generate" ? "generate" : "enrich";
     const projectId = str(body.projectId, 120) || (m.projectIds.length === 1 ? m.projectIds[0] : "");
     if (!projectId || !m.projectIds.includes(projectId)) return bad(m.head ? "Choose which SDR workspace this data is for." : "Your workspace isn't set up yet.");
@@ -354,6 +356,7 @@ export async function POST(req: NextRequest) {
   if (action === "findLeads") {
     const domains = Array.isArray(body.domains) ? (body.domains as unknown[]).map((d) => normDomain(String(d))).filter(Boolean).slice(0, 2000) : [];
     if (domains.length === 0) return bad("Select the accounts to find leads for.");
+    if ((await walletOf(m.companyId)).balance <= 0) return bad("Your team is out of credits. Add credits to enrich accounts and find leads.", 402);
     const r = await requestLeads(id, domains);
     if (!r.ok) return bad(r.error || "Could not start the lead search.");
     runOnce(`build:${id}`, 3000, () => advance(id));
@@ -371,10 +374,6 @@ export async function POST(req: NextRequest) {
     const exists = await TalAccount.find({ companyId: m.companyId, projectId: run.projectId, domain: { $in: picks.map((p) => p.domain) } }).select("domain state").lean<Array<{ domain: string; state?: string }>>();
     const already = new Set(exists.filter((e) => e.state === "active").map((e) => e.domain));
     const fresh = picks.filter((p) => !already.has(p.domain));
-    const active = await TalAccount.countDocuments({ companyId: m.companyId, state: "active" });
-    if (active + fresh.length > TAL_LIMIT) return bad(`Your Active TAL is limited to ${TAL_LIMIT.toLocaleString()} accounts. ${Math.max(0, TAL_LIMIT - active).toLocaleString()} slots are left.`, 409);
-    const used = await monthlyChanges(m);
-    if (used + fresh.length > TAL_CHANGE_LIMIT) return bad(`You can make ${TAL_CHANGE_LIMIT.toLocaleString()} Active TAL changes a month. ${Math.max(0, TAL_CHANGE_LIMIT - used).toLocaleString()} are left this month.`, 409);
     const now = new Date();
     if (fresh.length) {
       await TalAccount.bulkWrite(fresh.map((p) => ({

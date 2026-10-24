@@ -565,18 +565,6 @@ async function setState(me: SdrIdentity, items: Item[], state: TalState, note = 
   if (items.length === 0) return { changed: 0, moved: 0 };
   const already = await TalAccount.countDocuments({ companyId: me.companyId, state: "active", $or: items.map((i) => ({ projectId: i.projectId, domain: i.domain })) });
   const moved = state === "active" ? items.length - already : already;
-  if (state === "active") {
-    const current = await activeCount(me);
-    if (current - already + items.length > TAL_LIMIT) {
-      return { error: `Your Active TAL is limited to ${TAL_LIMIT.toLocaleString()} accounts. ${Math.max(0, TAL_LIMIT - current).toLocaleString()} slots are left.` };
-    }
-  }
-  if (moved > 0) {
-    const used = await monthlyChanges(me);
-    if (used + moved > TAL_CHANGE_LIMIT) {
-      return { error: `You can make ${TAL_CHANGE_LIMIT.toLocaleString()} Active TAL changes a month. ${Math.max(0, TAL_CHANGE_LIMIT - used).toLocaleString()} are left this month.` };
-    }
-  }
   const now = new Date();
   const set: Record<string, unknown> = { state, stateNote: note };
   if (state === "active") { set.addedToTalAt = now; set.addedToTalBy = me.email; }

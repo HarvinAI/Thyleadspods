@@ -22,6 +22,7 @@ import {
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Mic, MicOff, PhoneOff,
   PhoneIncoming, Play as PlayIcon, Eye, Pencil, Star, ClipboardPaste,
 } from "lucide-react";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 
 type Tag = { id: number; name: string };
@@ -205,11 +206,12 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
           </span>
         )}
         {configured && mayCall && !viewMember && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 ml-auto">
             {softphone && <SoftphoneBadge phone={softphone} actorEmail={actorEmail} />}
             <DialPad actorEmail={actorEmail} onCall={setActive} softphone={softphone ?? undefined} />
           </div>
         )}
+        <div className={configured && mayCall && !viewMember ? "shrink-0" : "ml-auto shrink-0"}><HeadCorner /></div>
       </header>
 
       <div className="flex-1 flex min-h-0">

@@ -73,6 +73,8 @@ const BuildAccountSchema = new Schema({
   leadSearched: { type: Boolean, default: false },
   excluded: { type: String, default: "" },
   addedToTal: { type: Boolean, default: false },
+  chargedAccount: { type: Boolean, default: false },
+  chargedLeads: { type: Boolean, default: false },
 }, { timestamps: true, minimize: false });
 
 BuildAccountSchema.index({ runId: 1, domain: 1 }, { unique: true });

@@ -190,7 +190,7 @@ function ResultsView({ ctx, id, run, onReopened }: { ctx: Ctx; id: string; run: 
   return (
     <div>
       <div className="grid grid-cols-3 gap-4 mb-4">
-        {kpi("Accounts", c?.all ?? "…", "all", "Show every account")}
+        {kpi("Accounts", c?.all ?? "…", "all", run.counts.creditsUsed ? `${run.counts.creditsUsed.toLocaleString()} credit${run.counts.creditsUsed === 1 ? "" : "s"} used on this build` : "Show every account")}
         {kpi("Leads found", leadsFound, "leads", "Show every lead and its account")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded", "Clients, DNC or your own company")}
       </div>
@@ -300,7 +300,7 @@ function ResultsView({ ctx, id, run, onReopened }: { ctx: Ctx; id: string; run: 
               <p className="text-[14px] font-bold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select the accounts you want to work"}</p>
               <p className="text-[12.5px] text-slate-500">{picked.size ? `${leadsMoving.toLocaleString()} lead${leadsMoving === 1 ? "" : "s"} move with them. Unselected accounts stay in Discover as Net New.` : "Their leads move with them. Everything else stays in Discover as Net New."}</p>
             </div>
-            {run.journey === "enrich" && <Btn onClick={findLeads} busy={busy} disabled={picked.size === 0} icon={<Users size={15} />} className="h-11">Find leads{picked.size ? ` (${picked.size.toLocaleString()})` : ""}</Btn>}
+            {run.journey === "enrich" && <Btn title={picked.size ? `Up to ${picked.size.toLocaleString()} credits: 1 per account with leads found` : undefined} onClick={findLeads} busy={busy} disabled={picked.size === 0} icon={<Users size={15} />} className="h-11">Find leads{picked.size ? ` (${picked.size.toLocaleString()})` : ""}</Btn>}
             {(c?.fit || 0) > 0 && <Btn onClick={() => add(true)} busy={busy} className="h-11">Add all strong fits</Btn>}
             <Btn variant="primary" onClick={() => add(false)} busy={busy} disabled={picked.size === 0} className="h-11 px-6">Add Selected Accounts to Active TAL</Btn>
           </div>

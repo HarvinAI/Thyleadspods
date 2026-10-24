@@ -52,6 +52,18 @@ async function spend(companyId: string, amount: number): Promise<{ ok: boolean; 
   return { ok: false, fromAllowance: 0, fromTopup: 0 };
 }
 
+export async function spendUpTo(companyId: string, amount: number): Promise<number> {
+  if (amount <= 0) return 0;
+  for (let i = 0; i < 4; i++) {
+    const w = await walletOf(companyId);
+    const n = Math.min(amount, w.balance);
+    if (n <= 0) return 0;
+    const s = await spend(companyId, n);
+    if (s.ok) return n;
+  }
+  return 0;
+}
+
 async function refund(companyId: string, fromAllowance: number, fromTopup: number) {
   await CreditWallet.updateOne({ companyId }, { $inc: { allowanceLeft: fromAllowance, topupLeft: fromTopup } });
 }
@@ -128,6 +140,28 @@ async function apolloMatch(input: RevealInput, opts: { phone?: boolean; webhookU
   }
 }
 
+async function blitzEmail(linkedin: string): Promise<{ email: string; error: string }> {
+  const key = (process.env.BLITZ_API_KEY || "").trim();
+  const url = String(linkedin || "").trim();
+  if (!key || !/linkedin\.com\/in\//i.test(url)) return { email: "", error: "skip" };
+  const profile = /^https?:\/\//i.test(url) ? url : `https://${url.replace(/^\/+/, "")}`;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 15_000);
+    const r = await fetch("https://api.blitz-api.ai/v2/enrichment/email", {
+      method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key },
+      body: JSON.stringify({ person_linkedin_url: profile }), signal: ctrl.signal,
+    }).finally(() => clearTimeout(t));
+    if (!r.ok) return { email: "", error: `blitz ${r.status}` };
+    const j = await r.json().catch(() => ({})) as { found?: boolean; email?: string | null; all_emails?: Array<{ email?: string; job_order_in_profile?: number }> };
+    const first = (j.all_emails || []).slice().sort((a, b) => (a.job_order_in_profile ?? 99) - (b.job_order_in_profile ?? 99)).find((e) => e.email && /@/.test(e.email));
+    const email = String(j.email || first?.email || "").trim();
+    return { email: j.found !== false && /@/.test(email) ? email : "", error: "" };
+  } catch {
+    return { email: "", error: "blitz unreachable" };
+  }
+}
+
 const usableEmail = (e?: string, status?: string) => !!e && /@/.test(e) && !/^email_not_unlocked/i.test(e) && !/unavailable|invalid/i.test(String(status || ""));
 
 function baseRecord(companyId: string, key: string, kind: RevealKind, input: RevealInput, actor: string, projectId: string) {
@@ -182,6 +216,11 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   if (wallet.balance < estimate) return out("no_credits", "", estimate, `This needs ${estimate} credits and your team has ${wallet.balance} left this month.`, wallet.balance);
 
   if (kind === "email") {
+    const blitz = await blitzEmail(input.linkedin || "");
+    if (blitz.email) {
+      await upsertContact({ ...input, employeeCount: employees ? String(employees) : "", email: blitz.email, emailStatus: "verified", source: "blitz" });
+      return charge(blitz.email, "blitz", employees);
+    }
     const { person, error } = await apolloMatch(input);
     if (error) return out("error", "", 0, error, wallet.balance);
     const emp = person?.organization?.estimated_num_employees || employees;

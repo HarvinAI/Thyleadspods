@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
 import { useToast } from "@/components/enterprise/sdr/accounts/ui";
-import { UsageBar, useDb } from "@/components/enterprise/data-building/shared";
+import { useDb } from "@/components/enterprise/data-building/shared";
 import Overview, { type OverviewResp } from "@/components/enterprise/data-building/overview";
 import Candidates from "@/components/enterprise/data-building/candidates";
 import ActiveTal from "@/components/enterprise/data-building/active-tal";
@@ -112,7 +112,6 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
               <p className="text-[14.5px] text-slate-500 mt-1">{TITLE[section].sub}</p>
             </div>
             <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-end gap-3 shrink-0">
-              <UsageBar used={s?.talCompany || 0} limit={s?.limit || 5000} compact />
               <div ref={setHeaderSlot} className="flex flex-wrap items-center gap-2.5 empty:hidden" />
               <HeadCorner />
             </div>
