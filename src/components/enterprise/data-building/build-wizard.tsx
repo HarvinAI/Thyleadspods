@@ -254,12 +254,12 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       <div className="min-w-0 space-y-5">
         {cur === "upload" && (
           <>
-            <Section title="Upload accounts or leads" sub="Use your own file, no template needed. Match its columns, remove the ones you don't need, and add any you want Harvin to fill.">
+            <Section title={accounts ? "Upload accounts" : leads ? "Upload leads" : "Upload accounts or leads"} sub={accounts || leads ? "Match your columns, remove the ones you don't need, and add any you want Harvin to enrich. Remove the sheet to switch to the other kind." : "Upload an accounts sheet or a leads sheet. Use your own file, no template needed."}>
               <div className="space-y-4">
                 {(profilesResp.data?.summary?.accounts || 0) > 0 && <p className="text-[12.5px] text-slate-500">Your workspace already has {(profilesResp.data?.summary.accounts || 0).toLocaleString()} accounts. Matching accounts are updated, not duplicated.</p>}
-                <SheetCard kind="accounts" value={accounts} onChange={setAccounts} onError={(m) => ctx.say(false, m)} />
+                {!leads && <SheetCard kind="accounts" value={accounts} onChange={setAccounts} onError={(m) => ctx.say(false, m)} />}
                 {accounts && scoreBlock}
-                <SheetCard kind="leads" value={leads} onChange={setLeads} onError={(m) => ctx.say(false, m)} />
+                {!accounts && <SheetCard kind="leads" value={leads} onChange={setLeads} onError={(m) => ctx.say(false, m)} />}
                 {leadsOnly && scoreBlock}
                 {leadsOnly && <p className="text-[12.5px] text-slate-500">Harvin fills each lead&apos;s account details from its company domain{fromLeads ? ` (${fromLeads.toLocaleString()} companies)` : ""}.</p>}
                 {errors.upload && <p className="text-[13px] text-rose-600">{errors.upload}</p>}

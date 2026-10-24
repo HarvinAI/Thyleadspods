@@ -41,7 +41,11 @@ export function autoMap(fields: BuildField[], headers: string[]): Mapping {
   const hs = headers.map((h) => ({ h, n: norm(h) }));
   for (const f of fields) {
     const exact = hs.find((x) => !used.has(x.h) && (x.n === norm(f.label) || f.aliases.includes(x.n)));
-    const loose = exact || hs.find((x) => !used.has(x.h) && f.aliases.some((a) => a.length > 3 && x.n.includes(a)));
+    if (exact) { out[f.key] = { column: exact.h }; used.add(exact.h); }
+  }
+  for (const f of fields) {
+    if (out[f.key]) continue;
+    const loose = hs.find((x) => !used.has(x.h) && f.aliases.some((a) => a.length > 3 && x.n.includes(a)));
     if (loose) { out[f.key] = { column: loose.h }; used.add(loose.h); }
   }
   return out;

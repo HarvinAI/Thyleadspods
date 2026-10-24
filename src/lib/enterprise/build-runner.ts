@@ -12,6 +12,8 @@ import { priorityFor } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { reveal, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
+import { titleMatches } from "@/lib/enterprise/title-match";
+import { scanSingleUrl } from "@/lib/techscan";
 
 export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "extras" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
 
@@ -73,6 +75,11 @@ type Run = {
   fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; leadCustomFields?: Array<{ key: string; label: string }>;
 };
 
+const wantedPerson = (run: Run, p: LeadgenContact) => {
+  const ok = titleMatches(String(p.title || ""), run.icp?.titles || []);
+  if (!ok) run.counts.titleFiltered = (run.counts.titleFiltered || 0) + 1;
+  return ok;
+};
 const wantAcct = (run: Run, k: string) => !run.fields?.accounts?.length || run.fields.accounts.includes(k);
 const wantLead = (run: Run, k: string) => !run.fields?.leads?.length || run.fields.leads.includes(k);
 export const RESEARCH_FIELDS: Array<{ key: string; label: string; hint: string }> = [
@@ -245,10 +252,26 @@ function customAsFields(run: Run) {
   return researchFields(run).map((f) => ACCOUNT_FIELDS.find((x) => x.key === f.key) || { key: f.key, label: f.label, enrichable: true, aliases: [f.label.toLowerCase()] });
 }
 
+async function scanTech(run: Run, accts: AcctDoc[]) {
+  if (!researchFields(run).some((f) => f.key === "technologies")) return 0;
+  let n = 0;
+  await Promise.all(accts.filter((a) => !a.excluded && !String(a.input.technologies || a.enriched.technologies || "").trim()).map(async (a) => {
+    const r = await Promise.race([
+      scanSingleUrl(a.domain).catch(() => null),
+      new Promise<null>((res) => setTimeout(() => res(null), 45_000)),
+    ]);
+    const names = Array.from(new Set((r?.technologies || []).map((x) => String(x.name || "").trim()).filter(Boolean))).slice(0, 40);
+    if (names.length) { a.enriched.technologies = names.join(", "); n += 1; }
+  }));
+  return n;
+}
+
 async function research(run: Run, t: Task) {
-  const fields = researchFields(run);
-  if (fields.length === 0) return;
   const accts = await loadAccts(run.id, t.domains);
+  const scanned = await scanTech(run, accts);
+  if (scanned) { await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + scanned; }
+  const fields = researchFields(run).filter((f) => f.key !== "technologies");
+  if (fields.length === 0) return;
   const todo = accts.filter((a) => !a.excluded && fields.some((f) => !String(a.input[f.key] || a.enriched[f.key] || a.estimated[f.key] || "").trim()));
   if (todo.length === 0) return;
   if (!isLlmLive()) { t.error = "Research isn't available on this server"; return; }
@@ -399,8 +422,9 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     }
     if (results.length && results.every((c) => c.contact_status === BLOCKED)) run.leadsBlocked = true;
     await chargeFor(run, "account", docs.map((a) => a.domain));
-    await chargeFor(run, "leads", results.filter((c) => (c.contacts || []).length > 0).map((c) => normalizeDomain(c.domain || "")));
-    const leads = results.flatMap((c) => (c.contacts || []).map((p) => contactLead(normalizeDomain(c.domain || ""), String(c.company_name || ""), p)).filter(Boolean) as LeadDoc[]);
+    const kept = results.map((c) => ({ ...c, contacts: (c.contacts || []).filter((p) => wantedPerson(run, p)) }));
+    await chargeFor(run, "leads", kept.filter((c) => c.contacts.length > 0).map((c) => normalizeDomain(c.domain || "")));
+    const leads = kept.flatMap((c) => c.contacts.map((p) => contactLead(normalizeDomain(c.domain || ""), String(c.company_name || ""), p)).filter(Boolean) as LeadDoc[]);
     const n = await addFoundLeads(run, leads);
     run.counts.discovered = docs.length;
     run.counts.leadsFound = (run.counts.leadsFound || 0) + n;
@@ -451,7 +475,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
       if (c.contact_status) a.contactStatus = c.contact_status;
       if (c.company_linkedin && !a.input.company_linkedin_url && !a.enriched.company_linkedin_url) a.enriched.company_linkedin_url = String(c.company_linkedin);
     }
-    for (const p of c.contacts || []) { const l = contactLead(d, a.name || a.input.company_name || "", p); if (l) { found.push(l); leadDomains.add(d); } }
+    for (const p of c.contacts || []) { if (!wantedPerson(run, p)) continue; const l = contactLead(d, a.name || a.input.company_name || "", p); if (l) { found.push(l); leadDomains.add(d); } }
   }
   if (t.kind === "leads") {
     for (const d of t.domains) { const a = byDomain.get(d); if (a && !blocked.has(d)) a.leadSearched = true; }
@@ -616,7 +640,7 @@ async function finish(run: Run) {
       ? "Your team is out of credits, so Harvin couldn't search for accounts. Add credits and run the build again."
       : `Your team ran out of credits, so ${short.toLocaleString()} account${short === 1 ? " wasn't" : "s weren't"} fully enriched. Add credits, then select those accounts and click Find leads.`
     : "";
-  await save(run, { finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || (failed ? `${failed} step${failed === 1 ? "" : "s"} could not finish; results include everything else.` : empty) });
+  await save(run, { followUp: [], finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || (failed ? `${failed} step${failed === 1 ? "" : "s"} could not finish; results include everything else.` : empty) });
   await DataBuildingActivity.create({
     companyId: run.companyId, projectIds: [run.projectId], kind: "generate", actor: run.actor, actorName: run.actorName,
     title: run.journey === "enrich" ? `Enrichment finished: ${run.name}` : `Accounts generated: ${run.name}`,
@@ -790,7 +814,7 @@ export async function requestLeads(runId: string, domains: string[]): Promise<{ 
   const pending = (doc.tasks || []).filter((t) => !(t.kind === "leads" && (t.status === "pending" || t.status === "running")));
   const fresh = chunks(want, CHUNK).map((c) => ({ id: uid(), kind: "leads" as const, domains: c, jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }));
   await BuildAccount.updateMany({ runId, domain: { $in: want } }, { $set: { leadSearched: false } });
-  await BuildRun.updateOne({ id: runId }, { $set: { stages, tasks: [...pending, ...fresh], status: "running", leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null, "counts.creditsShort": 0 } });
+  await BuildRun.updateOne({ id: runId }, { $set: { stages, tasks: [...pending, ...fresh], status: "running", leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null, followUp: want, "counts.creditsShort": 0 } });
   return { ok: true, queued: want.length };
 }
 

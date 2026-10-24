@@ -17,6 +17,8 @@ import { isDemoProject, demoAccountsList, demoNewsForDomain, demoAccountCampaign
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { BuildAccount } from "@/lib/models/build-run";
 import { runOnce, isRunning } from "@/lib/background-sync";
+import { getScanDb, normalizeScanDomain, scanSingleUrl } from "@/lib/techscan";
+import { techIconUrl } from "@/lib/techscan/tech-icons";
 import { loadMasterLeadsCache, syncMasterLeads, masterLeadsSyncKey } from "@/lib/thyleads/master-leads-sync";
 
 async function actorRole(email: string): Promise<string> {
@@ -96,6 +98,8 @@ type DetailPayload = {
   campaignsSyncing: boolean;
   notesCount: number;
   meetings: AccountMeeting[];
+  technologies?: Array<{ name: string; category: string; icon: string }>;
+  techSource?: string;
 };
 
 type AccountMeeting = {
@@ -283,6 +287,16 @@ export async function GET(req: NextRequest) {
     const est = String(built?.estimated?.[k] || "").trim();
     return est ? `${est} (est.)` : "";
   };
+  const techDoc = await Promise.race([
+    getScanDb().then((db) => db.collection("tech_cache").findOne({ domain: normalizeScanDomain(account.domain) })).catch(() => null),
+    new Promise<null>((res) => setTimeout(() => res(null), 3000)),
+  ]);
+  const scanned = Array.isArray(techDoc?.technologies) ? (techDoc!.technologies as Array<{ name?: string; category?: string }>) : [];
+  const techKey = Object.keys(extras).find((k) => /^(technologies|tech_stack|tech)$/i.test(k));
+  const listed = String((techKey ? extras[techKey] : "") || built?.enriched?.technologies || built?.estimated?.technologies || "").split(/\s*,\s*/).filter(Boolean);
+  const technologies = (scanned.length ? scanned.map((t) => ({ name: String(t.name || ""), category: String(t.category || "Other") })) : listed.map((name) => ({ name, category: "" })))
+    .filter((t) => t.name).slice(0, 40).map((t) => ({ ...t, icon: techIconUrl(t.name) }));
+  if (!scanned.length && account.domain) runOnce(`techscan:${normalizeScanDomain(account.domain)}`, 6 * 3_600_000, async () => { await scanSingleUrl(account.domain).catch(() => null); });
   const payload: DetailPayload = {
     domain: account.domain,
     company: account.company || account.domain,
@@ -321,6 +335,8 @@ export async function GET(req: NextRequest) {
     campaignsSyncing,
     notesCount,
     meetings,
+    technologies,
+    techSource: scanned.length ? "Harvin tech scan" : listed.length ? "From your data" : "",
   };
 
   return NextResponse.json(payload);

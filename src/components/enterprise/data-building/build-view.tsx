@@ -17,7 +17,7 @@ type Stage = { key: string; label: string; status: "pending" | "running" | "done
 export type Run = {
   id: string; name: string; journey: "enrich" | "generate"; status: string; stages: Stage[]; counts: Record<string, number>; estimateMinutes: number;
   message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string; projectId?: string;
-  addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>; leadMode?: string;
+  addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>; leadMode?: string; followUp?: string[];
 };
 type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" };
 type Lead = { key: string; source: string; tier: string; name: string; fields: Record<string, Cell> };
@@ -128,7 +128,7 @@ function CellView({ c, link }: { c: Cell | undefined; link?: boolean }) {
 
 const SHOW_ACCT = ["category", "business_type", "employee_count", "location", "country", "company_linkedin_url"];
 
-function ResultsView({ ctx, id, run, onReopened }: { ctx: Ctx; id: string; run: Run; onReopened: () => void }) {
+function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx; id: string; run: Run; onReopened: () => void; finding?: Set<string> | null; refresh?: number }) {
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
   const [filter, setFilter] = useState("all");
@@ -145,7 +145,7 @@ function ResultsView({ ctx, id, run, onReopened }: { ctx: Ctx; id: string; run: 
     const sp = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per) });
     fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).then((j: Results) => { if (!off && j.items) setData(j); }).catch(() => null);
     return () => { off = true; };
-  }, [ctx.actor, id, debQ, filter, page, per, tick]);
+  }, [ctx.actor, id, debQ, filter, page, per, tick, refresh]);
 
   const items = data?.items || [];
   const selectable = items.filter((i) => !i.inTal && !i.excluded);
@@ -247,10 +247,12 @@ function ResultsView({ ctx, id, run, onReopened }: { ctx: Ctx; id: string; run: 
                       <td className="px-3 py-3" title={a.reason}><span className="inline-flex items-center gap-2"><ScorePill n={a.score} />{a.confidence && <span className="text-[11.5px] text-slate-400 capitalize">{a.confidence}</span>}</span></td>
                       {fields.map((f) => <td key={f.key} className="px-3 py-3 text-[13px]"><CellView c={a.fields[f.key]} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-3 py-3">
+                        {finding?.has(a.domain) && a.leads.length === 0 ? <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-indigo-50 text-indigo-700 text-[12.5px] font-semibold whitespace-nowrap"><Loader2 size={13} className="animate-spin" />Finding leads…</span> :
                         <button type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; })} disabled={a.leads.length === 0}
                           className={cx("inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12.5px] font-semibold", a.leads.length ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-50 text-slate-400")}>
                           <Users size={13} />{a.leads.length}{a.leads.length > 0 && (isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />)}
-                        </button>
+                          {finding?.has(a.domain) && <Loader2 size={12} className="animate-spin text-indigo-600" />}
+                        </button>}
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
                         {a.inTal ? <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-[12.5px] font-semibold"><CheckCircle2 size={13} />In Active TAL</span>
@@ -412,6 +414,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   }
 
   const running = run ? live(run.status) : false;
+  const finding = running && (run?.followUp?.length || 0) > 0 ? new Set(run!.followUp) : null;
   return (
     <div className="max-w-[1600px]">
       <div className="flex items-center justify-between gap-4 mb-2">
@@ -432,11 +435,11 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
               {!running && <Btn onClick={() => ctx.go("candidates")} icon={<ExternalLink size={15} />}>Open Discover</Btn>}
             </div>
           </div>
-          {running && <Progress run={run} onCancel={cancel} cancelling={cancelling} />}
+          {running && !finding && <Progress run={run} onCancel={cancel} cancelling={cancelling} />}
           {!running && run.status === "cancelled" && <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[13.5px] text-slate-700">{run.message || "This build was stopped."}</p>}
           {!running && run.status === "error" && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{run.message || "This build couldn't finish."} {run.errors[0] ? `(${run.errors[0]})` : ""}</p>}
           {!running && showProgress && <div className="mb-6"><StepsList run={run} /></div>}
-          {!running && <ResultsView ctx={ctx} id={id} run={run} onReopened={() => setTick((x) => x + 1)} />}
+          {(!running || finding) && <ResultsView ctx={ctx} id={id} run={run} finding={finding} refresh={finding ? tick : 0} onReopened={() => setTick((x) => x + 1)} />}
         </>
       )}
     </div>

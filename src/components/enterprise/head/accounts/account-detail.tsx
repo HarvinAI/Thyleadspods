@@ -8,6 +8,7 @@ import { Logo } from "@/components/enterprise/head/accounts/data";
 import {
   ArrowLeft, ArrowRight, BarChart3, Building, CalendarDays, CalendarCheck, Check, ChevronDown, Copy, Download, ExternalLink, FileText, Flame,
   Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, UserRound, Users, Clock, Megaphone, NotebookPen, X,
+  Cpu,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
@@ -32,7 +33,10 @@ type Detail = {
   campaigns: Array<{ id: string | number; name: string; status: string; leadCount: number }>;
   notesCount: number;
   meetings: Array<{ meetingDate: string; contactName: string; meetingStatus: string; salesRep: string; accountManager: string }>;
+  technologies?: Tech[];
+  techSource?: string;
 };
+type Tech = { name: string; category: string; icon: string };
 type Note = { id: string; body: string; author: string; createdAt: string | null };
 
 type Signal = { text: string; when: string; strength: string; color: string; source?: string; url?: string; snippet?: string };
@@ -57,6 +61,8 @@ type View = {
   tags: string[];
   editKeys: Record<string, string>;
   pushTargets: PushTarget[];
+  tech: Tech[];
+  techSource: string;
 };
 
 type ModalKind = "" | "fit" | "signals" | "contacts" | "activity" | "news" | "notes" | "campaigns" | "edit";
@@ -146,6 +152,8 @@ function toView(d: Detail): View {
     tags: d.tags || [],
     editKeys: d.editKeys || {},
     pushTargets: targets,
+    tech: d.technologies || [],
+    techSource: d.techSource || "",
   };
 }
 
@@ -176,6 +184,8 @@ function demoView(domain: string): View {
     tags: [],
     editKeys: {},
     pushTargets: [],
+    tech: [],
+    techSource: "",
   };
 }
 
@@ -231,21 +241,28 @@ function FitRing({ score, size }: { score: number | null; size: number }) {
   );
 }
 
+function TechLogo({ src, name }: { src: string; name: string }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) return <span className="w-5 h-5 rounded bg-slate-100 text-slate-500 grid place-items-center text-[10px] font-bold">{name.slice(0, 1).toUpperCase()}</span>;
+  return <img src={src} alt="" width={20} height={20} loading="lazy" onError={() => setBroken(true)} className="w-5 h-5 object-contain" />;
+}
+
 function ContactRow({ c, company, onCopy, domain, projectId, employees }: { c: Contact; company: string; onCopy: (email: string) => void; domain: string; projectId: string; employees: string }) {
   const li = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${c.name} ${company}`)}`;
   return (
-    <li className="flex items-start gap-3">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <span className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" aria-hidden><UserRound size={19} strokeWidth={1.75} /></span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[160px] flex-1">
         <p className="text-[14px] font-semibold text-slate-900 truncate" title={c.name}>{c.name}</p>
         <p className="text-[12.5px] text-slate-600 flex items-center gap-2 min-w-0"><span className="truncate">{c.title || "—"}</span>{c.primary && <span className="shrink-0 text-[11px] font-semibold text-blue-600 bg-blue-50 rounded px-1.5 py-px">Primary</span>}</p>
-        {c.email ? <p className="text-[12.5px] text-slate-500 truncate">{c.email}</p> : (
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <RevealContact kind="email" projectId={projectId} contact={{ name: c.name, title: c.title, company, domain, employeeCount: employees }} />
-            <RevealContact kind="phone" projectId={projectId} contact={{ name: c.name, title: c.title, company, domain, employeeCount: employees }} />
-          </div>
-        )}
+        {c.email && <p className="text-[12.5px] text-slate-500 truncate">{c.email}</p>}
       </div>
+      {!c.email && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <RevealContact kind="email" projectId={projectId} contact={{ name: c.name, title: c.title, company, domain, employeeCount: employees }} />
+          <RevealContact kind="phone" projectId={projectId} contact={{ name: c.name, title: c.title, company, domain, employeeCount: employees }} />
+        </div>
+      )}
       <div className="flex items-center gap-1 shrink-0">
         <a href={li} target="_blank" rel="noreferrer" title="Find on LinkedIn" className="p-1.5 rounded-lg hover:bg-slate-100">
           <span className="w-[18px] h-[18px] rounded-[4px] bg-[#0A66C2] text-white text-[10px] font-bold grid place-items-center">in</span>
@@ -547,59 +564,19 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
         })}
       </div>
 
-      <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1180px]:grid-cols-3 gap-4 items-start">
-        <Card title="Key Signals" icon={<Target size={18} className="text-[#C94C1E]" />} action={v.signals.length > 0 ? <ViewAll label="View all signals" onClick={() => setModal("signals")} /> : undefined}>
-          <ul className="space-y-3.5">
-            {v.signals.length === 0 && <li className="text-[13px] text-slate-500">No live signals yet.</li>}
-            {v.signals.slice(0, 4).map((s, i) => (
-              <li key={i} className="flex items-center gap-3 text-[13.5px] min-w-0">
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.color }} />
-                <span className="flex-1 min-w-0 text-slate-800 truncate" title={s.text}>{s.text}</span>
-                <span className="text-[12.5px] text-slate-500 shrink-0 whitespace-nowrap">{s.when}</span>
-                <Badge tone={strengthTone(s.strength)}>{s.strength}</Badge>
-              </li>
-            ))}
-          </ul>
-          {v.signals.length > 0 && <button type="button" onClick={() => setModal("signals")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View Intent Details</button>}
-        </Card>
-
+      <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4 items-start">
+        <div className="grid grid-cols-1 gap-4 items-start min-w-0">
         <Card title={`Key Contacts (${v.contactsTotal})`} icon={<Users size={18} className="text-[#C94C1E]" />} action={v.contacts.length ? (
           <span className="flex items-center gap-2">
             <EnrichButton leads={v.contacts.map((c, i) => ({ id: `${i}:${c.email || c.name}`, name: c.name, title: c.title, company: v.name, domain: v.domain || domain, employeeCount: v.profile.employees, projectId, email: c.email }))} />
-            {v.contacts.length > 3 && <ViewAll onClick={() => setModal("contacts")} />}
+            {v.contacts.length > 5 && <ViewAll onClick={() => setModal("contacts")} />}
           </span>
         ) : undefined}>
           <ul className="space-y-4">
             {v.contacts.length === 0 && <li className="text-[13px] text-slate-500">No contacts mapped yet.</li>}
-            {v.contacts.slice(0, 3).map((c) => <ContactRow key={c.email || c.name} c={c} company={v.name} onCopy={copy} domain={v.domain || domain} projectId={projectId} employees={v.profile.employees} />)}
+            {v.contacts.slice(0, 5).map((c) => <ContactRow key={c.email || c.name} c={c} company={v.name} onCopy={copy} domain={v.domain || domain} projectId={projectId} employees={v.profile.employees} />)}
           </ul>
-          {v.contacts.length > 0 && <button type="button" onClick={() => setModal("contacts")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View All Contacts</button>}
-        </Card>
-
-        <Card title="Account Snapshot" action={<button type="button" onClick={() => { setForm(v.profile); setModal("edit"); }} className="px-3 h-8 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Edit</button>}>
-          <dl className="space-y-3 text-[13.5px]">
-            {v.snapshot.map(([k, val]) => (
-              <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3 items-center">
-                <dt className="text-slate-600">{k}</dt>
-                <dd className="text-slate-900 font-medium truncate">{k === "Account Status" ? <Badge tone={val === "In Outreach" ? "blue" : "slate"}>{val}</Badge> : val}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-
-        <Card title="Recent Activity" icon={<Clock size={18} className="text-[#C94C1E]" />} action={v.activity.length > 3 ? <ViewAll onClick={() => setModal("activity")} /> : undefined}>
-          <ul className="space-y-4">
-            {v.activity.length === 0 && <li className="text-[13px] text-slate-500">No activity yet.</li>}
-            {v.activity.slice(0, 3).map((a, i) => {
-              const Icon = ACT_ICON[a.icon] || Globe;
-              return (
-                <li key={i} className="flex items-start gap-4 text-[13.5px] text-slate-800">
-                  <Icon size={19} className="text-slate-700 shrink-0 mt-0.5" />
-                  <div className="min-w-0"><p className="line-clamp-2">{a.text}</p>{a.sub && <p className="text-[12.5px] text-slate-500">{a.sub}</p>}</div>
-                </li>
-              );
-            })}
-          </ul>
+          {v.contacts.length > 5 && <button type="button" onClick={() => setModal("contacts")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View All Contacts</button>}
         </Card>
 
         <Card title="Recent Company News" icon={<Newspaper size={18} className="text-violet-500" />} action={ae
@@ -619,6 +596,83 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           </ul>
         </Card>
 
+        <Card title="Recent Activity" icon={<Clock size={18} className="text-[#C94C1E]" />} action={v.activity.length > 3 ? <ViewAll onClick={() => setModal("activity")} /> : undefined}>
+          <ul className="space-y-4">
+            {v.activity.length === 0 && <li className="text-[13px] text-slate-500">No activity yet.</li>}
+            {v.activity.slice(0, 3).map((a, i) => {
+              const Icon = ACT_ICON[a.icon] || Globe;
+              return (
+                <li key={i} className="flex items-start gap-4 text-[13.5px] text-slate-800">
+                  <Icon size={19} className="text-slate-700 shrink-0 mt-0.5" />
+                  <div className="min-w-0"><p className="line-clamp-2">{a.text}</p>{a.sub && <p className="text-[12.5px] text-slate-500">{a.sub}</p>}</div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+
+        <Card title={`Notes (${Math.max(v.notesTotal, notes.length)})`} icon={<NotebookPen size={18} className="text-[#C94C1E]" />} action={notes.length > 3 ? <ViewAll onClick={() => setModal("notes")} /> : undefined}>
+          <div className="flex items-center gap-3">
+            <Avatar name={user?.name || "You"} size={34} />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void addNote(); }} placeholder="Add a note..."
+              className="flex-1 min-w-0 h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
+            <button type="button" onClick={() => void addNote()} disabled={!draft.trim()} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-50">Add Note</button>
+          </div>
+          <ul className="mt-3 grid grid-cols-1 @min-[900px]:grid-cols-2 gap-3">
+            {notes.length === 0 && <li className="text-[13px] text-slate-500">No notes yet.</li>}
+            {notes.slice(0, 3).map((n, i) => (
+              <li key={i} className="flex items-start gap-3 rounded-xl bg-slate-50/70 p-3 min-w-0">
+                <Avatar name={n.author} size={30} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13px] truncate"><span className="font-semibold text-slate-900">{n.author}</span> <span className="text-slate-500">• {n.when}</span></p>
+                  <p className="text-[13px] text-slate-700 mt-0.5 line-clamp-3">{n.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        </div>
+        <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 @min-[1100px]:grid-cols-1 gap-4 items-start min-w-0">
+        <Card title="Account Snapshot" action={<button type="button" onClick={() => { setForm(v.profile); setModal("edit"); }} className="px-3 h-8 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Edit</button>}>
+          <dl className="space-y-3 text-[13.5px]">
+            {v.snapshot.map(([k, val]) => (
+              <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3 items-center">
+                <dt className="text-slate-600">{k}</dt>
+                <dd className="text-slate-900 font-medium truncate">{k === "Account Status" ? <Badge tone={val === "In Outreach" ? "blue" : "slate"}>{val}</Badge> : val}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+
+        <Card title="Key Signals" icon={<Target size={18} className="text-[#C94C1E]" />} action={v.signals.length > 0 ? <ViewAll label="View all signals" onClick={() => setModal("signals")} /> : undefined}>
+          <ul className="space-y-3.5">
+            {v.signals.length === 0 && <li className="text-[13px] text-slate-500">No live signals yet.</li>}
+            {v.signals.slice(0, 4).map((s, i) => (
+              <li key={i} className="flex items-center gap-3 text-[13.5px] min-w-0">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.color }} />
+                <span className="flex-1 min-w-0 text-slate-800 truncate" title={s.text}>{s.text}</span>
+                <span className="text-[12.5px] text-slate-500 shrink-0 whitespace-nowrap">{s.when}</span>
+                <Badge tone={strengthTone(s.strength)}>{s.strength}</Badge>
+              </li>
+            ))}
+          </ul>
+          {v.signals.length > 0 && <button type="button" onClick={() => setModal("signals")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View Intent Details</button>}
+        </Card>
+
+          <Card title={`Technologies${v.tech.length ? ` (${v.tech.length})` : ""}`} icon={<Cpu size={18} className="text-[#C94C1E]" />}>
+            {v.tech.length === 0 ? <p className="text-[13px] text-slate-500">Scanning this website. Technologies show up here once found.</p> : (
+              <>
+                <ul className="flex flex-wrap gap-2">
+                  {v.tech.map((t) => (
+                    <li key={t.name} title={t.category || t.name} className="inline-flex items-center gap-2 h-8 pl-1.5 pr-2.5 rounded-lg border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700">
+                      <TechLogo src={t.icon} name={t.name} />{t.name}
+                    </li>
+                  ))}
+                </ul>
+                {v.techSource && <p className="mt-3 text-[11.5px] text-slate-400">{v.techSource}</p>}
+              </>
+            )}
+          </Card>
         <Card title={`Active Campaigns (${v.campaigns.length})`} icon={<Megaphone size={18} className="text-[#C94C1E]" />} action={v.campaigns.length > 3 ? <ViewAll onClick={() => setModal("campaigns")} /> : undefined}>
           <ul className="space-y-4">
             {v.campaigns.length === 0 && <li className="text-[13px] text-slate-500">{ae ? "None of this account's contacts are in a campaign yet." : <>None of this account&apos;s contacts are in a campaign yet. Use <span className="font-semibold">Add to Campaign</span> above.</>}</li>}
@@ -639,27 +693,9 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           </ul>
         </Card>
 
-        <Card className="@min-[820px]:col-span-2 @min-[1180px]:col-span-3" title={`Notes (${Math.max(v.notesTotal, notes.length)})`} icon={<NotebookPen size={18} className="text-[#C94C1E]" />} action={notes.length > 3 ? <ViewAll onClick={() => setModal("notes")} /> : undefined}>
-          <div className="flex items-center gap-3">
-            <Avatar name={user?.name || "You"} size={34} />
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void addNote(); }} placeholder="Add a note..."
-              className="flex-1 min-w-0 h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
-            <button type="button" onClick={() => void addNote()} disabled={!draft.trim()} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-50">Add Note</button>
-          </div>
-          <ul className="mt-3 grid grid-cols-1 @min-[1180px]:grid-cols-3 gap-3">
-            {notes.length === 0 && <li className="text-[13px] text-slate-500">No notes yet.</li>}
-            {notes.slice(0, 3).map((n, i) => (
-              <li key={i} className="flex items-start gap-3 rounded-xl bg-slate-50/70 p-3 min-w-0">
-                <Avatar name={n.author} size={30} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px] truncate"><span className="font-semibold text-slate-900">{n.author}</span> <span className="text-slate-500">• {n.when}</span></p>
-                  <p className="text-[13px] text-slate-700 mt-0.5 line-clamp-3">{n.body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        </div>
       </div>
+
 
       {modal === "fit" && (
         <Modal title="Fit breakdown" onClose={() => setModal("")}>

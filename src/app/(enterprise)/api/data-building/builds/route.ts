@@ -40,7 +40,7 @@ type RunDoc = {
   id: string; companyId: string; projectId: string; name: string; journey: string; status: string; stages: Array<Record<string, unknown>>; tasks: Array<{ kind: string; status: string; domains: string[] }>;
   counts: Record<string, number>; estimateMinutes: number; message: string; errors: string[]; createdAt: Date; startedAt: Date | null; finishedAt: Date | null;
   icp: Record<string, unknown>; context: Record<string, unknown>; uploads: Record<string, unknown>; scoring: boolean; actorName: string; addedToTal: number; profileId: string; leadMode?: string;
-  fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>;
+  fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; followUp?: string[];
 };
 
 function runAccountFields(r: Pick<RunDoc, "fields" | "customFields">): Array<BuildField & { extra?: boolean }> {
@@ -56,7 +56,7 @@ function runOut(r: RunDoc, workspace: string) {
   return {
     id: r.id, name: r.name, journey: r.journey, status: r.status, stages: r.stages, counts: r.counts || {}, estimateMinutes: r.estimateMinutes,
     message: r.message, errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
-    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "",
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [],
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
   };
 }

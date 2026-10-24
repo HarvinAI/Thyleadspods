@@ -12,7 +12,6 @@ const LOCKED: Record<"accounts" | "leads", string[]> = { accounts: ["company_nam
 
 const MAX_ROWS = { accounts: 5000, leads: 10000 };
 const NONE = "__none__";
-const MANUAL = "__manual__";
 
 export function allFieldsFor(kind: "accounts" | "leads", u?: SheetUpload | null): BuildField[] {
   const base = kind === "accounts" ? ACCOUNT_FIELDS : LEAD_FIELDS;
@@ -80,14 +79,14 @@ async function parseFile(file: File): Promise<{ headers: string[]; rows: Array<R
 
 function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: SheetUpload; onPick: (v: { column: string; manual?: boolean } | undefined) => void; cov: Coverage; onRemove?: () => void; note?: string }) {
   const pick = u.mapping[f.key];
-  const manual = !!pick?.manual;
   const added = !!f.optional || f.key.startsWith("x_");
-  const sel = !pick ? NONE : manual ? MANUAL : pick.column;
+  const sel = pick?.column && u.headers.includes(pick.column) ? pick.column : NONE;
+  const phone = f.key === "phone";
   const sample = cov.column ? String(u.rows.find((r) => String(r[cov.column] ?? "").trim())?.[cov.column] ?? "") : "";
   const status = !cov.column
-    ? (manual && pick?.column ? { text: "Column not found in your sheet", cls: "text-rose-600", icon: CircleAlert } : f.enrichable ? { text: f.key.startsWith("x_") || f.optional ? "Harvin will research this" : "Harvin will fill this", cls: "text-indigo-600", icon: Sparkles } : { text: "Not in your sheet", cls: "text-slate-400", icon: CircleAlert })
+    ? phone ? { text: "Reveal phones from the leads list", cls: "text-indigo-600", icon: Sparkles } : { text: added ? "Harvin will research this" : "Harvin will fill this", cls: "text-indigo-600", icon: Sparkles }
     : cov.pct === 100 ? { text: "Complete", cls: "text-emerald-600", icon: CheckCircle2 }
-      : { text: f.enrichable ? `${cov.pct}% filled · Harvin fills the rest` : `${cov.pct}% filled`, cls: f.enrichable ? "text-indigo-600" : "text-amber-600", icon: f.enrichable ? Sparkles : CircleAlert };
+      : { text: phone ? `${cov.pct}% filled` : `${cov.pct}% filled · Harvin fills the rest`, cls: "text-indigo-600", icon: Sparkles };
   const Icon = status.icon;
   return (
     <tr className="border-t border-slate-100">
@@ -99,18 +98,13 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
         <div className="flex flex-col gap-1.5 min-w-[220px]">
           <span className="relative">
             <select value={sel} aria-label={`Column for ${f.label}`}
-              onChange={(e) => { const v = e.target.value; onPick(v === NONE ? undefined : v === MANUAL ? { column: "", manual: true } : { column: v }); }}
-              className={cx("appearance-none w-full h-10 pl-3 pr-9 rounded-lg border text-[13.5px] focus:outline-none focus:border-[#C94C1E]", cov.column ? "border-emerald-200 bg-white" : added ? "border-indigo-200 bg-indigo-50/40 text-indigo-700 font-medium" : "border-slate-200 bg-white")}>
-              <option value={NONE}>{added ? "Enriched by Harvin" : "— Not in my sheet —"}</option>
+              onChange={(e) => { const v = e.target.value; onPick(v === NONE ? undefined : { column: v }); }}
+              className={cx("appearance-none w-full h-10 pl-3 pr-9 rounded-lg border text-[13.5px] focus:outline-none focus:border-[#C94C1E]", cov.column ? "border-emerald-200 bg-white" : "border-indigo-200 bg-indigo-50/40 text-indigo-700 font-medium")}>
+              <option value={NONE}>Enrich with Harvin</option>
               {u.headers.map((h) => <option key={h} value={h}>{h}</option>)}
-              <option value={MANUAL}>Type a column name…</option>
             </select>
             <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </span>
-          {manual && (
-            <input autoFocus value={pick?.column || ""} onChange={(e) => onPick({ column: e.target.value, manual: true })} placeholder="Exact column header, e.g. Company Website"
-              className="h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#C94C1E]" />
-          )}
         </div>
       </td>
       <td className="px-4 py-3 align-middle text-[12.5px] text-slate-500 max-w-[220px] truncate" title={sample}>{sample || "—"}</td>
@@ -231,7 +225,7 @@ function AddColumn({ kind, hidden, onAdd, onCustom }: { kind: "accounts" | "lead
   return (
     <div ref={ref} className="relative px-5 py-3 border-t border-slate-100 flex flex-wrap items-center gap-3">
       <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50">
-        <Plus size={15} />Add column
+        <Plus size={15} />Add Column to Enrich
       </button>
       <span className="text-[12.5px] text-slate-500">{kind === "accounts" ? "Add any column you want filled, like MAU or Funding Stage. Harvin researches it for every account." : "Add any column you want filled, like Seniority or Department. Harvin researches it for every lead."}</span>
       {open && (
