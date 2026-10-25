@@ -430,6 +430,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   const [tick, setTick] = useState(0);
   const [showProgress, setShowProgress] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [collecting, setCollecting] = useState(false);
   useEffect(() => {
     let off = false;
     fetch(`/api/data-building/builds?view=run&id=${encodeURIComponent(id)}&actor=${encodeURIComponent(ctx.actor)}`, { cache: "no-store" })
@@ -448,6 +449,15 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
     await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "cancel", id }) }).catch(() => null);
     setCancelling(false);
     setTick((x) => x + 1);
+  }
+
+  async function collect() {
+    setCollecting(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "collectProfiles", id }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setCollecting(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Could not start.");
+    if (r?.ok) setTick((x) => x + 1);
   }
 
   const running = run ? live(run.status) : false;
@@ -469,10 +479,12 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
             </div>
             <div className="flex items-center gap-2">
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
+              {!running && <Btn onClick={() => void collect()} busy={collecting} icon={<UserRound size={15} />}>Get LinkedIn details</Btn>}
               {!running && <Btn onClick={() => ctx.go("candidates")} icon={<ExternalLink size={15} />}>Open Discover</Btn>}
             </div>
           </div>
           {running && !finding && <Progress run={run} onCancel={cancel} cancelling={cancelling} />}
+          {finding?.has("__profiles__") && <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-[13px] text-indigo-800 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading LinkedIn profiles. Lead and company details fill in below as they arrive.</p>}
           {!running && run.status === "cancelled" && <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[13.5px] text-slate-700">{run.message || "This build was stopped."}</p>}
           {!running && run.status === "error" && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{run.message || "This build couldn't finish."} {run.errors[0] ? `(${run.errors[0]})` : ""}</p>}
           {!running && showProgress && <div className="mb-6"><StepsList run={run} /></div>}

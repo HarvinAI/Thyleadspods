@@ -8,7 +8,7 @@ import { Logo } from "@/components/enterprise/head/accounts/data";
 import {
   ArrowLeft, ArrowRight, BarChart3, Building, CalendarDays, CalendarCheck, Check, ChevronDown, Copy, Download, ExternalLink, FileText, Flame,
   Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, UserRound, Users, Clock, Megaphone, NotebookPen, X,
-  Cpu,
+  Cpu, RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
@@ -289,6 +289,9 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: fromRaw, label: fromRaw.startsWith("/active-tal") ? "Back to Active TAL" : "Back to Data Building" } : { href: "/accounts", label: "Back to Accounts" };
   const projectId = params.get("p") || "";
   const [view, setView] = useState<View>(() => demoView(domain));
+  const [scanning, setScanning] = useState(false);
+  const [scanned, setScanned] = useState<Tech[] | null>(null);
+  const [techNote, setTechNote] = useState("");
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
   const [pid, setPid] = useState(projectId);
@@ -470,6 +473,17 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   }
 
   const v = view;
+  const techList = scanned || v.tech;
+  async function scanTech() {
+    setScanning(true);
+    setTechNote("");
+    const r = await fetch("/api/accounts/tech", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: user?.email || "", domain: v.domain || domain, force: true }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setScanning(false);
+    if (!r?.ok) { setTechNote(j.error || "Could not scan this website."); return; }
+    setScanned(j.technologies || []);
+    setTechNote(j.technologies?.length ? (j.message || "") : j.message || "No technologies could be detected on this website.");
+  }
   const band = fitBand(v.fitScore);
   const pushable = v.pushTargets.filter((t) => t.smartleadId);
   const drafts = v.pushTargets.filter((t) => !t.smartleadId);
@@ -659,17 +673,19 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           {v.signals.length > 0 && <button type="button" onClick={() => setModal("signals")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View Intent Details</button>}
         </Card>
 
-          <Card title={`Technologies${v.tech.length ? ` (${v.tech.length})` : ""}`} icon={<Cpu size={18} className="text-[#C94C1E]" />}>
-            {v.tech.length === 0 ? <p className="text-[13px] text-slate-500">Scanning this website. Technologies show up here once found.</p> : (
+          <Card title={`Technologies${techList.length ? ` (${techList.length})` : ""}`} icon={<Cpu size={18} className="text-[#C94C1E]" />}
+            action={<button type="button" onClick={() => void scanTech()} disabled={scanning || !(v.domain || domain)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">{scanning ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}{scanning ? "Scanning…" : techList.length ? "Rescan" : "Scan now"}</button>}>
+            {scanning && techList.length === 0 ? <p className="text-[13px] text-slate-500">Scanning {v.domain || domain}. This takes about 10 seconds.</p>
+              : techList.length === 0 ? <p className="text-[13px] text-slate-500">{techNote || "No technologies detected yet. Click Scan now to check this website."}</p> : (
               <>
                 <ul className="flex flex-wrap gap-2">
-                  {v.tech.map((t) => (
+                  {techList.map((t) => (
                     <li key={t.name} title={t.category || t.name} className="inline-flex items-center gap-2 h-8 pl-1.5 pr-2.5 rounded-lg border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700">
                       <TechLogo src={t.icon} name={t.name} />{t.name}
                     </li>
                   ))}
                 </ul>
-                {v.techSource && <p className="mt-3 text-[11.5px] text-slate-400">{v.techSource}</p>}
+                <p className="mt-3 text-[11.5px] text-slate-400">{techNote || (scanned ? "Harvin tech scan" : v.techSource)}</p>
               </>
             )}
           </Card>

@@ -7,7 +7,7 @@ import DataBuildingActivity from "@/lib/models/data-building-activity";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
-import { ACCOUNT_FIELDS } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
 import { businessModels, priorityFor, withoutAny } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { reveal, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
@@ -349,9 +349,10 @@ async function researchLeads(run: Run, t: Task) {
 
 const PROFILE_CHUNK = 20;
 
-async function queueProfiles(run: Run) {
+async function queueProfiles(run: Run): Promise<number> {
   const want = run.profileFields || {};
-  if (!blitzReady()) return;
+  if (!blitzReady()) { if (want.leads?.length || want.accounts?.length) run.counts.profilesUnavailable = 1; return 0; }
+  const before = run.tasks.length;
   const queued = new Set(run.tasks.filter((t) => t.kind === "profiles" || t.kind === "company_profiles").flatMap((t) => t.domains));
   const task = (kind: Task["kind"], domains: string[]): Task => ({ id: uid(), kind, domains, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
   if (want.leads?.length) {
@@ -364,6 +365,7 @@ async function queueProfiles(run: Run) {
     const domains = (await BuildAccount.find({ runId: run.id, excluded: "" }).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain).filter((d) => !queued.has(d));
     for (const c of chunks(domains, PROFILE_CHUNK)) run.tasks.push(task("company_profiles", c));
   }
+  return run.tasks.length - before;
 }
 
 async function pool<T>(list: T[], n: number, fn: (x: T) => Promise<void>) {
@@ -817,6 +819,7 @@ export async function advance(runId: string): Promise<void> {
       }
       setStage(run, stage.key, "running");
       const t = run.tasks.find((x) => kinds.includes(x.kind) && (x.status === "pending" || x.status === "running"));
+      if (!t && stage.key === "enrich_leads" && (await queueProfiles(run)) > 0) { await save(run); return; }
       if (!t) {
         const any = run.tasks.filter((x) => kinds.includes(x.kind));
         const failed = any.length > 0 && any.every((x) => x.status === "error");
@@ -891,6 +894,23 @@ export async function requestLeads(runId: string, domains: string[]): Promise<{ 
   await BuildAccount.updateMany({ runId, domain: { $in: want } }, { $set: { leadSearched: false } });
   await BuildRun.updateOne({ id: runId }, { $set: { stages, tasks: [...pending, ...fresh], status: "running", leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null, followUp: want, "counts.creditsShort": 0 } });
   return { ok: true, queued: want.length };
+}
+
+export async function requestProfiles(runId: string): Promise<{ ok: boolean; error?: string }> {
+  await connectDB();
+  const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
+  if (!doc) return { ok: false, error: "Build not found" };
+  if (doc.status === "queued" || doc.status === "running") return { ok: false, error: "This build is still running. Try again when it finishes." };
+  if (!blitzReady()) return { ok: false, error: "LinkedIn lookups aren't available on this server right now." };
+  const order = doc.stages.findIndex((s) => s.key === "enrich_leads");
+  if (order < 0) return { ok: false, error: "This build can't collect LinkedIn details." };
+  const pf = doc.profileFields?.leads?.length || doc.profileFields?.accounts?.length ? doc.profileFields : {
+    leads: LEAD_FIELDS.filter((f) => f.profile).map((f) => f.key), accounts: ACCOUNT_FIELDS.filter((f) => f.profile).map((f) => f.key),
+  };
+  const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+  const tasks = (doc.tasks || []).filter((t) => t.kind !== "profiles" && t.kind !== "company_profiles");
+  await BuildRun.updateOne({ id: runId }, { $set: { stages, tasks, profileFields: pf, status: "running", message: "", finishedAt: null, followUp: ["__profiles__"], "counts.profilesRead": 0, "counts.companiesRead": 0 } });
+  return { ok: true };
 }
 
 let started = false;

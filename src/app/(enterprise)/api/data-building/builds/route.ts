@@ -10,7 +10,7 @@ import { logActivity } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
-import { advance, requestLeads, stagesFor } from "@/lib/enterprise/build-runner";
+import { advance, requestLeads, requestProfiles, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
@@ -431,6 +431,13 @@ export async function POST(req: NextRequest) {
     if (run.status !== "queued" && run.status !== "running") return bad("This build has already finished.");
     await BuildRun.updateOne({ id }, { $set: { status: "cancelled", finishedAt: new Date(), message: "Stopped by you. Everything finished so far is kept." } });
     return NextResponse.json({ ok: true });
+  }
+
+  if (action === "collectProfiles") {
+    const r = await requestProfiles(id);
+    if (!r.ok) return bad(r.error || "Could not start.");
+    runOnce(`build:${id}`, 3000, () => advance(id));
+    return NextResponse.json({ ok: true, message: "Reading LinkedIn profiles for every lead and company in this build. Details appear here as they come in." });
   }
 
   if (action === "findLeads") {
