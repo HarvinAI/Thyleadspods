@@ -18,7 +18,8 @@ import Notification from "@/lib/models/notification";
 import { BuildAccount, BuildContext, BuildRun } from "@/lib/models/build-run";
 import { EXCLUSION_KINDS, Exclusion, ExclusionRule, RULE_FIELDS, RULE_OPS, type ExclusionKind } from "@/lib/models/exclusion";
 import Opportunity from "@/lib/models/opportunity";
-import { describeRule, entryKey, loadExclusions } from "@/lib/enterprise/exclusions";
+import { describeRule, entryKey, loadExclusions, nameKey } from "@/lib/enterprise/exclusions";
+import { domainsForNames } from "@/lib/enterprise/name-domain";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import {
   ATTRIBUTE_ORDER, businessModels, CONDITIONS_FOR, TAL_LIMIT, priorityFor, rulesFromBasics, scoreAccount,
@@ -281,7 +282,7 @@ export async function GET(req: NextRequest) {
       TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: { $in: ["rejected", "archived"] } }).lean<TalDoc[]>(),
       ProjectAccount.find({ projectId: { $in: me0.projectIds }, $or: [{ dnc: true }, { junk: true }] }).select("projectId domain company dnc junk updatedAt").lean<Array<{ projectId: string; domain: string; company?: string; dnc?: boolean; junk?: boolean; updatedAt?: Date }>>(),
     ]);
-    type X = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null };
+    type X = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null; logoDomain?: string };
     const manual = (k: ExclusionKind): X[] => entries.filter((e) => e.kind === k).map((e) => ({ id: String(e._id), domain: e.domain, name: e.name || e.domain, source: `Added${e.addedBy ? ` by ${e.addedBy}` : ""}`, note: e.note || "", at: iso(e.createdAt), removable: true }));
     const fromProfile = (t?: string, label = "Company profile"): X[] => tokens(t).map((v, i) => { const k = entryKey(v); return { id: `p${i}`, domain: k?.domain || "", name: k?.domain ? v : v, source: label, note: "Edit in Company profile", at: null, removable: false }; });
     const lists: Record<string, X[]> = {
@@ -300,7 +301,13 @@ export async function GET(req: NextRequest) {
     const ql = q.toLowerCase();
     const all = (lists[tab] || []).filter((i) => !ql || i.name.toLowerCase().includes(ql) || i.domain.includes(ql));
     const { pages, page: p, from } = clampPage(all.length, page, per);
-    return NextResponse.json({ ...base, counts, total: all.length, page: p, pages, per, items: all.slice(from, from + per) });
+    const pageItems = all.slice(from, from + per);
+    const nameless = pageItems.filter((i) => !i.domain && i.name);
+    if (nameless.length) {
+      const found = await domainsForNames(nameless.map((i) => i.name), me0.projectIds);
+      for (const i of nameless) i.logoDomain = found.get(nameKey(i.name)) || "";
+    }
+    return NextResponse.json({ ...base, counts, total: all.length, page: p, pages, per, items: pageItems });
   }
 
   if (view === "profiles") {

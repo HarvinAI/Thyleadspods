@@ -9,7 +9,7 @@ import { Btn, Checkbox, EmptyState, ScorePill, TableShell, dbPost, tdCls, thCls,
 import { changeState } from "@/components/enterprise/data-building/candidates";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
-type Item = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null };
+type Item = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null; logoDomain?: string };
 type Rule = { id: string; field: string; op: string; value: string; active: boolean; label: string; by: string; at: string | null };
 type Resp = Base & { counts: Record<string, number>; total?: number; page?: number; pages?: number; per?: number; items?: Item[]; rules?: Rule[]; fields?: string[]; ops?: string[] };
 
@@ -185,7 +185,7 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
                       return (
                         <tr key={r.id} className="hover:bg-slate-50/70">
                           {tab === "rejected" && <td className={tdCls}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(r.id); else n.set(r.id, r); return n; })} /></td>}
-                          <td className={tdCls}><span className="flex items-center gap-3 min-w-0"><Logo domain={r.domain} name={r.name} size={30} rounded="rounded-lg" /><span className="min-w-0"><span className="block font-semibold text-slate-900 truncate max-w-[260px]">{r.name}</span>{r.domain && r.domain !== r.name && <span className="block text-[11.5px] text-slate-400">{r.domain}</span>}</span></span></td>
+                          <td className={tdCls}><span className="flex items-center gap-3 min-w-0"><Logo domain={r.domain || r.logoDomain || ""} name={r.name} size={30} rounded="rounded-lg" /><span className="min-w-0"><span className="block font-semibold text-slate-900 truncate max-w-[260px]">{r.name}</span>{r.domain && r.domain !== r.name && <span className="block text-[11.5px] text-slate-400">{r.domain}</span>}</span></span></td>
                           <td className={cx(tdCls, "text-slate-600")}><span className="block">{r.source}</span>{r.note && <span className="block text-[11.5px] text-slate-400">{r.note}</span>}</td>
                           {tab === "rejected" && <td className={tdCls}>{r.score == null ? <span className="text-slate-400">—</span> : <ScorePill n={r.score} />}</td>}
                           <td className={cx(tdCls, "text-slate-500 whitespace-nowrap")}>{r.at ? fmtAgo(r.at) : "—"}</td>
