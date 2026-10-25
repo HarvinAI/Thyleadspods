@@ -6,7 +6,7 @@ export type FitStatus = "relevant" | "review" | "not_relevant";
 export type Confidence = "High" | "Medium" | "Low";
 export type TalState = "candidate" | "active" | "rejected" | "archived";
 export type TalPriority = "high" | "medium" | "low";
-export type BusinessModel = "B2B" | "B2C" | "B2B2C" | "Both";
+export type BusinessModel = "B2B" | "B2C" | "B2B2C";
 
 export type IcpRule = {
   id: string;
@@ -29,7 +29,7 @@ export type IcpBasics = {
   revenueMin: number | null;
   revenueMax: number | null;
   technologies: string[];
-  businessModel: BusinessModel | "";
+  businessModel: string;
 };
 
 export type IcpProfileDto = IcpBasics & {
@@ -39,6 +39,8 @@ export type IcpProfileDto = IcpBasics & {
   fundingStages: string[];
   mauMin: number | null;
   mauMax: number | null;
+  storesMin?: number | null;
+  storesMax?: number | null;
   status: "active" | "paused";
   rules: IcpRule[];
   createdBy: string;
@@ -112,7 +114,16 @@ export const MISSING_LABEL: Record<MissingBehaviour, string> = {
 
 export const STATUS_LABEL: Record<FitStatus, string> = { relevant: "Relevant", review: "Needs Review", not_relevant: "Not Relevant" };
 
-export const BUSINESS_MODELS: BusinessModel[] = ["B2B", "B2C", "B2B2C", "Both"];
+export const BUSINESS_MODELS: BusinessModel[] = ["B2B", "B2C", "B2B2C"];
+
+export function businessModels(raw: string | null | undefined): BusinessModel[] {
+  const parts = String(raw || "").split(/[,|/]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  if (parts.includes("BOTH")) return ["B2B", "B2C"];
+  return BUSINESS_MODELS.filter((m) => parts.includes(m));
+}
+
+export const isAny = (v: string) => /^(any|all|worldwide|global)$/i.test(String(v || "").trim());
+export const withoutAny = (list: string[] | undefined) => (list || []).filter((x) => !isAny(x));
 
 export const SIZE_STEPS = [1, 10, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000];
 export const REVENUE_STEPS = [1e6, 5e6, 10e6, 25e6, 50e6, 100e6, 250e6, 500e6, 1e9, 5e9];
@@ -161,8 +172,9 @@ export function newRule(attribute: RuleAttribute): IcpRule {
 
 export function rulesFromBasics(b: IcpBasics): IcpRule[] {
   const out: IcpRule[] = [];
-  if (b.industries.length) out.push({ ...newRule("industry"), values: b.industries });
-  if (b.locations.length) out.push({ ...newRule("location"), values: b.locations });
+  const industries = withoutAny(b.industries), locations = withoutAny(b.locations);
+  if (industries.length) out.push({ ...newRule("industry"), values: industries });
+  if (locations.length) out.push({ ...newRule("location"), values: locations });
   if (b.sizeMin != null || b.sizeMax != null) {
     const cond: RuleCondition = b.sizeMin != null && b.sizeMax != null ? "between" : b.sizeMin != null ? "gt" : "lt";
     out.push({ ...newRule("company_size"), condition: cond, min: b.sizeMin, max: b.sizeMax });
@@ -172,8 +184,9 @@ export function rulesFromBasics(b: IcpBasics): IcpRule[] {
     out.push({ ...newRule("revenue"), condition: cond, min: b.revenueMin, max: b.revenueMax });
   }
   if (b.technologies.length) out.push({ ...newRule("technology"), values: b.technologies });
-  if (b.businessModel && b.businessModel !== "Both") {
-    const values = b.businessModel === "B2B2C" ? ["B2B2C", "B2B", "B2C"] : [b.businessModel, "B2B2C"];
+  const models = businessModels(b.businessModel);
+  if (models.length && !(models.includes("B2B") && models.includes("B2C"))) {
+    const values = Array.from(new Set(models.flatMap((m) => (m === "B2B2C" ? ["B2B2C", "B2B", "B2C"] : [m, "B2B2C"]))));
     out.push({ ...newRule("business_model"), values });
   }
   return out;

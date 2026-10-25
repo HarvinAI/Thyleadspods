@@ -221,3 +221,19 @@ export function TableShell({ children }: { children: ReactNode }) {
 
 export const thCls = "px-3 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap bg-slate-50/70 border-b border-slate-200";
 export const tdCls = "px-3 py-3 text-[13.5px] text-slate-700 border-b border-slate-100 align-middle";
+
+export function SelectAllBar({ pageCount, total, allPicked, selectedCount, busy, onSelectAll, onClear, noun = "accounts" }: {
+  pageCount: number; total: number; allPicked: boolean; selectedCount: number; busy?: boolean; onSelectAll: () => void; onClear: () => void; noun?: string;
+}) {
+  if (total <= pageCount || selectedCount < pageCount) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-2 bg-slate-50 border-b border-slate-100 text-[13px] text-slate-700">
+      {selectedCount >= total ? (
+        <>All <b className="tabular-nums">{total.toLocaleString()}</b> {noun} are selected.<button type="button" onClick={onClear} className="font-semibold text-[#C94C1E] hover:underline">Clear selection</button></>
+      ) : (
+        <>All <b className="tabular-nums">{pageCount.toLocaleString()}</b> {noun} on this page are selected.
+          <button type="button" disabled={busy || allPicked} onClick={onSelectAll} className="font-semibold text-[#C94C1E] hover:underline disabled:opacity-60">{busy ? "Selecting…" : `Select all ${total.toLocaleString()} ${noun}`}</button></>
+      )}
+    </div>
+  );
+}

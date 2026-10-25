@@ -468,3 +468,5 @@ export function sortTechCategories(grouped: Record<string, unknown[]>): string[]
   const rest = all.filter((c) => !placed.has(c)).sort((a, b) => a.localeCompare(b));
   return [...priority, ...rest];
 }
+
+export const KNOWN_TECHNOLOGIES: string[] = Object.keys(TECH_LOGO_MAP).sort((a, b) => a.localeCompare(b));

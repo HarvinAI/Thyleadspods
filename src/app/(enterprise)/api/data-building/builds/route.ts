@@ -7,13 +7,14 @@ import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
 import { logActivity } from "@/lib/enterprise/data-building";
-import { rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
+import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
 import { advance, requestLeads, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
+import { csvOf } from "@/lib/enterprise/sdr-book";
 import { walletOf } from "@/lib/enterprise/reveal";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
@@ -118,6 +119,22 @@ export async function GET(req: NextRequest) {
       const acctHits = await BuildAccount.find({ runId: id, $or: [{ name: rx }, { domain: rx }] }).distinct("domain");
       base.$or = [{ "input.full_name": rx }, { "input.first_name": rx }, { "input.last_name": rx }, { "input.job_title": rx }, { "input.email": rx }, { accountDomain: { $in: acctHits } }];
     }
+    if (sp.get("all") === "1" || sp.get("format") === "csv") {
+      const allRows = await BuildLead.find(base).sort({ accountDomain: 1, key: 1 }).limit(20000).lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> }>>();
+      const names = new Map((await BuildAccount.find({ runId: id }).select("domain name").lean<Array<{ domain: string; name?: string }>>()).map((a) => [a.domain, a.name || a.domain]));
+      const v = (l: (typeof allRows)[number], k: string) => String(l.input?.[k] || l.enriched?.[k] || "").trim();
+      if (sp.get("all") === "1") {
+        const cellOf = (val: string) => (val ? { value: val, state: "enriched" } : { value: "", state: "missing" });
+        return NextResponse.json({ total: allRows.length, items: allRows.map((l) => ({
+          key: l.key, source: l.source, tier: "", accountDomain: l.accountDomain, accountName: cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")) || l.accountDomain, accountEmployees: "",
+          name: cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()),
+          fields: { job_title: cellOf(v(l, "job_title")), linkedin_url: cellOf(v(l, "linkedin_url")), email: cellOf(v(l, "email")), phone: cellOf(v(l, "phone")) },
+        })) });
+      }
+      const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Source"],
+        allRows.map((l) => [cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "job_title"), v(l, "email"), v(l, "phone"), v(l, "linkedin_url"), cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")), l.accountDomain, l.source === "found" ? "Found by Harvin" : "Your sheet"]));
+      return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads.csv"` } });
+    }
     const total = await BuildLead.countDocuments(base);
     const pages = Math.max(1, Math.ceil(total / per));
     const p = Math.min(page, pages);
@@ -166,6 +183,16 @@ export async function GET(req: NextRequest) {
       base.$and = [{ $or: [{ source: "discovered", ...has(`input.${k}`) }, { source: "discovered", ...has(`enriched.${k}`) }, { source: { $ne: "discovered" }, ...has(`enriched.${k}`), ...none(`input.${k}`) }] }];
     }
     if (q) base.$or = [{ domain: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }, { name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }];
+    if (sp.get("all") === "1" || sp.get("format") === "csv") {
+      const allAccts = await BuildAccount.find(base).sort({ score: -1, name: 1 }).limit(20000).lean<Array<{ domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; excluded: string }>>();
+      const leadCounts = new Map((await BuildLead.aggregate<{ _id: string; n: number }>([{ $match: { runId: id } }, { $group: { _id: "$accountDomain", n: { $sum: 1 } } }])).map((x) => [x._id, x.n]));
+      if (sp.get("all") === "1") return NextResponse.json({ items: allAccts.filter((a) => !a.excluded).map((a) => ({ domain: a.domain, leads: leadCounts.get(a.domain) || 0 })), total: allAccts.length });
+      const fields = runAccountFields(run).filter((f) => f.key !== "company_name" && f.key !== "domain");
+      const val = (a: (typeof allAccts)[number], k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
+      const body = csvOf(["Company", "Domain", "ICP Score", ...fields.map((f) => f.label), "Leads", "Excluded"],
+        allAccts.map((a) => [cleanCompanyName(a.name || val(a, "company_name")) || a.domain, a.domain, a.score ?? "", ...fields.map((f) => val(a, f.key)), leadCounts.get(a.domain) || 0, a.excluded || ""]));
+      return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${(run.name || "build").replace(/[^\w.-]+/g, "_")}-accounts.csv"` } });
+    }
     const total = await BuildAccount.countDocuments(base);
     const pages = Math.max(1, Math.ceil(total / per));
     const p = Math.min(page, pages);
@@ -271,7 +298,7 @@ export async function POST(req: NextRequest) {
       name: str(icpIn.name, 120), description: str(icpIn.description, 2000), customerProfile: str(icpIn.customerProfile, 2000),
       industries: list(icpIn.industries), locations: list(icpIn.locations), technologies: list(icpIn.technologies), fundingStages: list(icpIn.fundingStages),
       sizeMin: num(icpIn.sizeMin), sizeMax: num(icpIn.sizeMax), revenueMin: num(icpIn.revenueMin), revenueMax: num(icpIn.revenueMax),
-      mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax),
+      mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30),
       businessModel: str(icpIn.businessModel, 20), titles: list(icpIn.titles, 25),
     };
     const fieldsIn = (body.fields || {}) as Record<string, unknown>;
@@ -291,7 +318,7 @@ export async function POST(req: NextRequest) {
       Object.assign(icp, {
         name: str(prof.name, 120), description: str(prof.description, 2000), customerProfile: str(prof.customerProfile, 2000),
         industries: list(prof.industries), locations: list(prof.locations), technologies: list(prof.technologies), fundingStages: list(prof.fundingStages),
-        sizeMin: num(prof.sizeMin), sizeMax: num(prof.sizeMax), revenueMin: num(prof.revenueMin), revenueMax: num(prof.revenueMax), mauMin: num(prof.mauMin), mauMax: num(prof.mauMax),
+        sizeMin: num(prof.sizeMin), sizeMax: num(prof.sizeMax), revenueMin: num(prof.revenueMin), revenueMax: num(prof.revenueMax), mauMin: num(prof.mauMin), mauMax: num(prof.mauMax), storesMin: num(prof.storesMin), storesMax: num(prof.storesMax),
         businessModel: str(prof.businessModel, 20), titles,
       });
     }
@@ -339,10 +366,10 @@ export async function POST(req: NextRequest) {
     const basics: IcpBasics = {
       name: icp.name, description: icp.description || icp.customerProfile, industries: icp.industries, locations: icp.locations,
       sizeMin: icp.sizeMin, sizeMax: icp.sizeMax, revenueMin: icp.revenueMin, revenueMax: icp.revenueMax, technologies: icp.technologies,
-      businessModel: (["B2B", "B2C", "B2B2C", "Both"].includes(icp.businessModel) ? icp.businessModel : "") as IcpBasics["businessModel"],
+      businessModel: businessModels(icp.businessModel).join(","),
     };
     let profileId = usesProfile ? str(body.profileId, 60) : "";
-    const profileFields = { ...basics, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, mauMin: icp.mauMin, mauMax: icp.mauMax, rules: rulesFromBasics(basics) };
+    const profileFields = { ...basics, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, mauMin: icp.mauMin, mauMax: icp.mauMax, storesMin: icp.storesMin, storesMax: icp.storesMax, rules: rulesFromBasics(basics) };
     if (profileId) {
       const upd = await IcpProfile.updateOne({ id: profileId, companyId: m.companyId }, { $set: journey === "enrich" ? { titles: icp.titles } : profileFields });
       if (upd.matchedCount === 0) profileId = "";

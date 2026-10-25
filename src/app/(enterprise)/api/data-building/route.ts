@@ -15,9 +15,13 @@ import {
 } from "@/lib/enterprise/data-building";
 import { buildTal, companyOwners, exportTal, filterTal, sortTal, talKpis, talOptions, talRowOf, type TalFilters } from "@/lib/enterprise/data-building-tal";
 import Notification from "@/lib/models/notification";
+import { BuildAccount, BuildContext, BuildRun } from "@/lib/models/build-run";
+import { EXCLUSION_KINDS, Exclusion, ExclusionRule, RULE_FIELDS, RULE_OPS, type ExclusionKind } from "@/lib/models/exclusion";
+import Opportunity from "@/lib/models/opportunity";
+import { describeRule, entryKey, loadExclusions } from "@/lib/enterprise/exclusions";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import {
-  ATTRIBUTE_ORDER, BUSINESS_MODELS, CONDITIONS_FOR, TAL_LIMIT, priorityFor, rulesFromBasics, scoreAccount,
+  ATTRIBUTE_ORDER, businessModels, CONDITIONS_FOR, TAL_LIMIT, priorityFor, rulesFromBasics, scoreAccount,
   type IcpBasics, type IcpRule, type TalPriority, type TalState,
 } from "@/lib/enterprise/data-building-rules";
 
@@ -88,6 +92,25 @@ function sanitizeRules(raw: unknown): IcpRule[] {
 
 const strList = (v: unknown, max = 50) => (Array.isArray(v) ? v.map((x) => String(x || "").trim()).filter(Boolean).slice(0, max) : []);
 const numOrNull = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+
+async function listScope(me: SdrIdentity, buildId: string) {
+  const runs = await BuildRun.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, status: { $in: ["done", "partial", "running"] } })
+    .sort({ createdAt: -1 }).limit(40).select("id name projectId journey createdAt startedAt uploads counts").lean<Array<{ id: string; name?: string; projectId: string; journey?: string; createdAt?: Date; startedAt?: Date | null; uploads?: { accounts?: { fileName?: string } | null; leads?: { fileName?: string } | null }; counts?: Record<string, number> }>>();
+  const latestRun = runs[0];
+  const since = latestRun ? new Date(latestRun.startedAt || latestRun.createdAt || Date.now()) : null;
+  let keys: Set<string> | null = null;
+  if (buildId) {
+    const run = runs.find((r) => r.id === buildId);
+    keys = new Set();
+    if (run) for (const d of await BuildAccount.distinct("domain", { runId: run.id })) keys.add(keyOf(run.projectId, String(d)));
+  }
+  const label = (r: (typeof runs)[number]) => r.uploads?.accounts?.fileName || r.uploads?.leads?.fileName || r.name || "Build";
+  return {
+    since, keys,
+    latest: latestRun ? { id: latestRun.id, name: label(latestRun), at: iso(since) } : null,
+    builds: runs.map((r) => ({ value: r.id, label: `${label(r)} · ${new Date(r.createdAt || Date.now()).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`, count: r.counts?.resultAccounts || r.counts?.accounts || 0 })),
+  };
+}
 
 async function activeCount(me: SdrIdentity): Promise<number> {
   return TalAccount.countDocuments({ companyId: me.companyId, state: "active" });
@@ -247,27 +270,37 @@ export async function GET(req: NextRequest) {
   }
 
   if (view === "exclusions") {
-    const recs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: { $in: ["rejected", "archived"] } }).lean<TalDoc[]>();
-    const dnc = await ProjectAccount.find({ projectId: { $in: me0.projectIds }, $or: [{ dnc: true }, { junk: true }] })
-      .select("projectId domain company dnc junk updatedAt").lean<Array<{ projectId: string; domain: string; company?: string; dnc?: boolean; junk?: boolean; updatedAt?: Date }>>();
+    const tab = sp.get("tab") || "customers";
     const ws = new Map(me.projects.map((x) => [x.id, x.clientName]));
-    const items = [
-      ...recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).map((r) => ({
-        projectId: r.projectId, domain: r.domain, name: r.name || r.domain, reason: r.state === "rejected" ? "Rejected" : r.stateNote === "Replaced" ? "Replaced" : "Archived",
-        note: r.stateNote || "", score: r.score ?? null, profileName: r.profileId ? profileName.get(r.profileId) || "" : "", workspace: ws.get(r.projectId) || "", at: iso(r.updatedAt), restorable: true,
+    const tokens = (t?: string) => String(t || "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+    const [entries, rules, ctxDoc, opps, recs, dnc] = await Promise.all([
+      Exclusion.find({ companyId: me.companyId }).sort({ createdAt: -1 }).lean<Array<{ _id: unknown; kind: ExclusionKind; domain: string; name: string; note?: string; addedBy?: string; createdAt?: Date }>>(),
+      ExclusionRule.find({ companyId: me.companyId }).sort({ createdAt: -1 }).lean<Array<{ id: string; field: string; op: string; value: string; active: boolean; createdBy?: string; createdAt?: Date }>>(),
+      BuildContext.findOne({ companyId: me.companyId }).select("clients dnc").lean<{ clients?: string; dnc?: string } | null>(),
+      Opportunity.find({ companyId: me.companyId, stage: { $nin: ["closed_won", "closed_lost"] } }).select("company domain stage updatedAt").lean<Array<{ company?: string; domain?: string; stage?: string; updatedAt?: Date }>>().catch(() => []),
+      TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: { $in: ["rejected", "archived"] } }).lean<TalDoc[]>(),
+      ProjectAccount.find({ projectId: { $in: me0.projectIds }, $or: [{ dnc: true }, { junk: true }] }).select("projectId domain company dnc junk updatedAt").lean<Array<{ projectId: string; domain: string; company?: string; dnc?: boolean; junk?: boolean; updatedAt?: Date }>>(),
+    ]);
+    type X = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null };
+    const manual = (k: ExclusionKind): X[] => entries.filter((e) => e.kind === k).map((e) => ({ id: String(e._id), domain: e.domain, name: e.name || e.domain, source: `Added${e.addedBy ? ` by ${e.addedBy}` : ""}`, note: e.note || "", at: iso(e.createdAt), removable: true }));
+    const fromProfile = (t?: string, label = "Company profile"): X[] => tokens(t).map((v, i) => { const k = entryKey(v); return { id: `p${i}`, domain: k?.domain || "", name: k?.domain ? v : v, source: label, note: "Edit in Company profile", at: null, removable: false }; });
+    const lists: Record<string, X[]> = {
+      customers: [...manual("customer"), ...fromProfile(ctxDoc?.clients)],
+      opportunities: [...manual("opportunity"), ...opps.map((o, i) => ({ id: `o${i}`, domain: normalizeDomain(o.domain || ""), name: o.company || o.domain || "", source: `Opportunity · ${String(o.stage || "").replace(/_/g, " ")}`, note: "", at: iso(o.updatedAt), removable: false }))],
+      dnc: [...manual("dnc"), ...fromProfile(ctxDoc?.dnc), ...dnc.map((d) => ({ id: `w${d.projectId}|${d.domain}`, domain: d.domain, name: d.company || d.domain, source: d.dnc ? `Workspace DNC${me.head ? ` · ${ws.get(d.projectId) || ""}` : ""}` : "Junk", note: "", at: iso(d.updatedAt), removable: false }))],
+      competitors: manual("competitor"),
+      rejected: recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).map((r) => ({
+        id: `${r.projectId}|${r.domain}`, projectId: r.projectId, domain: r.domain, name: r.name || r.domain, source: r.state === "rejected" ? "Rejected" : r.stateNote === "Replaced" ? "Replaced" : "Archived",
+        note: r.stateNote || "", at: iso(r.updatedAt), removable: false, restorable: true, score: r.score ?? null,
       })),
-      ...dnc.map((d) => ({
-        projectId: d.projectId, domain: d.domain, name: d.company || d.domain, reason: d.dnc ? "Do Not Contact" : "Junk",
-        note: "", score: null, profileName: "", workspace: ws.get(d.projectId) || "", at: iso(d.updatedAt), restorable: false,
-      })),
-    ];
-    const reason = sp.get("reason") || "";
-    const filtered = items.filter((i) => (!reason || i.reason === reason) && (!q || i.name.toLowerCase().includes(q.toLowerCase()) || i.domain.includes(q.toLowerCase())))
-      .sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
-    const { pages, page: p, from } = clampPage(filtered.length, page, per);
-    const counts: Record<string, number> = {};
-    for (const i of items) counts[i.reason] = (counts[i.reason] || 0) + 1;
-    return NextResponse.json({ ...base, counts, totalAll: items.length, total: filtered.length, page: p, pages, per, items: filtered.slice(from, from + per) });
+    };
+    const counts: Record<string, number> = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length]));
+    counts.rules = rules.length;
+    if (tab === "rules") return NextResponse.json({ ...base, counts, rules: rules.map((r) => ({ id: r.id, field: r.field, op: r.op, value: r.value, active: r.active, label: describeRule(r), by: r.createdBy || "", at: iso(r.createdAt) })), fields: RULE_FIELDS, ops: RULE_OPS });
+    const ql = q.toLowerCase();
+    const all = (lists[tab] || []).filter((i) => !ql || i.name.toLowerCase().includes(ql) || i.domain.includes(ql));
+    const { pages, page: p, from } = clampPage(all.length, page, per);
+    return NextResponse.json({ ...base, counts, total: all.length, page: p, pages, per, items: all.slice(from, from + per) });
   }
 
   if (view === "profiles") {
@@ -333,8 +366,14 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const lists = view === "candidates" || view === "dbleads" ? await listScope(me, sp.get("build") || "") : null;
+
   if (view === "candidates") {
     const recs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds } }).lean<TalDoc[]>();
+    const since = lists!.since;
+    const isNewAcct = (r: TalDoc) => !!since && !!r.createdAt && new Date(r.createdAt) >= since;
+    const excl = await loadExclusions(me.companyId);
+    const hidden = (u: UniverseEntry) => !!excl.reasonFor({ domain: u.row.domain, name: u.row.name, industry: u.row.industry, country: u.row.country, employees: u.row.employees, revenue: u.row.revenue });
     const status = sp.get("status") || "";
     const country = sp.get("country") || "";
     const missing = sp.get("missing") || "";
@@ -343,7 +382,9 @@ export async function GET(req: NextRequest) {
     for (const r of recs) {
       const u = universe.get(keyOf(r.projectId, r.domain));
       if (!u) continue;
-      if (state === "all" ? !(r.state === "candidate" || r.state === "active") : state ? r.state !== state : r.state !== "candidate") continue;
+      if (state === "all" ? !(r.state === "candidate" || r.state === "active") : state ? r.state !== state : !((r.state === "candidate" || r.state === "active") && isNewAcct(r))) continue;
+      if (lists!.keys && !lists!.keys.has(keyOf(r.projectId, r.domain))) continue;
+      if (r.state !== "rejected" && r.state !== "archived" && hidden(u)) continue;
       pool.push({ u, r });
     }
     const [leadBook, own] = await Promise.all([loadLeadBook(me, fresh), companyOwners(me)]);
@@ -382,6 +423,9 @@ export async function GET(req: NextRequest) {
         return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="accounts.csv"' } });
       }
     }
+    if (sp.get("all") === "1") {
+      return NextResponse.json({ items: filtered.slice(0, 5000).map(({ u, r }) => ({ ...rowOut(u, r, profileName), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" })), total: filtered.length });
+    }
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     const s = await summary(me, universe);
     const stat = { total: pool.length, relevant: 0, review: 0, notRelevant: 0, rejected: 0, archived: 0 };
@@ -395,11 +439,14 @@ export async function GET(req: NextRequest) {
       if (r.state === "rejected") stat.rejected += 1;
       if (r.state === "archived") stat.archived += 1;
       if (!universe.has(keyOf(r.projectId, r.domain))) continue;
-      if (r.state === "candidate") { netNew += 1; everything += 1; } else if (r.state === "active") everything += 1;
+      if (lists!.keys && !lists!.keys.has(keyOf(r.projectId, r.domain))) continue;
+      const uu = universe.get(keyOf(r.projectId, r.domain));
+      if (uu && hidden(uu)) continue;
+      if (r.state === "candidate" || r.state === "active") { everything += 1; if (isNewAcct(r)) netNew += 1; }
     }
     const missingOpts = countBy(pool.map((x) => x.r), (r) => r.missing || []).filter((o) => o.value).sort((a, b) => b.count - a.count);
     return NextResponse.json({
-      ...base, summary: s, stats: { ...stat, all: everything, netNew },
+      ...base, summary: s, stats: { ...stat, all: everything, netNew }, latest: lists!.latest, builds: lists!.builds,
       options: {
         industries: countBy(pool, (x) => x.u.row.industry).filter((o) => o.value).sort((a, b) => b.count - a.count).slice(0, 60),
         countries: countBy(pool, (x) => x.u.row.country).filter((o) => o.value).sort((a, b) => b.count - a.count).slice(0, 60),
@@ -456,8 +503,10 @@ export async function GET(req: NextRequest) {
     const seg = sp.get("segment") || "all";
     const owner = sp.get("owner") || "";
     const contact = sp.get("contact") || "";
-    const isNew = (l: { projectId: string; accountDomain: string }) => (stateBy.get(keyOf(l.projectId, l.accountDomain)) || "candidate") === "candidate";
-    const live = book.rows.filter((l) => { const st = stateBy.get(keyOf(l.projectId, l.accountDomain)); return st !== "rejected" && st !== "archived"; });
+    const since = lists!.since;
+    const inTal = (l: { projectId: string; accountDomain: string }) => stateBy.get(keyOf(l.projectId, l.accountDomain)) === "active";
+    const isNew = (l: { addedAt?: string | null }) => !!since && !!l.addedAt && new Date(l.addedAt) >= since;
+    const live = book.rows.filter((l) => { const st = stateBy.get(keyOf(l.projectId, l.accountDomain)); return st !== "rejected" && st !== "archived" && (!lists!.keys || lists!.keys.has(keyOf(l.projectId, l.accountDomain))); });
     const ql = q.toLowerCase();
     const lst = (k: string) => (sp.get(k) || "").split("|").map((x) => x.trim()).filter(Boolean);
     const nm = (k: string) => { const v = sp.get(k); return v && Number.isFinite(Number(v)) ? Number(v) : null; };
@@ -484,10 +533,21 @@ export async function GET(req: NextRequest) {
       return true;
     });
     filtered.sort((a, b) => a.accountName.localeCompare(b.accountName) || a.name.localeCompare(b.name));
+    const leadOut = (l: (typeof filtered)[number]) => ({
+      id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
+      accountName: l.accountName, accountDomain: l.accountDomain, location: l.location || l.country, owner: l.owner, inTal: inTal(l),
+      employees: universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "",
+    });
+    if (sp.get("all") === "1") return NextResponse.json({ items: filtered.slice(0, 10000).map(leadOut), total: filtered.length });
+    if (sp.get("format") === "csv") {
+      const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Location", "Owner", "In Active TAL"],
+        filtered.map((l) => [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, l.location || l.country, l.owner, inTal(l) ? "Yes" : "No"]));
+      return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="leads.csv"' } });
+    }
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     return NextResponse.json({
       ...base,
-      stats: { all: live.length, netNew: live.filter(isNew).length },
+      stats: { all: live.length, netNew: live.filter(isNew).length }, latest: lists!.latest, builds: lists!.builds,
       options: {
         seniority: countBy(live, (l) => seniorityOf(l.title || "")).filter((o) => o.value).sort((a, b) => b.count - a.count),
         countries: countBy(live, (l) => l.country || l.location || "").filter((o) => o.value).sort((a, b) => b.count - a.count).slice(0, 80),
@@ -495,11 +555,7 @@ export async function GET(req: NextRequest) {
         statuses: countBy(live, (l) => l.status).filter((o) => o.value).sort((a, b) => b.count - a.count),
       },
       total: filtered.length, page: p, pages, per,
-      items: filtered.slice(from, from + per).map((l) => ({
-        id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
-        accountName: l.accountName, accountDomain: l.accountDomain, location: l.location || l.country, owner: l.owner, inTal: !isNew(l),
-        employees: universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "",
-      })),
+      items: filtered.slice(from, from + per).map(leadOut),
     });
   }
 
@@ -591,6 +647,45 @@ export async function POST(req: NextRequest) {
   const n = items.length;
   const plural = (c: number, w = "account") => `${c.toLocaleString()} ${w}${c === 1 ? "" : "s"}`;
 
+  if (action === "addExclusions") {
+    const kind = String(body.kind || "") as ExclusionKind;
+    if (!EXCLUSION_KINDS.includes(kind)) return bad("Choose where to add these accounts.");
+    const raw = (Array.isArray(body.entries) ? body.entries : []).map((x) => String(x || "")).slice(0, 5000);
+    const docs = new Map<string, { domain: string; name: string; note: string }>();
+    for (const line of raw) {
+      const [first, ...rest] = line.split(/\t|,(?=\s*\S)/).map((x) => x.trim());
+      const k = entryKey(first || "");
+      if (!k || docs.has(k.key)) continue;
+      const second = rest.find((x) => entryKey(x)?.domain);
+      docs.set(k.key, { domain: k.domain || normalizeDomain(second || ""), name: k.name || (rest[0] && !entryKey(rest[0])?.domain ? rest[0] : ""), note: "" });
+    }
+    if (docs.size === 0) return bad("Add at least one company name or domain.");
+    const ops = Array.from(docs.entries()).map(([key, d]) => ({ updateOne: { filter: { companyId: me.companyId, kind, key }, update: { $set: { domain: d.domain, name: d.name }, $setOnInsert: { companyId: me.companyId, kind, key, addedBy: me.name || me.email } }, upsert: true } }));
+    const res = await Exclusion.bulkWrite(ops as Parameters<typeof Exclusion.bulkWrite>[0], { ordered: false });
+    const label = { customer: "Customers", opportunity: "Active Opportunities", dnc: "Do Not Contact", competitor: "Competitors" }[kind];
+    await logActivity(me, "dnc", `${plural(docs.size)} added to ${label}`, Array.from(docs.values()).slice(0, 3).map((d) => d.domain || d.name).join(", "));
+    return NextResponse.json({ ok: true, added: res.upsertedCount || 0, message: `${plural(res.upsertedCount || 0)} added to ${label}.${docs.size - (res.upsertedCount || 0) ? ` ${docs.size - (res.upsertedCount || 0)} were already there.` : ""}` });
+  }
+
+  if (action === "removeExclusion") {
+    const id = String(body.id || "");
+    const r = await Exclusion.deleteOne({ _id: id, companyId: me.companyId }).catch(() => ({ deletedCount: 0 }));
+    return r.deletedCount ? NextResponse.json({ ok: true, message: "Removed from exclusions." }) : bad("Not found", 404);
+  }
+
+  if (action === "saveRule") {
+    const field = String(body.field || ""), op = String(body.op || ""), value = String(body.value || "").trim().slice(0, 200);
+    if (!(RULE_FIELDS as readonly string[]).includes(field) || !(RULE_OPS as readonly string[]).includes(op) || !value) return bad("Pick a field, a condition and a value.");
+    const id = String(body.id || "") || `xr_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    await ExclusionRule.updateOne({ id, companyId: me.companyId }, { $set: { field, op, value, active: body.active !== false }, $setOnInsert: { id, companyId: me.companyId, createdBy: me.name || me.email } }, { upsert: true });
+    return NextResponse.json({ ok: true, message: "Rule saved. New builds skip matching accounts." });
+  }
+
+  if (action === "deleteRule") {
+    await ExclusionRule.deleteOne({ id: String(body.id || ""), companyId: me.companyId });
+    return NextResponse.json({ ok: true, message: "Rule deleted." });
+  }
+
   if (action === "saveProfile") {
     const p = (body.profile || {}) as Record<string, unknown>;
     const name = String(p.name || "").trim().slice(0, 120);
@@ -607,7 +702,9 @@ export async function POST(req: NextRequest) {
       sizeMin: numOrNull(p.sizeMin), sizeMax: numOrNull(p.sizeMax),
       revenueMin: numOrNull(p.revenueMin), revenueMax: numOrNull(p.revenueMax),
       technologies: strList(p.technologies),
-      businessModel: (BUSINESS_MODELS as string[]).includes(bm) ? bm : "",
+      businessModel: businessModels(bm).join(","),
+      storesMin: numOrNull(p.storesMin),
+      storesMax: numOrNull(p.storesMax),
       rules: sanitizeRules(p.rules),
       titles: strList(p.titles, 25),
       customerProfile: String(p.customerProfile || "").slice(0, 2000),

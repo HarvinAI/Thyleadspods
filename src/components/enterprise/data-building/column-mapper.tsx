@@ -13,8 +13,12 @@ const LOCKED: Record<"accounts" | "leads", string[]> = { accounts: ["company_nam
 const MAX_ROWS = { accounts: 5000, leads: 10000 };
 const NONE = "__none__";
 
+export const ACCT_PREFIX = "acct_";
+const ACCOUNT_IN_LEADS: BuildField[] = ACCOUNT_FIELDS.filter((f) => f.key !== "company_name" && f.key !== "domain")
+  .map((f) => ({ ...f, key: `${ACCT_PREFIX}${f.key}`, label: `${f.label} (account)`, optional: true, enrichable: true, aliases: f.key === "location" || f.key === "country" ? [] : f.aliases.filter((a) => !["name", "company", "type", "model", "size", "url", "web", "site", "linkedin", "linkedin url"].includes(a)) }));
+
 export function allFieldsFor(kind: "accounts" | "leads", u?: SheetUpload | null): BuildField[] {
-  const base = kind === "accounts" ? ACCOUNT_FIELDS : LEAD_FIELDS;
+  const base = kind === "accounts" ? ACCOUNT_FIELDS : [...LEAD_FIELDS, ...ACCOUNT_IN_LEADS];
   const custom = (u?.custom || []).map((c) => ({ key: c.key, label: c.label, enrichable: true, aliases: [c.label.toLowerCase()] }));
   return [...base, ...custom];
 }

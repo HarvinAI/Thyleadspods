@@ -8,11 +8,12 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
 import { ACCOUNT_FIELDS } from "@/lib/enterprise/build-fields";
-import { priorityFor } from "@/lib/enterprise/data-building-rules";
+import { businessModels, priorityFor, withoutAny } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { reveal, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { titleMatches } from "@/lib/enterprise/title-match";
+import { loadExclusions } from "@/lib/enterprise/exclusions";
 import { scanSingleUrl } from "@/lib/techscan";
 
 export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "extras" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
@@ -59,6 +60,7 @@ type Icp = {
   name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[];
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
+  storesMin?: number | null; storesMax?: number | null; leadLocations?: string[];
 };
 
 export function roleGroups(titles: string[] | undefined): string {
@@ -136,21 +138,23 @@ function icpBody(run: Run, companyName: string) {
     ctx.products ? `What we sell: ${ctx.products}` : "",
     ctx.won ? `Companies we have won as customers: ${ctx.won}` : "",
     icp.technologies?.length ? `Ideally they use: ${icp.technologies.join(", ")}` : "",
-    icp.businessModel && icp.businessModel !== "Both" ? `Business model: ${icp.businessModel}` : "",
+    businessModels(icp.businessModel).length ? `Business model: ${businessModels(icp.businessModel).join(" or ")}` : "",
+    icp.storesMin || icp.storesMax ? `Offline stores between ${icp.storesMin ?? "any"} and ${icp.storesMax ?? "any"}` : "",
     icp.revenueMin || icp.revenueMax ? `Annual revenue between ${icp.revenueMin ? `$${icp.revenueMin.toLocaleString()}` : "any"} and ${icp.revenueMax ? `$${icp.revenueMax.toLocaleString()}` : "any"}` : "",
     icp.mauMin || icp.mauMax ? `Monthly active users between ${icp.mauMin ? icp.mauMin.toLocaleString() : "any"} and ${icp.mauMax ? icp.mauMax.toLocaleString() : "any"}` : "",
   ].filter(Boolean).join(". ");
   const body: Record<string, unknown> = {
     company_name: clientCompanyName(companyName),
     customer_profile: profile || (icp.industries || []).join(", "),
-    target_industry: icp.industries?.length ? icp.industries : ["Any"],
+    target_industry: withoutAny(icp.industries).length ? withoutAny(icp.industries) : ["Any"],
     role_groups: roleGroups(icp.titles),
   };
   if (icp.sizeMin) body.headcount_min = icp.sizeMin;
   if (icp.sizeMax) body.headcount_max = icp.sizeMax;
   if (icp.fundingStages?.length) body.funding_stage = icp.fundingStages;
   if (ctx.lost) body.pain_points = `Avoid companies like the deals we lost: ${ctx.lost}`;
-  if (icp.locations?.length) body.region = icp.locations.join(", ");
+  if (withoutAny(icp.locations).length) body.region = withoutAny(icp.locations).join(", ");
+  if (icp.leadLocations?.length) body.region = icp.leadLocations.join(", ");
   return body;
 }
 
@@ -397,7 +401,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
     return { flow: "score-and-leads", body: { ...icpBody(run, companyName), companies: companies.map(({ company_name, domain }) => ({ company_name, domain })), min_score: MIN_SCORE, find_leads: !run.leadMode, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: LEADS_PER_ACCOUNT } } };
   }
   if (t.kind === "leads") {
-    return { flow: "leads", body: { label: run.name || "Data Builder", companies, role_groups: roleGroups(run.icp.titles), limits: { max_people_per_company: LEADS_PER_ACCOUNT } } };
+    return { flow: "leads", body: { label: run.name || "Data Builder", companies, role_groups: roleGroups(run.icp.titles), ...(run.icp.leadLocations?.length ? { region: run.icp.leadLocations.join(", ") } : {}), limits: { max_people_per_company: LEADS_PER_ACCOUNT } } };
   }
   const gaps = (await BuildLead.find({ runId: run.id, source: "uploaded", accountDomain: { $in: t.domains } }).lean<LeadDoc[]>()).map(fixLead);
   const titles = Array.from(new Set(gaps.map((g) => String(g.input.job_title || "").trim()).filter(Boolean))).slice(0, 12);
@@ -546,14 +550,17 @@ async function applyExclusions(run: Run) {
   const clientDomains = new Set(clients.map(normalizeDomain).filter((d) => d.includes(".")));
   const nameSet = (list: string[]) => new Set(list.filter((x) => !x.includes(".")).map(nameKey).filter(Boolean));
   const clientNames = nameSet(clients), dncNames = nameSet(dnc);
-  const accts = await BuildAccount.find({ runId: run.id }).select("domain name").lean<Array<{ domain: string; name: string }>>();
+  const accts = (await BuildAccount.find({ runId: run.id }).select("domain name input enriched estimated").lean<AcctDoc[]>()).map(fixAcct);
+  const lists = await loadExclusions(run.companyId);
   const ops: Array<Record<string, unknown>> = [];
   let n = 0;
   for (const a of accts) {
     const nk = nameKey(a.name);
+    const f = (k: string) => String(a.input[k] || a.enriched[k] || a.estimated[k] || "");
     const reason = a.domain === meta.domain ? "Your own company"
       : clientDomains.has(a.domain) || clientNames.has(nk) ? "Current client"
-        : dncDomains.has(a.domain) || dncNames.has(nk) ? "Do Not Contact" : "";
+        : dncDomains.has(a.domain) || dncNames.has(nk) ? "Do Not Contact"
+          : lists.reasonFor({ domain: a.domain, name: a.name || f("company_name"), industry: f("industry"), country: f("country") || f("location"), employees: f("employee_count"), revenue: f("annual_revenue") });
     if (reason) { ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason } } } }); n += 1; }
   }
   if (ops.length) await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
@@ -730,7 +737,7 @@ export async function advance(runId: string): Promise<void> {
     const kinds = stageKinds[stage.key];
     if (kinds) {
       if (stage.key === "find_leads" && stage.status === "pending") {
-        if (run.journey === "generate") await applyExclusions(run);
+        await applyExclusions(run);
         const n = await queueLeadTasks(run);
         if (n === 0 && !run.tasks.some((x) => x.kind === "leads" && (x.status === "pending" || x.status === "running"))) {
           if (run.leadMode === "none") setStage(run, "find_leads", "skipped", "Your sheet already has the leads");

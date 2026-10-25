@@ -12,7 +12,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, downloadCsv, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
-  Btn, Checkbox, ConfidencePill, EmptyState, ScorePill, TableShell, dbPost, tdCls, thCls, useDb,
+  Btn, Checkbox, ConfidencePill, EmptyState, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -24,6 +24,8 @@ type Resp = Base & {
   options: { industries: Option[]; countries: Option[]; missing: Option[]; categories?: Option[]; tech?: Option[]; funding?: Option[]; territories?: Option[]; locations?: Option[]; owners?: Array<{ email: string; name: string }> };
   total: number; page: number; pages: number; per: number; items: Row[]; unscored: number;
   formatColumns?: Array<{ key: string; label: string }>;
+  latest?: { id: string; name: string; at: string | null } | null;
+  builds?: Array<{ value: string; label: string; count: number }>;
 };
 
 type Row = AccountRow & { fields?: Record<string, string>; linkedin?: string; category?: string; hq?: string };
@@ -139,6 +141,8 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const [move, setMove] = useState<AccountRow[] | null>(null);
   const [busy, setBusy] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+  const [build, setBuild] = useState(params.get("build") || "");
+  const [allBusy, setAllBusy] = useState(false);
   const [colsOpen, setColsOpen] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const colKey = `db.discovery.cols.${ctx.actor}`;
@@ -151,14 +155,24 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
 
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
 
-  const query = { view: "candidates", q: debQ, sort, page, per, status: view.status, state: view.state, ...panel };
+  const query = { view: "candidates", q: debQ, sort, page, per, status: view.status, state: view.state, build, ...panel };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
   const rows = data?.items || [];
   const key = (r: AccountRow) => `${r.projectId}|${r.domain}`;
   const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
   const selected = Array.from(checked.values());
   const setV = (k: keyof View, v: string) => { setView((x) => ({ ...x, [k]: v })); setPage(1); };
-  const anyFilter = !!(debQ || view.status || Object.keys(panel).length);
+  const anyFilter = !!(debQ || view.status || build || Object.keys(panel).length);
+
+  async function selectAll() {
+    setAllBusy(true);
+    const sp = new URLSearchParams({ actor: ctx.actor, all: "1" });
+    for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
+    const j = await fetch(`/api/data-building?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Row[] } | null;
+    setAllBusy(false);
+    if (!j?.items) { ctx.say(false, "Could not select every account."); return; }
+    setChecked(new Map(j.items.map((r) => [key(r), r])));
+  }
 
   async function bulk(state: "active" | "rejected" | "archived", list: AccountRow[]) {
     if (list.length === 0) { ctx.say(false, "Select accounts first."); return; }
@@ -221,7 +235,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
 
       <div className="flex flex-wrap items-stretch gap-3 mb-4">
         <DbStat label="Total accounts discovered" sub="Every account in your database" value={st?.all} active={view.state === "all"} onClick={() => setV("state", "all")} />
-        <DbStat label="Net New" sub="Not in your Active TAL yet" value={st?.netNew} active={view.state === ""} onClick={() => setV("state", "")} tone="text-[#C94C1E]" />
+        <DbStat label="Net New" sub={data?.latest ? `First found in your latest build: ${data.latest.name}` : "First found in your latest build"} value={st?.netNew} active={view.state === ""} onClick={() => setV("state", "")} tone="text-[#C94C1E]" />
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -231,6 +245,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
+          <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} />
           <FilterSelect label="ICP" value={profile} onChange={(v) => setP("profile", v)} allLabel="All" options={profiles.map((p) => ({ value: p.id, label: `${p.name}${p.status === "paused" ? " (paused)" : ""}` }))} />
           <FilterSelect label="Fit" value={view.status} onChange={(v) => setV("status", v)} allLabel="Any"
             options={[{ value: "relevant", label: "Relevant", count: st?.relevant }, { value: "review", label: "Needs review", count: st?.review }, { value: "not_relevant", label: "Not relevant", count: st?.notRelevant }]} />
@@ -243,7 +258,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
             <SlidersHorizontal size={14} />More filters{moreCount ? ` (${moreCount})` : ""}
           </button>
           <div className="ml-auto flex items-center gap-1.5">
-            {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+            {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setBuild(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
             <div className="relative">
               <button type="button" onClick={() => setColsOpen((o) => !o)} title="Choose columns" className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", colsOpen ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}><Columns3 size={14} />Columns</button>
               {colsOpen && (
@@ -275,6 +290,8 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
           </div>
         )}
 
+        <SelectAllBar pageCount={rows.length} total={data?.total || 0} allPicked={checked.size >= (data?.total || 0)} selectedCount={rows.filter((r) => checked.has(key(r))).length === rows.length ? checked.size : 0}
+          busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setChecked(new Map())} />
         {data && data.stats.all === 0 && !anyFilter ? (
           <EmptyState icon={<Target size={26} />} title={data.summary.accounts === 0 ? "Your database is empty" : "Score your accounts"}
             body={data.summary.accounts === 0 ? "Build a new list to discover accounts, or enrich a sheet you already have." : `${data.unscored.toLocaleString()} accounts haven't been scored against an ICP yet.`}

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Briefcase, Building2, Search, SlidersHorizontal, UserRound, Users, X, Contact as ContactIcon } from "lucide-react";
+import { Briefcase, Building2, Download, Search, SlidersHorizontal, UserRound, Users, X, Contact as ContactIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { GhostBtn, LinkedInGlyph, Modal, Pager, PrimaryBtn, inputCls } from "@/components/enterprise/sdr/accounts/ui";
-import { Checkbox, TableShell, TagInput, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { GhostBtn, LinkedInGlyph, Modal, Pager, PrimaryBtn, downloadCsv, inputCls } from "@/components/enterprise/sdr/accounts/ui";
+import { Btn, Checkbox, SelectAllBar, TableShell, TagInput, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import { Field2, Range, Toggle } from "@/components/enterprise/data-building/active-tal";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { DbStat, FilterSelect } from "@/components/enterprise/data-building/candidates";
@@ -14,7 +14,7 @@ import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
 type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string };
 type Opt = { value: string; label?: string; count: number };
-type Resp = Base & { stats: { all: number; netNew: number }; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[] }; total: number; page: number; pages: number; per: number; items: Lead[] };
+type Resp = Base & { latest?: { id: string; name: string; at: string | null } | null; builds?: Array<{ value: string; label: string; count: number }>; stats: { all: number; netNew: number }; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[] }; total: number; page: number; pages: number; per: number; items: Lead[] };
 type LF = Record<string, string>;
 const LF_KEYS = ["title", "seniority", "country", "leadStatus", "has", "acctIndustry", "sizeMin", "sizeMax", "fitMin", "owner"];
 const split = (v?: string) => String(v || "").split("|").filter(Boolean);
@@ -106,11 +106,41 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
   const [picked, setPicked] = useState<Map<string, Lead>>(new Map());
+  const [build, setBuild] = useState("");
+  const [allBusy, setAllBusy] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "dbleads", segment, q: debQ, contact, page, per, ...lf }, ctx.version);
+  const query: Record<string, string | number> = { view: "dbleads", segment, q: debQ, contact, page, per, build, ...lf };
+  const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
+  const urlFor = (extra: Record<string, string>) => {
+    const sp = new URLSearchParams({ actor: ctx.actor, ...extra });
+    for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
+    return `/api/data-building?${sp.toString()}`;
+  };
+  async function selectAll() {
+    setAllBusy(true);
+    const j = await fetch(urlFor({ all: "1" }), { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Lead[] } | null;
+    setAllBusy(false);
+    if (!j?.items) { ctx.say(false, "Could not select every lead."); return; }
+    setPicked(new Map(j.items.map((l) => [rk(l), l])));
+  }
+  async function exportCsv(onlySelected: boolean) {
+    setExportOpen(false);
+    if (onlySelected) {
+      const list = Array.from(picked.values());
+      if (list.length === 0) { ctx.say(false, "Select leads to export."); return; }
+      const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+      const csv = [["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Location", "Owner"], ...list.map((l) => [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, l.location, l.owner])].map((r) => r.map((x) => esc(String(x || ""))).join(",")).join("\n");
+      const href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      const a = document.createElement("a"); a.href = href; a.download = "leads-selected.csv"; document.body.appendChild(a); a.click(); a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      return;
+    }
+    if (!(await downloadCsv(urlFor({ format: "csv" }), "leads.csv"))) ctx.say(false, "Export failed.");
+  }
   const rows = data?.items || [];
   const st = data?.stats;
-  const any = !!(debQ || contact || Object.keys(lf).length);
+  const any = !!(debQ || contact || build || Object.keys(lf).length);
   const lfCount = Object.keys(lf).filter((k) => !(k === "owner" && !data?.head)).length;
   const rk = (l: Lead) => `${l.projectId}:${l.id}`;
   const allOn = rows.length > 0 && rows.every((l) => picked.has(rk(l)));
@@ -121,7 +151,16 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
       <div className="flex flex-wrap items-stretch gap-3 mb-4">
         <DbStat label="Total leads discovered" sub="Every lead across your accounts" value={st?.all} active={segment === "all"} onClick={() => { setSegment("all"); setPage(1); }} />
-        <DbStat label="Net New" sub="Leads at accounts not in your Active TAL yet" value={st?.netNew} active={segment === "new"} onClick={() => { setSegment("new"); setPage(1); }} tone="text-[#C94C1E]" />
+        <DbStat label="Net New" sub={data?.latest ? `First found in your latest build: ${data.latest.name}` : "First found in your latest build"} value={st?.netNew} active={segment === "new"} onClick={() => { setSegment("new"); setPage(1); }} tone="text-[#C94C1E]" />
+        <div className="relative ml-auto self-center">
+          <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={16} />} className="h-11">Export</Btn>
+          {exportOpen && (
+            <div className="absolute right-0 mt-1.5 z-30 w-56 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
+              <button type="button" onClick={() => void exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
+              <button type="button" onClick={() => void exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected only ({picked.size})</button>
+            </div>
+          )}
+        </div>
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -131,6 +170,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, title, email or account" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
+          <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} />
           <FilterSelect label="Contact" value={contact} onChange={(v) => { setContact(v); setPage(1); }} allLabel="Any"
             options={[{ value: "email", label: "Has email" }, { value: "phone", label: "Has phone" }, { value: "linkedin", label: "Has LinkedIn" }, { value: "none", label: "No email or phone" }]} />
           {data?.head && <FilterSelect label="SDR" value={owner} onChange={(v) => { setLf((x) => { const n = { ...x }; if (v) n.owner = v; else delete n.owner; return n; }); setPage(1); }} allLabel="All" options={(data?.projects || []).map((p) => ({ value: p.id, label: p.clientName }))} />}
@@ -139,7 +179,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
             className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", lfCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
             <SlidersHorizontal size={14} />More filters{lfCount ? ` (${lfCount})` : ""}
           </button>
-          {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setContact(""); setPage(1); }} className="ml-auto h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+          {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setContact(""); setBuild(""); setPage(1); }} className="ml-auto h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
         </div>
         {picked.size > 0 && (
           <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
@@ -148,6 +188,8 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
             <button type="button" onClick={() => setPicked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
           </div>
         )}
+        <SelectAllBar noun="leads" pageCount={rows.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
+          busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setPicked(new Map())} />
         <TableShell>
           <table className="w-full min-w-[1200px]">
             <thead>

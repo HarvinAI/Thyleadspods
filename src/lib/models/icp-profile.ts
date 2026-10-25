@@ -29,6 +29,8 @@ const IcpProfileSchema = new Schema({
   titles: { type: [String], default: [] },
   mauMin: { type: Number, default: null },
   mauMax: { type: Number, default: null },
+  storesMin: { type: Number, default: null },
+  storesMax: { type: Number, default: null },
   customerProfile: { type: String, default: "" },
   fundingStages: { type: [String], default: [] },
   rules: { type: [RuleSchema], default: [] },

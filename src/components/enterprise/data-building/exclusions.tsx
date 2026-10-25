@@ -1,109 +1,211 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Ban, RotateCcw, Search, ShieldBan, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Ban, FileUp, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { Pager, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, EmptyState, ScorePill, TableShell, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { GhostBtn, Modal, Pager, PrimaryBtn, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
+import { Btn, Checkbox, EmptyState, ScorePill, TableShell, dbPost, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import { changeState } from "@/components/enterprise/data-building/candidates";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
-type Item = { projectId: string; domain: string; name: string; reason: string; note: string; score: number | null; profileName: string; workspace: string; at: string | null; restorable: boolean };
-type Resp = Base & { counts: Record<string, number>; totalAll: number; total: number; page: number; pages: number; per: number; items: Item[] };
+type Item = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null };
+type Rule = { id: string; field: string; op: string; value: string; active: boolean; label: string; by: string; at: string | null };
+type Resp = Base & { counts: Record<string, number>; total?: number; page?: number; pages?: number; per?: number; items?: Item[]; rules?: Rule[]; fields?: string[]; ops?: string[] };
 
-const REASONS = ["Rejected", "Archived", "Replaced", "Do Not Contact", "Junk"];
-const REASON_CLS: Record<string, string> = {
-  Rejected: "bg-rose-50 text-rose-600", Archived: "bg-slate-100 text-slate-600", Replaced: "bg-amber-50 text-amber-700",
-  "Do Not Contact": "bg-rose-50 text-rose-700", Junk: "bg-slate-100 text-slate-500",
-};
+const TABS = [
+  { key: "customers", label: "Customers", kind: "customer", empty: "Current customers are never recommended again. Add them here or list them in your company profile." },
+  { key: "opportunities", label: "Active Opportunities", kind: "opportunity", empty: "Accounts with an open opportunity are kept out of new lists. Open opportunities from your AEs show up here automatically." },
+  { key: "dnc", label: "DNC", kind: "dnc", empty: "Do Not Contact accounts are never recommended or emailed." },
+  { key: "competitors", label: "Competitors", kind: "competitor", empty: "Competitors are kept out of every list Harvin builds." },
+  { key: "rejected", label: "Rejected Accounts", kind: "", empty: "Accounts you reject, archive or replace show up here, so you always know why an account isn't in your TAL." },
+  { key: "rules", label: "Custom Rules", kind: "", empty: "Rules exclude whole groups, like every company under 10 employees or every .gov domain." },
+] as const;
+
+const FIELD_LABEL: Record<string, string> = { industry: "Industry", country: "Country", employees: "Employees", revenue: "Annual revenue", domain: "Domain", name: "Company name" };
+const OP_LABEL: Record<string, string> = { contains: "contains", equals: "is", not_contains: "does not contain", ends_with: "ends with", lt: "is less than", gt: "is more than" };
+
+async function readEntries(file: File): Promise<string[]> {
+  const XLSX = await import("xlsx");
+  const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  if (!sheet) return [];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+  const headers = Object.keys(rows[0] || {});
+  const pick = (rx: RegExp) => headers.find((h) => rx.test(h));
+  const dom = pick(/domain|website|url|site/i), name = pick(/company|account|name|organi[sz]ation/i);
+  if (!dom && !name) return XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1 }).map((r) => String(r?.[0] ?? "")).filter(Boolean);
+  return rows.map((r) => [String(r[dom || ""] ?? "").trim(), String(r[name || ""] ?? "").trim()].filter(Boolean).join(", ")).filter(Boolean);
+}
+
+function AddModal({ ctx, kind, label, onClose, onDone }: { ctx: Ctx; kind: string; label: string; onClose: () => void; onDone: () => void }) {
+  const [text, setText] = useState("");
+  const [file, setFile] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const lines = text.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  async function take(f: File | undefined) {
+    if (!f) return;
+    try { const list = await readEntries(f); setText((t) => [t.trim(), ...list].filter(Boolean).join("\n")); setFile(f.name); }
+    catch { ctx.say(false, `Couldn't read ${f.name}. Save it as CSV or Excel and try again.`); }
+    if (ref.current) ref.current.value = "";
+  }
+  async function save() {
+    if (lines.length === 0) { ctx.say(false, "Add at least one company name or domain."); return; }
+    setBusy(true);
+    const r = await dbPost(ctx.actor, { action: "addExclusions", kind, entries: lines });
+    setBusy(false);
+    ctx.say(r.ok, String(r.json.message || r.json.error || ""));
+    if (r.ok) onDone();
+  }
+  return (
+    <Modal title={`Add to ${label}`} subtitle="Paste domains or company names, one per line, or upload a CSV or Excel file." onClose={onClose} width={620}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => void save()} disabled={busy || lines.length === 0}>{busy ? "Adding…" : `Add ${lines.length ? lines.length.toLocaleString() : ""} ${lines.length === 1 ? "account" : "accounts"}`}</PrimaryBtn></>}>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} placeholder={"acme.com\nGlobex Corporation\ninitech.io, Initech"}
+        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] font-mono focus:outline-none focus:border-[#C94C1E]" />
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <input ref={ref} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => void take(e.target.files?.[0])} />
+        <button type="button" onClick={() => ref.current?.click()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><FileUp size={15} />Upload a file</button>
+        <span className="text-[12.5px] text-slate-500">{file ? `Read ${file}. ` : ""}{lines.length.toLocaleString()} {lines.length === 1 ? "line" : "lines"}. Domains match exactly; names match without Pvt Ltd, Inc and similar.</span>
+      </div>
+    </Modal>
+  );
+}
+
+function Rules({ ctx, data, onChange }: { ctx: Ctx; data: Resp | null; onChange: () => void }) {
+  const [field, setField] = useState("employees");
+  const [op, setOp] = useState("lt");
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const rules = data?.rules || [];
+  async function add() {
+    setBusy(true);
+    const r = await dbPost(ctx.actor, { action: "saveRule", field, op, value });
+    setBusy(false);
+    ctx.say(r.ok, String(r.json.message || r.json.error || ""));
+    if (r.ok) { setValue(""); onChange(); }
+  }
+  async function call(body: Record<string, unknown>) { const r = await dbPost(ctx.actor, body); if (!r.ok) ctx.say(false, String(r.json.error || "")); onChange(); }
+  const sel = "h-10 px-3 rounded-lg border border-slate-200 bg-white text-[13.5px] focus:outline-none focus:border-[#C94C1E]";
+  return (
+    <div className="p-4">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+        <span className="text-[13px] font-semibold text-slate-700 mr-1">Exclude accounts where</span>
+        <select value={field} onChange={(e) => setField(e.target.value)} className={sel} aria-label="Field">{(data?.fields || Object.keys(FIELD_LABEL)).map((f) => <option key={f} value={f}>{FIELD_LABEL[f] || f}</option>)}</select>
+        <select value={op} onChange={(e) => setOp(e.target.value)} className={sel} aria-label="Condition">{(data?.ops || Object.keys(OP_LABEL)).filter((o) => (field === "employees" || field === "revenue") ? ["lt", "gt", "equals"].includes(o) : !["lt", "gt"].includes(o)).map((o) => <option key={o} value={o}>{OP_LABEL[o] || o}</option>)}</select>
+        <input value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} placeholder={field === "employees" ? "10" : field === "domain" ? ".gov" : "Government"} className={cx(sel, "w-48")} />
+        <Btn variant="primary" onClick={() => void add()} busy={busy} disabled={!value.trim()} icon={<Plus size={15} />} className="h-10">Add rule</Btn>
+      </div>
+      {rules.length === 0 ? <p className="px-1 py-10 text-center text-[13.5px] text-slate-500">{TABS[5].empty}</p> : (
+        <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
+          {rules.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={r.active} onChange={() => void call({ action: "saveRule", id: r.id, field: r.field, op: r.op, value: r.value, active: !r.active })} className="w-4 h-4 accent-[#C94C1E]" />
+                <span className={cx("text-[13.5px] font-semibold", r.active ? "text-slate-900" : "text-slate-400 line-through")}>{r.label}</span>
+              </label>
+              <span className="text-[12px] text-slate-400">{r.by}{r.at ? ` · ${fmtAgo(r.at)}` : ""}</span>
+              <button type="button" onClick={() => void call({ action: "deleteRule", id: r.id })} className="ml-auto p-2 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label={`Delete rule ${r.label}`}><Trash2 size={15} /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export default function Exclusions({ ctx }: { ctx: Ctx }) {
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("customers");
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
-  const [reason, setReason] = useState("");
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
   const [checked, setChecked] = useState<Map<string, Item>>(new Map());
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [v, setV] = useState(0);
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "exclusions", q: debQ, reason, page, per }, ctx.version);
+  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "exclusions", tab, q: debQ, page, per }, ctx.version + v);
+  const meta = TABS.find((t) => t.key === tab)!;
   const rows = data?.items || [];
-  const key = (r: Item) => `${r.projectId}|${r.domain}`;
   const restorable = rows.filter((r) => r.restorable);
-  const allOn = restorable.length > 0 && restorable.every((r) => checked.has(key(r)));
+  const allOn = restorable.length > 0 && restorable.every((r) => checked.has(r.id));
   const selected = Array.from(checked.values());
 
   async function restore(list: Item[]) {
     setBusy(true);
-    if (await changeState(ctx, list, "candidate")) setChecked(new Map());
+    if (await changeState(ctx, list.map((r) => ({ projectId: r.projectId || "", domain: r.domain })), "candidate")) { setChecked(new Map()); setV((x) => x + 1); }
     setBusy(false);
+  }
+  async function remove(r: Item) {
+    const res = await dbPost(ctx.actor, { action: "removeExclusion", id: r.id });
+    ctx.say(res.ok, String(res.json.message || res.json.error || ""));
+    setV((x) => x + 1);
   }
 
   return (
     <div>
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
-      <div className="flex flex-wrap gap-2 mb-4">
-        <button type="button" onClick={() => { setReason(""); setPage(1); }}
-          className={cx("h-9 px-3.5 rounded-full border text-[13px] font-semibold", !reason ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
-          All <span className="tabular-nums opacity-70">{(data?.totalAll || 0).toLocaleString()}</span>
-        </button>
-        {REASONS.map((r) => (
-          <button key={r} type="button" onClick={() => { setReason(r); setPage(1); }}
-            className={cx("h-9 px-3.5 rounded-full border text-[13px] font-semibold", reason === r ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
-            {r} <span className="tabular-nums opacity-70">{(data?.counts[r] || 0).toLocaleString()}</span>
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        {TABS.map((t) => (
+          <button key={t.key} type="button" onClick={() => { setTab(t.key); setPage(1); setChecked(new Map()); }}
+            className={cx("h-10 px-4 rounded-xl border text-[13.5px] font-semibold", tab === t.key ? "border-[#E9B8A3] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50")}>
+            {t.label} <sup className="tabular-nums opacity-70">{(data?.counts[t.key] || 0).toLocaleString()}</sup>
           </button>
         ))}
+        {meta.kind && <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />} className="ml-auto h-10">Add accounts</Btn>}
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
-          <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[400px] focus-within:border-[#C94C1E]">
-            <Search size={16} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search excluded accounts…" className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
-            {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={15} /></button>}
-          </label>
-          {selected.length > 0 && <Btn variant="primary" busy={busy} onClick={() => restore(selected)} icon={<RotateCcw size={15} />} className="ml-auto">Restore {selected.length}</Btn>}
-        </div>
-
-        {data && data.totalAll === 0 ? (
-          <EmptyState icon={<Ban size={26} />} title="Nothing is excluded" body="Accounts you reject, archive, replace or add to Do Not Contact show up here, so you always know why an account isn't in your TAL." />
-        ) : (
-          <TableShell>
-            <table className="w-full min-w-[920px]">
-              <thead><tr>
-                <th className={cx(thCls, "w-12")}><Checkbox label="Select all restorable" checked={allOn} onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) restorable.forEach((r) => n.delete(key(r))); else restorable.forEach((r) => n.set(key(r), r)); return n; })} /></th>
-                <th className={thCls}>Company</th><th className={thCls}>Reason</th><th className={thCls}>ICP Profile</th><th className={thCls}>Fit Score</th>
-                {data?.head && <th className={thCls}>Workspace</th>}<th className={thCls}>Excluded</th><th className={cx(thCls, "text-center")}>Action</th>
-              </tr></thead>
-              <tbody>
-                {loading && !data && Array.from({ length: 5 }, (_, i) => <tr key={i}><td colSpan={8} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-                {data && rows.length === 0 && <tr><td colSpan={8} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No excluded accounts match.</td></tr>}
-                {rows.map((r) => {
-                  const on = checked.has(key(r));
-                  return (
-                    <tr key={`${key(r)}-${r.reason}`} className="hover:bg-slate-50/70 cursor-pointer" onClick={() => ctx.openAccount(r)}>
-                      <td className={tdCls} onClick={(e) => e.stopPropagation()}>{r.restorable && <Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} />}</td>
-                      <td className={tdCls}><span className="flex items-center gap-3 min-w-0"><Logo domain={r.domain} name={r.name} size={30} rounded="rounded-lg" /><span className="min-w-0"><span className="block font-semibold text-slate-900 truncate max-w-[220px]">{r.name}</span><span className="block text-[11.5px] text-slate-400">{r.domain}</span></span></span></td>
-                      <td className={tdCls}><span className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap", REASON_CLS[r.reason] || "bg-slate-100 text-slate-600")}>{r.reason === "Do Not Contact" && <ShieldBan size={13} />}{r.reason}</span></td>
-                      <td className={cx(tdCls, "text-slate-600 truncate max-w-[160px]")}>{r.profileName || "—"}</td>
-                      <td className={tdCls}>{r.score == null ? <span className="text-slate-400">—</span> : <ScorePill n={r.score} />}</td>
-                      {data?.head && <td className={cx(tdCls, "text-slate-600 truncate max-w-[140px]")}>{r.workspace}</td>}
-                      <td className={cx(tdCls, "text-slate-500 whitespace-nowrap")}>{fmtAgo(r.at)}</td>
-                      <td className={cx(tdCls, "text-center")} onClick={(e) => e.stopPropagation()}>
-                        {r.restorable
-                          ? <button type="button" disabled={busy} onClick={() => restore([r])} className="h-9 px-3.5 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Restore</button>
-                          : <span className="text-[12px] text-slate-400">Kept out permanently</span>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </TableShell>
+        {tab === "rules" ? <Rules ctx={ctx} data={data} onChange={() => setV((x) => x + 1)} /> : (
+          <>
+            <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
+              <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[400px] focus-within:border-[#C94C1E]">
+                <Search size={16} className="text-slate-400 shrink-0" />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${meta.label.toLowerCase()}…`} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
+                {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={15} /></button>}
+              </label>
+              {selected.length > 0 && <Btn variant="primary" busy={busy} onClick={() => restore(selected)} icon={<RotateCcw size={15} />} className="ml-auto">Restore {selected.length}</Btn>}
+            </div>
+            {data && (data.counts[tab] || 0) === 0 ? (
+              <EmptyState icon={<Ban size={26} />} title={`No ${meta.label.toLowerCase()} yet`} body={meta.empty}
+                action={meta.kind ? <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />}>Add accounts</Btn> : undefined} />
+            ) : (
+              <TableShell>
+                <table className="w-full min-w-[820px]">
+                  <thead><tr>
+                    {tab === "rejected" && <th className={cx(thCls, "w-12")}><Checkbox label="Select all restorable" checked={allOn} onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) restorable.forEach((r) => n.delete(r.id)); else restorable.forEach((r) => n.set(r.id, r)); return n; })} /></th>}
+                    <th className={thCls}>Company</th><th className={thCls}>Source</th>{tab === "rejected" && <th className={thCls}>Fit Score</th>}<th className={thCls}>Added</th><th className={cx(thCls, "text-right")}>Action</th>
+                  </tr></thead>
+                  <tbody>
+                    {loading && !data && Array.from({ length: 5 }, (_, i) => <tr key={i}><td colSpan={6} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+                    {data && rows.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-[13.5px] text-slate-500">Nothing matches your search.</td></tr>}
+                    {rows.map((r) => {
+                      const on = checked.has(r.id);
+                      return (
+                        <tr key={r.id} className="hover:bg-slate-50/70">
+                          {tab === "rejected" && <td className={tdCls}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(r.id); else n.set(r.id, r); return n; })} /></td>}
+                          <td className={tdCls}><span className="flex items-center gap-3 min-w-0"><Logo domain={r.domain} name={r.name} size={30} rounded="rounded-lg" /><span className="min-w-0"><span className="block font-semibold text-slate-900 truncate max-w-[260px]">{r.name}</span>{r.domain && r.domain !== r.name && <span className="block text-[11.5px] text-slate-400">{r.domain}</span>}</span></span></td>
+                          <td className={cx(tdCls, "text-slate-600")}><span className="block">{r.source}</span>{r.note && <span className="block text-[11.5px] text-slate-400">{r.note}</span>}</td>
+                          {tab === "rejected" && <td className={tdCls}>{r.score == null ? <span className="text-slate-400">—</span> : <ScorePill n={r.score} />}</td>}
+                          <td className={cx(tdCls, "text-slate-500 whitespace-nowrap")}>{r.at ? fmtAgo(r.at) : "—"}</td>
+                          <td className={cx(tdCls, "text-right")}>
+                            {r.restorable ? <button type="button" disabled={busy} onClick={() => restore([r])} className="h-9 px-3.5 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Restore</button>
+                              : r.removable ? <button type="button" onClick={() => void remove(r)} className="h-9 px-3.5 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600">Remove</button>
+                                : <span className="text-[12px] text-slate-400">Managed elsewhere</span>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </TableShell>
+            )}
+            {data && (data.total || 0) > 0 && <Pager page={data.page || 1} pages={data.pages || 1} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`${(data.total || 0).toLocaleString()} ${meta.label.toLowerCase()}`} />}
+          </>
         )}
-        {data && data.total > 0 && <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`${data.total.toLocaleString()} excluded accounts`} />}
       </section>
+      {adding && meta.kind && <AddModal ctx={ctx} kind={meta.kind} label={meta.label} onClose={() => setAdding(false)} onDone={() => { setAdding(false); setV((x) => x + 1); }} />}
     </div>
   );
 }

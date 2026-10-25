@@ -5,13 +5,15 @@ import { ArrowLeft, Check, ChevronDown, Loader2, Pencil, Plus } from "lucide-rea
 import { cx } from "@/components/enterprise/head/kit";
 import { dbPost, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
 import IcpForm, { EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, icpErrors, targetingErrors, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
-import SheetCard, { canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
+import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
 import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import { DEFAULT_TITLES, estimateMinutes, normDomain, resolveColumn } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, DEFAULT_TITLES, estimateMinutes, normDomain, resolveColumn } from "@/lib/enterprise/build-fields";
 import { fmtCompact, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Modal } from "@/components/enterprise/sdr/accounts/ui";
+import { TagInput } from "@/components/enterprise/data-building/shared";
+import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
 import BuildPick from "@/components/enterprise/data-building/build-pick";
 
 type Step = { key: "upload" | "titles" | "review" | "pick" | "target"; title: string; sub: string };
@@ -101,6 +103,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [ownTitles, setTitles] = useState<string[]>(DEFAULT_TITLES);
   const [titlesTouched, setTitlesTouched] = useState(false);
   const [leadMode, setLeadMode] = useState<"all" | "selected">("all");
+  const [leadPlaces, setLeadPlaces] = useState<string[]>([]);
   const [runId, setRunId] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -144,7 +147,20 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const fromLeads = Array.from(leadDomains).filter((d) => !acctDomains.has(d)).length;
   const acctCov = accounts ? coverage("accounts", accounts) : [];
   const leadCov = leads ? coverage("leads", leads) : [];
-  const leadKeys = leads ? fieldsFor("leads", leads).map((f) => f.key) : [];
+  const leadKeys = leads ? fieldsFor("leads", leads).map((f) => f.key).filter((k) => !k.startsWith(ACCT_PREFIX)) : [];
+  const leadAcctKeys = leads ? fieldsFor("leads", leads).map((f) => f.key).filter((k) => k.startsWith(ACCT_PREFIX)).map((k) => k.slice(ACCT_PREFIX.length)) : [];
+  const accountsFromLeads = (() => {
+    if (!leads || leadAcctKeys.length === 0) return [];
+    const by = new Map<string, Record<string, string>>();
+    for (const r of leadRows) {
+      const d = normDomain(r.company_domain || r.email || "");
+      if (!d) continue;
+      const row = by.get(d) || { domain: d, ...(r.company_name ? { company_name: r.company_name } : {}) };
+      for (const k of leadAcctKeys) { const v = r[`${ACCT_PREFIX}${k}`]; if (v && !row[k]) row[k] = v; }
+      by.set(d, row);
+    }
+    return Array.from(by.values()).filter((row) => Object.keys(row).some((k) => k !== "domain" && k !== "company_name"));
+  })();
   const emailGaps = leads && leadKeys.includes("email") ? leadRows.filter((r) => !r.email).length : 0;
   const liGaps = leads && leadKeys.includes("linkedin_url") ? leadRows.filter((r) => !r.linkedin_url).length : 0;
   const findsLeads = journey === "enrich" && !leadsOnly && !pickMode;
@@ -183,12 +199,15 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: true, profileId: final.profileId, icp: { ...final, description: final.customerProfile } }
+      ? { journey, scoring: true, profileId: final.profileId, icp: { ...final, description: final.customerProfile, leadLocations: leadCodes } }
       : {
         journey, scoring, profileId: scoring ? profileId : "", leadMode: leadsOnly ? "none" : scoring ? leadMode : "all",
-        icp: { titles: leadsOnly ? [] : titles },
-        accounts: acctRows, leads: leadRows, uploads: { accounts: mapOut(accounts, "accounts"), leads: mapOut(leads, "leads") },
-        fields: { accounts: accounts ? fieldsFor("accounts", accounts).map((f) => f.key) : [], leads: leadKeys },
+        icp: { titles: leadsOnly ? [] : titles, leadLocations: leadCodes },
+        accounts: accounts ? acctRows : accountsFromLeads, leads: leadRows, uploads: { accounts: mapOut(accounts, "accounts"), leads: mapOut(leads, "leads") },
+        fields: {
+          accounts: accounts ? fieldsFor("accounts", accounts).map((f) => f.key) : leadAcctKeys.length ? Array.from(new Set([...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...leadAcctKeys])) : [],
+          leads: leadKeys,
+        },
         customFields: accounts?.custom || [],
         leadCustomFields: leads?.custom || [],
       };
@@ -205,6 +224,14 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     return <CompanyProfile ctx={ctx} first onDone={() => setCtxVersion((v) => v + 1)} onBack={onExit} />;
   }
 
+  const leadCodes = leadPlaces.map(countryCode).filter(Boolean);
+  const leadLocationBlock = (
+    <Section title="Lead location" sub="Only find people whose LinkedIn profile is in these countries. Leave empty to search everywhere.">
+      <div className="max-w-[640px]">
+        <TagInput value={leadPlaces} onChange={setLeadPlaces} options={COUNTRIES.map((c) => c.name)} placeholder="Anywhere" addLabel="Add country" />
+      </div>
+    </Section>
+  );
   const isLast = cur === "review";
   const nextLabel = isLast
     ? journey === "generate" ? "Generate Accounts & Leads" : leadsOnly ? "Enrich Leads + Fill Gaps" : pickMode ? (runId ? "Back to account picker" : "Score accounts") : "Enrich Accounts & Leads + Fill Gaps"
@@ -273,6 +300,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
             <Section title="Lead titles" sub="Rank the roles to find at each account. Harvin searches in this order and stops once it has 5 people, so put the most important role first.">
               <TitlesField value={titles} onChange={(v) => { setTitles(v); setTitlesTouched(true); }} error={errors.titles} />
             </Section>
+            {leadLocationBlock}
             {scoring && (
               <Section title="When to find leads" sub="You can always find more leads later from the results page.">
                 <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-3">
@@ -296,6 +324,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
           <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} profiles={profiles.map((p) => ({ id: p.id, name: p.name }))}
             onPickProfile={(id) => { const p = profiles.find((x) => x.id === id); setIcp(p ? draftFromProfile(p) : { ...EMPTY_ICP }); }} />
         )}
+        {cur === "target" && leadLocationBlock}
 
         {cur === "pick" && runId && <BuildPick ctx={ctx} runId={runId} onDone={() => onStarted(runId)} />}
 
@@ -316,7 +345,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     <Row k="Your company" v={<>{company.context.overview}<br /><span className="text-slate-500 text-[12.5px]">From your company profile.</span></>} />
                   </dl>
                 </Section>
-                <Section title="Lead titles, in search order">
+                <Section title="Lead titles, in search order" sub={`Lead location: ${leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"}`}>
                   <ol className="space-y-1.5">
                     {final.titles.map((t, i) => <li key={t} className="flex items-center gap-3 text-[14px] text-slate-800"><span className="w-6 h-6 rounded-md bg-slate-100 grid place-items-center text-[12px] font-semibold text-slate-600">{i + 1}</span>{t}</li>)}
                   </ol>
@@ -330,6 +359,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                   <Row k="Fields to fill" v={gaps.length ? gaps.map((c) => `${c.kind} ${c.label.toLowerCase()} (${c.column ? `${100 - c.pct}% empty` : "missing"})`).join(", ") : "None"} />
                   <Row k="Scoring" v={scoring ? `On, against ${profile?.name || "your ICP"}` : "Off"} />
                   {!leadsOnly && <Row k="Lead titles" v={titles.map((t, i) => `${i + 1}. ${t}`).join("  ")} />}
+                  {!leadsOnly && <Row k="Lead location" v={leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"} />}
                   {!leadsOnly && <Row k="Lead search" v={pickMode ? "Score first; you choose which accounts get leads" : "Find leads for every account"} />}
                 </dl>
                 <p className="text-[12.5px] text-slate-500 mt-3">Values Harvin can&apos;t confirm are marked as estimates. Anything it can&apos;t find stays empty.</p>

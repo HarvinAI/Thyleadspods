@@ -1,18 +1,30 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, GripVertical, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, GripVertical, Plus, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { TagInput } from "@/components/enterprise/data-building/shared";
-import { BUSINESS_MODELS, MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, fmtCompact, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
+import { BUSINESS_MODELS, MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, businessModels, fmtCompact, isAny, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
+import { STANDARD_INDUSTRIES } from "@/lib/enterprise/industries";
+import { COUNTRIES } from "@/lib/enterprise/countries";
+import { KNOWN_TECHNOLOGIES } from "@/lib/techscan/tech-icons";
+
+const STORE_STEPS = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000];
+
+export function anyAware(prev: string[], next: string[]): string[] {
+  const added = next.find((x) => !prev.includes(x));
+  if (added && isAny(added)) return ["Any"];
+  return next.length > 1 ? next.filter((x) => !isAny(x)) : next;
+}
 import { TITLE_SUGGESTIONS } from "@/lib/enterprise/build-fields";
 import { ALL_KNOWN_TITLES } from "@/lib/enterprise/sdr-watchlist-icp";
 
-export type CriterionKey = "size" | "geography" | "revenue" | "mau" | "technologies" | "funding" | "business";
+export type CriterionKey = "size" | "geography" | "revenue" | "mau" | "technologies" | "stores" | "funding" | "business";
 
 export type IcpDraft = {
   profileId: string; name: string; customerProfile: string; industries: string[]; locations: string[];
   sizeMin: number | null; sizeMax: number | null; revenueMin: number | null; revenueMax: number | null; mauMin: number | null; mauMax: number | null;
+  storesMin: number | null; storesMax: number | null;
   technologies: string[]; businessModel: string; fundingStages: string[]; titles: string[]; criteria: CriterionKey[];
 };
 
@@ -22,22 +34,23 @@ export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }>
   { key: "revenue", label: "Annual revenue", hint: "Revenue range" },
   { key: "mau", label: "Monthly active users (MAU)", hint: "Product usage range" },
   { key: "technologies", label: "Technologies", hint: "Tools they use" },
+  { key: "stores", label: "Store count", hint: "Number of offline stores" },
   { key: "funding", label: "Funding stage", hint: "Seed, Series A, …" },
   { key: "business", label: "Business model", hint: "B2B, B2C, B2B2C" },
 ];
 
 export const EMPTY_ICP: IcpDraft = {
   profileId: "", name: "", customerProfile: "", industries: [], locations: [], sizeMin: null, sizeMax: null, revenueMin: null, revenueMax: null,
-  mauMin: null, mauMax: null, technologies: [], businessModel: "B2B", fundingStages: [], titles: ["CEO", "CTO", "Head of Marketing", "VP of Sales"],
+  mauMin: null, mauMax: null, storesMin: null, storesMax: null, technologies: [], businessModel: "B2B", fundingStages: [], titles: ["CEO", "CTO", "Head of Marketing", "VP of Sales"],
   criteria: ["size", "geography", "business"],
 };
 
-type ProfileLike = IcpProfileDto & { mauMin?: number | null; mauMax?: number | null };
+type ProfileLike = IcpProfileDto & { mauMin?: number | null; mauMax?: number | null; storesMin?: number | null; storesMax?: number | null };
 
 export function draftFromProfile(p: ProfileLike): IcpDraft {
   const d: IcpDraft = {
     profileId: p.id, name: p.name, customerProfile: p.customerProfile || p.description || "", industries: p.industries, locations: p.locations,
-    sizeMin: p.sizeMin, sizeMax: p.sizeMax, revenueMin: p.revenueMin, revenueMax: p.revenueMax, mauMin: p.mauMin ?? null, mauMax: p.mauMax ?? null,
+    sizeMin: p.sizeMin, sizeMax: p.sizeMax, revenueMin: p.revenueMin, revenueMax: p.revenueMax, mauMin: p.mauMin ?? null, mauMax: p.mauMax ?? null, storesMin: p.storesMin ?? null, storesMax: p.storesMax ?? null,
     technologies: p.technologies, businessModel: p.businessModel || "", fundingStages: p.fundingStages || [], titles: p.titles?.length ? p.titles : EMPTY_ICP.titles, criteria: [],
   };
   const on: CriterionKey[] = [];
@@ -46,6 +59,7 @@ export function draftFromProfile(p: ProfileLike): IcpDraft {
   if (d.revenueMin != null || d.revenueMax != null) on.push("revenue");
   if (d.mauMin != null || d.mauMax != null) on.push("mau");
   if (d.technologies.length) on.push("technologies");
+  if (d.storesMin != null || d.storesMax != null) on.push("stores");
   if (d.fundingStages.length) on.push("funding");
   if (d.businessModel) on.push("business");
   d.criteria = on;
@@ -61,6 +75,7 @@ export function cleanDraft(d: IcpDraft): IcpDraft {
     revenueMin: on.has("revenue") ? d.revenueMin : null, revenueMax: on.has("revenue") ? d.revenueMax : null,
     mauMin: on.has("mau") ? d.mauMin : null, mauMax: on.has("mau") ? d.mauMax : null,
     technologies: on.has("technologies") ? d.technologies : [],
+    storesMin: on.has("stores") ? d.storesMin : null, storesMax: on.has("stores") ? d.storesMax : null,
     fundingStages: on.has("funding") ? d.fundingStages : [],
     businessModel: on.has("business") ? d.businessModel : "",
   };
@@ -71,11 +86,11 @@ export function icpErrors(d: IcpDraft): Record<string, string> {
   if (!d.name.trim()) e.name = "Give this profile a name.";
   if (!d.customerProfile.trim()) e.customerProfile = "Describe the companies you want to win.";
   if (d.industries.length === 0) e.industries = "Add at least one industry.";
-  if (d.titles.length === 0) e.titles = "Add at least one lead title.";
   const bad = (a: number | null, b: number | null) => a != null && b != null && a > b;
   if (d.criteria.includes("size") && bad(d.sizeMin, d.sizeMax)) e.size = "Minimum is larger than maximum.";
   if (d.criteria.includes("revenue") && bad(d.revenueMin, d.revenueMax)) e.revenue = "Minimum is larger than maximum.";
   if (d.criteria.includes("mau") && bad(d.mauMin, d.mauMax)) e.mau = "Minimum is larger than maximum.";
+  if (d.criteria.includes("stores") && bad(d.storesMin, d.storesMax)) e.stores = "Minimum is larger than maximum.";
   return e;
 }
 
@@ -274,6 +289,7 @@ function CriterionRow({ label, onRemove, children, error }: { label: string; onR
 export function targetingErrors(d: IcpDraft): Record<string, string> {
   const e = icpErrors(d);
   delete e.name; delete e.customerProfile;
+  if (d.titles.length === 0) e.titles = "Add at least one lead title.";
   return e;
 }
 
@@ -326,7 +342,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
           </div>
           <div>
             <Label required>Industries</Label>
-            <TagInput value={value.industries} onChange={(v) => set("industries", v)} options={merge(options?.industries, INDUSTRIES)} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
+            <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRIES, ...STANDARD_INDUSTRIES])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
             {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.industries}</p>}
           </div>
         </div>
@@ -338,7 +354,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
           <div className="grid grid-cols-1 @min-[760px]:grid-cols-[200px_minmax(0,1fr)_auto] gap-x-5 gap-y-2 pb-4">
             <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">Industries<span className="text-rose-500 ml-0.5">*</span></p>
             <div className="min-w-0">
-              <TagInput value={value.industries} onChange={(v) => set("industries", v)} options={merge(options?.industries, INDUSTRIES)} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
+              <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRIES, ...STANDARD_INDUSTRIES])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
               {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.industries}</p>}
             </div>
             <span />
@@ -349,19 +365,25 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         ) : (
           <div className={cx(targeting && "border-t border-slate-100 pt-4")}>
             {ordered.map((c) => (
-              <CriterionRow key={c.key} label={c.label} onRemove={() => remove(c.key)} error={c.key === "size" ? errors.size : c.key === "revenue" ? errors.revenue : c.key === "mau" ? errors.mau : undefined}>
+              <CriterionRow key={c.key} label={c.label} onRemove={() => remove(c.key)} error={c.key === "size" ? errors.size : c.key === "revenue" ? errors.revenue : c.key === "mau" ? errors.mau : c.key === "stores" ? errors.stores : undefined}>
                 {c.key === "size" && <RangeRow min={value.sizeMin} max={value.sizeMax} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={SIZE_STEPS} />}
                 {c.key === "revenue" && <RangeRow min={value.revenueMin} max={value.revenueMax} onMin={(v) => set("revenueMin", v)} onMax={(v) => set("revenueMax", v)} steps={REVENUE_STEPS} money />}
                 {c.key === "mau" && <RangeRow min={value.mauMin} max={value.mauMax} onMin={(v) => set("mauMin", v)} onMax={(v) => set("mauMax", v)} steps={MAU_STEPS} />}
-                {c.key === "geography" && <TagInput value={value.locations} onChange={(v) => set("locations", v)} options={merge(options?.locations, LOCATIONS)} placeholder="Add countries or regions" addLabel="Add location" />}
-                {c.key === "technologies" && <TagInput value={value.technologies} onChange={(v) => set("technologies", v)} options={merge(options?.tech, TECH)} placeholder="Add technologies" addLabel="Add technology" />}
+                {c.key === "geography" && <TagInput value={value.locations} onChange={(v) => set("locations", anyAware(value.locations, v))} options={merge(options?.locations, ["Any", ...LOCATIONS, ...COUNTRIES.map((x) => x.name)])} placeholder="Add countries or regions" addLabel="Add location" />}
+                {c.key === "technologies" && <TagInput value={value.technologies} onChange={(v) => set("technologies", v)} options={merge(options?.tech, [...TECH, ...KNOWN_TECHNOLOGIES])} placeholder="Add technologies" addLabel="Add technology" />}
+                {c.key === "stores" && <RangeRow min={value.storesMin} max={value.storesMax} onMin={(v) => set("storesMin", v)} onMax={(v) => set("storesMax", v)} steps={STORE_STEPS} />}
                 {c.key === "funding" && <TagInput value={value.fundingStages} onChange={(v) => set("fundingStages", v)} options={FUNDING} placeholder="Add funding stages" addLabel="Add stage" />}
                 {c.key === "business" && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {BUSINESS_MODELS.map((m) => (
-                      <button key={m} type="button" onClick={() => set("businessModel", m)}
-                        className={cx("h-9 px-4 rounded-lg border text-[13.5px] font-medium", value.businessModel === m ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{m}</button>
-                    ))}
+                    {BUSINESS_MODELS.map((m) => {
+                      const sel = businessModels(value.businessModel);
+                      const onM = sel.includes(m);
+                      return (
+                        <button key={m} type="button" aria-pressed={onM} onClick={() => set("businessModel", (onM ? sel.filter((x) => x !== m) : [...sel, m]).join(","))}
+                          className={cx("h-9 px-4 rounded-lg border text-[13.5px] font-medium inline-flex items-center gap-1.5", onM ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{onM && <Check size={14} />}{m}</button>
+                      );
+                    })}
+                    <span className="self-center text-[12px] text-slate-500">Pick one or more.</span>
                   </div>
                 )}
               </CriterionRow>
@@ -370,9 +392,11 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         )}
       </Section>
 
-      <Section title="Lead titles" sub="Rank the roles to find at each account. Harvin searches in this order and stops once it has 5 people, so put the most important role first.">
-        <TitlesField value={value.titles} onChange={(v) => set("titles", v)} error={errors.titles} />
-      </Section>
+      {targeting && (
+        <Section title="Lead titles" sub="Rank the roles to find at each account. Harvin searches only these titles, in this order, and stops once it has 5 people.">
+          <TitlesField value={value.titles} onChange={(v) => set("titles", v)} error={errors.titles} />
+        </Section>
+      )}
     </div>
   );
 }

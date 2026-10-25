@@ -352,7 +352,7 @@ export function loadLeadBook(identity: SdrIdentity, fresh = false): Promise<Lead
     await connectDB();
     const pids = identity.projectIds;
     const [sheets, links, accounts, eng] = await Promise.all([
-      LeadsSheet.find({ projectId: { $in: pids } }).select("projectId rows source").lean<Array<{ projectId: string; rows?: Array<{ id: string; extras?: Record<string, unknown> }>; source?: string }>>(),
+      LeadsSheet.find({ projectId: { $in: pids } }).select("projectId rows source").lean<Array<{ projectId: string; rows?: Array<{ id: string; extras?: Record<string, unknown>; importedAt?: Date | null }>; source?: string }>>(),
       AccountLeadLink.find({ projectId: { $in: pids } }).select("projectId leadRowId email accountDomain campaignIds inCampaignAt addedAt createdAt").lean<Array<{ projectId: string; leadRowId?: string; email?: string; accountDomain?: string; campaignIds?: string[]; inCampaignAt?: Date | null; addedAt?: Date | null; createdAt?: Date | null }>>(),
       ProjectAccount.find({ projectId: { $in: pids } }).select("projectId domain company extras").lean<Array<{ projectId: string; domain: string; company?: string; extras?: Record<string, unknown> }>>(),
       engagementFor(pids),
@@ -447,7 +447,7 @@ export function loadLeadBook(identity: SdrIdentity, fresh = false): Promise<Lead
           owner,
           ownerIsMe: owner.toLowerCase() === me || owner.toLowerCase() === identity.email,
           source,
-          addedAt: iso(link?.addedAt) || iso(link?.createdAt),
+          addedAt: iso(r.importedAt) || iso(link?.addedAt) || iso(link?.createdAt),
           inCampaign,
         });
       }

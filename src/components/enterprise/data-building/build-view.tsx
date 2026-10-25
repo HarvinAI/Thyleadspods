@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, ExternalLink, Loader2, Search, Square, UserRound, Users, X,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Search, Square, UserRound, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { LinkedInGlyph, Pager } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, ScorePill } from "@/components/enterprise/data-building/shared";
+import { LinkedInGlyph, Pager, downloadCsv } from "@/components/enterprise/sdr/accounts/ui";
+import { Btn, Checkbox, ScorePill, SelectAllBar } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
@@ -139,7 +139,21 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const [picked, setPicked] = useState<Map<string, number>>(new Map());
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [allBusy, setAllBusy] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
+  const resultsUrl = (view: "results" | "leads", extra: Record<string, string>) => `/api/data-building/builds?${new URLSearchParams({ actor: ctx.actor, view, id, q: debQ, filter: view === "results" ? filter : "", ...extra }).toString()}`;
+  async function selectAllAccounts() {
+    setAllBusy(true);
+    const j = await fetch(resultsUrl("results", { all: "1" }), { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Array<{ domain: string; leads: number }> } | null;
+    setAllBusy(false);
+    if (!j?.items) { ctx.say(false, "Could not select every account."); return; }
+    setPicked(new Map(j.items.map((x) => [x.domain, x.leads])));
+  }
+  async function exportBuild(kind: "results" | "leads") {
+    setExportOpen(false);
+    if (!(await downloadCsv(resultsUrl(kind, { format: "csv" }), `${run.name || "build"}-${kind === "results" ? "accounts" : "leads"}.csv`))) ctx.say(false, "Export failed.");
+  }
   useEffect(() => {
     let off = false;
     const sp = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per) });
@@ -220,9 +234,20 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
           <div className="ml-auto flex items-center gap-3 text-[12px] text-slate-500">
             <span className="inline-flex items-center gap-1.5"><span className="w-0.5 h-3.5 bg-[#C94C1E]" />Filled by Harvin</span>
             <span className="inline-flex items-center gap-1.5"><span className="text-slate-300">—</span>Unavailable</span>
+            <div className="relative">
+              <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={15} />} className="h-9">Export</Btn>
+              {exportOpen && (
+                <div className="absolute right-0 mt-1.5 z-30 w-52 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
+                  <button type="button" onClick={() => void exportBuild("results")} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Accounts (CSV)</button>
+                  <button type="button" onClick={() => void exportBuild("leads")} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Leads (CSV)</button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
         {filter === "leads" ? <LeadsTable ctx={ctx} id={id} q={debQ} run={run} /> : (<>
+        <SelectAllBar pageCount={selectable.length} total={c ? (filter === "excluded" ? 0 : data?.total || 0) : 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
+          busy={allBusy} onSelectAll={() => void selectAllAccounts()} onClear={() => setPicked(new Map())} />
         <div className="overflow-x-auto">
           <table className="w-full" style={{ minWidth: 760 + fields.length * 140 }}>
             <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50/70 border-b border-slate-200">
@@ -330,7 +355,16 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
   const [shownQ, setShownQ] = useState(q);
   const [data, setData] = useState<{ total: number; page: number; pages: number; per: number; items: LeadRow[] } | null>(null);
   const [picked, setPicked] = useState<Map<string, LeadRow>>(new Map());
+  const [allBusy, setAllBusy] = useState(false);
   if (shownQ !== q) { setShownQ(q); setPage(1); }
+  async function selectAll() {
+    setAllBusy(true);
+    const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, all: "1" });
+    const j = await fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: LeadRow[] } | null;
+    setAllBusy(false);
+    if (!j?.items) { ctx.say(false, "Could not select every lead."); return; }
+    setPicked(new Map(j.items.map((l) => [`${l.accountDomain}:${l.key}`, l])));
+  }
   useEffect(() => {
     let off = false;
     const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, page: String(page), per: String(per) });
@@ -350,6 +384,8 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
           <button type="button" onClick={() => setPicked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
         </div>
       )}
+      <SelectAllBar noun="leads" pageCount={items.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
+        busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setPicked(new Map())} />
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1080px]">
           <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50/70 border-b border-slate-200">
