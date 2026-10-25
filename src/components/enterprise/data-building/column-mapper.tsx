@@ -166,7 +166,7 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
   const cov = coverage(kind, value);
   const active = value.active || defaultActive(kind, value.mapping);
   const removable = (k: string) => !LOCKED[kind].includes(k);
-  const hidden = allFieldsFor(kind, value).filter((f) => !active.includes(f.key));
+  const hidden = allFieldsFor(kind, value).filter((f) => !active.includes(f.key) && !f.profile);
   const setActive = (next: string[]) => onChange({ ...value, active: next });
   const addCustom = (label: string) => {
     const key = customKey(label);

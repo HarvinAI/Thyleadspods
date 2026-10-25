@@ -8,7 +8,10 @@ import IcpForm, { EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile,
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
 import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import { ACCOUNT_FIELDS, DEFAULT_TITLES, estimateMinutes, normDomain, resolveColumn } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, estimateMinutes, normDomain, resolveColumn } from "@/lib/enterprise/build-fields";
+
+const LEAD_PROFILE = LEAD_FIELDS.filter((f) => f.profile);
+const ACCOUNT_PROFILE = ACCOUNT_FIELDS.filter((f) => f.profile);
 import { fmtCompact, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Modal } from "@/components/enterprise/sdr/accounts/ui";
@@ -104,6 +107,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [titlesTouched, setTitlesTouched] = useState(false);
   const [leadMode] = useState<"all" | "selected">("all");
   const [leadPlaces, setLeadPlaces] = useState<string[]>([]);
+  const [collectLeads, setCollectLeads] = useState<string[]>(LEAD_PROFILE.map((f) => f.key));
+  const [collectAccts, setCollectAccts] = useState<string[]>(ACCOUNT_PROFILE.map((f) => f.key));
   const [runId, setRunId] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -199,7 +204,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: true, profileId: final.profileId, icp: { ...final, description: final.customerProfile, leadLocations: leadCodes } }
+      ? { journey, scoring: true, profileId: final.profileId, icp: { ...final, description: final.customerProfile, leadLocations: leadCodes }, profileFields: { leads: collectLeads, accounts: collectAccts } }
       : {
         journey, scoring, profileId: scoring ? profileId : "", leadMode: leadsOnly ? "none" : scoring ? leadMode : "all",
         icp: { titles: leadsOnly ? [] : titles, leadLocations: leadCodes },
@@ -209,6 +214,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
           leads: leadKeys,
         },
         customFields: accounts?.custom || [],
+        profileFields: { leads: collectLeads, accounts: collectAccts },
         leadCustomFields: leads?.custom || [],
       };
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "create", ...body }) }).catch(() => null);
@@ -229,6 +235,33 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     <Section title="Lead location" sub="Only find people whose LinkedIn profile is in these countries. Leave empty to search everywhere.">
       <div className="max-w-[640px]">
         <TagInput value={leadPlaces} onChange={setLeadPlaces} options={COUNTRIES.map((c) => c.name)} placeholder="Anywhere" addLabel="Add country" />
+      </div>
+    </Section>
+  );
+  const chipGroup = (title: string, all: typeof LEAD_PROFILE, on: string[], set: (v: string[]) => void) => (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <p className="text-[13.5px] font-semibold text-slate-800">{title}</p>
+        <button type="button" onClick={() => set(on.length === all.length ? [] : all.map((f) => f.key))} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">{on.length === all.length ? "Clear all" : "Select all"}</button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {all.map((f) => {
+          const sel = on.includes(f.key);
+          return (
+            <button key={f.key} type="button" aria-pressed={sel} onClick={() => set(sel ? on.filter((k) => k !== f.key) : [...on, f.key])}
+              className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium", sel ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>
+              {sel && <Check size={13} />}{f.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+  const collectBlock = (
+    <Section title="Collect from LinkedIn" sub="Harvin reads each lead's and each company's LinkedIn profile and adds these details. Included in your credits.">
+      <div className="space-y-5">
+        {chipGroup("Lead details", LEAD_PROFILE, collectLeads, setCollectLeads)}
+        {chipGroup("Company details", ACCOUNT_PROFILE, collectAccts, setCollectAccts)}
       </div>
     </Section>
   );
@@ -301,6 +334,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
               <TitlesField value={titles} onChange={(v) => { setTitles(v); setTitlesTouched(true); }} error={errors.titles} />
             </Section>
             {leadLocationBlock}
+            {collectBlock}
           </>
         )}
 
@@ -309,6 +343,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
             onPickProfile={(id) => { const p = profiles.find((x) => x.id === id); setIcp(p ? draftFromProfile(p) : { ...EMPTY_ICP }); }} />
         )}
         {cur === "target" && leadLocationBlock}
+        {cur === "target" && collectBlock}
 
         {cur === "pick" && runId && <BuildPick ctx={ctx} runId={runId} onDone={() => onStarted(runId)} />}
 
@@ -349,6 +384,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                 <p className="text-[12.5px] text-slate-500 mt-3">Values Harvin can&apos;t confirm are marked as estimates. Anything it can&apos;t find stays empty.</p>
               </Section>
             )}
+            {leadsOnly && collectBlock}
             <Section title="Expected output">
               <dl>
                 {journey === "enrich" ? (

@@ -42,11 +42,13 @@ type RunDoc = {
   counts: Record<string, number>; estimateMinutes: number; message: string; errors: string[]; createdAt: Date; startedAt: Date | null; finishedAt: Date | null;
   icp: Record<string, unknown>; context: Record<string, unknown>; uploads: Record<string, unknown>; scoring: boolean; actorName: string; addedToTal: number; profileId: string; leadMode?: string;
   fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; followUp?: string[];
+  profileFields?: { leads?: string[]; accounts?: string[] };
 };
 
-function runAccountFields(r: Pick<RunDoc, "fields" | "customFields">): Array<BuildField & { extra?: boolean }> {
+function runAccountFields(r: Pick<RunDoc, "fields" | "customFields" | "profileFields">): Array<BuildField & { extra?: boolean }> {
   const on = r.fields?.accounts?.length ? new Set(r.fields.accounts) : null;
-  const base = ACCOUNT_FIELDS.filter((f) => f.key === "company_name" || f.key === "domain" || (on ? on.has(f.key) : !f.optional)).map((f) => ({ ...f, extra: !!f.optional }));
+  const prof = new Set(r.profileFields?.accounts || []);
+  const base = ACCOUNT_FIELDS.filter((f) => f.key === "company_name" || f.key === "domain" || prof.has(f.key) || (on ? on.has(f.key) : !f.optional)).map((f) => ({ ...f, extra: !!f.optional }));
   const custom = (r.customFields || []).filter((f) => !on || on.has(f.key)).map((f) => ({ key: f.key, label: f.label, aliases: [], enrichable: true, extra: true }));
   return [...base, ...custom];
 }
@@ -131,8 +133,9 @@ export async function GET(req: NextRequest) {
           fields: { job_title: cellOf(v(l, "job_title")), linkedin_url: cellOf(v(l, "linkedin_url")), email: cellOf(v(l, "email")), phone: cellOf(v(l, "phone")) },
         })) });
       }
-      const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Source"],
-        allRows.map((l) => [cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "job_title"), v(l, "email"), v(l, "phone"), v(l, "linkedin_url"), cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")), l.accountDomain, l.source === "found" ? "Found by Harvin" : "Your sheet"]));
+      const prof = LEAD_FIELDS.filter((f) => f.profile && run.profileFields?.leads?.includes(f.key));
+      const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", ...prof.map((f) => f.label), "Source"],
+        allRows.map((l) => [cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "job_title"), v(l, "email"), v(l, "phone"), v(l, "linkedin_url"), cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")), l.accountDomain, ...prof.map((f) => v(l, f.key)), l.source === "found" ? "Found by Harvin" : "Your sheet"]));
       return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads.csv"` } });
     }
     const total = await BuildLead.countDocuments(base);
@@ -144,7 +147,7 @@ export async function GET(req: NextRequest) {
       .lean<Array<{ domain: string; name?: string; input?: Record<string, string>; enriched?: Record<string, string> }>>();
     const acctBy = new Map(accts.map((a) => [a.domain, a]));
     const leadCell = (l: (typeof rows)[number], key: string) => {
-      if (l.source === "found") { const v = String(l.input?.[key] || "").trim(); return v ? { value: v, state: "enriched" } : { value: "", state: "missing" }; }
+      if (l.source === "found") { const v = String(l.input?.[key] || l.enriched?.[key] || "").trim(); return v ? { value: v, state: "enriched" } : { value: "", state: "missing" }; }
       const up = String(l.input?.[key] || "").trim();
       if (up) return { value: up, state: "uploaded" };
       const en = String(l.enriched?.[key] || "").trim();
@@ -152,6 +155,7 @@ export async function GET(req: NextRequest) {
     };
     return NextResponse.json({
       total, page: p, pages, per,
+      profileFields: LEAD_FIELDS.filter((f) => f.profile && run.profileFields?.leads?.includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
       items: rows.map((l) => {
         const a = acctBy.get(l.accountDomain);
         return {
@@ -249,7 +253,7 @@ export async function GET(req: NextRequest) {
           key: l.key, source: l.source, tier: l.matchedTier || "",
           name: cleanPersonName(l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim()),
           fields: Object.fromEntries(LEAD_FIELDS.map((f) => [f.key, l.source === "found"
-            ? (String(l.input?.[f.key] || "").trim() ? { value: String(l.input[f.key]).trim(), state: "enriched" } : { value: "", state: "missing" })
+            ? (String(l.input?.[f.key] || l.enriched?.[f.key] || "").trim() ? { value: String(l.input?.[f.key] || l.enriched?.[f.key]).trim(), state: "enriched" } : { value: "", state: "missing" })
             : cell(f, { input: l.input || {}, enriched: l.enriched || {}, estimated: {} })])),
         })),
       })),
@@ -309,6 +313,11 @@ export async function POST(req: NextRequest) {
       leads: list(fieldsIn.leads, 30).filter((k) => LEAD_FIELDS.some((f) => f.key === k) || leadCustomFields.some((f) => f.key === k)),
     };
     const scoringOn = body.scoring !== false;
+    const pfIn = (body.profileFields || {}) as Record<string, unknown>;
+    const collect = {
+      leads: list(pfIn.leads, 20).filter((k) => LEAD_FIELDS.some((f) => f.key === k && f.profile)),
+      accounts: list(pfIn.accounts, 20).filter((k) => ACCOUNT_FIELDS.some((f) => f.key === k && f.profile)),
+    };
     const usesProfile = journey === "generate" || scoringOn;
     if (usesProfile && journey === "enrich" && !str(body.profileId, 60)) return bad("Choose the ICP to score against, or untick scoring.");
     if (journey === "enrich" && scoringOn) {
@@ -391,7 +400,7 @@ export async function POST(req: NextRequest) {
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
     const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });
     await BuildRun.create({
-      id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode, fields, customFields, leadCustomFields,
+      id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
       uploads: {
         accounts: accounts.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName, 200), rows: accounts.length, kept: acctDocs.length, invalid, duplicates: dupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.missing) } : null,
         leads: leads.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 200), rows: leads.length, kept: leadDocs.length, invalid: leadInvalid, duplicates: leadDupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.missing) } : null,

@@ -1,4 +1,4 @@
-export type BuildField = { key: string; label: string; required?: boolean; enrichable?: boolean; optional?: boolean; aliases: string[] };
+export type BuildField = { key: string; label: string; required?: boolean; enrichable?: boolean; optional?: boolean; profile?: boolean; aliases: string[] };
 
 export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "company_name", label: "Company Name", aliases: ["company", "company name", "name", "account", "account name", "organisation", "organization"] },
@@ -14,6 +14,12 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "technologies", label: "Technologies", enrichable: true, optional: true, aliases: ["technologies", "tech stack", "tech", "tools"] },
   { key: "funding_stage", label: "Funding Stage", enrichable: true, optional: true, aliases: ["funding", "funding stage", "stage", "series"] },
   { key: "mau", label: "MAU", enrichable: true, optional: true, aliases: ["mau", "monthly active users", "active users", "monthly users"] },
+  { key: "description", label: "About", enrichable: true, optional: true, profile: true, aliases: ["about", "description", "company description", "overview"] },
+  { key: "company_type", label: "Company Type", enrichable: true, optional: true, profile: true, aliases: ["company type", "ownership", "organization type"] },
+  { key: "founded_year", label: "Founded", enrichable: true, optional: true, profile: true, aliases: ["founded", "founded year", "year founded"] },
+  { key: "linkedin_employees", label: "Employees on LinkedIn", enrichable: true, optional: true, profile: true, aliases: ["employees on linkedin", "linkedin employees"] },
+  { key: "linkedin_followers", label: "LinkedIn Followers", enrichable: true, optional: true, profile: true, aliases: ["linkedin followers", "followers"] },
+  { key: "specialties", label: "Specialties", enrichable: true, optional: true, profile: true, aliases: ["specialties", "specialities"] },
 ];
 
 export const LEAD_FIELDS: BuildField[] = [
@@ -26,6 +32,16 @@ export const LEAD_FIELDS: BuildField[] = [
   { key: "linkedin_url", label: "LinkedIn Profile URL", enrichable: true, aliases: ["linkedin", "linkedin url", "linkedin profile", "profile url", "person linkedin", "contact linkedin"] },
   { key: "company_name", label: "Company Name", aliases: ["company", "company name", "account", "organisation", "organization"] },
   { key: "company_domain", label: "Company Domain", aliases: ["domain", "website", "company domain", "company website", "url"] },
+  { key: "headline", label: "Headline", enrichable: true, optional: true, profile: true, aliases: ["headline", "linkedin headline"] },
+  { key: "person_location", label: "Lead Location", enrichable: true, optional: true, profile: true, aliases: ["lead location", "person location", "contact location"] },
+  { key: "current_role_since", label: "In Current Role Since", enrichable: true, optional: true, profile: true, aliases: ["current role since", "role start date", "start date"] },
+  { key: "job_change", label: "Recent Job Change", enrichable: true, optional: true, profile: true, aliases: ["job change", "recent job change"] },
+  { key: "last_company", label: "Previous Company", enrichable: true, optional: true, profile: true, aliases: ["previous company", "last company", "past company"] },
+  { key: "last_title", label: "Previous Title", enrichable: true, optional: true, profile: true, aliases: ["previous title", "last title", "past title"] },
+  { key: "education", label: "Education", enrichable: true, optional: true, profile: true, aliases: ["education", "school", "university", "college"] },
+  { key: "skills", label: "Skills", enrichable: true, optional: true, profile: true, aliases: ["skills"] },
+  { key: "certifications", label: "Certifications", enrichable: true, optional: true, profile: true, aliases: ["certifications", "certificates"] },
+  { key: "connections", label: "LinkedIn Connections", enrichable: true, optional: true, profile: true, aliases: ["connections", "linkedin connections"] },
 ];
 
 export const DEFAULT_TITLES = ["CEO", "CTO", "Head of Marketing", "VP of Sales"];

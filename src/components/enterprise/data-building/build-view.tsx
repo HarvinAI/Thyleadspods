@@ -353,7 +353,7 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
   const [shownQ, setShownQ] = useState(q);
-  const [data, setData] = useState<{ total: number; page: number; pages: number; per: number; items: LeadRow[] } | null>(null);
+  const [data, setData] = useState<{ total: number; page: number; pages: number; per: number; items: LeadRow[]; profileFields?: Array<{ key: string; label: string }> } | null>(null);
   const [picked, setPicked] = useState<Map<string, LeadRow>>(new Map());
   const [allBusy, setAllBusy] = useState(false);
   if (shownQ !== q) { setShownQ(q); setPage(1); }
@@ -387,14 +387,14 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
       <SelectAllBar noun="leads" pageCount={items.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
         busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setPicked(new Map())} />
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1080px]">
+        <table className="w-full" style={{ minWidth: 1080 + (data?.profileFields?.length || 0) * 170 }}>
           <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50/70 border-b border-slate-200">
             <th className="px-3 py-3 w-12"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && items.some((l) => picked.has(rk(l)))}
               onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) items.forEach((l) => n.delete(rk(l))); else items.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-            <th className="px-4 py-3">Lead</th><th className="px-3 py-3">Account</th><th className="px-3 py-3">Title</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Phone</th><th className="px-3 py-3">LinkedIn</th><th className="px-3 py-3">Source</th>
+            <th className="px-4 py-3">Lead</th><th className="px-3 py-3">Account</th><th className="px-3 py-3">Title</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Phone</th><th className="px-3 py-3">LinkedIn</th>{(data?.profileFields || []).map((f) => <th key={f.key} className="px-3 py-3 whitespace-nowrap">{f.label}</th>)}<th className="px-3 py-3">Source</th>
           </tr></thead>
           <tbody>
-            {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={8} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+            {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={9} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
             {data && items.length === 0 && <tr><td colSpan={8} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{q ? "No leads match your search." : "No leads in this build."}</td></tr>}
             {items.map((l) => {
               const contact = { name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: l.accountName, domain: l.accountDomain, employeeCount: l.accountEmployees };
@@ -407,6 +407,7 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
                   <td className="px-3 py-2.5">{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={contact} />}</td>
                   <td className="px-3 py-2.5">{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={contact} />}</td>
                   <td className="px-3 py-2.5"><CellView c={l.fields.linkedin_url} link /></td>
+                  {(data?.profileFields || []).map((f) => <td key={f.key} className="px-3 py-2.5 max-w-[240px]"><CellView c={l.fields[f.key]} /></td>)}
                   <td className="px-3 py-2.5"><SourceChip source={l.source} tier={l.tier} /></td>
                 </tr>
               );

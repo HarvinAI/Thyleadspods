@@ -39,6 +39,7 @@ const BuildRunSchema = new Schema({
   customFields: { type: Schema.Types.Mixed, default: [] },
   leadCustomFields: { type: Schema.Types.Mixed, default: [] },
   followUp: { type: [String], default: [] },
+  profileFields: { type: Schema.Types.Mixed, default: {} },
   uploads: { type: Schema.Types.Mixed, default: {} },
   status: { type: String, enum: ["queued", "running", "done", "partial", "error", "cancelled"], default: "queued", index: true },
   stages: { type: [StageSchema], default: [] },
