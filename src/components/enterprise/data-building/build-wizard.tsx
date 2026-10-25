@@ -102,7 +102,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [pickedProfile, setProfileId] = useState("");
   const [ownTitles, setTitles] = useState<string[]>(DEFAULT_TITLES);
   const [titlesTouched, setTitlesTouched] = useState(false);
-  const [leadMode, setLeadMode] = useState<"all" | "selected">("all");
+  const [leadMode] = useState<"all" | "selected">("all");
   const [leadPlaces, setLeadPlaces] = useState<string[]>([]);
   const [runId, setRunId] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -301,22 +301,6 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
               <TitlesField value={titles} onChange={(v) => { setTitles(v); setTitlesTouched(true); }} error={errors.titles} />
             </Section>
             {leadLocationBlock}
-            {scoring && (
-              <Section title="When to find leads" sub="You can always find more leads later from the results page.">
-                <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-3">
-                  {([
-                    ["all", "Find leads for every account", `Harvin searches all ${allAccounts ? allAccounts.toLocaleString() : ""} accounts. 1 credit per account it finds leads for.`],
-                    ["selected", "Score first, then pick accounts", "Harvin scores the accounts, then you choose which ones get leads. Lead credits only for the accounts you pick."],
-                  ] as const).map(([k, title, body]) => (
-                    <button key={k} type="button" onClick={() => setLeadMode(k)}
-                      className={cx("text-left rounded-xl border-2 px-4 py-3 transition-colors", leadMode === k ? "border-slate-900 bg-slate-50" : "border-slate-200 hover:border-slate-300 bg-white")}>
-                      <span className="block text-[14px] font-semibold text-slate-900">{title}</span>
-                      <span className="block text-[12.5px] text-slate-600 mt-0.5 leading-relaxed">{body}</span>
-                    </button>
-                  ))}
-                </div>
-              </Section>
-            )}
           </>
         )}
 
