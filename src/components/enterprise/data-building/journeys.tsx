@@ -10,7 +10,7 @@ const JOURNEYS = [
     icon: FileSpreadsheet,
     title: "Enrich existing data",
     body: "You have a companies sheet, a people sheet, or both. Fill missing fields, find decision-makers and score every company.",
-    steps: ["Upload", "Lead titles", "Review and start"],
+    steps: ["Upload", "Job titles", "Review and start"],
     cta: "Enrich my data",
   },
   {

@@ -11,6 +11,7 @@ import HeadShell, { isHeadUser } from "@/components/enterprise/head/head-shell";
 import SdrShell from "@/components/enterprise/sdr/sdr-shell";
 import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
 import AeShell from "@/components/enterprise/ae/ae-shell";
+import SupportWidget from "@/components/support/support-widget";
 import { isAeUser } from "@/components/enterprise/ae/ae-user";
 import { useSdrView } from "@/lib/enterprise/sdr-view";
 
@@ -47,6 +48,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div id="client-scroll-root" className="fixed inset-0 z-50 overflow-auto bg-[#F8F8F7]">
         {isAccountDetail ? children : <ClientPortal />}
         <NotificationFlash />
+        <SupportWidget />
       </div>
     );
   }
@@ -56,6 +58,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <>
         <SdrShell>{children}</SdrShell>
         <NotificationFlash />
+        <SupportWidget />
       </>
     );
   }
@@ -65,6 +68,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <>
         <AeShell>{children}</AeShell>
         <NotificationFlash />
+        <SupportWidget />
       </>
     );
   }
@@ -74,6 +78,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <>
         <HeadShell>{children}</HeadShell>
         <NotificationFlash />
+        <SupportWidget />
       </>
     );
   }

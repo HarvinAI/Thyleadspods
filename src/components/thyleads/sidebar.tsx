@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
@@ -84,6 +84,15 @@ export default function Sidebar() {
     return () => { cancelled = true; clearInterval(t); };
   }, [isSuperadmin, user?.email]);
 
+  const [support, setSupport] = useState<{ agent: boolean; waiting: number }>({ agent: false, waiting: 0 });
+  useEffect(() => {
+    if (!user?.email || user.accountType === "enterprise") return;
+    let off = false;
+    const check = () => fetch(`/api/support/agent?view=me&actor=${encodeURIComponent(user.email)}`, { cache: "no-store" }).then((r) => r.json()).then((j) => { if (!off) setSupport({ agent: !!j.agent, waiting: Number(j.waiting) || 0 }); }).catch(() => null);
+    void check();
+    const t = setInterval(check, 30_000);
+    return () => { off = true; clearInterval(t); };
+  }, [user?.email, user?.accountType]);
   const accessTabs = user?.accessTabs;
   const role = user?.role || "";
   const NAV_CATALOG: Array<{ key: string; href: string; icon: typeof Inbox; label: string; exact: boolean; roles: string[] }> = [
@@ -106,6 +115,7 @@ export default function Sidebar() {
     { key: "companies", href: "/companies", icon: Building2, label: "Companies", exact: false, roles: ["superadmin", "admin"] },
     { key: "members", href: "/members", icon: Shield, label: "Members", exact: false, roles: ["superadmin"] },
     { key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false, roles: ["superadmin"] },
+    { key: "support", href: "/support", icon: Headphones, label: "Support Inbox", exact: false, roles: [] },
     { key: "settings", href: "/settings", icon: Settings, label: "Settings", exact: false, roles: ["superadmin", "admin", "pod", "client"] },
   ];
   const SDR_ICONS: Record<string, typeof Inbox> = {
@@ -130,6 +140,7 @@ export default function Sidebar() {
   const navItems = NAV_CATALOG.map((it) => (
     isEnterprise && ENTERPRISE_LABELS[it.key] ? { ...it, label: ENTERPRISE_LABELS[it.key] } : it
   )).filter((it) => {
+    if (it.key === "support") return isPlatformSide && support.agent;
     if (it.key === "access") return isSuperadmin;
     if (it.key === "companies") return isPlatformSide && it.roles.includes(role);
     if (it.key === "settings") return true;

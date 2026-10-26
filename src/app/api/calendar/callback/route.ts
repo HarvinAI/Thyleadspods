@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { getOAuth2Client, appOrigin } from "@/lib/google-calendar";
 import { accountEmailFromIdToken, readState, saveConnection } from "@/lib/enterprise/ae-calendar";
+import { SUPPORT_STATE_PREFIX, saveSupportCalendar } from "@/lib/support/calendar";
 
 function originFromReq(req: NextRequest): string {
   const envOrigin = appOrigin();
@@ -21,6 +22,21 @@ export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   const userId = req.nextUrl.searchParams.get("state");
   const signed = readState(userId || "");
+  if (signed && signed.email.startsWith(SUPPORT_STATE_PREFIX)) {
+    const ret = signed.ret || "/support";
+    const sep = ret.includes("?") ? "&" : "?";
+    if (!code) return NextResponse.redirect(backTo(req, `${ret}${sep}calendar=denied`));
+    try {
+      const { tokens } = await getOAuth2Client().getToken(code);
+      if (!tokens.refresh_token) return NextResponse.redirect(backTo(req, `${ret}${sep}calendar=no_refresh`));
+      const account = await accountEmailFromIdToken(tokens.id_token);
+      await connectDB();
+      await saveSupportCalendar(tokens.refresh_token, account || signed.email.slice(SUPPORT_STATE_PREFIX.length));
+      return NextResponse.redirect(backTo(req, `${ret}${sep}calendar=connected`));
+    } catch {
+      return NextResponse.redirect(backTo(req, `${ret}${sep}calendar=failed`));
+    }
+  }
   if (signed) {
     const ret = signed.ret || "/ae";
     const sep = ret.includes("?") ? "&" : "?";

@@ -206,6 +206,9 @@ export default function ClientPortal() {
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
     if (t && t in PORTAL_TAB_LABELS) setActiveTab(t as PortalTab);
+    const go = (e: Event) => { const k = String((e as CustomEvent).detail || ""); if (k in PORTAL_TAB_LABELS) setActiveTab(k as PortalTab); };
+    window.addEventListener("harvin:portal-tab", go);
+    return () => window.removeEventListener("harvin:portal-tab", go);
   }, []);
   useEffect(() => {
     const url = new URL(window.location.href);

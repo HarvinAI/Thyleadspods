@@ -67,7 +67,7 @@ export function CapacityModal({ used, limit, onClose }: { used: number; limit: n
     <Modal title="Add Target List capacity" subtitle={`You're using ${used.toLocaleString()} of ${limit.toLocaleString()} Target List slots.`} onClose={onClose}
       footer={<GhostBtn onClick={onClose}>Close</GhostBtn>}>
       <div className="space-y-3 text-[13.5px] text-slate-600">
-        <p>Your plan includes {limit.toLocaleString()} actively maintained accounts and {(1000).toLocaleString()} TAL changes a month.</p>
+        <p>Your plan includes {limit.toLocaleString()} actively maintained companies and {(1000).toLocaleString()} Target List changes a month.</p>
         <p>To raise either limit, email <b className="text-slate-900 select-all">support@harvin.ai</b> with your company name and the capacity you need.</p>
         <p className="text-[12.5px] text-slate-500">Need room today? Archive or replace low-fit companies from the Target List tab to free slots.</p>
       </div>
@@ -112,8 +112,8 @@ export default function Overview({ ctx, data, loading, error, onStart }: { ctx: 
           <h3 className="px-5 pt-5 pb-2 text-[17px] font-bold text-slate-900">Needs your attention</h3>
           <div className="divide-y divide-slate-100 pb-2">
             <Attention icon={Sparkles} cls="bg-indigo-50 text-indigo-600" count={a?.recommendations || 0} title="new companies match your ICP" sub="High fit companies ready for review" action="Review Recommendations" onClick={() => ctx.go("candidates", { status: "relevant" })} />
-            <Attention icon={TriangleAlert} cls="bg-amber-50 text-amber-600" count={a?.review || 0} title="Target List companies need review" sub="No longer meet criteria or missing key data" action="Review Accounts" onClick={() => ctx.go("tal", { card: "review" })} />
-            <Attention icon={UserRoundSearch} cls="bg-rose-50 text-rose-600" count={a?.noStakeholders || 0} title="companies have no relevant people" sub="Find and map key contacts" action="Find Leads" onClick={() => ctx.go("tal", { card: "nostake" })} />
+            <Attention icon={TriangleAlert} cls="bg-amber-50 text-amber-600" count={a?.review || 0} title="Target List companies need review" sub="No longer meet criteria or missing key data" action="Review Companies" onClick={() => ctx.go("tal", { card: "review" })} />
+            <Attention icon={UserRoundSearch} cls="bg-rose-50 text-rose-600" count={a?.noStakeholders || 0} title="companies have no relevant people" sub="Find and map key contacts" action="Find People" onClick={() => ctx.go("tal", { card: "nostake" })} />
           </div>
         </section>
 
@@ -124,7 +124,7 @@ export default function Overview({ ctx, data, loading, error, onStart }: { ctx: 
           </div>
           <div className="divide-y divide-slate-100 pb-2">
             {(data?.activity || []).length === 0 && (
-              <p className="px-5 py-10 text-center text-[13.5px] text-slate-500">No activity yet. Uploads, scoring runs and TAL changes show up here.</p>
+              <p className="px-5 py-10 text-center text-[13.5px] text-slate-500">No activity yet. Uploads, scoring runs and Target List changes show up here.</p>
             )}
             {(data?.activity || []).map((x, i) => {
               const meta = ACTIVITY_ICON[x.kind] || ACTIVITY_ICON.icp;

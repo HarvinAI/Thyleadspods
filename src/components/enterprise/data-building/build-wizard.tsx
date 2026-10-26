@@ -377,7 +377,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                   {leads && <Row k="Leads sheet" v={<>{leads.fileName} · {leadRows.length.toLocaleString()} leads{fromLeads ? ` (${fromLeads} companies from leads)` : ""}<br /><span className="text-slate-500 text-[12.5px]">{leadCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
                   <Row k="Fields to fill" v={gaps.length ? gaps.map((c) => `${c.kind} ${c.label.toLowerCase()} (${c.column ? `${100 - c.pct}% empty` : "missing"})`).join(", ") : "None"} />
                   <Row k="Scoring" v={scoring ? `On, against ${profile?.name || "your ICP"}` : "Off"} />
-                  {!leadsOnly && <Row k="Lead titles" v={titles.map((t, i) => `${i + 1}. ${t}`).join("  ")} />}
+                  {!leadsOnly && <Row k="Job titles" v={titles.map((t, i) => `${i + 1}. ${t}`).join("  ")} />}
                   {!leadsOnly && <Row k="Lead location" v={leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"} />}
                   {!leadsOnly && <Row k="Lead search" v={pickMode ? "Score first; you choose which accounts get leads" : "Find leads for every account"} />}
                 </dl>

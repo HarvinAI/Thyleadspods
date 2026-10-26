@@ -1,0 +1,82 @@
+import type { Audience } from "@/lib/support/core";
+
+export type Place = { label: string; href: string; what: string };
+
+const HEAD: Place[] = [
+  { label: "Command Center", href: "/", what: "Team-wide dashboard: meetings booked, pipeline, replies and SDR performance over a date range." },
+  { label: "Team", href: "/team", what: "Every SDR and AE, their targets, regions and activity. Invite or manage members from Team Settings." },
+  { label: "Meetings", href: "/meetings", what: "All meetings booked by your SDRs, with status, AE and notes." },
+  { label: "Inbox", href: "/inbox", what: "Replies from every campaign across email and LinkedIn, with categories like Interested or Not Interested." },
+  { label: "Inbound", href: "/inbound", what: "Website forms and webhooks. Leads are looked up, qualified against a profile and assigned to the SDR for their region." },
+  { label: "Data Building", href: "/data-building", what: "Build lists: upload a companies or people sheet to enrich it, or generate new companies and people from an ICP. Tabs: Overview, Discover, List, Exclusions, Activity, Company Profile." },
+  { label: "Data Building > Discover", href: "/data-building?tab=candidates", what: "Every company and person found. Net New shows what your latest build found. Filter by list, ICP, industry, location; export or add to the Target List." },
+  { label: "Data Building > List", href: "/data-building?tab=builds", what: "Every enrichment or generation run (a 'build'). Open one to see its companies and people, find more people, get LinkedIn details or export." },
+  { label: "Build a new list", href: "/data-building?mode=start", what: "Start enriching a sheet (Enrich existing data) or generating companies from scratch." },
+  { label: "Data Building > Exclusions", href: "/data-building?tab=exclusions", what: "Customers, Active Opportunities, DNC, Competitors, Rejected and Custom Rules. Excluded companies never appear in lists." },
+  { label: "Data Building > Company Profile", href: "/data-building?tab=company", what: "What your company does, deals won and lost, current clients and Do Not Contact. Used by every build." },
+  { label: "Target List", href: "/active-tal", what: "The companies your SDR team is actively working, with Companies and People tabs, fit scores and owners." },
+  { label: "Campaigns", href: "/campaigns", what: "Email and LinkedIn campaigns: create, launch, pause and see results." },
+  { label: "Templates", href: "/templates", what: "Email templates and sequences shared with the team." },
+  { label: "Dialer", href: "/dialer", what: "Call people from the browser, see call logs and outcomes." },
+  { label: "Mailboxes", href: "/mailboxes", what: "Sending mailboxes and their health." },
+  { label: "Leaderboard", href: "/leaderboard", what: "SDR rankings for meetings and activity." },
+  { label: "Team Settings", href: "/members", what: "Invite and manage SDRs and AEs, roles and access." },
+];
+
+const SDR: Place[] = [
+  { label: "Home", href: "/", what: "Your day: tasks, meetings, replies and targets." },
+  { label: "Inbox", href: "/inbox", what: "Replies to your campaigns on email and LinkedIn." },
+  { label: "Meetings", href: "/meetings", what: "Meetings you booked." },
+  { label: "Data Building", href: "/data-building", what: "Discover companies and people, enrich sheets and build new lists." },
+  { label: "Target List", href: "/active-tal", what: "Companies assigned to you to work, and the people at each." },
+  { label: "Intelligence", href: "/signals", what: "Buying signals and news for your companies." },
+  { label: "Tasks", href: "/tasks", what: "Your follow-ups and to-dos." },
+  { label: "Campaigns", href: "/campaigns", what: "Your email and LinkedIn campaigns." },
+  { label: "Dialer", href: "/dialer", what: "Call people from the browser." },
+  { label: "Templates", href: "/templates", what: "Email templates." },
+  { label: "Mailboxes", href: "/mailboxes", what: "Your sending mailboxes." },
+  { label: "Performance", href: "/performance", what: "Your numbers against target." },
+  { label: "Leaderboard", href: "/leaderboard", what: "How you rank against the team." },
+];
+
+const AE: Place[] = [
+  { label: "My Calendar", href: "/ae", what: "Your calendar with booked meetings. Connect Google Calendar here." },
+  { label: "Inbox", href: "/ae/inbox", what: "Conversations with prospects." },
+  { label: "Meetings", href: "/ae/meetings", what: "Meetings booked for you by SDRs, with context and notes." },
+  { label: "Opportunities", href: "/ae/opportunities", what: "Your pipeline by stage." },
+  { label: "Tasks", href: "/ae/tasks", what: "Your follow-ups." },
+  { label: "SDR Workspaces", href: "/ae/workspaces", what: "The SDRs you work with." },
+  { label: "Dialer", href: "/ae/dialer", what: "Call from the browser." },
+  { label: "Performance", href: "/ae/performance", what: "Your results." },
+  { label: "Feedback", href: "/ae/feedback", what: "Give feedback on meetings SDRs booked." },
+];
+
+const CLIENT: Place[] = [
+  { label: "Meeting Details", href: "portal:meetings", what: "Every meeting booked for you, with status and notes." },
+  { label: "Email Campaign", href: "portal:campaigns", what: "Your email campaigns and their results." },
+  { label: "LinkedIn", href: "portal:linkedin-campaigns", what: "Your LinkedIn campaigns." },
+  { label: "Inbox", href: "portal:inbox", what: "Replies from prospects." },
+  { label: "Verified Database", href: "portal:accounts", what: "Verified companies and people ready for campaigns." },
+  { label: "Data Building", href: "portal:leads", what: "Companies and people being built for you." },
+  { label: "Account Intelligence", href: "portal:intelligence", what: "Signals and research on your target companies." },
+  { label: "Templates", href: "portal:templates", what: "Email templates." },
+  { label: "Reports", href: "portal:reports", what: "Campaign and meeting reports." },
+  { label: "Mailboxes", href: "portal:mailboxes", what: "Sending mailboxes." },
+  { label: "Onboarding", href: "portal:onboarding", what: "Your onboarding form." },
+  { label: "Settings", href: "portal:settings", what: "Your account settings." },
+];
+
+export function placesFor(a: Audience): Place[] {
+  return a === "head" ? HEAD : a === "sdr" ? SDR : a === "ae" ? AE : CLIENT;
+}
+
+export const FACTS = `
+- Credits: enriching a company costs 1 credit, finding people at a company costs 1 credit however many are found. Revealing an email costs 1-3 credits; a phone 10-18. Nothing is charged when nothing is found.
+- Builds run in the background; you can leave the page. Results appear under Data Building > List.
+- Job titles chosen in a build are strict: only people with those titles are kept.
+- "Not scored" means no ICP fit score yet; "Not available" means Harvin found nothing for that field.
+- Exclusions apply to every build and to Discover.
+- To find people for one company that a build missed, open the build, tick the company and click Find people.
+- To get LinkedIn details (headline, past company, education, job change) for an older build, open it and click Get LinkedIn details.
+- Never mention Smartlead, Instantly, Apollo, Blitz or other vendors by name; Harvin does it in-house.
+`;
