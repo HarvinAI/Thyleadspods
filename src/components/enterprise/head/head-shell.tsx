@@ -27,7 +27,7 @@ export const HEAD_NAV: HeadNavItem[] = [
   {
     key: "database", href: "/data-building", label: "Data Building", icon: Building2, match: ["/data-building", "/accounts", "/leads", "/signals"],
   },
-  { key: "tal", href: "/active-tal", label: "Active TAL", icon: Target, match: ["/active-tal"] },
+  { key: "tal", href: "/active-tal", label: "Target List", icon: Target, match: ["/active-tal"] },
   { key: "campaigns", href: "/campaigns", label: "Campaigns", icon: Megaphone, match: ["/campaigns"] },
   { key: "templates", href: "/templates", label: "Templates", icon: FileText, match: ["/templates"] },
   { key: "dialer", href: "/dialer", label: "Dialer", icon: Phone, match: ["/dialer"] },

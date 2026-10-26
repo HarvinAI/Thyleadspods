@@ -153,7 +153,7 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
   };
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Enrich leads">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Enrich people">
       <div className="absolute inset-0 bg-slate-900/40" onClick={() => phase !== "running" && onClose()} />
       <div className="relative w-full max-w-[560px] bg-white rounded-2xl shadow-2xl overflow-hidden">
         <header className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-slate-100">

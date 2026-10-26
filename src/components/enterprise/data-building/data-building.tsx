@@ -20,27 +20,28 @@ import ProfileEditor from "@/components/enterprise/data-building/profile-editor"
 import CompanyProfile from "@/components/enterprise/data-building/company-profile";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
-export type Tab = "overview" | "builds" | "exclusions" | "activity" | "candidates" | "tal" | "leads";
+export type Tab = "overview" | "builds" | "exclusions" | "activity" | "company" | "candidates" | "tal" | "leads";
 
 const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
   { key: "overview", label: "Overview" },
   { key: "candidates", label: "Discover" },
-  { key: "builds", label: "Enrich" },
+  { key: "builds", label: "List" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },
+  { key: "company", label: "Company Profile" },
 ];
 
 const TAL_TABS: Array<{ key: Tab; label: string }> = [
-  { key: "tal", label: "Accounts" },
-  { key: "leads", label: "Leads" },
+  { key: "tal", label: "Companies" },
+  { key: "leads", label: "People" },
 ];
 
 const TAL_KEYS: Tab[] = ["tal", "leads"];
 const pathFor = (t: Tab) => (TAL_KEYS.includes(t) ? "/active-tal" : "/data-building");
 
 const TITLE: Record<"building" | "tal", { title: string; sub: string }> = {
-  building: { title: "Data Building", sub: "Configure ICPs, upload data, enrich accounts and leads, and review recommendations." },
-  tal: { title: "Active TAL", sub: "The accounts your SDR team is actively targeting, and the leads at each." },
+  building: { title: "Data Building", sub: "Configure ICPs, upload data, enrich companies and people, and review recommendations." },
+  tal: { title: "Target List", sub: "The companies your SDR team is actively targeting, and the people at each." },
 };
 
 export type Ctx = {
@@ -134,6 +135,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
           {tab === "builds" && <BuildsList ctx={ctx} onStart={start} />}
           {tab === "exclusions" && <Exclusions ctx={ctx} />}
           {tab === "activity" && <ActivityTab ctx={ctx} />}
+          {tab === "company" && <CompanyProfile ctx={ctx} embedded onDone={() => ctx.refresh()} onBack={() => go("overview")} />}
           {tab === "candidates" && <Candidates ctx={ctx} initialProfile={params.get("profile") || ""} />}
           {tab === "tal" && <ActiveTal ctx={ctx} />}
           {tab === "leads" && <TalLeads ctx={ctx} />}

@@ -31,7 +31,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
         <header className="px-5 pt-4 pb-3 border-b border-slate-100">
           <h3 className="text-[16px] font-bold text-slate-900">Activity</h3>
-          <p className="text-[12.5px] text-slate-500 mt-0.5">Uploads, ICP changes, scoring runs and every Active TAL change.</p>
+          <p className="text-[12.5px] text-slate-500 mt-0.5">Uploads, ICP changes, scoring runs and every Target List change.</p>
         </header>
         {error && <p className="m-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
         <ul className="divide-y divide-slate-100">
@@ -59,17 +59,17 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
       <div className="space-y-5 min-w-0">
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5">
           <h3 className="text-[16px] font-bold text-slate-900">Enrichment health</h3>
-          <p className="text-[12.5px] text-slate-500 mt-0.5">How complete your Active TAL data is. Gaps lower ICP confidence.</p>
+          <p className="text-[12.5px] text-slate-500 mt-0.5">How complete your Target List data is. Gaps lower ICP confidence.</p>
           <div className="grid grid-cols-3 gap-3 mt-4">
-            {([["Active TAL", e?.tal ?? 0, ""], ["AI scored", e?.aiScored ?? 0, `${pct(e?.aiScored || 0)}%`], ["With leads", e?.withLeads ?? 0, `${pct(e?.withLeads || 0)}%`]] as Array<[string, number, string]>).map(([l, v, p]) => (
+            {([["Target List", e?.tal ?? 0, ""], ["AI scored", e?.aiScored ?? 0, `${pct(e?.aiScored || 0)}%`], ["With leads", e?.withLeads ?? 0, `${pct(e?.withLeads || 0)}%`]] as Array<[string, number, string]>).map(([l, v, p]) => (
               <div key={l} className="rounded-xl bg-slate-50 px-3 py-3 min-w-0">
                 <p className="text-[20px] font-bold text-slate-900 tabular-nums leading-none">{v.toLocaleString()}</p>
                 <p className="text-[12px] text-slate-500 mt-1.5 truncate">{l}{p ? ` · ${p}` : ""}</p>
               </div>
             ))}
           </div>
-          <h4 className="text-[13.5px] font-bold text-slate-800 mt-5 mb-3">Missing data in your Active TAL</h4>
-          {(e?.tal || 0) === 0 ? <p className="text-[13px] text-slate-500">Add accounts to your Active TAL to see data gaps.</p> : (
+          <h4 className="text-[13.5px] font-bold text-slate-800 mt-5 mb-3">Missing data in your Target List</h4>
+          {(e?.tal || 0) === 0 ? <p className="text-[13px] text-slate-500">Add companies to your Target List to see data gaps.</p> : (
             <ul className="space-y-3">
               {(e?.gaps || []).map((g) => {
                 const p = pct(g.missing);
@@ -92,7 +92,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
               <span className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center shrink-0"><Sparkles size={18} /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[14px] font-semibold text-slate-900">Score with AI</p>
-                <p className="text-[12.5px] text-slate-500">Research every Active TAL account against your ICP description and save an AI fit score and reason.</p>
+                <p className="text-[12.5px] text-slate-500">Research every Target List company against your ICP description and save an AI fit score and reason.</p>
                 <Btn variant="soft" disabled={!e?.tal} onClick={() => setScore(true)} icon={<Sparkles size={15} />} className="mt-2.5 h-9 px-3.5 text-[13px]">Score {e?.tal ? `${Math.min(e.tal, 500).toLocaleString()} accounts` : "accounts"}</Btn>
               </div>
             </div>
@@ -100,7 +100,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
               <span className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 grid place-items-center shrink-0"><FileSpreadsheet size={18} /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[14px] font-semibold text-slate-900">Fill gaps from a sheet</p>
-                <p className="text-[12.5px] text-slate-500">Upload the same accounts with the missing columns. Existing accounts are updated, not duplicated, and re-scored.</p>
+                <p className="text-[12.5px] text-slate-500">Upload the same companies with the missing columns. Existing companies are updated, not duplicated, and re-scored.</p>
                 <Btn onClick={ctx.openUpload} icon={<FileSpreadsheet size={15} />} className="mt-2.5 h-9 px-3.5 text-[13px]">Upload Sheet</Btn>
               </div>
             </div>
@@ -114,7 +114,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
           onError={(m) => ctx.say(false, m)}
           onComplete={async (count) => {
             setScore(false);
-            await dbPost(ctx.actor, { action: "logEnrich", detail: `${count.toLocaleString()} Active TAL account${count === 1 ? "" : "s"} scored with AI` });
+            await dbPost(ctx.actor, { action: "logEnrich", detail: `${count.toLocaleString()} Target List account${count === 1 ? "" : "s"} scored with AI` });
             ctx.say(true, `AI scores saved for ${count.toLocaleString()} account${count === 1 ? "" : "s"}.`);
             ctx.refresh(true);
           }} />

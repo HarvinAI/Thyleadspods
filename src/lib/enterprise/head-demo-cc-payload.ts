@@ -58,7 +58,7 @@ export function demoCommandCenter(input: {
     { id: "behind-target", tone: "amber", icon: "workload", title: `${behind.length} SDRs behind on targets`, detail: "Against the target for the days elapsed in this range.", facts: behind.map((s) => `${s.name} — ${s.goalPct}% of pace`), action: { label: "View Workload", href: "/members" }, severity: 80 },
     { id: "campaign-security", tone: "rose", icon: "campaign", title: "Security Infra — Q4 CISO outreach", detail: "Underperforming · reply rate 1.4% vs 4.2% last period · Varun Thakkar", action: { label: "Open Campaign", href: "/campaigns" }, severity: 75 },
     { id: "ae-backlog", tone: "blue", icon: "calendar", title: "6 held meetings awaiting AE feedback", detail: "Oldest is 4 days old — Karan Mehta has 4 of them.", action: { label: "Review Meetings", href: "/master-meetings" }, severity: 60 },
-    { id: "accounts-uncovered", tone: "emerald", icon: "accounts", title: "42 high-intent accounts not yet contacted", detail: "Funding and hiring signals in the last 14 days, no outreach started.", action: { label: "Open Active TAL", href: "/active-tal" }, severity: 50 },
+    { id: "accounts-uncovered", tone: "emerald", icon: "accounts", title: "42 high-intent accounts not yet contacted", detail: "Funding and hiring signals in the last 14 days, no outreach started.", action: { label: "Open Target List", href: "/active-tal" }, severity: 50 },
   ];
 
   const slots: Array<[number, string, string, ScheduleItem["kind"]]> = [

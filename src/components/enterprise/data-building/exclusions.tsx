@@ -15,10 +15,10 @@ type Resp = Base & { counts: Record<string, number>; total?: number; page?: numb
 
 const TABS = [
   { key: "customers", label: "Customers", kind: "customer", empty: "Current customers are never recommended again. Add them here or list them in your company profile." },
-  { key: "opportunities", label: "Active Opportunities", kind: "opportunity", empty: "Accounts with an open opportunity are kept out of new lists. Open opportunities from your AEs show up here automatically." },
-  { key: "dnc", label: "DNC", kind: "dnc", empty: "Do Not Contact accounts are never recommended or emailed." },
+  { key: "opportunities", label: "Active Opportunities", kind: "opportunity", empty: "Companies with an open opportunity are kept out of new lists. Open opportunities from your AEs show up here automatically." },
+  { key: "dnc", label: "DNC", kind: "dnc", empty: "Do Not Contact companies are never recommended or emailed." },
   { key: "competitors", label: "Competitors", kind: "competitor", empty: "Competitors are kept out of every list Harvin builds." },
-  { key: "rejected", label: "Rejected Accounts", kind: "", empty: "Accounts you reject, archive or replace show up here, so you always know why an account isn't in your TAL." },
+  { key: "rejected", label: "Rejected Companies", kind: "", empty: "Companies you reject, archive or replace show up here, so you always know why a company isn't in your Target List." },
   { key: "rules", label: "Custom Rules", kind: "", empty: "Rules exclude whole groups, like every company under 10 employees or every .gov domain." },
 ] as const;
 
@@ -90,7 +90,7 @@ function Rules({ ctx, data, onChange }: { ctx: Ctx; data: Resp | null; onChange:
   return (
     <div className="p-4">
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-        <span className="text-[13px] font-semibold text-slate-700 mr-1">Exclude accounts where</span>
+        <span className="text-[13px] font-semibold text-slate-700 mr-1">Exclude companies where</span>
         <select value={field} onChange={(e) => setField(e.target.value)} className={sel} aria-label="Field">{(data?.fields || Object.keys(FIELD_LABEL)).map((f) => <option key={f} value={f}>{FIELD_LABEL[f] || f}</option>)}</select>
         <select value={op} onChange={(e) => setOp(e.target.value)} className={sel} aria-label="Condition">{(data?.ops || Object.keys(OP_LABEL)).filter((o) => (field === "employees" || field === "revenue") ? ["lt", "gt", "equals"].includes(o) : !["lt", "gt"].includes(o)).map((o) => <option key={o} value={o}>{OP_LABEL[o] || o}</option>)}</select>
         <input value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} placeholder={field === "employees" ? "10" : field === "domain" ? ".gov" : "Government"} className={cx(sel, "w-48")} />
@@ -153,7 +153,7 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
             {t.label} <sup className="tabular-nums opacity-70">{(data?.counts[t.key] || 0).toLocaleString()}</sup>
           </button>
         ))}
-        {meta.kind && <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />} className="ml-auto h-10">Add accounts</Btn>}
+        {meta.kind && <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />} className="ml-auto h-10">Add companies</Btn>}
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -169,7 +169,7 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
             </div>
             {data && (data.counts[tab] || 0) === 0 ? (
               <EmptyState icon={<Ban size={26} />} title={`No ${meta.label.toLowerCase()} yet`} body={meta.empty}
-                action={meta.kind ? <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />}>Add accounts</Btn> : undefined} />
+                action={meta.kind ? <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />}>Add companies</Btn> : undefined} />
             ) : (
               <TableShell>
                 <table className="w-full min-w-[820px]">
@@ -187,8 +187,8 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
                           {tab === "rejected" && <td className={tdCls}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(r.id); else n.set(r.id, r); return n; })} /></td>}
                           <td className={tdCls}><span className="flex items-center gap-3 min-w-0"><Logo domain={r.domain || r.logoDomain || ""} name={r.name} size={30} rounded="rounded-lg" /><span className="min-w-0"><span className="block font-semibold text-slate-900 truncate max-w-[260px]">{r.name}</span>{r.domain && r.domain !== r.name && <span className="block text-[11.5px] text-slate-400">{r.domain}</span>}</span></span></td>
                           <td className={cx(tdCls, "text-slate-600")}><span className="block">{r.source}</span>{r.note && <span className="block text-[11.5px] text-slate-400">{r.note}</span>}</td>
-                          {tab === "rejected" && <td className={tdCls}>{r.score == null ? <span className="text-slate-400">—</span> : <ScorePill n={r.score} />}</td>}
-                          <td className={cx(tdCls, "text-slate-500 whitespace-nowrap")}>{r.at ? fmtAgo(r.at) : "—"}</td>
+                          {tab === "rejected" && <td className={tdCls}>{r.score == null ? <span className="text-[12px] text-slate-400">Not scored</span> : <ScorePill n={r.score} />}</td>}
+                          <td className={cx(tdCls, "text-slate-500 whitespace-nowrap")}>{r.at ? fmtAgo(r.at) : "Not available"}</td>
                           <td className={cx(tdCls, "text-right")}>
                             {r.restorable ? <button type="button" disabled={busy} onClick={() => restore([r])} className="h-9 px-3.5 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Restore</button>
                               : r.removable ? <button type="button" onClick={() => void remove(r)} className="h-9 px-3.5 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600">Remove</button>

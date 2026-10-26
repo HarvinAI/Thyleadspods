@@ -40,7 +40,7 @@ export const SDR_NAV: Item[] = [
       { label: "Watchlists", href: "/watchlists", match: (p) => starts(p, "/watchlists") },
     ],
   },
-  { key: "tal", label: "Active TAL", href: "/active-tal", icon: Target, match: (p) => starts(p, "/active-tal") },
+  { key: "tal", label: "Target List", href: "/active-tal", icon: Target, match: (p) => starts(p, "/active-tal") },
   { key: "intelligence", label: "Intelligence", href: "/signals", icon: Radio, match: (p) => starts(p, "/signals") },
   { key: "tasks", label: "Tasks", href: "/tasks", icon: ClipboardList, match: (p) => starts(p, "/tasks") },
   {

@@ -88,7 +88,7 @@ function ProfileModal({ ctx, profile, onClose, onSaved }: { ctx: Ctx; profile: I
     onSaved(String((r.json.profile as { id?: string } | undefined)?.id || profile?.id || ""));
   }
   return (
-    <Modal title={profile ? `Edit ICP: ${profile.name}` : "New ICP"} subtitle="What a good account looks like. Harvin scores every account 0–100 against this." onClose={onClose} width={980}
+    <Modal title={profile ? `Edit ICP: ${profile.name}` : "New ICP"} subtitle="What a good company looks like. Harvin scores every company 0–100 against this." onClose={onClose} width={980}
       footer={<><SecondaryButton onClick={onClose}>Cancel</SecondaryButton><PrimaryButton onClick={() => void save()} busy={busy}>{profile ? "Save ICP" : "Create ICP"}</PrimaryButton></>}>
       <IcpForm value={draft} onChange={setDraft} errors={errors} />
     </Modal>
@@ -132,14 +132,14 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     ]
     : leadsOnly
       ? [
-        { key: "upload", title: "Upload", sub: "Your leads sheet and the columns to fill" },
+        { key: "upload", title: "Upload", sub: "Your people sheet and the columns to fill" },
         { key: "review", title: "Review and enrich", sub: "Confirm and fill the gaps" },
       ]
       : [
         { key: "upload", title: "Upload", sub: "Your sheet and the columns to fill" },
-        { key: "titles", title: "Lead titles", sub: "The roles to find, in priority order" },
+        { key: "titles", title: "Job titles", sub: "The roles to find, in priority order" },
         { key: "review", title: "Review and start", sub: "Confirm and run the enrichment" },
-        ...(pickMode && runId ? [{ key: "pick" as const, title: "Pick accounts", sub: "Choose which accounts get leads" }] : []),
+        ...(pickMode && runId ? [{ key: "pick" as const, title: "Pick companies", sub: "Choose which companies get people" }] : []),
       ];
   const cur = steps[Math.min(step, steps.length - 1)]?.key || "upload";
   const final = cleanDraft(icp);
@@ -232,7 +232,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
 
   const leadCodes = leadPlaces.map(countryCode).filter(Boolean);
   const leadLocationBlock = (
-    <Section title="Lead location" sub="Only find people whose LinkedIn profile is in these countries. Leave empty to search everywhere.">
+    <Section title="People location" sub="Only find people whose LinkedIn profile is in these countries. Leave empty to search everywhere.">
       <div className="max-w-[640px]">
         <TagInput value={leadPlaces} onChange={setLeadPlaces} options={COUNTRIES.map((c) => c.name)} placeholder="Anywhere" addLabel="Add country" />
       </div>
@@ -258,7 +258,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     </div>
   );
   const collectBlock = (
-    <Section title="Collect from LinkedIn" sub="Harvin reads each lead's and each company's LinkedIn profile and adds these details. Included in your credits.">
+    <Section title="Collect from LinkedIn" sub="Harvin reads each person's and each company's LinkedIn profile and adds these details. Included in your credits.">
       <div className="space-y-5">
         {chipGroup("Lead details", LEAD_PROFILE, collectLeads, setCollectLeads)}
         {chipGroup("Company details", ACCOUNT_PROFILE, collectAccts, setCollectAccts)}
@@ -274,8 +274,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     <section className="bg-white rounded-xl border border-slate-200 px-5 py-4">
       <label className="flex items-start gap-3 cursor-pointer">
         <input type="checkbox" checked={scoring} onChange={(e) => setScoring(e.target.checked)} className="mt-1 w-4 h-4 accent-slate-900" />
-        <span><span className="block text-[14px] font-semibold text-slate-900">Also score the accounts against your ICP</span>
-          <span className="block text-[13px] text-slate-500">Each account gets a 0–100 fit score, so you can filter down to the best fits. Account details are filled either way.</span></span>
+        <span><span className="block text-[14px] font-semibold text-slate-900">Also score the companies against your ICP</span>
+          <span className="block text-[13px] text-slate-500">Each company gets a 0–100 fit score, so you can filter down to the best fits. Company details are filled either way.</span></span>
       </label>
       {scoring && (
         <div className="mt-3.5 pl-7 flex flex-wrap items-center gap-2">
@@ -330,7 +330,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
 
         {cur === "titles" && (
           <>
-            <Section title="Lead titles" sub="Rank the roles to find at each account. Harvin searches in this order and stops once it has 5 people, so put the most important role first.">
+            <Section title="Job titles" sub="Rank the roles to find at each company. Harvin searches in this order and stops once it has 5 people, so put the most important role first.">
               <TitlesField value={titles} onChange={(v) => { setTitles(v); setTitlesTouched(true); }} error={errors.titles} />
             </Section>
             {leadLocationBlock}
@@ -364,7 +364,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     <Row k="Your company" v={<>{company.context.overview}<br /><span className="text-slate-500 text-[12.5px]">From your company profile.</span></>} />
                   </dl>
                 </Section>
-                <Section title="Lead titles, in search order" sub={`Lead location: ${leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"}`}>
+                <Section title="Job titles, in search order" sub={`People location: ${leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"}`}>
                   <ol className="space-y-1.5">
                     {final.titles.map((t, i) => <li key={t} className="flex items-center gap-3 text-[14px] text-slate-800"><span className="w-6 h-6 rounded-md bg-slate-100 grid place-items-center text-[12px] font-semibold text-slate-600">{i + 1}</span>{t}</li>)}
                   </ol>
@@ -400,7 +400,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                   </>
                 )}
-                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus 1–3 per email found` : ""}` : "Up to 65 credits"}<br /><span className="text-slate-500 text-[12.5px]">1 credit per account enriched, plus 1 credit per account Harvin finds leads for, however many leads it finds. Nothing is charged when nothing is found.</span></>} />
+                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus 1–3 per email found` : ""}` : "Up to 65 credits"}<br /><span className="text-slate-500 text-[12.5px]">1 credit per company enriched, plus 1 credit per company Harvin finds people for, however many people it finds. Nothing is charged when nothing is found.</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding; the job starts when it's back." : ""}`} />
               </dl>
             </Section>
@@ -410,7 +410,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         {cur !== "pick" && (
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3.5">
             {step === 0 ? <SecondaryButton onClick={onExit}>Cancel</SecondaryButton> : <SecondaryButton onClick={() => setStep(step - 1)}><ArrowLeft size={15} />Back</SecondaryButton>}
-            {isLast && pickMode && !runId && <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Starts scoring now. No leads are searched until you pick accounts.</span>}
+            {isLast && pickMode && !runId && <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Starts scoring now. No people are searched until you pick companies.</span>}
             <PrimaryButton onClick={isLast ? () => void submit() : () => goTo(step + 1)} busy={busy}>{nextLabel}</PrimaryButton>
           </div>
         )}

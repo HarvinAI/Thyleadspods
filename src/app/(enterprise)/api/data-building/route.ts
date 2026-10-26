@@ -547,7 +547,7 @@ export async function GET(req: NextRequest) {
     });
     if (sp.get("all") === "1") return NextResponse.json({ items: filtered.slice(0, 10000).map(leadOut), total: filtered.length });
     if (sp.get("format") === "csv") {
-      const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Location", "Owner", "In Active TAL"],
+      const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Location", "Owner", "In Target List"],
         filtered.map((l) => [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, l.location || l.country, l.owner, inTal(l) ? "Yes" : "No"]));
       return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="leads.csv"' } });
     }
@@ -768,7 +768,7 @@ export async function POST(req: NextRequest) {
     if (!me.head && p.createdBy && p.createdBy !== me.email) return bad("Only the person who created this profile or your SDR Head can delete it.", 403);
     await IcpProfile.deleteOne({ id: p.id });
     const removed = await TalAccount.deleteMany({ companyId: me.companyId, profileId: p.id, state: "candidate" });
-    await logActivity(me, "icp", `ICP profile deleted: ${p.name}`, `${plural(removed.deletedCount || 0, "unreviewed account")} removed; Active TAL kept`);
+    await logActivity(me, "icp", `ICP profile deleted: ${p.name}`, `${plural(removed.deletedCount || 0, "unreviewed account")} removed; Target List kept`);
     return NextResponse.json({ ok: true });
   }
 
@@ -778,7 +778,7 @@ export async function POST(req: NextRequest) {
     if (n === 0) return bad("Choose at least one account.");
     const r = await setState(me, items, state, String(body.note || "").slice(0, 200));
     if ("error" in r) return bad(r.error as string, 409);
-    const verb = state === "active" ? "added to Active TAL" : state === "rejected" ? "rejected" : state === "archived" ? "archived" : "removed from Active TAL";
+    const verb = state === "active" ? "added to Target List" : state === "rejected" ? "rejected" : state === "archived" ? "archived" : "removed from Target List";
     const kind = state === "active" ? "tal_add" : state === "rejected" ? "reject" : state === "archived" ? "archive" : "tal_remove";
     const names = items.slice(0, 3).map((i) => i.domain).join(", ");
     await logActivity(me, kind, `${plural(n)} ${verb}`, `${names}${n > 3 ? ` and ${n - 3} more` : ""}${body.note ? ` · ${String(body.note).slice(0, 80)}` : ""}`, r.moved || 0);
@@ -828,13 +828,13 @@ export async function POST(req: NextRequest) {
     }
     const r = await setState(me, found, "active");
     if ("error" in r) return bad(r.error as string, 409);
-    await logActivity(me, "tal_add", `${plural(found.length)} added to Active TAL`, found.slice(0, 3).map((i) => i.domain).join(", ") + (found.length > 3 ? ` and ${found.length - 3} more` : ""), r.moved || 0);
-    return NextResponse.json({ ok: true, message: `${plural(found.length)} added to your Active TAL.` });
+    await logActivity(me, "tal_add", `${plural(found.length)} added to Target List`, found.slice(0, 3).map((i) => i.domain).join(", ") + (found.length > 3 ? ` and ${found.length - 3} more` : ""), r.moved || 0);
+    return NextResponse.json({ ok: true, message: `${plural(found.length)} added to your Target List.` });
   }
 
   if (action === "replace") {
     const count = Math.max(1, Math.min(n || Number(body.count) || 0, 1000));
-    if (n === 0) return bad("Choose the TAL accounts to replace.");
+    if (n === 0) return bad("Choose the Target List companies to replace.");
     const out = await setState(me, items, "archived", "Replaced");
     if ("error" in out) return bad(out.error as string, 409);
     const universe = await loadUniverse(me);
@@ -843,7 +843,7 @@ export async function POST(req: NextRequest) {
       .sort({ score: -1 }).limit(count * 3).select("projectId domain").lean<Item[]>();
     const picks = pool.filter((x) => !excluded.has(keyOf(x.projectId, x.domain)) && universe.has(keyOf(x.projectId, x.domain))).slice(0, count);
     const inn = picks.length ? await setState(me, picks, "active") : { moved: 0 };
-    await logActivity(me, "tal_add", `${plural(n)} replaced in Active TAL`, `${plural(picks.length, "top relevant account")} added in their place`, (out.moved || 0) + ("moved" in inn ? inn.moved || 0 : 0));
+    await logActivity(me, "tal_add", `${plural(n)} replaced in Target List`, `${plural(picks.length, "top relevant account")} added in their place`, (out.moved || 0) + ("moved" in inn ? inn.moved || 0 : 0));
     return NextResponse.json({ ok: true, message: picks.length ? `Replaced ${plural(n)} with ${plural(picks.length, "top account")}.` : `Removed ${plural(n)}. No relevant accounts were left to add.` });
   }
 
@@ -898,7 +898,7 @@ export async function POST(req: NextRequest) {
       for (const [email, count] of per) {
         await Notification.create({
           forRole: "pod", forPodId: "__assigned__", forUserEmail: email, kind: "tal_assign",
-          message: `${me.name} assigned you ${plural(count)} in the Active TAL.`, actionLabel: "Open TAL", actionUrl: "/data-building?tab=tal&mine=1",
+          message: `${me.name} assigned you ${plural(count)} in the Target List.`, actionLabel: "Open Target List", actionUrl: "/data-building?tab=tal&mine=1",
         }).catch(() => null);
       }
     }

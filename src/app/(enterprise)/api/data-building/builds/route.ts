@@ -474,9 +474,9 @@ export async function POST(req: NextRequest) {
     await BuildAccount.updateMany({ runId: id, domain: { $in: picks.map((p) => p.domain) } }, { $set: { addedToTal: true } });
     const leadCount = await BuildLead.countDocuments({ runId: id, accountDomain: { $in: picks.map((p) => p.domain) } });
     await BuildRun.updateOne({ id }, { $inc: { addedToTal: fresh.length } });
-    await logActivity(m, "tal_add", `${fresh.length.toLocaleString()} account${fresh.length === 1 ? "" : "s"} added to Active TAL`, `From ${run.name} · ${leadCount.toLocaleString()} leads moved with them`, fresh.length);
+    await logActivity(m, "tal_add", `${fresh.length.toLocaleString()} account${fresh.length === 1 ? "" : "s"} added to Target List`, `From ${run.name} · ${leadCount.toLocaleString()} leads moved with them`, fresh.length);
     invalidateSdrBook(m);
-    return NextResponse.json({ ok: true, added: fresh.length, alreadyIn: picks.length - fresh.length, leads: leadCount, message: `${fresh.length.toLocaleString()} account${fresh.length === 1 ? "" : "s"} added to your Active TAL with ${leadCount.toLocaleString()} lead${leadCount === 1 ? "" : "s"}.${picks.length - fresh.length ? ` ${picks.length - fresh.length} ${picks.length - fresh.length === 1 ? "was" : "were"} already in it.` : ""}` });
+    return NextResponse.json({ ok: true, added: fresh.length, alreadyIn: picks.length - fresh.length, leads: leadCount, message: `${fresh.length.toLocaleString()} account${fresh.length === 1 ? "" : "s"} added to your Target List with ${leadCount.toLocaleString()} lead${leadCount === 1 ? "" : "s"}.${picks.length - fresh.length ? ` ${picks.length - fresh.length} ${picks.length - fresh.length === 1 ? "was" : "were"} already in it.` : ""}` });
   }
 
   return bad("Unknown action");

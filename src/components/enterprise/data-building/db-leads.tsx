@@ -29,9 +29,9 @@ function LeadFilters({ data, value, onApply, onClose }: { data: Resp | null; val
   const toggleHas = (k: string, on: boolean) => set("has", join(on ? [...has.filter((x) => x !== k), k] : has.filter((x) => x !== k)));
   const o = data?.options;
   const SECTIONS = [
-    { key: "lead", label: "Lead Profile", icon: Briefcase },
+    { key: "lead", label: "Person Profile", icon: Briefcase },
     { key: "contact", label: "Contact Details", icon: ContactIcon },
-    { key: "account", label: "Account", icon: Building2 },
+    { key: "account", label: "Company", icon: Building2 },
     ...(data?.head ? [{ key: "owner", label: "Ownership", icon: Users }] : []),
   ];
   const applied = LF_KEYS.filter((k) => f[k]).length;
@@ -58,7 +58,7 @@ function LeadFilters({ data, value, onApply, onClose }: { data: Resp | null; val
               <Field2 label="Job title contains"><input value={f.title || ""} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Marketing, Sales, Founder" className={cx(inputCls, "h-[52px]")} /></Field2>
               <Field2 label="Seniority">{multi("seniority", (o?.seniority || []).map((x) => x.value), "Select seniority")}</Field2>
               <Field2 label="Location">{multi("country", (o?.countries || []).map((x) => x.value), "Select locations")}</Field2>
-              <Field2 label="Lead status">{multi("leadStatus", (o?.statuses || []).map((x) => x.value), "Any status")}</Field2>
+              <Field2 label="Status">{multi("leadStatus", (o?.statuses || []).map((x) => x.value), "Any status")}</Field2>
             </div>
           )}
           {sec === "contact" && (
@@ -72,9 +72,9 @@ function LeadFilters({ data, value, onApply, onClose }: { data: Resp | null; val
           )}
           {sec === "account" && (
             <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-5">
-              <Field2 label="Account industry">{multi("acctIndustry", (o?.industries || []).map((x) => x.value), "Select industries")}</Field2>
+              <Field2 label="Company industry">{multi("acctIndustry", (o?.industries || []).map((x) => x.value), "Select industries")}</Field2>
               <Range label="Company size" min={f.sizeMin || ""} max={f.sizeMax || ""} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={[10, 50, 200, 500, 1000, 2000, 5000, 10000]} fmt={(n) => n.toLocaleString()} />
-              <Field2 label="Account ICP fit (at least)">
+              <Field2 label="Company ICP fit (at least)">
                 <select value={f.fitMin || ""} onChange={(e) => set("fitMin", e.target.value)} className={cx(inputCls, "h-[52px]")}><option value="">Any</option>{[50, 60, 70, 80, 90].map((n) => <option key={n} value={n}>{n}+</option>)}</select>
               </Field2>
             </div>
@@ -92,7 +92,7 @@ function LeadFilters({ data, value, onApply, onClose }: { data: Resp | null; val
   );
 }
 
-const dash = <span className="text-slate-300">—</span>;
+const dash = <span className="text-[12.5px] text-slate-400">Not available</span>;
 const linkOf = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`);
 
 export default function DbLeads({ ctx }: { ctx: Ctx }) {
@@ -150,7 +150,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
     <div>
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
       <div className="flex flex-wrap items-stretch gap-3 mb-4">
-        <DbStat label="Total leads discovered" sub="Every lead across your accounts" value={st?.all} active={segment === "all"} onClick={() => { setSegment("all"); setPage(1); }} />
+        <DbStat label="Total people discovered" sub="Every person across your companies" value={st?.all} active={segment === "all"} onClick={() => { setSegment("all"); setPage(1); }} />
         <DbStat label="Net New" sub={data?.latest ? `First found in your latest build: ${data.latest.name}` : "First found in your latest build"} value={st?.netNew} active={segment === "new"} onClick={() => { setSegment("new"); setPage(1); }} tone="text-[#C94C1E]" />
         <div className="relative ml-auto self-center">
           <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={16} />} className="h-11">Export</Btn>
@@ -167,7 +167,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
         <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100">
           <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[300px] max-w-full focus-within:border-[#C94C1E]">
             <Search size={15} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, title, email or account" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, title, email or company" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
           <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} />
@@ -188,7 +188,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
             <button type="button" onClick={() => setPicked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
           </div>
         )}
-        <SelectAllBar noun="leads" pageCount={rows.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
+        <SelectAllBar noun="people" pageCount={rows.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
           busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setPicked(new Map())} />
         <TableShell>
           <table className="w-full min-w-[1200px]">
@@ -196,7 +196,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
               <tr>
                 <th className={cx(thCls, "w-12")}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
                   onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-                <th className={thCls}>Lead</th><th className={thCls}>Account</th><th className={thCls}>Title</th><th className={thCls}>Email</th><th className={thCls}>Phone</th><th className={thCls}>LinkedIn</th><th className={thCls}>Location</th><th className={thCls}>{data?.head ? "SDR" : "Owner"}</th>
+                <th className={thCls}>Person</th><th className={thCls}>Company</th><th className={thCls}>Title</th><th className={thCls}>Email</th><th className={thCls}>Phone</th><th className={thCls}>LinkedIn</th><th className={thCls}>Location</th><th className={thCls}>{data?.head ? "SDR" : "Owner"}</th>
               </tr>
             </thead>
             <tbody>
@@ -208,11 +208,11 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                 return (
                   <tr key={rk(l)} className={on ? "bg-[#FFFAF7]" : "hover:bg-slate-50/70"}>
                     <td className={tdCls}><Checkbox label={`Select ${l.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
-                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><span className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" aria-hidden><UserRound size={16} strokeWidth={1.75} /></span><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "—"}</span></span></td>
+                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><span className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" aria-hidden><UserRound size={16} strokeWidth={1.75} /></span><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span></span></td>
                     <td className={tdCls}>
                       <button type="button" onClick={() => ctx.openAccount({ projectId: l.projectId, domain: l.accountDomain })} className="flex items-center gap-2.5 min-w-0 text-left group">
                         <Logo domain={l.accountDomain} name={l.accountName} size={26} rounded="rounded-md" />
-                        <span className="min-w-0"><span className="flex items-center gap-1.5"><span className="block font-medium text-slate-800 truncate max-w-[190px] group-hover:underline">{l.accountName || l.accountDomain}</span>{l.inTal && <span className="shrink-0 h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center">TAL</span>}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[190px]">{l.accountDomain}</span></span>
+                        <span className="min-w-0"><span className="flex items-center gap-1.5"><span className="block font-medium text-slate-800 truncate max-w-[190px] group-hover:underline">{l.accountName || l.accountDomain}</span>{l.inTal && <span className="shrink-0 h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center">Target</span>}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[190px]">{l.accountDomain}</span></span>
                       </button>
                     </td>
                     <td className={cx(tdCls, "max-w-[220px]")}><span className="block truncate" title={l.title}>{l.title || dash}</span></td>
@@ -229,7 +229,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
         </TableShell>
         {data && data.total > 0 && (
           <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
-            summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} leads`} />
+            summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} people`} />
         )}
       </section>
       {filtersOpen && <LeadFilters data={data} value={lf} onClose={() => setFiltersOpen(false)} onApply={(f) => { setLf(Object.fromEntries(Object.entries(f).filter(([, v]) => v))); setPage(1); setFiltersOpen(false); }} />}

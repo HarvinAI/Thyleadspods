@@ -657,14 +657,14 @@ async function recordScores(run: Run) {
   const missingLabel = (a: AcctDoc) => ACCOUNT_FIELDS.filter((f) => f.enrichable && !f.optional && f.key !== "annual_revenue" && wantAcct(run, f.key) && !String(a.input[f.key] || a.enriched[f.key] || a.estimated?.[f.key] || "").trim()).map((f) => f.label);
   const conf = (c: string) => (/high/i.test(c) ? "High" : /med/i.test(c) ? "Medium" : "Low");
   const ops = accts.map((a) => {
-    const score = typeof a.score === "number" ? a.score : 0;
-    const status = a.passed ? "relevant" : a.score == null ? "review" : score >= 40 ? "review" : "not_relevant";
+    const score = typeof a.score === "number" ? a.score : null;
+    const status = a.passed ? "relevant" : score == null ? "review" : score >= 40 ? "review" : "not_relevant";
     const set: Record<string, unknown> = {
       name: a.name, profileId: run.profileId, score, confidence: conf(a.confidence), status, missing: missingLabel(a), scoredAt: new Date(),
       outcomes: a.reason ? [{ ruleId: "harvin_ai", label: "Harvin AI", result: a.passed ? "pass" : "fail", detail: a.reason }] : [],
     };
     const st = stateBy.get(a.domain);
-    if (!st || st === "candidate") set.priority = priorityFor(score);
+    if (!st || st === "candidate") set.priority = priorityFor(score ?? 0);
     return { updateOne: { filter: { companyId: run.companyId, projectId: run.projectId, domain: a.domain }, update: { $set: set, $setOnInsert: { state: "candidate", source: "icp" } }, upsert: true } };
   });
   for (const c of chunks(ops, 500)) await TalAccount.bulkWrite(c as Parameters<typeof TalAccount.bulkWrite>[0], { ordered: false });

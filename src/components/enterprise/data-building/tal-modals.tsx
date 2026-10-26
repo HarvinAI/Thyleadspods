@@ -46,7 +46,7 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
   }
 
   return (
-    <Modal title="Add Accounts to TAL" onClose={onClose} width={760}
+    <Modal title="Add Companies to Target List" onClose={onClose} width={760}
       footer={tab === "search" ? <><GhostBtn onClick={onClose}>Close</GhostBtn><PrimaryBtn disabled={checked.size === 0} busy={busy === "bulk"} onClick={() => add(items.filter((i) => checked.has(k(i))))}>Add {checked.size || ""} selected</PrimaryBtn></> : undefined}>
       <div className="flex gap-1 border-b border-slate-200 -mt-1 mb-4">
         {([["search", "Search & Add"], ["upload", "Upload Sheet"], ["manual", "Add Manually"]] as const).map(([key, label]) => (
@@ -82,15 +82,15 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
               </tr></thead>
               <tbody>
                 {res.loading && !res.data && <tr><td colSpan={7} className="px-3 py-6 text-center text-[13px] text-slate-400">Searching…</td></tr>}
-                {res.data && items.length === 0 && <tr><td colSpan={7} className="px-3 py-8 text-center text-[13px] text-slate-500">{term ? `No accounts outside your TAL match “${term}”.` : "Every account in your database is already in your Active TAL."} Use Upload Sheet or Add Manually to add new ones.</td></tr>}
+                {res.data && items.length === 0 && <tr><td colSpan={7} className="px-3 py-8 text-center text-[13px] text-slate-500">{term ? `No accounts outside your Target List match “${term}”.` : "Every account in your database is already in your Target List."} Use Upload Sheet or Add Manually to add new ones.</td></tr>}
                 {items.map((i) => (
                   <tr key={k(i)} className="border-t border-slate-100 text-[13.5px]">
                     <td className="px-3 py-2.5"><Checkbox label={`Select ${i.name}`} checked={checked.has(k(i))} onChange={() => setChecked((s) => { const n = new Set(s); if (n.has(k(i))) n.delete(k(i)); else n.add(k(i)); return n; })} /></td>
                     <td className="px-3 py-2.5 font-semibold text-slate-900 truncate max-w-[180px]">{i.name}</td>
                     <td className="px-3 py-2.5 text-slate-500 truncate max-w-[160px]">{i.domain}</td>
-                    <td className="px-3 py-2.5 text-slate-600 truncate max-w-[140px]">{i.industry || "—"}</td>
-                    <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{i.employees || "—"}</td>
-                    <td className="px-3 py-2.5 text-center"><span className={cx("inline-flex min-w-[40px] justify-center h-7 items-center rounded-lg text-[12.5px] font-bold", scoreCls(i.score))}>{i.score ?? "—"}</span></td>
+                    <td className="px-3 py-2.5 text-slate-600 truncate max-w-[140px]">{i.industry || "Not available"}</td>
+                    <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{i.employees || "Not available"}</td>
+                    <td className="px-3 py-2.5 text-center"><span className={cx("inline-flex min-w-[40px] justify-center h-7 items-center rounded-lg text-[12.5px] font-bold", scoreCls(i.score))}>{i.score ? i.score : "Not scored"}</span></td>
                     <td className="px-3 py-2.5 text-center">
                       <button type="button" onClick={() => add([i])} disabled={busy === k(i)} className="h-8 px-3.5 rounded-lg border border-indigo-200 text-[12.5px] font-semibold text-indigo-600 hover:bg-indigo-50 disabled:opacity-50">{busy === k(i) ? "Adding…" : "Add"}</button>
                     </td>
@@ -106,7 +106,7 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
       {tab === "upload" && (
         <div className="text-center py-6">
           <span className="mx-auto w-14 h-14 rounded-2xl bg-sky-50 text-sky-600 grid place-items-center"><FileSpreadsheet size={26} /></span>
-          <p className="mt-3 text-[15px] font-bold text-slate-900">Upload a sheet of accounts</p>
+          <p className="mt-3 text-[15px] font-bold text-slate-900">Upload a sheet of companies</p>
           <p className="mt-1 text-[13.5px] text-slate-500 max-w-md mx-auto">CSV or Excel. You&apos;ll map your columns to the required fields (marked REQ) before anything is imported. New accounts are scored against your active ICP profiles and appear in Accounts.</p>
           <div className="mt-5"><Btn variant="primary" onClick={() => { onClose(); ctx.openUpload(); }} icon={<FileSpreadsheet size={16} />}>Choose file</Btn></div>
         </div>
@@ -115,9 +115,9 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
       {tab === "manual" && (
         <div className="text-center py-6">
           <span className="mx-auto w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Plus size={26} /></span>
-          <p className="mt-3 text-[15px] font-bold text-slate-900">Add one account by hand</p>
-          <p className="mt-1 text-[13.5px] text-slate-500 max-w-md mx-auto">Enter the company and its website. It&apos;s saved to your database, scored and added straight to your Active TAL.</p>
-          <div className="mt-5"><Btn variant="primary" onClick={() => setManual(true)} icon={<Plus size={16} />}>Enter account details</Btn></div>
+          <p className="mt-3 text-[15px] font-bold text-slate-900">Add one company by hand</p>
+          <p className="mt-1 text-[13.5px] text-slate-500 max-w-md mx-auto">Enter the company and its website. It&apos;s saved to your database, scored and added straight to your Target List.</p>
+          <div className="mt-5"><Btn variant="primary" onClick={() => setManual(true)} icon={<Plus size={16} />}>Enter company details</Btn></div>
         </div>
       )}
     </Modal>
@@ -127,7 +127,7 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
 export function ReplaceModal({ ctx, rows, onClose, onDone }: { ctx: Ctx; rows: Array<{ projectId: string; domain: string; name: string; score: number | null }>; onClose: () => void; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title="Replace accounts" subtitle={`Archive ${rows.length === 1 ? rows[0].name : `${rows.length} accounts`} and fill the slots with your highest-scoring relevant accounts.`} onClose={onClose}
+    <Modal title="Replace companies" subtitle={`Archive ${rows.length === 1 ? rows[0].name : `${rows.length} accounts`} and fill the slots with your highest-scoring relevant accounts.`} onClose={onClose}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={async () => {
         setBusy(true);
         const r = await dbPost(ctx.actor, { action: "replace", items: rows.map(itemOf) });

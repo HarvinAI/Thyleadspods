@@ -69,12 +69,12 @@ export function scoreCls(n: number | null): string {
 }
 
 export function ScorePill({ n }: { n: number | null }) {
-  return <span className={cx("inline-flex items-center justify-center min-w-[42px] h-7 px-2 rounded-lg text-[13px] font-bold tabular-nums", scoreCls(n))}>{n == null ? "—" : n}</span>;
+  return <span className={cx("inline-flex items-center justify-center min-w-[42px] h-7 px-2 rounded-lg tabular-nums whitespace-nowrap", n == null || n === 0 ? "text-[12px] font-semibold bg-slate-100 text-slate-500" : cx("text-[13px] font-bold", scoreCls(n)))}>{n == null || n === 0 ? "Not scored" : n}</span>;
 }
 
 const CONF: Record<Confidence, string> = { High: "bg-emerald-50 text-emerald-700", Medium: "bg-amber-50 text-amber-700", Low: "bg-rose-50 text-rose-600" };
 export function ConfidencePill({ c }: { c: Confidence | null }) {
-  if (!c) return <span className="text-slate-400">—</span>;
+  if (!c) return <span className="text-[12.5px] text-slate-400">Not available</span>;
   return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold", CONF[c])}>{c}</span>;
 }
 
@@ -84,7 +84,7 @@ const STATUS: Record<FitStatus, { label: string; cls: string }> = {
   not_relevant: { label: "Not Relevant", cls: "bg-rose-50 text-rose-600" },
 };
 export function StatusPill({ s }: { s: FitStatus | null }) {
-  if (!s) return <span className="text-slate-400">—</span>;
+  if (!s) return <span className="text-[12.5px] text-slate-400">Not available</span>;
   return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap", STATUS[s].cls)}>{STATUS[s].label}</span>;
 }
 
@@ -94,12 +94,12 @@ const PRIO: Record<TalPriority, { label: string; cls: string }> = {
   low: { label: "Low", cls: "bg-rose-50 text-rose-600" },
 };
 export function PriorityPill({ p }: { p: TalPriority | null }) {
-  if (!p) return <span className="text-slate-400">—</span>;
+  if (!p) return <span className="text-[12.5px] text-slate-400">Not available</span>;
   return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold", PRIO[p].cls)}>{PRIO[p].label}</span>;
 }
 
 export function MissingChips({ items }: { items: string[] }) {
-  if (items.length === 0) return <span className="text-slate-400">—</span>;
+  if (items.length === 0) return <span className="text-[12.5px] text-slate-400">Not available</span>;
   return (
     <span className="inline-flex flex-wrap gap-1">
       {items.slice(0, 2).map((m) => <span key={m} className="inline-flex items-center h-6 px-2 rounded-md bg-amber-50 text-amber-700 text-[11.5px] font-semibold whitespace-nowrap">{m}</span>)}
@@ -207,7 +207,7 @@ export function UsageBar({ used, limit, compact }: { used: number; limit: number
   return (
     <div className={cx("min-w-0", compact ? "w-[220px]" : "w-[300px]")}>
       <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
-        <span className="font-semibold text-slate-600">Active TAL Usage</span>
+        <span className="font-semibold text-slate-600">Target List Usage</span>
         <span className="text-slate-500 tabular-nums"><b className="text-slate-800">{used.toLocaleString()}</b> / {limit.toLocaleString()}</span>
       </div>
       <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div className={cx("h-full rounded-full", tone)} style={{ width: `${Math.max(pct, used ? 2 : 0)}%` }} /></div>

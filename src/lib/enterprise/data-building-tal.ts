@@ -265,7 +265,7 @@ export function exportTal(rows: TalRow[], leadsByKey: Map<string, SdrLeadRow[]>,
   if (spec.format === "xlsx") {
     const ws = XLSX.utils.aoa_to_sheet([head, ...body]);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Active TAL");
+    XLSX.utils.book_append_sheet(wb, ws, "Target List");
     const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
     return { body: buf, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: "active-tal.xlsx" };
   }

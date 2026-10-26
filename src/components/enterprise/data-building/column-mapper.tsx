@@ -15,7 +15,7 @@ const NONE = "__none__";
 
 export const ACCT_PREFIX = "acct_";
 const ACCOUNT_IN_LEADS: BuildField[] = ACCOUNT_FIELDS.filter((f) => f.key !== "company_name" && f.key !== "domain")
-  .map((f) => ({ ...f, key: `${ACCT_PREFIX}${f.key}`, label: `${f.label} (account)`, optional: true, enrichable: true, aliases: f.key === "location" || f.key === "country" ? [] : f.aliases.filter((a) => !["name", "company", "type", "model", "size", "url", "web", "site", "linkedin", "linkedin url"].includes(a)) }));
+  .map((f) => ({ ...f, key: `${ACCT_PREFIX}${f.key}`, label: `${f.label} (company)`, optional: true, enrichable: true, aliases: f.key === "location" || f.key === "country" ? [] : f.aliases.filter((a) => !["name", "company", "type", "model", "size", "url", "web", "site", "linkedin", "linkedin url"].includes(a)) }));
 
 export function allFieldsFor(kind: "accounts" | "leads", u?: SheetUpload | null): BuildField[] {
   const base = kind === "accounts" ? ACCOUNT_FIELDS : [...LEAD_FIELDS, ...ACCOUNT_IN_LEADS];
@@ -88,7 +88,7 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
   const phone = f.key === "phone";
   const sample = cov.column ? String(u.rows.find((r) => String(r[cov.column] ?? "").trim())?.[cov.column] ?? "") : "";
   const status = !cov.column
-    ? phone ? { text: "Reveal phones from the leads list", cls: "text-indigo-600", icon: Sparkles } : { text: added ? "Harvin will research this" : "Harvin will fill this", cls: "text-indigo-600", icon: Sparkles }
+    ? phone ? { text: "Reveal phones from the people list", cls: "text-indigo-600", icon: Sparkles } : { text: added ? "Harvin will research this" : "Harvin will fill this", cls: "text-indigo-600", icon: Sparkles }
     : cov.pct === 100 ? { text: "Complete", cls: "text-emerald-600", icon: CheckCircle2 }
       : { text: phone ? `${cov.pct}% filled` : `${cov.pct}% filled · Harvin fills the rest`, cls: "text-indigo-600", icon: Sparkles };
   const Icon = status.icon;
@@ -111,7 +111,7 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
           </span>
         </div>
       </td>
-      <td className="px-4 py-3 align-middle text-[12.5px] text-slate-500 max-w-[220px] truncate" title={sample}>{sample || "—"}</td>
+      <td className="px-4 py-3 align-middle text-[12.5px] text-slate-500 max-w-[220px] truncate" title={sample}>{sample || "No sample"}</td>
       <td className="px-4 py-3 align-middle">
         <span className={cx("inline-flex items-center gap-1.5 text-[12.5px] font-semibold whitespace-nowrap", status.cls)}><Icon size={14} />{status.text}</span>
         {note && <span className="block text-[11.5px] text-slate-500 mt-0.5">{note}</span>}

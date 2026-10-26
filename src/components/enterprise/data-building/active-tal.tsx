@@ -39,7 +39,7 @@ const COLS: Array<{ key: string; label: string; sort?: string; always?: boolean 
   { key: "priority", label: "Priority", sort: "priority" },
   { key: "owner", label: "Owner", sort: "owner" },
   { key: "territory", label: "Territory" },
-  { key: "stakeholders", label: "Leads", sort: "stakeholders" },
+  { key: "stakeholders", label: "People", sort: "stakeholders" },
   { key: "contactable", label: "Contactable", sort: "contactable" },
   { key: "signals", label: "Signals", sort: "signals" },
   { key: "outreach", label: "Outreach" },
@@ -103,12 +103,12 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
   );
   const o = options;
   const SECTIONS: Array<{ key: string; label: string; icon: React.ComponentType<{ size?: number }> }> = [
-    { key: "profile", label: "Account Profile", icon: Building2 },
+    { key: "profile", label: "Company Profile", icon: Building2 },
     { key: "intel", label: "Harvin Intelligence", icon: Sparkles },
     { key: "owner", label: "Ownership", icon: Users },
-    { key: "stake", label: "Lead Coverage", icon: UserCog },
+    { key: "stake", label: "People Coverage", icon: UserCog },
     { key: "engage", label: "Engagement", icon: Radio },
-    { key: "tal", label: "TAL", icon: Target },
+    { key: "tal", label: "Target List", icon: Target },
     { key: "data", label: "Data Quality", icon: ShieldCheck },
   ].filter((x) => include.includes(x.key));
   const applied = PANEL_KEYS.filter((k) => f[k]).length;
@@ -161,9 +161,9 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
           )}
           {sec === "stake" && (
             <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-5">
-              <Field2 label="Leads (at least)">{pick("stakeMin", [["1", "1+"], ["2", "2+"], ["3", "3+"], ["5", "5+"], ["10", "10+"]])}</Field2>
+              <Field2 label="People (at least)">{pick("stakeMin", [["1", "1+"], ["2", "2+"], ["3", "3+"], ["5", "5+"], ["10", "10+"]])}</Field2>
               <Field2 label="Contactable (at least)">{pick("contactableMin", [["1", "1+"], ["2", "2+"], ["3", "3+"], ["5", "5+"]])}</Field2>
-              <div className="@min-[700px]:col-span-2"><Toggle on={f.card === "nostake"} onChange={(v) => set("card", v ? "nostake" : "")} label="Only accounts without leads" /></div>
+              <div className="@min-[700px]:col-span-2"><Toggle on={f.card === "nostake"} onChange={(v) => set("card", v ? "nostake" : "")} label="Only companies without people" /></div>
             </div>
           )}
           {sec === "engage" && (
@@ -180,7 +180,7 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
                   options={(profiles || []).map((p) => p.name)} placeholder="Select profiles" />
               </Field2>
               <Field2 label="Priority">{multi("priority", ["high", "medium", "low"], "Any priority")}</Field2>
-              <Field2 label="Added to TAL within">{pick("addedDays", [["7", "7 days"], ["30", "30 days"], ["90", "90 days"]], "Any time")}</Field2>
+              <Field2 label="Added to Target List within">{pick("addedDays", [["7", "7 days"], ["30", "30 days"], ["90", "90 days"]], "Any time")}</Field2>
             </div>
           )}
           {sec === "data" && (
@@ -215,8 +215,8 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
     onDone();
   }
   return (
-    <Modal title={`Assign ${rows.length.toLocaleString()} Account${rows.length === 1 ? "" : "s"}`} subtitle={`Selected accounts ${rows.length.toLocaleString()}`} onClose={onClose} width={620}
-      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Assign Accounts</PrimaryBtn></>}>
+    <Modal title={`Assign ${rows.length.toLocaleString()} Compan${rows.length === 1 ? "y" : "ies"}`} subtitle={`Selected companies ${rows.length.toLocaleString()}`} onClose={onClose} width={620}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Assign Companies</PrimaryBtn></>}>
       {owners.length === 0 ? <p className="text-[13.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">There are no SDRs on your team yet. Add SDRs from Team Settings first.</p> : (
         <div className="space-y-5">
           <p className="text-[14px] font-bold text-slate-900">Assignment Options</p>
@@ -227,7 +227,7 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
               <option value="unassigned">Unassigned</option>
             </select>
             <label className="flex items-start gap-3 cursor-pointer"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-5 h-5 mt-0.5 accent-[#C94C1E]" />
-              <span><span className="block text-[14px] font-semibold text-slate-800">Distribute across team</span><span className="block text-[12.5px] text-slate-500">Automatically distribute accounts</span></span></label>
+              <span><span className="block text-[14px] font-semibold text-slate-800">Distribute across team</span><span className="block text-[12.5px] text-slate-500">Automatically distribute companies</span></span></label>
             <select value={strategy} onChange={(e) => setStrategy(e.target.value as "even" | "balance")} disabled={mode !== "distribute"} className={cx(inputCls, "disabled:opacity-50")} aria-label="Distribution">
               <option value="even">Evenly</option>
               <option value="balance">Balance by current load</option>
@@ -244,7 +244,7 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
             </div>
           )}
           <div className="space-y-3 pt-1">
-            <Toggle on={stake} onChange={setStake} label="Reassign their leads as well" sub="Their leads show the new owner in Leads" />
+            <Toggle on={stake} onChange={setStake} label="Reassign their people as well" sub="Their people show the new owner in People" />
             <Toggle on={notify} onChange={setNotify} label="Notify SDRs about the assignment" sub="Each SDR gets a notification with their count" />
           </div>
           {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
@@ -286,13 +286,13 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
     </label>
   );
   return (
-    <Modal title="Export Accounts" onClose={onClose} width={760}
+    <Modal title="Export Companies" onClose={onClose} width={760}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Export</PrimaryBtn></>}>
       <div className="grid grid-cols-1 @min-[600px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-6">
         <div className="space-y-5">
           <div className="space-y-2.5">
             <p className="text-[14px] font-bold text-slate-900">Export options</p>
-            {radio("all", `All Active TAL (${total.toLocaleString()} accounts)`)}
+            {radio("all", `All Target List (${total.toLocaleString()} accounts)`)}
             {radio("filtered", `Current filtered view (${filtered.toLocaleString()} accounts)`)}
             {radio("selected", `Selected accounts (${selected.length.toLocaleString()} accounts)`, selected.length === 0)}
           </div>
@@ -308,7 +308,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
           <div className="space-y-2.5">
             <p className="text-[14px] font-bold text-slate-900">Export structure</p>
             {box("stakeholders", "Leads (basic info)")}{box("emails", "Email addresses")}{box("phones", "Phone numbers")}{box("engagement", "Engagement activity")}
-            <p className="text-[12px] text-slate-500">With leads, emails or phones ticked you get one row per lead.</p>
+            <p className="text-[12px] text-slate-500">With people, emails or phones ticked you get one row per person.</p>
           </div>
           <div>
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Format</p>
@@ -396,9 +396,9 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
     <>
       <Btn onClick={() => setModal("export")} icon={<Download size={16} />} className="h-11">Export</Btn>
       <KebabMenu width={230} trigger={<span className="grid place-items-center w-11 h-11 rounded-xl border border-slate-200 bg-white"><MoreHorizontal size={18} /></span>} items={[
-        { label: "Add accounts", icon: Plus, onClick: () => setModal("add") },
-        { label: "Assign accounts", icon: UserCog, hidden: !head, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts to assign."); return; } setTarget(selected); setModal("assign"); } },
-        { label: "Replace accounts", icon: Repeat, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts you want to replace."); return; } setTarget(selected); setModal("replace"); } },
+        { label: "Add companies", icon: Plus, onClick: () => setModal("add") },
+        { label: "Assign companies", icon: UserCog, hidden: !head, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts to assign."); return; } setTarget(selected); setModal("assign"); } },
+        { label: "Replace companies", icon: Repeat, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts you want to replace."); return; } setTarget(selected); setModal("replace"); } },
         { label: "Upload sheet", icon: Plus, onClick: ctx.openUpload },
       ]} />
     </>
@@ -417,12 +417,12 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       case "priority": return <span onClick={(e) => e.stopPropagation()}><KebabMenu width={150} trigger={<PriorityPill p={r.priority} />} items={(["high", "medium", "low"] as TalPriority[]).map((p) => ({ label: p[0].toUpperCase() + p.slice(1), icon: Flag, onClick: () => setPrio([r], p) }))} /></span>;
       case "owner": return r.ownerName ? <span className="flex items-center gap-2 min-w-0"><Avatar name={r.ownerName} size={26} /><span className="truncate max-w-[120px]">{r.ownerName}</span></span>
         : <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-slate-100 text-slate-500 text-[12.5px] font-semibold">Unassigned</span>;
-      case "territory": return <span className="whitespace-nowrap text-slate-600">{r.territory || "—"}</span>;
+      case "territory": return <span className="whitespace-nowrap text-slate-600">{r.territory || "Not available"}</span>;
       case "stakeholders": return <People names={r.people} total={r.stakeholders} />;
       case "contactable": return <span className={cx("inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-full text-[12.5px] font-bold", r.contactable >= 3 ? "bg-emerald-50 text-emerald-700" : r.contactable > 0 ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-600")}>{r.contactable}</span>;
       case "signals": return <span className="inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-full bg-slate-100 text-slate-700 text-[12.5px] font-bold">{r.signals}</span>;
       case "outreach": return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap", OUTREACH_CLS[r.outreach] || "bg-slate-100 text-slate-600")}>{r.outreach}</span>;
-      case "activity": return <span className="whitespace-nowrap text-slate-500" title={r.lastActivityText}>{r.lastActivity ? fmtAgo(r.lastActivity) : "—"}</span>;
+      case "activity": return <span className="whitespace-nowrap text-slate-500" title={r.lastActivityText}>{r.lastActivity ? fmtAgo(r.lastActivity) : "Not available"}</span>;
     }
     return null;
   };
@@ -442,7 +442,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
       {filters.card === "review" && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">
-          <span className="flex-1">Showing Active TAL accounts that no longer meet your ICP or are missing key data.</span>
+          <span className="flex-1">Showing Target List companies that no longer meet your ICP or are missing key data.</span>
           <button type="button" onClick={() => setF("card", "")} className="font-semibold underline underline-offset-2">Show all</button>
         </div>
       )}
@@ -451,7 +451,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
           <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[250px] max-w-full focus-within:border-[#C94C1E]">
             <Search size={15} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
           <FilterSelect label="ICP" value={split(filters.profile).length === 1 ? filters.profile : ""} onChange={(v) => setF("profile", v)} allLabel="All" options={(data?.profileOptions || []).map((p) => ({ value: p.id, label: p.name }))} />
@@ -497,9 +497,9 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
         )}
 
         {data && k?.all === 0 ? (
-          <EmptyState icon={<Sparkles size={26} />} title="Your Active TAL is empty"
-            body="Add the accounts you want your team to work. Pick the best matches from Recommendations, search your database, or upload a sheet."
-            action={<><Btn variant="primary" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review Recommendations</Btn><Btn onClick={() => setModal("add")} icon={<Plus size={16} />}>Add Accounts</Btn></>} />
+          <EmptyState icon={<Sparkles size={26} />} title="Your Target List is empty"
+            body="Add the companies you want your team to work. Pick the best matches from Recommendations, search your database, or upload a sheet."
+            action={<><Btn variant="primary" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review Recommendations</Btn><Btn onClick={() => setModal("add")} icon={<Plus size={16} />}>Add Companies</Btn></>} />
         ) : (
           <TableShell>
             <table className="w-full" style={{ minWidth: 260 + shown.length * 110 }}>
@@ -518,7 +518,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
               </thead>
               <tbody>
                 {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={shown.length + 2} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-                {data && rows.length === 0 && <tr><td colSpan={shown.length + 2} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No TAL accounts match these filters.</td></tr>}
+                {data && rows.length === 0 && <tr><td colSpan={shown.length + 2} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No Target List companies match these filters.</td></tr>}
                 {rows.map((r) => {
                   const on = checked.has(key(r));
                   return (
@@ -527,11 +527,11 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
                       {shown.map((c) => <td key={c.key} className={tdCls}>{cell(c.key, r)}</td>)}
                       <td className={cx(tdCls, "text-center")} onClick={(e) => e.stopPropagation()}>
                         <KebabMenu trigger={<MoreVertical size={17} />} items={[
-                          { label: "View account", icon: Eye, onClick: () => ctx.openAccount(r) },
+                          { label: "View company", icon: Eye, onClick: () => ctx.openAccount(r) },
                           { label: "Assign", icon: UserCog, hidden: !head, onClick: () => { setTarget([r]); setModal("assign"); } },
                           { label: "Move to ICP", icon: Shuffle, onClick: () => { setTarget([r]); setModal("move"); } },
                           { label: "Replace", icon: Repeat, onClick: () => { setTarget([r]); setModal("replace"); } },
-                          { label: "Remove from TAL", icon: UserMinus, onClick: () => remove([r]) },
+                          { label: "Remove from Target List", icon: UserMinus, onClick: () => remove([r]) },
                           { label: "Add to DNC", icon: ShieldBan, danger: true, onClick: () => addDnc(ctx, [r]) },
                         ]} />
                       </td>
@@ -544,7 +544,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
         )}
         {data && data.total > 0 && (
           <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
-            summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} accounts`} />
+            summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />
         )}
       </section>
 

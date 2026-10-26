@@ -334,7 +334,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
             {errors.name && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.name}</p>}
           </div>
           <div>
-            <Label required hint="The companies you want as customers. This text guides how every account is scored.">Target customer description</Label>
+            <Label required hint="The companies you want as customers. This text guides how every company is scored.">Target customer description</Label>
             <textarea value={value.customerProfile} onChange={(e) => set("customerProfile", e.target.value)} rows={3}
               placeholder="Mid-market fintech companies in India with 200–2,000 employees that sell to SMBs"
               className={cx("w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] resize-y focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/5", errors.customerProfile ? "border-rose-300" : "border-slate-300")} />
@@ -393,7 +393,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
       </Section>
 
       {targeting && (
-        <Section title="Lead titles" sub="Rank the roles to find at each account. Harvin searches only these titles, in this order, and stops once it has 5 people.">
+        <Section title="Job titles" sub="Rank the roles to find at each company. Harvin searches only these titles, in this order, and stops once it has 5 people.">
           <TitlesField value={value.titles} onChange={(v) => set("titles", v)} error={errors.titles} />
         </Section>
       )}

@@ -81,7 +81,7 @@ function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: () => voi
           {stat("Estimated finish", clock(eta))}
           {stat("Batches", `${run.batches.done} of ${run.batches.total || "–"}`)}
         </div>
-        <p className="mt-4 text-[12.5px] text-slate-500">This runs in the background, so you can leave this page. Time depends on the number of accounts and how busy the enrichment service is.</p>
+        <p className="mt-4 text-[12.5px] text-slate-500">This runs in the background, so you can leave this page. Time depends on the number of companies and how busy the enrichment service is.</p>
       </section>
       <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
@@ -98,9 +98,9 @@ function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: () => voi
                     <td className="px-5 py-3 text-slate-400 tabular-nums">{i + 1}</td>
                     <td className={cx("px-5 py-3 font-medium", s.status === "pending" ? "text-slate-400" : "text-slate-900")}>{s.label}</td>
                     <td className="px-5 py-3"><span className={cx("inline-flex items-center gap-1.5 h-6 px-2 rounded-md text-[12px] font-medium", st.cls)}>{s.status === "running" && <Loader2 size={12} className="animate-spin" />}{st.label}</span></td>
-                    <td className="px-5 py-3 text-slate-600">{s.detail || "—"}</td>
-                    <td className="px-5 py-3 text-slate-500 tabular-nums">{s.startedAt ? clock(new Date(s.startedAt).getTime()) : "—"}</td>
-                    <td className="px-5 py-3 text-slate-500 tabular-nums">{s.startedAt ? fmtDur(dur) : "—"}</td>
+                    <td className="px-5 py-3 text-slate-600">{s.detail || ""}</td>
+                    <td className="px-5 py-3 text-slate-500 tabular-nums">{s.startedAt ? clock(new Date(s.startedAt).getTime()) : "Not started"}</td>
+                    <td className="px-5 py-3 text-slate-500 tabular-nums">{s.startedAt ? fmtDur(dur) : ""}</td>
                   </tr>
                 );
               })}
@@ -113,7 +113,7 @@ function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: () => voi
 }
 
 function CellView({ c, link }: { c: Cell | undefined; link?: boolean }) {
-  if (!c || c.state === "missing") return <span className="text-slate-300" title="Not available">—</span>;
+  if (!c || c.state === "missing") return <span className="text-[12.5px] text-slate-400">Not available</span>;
   const href = /^https?:\/\//i.test(c.value) ? c.value : `https://${c.value}`;
   const body = link ? <a href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-slate-700 hover:text-slate-900 hover:underline"><LinkedInGlyph size={14} />Open</a> : <span className="truncate">{c.value}</span>;
   return (
@@ -180,7 +180,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   }
 
   async function add(all = false) {
-    if (!all && picked.size === 0) { ctx.say(false, "Select the accounts you want in your Active TAL."); return; }
+    if (!all && picked.size === 0) { ctx.say(false, "Select the accounts you want in your Target List."); return; }
     setBusy(true);
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "addToTal", id, domains: Array.from(picked.keys()), all }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
@@ -211,7 +211,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
       {run.leadMode === "selected" && !run.counts.leadsFound && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[13px] text-slate-700">
           <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Users size={15} /></span>
-          <span className="flex-1 min-w-[220px]"><b className="text-slate-900">Your accounts are scored.</b> Select the ones you want to work, then click <b>Find leads</b> in the bar below. Use <b>Strong fit</b> to see the best matches first.</span>
+          <span className="flex-1 min-w-[220px]"><b className="text-slate-900">Your companies are scored.</b> Select the ones you want to work, then click <b>Find people</b> in the bar below. Use <b>Strong fit</b> to see the best matches first.</span>
         </div>
       )}
       {run.message && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 flex items-center gap-2"><CircleAlert size={15} />{run.message}</p>}
@@ -222,7 +222,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             <Search size={16} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={filter === "leads" ? "Search leads, titles or accounts…" : "Search accounts or domains…"} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
           </label>
-          {[["all", "All accounts"], ["fit", "Strong fit"], ["pending", "Not in TAL yet"], ["excluded", "Excluded"], ["leads", "Leads"]].map(([k, l]) => (
+          {[["all", "All accounts"], ["fit", "Strong fit"], ["pending", "Not in Target List yet"], ["excluded", "Excluded"], ["leads", "Leads"]].map(([k, l]) => (
             <button key={k} type="button" onClick={() => pick(k)}
               className={cx("h-9 px-3.5 rounded-full border text-[13px] font-semibold", filter === k ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
           ))}
@@ -233,7 +233,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
           )}
           <div className="ml-auto flex items-center gap-3 text-[12px] text-slate-500">
             <span className="inline-flex items-center gap-1.5"><span className="w-0.5 h-3.5 bg-[#C94C1E]" />Filled by Harvin</span>
-            <span className="inline-flex items-center gap-1.5"><span className="text-slate-300">—</span>Unavailable</span>
+            <span className="inline-flex items-center gap-1.5 text-slate-400">Not available: nothing found</span>
             <div className="relative">
               <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={15} />} className="h-9">Export</Btn>
               {exportOpen && (
@@ -255,11 +255,11 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                 onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) selectable.forEach((i) => n.delete(i.domain)); else selectable.forEach((i) => n.set(i.domain, i.leads.length)); return n; })} /></th>
               <th className="px-3 py-3">Company</th><th className="px-3 py-3">Fit</th>
               {fields.map((f) => <th key={f.key} className="px-3 py-3 whitespace-nowrap">{f.label}</th>)}
-              <th className="px-3 py-3">Leads</th><th className="px-3 py-3">Status</th>
+              <th className="px-3 py-3">People</th><th className="px-3 py-3">Status</th>
             </tr></thead>
             <tbody>
               {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={fields.length + 5} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-              {data && items.length === 0 && <tr><td colSpan={fields.length + 5} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No accounts here.</td></tr>}
+              {data && items.length === 0 && <tr><td colSpan={fields.length + 5} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No companies here.</td></tr>}
               {items.map((a) => {
                 const on = picked.has(a.domain);
                 const isOpen = open.has(a.domain);
@@ -272,7 +272,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                       <td className="px-3 py-3" title={a.reason}><span className="inline-flex items-center gap-2"><ScorePill n={a.score} />{a.confidence && <span className="text-[11.5px] text-slate-400 capitalize">{a.confidence}</span>}</span></td>
                       {fields.map((f) => <td key={f.key} className="px-3 py-3 text-[13px]"><CellView c={a.fields[f.key]} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-3 py-3">
-                        {finding?.has(a.domain) && a.leads.length === 0 ? <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-indigo-50 text-indigo-700 text-[12.5px] font-semibold whitespace-nowrap"><Loader2 size={13} className="animate-spin" />Finding leads…</span> :
+                        {finding?.has(a.domain) && a.leads.length === 0 ? <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-indigo-50 text-indigo-700 text-[12.5px] font-semibold whitespace-nowrap"><Loader2 size={13} className="animate-spin" />Finding people…</span> :
                         <button type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; })} disabled={a.leads.length === 0}
                           className={cx("inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12.5px] font-semibold", a.leads.length ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-50 text-slate-400")}>
                           <Users size={13} />{a.leads.length}{a.leads.length > 0 && (isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />)}
@@ -280,7 +280,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                         </button>}
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
-                        {a.inTal ? <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-[12.5px] font-semibold"><CheckCircle2 size={13} />In Active TAL</span>
+                        {a.inTal ? <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-[12.5px] font-semibold"><CheckCircle2 size={13} />In Target List</span>
                           : a.excluded ? <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-rose-50 text-rose-600 text-[12.5px] font-semibold">{a.excluded}</span>
                             : <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-slate-100 text-slate-600 text-[12.5px] font-semibold">Recommendation</span>}
                       </td>
@@ -291,11 +291,11 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                         <td colSpan={fields.length + 4} className="px-3 py-3">
                           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                             <table className="w-full">
-                              <thead><tr className="text-left text-[12px] font-semibold text-slate-500 bg-slate-50"><th className="px-3 py-2">Lead</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">Phone</th><th className="px-3 py-2">LinkedIn</th><th className="px-3 py-2">Source</th></tr></thead>
+                              <thead><tr className="text-left text-[12px] font-semibold text-slate-500 bg-slate-50"><th className="px-3 py-2">Person</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">Phone</th><th className="px-3 py-2">LinkedIn</th><th className="px-3 py-2">Source</th></tr></thead>
                               <tbody>
                                 {a.leads.map((l) => (
                                   <tr key={l.key} className="border-t border-slate-100 text-[13px]">
-                                    <td className="px-3 py-2"><span className="flex items-center gap-2"><PersonIcon /><span className="font-semibold text-slate-800">{l.name || "—"}</span></span></td>
+                                    <td className="px-3 py-2"><span className="flex items-center gap-2"><PersonIcon /><span className="font-semibold text-slate-800">{l.name || "Not available"}</span></span></td>
                                     <td className="px-3 py-2"><CellView c={l.fields.job_title} /></td>
                                     <td className="px-3 py-2">{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
                                     <td className="px-3 py-2">{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
@@ -315,7 +315,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </tbody>
           </table>
         </div>
-        {data && data.total > 0 && <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} accounts`} />}
+        {data && data.total > 0 && <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />}
         </>)}
       </section>
 
@@ -329,7 +329,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </div>
             {run.journey === "enrich" && <Btn title={picked.size ? `Up to ${picked.size.toLocaleString()} credits: 1 per account with leads found` : undefined} onClick={findLeads} busy={busy} disabled={picked.size === 0} icon={<Users size={15} />} className="h-11">Find leads{picked.size ? ` (${picked.size.toLocaleString()})` : ""}</Btn>}
             {(c?.fit || 0) > 0 && <Btn onClick={() => add(true)} busy={busy} className="h-11">Add all strong fits</Btn>}
-            <Btn variant="primary" onClick={() => add(false)} busy={busy} disabled={picked.size === 0} className="h-11 px-6">Add Selected Accounts to Active TAL</Btn>
+            <Btn variant="primary" onClick={() => add(false)} busy={busy} disabled={picked.size === 0} className="h-11 px-6">Add Selected Companies to Target List</Btn>
           </div>
         </div>
       </div>
@@ -384,14 +384,14 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
           <button type="button" onClick={() => setPicked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
         </div>
       )}
-      <SelectAllBar noun="leads" pageCount={items.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
+      <SelectAllBar noun="people" pageCount={items.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
         busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setPicked(new Map())} />
       <div className="overflow-x-auto">
         <table className="w-full" style={{ minWidth: 1080 + (data?.profileFields?.length || 0) * 170 }}>
           <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50/70 border-b border-slate-200">
             <th className="px-3 py-3 w-12"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && items.some((l) => picked.has(rk(l)))}
               onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) items.forEach((l) => n.delete(rk(l))); else items.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-            <th className="px-4 py-3">Lead</th><th className="px-3 py-3">Account</th><th className="px-3 py-3">Title</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Phone</th><th className="px-3 py-3">LinkedIn</th>{(data?.profileFields || []).map((f) => <th key={f.key} className="px-3 py-3 whitespace-nowrap">{f.label}</th>)}<th className="px-3 py-3">Source</th>
+            <th className="px-4 py-3">Person</th><th className="px-3 py-3">Company</th><th className="px-3 py-3">Title</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Phone</th><th className="px-3 py-3">LinkedIn</th>{(data?.profileFields || []).map((f) => <th key={f.key} className="px-3 py-3 whitespace-nowrap">{f.label}</th>)}<th className="px-3 py-3">Source</th>
           </tr></thead>
           <tbody>
             {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={9} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
@@ -401,7 +401,7 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
               return (
                 <tr key={rk(l)} className={cx("border-b border-slate-100 text-[13px] align-middle", picked.has(rk(l)) && "bg-[#FFFAF7]")}>
                   <td className="px-3 py-2.5"><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
-                  <td className="px-4 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><PersonIcon /><span className="font-semibold text-slate-800 truncate max-w-[200px]">{l.name || "—"}</span></span></td>
+                  <td className="px-4 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><PersonIcon /><span className="font-semibold text-slate-800 truncate max-w-[200px]">{l.name || "Not available"}</span></span></td>
                   <td className="px-3 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={l.accountDomain} name={l.accountName} size={24} rounded="rounded-md" /><span className="min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[200px]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{l.accountDomain}</span></span></span></td>
                   <td className="px-3 py-2.5"><CellView c={l.fields.job_title} /></td>
                   <td className="px-3 py-2.5">{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={contact} />}</td>
@@ -415,7 +415,7 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
           </tbody>
         </table>
       </div>
-      {data && data.total > 0 && <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} leads`} />}
+      {data && data.total > 0 && <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} people`} />}
     </>
   );
 }
@@ -465,7 +465,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   return (
     <div className="max-w-[1600px]">
       <div className="flex items-center justify-between gap-4 mb-2">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={15} />Enrich</button>
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={15} />List</button>
         <HeadCorner />
       </div>
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{error}</p>}
@@ -484,7 +484,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
             </div>
           </div>
           {running && !finding && <Progress run={run} onCancel={cancel} cancelling={cancelling} />}
-          {finding?.has("__profiles__") && <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-[13px] text-indigo-800 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading LinkedIn profiles. Lead and company details fill in below as they arrive.</p>}
+          {finding?.has("__profiles__") && <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-[13px] text-indigo-800 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading LinkedIn profiles. Person and company details fill in below as they arrive.</p>}
           {!running && run.status === "cancelled" && <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[13.5px] text-slate-700">{run.message || "This build was stopped."}</p>}
           {!running && run.status === "error" && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{run.message || "This build couldn't finish."} {run.errors[0] ? `(${run.errors[0]})` : ""}</p>}
           {!running && showProgress && <div className="mb-6"><StepsList run={run} /></div>}

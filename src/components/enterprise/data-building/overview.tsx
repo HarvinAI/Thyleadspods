@@ -64,12 +64,12 @@ function Attention({ icon: Icon, cls, count, title, sub, action, onClick }: {
 
 export function CapacityModal({ used, limit, onClose }: { used: number; limit: number; onClose: () => void }) {
   return (
-    <Modal title="Add TAL capacity" subtitle={`You're using ${used.toLocaleString()} of ${limit.toLocaleString()} Active TAL slots.`} onClose={onClose}
+    <Modal title="Add Target List capacity" subtitle={`You're using ${used.toLocaleString()} of ${limit.toLocaleString()} Target List slots.`} onClose={onClose}
       footer={<GhostBtn onClick={onClose}>Close</GhostBtn>}>
       <div className="space-y-3 text-[13.5px] text-slate-600">
         <p>Your plan includes {limit.toLocaleString()} actively maintained accounts and {(1000).toLocaleString()} TAL changes a month.</p>
         <p>To raise either limit, email <b className="text-slate-900 select-all">support@harvin.ai</b> with your company name and the capacity you need.</p>
-        <p className="text-[12.5px] text-slate-500">Need room today? Archive or replace low-fit accounts from the Active TAL tab to free slots.</p>
+        <p className="text-[12.5px] text-slate-500">Need room today? Archive or replace low-fit companies from the Target List tab to free slots.</p>
       </div>
     </Modal>
   );
@@ -85,7 +85,7 @@ export default function Overview({ ctx, data, loading, error, onStart }: { ctx: 
     <div className="space-y-6">
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
 
-      <JourneyPicker onPick={onStart} onCompany={() => ctx.go("overview", { mode: "company" })} />
+      <JourneyPicker onPick={onStart} onCompany={() => ctx.go("company")} />
 
       {runs && runs.length > 0 && (
         <section>
@@ -100,20 +100,20 @@ export default function Overview({ ctx, data, loading, error, onStart }: { ctx: 
       )}
 
       <div className="grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1050px]:grid-cols-5 gap-4">
-        <Kpi label="Active Accounts" value={dots(m?.active)} tone="text-emerald-600" sub="In your Active TAL" onClick={() => ctx.go("tal")} />
-        <Kpi label="Net New accounts" value={dots(m?.newRecommendations)} tone="text-[#C94C1E]" sub="High fit, not in Active TAL" onClick={() => ctx.go("candidates", { status: "relevant" })} />
-        <Kpi label="Leads Mapped" value={dots(m?.stakeholders)} tone="text-emerald-600" sub={`${m?.perAccount ?? 0} per account`} onClick={() => ctx.go("leads")} />
-        <Kpi label="Contactable Leads" value={dots(m?.contactable)} tone="text-emerald-600" sub={`${m?.contactablePct ?? 0}% have email or phone`} onClick={() => ctx.go("leads")} />
-        <Kpi label="TAL Changes (This month)" value={dots(m?.changes)} tone="text-[#C94C1E]" sub="Accounts added or moved" onClick={() => ctx.go("activity")} />
+        <Kpi label="Active Companies" value={dots(m?.active)} tone="text-emerald-600" sub="In your Target List" onClick={() => ctx.go("tal")} />
+        <Kpi label="Net New companies" value={dots(m?.newRecommendations)} tone="text-[#C94C1E]" sub="High fit, not in Target List" onClick={() => ctx.go("candidates", { status: "relevant" })} />
+        <Kpi label="People Mapped" value={dots(m?.stakeholders)} tone="text-emerald-600" sub={`${m?.perAccount ?? 0} per company`} onClick={() => ctx.go("leads")} />
+        <Kpi label="Contactable People" value={dots(m?.contactable)} tone="text-emerald-600" sub={`${m?.contactablePct ?? 0}% have email or phone`} onClick={() => ctx.go("leads")} />
+        <Kpi label="Target List Changes (This month)" value={dots(m?.changes)} tone="text-[#C94C1E]" sub="Companies added or moved" onClick={() => ctx.go("activity")} />
       </div>
 
       <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-6 items-start">
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
           <h3 className="px-5 pt-5 pb-2 text-[17px] font-bold text-slate-900">Needs your attention</h3>
           <div className="divide-y divide-slate-100 pb-2">
-            <Attention icon={Sparkles} cls="bg-indigo-50 text-indigo-600" count={a?.recommendations || 0} title="new accounts match your ICP" sub="High fit accounts ready for review" action="Review Recommendations" onClick={() => ctx.go("candidates", { status: "relevant" })} />
-            <Attention icon={TriangleAlert} cls="bg-amber-50 text-amber-600" count={a?.review || 0} title="Active TAL accounts need review" sub="No longer meet criteria or missing key data" action="Review Accounts" onClick={() => ctx.go("tal", { card: "review" })} />
-            <Attention icon={UserRoundSearch} cls="bg-rose-50 text-rose-600" count={a?.noStakeholders || 0} title="accounts have no relevant leads" sub="Find and map key contacts" action="Find Leads" onClick={() => ctx.go("tal", { card: "nostake" })} />
+            <Attention icon={Sparkles} cls="bg-indigo-50 text-indigo-600" count={a?.recommendations || 0} title="new companies match your ICP" sub="High fit companies ready for review" action="Review Recommendations" onClick={() => ctx.go("candidates", { status: "relevant" })} />
+            <Attention icon={TriangleAlert} cls="bg-amber-50 text-amber-600" count={a?.review || 0} title="Target List companies need review" sub="No longer meet criteria or missing key data" action="Review Accounts" onClick={() => ctx.go("tal", { card: "review" })} />
+            <Attention icon={UserRoundSearch} cls="bg-rose-50 text-rose-600" count={a?.noStakeholders || 0} title="companies have no relevant people" sub="Find and map key contacts" action="Find Leads" onClick={() => ctx.go("tal", { card: "nostake" })} />
           </div>
         </section>
 

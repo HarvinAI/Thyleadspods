@@ -110,16 +110,16 @@ function toView(d: Detail): View {
   return {
     name: d.company,
     domain: d.domain,
-    location: profile.location || "—",
-    industry: profile.industry || "—",
-    employees: profile.employees ? `${profile.employees} employees` : "—",
+    location: profile.location || "Not available",
+    industry: profile.industry || "Not available",
+    employees: profile.employees ? `${profile.employees} employees` : "Not available",
     description: d.scoreReasons.map((r) => r.detail).filter(Boolean).slice(0, 2).join(" · ") || `${contactsTotal} contact${contactsTotal === 1 ? "" : "s"} mapped.`,
     fitScore: fit == null ? null : Math.round(fit),
     intentScore: intent == null ? null : Math.round(intent),
     intentDelta: 0,
     engagement: contactsTotal > 5 ? "High" : contactsTotal > 0 ? "Medium" : "Low",
     engagementSub: `${contactsTotal} contact${contactsTotal === 1 ? "" : "s"} · ${d.news.items.length} signal${d.news.items.length === 1 ? "" : "s"}`,
-    lastActivity: latest ? ago(latest.publishedAt) || "—" : "—",
+    lastActivity: latest ? ago(latest.publishedAt) || "Recently" : "None yet",
     lastActivityWhat: latest ? `via ${latest.source || "news"}` : "No recent activity",
     priority,
     reasons: d.scoreReasons,
@@ -131,11 +131,11 @@ function toView(d: Detail): View {
     contacts: people.map((l, i) => ({ name: l.name || l.email || "", title: l.title, email: l.email || "", primary: i === 0 })),
     profile,
     snapshot: [
-      ["Account Owner", profile.owner || "—"],
+      ["Account Owner", profile.owner || "Not available"],
       ["Account Status", inCampaigns.length ? "In Outreach" : "Not Started"],
-      ["Account Executive", d.meetings[0]?.accountManager || "—"],
-      ["Annual Revenue", profile.revenue || "—"],
-      ["Enrichment Source", d.profile.enrichSource || "—"],
+      ["Account Executive", d.meetings[0]?.accountManager || "Not available"],
+      ["Annual Revenue", profile.revenue || "Not available"],
+      ["Enrichment Source", d.profile.enrichSource || "Not available"],
       ["Contacts", String(contactsTotal)],
     ],
     activity: [
@@ -195,7 +195,7 @@ function strengthTone(s: string): Tone { return s === "High" ? "green" : s === "
 function campTone(s: string): Tone { return /active/i.test(s) ? "green" : /plan|draft/i.test(s) ? "blue" : "slate"; }
 
 function fitBand(score: number | null): { label: string; text: string; color: string; stroke: string } {
-  if (score == null) return { label: "Not scored", text: "No fit score in this account's data yet.", color: "text-slate-500", stroke: "#CBD5E1" };
+  if (score == null || score === 0) return { label: "Not scored", text: "No fit score in this account's data yet.", color: "text-slate-500", stroke: "#CBD5E1" };
   if (score >= 70) return { label: "High fit", text: "Strong ICP match across industry, size and signals.", color: "text-emerald-600", stroke: "#22C55E" };
   if (score >= 40) return { label: "Medium fit", text: "Partial ICP match. Some criteria line up.", color: "text-amber-600", stroke: "#F59E0B" };
   return { label: "Low fit", text: "Weak ICP match on the current criteria.", color: "text-[#C94C1E]", stroke: "#C94C1E" };
@@ -236,7 +236,7 @@ function FitRing({ score, size }: { score: number | null; size: number }) {
         <circle cx="50" cy="50" r="40" fill="none" stroke="#E2E8F0" strokeWidth="9" />
         {pct > 0 && <circle cx="50" cy="50" r="40" fill="none" stroke={band.stroke} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(pct / 100) * C} ${C}`} />}
       </svg>
-      <span className="absolute inset-0 grid place-items-center font-bold text-slate-900" style={{ fontSize: size * 0.3 }}>{score == null ? "—" : score}</span>
+      <span className="absolute inset-0 grid place-items-center font-bold text-slate-900" style={{ fontSize: size * 0.3 }}>{score == null || score === 0 ? <span className="text-[13px] font-semibold text-slate-500">Not scored</span> : score}</span>
     </div>
   );
 }
@@ -254,7 +254,7 @@ function ContactRow({ c, company, onCopy, domain, projectId, employees }: { c: C
       <span className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" aria-hidden><UserRound size={19} strokeWidth={1.75} /></span>
       <div className="min-w-[160px] flex-1">
         <p className="text-[14px] font-semibold text-slate-900 truncate" title={c.name}>{c.name}</p>
-        <p className="text-[12.5px] text-slate-600 flex items-center gap-2 min-w-0"><span className="truncate">{c.title || "—"}</span>{c.primary && <span className="shrink-0 text-[11px] font-semibold text-blue-600 bg-blue-50 rounded px-1.5 py-px">Primary</span>}</p>
+        <p className="text-[12.5px] text-slate-600 flex items-center gap-2 min-w-0"><span className="truncate">{c.title || "Not available"}</span>{c.primary && <span className="shrink-0 text-[11px] font-semibold text-blue-600 bg-blue-50 rounded px-1.5 py-px">Primary</span>}</p>
         {c.email && <p className="text-[12.5px] text-slate-500 truncate">{c.email}</p>}
       </div>
       {!c.email && (
@@ -286,7 +286,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const params = useSearchParams();
   const fromRaw = params.get("from") || "";
   const fromDb = !ae && (fromRaw.startsWith("/data-building") || fromRaw.startsWith("/active-tal"));
-  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: fromRaw, label: fromRaw.startsWith("/active-tal") ? "Back to Active TAL" : "Back to Data Building" } : { href: "/accounts", label: "Back to Accounts" };
+  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: fromRaw, label: fromRaw.startsWith("/active-tal") ? "Back to Target List" : "Back to Data Building" } : { href: "/accounts", label: "Back to Accounts" };
   const projectId = params.get("p") || "";
   const [view, setView] = useState<View>(() => demoView(domain));
   const [scanning, setScanning] = useState(false);
@@ -422,10 +422,10 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
     setView((v) => ({
       ...v,
       profile: next,
-      industry: next.industry || "—",
-      location: next.location || "—",
-      employees: next.employees ? `${next.employees} employees` : "—",
-      snapshot: v.snapshot.map(([k, val]) => [k, k === "Account Owner" ? next.owner || "—" : k === "Annual Revenue" ? next.revenue || "—" : val] as [string, string]),
+      industry: next.industry || "Not available",
+      location: next.location || "Not available",
+      employees: next.employees ? `${next.employees} employees` : "Not available",
+      snapshot: v.snapshot.map(([k, val]) => [k, k === "Account Owner" ? next.owner || "Not available" : k === "Annual Revenue" ? next.revenue || "Not available" : val] as [string, string]),
     }));
     setModal("");
     say(true, "Account details saved.");
@@ -489,7 +489,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const drafts = v.pushTargets.filter((t) => !t.smartleadId);
   const priorityValue = priority ? "Priority" : v.priority;
   const KPIS = [
-    { icon: Flame, cls: "bg-orange-50 text-orange-500", label: "Intent Score", value: v.intentScore == null ? "—" : String(v.intentScore), sub: v.intentDelta ? <span className="text-emerald-600 font-semibold">↑ {v.intentDelta}% from last week</span> : "from live signals" },
+    { icon: Flame, cls: "bg-orange-50 text-orange-500", label: "Intent Score", value: v.intentScore == null || v.intentScore === 0 ? "Not scored" : String(v.intentScore), sub: v.intentDelta ? <span className="text-emerald-600 font-semibold">↑ {v.intentDelta}% from last week</span> : "from live signals" },
     { icon: BarChart3, cls: "bg-blue-50 text-blue-600", label: "Engagement", value: v.engagement, sub: v.engagementSub },
     { icon: CalendarCheck, cls: "bg-orange-50 text-orange-500", label: "Last Activity", value: v.lastActivity, sub: v.lastActivityWhat },
     { icon: Star, cls: "bg-amber-50 text-amber-500", label: "Account Priority", value: priorityValue, sub: priority ? "Marked by your team" : v.priority === "High" ? "Reach out this week" : "Keep nurturing" },

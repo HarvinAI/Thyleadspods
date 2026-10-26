@@ -63,7 +63,7 @@ export function CompanyFields({ value, onChange, companyName, error }: { value: 
   );
 }
 
-export default function CompanyProfile({ ctx, first, onDone, onBack }: { ctx: Ctx; first?: boolean; onDone: () => void; onBack: () => void }) {
+export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }: { ctx: Ctx; first?: boolean; embedded?: boolean; onDone: () => void; onBack: () => void }) {
   const { data, context, ready } = useCompanyContext(ctx.actor);
   const [draft, setDraft] = useState<CompanyCtx | null>(null);
   const [error, setError] = useState("");
@@ -84,17 +84,21 @@ export default function CompanyProfile({ ctx, first, onDone, onBack }: { ctx: Ct
 
   return (
     <div className="max-w-[1180px]">
-      <div className="flex items-center justify-between gap-4 mb-3">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button>
-        <HeadCorner />
-      </div>
-      <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{first ? "First, tell Harvin about your company" : "Company profile"}</h1>
-      <p className="text-[14px] text-slate-500 mt-1 mb-6">{first ? "You fill this in once. Harvin uses it for every build, and it stays saved until you change it." : "Used for every build. Changes apply to new builds."}</p>
+      {!embedded && (
+        <>
+          <div className="flex items-center justify-between gap-4 mb-3">
+            <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button>
+            <HeadCorner />
+          </div>
+          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{first ? "First, tell Harvin about your company" : "Company profile"}</h1>
+        </>
+      )}
+      <p className={cx("text-[14px] text-slate-500 mb-6", !embedded && "mt-1")}>{first ? "You fill this in once. Harvin uses it for every build, and it stays saved until you change it." : "Used for every build. Changes apply to new builds."}</p>
       {!draft ? <div className="h-96 rounded-xl bg-slate-100 animate-pulse" /> : (
         <>
           <CompanyFields value={draft} onChange={(v) => { setDraft(v); if (v.overview.trim()) setError(""); }} companyName={data?.company.name} error={error} />
           <Footer>
-            <button type="button" onClick={onBack} className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+            {embedded ? <span /> : <button type="button" onClick={onBack} className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>}
             <button type="button" onClick={() => void save()} disabled={busy}
               className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-slate-900 text-white text-[13.5px] font-semibold hover:bg-slate-800 disabled:opacity-60">
               {busy && <Loader2 size={15} className="animate-spin" />}{first ? "Save and continue" : "Save company profile"}

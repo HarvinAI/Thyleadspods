@@ -90,9 +90,9 @@ export function RunCard({ run, onOpen, onEdit }: { run: Run; onOpen: () => void;
           </>
         ) : (
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-slate-500">
-            <span><b className="text-slate-800 tabular-nums">{(run.counts.resultAccounts || 0).toLocaleString()}</b> accounts</span>
-            <span><b className="text-slate-800 tabular-nums">{(run.counts.leadsFound || 0).toLocaleString()}</b> leads found</span>
-            <span><b className="text-[#C94C1E] tabular-nums">{(run.addedToTal || 0).toLocaleString()}</b> in Active TAL</span>
+            <span><b className="text-slate-800 tabular-nums">{(run.counts.resultAccounts || 0).toLocaleString()}</b> companies</span>
+            <span><b className="text-slate-800 tabular-nums">{(run.counts.leadsFound || 0).toLocaleString()}</b> people found</span>
+            <span><b className="text-[#C94C1E] tabular-nums">{(run.addedToTal || 0).toLocaleString()}</b> in Target List</span>
           </div>
         )}
         <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100">
@@ -114,13 +114,13 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <p className="text-[14px] text-slate-500">Every enrichment and generation you&apos;ve run. Open one to review its results and add accounts to your Active TAL.</p>
+        <p className="text-[14px] text-slate-500">Every enrichment and generation you&apos;ve run. Open one to review its results and add accounts to your Target List.</p>
         <Btn variant="primary" onClick={() => onStart()} icon={<Plus size={17} />} className="h-11 px-5">Build New List</Btn>
       </div>
       {runs === null && <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-2xl bg-slate-100 animate-pulse" />)}</div>}
       {runs && runs.length === 0 && (
         <div className="bg-white rounded-2xl border border-slate-200/80">
-          <EmptyState icon={<Wand2 size={26} />} title="No builds yet" body="Enrich a sheet you already have, or generate accounts and leads from scratch."
+          <EmptyState icon={<Wand2 size={26} />} title="No builds yet" body="Enrich a sheet you already have, or generate companies and people from scratch."
             action={<><Btn variant="primary" onClick={() => onStart("enrich")}>Enrich my data</Btn><Btn onClick={() => onStart("generate")}>Generate from scratch</Btn></>} />
         </div>
       )}

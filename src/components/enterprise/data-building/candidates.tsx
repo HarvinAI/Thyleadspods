@@ -39,7 +39,7 @@ export function MoveModal({ ctx, profiles, rows, onClose, onDone }: { ctx: Ctx; 
   const [id, setId] = useState(profiles[0]?.id || "");
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title="Move to ICP profile" subtitle={`Re-score ${rows.length === 1 ? "this account" : `${rows.length} accounts`} against another profile.`} onClose={onClose}
+    <Modal title="Move to ICP profile" subtitle={`Re-score ${rows.length === 1 ? "this company" : `${rows.length} accounts`} against another profile.`} onClose={onClose}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} disabled={!id} onClick={async () => {
         setBusy(true);
         const r = await dbPost(ctx.actor, { action: "moveProfile", profileId: id, items: rows.map(itemOf) });
@@ -97,12 +97,12 @@ export function DbStat({ label, sub, value, active, onClick, tone = "text-slate-
   );
 }
 
-const dash = <span className="text-slate-300">—</span>;
+const dash = <span className="text-[12.5px] text-slate-400">Not available</span>;
 const linkOf = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`);
 
 const OPT_COLS = [
   { key: "industry", label: "Industry" }, { key: "employees", label: "Employees" }, { key: "revenue", label: "Revenue" },
-  { key: "hq", label: "Headquarters" }, { key: "linkedin", label: "LinkedIn" }, { key: "leads", label: "Leads" }, { key: "owner", label: "SDR" },
+  { key: "hq", label: "Headquarters" }, { key: "linkedin", label: "LinkedIn" }, { key: "leads", label: "People" }, { key: "owner", label: "SDR" },
 ];
 
 export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string }) {
@@ -220,7 +220,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
       {slot && createPortal(<>
           <Btn variant="primary" busy={busy === "active"} onClick={() => bulk("active", selected.length ? selected : rows.filter((r) => r.status === "relevant" && r.state !== "active"))}
             icon={<Plus size={17} />} className="h-11 px-5 order-2" title={selected.length ? "Add the selected accounts" : "Add the relevant accounts on this page"}>
-            Add to Active TAL{selected.length ? ` (${selected.length})` : ""}
+            Add to Target List{selected.length ? ` (${selected.length})` : ""}
           </Btn>
           <div className="relative order-1">
             <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={16} />} className="h-11">Export<ChevronDown size={14} /></Btn>
@@ -234,7 +234,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
       </>, slot)}
 
       <div className="flex flex-wrap items-stretch gap-3 mb-4">
-        <DbStat label="Total accounts discovered" sub="Every account in your database" value={st?.all} active={view.state === "all"} onClick={() => setV("state", "all")} />
+        <DbStat label="Total companies discovered" sub="Every company in your database" value={st?.all} active={view.state === "all"} onClick={() => setV("state", "all")} />
         <DbStat label="Net New" sub={data?.latest ? `First found in your latest build: ${data.latest.name}` : "First found in your latest build"} value={st?.netNew} active={view.state === ""} onClick={() => setV("state", "")} tone="text-[#C94C1E]" />
       </div>
 
@@ -242,7 +242,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
         <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100">
           <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[250px] max-w-full focus-within:border-[#C94C1E]">
             <Search size={15} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
           <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} />
@@ -252,7 +252,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
           <FilterSelect label="Industry" value={panel.industry && !panel.industry.includes("|") ? panel.industry : ""} onChange={(v) => setP("industry", v)} allLabel="All" options={data?.options.industries || []} />
           <FilterSelect label="Location" value={panel.location && !panel.location.includes("|") ? panel.location : ""} onChange={(v) => setP("location", v)} allLabel="All" options={data?.options.countries || []} />
           <FilterSelect label="Show" value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All accounts" : "Net new"}
-            options={[{ value: "all", label: "All accounts" }, { value: "active", label: "In Active TAL" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
+            options={[{ value: "all", label: "All companies" }, { value: "active", label: "In Target List" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
           <button type="button" onClick={() => { setFiltersOpen(true); setColsOpen(false); }}
             className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", moreCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
             <SlidersHorizontal size={14} />More filters{moreCount ? ` (${moreCount})` : ""}
@@ -281,7 +281,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
         {selected.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
-            <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} className="h-8 px-3 text-[12.5px]">Add to Active TAL</Btn>
+            <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} className="h-8 px-3 text-[12.5px]">Add to Target List</Btn>
             <Btn onClick={() => bulk("rejected", selected)} busy={busy === "rejected"} icon={<Ban size={14} />} className="h-8 px-3 text-[12.5px]">Reject</Btn>
             <Btn onClick={() => bulk("archived", selected)} busy={busy === "archived"} icon={<Archive size={14} />} className="h-8 px-3 text-[12.5px]">Archive</Btn>
             <Btn onClick={() => setMove(selected)} icon={<Shuffle size={14} />} className="h-8 px-3 text-[12.5px]">Move to ICP</Btn>
@@ -311,14 +311,14 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                   {show("revenue") && <th className={thCls}>Revenue</th>}
                   {show("hq") && <th className={thCls}>Headquarters</th>}
                   {show("linkedin") && <th className={cx(thCls, "min-w-[170px]")}>LinkedIn</th>}
-                  {show("leads") && <th className={thCls}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">Leads</button></th>}
+                  {show("leads") && <th className={thCls}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">People</button></th>}
                   {show("owner") && <th className={thCls}>{data?.head ? "SDR" : "Stage"}</th>}
                   <th className={cx(thCls, "w-12")} />
                 </tr>
               </thead>
               <tbody>
                 {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={cols} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-                {data && rows.length === 0 && <tr><td colSpan={cols} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No accounts match these filters.</td></tr>}
+                {data && rows.length === 0 && <tr><td colSpan={cols} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No companies match these filters.</td></tr>}
                 {rows.map((r) => {
                   const on = checked.has(key(r));
                   const inTal = r.state === "active";
@@ -364,7 +364,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                       <td className={tdCls} onClick={(e) => e.stopPropagation()}>
                         <KebabMenu trigger={<MoreVertical size={17} />} items={[
                           { label: "View details", icon: Eye, onClick: () => ctx.openAccount(r) },
-                          { label: "Add to Active TAL", icon: Plus, onClick: () => changeState(ctx, [r], "active"), hidden: inTal },
+                          { label: "Add to Target List", icon: Plus, onClick: () => changeState(ctx, [r], "active"), hidden: inTal },
                           { label: "Restore to Net New", icon: RefreshCw, onClick: () => changeState(ctx, [r], "candidate"), hidden: r.state !== "rejected" && r.state !== "archived" },
                           { label: "Reject", icon: Ban, onClick: () => changeState(ctx, [r], "rejected"), hidden: r.state === "rejected" },
                           { label: "Archive", icon: Archive, onClick: () => changeState(ctx, [r], "archived"), hidden: r.state === "archived" },
@@ -382,13 +382,13 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
 
         {data && data.total > 0 && (
           <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
-            summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} accounts`} />
+            summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />
         )}
       </section>
 
       {filtersOpen && (
         <FiltersPanel value={panel} onClose={() => setFiltersOpen(false)} onApply={(f) => { setPanel(Object.fromEntries(Object.entries(f).filter(([, v]) => v))); setPage(1); setFiltersOpen(false); }}
-          include={["profile", "intel", "owner", "stake", "engage", "data"]} subtitle="Find the right accounts in Discover"
+          include={["profile", "intel", "owner", "stake", "engage", "data"]} subtitle="Find the right companies in Discover"
           profiles={profiles} options={{
             industries: (data?.options.industries || []).map((x) => ({ value: x.value, count: x.count || 0 })),
             categories: (data?.options.categories || []).map((x) => ({ value: x.value, count: x.count || 0 })),
