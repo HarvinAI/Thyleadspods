@@ -33,8 +33,8 @@ export async function POST(req: NextRequest) {
   const action = String(body.action || "");
   if (action === "agents") {
     const emails = (Array.isArray(body.emails) ? body.emails : []).map((e) => String(e).toLowerCase().trim()).filter(Boolean).slice(0, 50);
-    const users = await UserModel.find({ email: { $in: emails } }).select("name email").lean<Array<{ name: string; email: string }>>();
-    const agents = emails.map((e) => ({ email: e, name: users.find((u) => u.email.toLowerCase() === e)?.name || e.split("@")[0] }));
+    const users = await UserModel.find({ email: { $in: emails }, accountType: { $ne: "enterprise" }, role: { $in: ["superadmin", "admin", "pod"] } }).select("name email").lean<Array<{ name: string; email: string }>>();
+    const agents = emails.filter((e) => users.some((u) => u.email.toLowerCase() === e)).map((e) => ({ email: e, name: users.find((u) => u.email.toLowerCase() === e)?.name || e.split("@")[0] }));
     await SupportSettings.updateOne({ key: "global" }, { $set: { agents } }, { upsert: true });
     return NextResponse.json({ ok: true, agents, message: `${agents.length} ${agents.length === 1 ? "person is" : "people are"} on the support team.` });
   }
