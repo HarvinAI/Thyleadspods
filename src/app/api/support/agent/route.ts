@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { SupportConversation, SupportMessage } from "@/lib/models/support";
 import { addMessage, history, isAgent, msgOut } from "@/lib/support/core";
+import { SupportTicket } from "@/lib/models/support";
+import { sendMeetingLink, ticketOut, type TicketDoc } from "@/lib/support/tickets";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +30,17 @@ export async function GET(req: NextRequest) {
   }
   if (!me.ok) return bad("You're not on the support team.", 403);
   await connectDB();
+  if (sp.get("view") === "tickets") {
+    const st = sp.get("status") || "open";
+    const q = (sp.get("q") || "").trim();
+    const filter: Record<string, unknown> = st === "all" ? {} : { status: st };
+    if (q) { const rx = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" }; filter.$or = [{ userName: rx }, { userEmail: rx }, { company: rx }, { subject: rx }]; }
+    const [items, open, prog, done] = await Promise.all([
+      SupportTicket.find(filter).sort({ updatedAt: -1 }).limit(200).lean<TicketDoc[]>(),
+      SupportTicket.countDocuments({ status: "open" }), SupportTicket.countDocuments({ status: "in_progress" }), SupportTicket.countDocuments({ status: "resolved" }),
+    ]);
+    return NextResponse.json({ items: items.map(ticketOut), counts: { open, in_progress: prog, resolved: done } });
+  }
   const id = sp.get("id") || "";
   if (id) {
     const c = await SupportConversation.findOne({ id }).lean<Conv | null>();
@@ -67,6 +80,36 @@ export async function POST(req: NextRequest) {
   const me = await isAgent(actor);
   if (!me.ok) return bad("You're not on the support team.", 403);
   await connectDB();
+  if (body.action === "ticket") {
+    const t = await SupportTicket.findOne({ id: String(body.ticketId || "") }).lean<TicketDoc | null>();
+    if (!t) return bad("Ticket not found", 404);
+    const set: Record<string, unknown> = {};
+    const events: Array<{ at: Date; by: string; text: string }> = [];
+    const status = String(body.status || "");
+    if (status && ["open", "in_progress", "resolved"].includes(status) && status !== t.status) {
+      set.status = status;
+      events.push({ at: new Date(), by: me.name, text: status === "resolved" ? "Marked resolved" : status === "in_progress" ? "Working on it" : "Reopened" });
+    }
+    if (!t.assignedTo) { set.assignedTo = actor; set.assignedName = me.name; }
+    const link = String(body.meetingLink || "").trim();
+    const when = String(body.meetingAt || "").trim().slice(0, 120);
+    const note = String(body.note || "").trim().slice(0, 2000);
+    if (link) {
+      if (!/^https?:\/\/\S+$/i.test(link)) return bad("Paste the full meeting link, starting with https://");
+      const sent = await sendMeetingLink(t, link, when, note, me.name);
+      if (!sent.ok) return bad(`Couldn't email the link: ${sent.error || "mail failed"}`);
+      Object.assign(set, { meetingLink: link, meetingAt: when, ...(t.status === "open" ? { status: "in_progress" } : {}) });
+      events.push({ at: new Date(), by: me.name, text: `Meeting link sent to ${t.userEmail}${when ? ` for ${when}` : ""}` });
+      if (t.conversationId) await addMessage(t.conversationId, { from: "agent", authorEmail: actor, authorName: me.name, text: `Your call is set${when ? ` for ${when}` : ""}. We've emailed the meeting link to ${t.userEmail}.\n${link}` });
+    } else if (note) {
+      events.push({ at: new Date(), by: me.name, text: note });
+      if (t.conversationId) await addMessage(t.conversationId, { from: "agent", authorEmail: actor, authorName: me.name, text: `Ticket #${t.number}: ${note}` });
+    }
+    if (!Object.keys(set).length && !events.length) return bad("Nothing to update.");
+    await SupportTicket.updateOne({ id: t.id }, { $set: set, ...(events.length ? { $push: { events: { $each: events } }, $inc: { unreadForUser: 1 } } : {}) });
+    const fresh = await SupportTicket.findOne({ id: t.id }).lean<TicketDoc | null>();
+    return NextResponse.json({ ok: true, ticket: fresh ? ticketOut(fresh) : null, message: link ? `Meeting link emailed to ${t.userEmail}.` : "Ticket updated." });
+  }
   const id = String(body.id || "");
   const c = await SupportConversation.findOne({ id }).lean<Conv | null>();
   if (!c) return bad("Not found", 404);

@@ -79,7 +79,7 @@ export async function history(conversationId: string, limit = 40) {
   return list.reverse();
 }
 
-export async function notifyAgents(conv: { id: string; userName: string; company: string; subject: string }, kind: "handoff" | "message") {
+export async function notifyAgents(conv: { id: string; userName: string; company: string; subject: string; url?: string }, kind: "handoff" | "message") {
   const s = await settings();
   const emails = Array.from(new Set([...s.agents.map((a) => a.email), SUPERADMIN_EMAIL].filter(Boolean)));
   const message = kind === "handoff"
@@ -87,10 +87,10 @@ export async function notifyAgents(conv: { id: string; userName: string; company
     : `New message from ${conv.userName}${conv.company ? ` (${conv.company})` : ""}`;
   await Promise.all(emails.map((e) => Notification.create({
     forRole: e === SUPERADMIN_EMAIL ? "superadmin" : "admin", forUserEmail: e, kind: "support_chat", important: kind === "handoff",
-    message, actionLabel: "Open chat", actionUrl: `/support?c=${conv.id}`, meta: { conversationId: conv.id },
+    message, actionLabel: conv.url ? "Open ticket" : "Open chat", actionUrl: conv.url || `/support?c=${conv.id}`, meta: { conversationId: conv.id },
   }).catch(() => null)));
   if (kind === "handoff" && s.agents.length) {
-    const url = `${(process.env.APP_URL || "https://portal-thyleads.com").replace(/\/+$/, "")}/support?c=${conv.id}`;
+    const url = `${(process.env.APP_URL || "https://portal-thyleads.com").replace(/\/+$/, "")}${conv.url || `/support?c=${conv.id}`}`;
     await sendHtmlEmail({
       to: s.agents.map((a) => a.email), subject: `Support chat: ${conv.userName}${conv.company ? ` from ${conv.company}` : ""}`,
       html: `<p>${conv.userName}${conv.company ? ` from <b>${conv.company}</b>` : ""} asked to talk to the support team.</p>${conv.subject ? `<p><i>${conv.subject.replace(/</g, "&lt;")}</i></p>` : ""}<p><a href="${url}">Open the chat</a></p>`,

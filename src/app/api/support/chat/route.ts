@@ -3,7 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import { SupportConversation, SupportMessage } from "@/lib/models/support";
 import { addMessage, history, msgOut, newId, notifyAgents, settings, whoIs } from "@/lib/support/core";
 import { answer } from "@/lib/support/assistant";
-import { book, freeSlots } from "@/lib/support/calendar";
+import { SupportTicket } from "@/lib/models/support";
+import { createTicket, ticketOut, type TicketDoc } from "@/lib/support/tickets";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -20,9 +21,28 @@ export async function GET(req: NextRequest) {
   const who = await whoIs(sp.get("actor") || "");
   if (!who) return bad("Unauthorized", 403);
   await connectDB();
-  if (sp.get("view") === "slots") {
-    const r = await freeSlots(7);
-    return NextResponse.json(r);
+  const view = sp.get("view") || "";
+  if (view === "home") {
+    const s = await settings();
+    const [unread, openTickets] = await Promise.all([
+      SupportConversation.aggregate<{ n: number }>([{ $match: { userEmail: who.email } }, { $group: { _id: null, n: { $sum: "$unreadForUser" } } }]),
+      SupportTicket.countDocuments({ userEmail: who.email, unreadForUser: { $gt: 0 } }),
+    ]);
+    return NextResponse.json({ team: s.agents.slice(0, 3).map((a) => a.name || a.email), unread: unread[0]?.n || 0, ticketUpdates: openTickets, name: who.name, email: who.email });
+  }
+  if (view === "list") {
+    const list = await SupportConversation.find({ userEmail: who.email }).sort({ lastMessageAt: -1 }).limit(50).lean<Array<Conv & { lastMessage?: string; lastMessageAt?: Date }>>();
+    return NextResponse.json({ items: list.map((c) => ({ id: c.id, title: c.subject || "Conversation", status: c.status, agentName: c.assignedName || "", lastMessage: c.lastMessage || "", at: c.lastMessageAt ? new Date(c.lastMessageAt).toISOString() : null, unread: c.unreadForUser || 0 })) });
+  }
+  if (view === "tickets") {
+    const list = await SupportTicket.find({ userEmail: who.email }).sort({ updatedAt: -1 }).limit(50).lean<TicketDoc[]>();
+    return NextResponse.json({ items: list.map(ticketOut) });
+  }
+  if (view === "ticket") {
+    const t = await SupportTicket.findOne({ id: sp.get("id") || "", userEmail: who.email }).lean<TicketDoc | null>();
+    if (!t) return bad("Ticket not found", 404);
+    if (t.unreadForUser) await SupportTicket.updateOne({ id: t.id }, { $set: { unreadForUser: 0 } });
+    return NextResponse.json({ ticket: ticketOut(t) });
   }
   const id = sp.get("id") || "";
   const conv = id
@@ -45,8 +65,17 @@ export async function POST(req: NextRequest) {
   const action = String(body.action || "send");
   const page = String(body.page || "").slice(0, 200);
 
-  let conv = body.id ? await SupportConversation.findOne({ id: String(body.id), userEmail: who.email }).lean<Conv | null>() : null;
+  let conv = body.id && action !== "new" ? await SupportConversation.findOne({ id: String(body.id), userEmail: who.email }).lean<Conv | null>() : null;
   if (conv && conv.status === "closed" && action === "send") conv = null;
+  if (action === "ticket") {
+    const subject = String(body.subject || "").trim().slice(0, 160);
+    const details = String(body.details || "").trim().slice(0, 4000);
+    const kind = String(body.kind || "other");
+    if (!subject) return bad("Add a short subject.");
+    const t = await createTicket({ userEmail: who.email, userName: who.name, company: who.company, conversationId: conv?.id || "", kind, subject, details, preferred: String(body.preferred || "").trim().slice(0, 300) });
+    if (conv) await addMessage(conv.id, { from: "system", text: `Ticket #${t.number} raised: ${subject}. Our team will follow up by email at ${who.email}.` });
+    return NextResponse.json({ ok: true, ticket: ticketOut(t) });
+  }
   if (!conv) {
     if (action === "new" || action === "send" || action === "handoff" || action === "book") {
       const id = newId("sc");
@@ -79,17 +108,6 @@ export async function POST(req: NextRequest) {
     await SupportConversation.updateOne({ id: c.id }, { $set: { status: "waiting", handoffAt: new Date() } });
     const m = await addMessage(c.id, { from: "system", text: s.agents.length ? "Connecting you with our customer success team. Someone will reply here shortly, and you'll get their replies even if you close this window." : "Our customer success team has been notified and will reply here shortly." });
     await notifyAgents({ id: c.id, userName: c.userName, company: c.company, subject: String(body.reason || c.subject || "") }, "handoff");
-    const fresh = await SupportConversation.findOne({ id: c.id }).lean<Conv | null>();
-    return NextResponse.json({ conversation: convOut(fresh), messages: [m] });
-  }
-
-  if (action === "book") {
-    const r = await book(String(body.start || ""), who, String(body.topic || c.subject || ""));
-    if (!r.ok) return bad(r.error || "Couldn't book that time.");
-    const when = new Date(r.start!).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
-    await SupportConversation.updateOne({ id: c.id }, { $set: { meeting: { start: r.start, end: r.end, meetLink: r.meetLink, eventId: r.eventId } } });
-    const m = await addMessage(c.id, { from: "system", text: `Call booked for ${when} IST. A calendar invite with the Google Meet link is on its way to ${who.email}.${r.meetLink ? `\n${r.meetLink}` : ""}` });
-    await notifyAgents({ id: c.id, userName: c.userName, company: c.company, subject: `Booked a call for ${when} IST` }, "message");
     const fresh = await SupportConversation.findOne({ id: c.id }).lean<Conv | null>();
     return NextResponse.json({ conversation: convOut(fresh), messages: [m] });
   }

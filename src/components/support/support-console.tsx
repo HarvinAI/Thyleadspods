@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Bot, CalendarCheck2, CheckCircle2, Clock, Headphones, Inbox, Loader2, MessageSquare, RotateCcw, Search, Send, Settings, ThumbsDown, ThumbsUp, User, X } from "lucide-react";
+import { Bot, CalendarClock, CheckCircle2, Clock, Headphones, Inbox, Loader2, MessageSquare, RotateCcw, Search, Send, Settings, ThumbsDown, ThumbsUp, Ticket, TicketCheck, User, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 type Conv = {
@@ -38,11 +38,10 @@ function SettingsPanel({ actor, say }: { actor: string; say: (t: string) => void
   const [agents, setAgents] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState("");
-  const [hours, setHours] = useState({ meetingMinutes: 30, dayStart: 10, dayEnd: 19 });
   const params = useSearchParams();
   const load = useCallback(async () => {
     const j = await fetch(`/api/support/settings?actor=${encodeURIComponent(actor)}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null) as SettingsResp | null;
-    if (j && !("error" in (j as object))) { setData(j); setAgents(j.agents.map((a) => a.email)); setHours({ meetingMinutes: j.meetingMinutes, dayStart: j.dayStart, dayEnd: j.dayEnd }); }
+    if (j && !("error" in (j as object))) { setData(j); setAgents(j.agents.map((a) => a.email)); }
   }, [actor]);
   useEffect(() => { const t = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(t); }, [load]);
   useEffect(() => {
@@ -81,31 +80,118 @@ function SettingsPanel({ actor, say }: { actor: string; say: (t: string) => void
       </section>
 
       <section className="bg-white rounded-2xl border border-neutral-200 p-5">
-        <h3 className="text-[15px] font-bold text-neutral-900">Booking calendar</h3>
-        <p className="text-[13px] text-neutral-500 mt-0.5">Clients can book a call into {data.calendar.email} when it&apos;s free. Each booking gets a Google Meet link and an invite.</p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          {data.calendar.connected
-            ? <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-neutral-900 text-white text-[13px] font-semibold"><CalendarCheck2 size={15} />Connected: {data.calendar.account}</span>
-            : <span className="inline-flex items-center h-8 px-3 rounded-lg bg-neutral-100 text-neutral-600 text-[13px] font-semibold">Not connected</span>}
-          {data.calendar.error && <span className="text-[12.5px] text-rose-600">{data.calendar.error}</span>}
-          {data.canEdit && (
-            <button type="button" onClick={async () => { const j = await post({ action: "connectCalendar" }); if (j.url) window.location.href = j.url; else say(j.error || "Couldn't start."); }}
-              className="h-9 px-3.5 rounded-lg border border-neutral-300 text-[13px] font-semibold text-neutral-700 hover:bg-neutral-50">{data.calendar.connected ? "Reconnect" : `Connect ${data.calendar.email}`}</button>
-          )}
-        </div>
-        {data.canEdit && (
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="text-[12.5px] font-semibold text-neutral-600">Call length
-              <select value={hours.meetingMinutes} onChange={(e) => setHours({ ...hours, meetingMinutes: Number(e.target.value) })} className="block mt-1 h-9 px-2 rounded-lg border border-neutral-200 text-[13px]">{[15, 30, 45, 60].map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label>
-            <label className="text-[12.5px] font-semibold text-neutral-600">From (IST)
-              <select value={hours.dayStart} onChange={(e) => setHours({ ...hours, dayStart: Number(e.target.value) })} className="block mt-1 h-9 px-2 rounded-lg border border-neutral-200 text-[13px]">{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{h}:00</option>)}</select></label>
-            <label className="text-[12.5px] font-semibold text-neutral-600">To (IST)
-              <select value={hours.dayEnd} onChange={(e) => setHours({ ...hours, dayEnd: Number(e.target.value) })} className="block mt-1 h-9 px-2 rounded-lg border border-neutral-200 text-[13px]">{Array.from({ length: 24 }, (_, h) => <option key={h + 1} value={h + 1}>{h + 1}:00</option>)}</select></label>
-            <button type="button" onClick={async () => { const j = await post({ action: "hours", ...hours }); say(j.message || j.error || "Saved."); }} className="h-9 px-3.5 rounded-lg border border-neutral-300 text-[13px] font-semibold text-neutral-700 hover:bg-neutral-50">Save hours</button>
-            <span className="text-[12px] text-neutral-500">Weekdays only.</span>
+        <h3 className="text-[15px] font-bold text-neutral-900">Call requests</h3>
+        <p className="text-[13px] text-neutral-500 mt-0.5">Clients request a call by raising a ticket. Open it in the Tickets tab, paste a meeting link and Harvin emails it to the client&apos;s login email and posts it on their ticket.</p>
+      </section>
+    </div>
+  );
+}
+
+type TicketRow = {
+  id: string; number: number; kind: string; kindLabel: string; subject: string; details: string; preferred: string; status: string; statusLabel: string; assignedName: string;
+  meetingLink: string; meetingAt: string; userEmail: string; userName: string; company: string; events: Array<{ at: string | null; by: string; text: string }>; createdAt: string | null; updatedAt: string | null;
+};
+
+function TicketsPanel({ actor, say, initial }: { actor: string; say: (t: string) => void; initial: string }) {
+  const [status, setStatus] = useState(initial ? "all" : "open");
+  const [q, setQ] = useState("");
+  const [data, setData] = useState<{ items: TicketRow[]; counts: Record<string, number> } | null>(null);
+  const [sel, setSel] = useState(initial);
+  const [link, setLink] = useState("");
+  const [when, setWhen] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState("");
+  const load = useCallback(async () => {
+    const j = await fetch(`/api/support/agent?${new URLSearchParams({ actor, view: "tickets", status, q })}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    if (j?.items) setData(j);
+  }, [actor, status, q]);
+  useEffect(() => { const t = window.setTimeout(() => void load(), 0); const i = window.setInterval(() => void load(), 8000); return () => { window.clearTimeout(t); window.clearInterval(i); }; }, [load]);
+  const t = data?.items.find((x) => x.id === sel) || null;
+  async function update(body: Record<string, unknown>, tag: string) {
+    if (!t) return;
+    setBusy(tag);
+    const r = await fetch("/api/support/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action: "ticket", ticketId: t.id, ...body }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy("");
+    say(j.message || j.error || "Done.");
+    if (r?.ok) { setLink(""); setWhen(""); setNote(""); void load(); }
+  }
+  const field = "w-full h-10 px-3 rounded-lg border border-neutral-200 text-[13.5px] focus:outline-none focus:border-neutral-900";
+  return (
+    <div className="flex-1 min-h-0 grid grid-cols-[220px_380px_minmax(0,1fr)] border-t border-neutral-200 bg-white">
+      <nav className="border-r border-neutral-200 p-3 space-y-1 bg-neutral-50/60">
+        {[["open", "Open", Ticket], ["in_progress", "In progress", Clock], ["resolved", "Resolved", TicketCheck], ["all", "All tickets", Inbox]].map(([k, label, Icon]) => {
+          const I = Icon as typeof Ticket;
+          const n = k === "all" ? undefined : data?.counts[k as string];
+          return (
+            <button key={k as string} type="button" onClick={() => setStatus(k as string)} className={cx("w-full flex items-center gap-2.5 h-10 px-3 rounded-lg text-[13.5px] font-semibold", status === k ? "bg-white shadow-sm text-neutral-900 border border-neutral-200" : "text-neutral-600 hover:bg-white")}>
+              <I size={16} /><span className="flex-1 text-left">{label as string}</span>{n ? <span className={cx("min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-bold grid place-items-center", k === "open" ? "bg-neutral-900 text-white" : "bg-neutral-200 text-neutral-700")}>{n}</span> : null}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="border-r border-neutral-200 flex flex-col min-h-0">
+        <label className="m-3 flex items-center gap-2 h-10 px-3 rounded-lg border border-neutral-200"><Search size={15} className="text-neutral-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, company or subject" className="flex-1 min-w-0 text-[13px] focus:outline-none" /></label>
+        <ul className="flex-1 overflow-y-auto">
+          {data && data.items.length === 0 && <li className="px-5 py-12 text-center text-[13px] text-neutral-500">No tickets here.</li>}
+          {data?.items.map((x) => (
+            <li key={x.id}>
+              <button type="button" onClick={() => setSel(x.id)} className={cx("w-full text-left px-4 py-3 border-b border-neutral-100 flex gap-3", sel === x.id ? "bg-neutral-100" : "hover:bg-neutral-50")}>
+                <span className={cx("w-9 h-9 rounded-full grid place-items-center shrink-0", x.status === "resolved" ? "bg-neutral-100 text-neutral-500" : "bg-neutral-900 text-white")}>{x.kind === "call" ? <CalendarClock size={16} /> : <Ticket size={16} />}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2"><span className="text-[13.5px] font-semibold text-neutral-900 truncate">{x.subject}</span><span className="ml-auto text-[11.5px] text-neutral-400 shrink-0">{ago(x.updatedAt)}</span></span>
+                  <span className="block text-[12px] text-neutral-500 truncate">#{x.number} · {x.kindLabel} · {x.userName}{x.company ? ` (${x.company})` : ""}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="min-h-0 overflow-y-auto">
+        {!t ? <div className="h-full grid place-items-center text-[13.5px] text-neutral-400">Pick a ticket.</div> : (
+          <div className="p-6 max-w-[760px] space-y-5">
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[12.5px] text-neutral-500">#{t.number} · {t.kindLabel} · raised {ago(t.createdAt)} ago</p>
+                <h2 className="text-[20px] font-semibold text-neutral-900 mt-0.5">{t.subject}</h2>
+                <p className="text-[13px] text-neutral-600 mt-1">{t.userName}{t.company ? ` · ${t.company}` : ""} · <span className="text-neutral-900">{t.userEmail}</span></p>
+              </div>
+              <select value={t.status} onChange={(e) => void update({ status: e.target.value }, "status")} className="h-9 px-3 rounded-lg border border-neutral-300 text-[13px] font-semibold bg-white" aria-label="Status">
+                <option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option>
+              </select>
+            </div>
+            {(t.preferred || t.details) && (
+              <div className="rounded-xl border border-neutral-200 p-4 space-y-2 text-[13.5px]">
+                {t.preferred && <p><span className="text-neutral-500">Preferred time:</span> <span className="text-neutral-900 font-medium">{t.preferred}</span></p>}
+                {t.details && <p className="text-neutral-800 whitespace-pre-line">{t.details}</p>}
+              </div>
+            )}
+            <div className="rounded-xl border border-neutral-900 p-4">
+              <p className="text-[14px] font-semibold text-neutral-900 flex items-center gap-2"><CalendarClock size={15} />{t.meetingLink ? "Meeting link sent" : "Send the meeting link"}</p>
+              {t.meetingLink ? <p className="text-[13px] text-neutral-600 mt-1 break-all">{t.meetingAt ? `${t.meetingAt} · ` : ""}<a href={t.meetingLink} target="_blank" rel="noreferrer" className="underline">{t.meetingLink}</a></p>
+                : <p className="text-[12.5px] text-neutral-500 mt-0.5">Create the meeting from your Harvin mail calendar, paste the link here and Harvin emails it to {t.userEmail}.</p>}
+              <div className="mt-3 grid grid-cols-1 @min-[700px]:grid-cols-2 gap-2">
+                <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet.google.com/…" className={field} />
+                <input value={when} onChange={(e) => setWhen(e.target.value)} placeholder="When, e.g. Tue 28 Oct, 4:00 PM IST" className={field} />
+              </div>
+              <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Optional note for the client" className="mt-2 w-full px-3 py-2 rounded-lg border border-neutral-200 text-[13.5px] focus:outline-none focus:border-neutral-900 resize-none" />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" disabled={!link.trim() || !!busy} onClick={() => void update({ meetingLink: link, meetingAt: when, note }, "link")} className="h-9 px-4 rounded-lg bg-neutral-900 text-white text-[13px] font-semibold disabled:opacity-40 inline-flex items-center gap-1.5">{busy === "link" && <Loader2 size={14} className="animate-spin" />}<Send size={14} />{t.meetingLink ? "Send a new link" : "Email the link"}</button>
+                <button type="button" disabled={!note.trim() || !!busy || !!link.trim()} onClick={() => void update({ note }, "note")} className="h-9 px-4 rounded-lg border border-neutral-300 text-[13px] font-semibold text-neutral-700 disabled:opacity-40">Post note only</button>
+              </div>
+            </div>
+            <div>
+              <p className="text-[12px] font-semibold uppercase tracking-wide text-neutral-400 mb-2">Activity</p>
+              <ol className="border-l border-neutral-200 ml-1.5 space-y-3">
+                {t.events.slice().reverse().map((e, i) => (
+                  <li key={i} className="pl-4 relative"><span className="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-neutral-900 ring-2 ring-white" />
+                    <p className="text-[13px] text-neutral-900">{e.text}</p><p className="text-[11.5px] text-neutral-400">{e.by}{e.at ? ` · ${new Date(e.at).toLocaleString()}` : ""}</p></li>
+                ))}
+              </ol>
+            </div>
           </div>
         )}
-      </section>
+      </div>
     </div>
   );
 }
@@ -114,7 +200,7 @@ export default function SupportConsole() {
   const { user } = useAuth();
   const actor = user?.email || "";
   const params = useSearchParams();
-  const [tab, setTab] = useState<"inbox" | "settings">(params.get("tab") === "settings" ? "settings" : "inbox");
+  const [tab, setTab] = useState<"inbox" | "tickets" | "settings">(params.get("tab") === "settings" ? "settings" : params.get("tab") === "tickets" ? "tickets" : "inbox");
   const [box, setBox] = useState("waiting");
   const [q, setQ] = useState("");
   const [list, setList] = useState<ListResp | null>(null);
@@ -182,11 +268,11 @@ export default function SupportConsole() {
           <p className="text-[13.5px] text-neutral-500">Live chats from clients. Replies appear instantly in their chat window.</p>
         </div>
         <div className="inline-flex p-1 rounded-xl border border-neutral-200 bg-white">
-          {(["inbox", "settings"] as const).map((t) => <button key={t} type="button" onClick={() => setTab(t)} className={cx("h-9 px-4 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5", tab === t ? "bg-neutral-900 text-white" : "text-neutral-600")}>{t === "inbox" ? <MessageSquare size={14} /> : <Settings size={14} />}{t === "inbox" ? "Chats" : "Settings"}</button>)}
+          {(["inbox", "tickets", "settings"] as const).map((t) => <button key={t} type="button" onClick={() => setTab(t)} className={cx("h-9 px-4 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5", tab === t ? "bg-neutral-900 text-white" : "text-neutral-600")}>{t === "inbox" ? <MessageSquare size={14} /> : t === "tickets" ? <Ticket size={14} /> : <Settings size={14} />}{t === "inbox" ? "Chats" : t === "tickets" ? "Tickets" : "Settings"}</button>)}
         </div>
       </div>
 
-      {tab === "settings" ? <SettingsPanel actor={actor} say={say} /> : (
+      {tab === "settings" ? <SettingsPanel actor={actor} say={say} /> : tab === "tickets" ? <TicketsPanel actor={actor} say={say} initial={params.get("t") || ""} /> : (
         <div className="flex-1 min-h-0 grid grid-cols-[220px_340px_minmax(0,1fr)_280px] border-t border-neutral-200 bg-white">
           <nav className="border-r border-neutral-200 p-3 space-y-1 bg-neutral-50/60">
             {BOXES.map((b) => {

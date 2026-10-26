@@ -78,5 +78,7 @@ export const FACTS = `
 - Exclusions apply to every build and to Discover.
 - To find people for one company that a build missed, open the build, tick the company and click Find people.
 - To get LinkedIn details (headline, past company, education, job change) for an older build, open it and click Get LinkedIn details.
+- Calls with the Harvin team are requested by raising a ticket (Request a call). The team emails a meeting link to the user's login email and posts it on the ticket.
+- Tickets (Request a call, Report a problem, Billing) are tracked in the Tickets tab of this chat window.
 - Never mention Smartlead, Instantly, Apollo, Blitz or other vendors by name; Harvin does it in-house.
 `;

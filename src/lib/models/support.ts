@@ -48,6 +48,27 @@ const SettingsSchema = new Schema({
   timezone: { type: String, default: "Asia/Kolkata" },
   dayStart: { type: Number, default: 10 },
   dayEnd: { type: Number, default: 19 },
+  ticketSeq: { type: Number, default: 100000 },
+}, { timestamps: true });
+
+const TicketSchema = new Schema({
+  id: { type: String, required: true, unique: true },
+  number: { type: Number, required: true, unique: true },
+  userEmail: { type: String, required: true, lowercase: true, index: true },
+  userName: { type: String, default: "" },
+  company: { type: String, default: "" },
+  conversationId: { type: String, default: "" },
+  kind: { type: String, enum: ["call", "problem", "billing", "other"], default: "other" },
+  subject: { type: String, default: "" },
+  details: { type: String, default: "" },
+  preferred: { type: String, default: "" },
+  status: { type: String, enum: ["open", "in_progress", "resolved"], default: "open", index: true },
+  assignedTo: { type: String, default: "" },
+  assignedName: { type: String, default: "" },
+  meetingLink: { type: String, default: "" },
+  meetingAt: { type: String, default: "" },
+  events: { type: [{ at: Date, by: String, text: String }], default: [] },
+  unreadForUser: { type: Number, default: 0 },
 }, { timestamps: true });
 
 function model<T extends Schema>(name: string, schema: T) {
@@ -57,3 +78,4 @@ function model<T extends Schema>(name: string, schema: T) {
 export const SupportConversation = model("SupportConversation", ConversationSchema);
 export const SupportMessage = model("SupportMessage", MessageSchema);
 export const SupportSettings = model("SupportSettings", SettingsSchema);
+export const SupportTicket = model("SupportTicket", TicketSchema);
