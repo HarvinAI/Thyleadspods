@@ -44,9 +44,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full overflow-clip antialiased`}
     >
-      <body className="h-full flex overflow-hidden">
+      <body className="h-full flex overflow-clip">
         <ChunkReloadGuard />
         <MobileBlocker />
         <GoogleOAuthWrapper>

@@ -175,7 +175,7 @@ export default function Sidebar() {
 
   if (collapsed) {
     return (
-      <aside className="w-16 bg-[#0D0D0C] text-slate-300 h-screen flex flex-col items-center border-r border-neutral-800 py-3 shrink-0 z-10 transition-all duration-200">
+      <aside className="w-16 bg-[#0D0D0C] text-slate-300 h-screen max-h-screen overflow-y-auto overflow-x-hidden [scrollbar-width:none] flex flex-col items-center border-r border-neutral-800 py-3 shrink-0 z-10 transition-all duration-200">
         <img src="/harvin-logo.png" alt="Harvin" width={36} height={36} className="mb-2" />
 
         <button onClick={toggle} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/5 transition-colors mb-2" title="Expand sidebar">
@@ -212,7 +212,7 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="w-64 bg-[#0D0D0C] text-slate-300 h-screen flex flex-col border-r border-neutral-800 font-sans z-10 transition-all duration-200">
+    <aside className="w-64 bg-[#0D0D0C] text-slate-300 h-screen max-h-screen overflow-hidden flex flex-col border-r border-neutral-800 font-sans z-10 transition-all duration-200 shrink-0">
       <div className="p-4 flex items-center gap-3 border-b border-neutral-800 shrink-0">
         <img src="/harvin-logo.png" alt="Harvin" width={32} height={32} />
         <div className="flex-1 min-w-0">
