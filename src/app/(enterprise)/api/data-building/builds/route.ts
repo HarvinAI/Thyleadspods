@@ -285,11 +285,14 @@ export async function POST(req: NextRequest) {
 
   if (action === "saveContext") {
     const c = (body.context || {}) as Record<string, unknown>;
-    const context = { overview: str(c.overview), products: str(c.products), won: str(c.won), lost: str(c.lost), clients: str(c.clients, 20000), dnc: str(c.dnc, 20000) };
+    const context = {
+      overview: str(c.overview), products: str(c.products), won: str(c.won), lost: str(c.lost), clients: str(c.clients, 20000), dnc: str(c.dnc, 20000),
+      leadTargets: str(c.leadTargets), topTitles: str(c.topTitles), seniority: str(c.seniority, 300), leadRegions: str(c.leadRegions, 1000), leadAvoid: str(c.leadAvoid), pitch: str(c.pitch),
+    };
     if (!context.overview) return bad("Tell us what your company does.");
     await BuildContext.updateOne({ companyId: m.companyId }, { $set: { ...context, updatedBy: m.email } }, { upsert: true });
-    await logActivity(m, "icp", "Company profile updated", context.overview.slice(0, 120));
-    return NextResponse.json({ ok: true, context, message: "Company profile saved." });
+    await logActivity(m, "icp", "Customer profile updated", context.overview.slice(0, 120));
+    return NextResponse.json({ ok: true, context, message: "Customer profile saved." });
   }
 
   if (action === "create") {
@@ -342,8 +345,11 @@ export async function POST(req: NextRequest) {
     if (icp.titles.length === 0 && !(journey === "enrich" && body.leadMode === "none")) return bad("Add at least one lead title, e.g. CEO.");
 
     const saved = await BuildContext.findOne({ companyId: m.companyId }).lean<Record<string, string> | null>();
-    const context = { overview: saved?.overview || "", products: saved?.products || "", won: saved?.won || "", lost: saved?.lost || "", clients: saved?.clients || "", dnc: saved?.dnc || "" };
-    if (!context.overview) return bad("Fill in your company profile first. Harvin uses it for every build.");
+    const context = {
+      overview: saved?.overview || "", products: saved?.products || "", won: saved?.won || "", lost: saved?.lost || "", clients: saved?.clients || "", dnc: saved?.dnc || "",
+      leadTargets: saved?.leadTargets || "", topTitles: saved?.topTitles || "", seniority: saved?.seniority || "", leadRegions: saved?.leadRegions || "", leadAvoid: saved?.leadAvoid || "", pitch: saved?.pitch || "",
+    };
+    if (!context.overview) return bad("Fill in your customer profile first. Harvin uses it for every list."); 
 
     const accounts = journey === "enrich" ? cleanRows(body.accounts, [...ACCOUNT_FIELDS, ...customFields], 5000) : [];
     const leads = journey === "enrich" ? cleanRows(body.leads, [...LEAD_FIELDS, ...leadCustomFields], 10000) : [];

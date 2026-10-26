@@ -25,10 +25,10 @@ export type Tab = "overview" | "builds" | "exclusions" | "activity" | "company" 
 const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
   { key: "overview", label: "Overview" },
   { key: "candidates", label: "Discover" },
-  { key: "builds", label: "List" },
+  { key: "builds", label: "Lists" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },
-  { key: "company", label: "Company Profile" },
+  { key: "company", label: "Customer Profile" },
 ];
 
 const TAL_TABS: Array<{ key: Tab; label: string }> = [

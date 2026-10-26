@@ -7,8 +7,12 @@ import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Label, Section } from "@/components/enterprise/data-building/icp-form";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
-export type CompanyCtx = { overview: string; products: string; won: string; lost: string; clients: string; dnc: string };
-export const EMPTY_CTX: CompanyCtx = { overview: "", products: "", won: "", lost: "", clients: "", dnc: "" };
+export type CompanyCtx = {
+  overview: string; products: string; won: string; lost: string; clients: string; dnc: string;
+  leadTargets: string; topTitles: string; seniority: string; leadRegions: string; leadAvoid: string; pitch: string;
+};
+export const EMPTY_CTX: CompanyCtx = { overview: "", products: "", won: "", lost: "", clients: "", dnc: "", leadTargets: "", topTitles: "", seniority: "", leadRegions: "", leadAvoid: "", pitch: "" };
+const SENIORITY = ["Founder / Owner", "C-Level", "VP", "Head", "Director", "Manager", "Individual contributor"];
 export type CtxResp = { context: Partial<CompanyCtx>; company: { name: string; domain: string }; projects: Array<{ id: string; clientName: string }>; head: boolean };
 
 export function useCompanyContext(actor: string, version = 0) {
@@ -47,6 +51,35 @@ export function CompanyFields({ value, onChange, companyName, error }: { value: 
             placeholder="Managed SDR service and a TAL builder for mid-market SaaS and fintech companies." />
         </div>
       </Section>
+      <Section title="People you target" sub="Who you reach out to and who responds. Harvin uses this to pick the right people at every company.">
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-5">
+            <Area label="Who do you usually reach out to?" hint="Roles, functions or departments." value={value.leadTargets} onChange={set("leadTargets")}
+              placeholder="Heads of Sales and Marketing, Founders at early-stage companies, RevOps leaders" />
+            <Area label="Which titles reply or book meetings most?" hint="Your best-performing titles, most responsive first." value={value.topTitles} onChange={set("topTitles")}
+              placeholder={"VP Sales\nHead of Growth\nFounder"} />
+          </div>
+          <div>
+            <Label hint="Pick every level you sell to.">Seniority you target</Label>
+            <div className="flex flex-wrap gap-2">
+              {SENIORITY.map((lvl) => {
+                const list = value.seniority.split(",").map((x) => x.trim()).filter(Boolean);
+                const on = list.includes(lvl);
+                return (
+                  <button key={lvl} type="button" aria-pressed={on} onClick={() => onChange({ ...value, seniority: (on ? list.filter((x) => x !== lvl) : [...list, lvl]).join(", ") })}
+                    className={cx("h-9 px-3.5 rounded-lg border text-[13px] font-medium", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{lvl}</button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-5">
+            <Area label="Where are they based?" hint="Countries or regions." value={value.leadRegions} onChange={set("leadRegions")} rows={2} placeholder="India, United States, Singapore" />
+            <Area label="Who should Harvin avoid?" hint="Titles or roles that never convert." value={value.leadAvoid} onChange={set("leadAvoid")} rows={2} placeholder="Interns, recruiters, junior engineers" />
+          </div>
+          <Area label="What gets them to reply?" hint="Pain points, offers or messages that work best." value={value.pitch} onChange={set("pitch")} rows={2}
+            placeholder="Pipeline coverage before quarter-end; booking 15+ meetings a month without hiring SDRs" />
+        </div>
+      </Section>
       <Section title="Deal history" sub="Helps Harvin recognise good and bad fits.">
         <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-5">
           <Area label="Deals won" hint="Customers you converted and what they have in common." value={value.won} onChange={set("won")} placeholder="Razorpay, Chargebee: Series B+ SaaS with 200–2,000 staff." />
@@ -77,8 +110,8 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "saveContext", context: draft }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
-    if (!r?.ok) { ctx.say(false, j.error || "Could not save your company profile."); return; }
-    ctx.say(true, "Company profile saved.");
+    if (!r?.ok) { ctx.say(false, j.error || "Could not save your customer profile."); return; }
+    ctx.say(true, "Customer profile saved.");
     onDone();
   }
 
@@ -90,10 +123,10 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
             <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button>
             <HeadCorner />
           </div>
-          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{first ? "First, tell Harvin about your company" : "Company profile"}</h1>
+          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{first ? "First, tell Harvin about your company" : "Customer profile"}</h1>
         </>
       )}
-      <p className={cx("text-[14px] text-slate-500 mb-6", !embedded && "mt-1")}>{first ? "You fill this in once. Harvin uses it for every build, and it stays saved until you change it." : "Used for every build. Changes apply to new builds."}</p>
+      <p className={cx("text-[14px] text-slate-500 mb-6", !embedded && "mt-1")}>{first ? "You fill this in once. Harvin uses it for every list, and it stays saved until you change it." : "Your business and the people you sell to. Harvin uses this for every list it builds; changes apply to new lists."}</p>
       {!draft ? <div className="h-96 rounded-xl bg-slate-100 animate-pulse" /> : (
         <>
           <CompanyFields value={draft} onChange={(v) => { setDraft(v); if (v.overview.trim()) setError(""); }} companyName={data?.company.name} error={error} />
@@ -101,7 +134,7 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
             {embedded ? <span /> : <button type="button" onClick={onBack} className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>}
             <button type="button" onClick={() => void save()} disabled={busy}
               className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-slate-900 text-white text-[13.5px] font-semibold hover:bg-slate-800 disabled:opacity-60">
-              {busy && <Loader2 size={15} className="animate-spin" />}{first ? "Save and continue" : "Save company profile"}
+              {busy && <Loader2 size={15} className="animate-spin" />}{first ? "Save and continue" : "Save customer profile"}
             </button>
           </Footer>
         </>

@@ -8,12 +8,12 @@ const HEAD: Place[] = [
   { label: "Meetings", href: "/meetings", what: "All meetings booked by your SDRs, with status, AE and notes." },
   { label: "Inbox", href: "/inbox", what: "Replies from every campaign across email and LinkedIn, with categories like Interested or Not Interested." },
   { label: "Inbound", href: "/inbound", what: "Website forms and webhooks. Leads are looked up, qualified against a profile and assigned to the SDR for their region." },
-  { label: "Data Building", href: "/data-building", what: "Build lists: upload a companies or people sheet to enrich it, or generate new companies and people from an ICP. Tabs: Overview, Discover, List, Exclusions, Activity, Company Profile." },
+  { label: "Data Building", href: "/data-building", what: "Build lists: upload a companies or people sheet to enrich it, or generate new companies and people from an ICP. Tabs: Overview, Discover, Lists, Exclusions, Activity, Customer Profile." },
   { label: "Data Building > Discover", href: "/data-building?tab=candidates", what: "Every company and person found. Net New shows what your latest build found. Filter by list, ICP, industry, location; export or add to the Target List." },
-  { label: "Data Building > List", href: "/data-building?tab=builds", what: "Every enrichment or generation run (a 'build'). Open one to see its companies and people, find more people, get LinkedIn details or export." },
-  { label: "Build a new list", href: "/data-building?mode=start", what: "Start enriching a sheet (Enrich existing data) or generating companies from scratch." },
+  { label: "Data Building > Lists", href: "/data-building?tab=builds", what: "Every enrichment or generation run (a 'build'). Open one to see its companies and people, find more people, get LinkedIn details or export." },
+  { label: "Create a new list", href: "/data-building?mode=start", what: "Enrich an uploaded company or people list (Enrich existing data), or create a new list from scratch by telling Harvin who to target." },
   { label: "Data Building > Exclusions", href: "/data-building?tab=exclusions", what: "Customers, Active Opportunities, DNC, Competitors, Rejected and Custom Rules. Excluded companies never appear in lists." },
-  { label: "Data Building > Company Profile", href: "/data-building?tab=company", what: "What your company does, deals won and lost, current clients and Do Not Contact. Used by every build." },
+  { label: "Data Building > Customer Profile", href: "/data-building?tab=company", what: "What your company does, deals won and lost, the people you target and which titles reply most, current clients and Do Not Contact. Used by every list Harvin builds." },
   { label: "Target List", href: "/active-tal", what: "The companies your SDR team is actively working, with Companies and People tabs, fit scores and owners." },
   { label: "Campaigns", href: "/campaigns", what: "Email and LinkedIn campaigns: create, launch, pause and see results." },
   { label: "Templates", href: "/templates", what: "Email templates and sequences shared with the team." },
@@ -72,7 +72,7 @@ export function placesFor(a: Audience): Place[] {
 
 export const FACTS = `
 - Credits: enriching a company costs 1 credit, finding people at a company costs 1 credit however many are found. Revealing an email costs 1-3 credits; a phone 10-18. Nothing is charged when nothing is found.
-- Builds run in the background; you can leave the page. Results appear under Data Building > List.
+- Builds run in the background; you can leave the page. Results appear under Data Building > Lists.
 - Job titles chosen in a build are strict: only people with those titles are kept.
 - "Not scored" means no ICP fit score yet; "Not available" means Harvin found nothing for that field.
 - Exclusions apply to every build and to Discover.

@@ -9,17 +9,17 @@ const JOURNEYS = [
     key: "enrich" as const,
     icon: FileSpreadsheet,
     title: "Enrich existing data",
-    body: "You have a companies sheet, a people sheet, or both. Fill missing fields, find decision-makers and score every company.",
+    body: "Upload an existing company or people list. Harvin fills missing information, scores the companies and helps you find the right people.",
     steps: ["Upload", "Job titles", "Review and start"],
     cta: "Enrich my data",
   },
   {
     key: "generate" as const,
     icon: Search,
-    title: "Generate from scratch",
-    body: "No list yet. Tell Harvin which companies and roles to target, and it finds matching companies and their decision-makers.",
+    title: "Create a new list",
+    body: "Tell Harvin who you want to target. Harvin finds matching companies, helps you review the right ones and finds the people you should contact.",
     steps: ["Target companies and titles", "Review and start"],
-    cta: "Generate accounts",
+    cta: "Create a list",
   },
 ];
 
@@ -29,14 +29,14 @@ export default function JourneyPicker({ onPick, onBack, full, onCompany }: { onP
       {full && (
         <>
           {onBack && <div className="flex items-center justify-between gap-4 mb-3"><button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button><HeadCorner /></div>}
-          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">Build New List</h1>
+          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">Create a new list</h1>
           <p className="text-[14px] text-slate-500 mt-1 mb-6">Choose how you want to start.</p>
         </>
       )}
       {!full && (
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <h3 className="text-[15px] font-semibold text-slate-900">Start a new build</h3>
-          {onCompany && <button type="button" onClick={onCompany} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-600 hover:text-slate-900"><Building2 size={15} />Company profile</button>}
+          <h3 className="text-[15px] font-semibold text-slate-900">Create a new list</h3>
+          {onCompany && <button type="button" onClick={onCompany} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-600 hover:text-slate-900"><Building2 size={15} />Customer profile</button>}
         </div>
       )}
       <div className="grid grid-cols-1 @min-[860px]:grid-cols-2 gap-4">

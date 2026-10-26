@@ -108,6 +108,12 @@ const BuildContextSchema = new Schema({
   lost: { type: String, default: "" },
   clients: { type: String, default: "" },
   dnc: { type: String, default: "" },
+  leadTargets: { type: String, default: "" },
+  topTitles: { type: String, default: "" },
+  seniority: { type: String, default: "" },
+  leadRegions: { type: String, default: "" },
+  leadAvoid: { type: String, default: "" },
+  pitch: { type: String, default: "" },
   updatedBy: { type: String, default: "" },
 }, { timestamps: true });
 

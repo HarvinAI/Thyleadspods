@@ -68,7 +68,7 @@ export function roleGroups(titles: string[] | undefined): string {
   const list = (titles?.length ? titles : ["CEO"]).map((t) => t.replace(/[:;,\n]/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
   return list.map((t, i) => `P${i + 1}_${t.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}: ${t}`).join("\n");
 }
-type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string };
+type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string };
 type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "profiles" | "company_profiles"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
@@ -139,6 +139,9 @@ function icpBody(run: Run, companyName: string) {
     ctx.overview ? `About us: ${ctx.overview}` : "",
     ctx.products ? `What we sell: ${ctx.products}` : "",
     ctx.won ? `Companies we have won as customers: ${ctx.won}` : "",
+    ctx.leadTargets ? `People we sell to: ${ctx.leadTargets}` : "",
+    ctx.topTitles ? `Titles that reply and book meetings most: ${ctx.topTitles}` : "",
+    ctx.pitch ? `What resonates with them: ${ctx.pitch}` : "",
     icp.technologies?.length ? `Ideally they use: ${icp.technologies.join(", ")}` : "",
     businessModels(icp.businessModel).length ? `Business model: ${businessModels(icp.businessModel).join(" or ")}` : "",
     icp.storesMin || icp.storesMax ? `Offline stores between ${icp.storesMin ?? "any"} and ${icp.storesMax ?? "any"}` : "",
@@ -154,7 +157,8 @@ function icpBody(run: Run, companyName: string) {
   if (icp.sizeMin) body.headcount_min = icp.sizeMin;
   if (icp.sizeMax) body.headcount_max = icp.sizeMax;
   if (icp.fundingStages?.length) body.funding_stage = icp.fundingStages;
-  if (ctx.lost) body.pain_points = `Avoid companies like the deals we lost: ${ctx.lost}`;
+  const avoid = [ctx.lost ? `Avoid companies like the deals we lost: ${ctx.lost}` : "", ctx.leadAvoid ? `People who never convert: ${ctx.leadAvoid}` : ""].filter(Boolean).join(". ");
+  if (avoid) body.pain_points = avoid;
   if (withoutAny(icp.locations).length) body.region = withoutAny(icp.locations).join(", ");
   if (icp.leadLocations?.length) body.region = icp.leadLocations.join(", ");
   return body;
