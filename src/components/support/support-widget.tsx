@@ -33,6 +33,13 @@ function linkify(text: string) {
 }
 
 function Mono({ name = "H", size = 32, dark = true }: { name?: string; size?: number; dark?: boolean }) {
+  if (!name || name === "H" || name === "Harvin") {
+    return (
+      <span className="rounded-full grid place-items-center shrink-0 bg-white ring-2 ring-white border border-neutral-200" style={{ width: size, height: size }}>
+        <img src="/harvin-logo.png" alt="Harvin" width={Math.round(size * 0.62)} height={Math.round(size * 0.62)} style={{ width: size * 0.62, height: size * 0.62 }} />
+      </span>
+    );
+  }
   return (
     <span className={cx("rounded-full grid place-items-center shrink-0 font-semibold ring-2 ring-white", dark ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-800")}
       style={{ width: size, height: size, fontSize: size * 0.4 }}>{(name || "H").slice(0, 1).toUpperCase()}</span>
@@ -215,7 +222,7 @@ export default function SupportWidget() {
         <div className="flex-1 min-h-0 overflow-y-auto">
           <div className="px-6 pt-6 pb-10 bg-gradient-to-b from-neutral-200 via-neutral-100 to-white">
             <div className="flex items-center justify-between">
-              <span className="w-9 h-9 rounded-xl bg-neutral-900 text-white grid place-items-center text-[17px] font-bold">H</span>
+              <img src="/harvin-logo.png" alt="Harvin" width={36} height={36} className="w-9 h-9 object-contain" />
               <div className="flex items-center gap-3">
                 <div className="flex -space-x-2.5">{(team.length ? team : ["Harvin"]).map((n, i) => <Mono key={i} name={n} size={34} />)}</div>
                 <button type="button" onClick={close} aria-label="Close" className="w-8 h-8 rounded-lg grid place-items-center text-neutral-600 hover:bg-white/70"><X size={18} /></button>

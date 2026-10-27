@@ -356,7 +356,7 @@ export default function SupportConsole() {
           </aside>
         </div>
       )}
-      {toast && <div className="fixed bottom-6 left-1/2 -tranneutral-x-1/2 z-[90] px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-[13px] shadow-lg">{toast}</div>}
+      {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] px-4 py-2.5 rounded-xl bg-neutral-900 text-white text-[13px] shadow-lg">{toast}</div>}
     </div>
   );
 }
