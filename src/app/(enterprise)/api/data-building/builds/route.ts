@@ -10,7 +10,7 @@ import { logActivity } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
-import { advance, requestLeads, requestProfiles, stagesFor } from "@/lib/enterprise/build-runner";
+import { advance, leadsPerAccount, requestLeads, requestProfiles, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
@@ -305,7 +305,7 @@ export async function POST(req: NextRequest) {
       name: str(icpIn.name, 120), description: str(icpIn.description, 2000), customerProfile: str(icpIn.customerProfile, 2000),
       industries: list(icpIn.industries), locations: list(icpIn.locations), technologies: list(icpIn.technologies), fundingStages: list(icpIn.fundingStages),
       sizeMin: num(icpIn.sizeMin), sizeMax: num(icpIn.sizeMax), revenueMin: num(icpIn.revenueMin), revenueMax: num(icpIn.revenueMax),
-      mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30),
+      mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(icpIn.leadsPerAccount) ?? undefined }),
       businessModel: str(icpIn.businessModel, 20), titles: list(icpIn.titles, 25),
     };
     const fieldsIn = (body.fields || {}) as Record<string, unknown>;

@@ -393,7 +393,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
       </Section>
 
       {targeting && (
-        <Section title="Job titles" sub="Rank the roles to find at each company. Harvin searches only these titles, in this order, and stops once it has 5 people.">
+        <Section title="Job titles" sub="Rank the roles to find at each company. Harvin searches only these titles, in this order, and stops once it has the number of people you choose below.">
           <TitlesField value={value.titles} onChange={(v) => set("titles", v)} error={errors.titles} />
         </Section>
       )}

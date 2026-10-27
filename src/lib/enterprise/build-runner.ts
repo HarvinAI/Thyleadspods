@@ -56,12 +56,17 @@ const MAX_LEAD_RETRIES = 36;
 const PAUSED_DETAIL = "Paused: the lead provider's daily limit was reached. Harvin retries every hour and adds leads here automatically.";
 const istClock = (d: Date) => d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
 const LEADS_PER_ACCOUNT = 5;
+export const MAX_LEADS_PER_ACCOUNT = 10;
+export function leadsPerAccount(icp: { leadsPerAccount?: number } | undefined): number {
+  const n = Math.round(Number(icp?.leadsPerAccount) || LEADS_PER_ACCOUNT);
+  return Math.max(1, Math.min(MAX_LEADS_PER_ACCOUNT, n));
+}
 
 type Icp = {
   name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[];
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
-  storesMin?: number | null; storesMax?: number | null; leadLocations?: string[];
+  storesMin?: number | null; storesMax?: number | null; leadLocations?: string[]; leadsPerAccount?: number;
 };
 
 export function roleGroups(titles: string[] | undefined): string {
@@ -458,16 +463,16 @@ async function addFoundLeads(run: Run, all: LeadDoc[]) {
 
 async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow: "fresh-search" | "score-and-leads" | "leads"; body: Record<string, unknown> } | null> {
   if (t.kind === "fresh") {
-    return { flow: "fresh-search", body: { ...icpBody(run, companyName), limits: { max_keywords: 4, max_results_per_keyword: 25, max_companies_to_score: 50, max_companies_for_leads: 15, max_people_per_company: LEADS_PER_ACCOUNT, ...Object.fromEntries(Object.entries(testLimits()).filter(([k]) => k !== "max_lead_accounts")) } } };
+    return { flow: "fresh-search", body: { ...icpBody(run, companyName), limits: { max_keywords: 4, max_results_per_keyword: 25, max_companies_to_score: 50, max_companies_for_leads: 15, max_people_per_company: leadsPerAccount(run.icp), ...Object.fromEntries(Object.entries(testLimits()).filter(([k]) => k !== "max_lead_accounts")) } } };
   }
   const accts = await loadAccts(run.id, t.domains);
   const companies = accts.map((a) => ({ company_name: a.name || a.input.company_name || a.domain, domain: a.domain, ...(a.input.company_linkedin_url || a.enriched.company_linkedin_url ? { company_linkedin_url: a.input.company_linkedin_url || a.enriched.company_linkedin_url } : {}) }));
   if (companies.length === 0) return null;
   if (t.kind === "score") {
-    return { flow: "score-and-leads", body: { ...icpBody(run, companyName), companies: companies.map(({ company_name, domain }) => ({ company_name, domain })), min_score: MIN_SCORE, find_leads: !run.leadMode, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: LEADS_PER_ACCOUNT } } };
+    return { flow: "score-and-leads", body: { ...icpBody(run, companyName), companies: companies.map(({ company_name, domain }) => ({ company_name, domain })), min_score: MIN_SCORE, find_leads: !run.leadMode, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: leadsPerAccount(run.icp) } } };
   }
   if (t.kind === "leads") {
-    return { flow: "leads", body: { label: run.name || "Data Builder", companies, role_groups: roleGroups(run.icp.titles), ...(run.icp.leadLocations?.length ? { region: run.icp.leadLocations.join(", ") } : {}), limits: { max_people_per_company: LEADS_PER_ACCOUNT } } };
+    return { flow: "leads", body: { label: run.name || "Data Builder", companies, role_groups: roleGroups(run.icp.titles), ...(run.icp.leadLocations?.length ? { region: run.icp.leadLocations.join(", ") } : {}), limits: { max_people_per_company: leadsPerAccount(run.icp) } } };
   }
   const gaps = (await BuildLead.find({ runId: run.id, source: "uploaded", accountDomain: { $in: t.domains } }).lean<LeadDoc[]>()).map(fixLead);
   const titles = Array.from(new Set(gaps.map((g) => String(g.input.job_title || "").trim()).filter(Boolean))).slice(0, 12);

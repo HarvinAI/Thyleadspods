@@ -107,6 +107,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [titlesTouched, setTitlesTouched] = useState(false);
   const [leadMode] = useState<"all" | "selected">("all");
   const [leadPlaces, setLeadPlaces] = useState<string[]>([]);
+  const [perAccount, setPerAccount] = useState(5);
   const [collectLeads, setCollectLeads] = useState<string[]>(LEAD_PROFILE.map((f) => f.key));
   const [collectAccts, setCollectAccts] = useState<string[]>(ACCOUNT_PROFILE.map((f) => f.key));
   const [runId, setRunId] = useState("");
@@ -204,10 +205,10 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: true, profileId: final.profileId, icp: { ...final, description: final.customerProfile, leadLocations: leadCodes }, profileFields: { leads: collectLeads, accounts: collectAccts } }
+      ? { journey, scoring: true, profileId: final.profileId, icp: { ...final, description: final.customerProfile, leadLocations: leadCodes, leadsPerAccount: perAccount }, profileFields: { leads: collectLeads, accounts: collectAccts } }
       : {
         journey, scoring, profileId: scoring ? profileId : "", leadMode: leadsOnly ? "none" : scoring ? leadMode : "all",
-        icp: { titles: leadsOnly ? [] : titles, leadLocations: leadCodes },
+        icp: { titles: leadsOnly ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
         accounts: accounts ? acctRows : accountsFromLeads, leads: leadRows, uploads: { accounts: mapOut(accounts, "accounts"), leads: mapOut(leads, "leads") },
         fields: {
           accounts: accounts ? fieldsFor("accounts", accounts).map((f) => f.key) : leadAcctKeys.length ? Array.from(new Set([...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...leadAcctKeys])) : [],
@@ -231,6 +232,14 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   }
 
   const leadCodes = leadPlaces.map(countryCode).filter(Boolean);
+  const perAccountBlock = (
+    <Section title="People per company" sub="How many people Harvin finds at each company, following your job title order. Up to 10.">
+      <select value={perAccount} onChange={(e) => setPerAccount(Number(e.target.value))} aria-label="People per company"
+        className="h-10 w-[200px] px-3 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
+      </select>
+    </Section>
+  );
   const leadLocationBlock = (
     <Section title="People location" sub="Only find people whose LinkedIn profile is in these countries. Leave empty to search everywhere.">
       <div className="max-w-[640px]">
@@ -330,9 +339,10 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
 
         {cur === "titles" && (
           <>
-            <Section title="Job titles" sub="Rank the roles to find at each company. Harvin searches in this order and stops once it has 5 people, so put the most important role first.">
+            <Section title="Job titles" sub="Rank the roles to find at each company. Harvin searches in this order and stops once it has the number of people you choose below, so put the most important role first.">
               <TitlesField value={titles} onChange={(v) => { setTitles(v); setTitlesTouched(true); }} error={errors.titles} />
             </Section>
+            {perAccountBlock}
             {leadLocationBlock}
             {collectBlock}
           </>
@@ -342,6 +352,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
           <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} profiles={profiles.map((p) => ({ id: p.id, name: p.name }))}
             onPickProfile={(id) => { const p = profiles.find((x) => x.id === id); setIcp(p ? draftFromProfile(p) : { ...EMPTY_ICP }); }} />
         )}
+        {cur === "target" && perAccountBlock}
         {cur === "target" && leadLocationBlock}
         {cur === "target" && collectBlock}
 
@@ -364,7 +375,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     <Row k="Your company" v={<>{company.context.overview}<br /><span className="text-slate-500 text-[12.5px]">From your company profile.</span></>} />
                   </dl>
                 </Section>
-                <Section title="Job titles, in search order" sub={`People location: ${leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"}`}>
+                <Section title="Job titles, in search order" sub={`Up to ${perAccount} ${perAccount === 1 ? "person" : "people"} per company · People location: ${leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"}`}>
                   <ol className="space-y-1.5">
                     {final.titles.map((t, i) => <li key={t} className="flex items-center gap-3 text-[14px] text-slate-800"><span className="w-6 h-6 rounded-md bg-slate-100 grid place-items-center text-[12px] font-semibold text-slate-600">{i + 1}</span>{t}</li>)}
                   </ol>
@@ -378,6 +389,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                   <Row k="Fields to fill" v={gaps.length ? gaps.map((c) => `${c.kind} ${c.label.toLowerCase()} (${c.column ? `${100 - c.pct}% empty` : "missing"})`).join(", ") : "None"} />
                   <Row k="Scoring" v={scoring ? `On, against ${profile?.name || "your ICP"}` : "Off"} />
                   {!leadsOnly && <Row k="Job titles" v={titles.map((t, i) => `${i + 1}. ${t}`).join("  ")} />}
+                   {!leadsOnly && <Row k="People per company" v={pickMode ? `Up to ${perAccount} at each company you pick` : `Up to ${perAccount}`} />}
                   {!leadsOnly && <Row k="Lead location" v={leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"} />}
                   {!leadsOnly && <Row k="Lead search" v={pickMode ? "Score first; you choose which accounts get leads" : "Find leads for every account"} />}
                 </dl>
@@ -390,13 +402,13 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                 {journey === "enrich" ? (
                   <>
                     <Row k="Accounts" v={`${allAccounts.toLocaleString()}, details filled${scoring ? " and each scored against your ICP" : ""}`} />
-                    {!leadsOnly && <Row k="Leads" v={pickMode ? "None yet. You pick the accounts after scoring" : "Up to 5 per account, following your title order"} />}
+                    {!leadsOnly && <Row k="Leads" v={pickMode ? "None yet. You pick the accounts after scoring" : `Up to ${perAccount} per account, following your title order`} />}
                     {leads && <Row k="Your leads" v={[`${leadRows.length.toLocaleString()} linked to their accounts`, liGaps ? `LinkedIn searched for ${liGaps.toLocaleString()}` : "", emailGaps ? `emails searched for ${emailGaps.toLocaleString()}` : ""].filter(Boolean).join("; ")} />}
                   </>
                 ) : (
                   <>
                     <Row k="Accounts" v="Up to 50 matching companies, scored 0–100" />
-                    <Row k="Leads" v="Up to 5 per strong-fit account, following your title order" />
+                    <Row k="Leads" v={`Up to ${perAccount} per strong-fit account, following your title order`} />
                     <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                   </>
                 )}
