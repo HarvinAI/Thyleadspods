@@ -7,7 +7,8 @@ import {
 } from "lucide-react";
 import { Avatar, Badge, Button, Card, Page, PageHeader, cx } from "@/components/enterprise/head/kit";
 import { useAuth } from "@/lib/auth-context";
-import { DEMO_BILLING, DEMO_PROFILE } from "@/lib/enterprise/head-demo-ops";
+import { useSearchParams } from "next/navigation";
+import { DEMO_PROFILE } from "@/lib/enterprise/head-demo-ops";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import AccountBilling from "@/components/enterprise/billing/account-billing";
 
@@ -65,13 +66,13 @@ function PasswordInput({ value, onChange, placeholder }: { value: string; onChan
 export default function HeadProfile() {
   const { user, setUser } = useAuth();
   const email = user?.email || "";
-  const [tab, setTab] = useState<Tab>("personal");
+  const params = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (["personal", "billing", "security"].includes(params.get("tab") || "") ? params.get("tab") as Tab : "personal"));
   const [editing, setEditing] = useState(false);
   const [self, setSelf] = useState<Self | null>(null);
   const [twoFa, setTwoFa] = useState<boolean | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [usageTab, setUsageTab] = useState<"phone" | "mailboxes">("phone");
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [pwBusy, setPwBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -291,83 +292,7 @@ export default function HeadProfile() {
         </div>
       )}
 
-      {tab === "billing" && !demo && <AccountBilling actor={email} fallbackName={user?.name || ""} />}
-
-      {tab === "billing" && demo && (
-        <div>
-          <h3 className="text-[24px] font-bold text-slate-900">Account &amp; Billing</h3>
-          <p className="text-[14px] text-slate-500 mb-5">Manage your Harvin subscription, usage and billing details.</p>
-          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.45fr_1fr] gap-5">
-            <Card title="Harvin Subscription" icon={<span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Receipt size={17} /></span>}>
-              <div className="grid grid-cols-1 @min-[820px]:grid-cols-[1.3fr_1fr] gap-5">
-                <div className="rounded-xl border border-slate-200 p-5">
-                  <div className="flex items-start justify-between"><div><p className="text-[13px] text-slate-500">Current Plan</p><p className="text-[24px] font-bold text-slate-900 mt-1">{DEMO_BILLING.plan}</p><p className="text-[13px] text-slate-500 mt-1">{DEMO_BILLING.blurb}</p></div><Badge tone="green">Active</Badge></div>
-                  <div className="grid grid-cols-3 gap-3 border-t border-slate-100 mt-5 pt-4">
-                    {[[DEMO_BILLING.price, "Plan cost"], [DEMO_BILLING.cycle, "Billing cycle"], [DEMO_BILLING.nextBilling, "Next billing date"]].map(([v, k]) => (
-                      <div key={k}><p className="text-[15px] font-semibold text-slate-900">{v}</p><p className="text-[12.5px] text-slate-500">{k}</p></div>
-                    ))}
-                  </div>
-                  <div className="flex gap-3 mt-5"><Button variant="primary" icon={Settings}>Manage Subscription</Button><Button icon={FileText}>View Invoices</Button></div>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-5">
-                  <p className="text-[14px] font-semibold text-slate-900 mb-3">Plan includes</p>
-                  <ul className="space-y-2.5">{DEMO_BILLING.includes.map((f) => <li key={f} className="flex items-center gap-2.5 text-[13.5px] text-slate-700"><CheckCircle2 size={16} className="text-emerald-500" />{f}</li>)}</ul>
-                  <button type="button" className="mt-4 text-[13.5px] font-semibold text-blue-600">View all features →</button>
-                </div>
-              </div>
-            </Card>
-            <Card title="Usage & Add-ons" icon={<span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center"><BarChart3 size={17} /></span>}>
-              <div className="inline-flex rounded-xl border border-slate-200 p-1 mb-4">
-                {(["phone", "mailboxes"] as const).map((k) => (
-                  <button key={k} type="button" onClick={() => setUsageTab(k)} className={cx("px-5 py-2 rounded-lg text-[13.5px] font-semibold", usageTab === k ? "bg-[#FEF3EE] text-[#C94C1E] border-b-2 border-[#C94C1E]" : "text-slate-600")}>
-                    {k === "phone" ? "Phone Numbers" : "Mailboxes"}
-                  </button>
-                ))}
-              </div>
-              {(() => {
-                const u = usageTab === "phone" ? DEMO_BILLING.phone : DEMO_BILLING.mailboxes;
-                const noun = usageTab === "phone" ? "Phone Numbers" : "Mailboxes";
-                return (
-                  <>
-                    <div className="grid grid-cols-2 border-b border-slate-100 pb-4">
-                      <div><p className="text-[13px] text-slate-500">{noun} Purchased</p><p className="text-[26px] font-bold text-slate-900">{u.purchased}</p></div>
-                      <div className="border-l border-slate-100 pl-5"><p className="text-[13px] text-slate-500">Active {usageTab === "phone" ? "Numbers" : "Mailboxes"}</p><p className="text-[26px] font-bold text-slate-900 inline-flex items-center gap-3">{u.active}<Badge tone="green">{u.available} available</Badge></p></div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-3 pt-4">
-                      {[[usageTab === "phone" ? "Calling credits included" : "Sending included", u.credits], ["Used this month", u.used], [usageTab === "phone" ? "Additional numbers" : "Additional mailboxes", u.extra]].map(([k, v]) => (
-                        <div key={k}><p className="text-[12.5px] text-slate-500">{k}</p><p className="text-[14px] font-semibold text-slate-900 mt-1">{v}</p></div>
-                      ))}
-                    </div>
-                    <Button icon={Settings} className="mt-5" href={usageTab === "phone" ? "/dialer" : "/mailboxes"}>Manage {noun}</Button>
-                  </>
-                );
-              })()}
-            </Card>
-            <Card title="Billing History" icon={<span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center"><FileText size={17} /></span>} action={<button type="button" className="text-[13.5px] font-semibold text-blue-600">View All →</button>}>
-              <table className="w-full text-[13.5px]">
-                <thead><tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50"><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5">Description</th><th className="px-3 py-2.5">Amount</th><th className="px-3 py-2.5">Status</th><th className="px-3 py-2.5">Invoice</th></tr></thead>
-                <tbody className="divide-y divide-slate-100">
-                  {DEMO_BILLING.history.map((h) => (
-                    <tr key={h.date}><td className="px-3 py-3">{h.date}</td><td className="px-3 py-3">{h.desc}</td><td className="px-3 py-3">{h.amount}</td><td className="px-3 py-3"><Badge tone="green">Paid</Badge></td><td className="px-3 py-3"><button type="button" className="text-blue-600 underline underline-offset-2">View</button></td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-            <Card title="Payment Method" icon={<span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><CreditCard size={17} /></span>}>
-              <div className="flex items-center gap-4 pb-4 border-b border-slate-100">
-                <span className="w-16 h-12 rounded-xl bg-slate-100 grid place-items-center"><span className="flex -space-x-2"><span className="w-6 h-6 rounded-full bg-[#EB001B]" /><span className="w-6 h-6 rounded-full bg-[#F79E1B] opacity-90" /></span></span>
-                <div className="flex-1"><p className="text-[16px] font-semibold text-slate-900">•••• {DEMO_BILLING.card.last4}</p><p className="text-[13px] text-slate-500">Expires {DEMO_BILLING.card.expires}</p></div>
-                <Button>Update</Button>
-              </div>
-              <div className="flex items-start gap-4 pt-4">
-                <MapPin size={20} className="text-slate-500 mt-0.5" />
-                <div className="flex-1"><p className="text-[14px] font-semibold text-slate-900">Billing Address</p><p className="text-[13.5px] text-slate-600 leading-relaxed">{name}<br />{DEMO_BILLING.address.map((l) => <span key={l} className="block">{l}</span>)}</p></div>
-                <Button>Edit</Button>
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
+      {tab === "billing" && <AccountBilling actor={email} fallbackName={user?.name || ""} initialView={params.get("view") === "plans" ? "plans" : "overview"} />}
 
       {tab === "security" && (
         <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.5fr_1fr] gap-5 items-start">

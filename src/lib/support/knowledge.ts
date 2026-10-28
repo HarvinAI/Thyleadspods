@@ -21,7 +21,7 @@ const HEAD: Place[] = [
   { label: "Mailboxes", href: "/mailboxes", what: "Sending mailboxes and their health." },
   { label: "Leaderboard", href: "/leaderboard", what: "SDR rankings for meetings and activity." },
   { label: "Team Settings", href: "/members", what: "Invite and manage SDRs and AEs, roles and access." },
-  { label: "Billing", href: "/billing", what: "Your plan, credits, seats and payment history. Choose or cancel a plan and buy extra credits." },
+  { label: "My Profile > Account & Billing", href: "/profile?tab=billing", what: "Your plan, credits, seats and payment history. Choose or cancel a plan and buy extra credits." },
 ];
 
 const SDR: Place[] = [
@@ -80,7 +80,7 @@ export const FACTS = `
 - To find people for one company that a build missed, open the build, tick the company and click Find people.
 - To get LinkedIn details (headline, past company, education, job change) for an older build, open it and click Get LinkedIn details.
 - Calls with the Harvin team are requested by raising a ticket (Request a call). The team emails a meeting link to the user's login email and posts it on the ticket.
-- Plans and credit packs are bought on the Billing page (SDR head only). Monthly plan credits reset on the 1st; purchased credits never expire and are used after monthly credits. To switch plans, cancel the current one first.
+- Plans and credit packs are bought from My Profile > Account & Billing > Manage Subscription (SDR head only). Monthly plan credits reset on the 1st; purchased credits never expire and are used after monthly credits. To switch plans, cancel the current one first.
 - Tickets (Request a call, Report a problem, Billing) are tracked in the Tickets tab of this chat window.
 - Never mention Smartlead, Instantly, Apollo, Blitz or other vendors by name; Harvin does it in-house.
 `;

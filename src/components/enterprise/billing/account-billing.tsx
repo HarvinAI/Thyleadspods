@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BarChart3, CheckCircle2, CreditCard, FileText, Loader2, MapPin, Receipt, Settings, Smartphone, Wallet, Landmark } from "lucide-react";
 import { Badge, Button, Card, cx } from "@/components/enterprise/head/kit";
+import PlansPanel from "@/components/enterprise/billing/plans-panel";
 
 type Instrument = { method: string; last4: string; network: string; type: string; issuer: string; vpa: string; bank: string; wallet: string; usedFor?: string };
 type Address = { name: string; company: string; email: string; gstin: string; line1: string; line2: string; city: string; state: string; pincode: string; country: string };
@@ -42,7 +43,8 @@ function methodView(m: Instrument): { mark: React.ReactNode; title: string; sub:
   return { mark: <CreditCard size={22} className="text-slate-500" />, title: m.method || "Payment method", sub: "" };
 }
 
-export default function AccountBilling({ actor, fallbackName }: { actor: string; fallbackName: string }) {
+export default function AccountBilling({ actor, fallbackName, initialView = "overview" }: { actor: string; fallbackName: string; initialView?: "overview" | "plans" }) {
+  const [view, setView] = useState<"overview" | "plans">(initialView);
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
@@ -123,6 +125,9 @@ export default function AccountBilling({ actor, fallbackName }: { actor: string;
     setTick((t) => t + 1);
   }
 
+  const openPlans = () => { setView("plans"); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  if (view === "plans") return <PlansPanel onBack={() => { setView("overview"); setTick((t) => t + 1); }} />;
+
   const header = (
     <>
       <h3 className="text-[24px] font-bold text-slate-900">Account &amp; Billing</h3>
@@ -175,14 +180,14 @@ export default function AccountBilling({ actor, fallbackName }: { actor: string;
                 <div><p className="text-[15px] font-semibold text-slate-900">{sub ? (sub.cancelAtEnd ? day(sub.currentEnd) || "Not available" : day(sub.currentEnd) || "Not available") : nextReset()}</p><p className="text-[12.5px] text-slate-500">{sub ? (sub.cancelAtEnd ? "Plan ends" : "Next billing date") : "Credits reset"}</p></div>
               </div>
               <div className="flex flex-wrap gap-3 mt-5">
-                <Button variant="primary" icon={Settings} href="/billing">{sub ? "Manage Subscription" : "Upgrade Plan"}</Button>
+                <Button variant="primary" icon={Settings} onClick={openPlans}>{sub ? "Manage Subscription" : "Upgrade Plan"}</Button>
                 <Button icon={FileText} onClick={scrollToHistory}>View Invoices</Button>
               </div>
             </div>
             <div className="rounded-xl bg-slate-50 p-5">
               <p className="text-[14px] font-semibold text-slate-900 mb-3">Plan includes</p>
               <ul className="space-y-2.5">{includes.map((f) => <li key={f} className="flex items-center gap-2.5 text-[13.5px] text-slate-700"><CheckCircle2 size={16} className="text-emerald-500 shrink-0" />{f}</li>)}</ul>
-              <a href="/billing" className="inline-block mt-4 text-[13.5px] font-semibold text-blue-600 hover:underline">View all plans →</a>
+              <button type="button" onClick={openPlans} className="mt-4 text-[13.5px] font-semibold text-blue-600 hover:underline">View all plans →</button>
             </div>
           </div>
         </Card>
@@ -204,7 +209,7 @@ export default function AccountBilling({ actor, fallbackName }: { actor: string;
                   <div key={k}><p className="text-[12.5px] text-slate-500">{k}</p><p className="text-[14px] font-semibold text-slate-900 mt-1 tabular-nums">{v}</p></div>
                 ))}
               </div>
-              <Button icon={Settings} className="mt-5" href="/billing">Buy Credits</Button>
+              <Button icon={Settings} className="mt-5" onClick={openPlans}>Buy Credits</Button>
             </>
           ) : (
             <>

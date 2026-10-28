@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  Building2, CalendarDays, CreditCard, Target, FileText, LogOut, Mail, Megaphone, Phone,
+  Building2, CalendarDays, Target, FileText, LogOut, Mail, Megaphone, Phone,
   PanelLeftClose, PanelLeftOpen, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -34,7 +34,6 @@ export const HEAD_NAV: HeadNavItem[] = [
   { key: "mailboxes", href: "/mailboxes", label: "Mailboxes", icon: Mail, match: ["/mailboxes"] },
   { key: "leaderboard", href: "/leaderboard", label: "Leaderboard", icon: Trophy, match: ["/leaderboard"] },
   { key: "settings", href: "/members", label: "Team Settings", icon: Settings, match: ["/members", "/settings"] },
-  { key: "billing", href: "/billing", label: "Billing", icon: CreditCard, match: ["/billing"] },
 ];
 
 type RangeState = { preset: RangePreset; range: DateRange; setRange: (next: { preset: RangePreset; range?: DateRange }) => void };

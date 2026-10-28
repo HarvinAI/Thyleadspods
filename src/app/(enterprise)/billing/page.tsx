@@ -1,8 +1,10 @@
 "use client";
 
-import RoleRoute from "@/components/enterprise/sdr/role-route";
-import Billing from "@/components/enterprise/billing/billing";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function BillingRoute() {
-  return <RoleRoute head={<Billing />} />;
+export default function BillingRedirect() {
+  const router = useRouter();
+  useEffect(() => { router.replace("/profile?tab=billing&view=plans"); }, [router]);
+  return null;
 }

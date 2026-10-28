@@ -1,12 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, Coins, CreditCard, Loader2, Receipt, Sparkles, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, Coins, CreditCard, Loader2, Sparkles, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
-import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { useToast } from "@/components/enterprise/sdr/accounts/ui";
-import { PageLoader } from "@/components/page-loader";
 import { openCheckout } from "@/components/billing/razorpay-checkout";
 
 type Plan = { id: string; name: string; description: string; interval: "monthly" | "yearly"; price: number; credits: number; seats: number; features: string[]; highlight: boolean };
@@ -30,7 +28,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   halted: { label: "Payment failed", tone: "bg-rose-50 text-rose-700 border-rose-200" },
 };
 
-export default function Billing() {
+export default function PlansPanel({ onBack }: { onBack: () => void }) {
   const { user } = useAuth();
   const actor = user?.email || "";
   const [data, setData] = useState<Summary | null>(null);
@@ -115,21 +113,19 @@ export default function Billing() {
     void load();
   }
 
-  if (error) return <div className="px-8 pt-8"><p className="text-[14px] text-slate-600">{error}</p></div>;
-  if (!data) return <PageLoader />;
+  if (error) return <p className="py-8 text-[14px] text-slate-600">{error}</p>;
+  if (!data) return <div className="py-16 grid place-items-center"><Loader2 size={22} className="animate-spin text-slate-400" /></div>;
 
   const sub = data.subscription;
   const st = sub ? STATUS[sub.status] || { label: sub.status, tone: "bg-slate-50 text-slate-600 border-slate-200" } : null;
   const canPay = data.configured;
 
   return (
-    <div className="px-8 pt-2 pb-12 max-w-[1280px]">
-      <div className="mb-5 flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-[28px] leading-tight font-semibold text-slate-900">Billing</h1>
-          <p className="text-[14.5px] text-slate-500 mt-1">Your plan, credits and payments{data.companyName ? ` for ${data.companyName}` : ""}.</p>
-        </div>
-        <HeadCorner />
+    <div className="pb-6">
+      <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Account &amp; Billing</button>
+      <div className="mb-5">
+        <h3 className="text-[24px] font-bold text-slate-900">Plans &amp; Credits</h3>
+        <p className="text-[14px] text-slate-500 mt-1">Choose a plan or buy extra credits{data.companyName ? ` for ${data.companyName}` : ""}.</p>
       </div>
 
       {!canPay && (
@@ -260,37 +256,6 @@ export default function Billing() {
         </div>
       )}
 
-      <div className="mt-10 flex items-center gap-2">
-        <Receipt size={17} className="text-slate-500" />
-        <h2 className="text-[18px] font-semibold text-slate-900">Payment history</h2>
-      </div>
-      {data.payments.length === 0 ? (
-        <p className="mt-3 text-[13.5px] text-slate-500">No payments yet.</p>
-      ) : (
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[640px] text-[13.5px]">
-            <thead>
-              <tr className="border-b border-slate-200 text-left text-[12px] font-semibold uppercase tracking-wide text-slate-400">
-                <th className="px-5 py-3">Date</th><th className="px-5 py-3">Description</th><th className="px-5 py-3 text-right">Amount</th><th className="px-5 py-3">Method</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Reference</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.payments.map((p) => (
-                <tr key={p.id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{day(p.at)}</td>
-                  <td className="px-5 py-3 text-slate-900">{p.label}{p.mode === "test" && <span className="ml-2 text-[11px] font-semibold text-slate-400">TEST</span>}</td>
-                  <td className="px-5 py-3 text-right tabular-nums text-slate-900">{inr(p.amount)}</td>
-                  <td className="px-5 py-3 text-slate-600 capitalize">{p.method || "Not available"}</td>
-                  <td className="px-5 py-3">{p.status === "paid"
-                    ? <span className="inline-flex h-6 items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-[11.5px] font-semibold text-emerald-700">Paid</span>
-                    : <span title={p.error} className="inline-flex h-6 items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 text-[11.5px] font-semibold text-rose-700">Failed</span>}</td>
-                  <td className="px-5 py-3 font-mono text-[12px] text-slate-500">{p.paymentId || "Not available"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
       {toast}
     </div>
   );
