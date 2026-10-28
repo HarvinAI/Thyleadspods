@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { canAdministerCompany } from "@/lib/enterprise/enterprise";
 import {
-  billingErrorResponse, cancelSubscription, confirmPackPayment, confirmSubscriptionPayment, createPackOrder, startSubscription, summaryFor,
+  billingErrorResponse, cancelSubscription, confirmPackPayment, confirmSubscriptionPayment, createPackOrder, receiptFor, saveAddress, startSubscription, summaryFor,
 } from "@/lib/billing/billing";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +11,14 @@ const str = (v: unknown, max = 200) => String(v ?? "").trim().slice(0, max);
 export async function GET(req: NextRequest) {
   const head = await canAdministerCompany(req.nextUrl.searchParams.get("actor") || "");
   if (!head) return NextResponse.json({ error: "Only your workspace admin can manage billing." }, { status: 403 });
+  if (req.nextUrl.searchParams.get("view") === "receipt") {
+    try {
+      return NextResponse.json(await receiptFor(head.companyId, req.nextUrl.searchParams.get("id") || ""));
+    } catch (e) {
+      const { message, status } = billingErrorResponse(e);
+      return NextResponse.json({ error: message }, { status });
+    }
+  }
   return NextResponse.json({ ...(await summaryFor(head.companyId)), payer: { name: head.name || head.email, email: head.email } });
 }
 
@@ -25,6 +33,7 @@ export async function POST(req: NextRequest) {
     if (action === "subscribe") return NextResponse.json(await startSubscription(head.companyId, head.email, str(body.planId)));
     if (action === "verify_subscription") return NextResponse.json(await confirmSubscriptionPayment(head.companyId, str(body.subscriptionId), str(body.paymentId), str(body.signature)));
     if (action === "cancel") return NextResponse.json(await cancelSubscription(head.companyId));
+    if (action === "address") return NextResponse.json({ ok: true, address: await saveAddress(head.companyId, (body.address || {}) as Record<string, unknown>) });
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch (e) {
     const { message, status } = billingErrorResponse(e);

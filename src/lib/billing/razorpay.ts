@@ -47,14 +47,17 @@ async function call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: un
 }
 
 export type RzpOrder = { id: string; amount: number; currency: string; status: string; receipt?: string };
-export type RzpPayment = { id: string; order_id?: string; amount: number; currency: string; status: string; method?: string; captured?: boolean; error_description?: string; subscription_id?: string };
+export type RzpPayment = {
+  id: string; order_id?: string; amount: number; currency: string; status: string; method?: string; captured?: boolean; error_description?: string; subscription_id?: string;
+  card?: { last4?: string; network?: string; type?: string; issuer?: string } | null; vpa?: string | null; bank?: string | null; wallet?: string | null;
+};
 export type RzpSubscription = { id: string; plan_id: string; status: string; current_start?: number | null; current_end?: number | null; short_url?: string; notes?: Record<string, string> };
 export type RzpPlan = { id: string };
 
 export const rzp = {
   createOrder: (amount: number, receipt: string, notes: Record<string, string>) =>
     call<RzpOrder>("POST", "/orders", { amount, currency: "INR", receipt: receipt.slice(0, 40), notes }),
-  payment: (id: string) => call<RzpPayment>("GET", `/payments/${encodeURIComponent(id)}`),
+  payment: (id: string) => call<RzpPayment>("GET", `/payments/${encodeURIComponent(id)}?expand[]=card`),
   capture: (id: string, amount: number) => call<RzpPayment>("POST", `/payments/${encodeURIComponent(id)}/capture`, { amount, currency: "INR" }),
   createPlan: (period: "monthly" | "yearly", name: string, amount: number, description: string) =>
     call<RzpPlan>("POST", "/plans", { period, interval: 1, item: { name: name.slice(0, 80), amount, currency: "INR", description: description.slice(0, 200) } }),

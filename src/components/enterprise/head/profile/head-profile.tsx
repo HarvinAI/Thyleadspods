@@ -9,6 +9,7 @@ import { Avatar, Badge, Button, Card, Page, PageHeader, cx } from "@/components/
 import { useAuth } from "@/lib/auth-context";
 import { DEMO_BILLING, DEMO_PROFILE } from "@/lib/enterprise/head-demo-ops";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
+import AccountBilling from "@/components/enterprise/billing/account-billing";
 
 type Tab = "personal" | "billing" | "security";
 type Profile = { name: string; phone: string; jobTitle: string; department: string; location: string; linkedin: string; timezone: string; about: string };
@@ -290,31 +291,7 @@ export default function HeadProfile() {
         </div>
       )}
 
-      {tab === "billing" && !demo && (
-        <div>
-          <h3 className="text-[24px] font-bold text-slate-900">Account &amp; Billing</h3>
-          <p className="text-[14px] text-slate-500 mb-5">Manage your Harvin subscription, usage and billing details.</p>
-          <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
-            <Card title="Harvin Subscription" icon={<span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Receipt size={17} /></span>}>
-              <div className="rounded-xl border border-slate-200 p-5">
-                <p className="text-[13px] text-slate-500">Workspace</p>
-                <p className="text-[22px] font-bold text-slate-900 mt-1">{companyName || "Your company"}</p>
-                <p className="text-[13px] text-slate-500 mt-2">Plan, seats and invoices are managed by the Harvin team. Write to support@harvin.ai for changes.</p>
-              </div>
-            </Card>
-            <Card title="Usage & Add-ons" icon={<span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center"><BarChart3 size={17} /></span>}>
-              <p className="text-[13.5px] text-slate-600 mb-4">See the phone numbers and mailboxes connected to your workspace.</p>
-              <div className="flex gap-3 flex-wrap"><Button icon={Settings} href="/dialer">Manage Phone Numbers</Button><Button icon={Settings} href="/mailboxes">Manage Mailboxes</Button></div>
-            </Card>
-            <Card title="Billing History" icon={<span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center"><FileText size={17} /></span>}>
-              <p className="py-6 text-center text-[13px] text-slate-400">No invoices yet.</p>
-            </Card>
-            <Card title="Payment Method" icon={<span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><CreditCard size={17} /></span>}>
-              <p className="py-6 text-center text-[13px] text-slate-400">No payment method on file.</p>
-            </Card>
-          </div>
-        </div>
-      )}
+      {tab === "billing" && !demo && <AccountBilling actor={email} fallbackName={user?.name || ""} />}
 
       {tab === "billing" && demo && (
         <div>

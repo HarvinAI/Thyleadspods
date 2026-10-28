@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
-import { BillingEvent, BillingPayment, BillingPlan, BillingSubscription, CreditPack } from "@/lib/models/billing";
+import { BillingEvent, BillingPayment, BillingPlan, BillingProfile, BillingSubscription, CreditPack } from "@/lib/models/billing";
 import { CreditGrant, CreditWallet } from "@/lib/models/reveal-credits";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { DEFAULT_ALLOWANCE, walletOf } from "@/lib/enterprise/reveal";
@@ -21,9 +21,20 @@ type SubDoc = {
 };
 type PaymentDoc = {
   id: string; companyId: string; mode: string; kind: "pack" | "subscription"; status: string; amount: number; currency: string; credits: number;
-  packId: string; planId: string; label: string; rzpOrderId: string; rzpPaymentId?: string; rzpSubscriptionId: string; method: string; by: string;
+  packId: string; planId: string; label: string; rzpOrderId: string; rzpPaymentId?: string; rzpSubscriptionId: string; method: string; instrument?: Instrument | null; by: string;
   paidAt: Date | null; error: string; createdAt?: Date;
 };
+
+export type Instrument = { method: string; last4: string; network: string; type: string; issuer: string; vpa: string; bank: string; wallet: string };
+export type AddressDoc = { name: string; company: string; email: string; gstin: string; line1: string; line2: string; city: string; state: string; pincode: string; country: string };
+export const ADDRESS_FIELDS = ["name", "company", "email", "gstin", "line1", "line2", "city", "state", "pincode", "country"] as const;
+
+function instrumentOf(p: RzpPayment): Instrument {
+  return {
+    method: p.method || "", last4: p.card?.last4 || "", network: p.card?.network || "", type: p.card?.type || "", issuer: p.card?.issuer || "",
+    vpa: p.vpa || "", bank: p.bank || "", wallet: p.wallet || "",
+  };
+}
 
 export class BillingError extends Error {
   status: number;
@@ -53,7 +64,7 @@ export function subOut(s: SubDoc | null) {
 export function paymentOut(p: PaymentDoc) {
   return {
     id: p.id, kind: p.kind, status: p.status, amount: p.amount / 100, currency: p.currency, credits: p.credits, label: p.label, mode: p.mode,
-    method: p.method, paymentId: p.rzpPaymentId || "", error: p.error, at: new Date(p.paidAt || p.createdAt || Date.now()).toISOString(), companyId: p.companyId, by: p.by,
+    method: p.method, instrument: p.instrument || null, paymentId: p.rzpPaymentId || "", error: p.error, at: new Date(p.paidAt || p.createdAt || Date.now()).toISOString(), companyId: p.companyId, by: p.by,
   };
 }
 
@@ -74,18 +85,24 @@ export async function liveSubscription(companyId: string): Promise<SubDoc | null
 
 export async function summaryFor(companyId: string) {
   await connectDB();
-  const [wallet, sub, payments, cat, company] = await Promise.all([
+  const [wallet, sub, payments, cat, company, address, lastPaid] = await Promise.all([
     walletOf(companyId),
     liveSubscription(companyId),
     BillingPayment.find({ companyId, status: { $in: ["paid", "failed"] } }).sort({ createdAt: -1 }).limit(50).lean<PaymentDoc[]>(),
     catalog(true),
     EnterpriseCompany.findOne({ companyId }).select("seats name").lean<{ seats?: number; name?: string } | null>(),
+    BillingProfile.findOne({ companyId }).lean<AddressDoc | null>(),
+    BillingPayment.findOne({ companyId, status: "paid", instrument: { $ne: null } }).sort({ paidAt: -1 }).select("instrument kind paidAt").lean<{ instrument?: Instrument; kind: string; paidAt?: Date } | null>(),
   ]);
+  const current = sub ? await BillingPlan.findOne({ id: sub.planId }).lean<PlanDoc | null>() : null;
   const k = rzpKeys();
   return {
     configured: k.configured, mode: k.mode, keyId: k.configured ? k.keyId : "",
     wallet, seats: company?.seats ?? 0, companyName: company?.name || "",
     subscription: subOut(sub), payments: payments.map(paymentOut), ...cat,
+    currentPlan: current ? planOut(current) : null,
+    address: address ? Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, address[k] || ""])) as AddressDoc : null,
+    paymentMethod: lastPaid?.instrument ? { ...lastPaid.instrument, usedFor: lastPaid.kind, at: lastPaid.paidAt ? new Date(lastPaid.paidAt).toISOString() : null } : null,
   };
 }
 
@@ -133,7 +150,7 @@ async function settleOrder(orderId: string, payment: RzpPayment): Promise<{ appl
   if (p.amount !== doc.amount || (p.order_id && p.order_id !== orderId)) throw new BillingError("Payment does not match the order.", 409);
   const claimed = await BillingPayment.findOneAndUpdate(
     { id: doc.id, status: { $ne: "paid" } },
-    { $set: { status: "paid", rzpPaymentId: p.id, method: p.method || "", paidAt: new Date(), error: "" } },
+    { $set: { status: "paid", rzpPaymentId: p.id, method: p.method || "", instrument: instrumentOf(p), paidAt: new Date(), error: "" } },
     { new: true },
   ).lean<PaymentDoc | null>();
   if (!claimed) return { applied: false, status: "paid" };
@@ -206,7 +223,7 @@ async function recordCharge(sub: SubDoc, payment: RzpPayment): Promise<boolean> 
         $setOnInsert: {
           id: newBillingId("pay"), companyId: sub.companyId, mode: sub.mode, kind: "subscription", status: "paid", amount: payment.amount,
           currency: payment.currency || "INR", credits: sub.plan.credits, planId: sub.planId, label: `${sub.plan.name} plan · ${sub.plan.interval}`,
-          rzpSubscriptionId: sub.rzpSubscriptionId, method: payment.method || "", by: sub.createdBy, paidAt: new Date(),
+          rzpSubscriptionId: sub.rzpSubscriptionId, method: payment.method || "", instrument: instrumentOf(payment), by: sub.createdBy, paidAt: new Date(),
         },
       },
       { upsert: true, new: false },
@@ -287,4 +304,32 @@ export function billingErrorResponse(e: unknown): { message: string; status: num
   if (e instanceof BillingError) return { message: e.message, status: e.status };
   if (e instanceof RazorpayError) return { message: e.message, status: e.status >= 500 || e.status === 503 ? e.status : 400 };
   return { message: "Something went wrong with the payment. Please try again.", status: 500 };
+}
+
+export async function saveAddress(companyId: string, input: Record<string, unknown>) {
+  await connectDB();
+  const clean = Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, String(input[k] ?? "").trim().slice(0, k === "line1" || k === "line2" ? 160 : 80)])) as AddressDoc;
+  clean.gstin = clean.gstin.toUpperCase().replace(/\s+/g, "");
+  if (clean.gstin && !/^[0-9]{2}[A-Z0-9]{13}$/.test(clean.gstin)) throw new BillingError("That GSTIN doesn't look right. It should be 15 characters.");
+  if (clean.pincode && !/^[A-Za-z0-9 -]{3,10}$/.test(clean.pincode)) throw new BillingError("Enter a valid PIN code.");
+  if (!clean.name || !clean.line1 || !clean.city) throw new BillingError("Name, address and city are required.");
+  await BillingProfile.updateOne({ companyId }, { $set: clean, $setOnInsert: { companyId } }, { upsert: true });
+  return clean;
+}
+
+export async function receiptFor(companyId: string, id: string) {
+  await connectDB();
+  const p = await BillingPayment.findOne({ id, companyId, status: "paid" }).lean<PaymentDoc | null>();
+  if (!p) throw new BillingError("Receipt not found.", 404);
+  const [address, company] = await Promise.all([
+    BillingProfile.findOne({ companyId }).lean<AddressDoc | null>(),
+    EnterpriseCompany.findOne({ companyId }).select("name").lean<{ name?: string } | null>(),
+  ]);
+  const year = new Date(p.paidAt || p.createdAt || Date.now()).getFullYear();
+  return {
+    payment: paymentOut(p),
+    number: `HRV-${year}-${(p.rzpPaymentId || p.id).replace(/^pay_/, "").slice(-8).toUpperCase()}`,
+    billedTo: address ? Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, address[k] || ""])) : null,
+    companyName: company?.name || "",
+  };
 }

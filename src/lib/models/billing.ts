@@ -58,6 +58,7 @@ const PaymentSchema = new Schema({
   rzpPaymentId: { type: String, default: undefined },
   rzpSubscriptionId: { type: String, default: "", index: true },
   method: { type: String, default: "" },
+  instrument: { type: Schema.Types.Mixed, default: null },
   by: { type: String, default: "", lowercase: true },
   paidAt: { type: Date, default: null },
   error: { type: String, default: "" },
@@ -65,6 +66,20 @@ const PaymentSchema = new Schema({
 
 PaymentSchema.index({ rzpPaymentId: 1 }, { unique: true, partialFilterExpression: { rzpPaymentId: { $type: "string" } } });
 PaymentSchema.index({ companyId: 1, createdAt: -1 });
+
+const ProfileSchema = new Schema({
+  companyId: { type: String, required: true, unique: true },
+  name: { type: String, default: "" },
+  company: { type: String, default: "" },
+  email: { type: String, default: "" },
+  gstin: { type: String, default: "" },
+  line1: { type: String, default: "" },
+  line2: { type: String, default: "" },
+  city: { type: String, default: "" },
+  state: { type: String, default: "" },
+  pincode: { type: String, default: "" },
+  country: { type: String, default: "India" },
+}, { timestamps: true });
 
 const EventSchema = new Schema({
   eventId: { type: String, required: true, unique: true },
@@ -81,3 +96,4 @@ export const CreditPack = model("CreditPack", PackSchema);
 export const BillingSubscription = model("BillingSubscription", SubscriptionSchema);
 export const BillingPayment = model("BillingPayment", PaymentSchema);
 export const BillingEvent = model("BillingEvent", EventSchema);
+export const BillingProfile = model("BillingProfile", ProfileSchema);

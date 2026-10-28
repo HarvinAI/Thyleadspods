@@ -430,7 +430,7 @@ export default function SupportWidget() {
         </div>
       )}
       <button type="button" onClick={() => { setOpen((o) => !o); if (!open) void loadHome(); }} aria-label={open ? "Close support" : "Open support"}
-        className="fixed z-[80] bottom-5 right-5 sm:bottom-6 sm:right-6 w-[52px] h-[52px] rounded-full bg-neutral-900 text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)] grid place-items-center hover:bg-black transition-colors"
+        className="print:hidden fixed z-[80] bottom-5 right-5 sm:bottom-6 sm:right-6 w-[52px] h-[52px] rounded-full bg-neutral-900 text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)] grid place-items-center hover:bg-black transition-colors"
         style={{ marginBottom: "env(safe-area-inset-bottom, 0px)" }}>
         {open ? <X size={22} /> : <MessageSquare size={21} />}
         {!open && (unread > 0 || ticketDot) && <span className="absolute -top-0.5 -right-0.5 min-w-[19px] h-[19px] px-1 rounded-full bg-white text-neutral-900 border border-neutral-900 text-[10.5px] font-bold grid place-items-center">{unread || "•"}</span>}

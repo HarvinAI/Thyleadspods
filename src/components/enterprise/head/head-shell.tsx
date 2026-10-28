@@ -82,7 +82,7 @@ function Sidebar() {
   }, [toggle]);
 
   return (
-    <aside className={cx("shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[250px]")}>
+    <aside className={cx("print:hidden shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[250px]")}>
       <div className={cx("flex items-center h-[72px] shrink-0", collapsed ? "flex-col justify-center gap-1 px-2" : "justify-between pl-6 pr-3")}>
         <Link href="/" className="flex items-center gap-2.5 min-w-0" title="Harvin">
           <img src="/harvin-logo.png" alt="" width={collapsed ? 28 : 32} height={collapsed ? 28 : 32} />
@@ -172,7 +172,7 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
   const { user, logout } = useAuth();
   const name = user?.name || user?.email || "";
   return (
-    <aside className="shrink-0 h-full w-[68px] bg-[#0B0D11] text-slate-300 flex flex-col items-center border-r border-white/5">
+    <aside className="print:hidden shrink-0 h-full w-[68px] bg-[#0B0D11] text-slate-300 flex flex-col items-center border-r border-white/5">
       <button type="button" onClick={() => onLeave("/")} title="Harvin · SDR Head" className="h-[68px] grid place-items-center shrink-0">
         <img src="/harvin-logo.png" alt="" width={28} height={28} />
       </button>
