@@ -73,6 +73,7 @@ export function placesFor(a: Audience): Place[] {
 
 export const FACTS = `
 - Credits: enriching a company costs 1 credit, finding people at a company costs 1 credit however many are found. Revealing an email costs 1-3 credits; a phone 10-18. Nothing is charged when nothing is found.
+- Creating a list from scratch finds up to 1,000 matching companies per batch and scores each one. When it finishes, "Find 1,000 more accounts" on the list searches for the next batch, skipping companies already found, until no more match the ICP.
 - Builds run in the background; you can leave the page. Results appear under Data Building > Lists.
 - Job titles chosen in a build are strict: only people with those titles are kept.
 - "Not scored" means no ICP fit score yet; "Not available" means Harvin found nothing for that field.

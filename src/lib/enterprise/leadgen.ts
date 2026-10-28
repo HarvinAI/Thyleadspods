@@ -35,7 +35,7 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 25_000)
   }
 }
 
-export async function startFlow(flow: "fresh-search" | "score-and-leads" | "leads", body: Record<string, unknown>) {
+export async function startFlow(flow: "fresh-search" | "score-and-leads" | "leads" | "discover", body: Record<string, unknown>) {
   const r = await call<{ job_id?: string; input?: Record<string, unknown> }>(`/flows/${flow}`, { method: "POST", body: JSON.stringify(body) });
   if (r.status !== 202 || !r.json?.job_id) return { jobId: "", error: r.error || "Could not start the job." };
   return { jobId: r.json.job_id, error: "" };

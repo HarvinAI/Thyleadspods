@@ -33,7 +33,7 @@ export const ENRICH_STAGES: Array<{ key: StageKey; label: string }> = [
 export const GENERATE_STAGES: Array<{ key: StageKey; label: string }> = [
   { key: "company", label: "Analysing your company profile" },
   { key: "criteria", label: "Applying the ICP criteria" },
-  { key: "discover", label: "Discovering relevant accounts" },
+  { key: "discover", label: "Discovering up to 1,000 accounts and scoring each one" },
   { key: "find_leads", label: "Finding relevant leads for those accounts" },
   { key: "enrich_leads", label: "Enriching account and lead information" },
   { key: "exclusions", label: "Applying exclusions (current clients and DNC)" },
@@ -49,6 +49,8 @@ function testLimits(): Record<string, number> {
   try { return JSON.parse(process.env.BUILD_TEST_LIMITS || "{}") as Record<string, number>; } catch { return {}; }
 }
 const MAX_LEAD_ACCOUNTS = 400;
+export const DISCOVER_BATCH = 1000;
+const MAX_GENERATE_LEAD_ACCOUNTS = 1000;
 const MIN_SCORE = 60;
 const BLOCKED = "api_error";
 const LEAD_RETRY_MS = 60 * 60_000;
@@ -82,6 +84,7 @@ type Run = {
   startedAt: Date | null; uploads: Record<string, unknown>; leadsBlocked?: boolean; leadRetries?: number; leadMode?: "" | "all" | "selected" | "none";
   fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; leadCustomFields?: Array<{ key: string; label: string }>;
   profileFields?: { leads?: string[]; accounts?: string[] };
+  batches?: number; discoverState?: Record<string, unknown> | null; discoverExhausted?: boolean; discoverTotal?: number;
 };
 
 const wantedPerson = (run: Run, p: LeadgenContact) => {
@@ -461,9 +464,22 @@ async function addFoundLeads(run: Run, all: LeadDoc[]) {
   return res.upsertedCount || 0;
 }
 
-async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow: "fresh-search" | "score-and-leads" | "leads"; body: Record<string, unknown> } | null> {
+async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow: "fresh-search" | "score-and-leads" | "leads" | "discover"; body: Record<string, unknown> } | null> {
   if (t.kind === "fresh") {
-    return { flow: "fresh-search", body: { ...icpBody(run, companyName), limits: { max_keywords: 4, max_results_per_keyword: 25, max_companies_to_score: 50, max_companies_for_leads: 15, max_people_per_company: leadsPerAccount(run.icp), ...Object.fromEntries(Object.entries(testLimits()).filter(([k]) => k !== "max_lead_accounts")) } } };
+    const icp = icpBody(run, companyName);
+    delete icp.role_groups;
+    delete icp.region;
+    const known = (await BuildAccount.find({ runId: run.id }).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
+    const { balance } = await walletOf(run.companyId);
+    const limit = Math.max(1, Math.min(testLimits().discover_limit ?? DISCOVER_BATCH, balance));
+    return {
+      flow: "discover",
+      body: {
+        ...icp, limit, min_score: MIN_SCORE, exclude_domains: known,
+        ...(withoutAny(run.icp.locations).length ? { company_countries: withoutAny(run.icp.locations) } : {}),
+        ...(run.discoverState ? { state: run.discoverState } : {}),
+      },
+    };
   }
   const accts = await loadAccts(run.id, t.domains);
   const companies = accts.map((a) => ({ company_name: a.name || a.input.company_name || a.domain, domain: a.domain, ...(a.input.company_linkedin_url || a.enriched.company_linkedin_url ? { company_linkedin_url: a.input.company_linkedin_url || a.enriched.company_linkedin_url } : {}) }));
@@ -492,7 +508,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     }
     if (docs.length) {
       await BuildAccount.bulkWrite(docs.map((a) => ({
-        updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched } }, upsert: true },
+        updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input, batch: run.batches || 1 }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched } }, upsert: true },
       })) as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
     }
     if (results.length && results.every((c) => c.contact_status === BLOCKED)) run.leadsBlocked = true;
@@ -501,7 +517,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     await chargeFor(run, "leads", kept.filter((c) => c.contacts.length > 0).map((c) => normalizeDomain(c.domain || "")));
     const leads = kept.flatMap((c) => c.contacts.map((p) => contactLead(normalizeDomain(c.domain || ""), String(c.company_name || ""), p)).filter(Boolean) as LeadDoc[]);
     const n = await addFoundLeads(run, leads);
-    run.counts.discovered = docs.length;
+    run.counts.discovered = (run.counts.discovered || 0) + docs.length;
     run.counts.leadsFound = (run.counts.leadsFound || 0) + n;
     return;
   }
@@ -568,7 +584,7 @@ async function queueLeadTasks(run: Run) {
   if (run.leadMode === "selected" || run.leadMode === "none") return 0;
   const queued = new Set(run.tasks.filter((t) => t.kind === "leads").flatMap((t) => t.domains));
   const candidates = (await BuildAccount.find({ runId: run.id, leadSearched: false, excluded: "", ...(onlyPassed(run) ? { passed: true } : {}) })
-    .sort({ score: -1 }).limit(testLimits().max_lead_accounts ?? MAX_LEAD_ACCOUNTS).select("domain").lean<Array<{ domain: string }>>()).filter((c) => !queued.has(c.domain));
+    .sort({ score: -1 }).limit(testLimits().max_lead_accounts ?? (run.journey === "generate" ? MAX_GENERATE_LEAD_ACCOUNTS : MAX_LEAD_ACCOUNTS)).select("domain").lean<Array<{ domain: string }>>()).filter((c) => !queued.has(c.domain));
   for (const c of chunks(candidates.map((x) => x.domain), CHUNK)) run.tasks.push({ id: uid(), kind: "leads", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
   return candidates.length;
 }
@@ -772,7 +788,14 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     run.errors.push(`${t.kind}: ${t.error}`);
     return;
   }
-  if (t.kind === "fresh") run.counts.searched = Number((res.json.summary as Record<string, unknown> | undefined)?.companies_found || 0);
+  if (t.kind === "fresh") {
+    const sum = (res.json.summary || {}) as Record<string, unknown>;
+    run.counts.searched = (run.counts.searched || 0) + Number(sum.companies_found || 0);
+    run.discoverState = (sum.discover_state as Record<string, unknown> | undefined) || null;
+    run.discoverExhausted = !!sum.exhausted || Number(sum.companies_found || 0) === 0;
+    run.discoverTotal = Math.max(run.discoverTotal || 0, Number(sum.total_matches || 0));
+    await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: run.discoverState, discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
+  }
   await applyResults(run, t, res.json.results || [], res.json.companies || []);
   if (res.json.status === "partial") run.errors.push(`${t.kind}: ${(res.json.errors || []).map((e) => e.error).filter(Boolean).join("; ") || "partial results"}`);
   t.status = "done"; t.endedAt = new Date(); t.progress = "";
@@ -903,6 +926,25 @@ export async function requestLeads(runId: string, domains: string[]): Promise<{ 
   await BuildAccount.updateMany({ runId, domain: { $in: want } }, { $set: { leadSearched: false } });
   await BuildRun.updateOne({ id: runId }, { $set: { stages, tasks: [...pending, ...fresh], status: "running", leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null, followUp: want, "counts.creditsShort": 0 } });
   return { ok: true, queued: want.length };
+}
+
+export async function requestMoreAccounts(runId: string): Promise<{ ok: boolean; batch: number; error?: string }> {
+  await connectDB();
+  const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
+  if (!doc) return { ok: false, batch: 0, error: "Build not found" };
+  if (doc.journey !== "generate") return { ok: false, batch: 0, error: "Only lists created from scratch can find more accounts." };
+  if (doc.status === "queued" || doc.status === "running") return { ok: false, batch: 0, error: "This list is still being built. Try again when it finishes." };
+  if (doc.discoverExhausted) return { ok: false, batch: 0, error: "Harvin has already found every company that matches this ICP. Broaden the industries, geography or company size to find more." };
+  const order = doc.stages.findIndex((s) => s.key === "discover");
+  if (order < 0) return { ok: false, batch: 0, error: "This list can't search for more accounts." };
+  const batch = (doc.batches || 1) + 1;
+  const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+  const tasks = [...(doc.tasks || []), { id: uid(), kind: "fresh" as const, domains: [], jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }];
+  const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
+    $set: { stages, tasks, status: "running", batches: batch, leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null, followUp: [], "counts.creditsShort": 0 },
+  });
+  if (r.modifiedCount !== 1) return { ok: false, batch: 0, error: "This list is already being updated." };
+  return { ok: true, batch };
 }
 
 export async function requestProfiles(runId: string): Promise<{ ok: boolean; error?: string }> {

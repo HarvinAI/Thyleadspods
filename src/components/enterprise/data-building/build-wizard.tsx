@@ -171,7 +171,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const liGaps = leads && leadKeys.includes("linkedin_url") ? leadRows.filter((r) => !r.linkedin_url).length : 0;
   const findsLeads = journey === "enrich" && !leadsOnly && !pickMode;
   const creditCap = allAccounts + (findsLeads ? allAccounts : 0);
-  const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps, scoring: true });
+  const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps, scoring: true });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
   function validate(key: Step["key"]): boolean {
@@ -407,7 +407,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                   </>
                 ) : (
                   <>
-                    <Row k="Accounts" v="Up to 50 matching companies, scored 0–100" />
+                    <Row k="Accounts" v="Up to 1,000 matching companies, each scored 0–100. Find 1,000 more from the list any time." />
                     <Row k="Leads" v={`Up to ${perAccount} per strong-fit account, following your title order`} />
                     <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                   </>

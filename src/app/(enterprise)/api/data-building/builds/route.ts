@@ -10,7 +10,7 @@ import { logActivity } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
-import { advance, leadsPerAccount, requestLeads, requestProfiles, stagesFor } from "@/lib/enterprise/build-runner";
+import { DISCOVER_BATCH, advance, leadsPerAccount, requestLeads, requestMoreAccounts, requestProfiles, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
@@ -43,6 +43,7 @@ type RunDoc = {
   icp: Record<string, unknown>; context: Record<string, unknown>; uploads: Record<string, unknown>; scoring: boolean; actorName: string; addedToTal: number; profileId: string; leadMode?: string;
   fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; followUp?: string[];
   profileFields?: { leads?: string[]; accounts?: string[] };
+  batches?: number; discoverExhausted?: boolean; discoverTotal?: number;
 };
 
 function runAccountFields(r: Pick<RunDoc, "fields" | "customFields" | "profileFields">): Array<BuildField & { extra?: boolean }> {
@@ -61,6 +62,7 @@ function runOut(r: RunDoc, workspace: string) {
     message: r.message, errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
     icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [],
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
+    discover: r.journey === "generate" ? { batch: r.batches || 1, exhausted: !!r.discoverExhausted, totalMatches: r.discoverTotal || 0, size: DISCOVER_BATCH } : null,
   };
 }
 
@@ -404,7 +406,7 @@ export async function POST(req: NextRequest) {
     if (icp.mauMin != null && icp.mauMax != null && icp.mauMin > icp.mauMax) return bad("MAU minimum is larger than the maximum.");
     const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
-    const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 50 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });
+    const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });
     await BuildRun.create({
       id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
       uploads: {
@@ -444,6 +446,14 @@ export async function POST(req: NextRequest) {
     if (!r.ok) return bad(r.error || "Could not start.");
     runOnce(`build:${id}`, 3000, () => advance(id));
     return NextResponse.json({ ok: true, message: "Reading LinkedIn profiles for every lead and company in this build. Details appear here as they come in." });
+  }
+
+  if (action === "findMore") {
+    if ((await walletOf(m.companyId)).balance <= 0) return bad("Your team is out of credits. Add credits to find more accounts.", 402);
+    const r = await requestMoreAccounts(id);
+    if (!r.ok) return bad(r.error || "Could not start the search.");
+    runOnce(`build:${id}`, 3000, () => advance(id));
+    return NextResponse.json({ ok: true, batch: r.batch, message: `Finding up to ${DISCOVER_BATCH.toLocaleString()} more accounts (batch ${r.batch}). They appear here as they're scored.` });
   }
 
   if (action === "findLeads") {

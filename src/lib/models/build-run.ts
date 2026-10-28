@@ -55,6 +55,10 @@ const BuildRunSchema = new Schema({
   leadsBlocked: { type: Boolean, default: false },
   leadRetryAt: { type: Date, default: null, index: true },
   leadRetries: { type: Number, default: 0 },
+  batches: { type: Number, default: 1 },
+  discoverState: { type: Schema.Types.Mixed, default: null },
+  discoverExhausted: { type: Boolean, default: false },
+  discoverTotal: { type: Number, default: 0 },
 }, { timestamps: true, minimize: false });
 
 BuildRunSchema.index({ companyId: 1, createdAt: -1 });
@@ -80,6 +84,7 @@ const BuildAccountSchema = new Schema({
   addedToTal: { type: Boolean, default: false },
   chargedAccount: { type: Boolean, default: false },
   chargedLeads: { type: Boolean, default: false },
+  batch: { type: Number, default: 1 },
 }, { timestamps: true, minimize: false });
 
 BuildAccountSchema.index({ runId: 1, domain: 1 }, { unique: true });

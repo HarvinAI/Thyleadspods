@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Search, Square, UserRound, Users, X,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Plus, Search, Square, UserRound, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
@@ -18,6 +18,7 @@ export type Run = {
   id: string; name: string; journey: "enrich" | "generate"; status: string; stages: Stage[]; counts: Record<string, number>; estimateMinutes: number;
   message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string; projectId?: string;
   addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>; leadMode?: string; followUp?: string[];
+  discover?: { batch: number; exhausted: boolean; totalMatches: number; size: number } | null;
 };
 type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" };
 type Lead = { key: string; source: string; tier: string; name: string; fields: Record<string, Cell> };
@@ -431,6 +432,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   const [showProgress, setShowProgress] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [collecting, setCollecting] = useState(false);
+  const [findingMore, setFindingMore] = useState(false);
   useEffect(() => {
     let off = false;
     fetch(`/api/data-building/builds?view=run&id=${encodeURIComponent(id)}&actor=${encodeURIComponent(ctx.actor)}`, { cache: "no-store" })
@@ -460,6 +462,15 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
     if (r?.ok) setTick((x) => x + 1);
   }
 
+  async function findMore() {
+    setFindingMore(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "findMore", id }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setFindingMore(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Could not start.");
+    if (r?.ok) { ctx.refresh(); setTick((x) => x + 1); }
+  }
+
   const running = run ? live(run.status) : false;
   const finding = running && (run?.followUp?.length || 0) > 0 ? new Set(run!.followUp) : null;
   return (
@@ -479,6 +490,12 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
             </div>
             <div className="flex items-center gap-2">
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
+              {!running && run.discover && !run.discover.exhausted && run.status !== "cancelled" && (
+                <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
+                  title={`Searches for up to ${run.discover.size.toLocaleString()} more companies that match this ICP, skipping every company already in this list. Uses 1 credit per company found.`}>
+                  Find {run.discover.size.toLocaleString()} more accounts
+                </Btn>
+              )}
               {!running && <Btn onClick={() => void collect()} busy={collecting} icon={<UserRound size={15} />}>Get LinkedIn details</Btn>}
               {!running && <Btn onClick={() => ctx.go("candidates")} icon={<ExternalLink size={15} />}>Open Discover</Btn>}
             </div>
@@ -487,6 +504,14 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
           {finding?.has("__profiles__") && <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-[13px] text-indigo-800 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading LinkedIn profiles. Person and company details fill in below as they arrive.</p>}
           {!running && run.status === "cancelled" && <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[13.5px] text-slate-700">{run.message || "This build was stopped."}</p>}
           {!running && run.status === "error" && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{run.message || "This build couldn't finish."} {run.errors[0] ? `(${run.errors[0]})` : ""}</p>}
+          {!running && run.discover && (run.counts.discovered || 0) > 0 && (
+            <p className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[13px] text-slate-600">
+              {(run.counts.discovered || 0).toLocaleString()} accounts found{run.discover.batch > 1 ? ` across ${run.discover.batch} batches` : ""}.{" "}
+              {run.discover.exhausted
+                ? "Harvin has found every company that matches this ICP. Broaden the industries, geography or company size in a new list to find more."
+                : run.discover.totalMatches > (run.counts.discovered || 0) ? `About ${run.discover.totalMatches.toLocaleString()} companies match this ICP, so there are more to find.` : "There may be more to find."}
+            </p>
+          )}
           {!running && showProgress && <div className="mb-6"><StepsList run={run} /></div>}
           {(!running || finding) && <ResultsView ctx={ctx} id={id} run={run} finding={finding} refresh={finding ? tick : 0} onReopened={() => setTick((x) => x + 1)} />}
         </>
