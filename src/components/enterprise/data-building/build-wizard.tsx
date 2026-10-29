@@ -314,7 +314,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const isLast = cur === "review";
   const nextLabel = isLast
     ? journey === "generate" ? (runId ? "Back to accounts" : "Find accounts") : leadsOnly ? "Enrich Leads + Fill Gaps" : pickMode ? (runId ? "Back to account picker" : "Score accounts") : "Enrich Accounts & Leads + Fill Gaps"
-    : `Continue to ${steps[step + 1].title.toLowerCase()}`;
+    : steps[step + 1] ? `Continue to ${steps[step + 1].title.toLowerCase()}` : "Continue";
 
   const scoreBlock = (
     <section className="bg-white rounded-xl border border-slate-200 px-5 py-4">

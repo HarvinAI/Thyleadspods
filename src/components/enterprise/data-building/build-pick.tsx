@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Globe, Loader2, Search, Users, X } from "lucide-react";
+import { CheckCircle2, Globe, Loader2, Radar, Search, Users, X } from "lucide-react";
 import { LinkedinGlyph } from "@/components/enterprise/sdr/home/glyphs";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
@@ -82,21 +82,46 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   }
 
   if (!run || live(run.status)) {
-    const stages = run?.stages || [];
-    const done = stages.filter((s) => s.status === "done" || s.status === "skipped").length;
-    const pct = stages.length ? Math.round((done / stages.length) * 100) : 5;
-    const cur = stages.find((s) => s.status === "running");
+    const stages = (run?.stages || []).filter((st) => st.key !== "find_leads" && st.key !== "enrich_leads");
+    const done = stages.filter((st) => st.status === "done" || st.status === "skipped").length;
+    const pct = stages.length ? Math.round((done / stages.length) * 100) : 4;
+    const cur = stages.find((st) => st.status === "running");
+    const found = Number(run?.counts?.discovered || 0);
     return (
-      <div className="bg-white rounded-xl border border-slate-200 px-6 py-8">
-        <div className="flex items-start gap-4">
-          <span className="w-11 h-11 rounded-xl bg-slate-100 grid place-items-center shrink-0"><Loader2 size={20} className="animate-spin text-slate-700" /></span>
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="px-6 py-6 flex flex-wrap items-center gap-5 bg-gradient-to-r from-[#FEF6F1] to-white border-b border-slate-100">
+          <span className="relative w-16 h-16 grid place-items-center shrink-0">
+            <span className="absolute inset-0 rounded-full bg-[#C94C1E]/15 animate-ping" />
+            <span className="absolute inset-2 rounded-full bg-[#C94C1E]/20 animate-pulse" />
+            <span className="relative w-10 h-10 rounded-full bg-[#C94C1E] text-white grid place-items-center shadow-lg shadow-[#C94C1E]/30"><Radar size={20} className="animate-[spin_3s_linear_infinite]" /></span>
+          </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[16px] font-semibold text-slate-900">Scoring your companies</h2>
-            <p className="text-[13px] text-slate-500 mt-0.5">{cur ? `${cur.label}${cur.detail ? ` · ${cur.detail}` : ""}` : "Starting…"}</p>
-            <div className="mt-4 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-slate-900 transition-all duration-700" style={{ width: `${Math.max(5, pct)}%` }} /></div>
-            <p className="text-[12.5px] text-slate-500 mt-3">No leads are searched yet. When scoring finishes, the accounts appear here, best fit first, for you to choose from. You can leave this page; the build keeps running and you can pick accounts from its results page later.</p>
+            <h2 className="text-[17px] font-semibold text-slate-900">Finding and scoring companies</h2>
+            <p className="text-[13px] text-slate-600 mt-0.5">{cur ? `${cur.label}${cur.detail ? ` · ${cur.detail}` : ""}` : "Getting started…"}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[28px] font-bold text-slate-900 tabular-nums leading-none">{found.toLocaleString()}</p>
+            <p className="text-[12px] text-slate-500 mt-1">companies found</p>
           </div>
         </div>
+        <div className="px-6 py-5">
+          <div className="relative h-2.5 rounded-full bg-slate-100 overflow-hidden">
+            <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#E8875F] to-[#C94C1E] transition-all duration-700" style={{ width: `${Math.max(6, pct)}%` }} />
+            <div className="absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,rgba(255,255,255,0.55)_50%,transparent_75%)] bg-[length:200%_100%] animate-[shimmer_1.6s_linear_infinite]" />
+          </div>
+          <ol className="mt-5 grid gap-2.5 sm:grid-cols-2">
+            {stages.map((st) => (
+              <li key={st.key} className="flex items-center gap-2.5 text-[13px]">
+                {st.status === "done" || st.status === "skipped" ? <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
+                  : st.status === "running" ? <Loader2 size={16} className="text-[#C94C1E] animate-spin shrink-0" />
+                    : <span className="w-4 h-4 rounded-full border-2 border-slate-200 shrink-0" />}
+                <span className={cx(st.status === "running" ? "font-semibold text-slate-900" : st.status === "pending" ? "text-slate-400" : "text-slate-600")}>{st.label}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-[12.5px] text-slate-500 mt-5">No people are searched yet. When scoring finishes, the companies appear here, best fit first, for you to pick from. You can leave this page; the list keeps running.</p>
+        </div>
+        <style>{`@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}`}</style>
       </div>
     );
   }
