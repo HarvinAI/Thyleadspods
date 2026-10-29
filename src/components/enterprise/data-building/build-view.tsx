@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Plus, Search, Square, UserRound, Users, X,
 } from "lucide-react";
@@ -550,8 +551,9 @@ function LeadDetailsModal({ run, count, onClose, onSubmit }: { run: Run; count: 
     if (titles.length === 0) { setErr("Add at least one job title."); return; }
     onSubmit({ titles, leadsPerAccount: per, leadLocations: places.map(countryCode).filter(Boolean), profileFields: { leads: collect, accounts: [] } });
   };
-  return (
-    <div className="fixed inset-0 z-[70] bg-slate-900/40 grid place-items-center p-4" onClick={onClose}>
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-[2px] grid place-items-center p-4" onClick={onClose}>
       <div className="w-full max-w-[640px] max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <header className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
           <div>
@@ -597,6 +599,7 @@ function LeadDetailsModal({ run, count, onClose, onSubmit }: { run: Run; count: 
           </div>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
