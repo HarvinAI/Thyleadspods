@@ -38,9 +38,25 @@ const LEGAL_TAIL = "(?:ag|ab|oy|as|a/s|aps|kk|k\\.k\\.|sa|s\\.a\\.|sas|srl|spa|b
 const CUT = new RegExp(`(?:^|[\\s,(])${LEGAL_ANYWHERE}(?=$|[\\s,).&])`, "i");
 const TAIL = new RegExp(`[\\s,]+${LEGAL_TAIL}\\.?$`, "i");
 
+const SLUG_LEGAL = /(?:^|[-_])(?:pvt|private|ltd|limited|llp|llc|inc|corp|opc|gmbh|plc)(?=$|[-_])/i;
+
+function caseCompany(s: string): string {
+  const letters = s.replace(/[^A-Za-z]/g, "");
+  if (!letters) return s;
+  const allLower = letters === letters.toLowerCase();
+  const allUpper = letters === letters.toUpperCase();
+  if (!allLower && !allUpper) return s;
+  return s.split(" ").map((w) => {
+    if (!/^[A-Za-z][A-Za-z'’&]*$/.test(w)) return w;
+    if (allUpper && w.length <= 4) return w;
+    return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+  }).join(" ");
+}
+
 export function cleanCompanyName(raw: string): string {
-  const original = String(raw || "").normalize("NFKC").replace(/\s+/g, " ").trim();
+  let original = String(raw || "").normalize("NFKC").replace(/\s+/g, " ").trim();
   if (!original) return "";
+  if (!/\s/.test(original) && /[-_]/.test(original) && ((original.match(/[-_]/g) || []).length >= 2 || SLUG_LEGAL.test(original))) original = original.replace(/[-_]+/g, " ").trim();
   let s = original;
   const head = s.split(/\s[|·•–—:]\s|\s-\s|:\s/)[0].trim();
   if (head.length >= 2) s = head;
@@ -59,5 +75,5 @@ export function cleanCompanyName(raw: string): string {
     if (s === before) break;
   }
   s = s.replace(/[\s,.&-]+$/, "").trim();
-  return s.length >= 2 ? s : original;
+  return caseCompany(s.length >= 2 ? s : original);
 }

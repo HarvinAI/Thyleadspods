@@ -99,6 +99,8 @@ async function fallbackTitles(titles: string[]): Promise<Record<string, string[]
   }
 }
 
+const LEADERSHIP = ["CEO", "Chief Executive Officer", "Founder", "Co-Founder", "Managing Director", "Owner", "President"];
+
 async function personasFor(run: Run) {
   const titles = Array.from(new Set((run.icp.titles?.length ? run.icp.titles : ["CEO"]).map(cleanTitle).filter(Boolean))).slice(0, 20);
   let fb = run.icp.fallbacks;
@@ -107,12 +109,16 @@ async function personasFor(run: Run) {
     run.icp.fallbacks = fb;
     await BuildRun.updateOne({ id: run.id }, { $set: { "icp.fallbacks": fb } });
   }
-  return titles.map((t, i) => ({
+  const personas = titles.map((t, i) => ({
     name: `P${i + 1}_${t.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`,
     titles: [t],
     fallback: (fb?.[t] || []).map((x) => `[${x}]`),
     fallback_relaxed: false,
   }));
+  const have = new Set(titles.map((t) => t.toLowerCase()));
+  const leaders = LEADERSHIP.filter((t) => !have.has(t.toLowerCase()));
+  if (leaders.length && personas.length < 20) personas.push({ name: "LEADERSHIP", titles: leaders, fallback: [], fallback_relaxed: false });
+  return personas;
 }
 
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string };
@@ -128,7 +134,7 @@ type Run = {
 };
 
 const wantedPerson = (run: Run, p: LeadgenContact) => {
-  const ok = p.match_type === "fallback" || titleMatches(String(p.title || ""), run.icp?.titles || []);
+  const ok = p.match_type === "fallback" || typeof p.persona_rank === "number" || titleMatches(String(p.title || ""), run.icp?.titles || []);
   if (!ok) run.counts.titleFiltered = (run.counts.titleFiltered || 0) + 1;
   return ok;
 };
@@ -139,7 +145,7 @@ export const RESEARCH_FIELDS: Array<{ key: string; label: string; hint: string }
   { key: "annual_revenue", label: "Annual Revenue", hint: "Annual revenue in USD, e.g. $12M" },
   { key: "store_count", label: "Store Count", hint: "Number of physical retail stores or outlets they operate, e.g. 120; 0 if they sell only online" },
   { key: "technologies", label: "Technologies", hint: "Main tools and platforms they use, comma separated" },
-  { key: "funding_stage", label: "Funding Stage", hint: "Latest funding stage, e.g. Series B" },
+  { key: "funding_stage", label: "Funding Stage", hint: "Latest funding stage and total funding raised to date, e.g. Series B · $45M raised in total; 'Bootstrapped' if they never raised" },
 ];
 function leadResearchFields(run: Run) {
   return (run.leadCustomFields || []).filter((f) => run.fields?.leads?.includes(f.key));
@@ -533,7 +539,8 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
     const icp = icpBody(run, companyName);
     delete icp.role_groups;
     delete icp.region;
-    const known = (await BuildAccount.find({ runId: run.id }).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
+    const same = await BuildRun.find({ companyId: run.companyId, journey: "generate", $or: [...(run.profileId ? [{ profileId: run.profileId }] : []), { name: run.name }] }).select("id").lean<Array<{ id: string }>>();
+    const known = (await BuildAccount.distinct("domain", { runId: { $in: Array.from(new Set([run.id, ...same.map((x) => x.id)])) } })).map(String).filter(Boolean).slice(0, 50000);
     const limit = Math.max(1, testLimits().discover_limit ?? DISCOVER_BATCH);
     return {
       flow: "discover",
