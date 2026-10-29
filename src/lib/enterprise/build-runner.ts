@@ -43,6 +43,8 @@ export const GENERATE_STAGES: Array<{ key: StageKey; label: string }> = [
 ];
 
 const CHUNK = 200;
+const FIRST_CHUNK = 25;
+const firstFast = (list: string[]) => (list.length > FIRST_CHUNK ? [list.slice(0, FIRST_CHUNK), ...chunks(list.slice(FIRST_CHUNK), CHUNK)] : [list]);
 const RESEARCH_CHUNK = 5;
 const EMAIL_CHUNK = 8;
 
@@ -542,7 +544,8 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
     delete icp.region;
     const same = await BuildRun.find({ companyId: run.companyId, journey: "generate", $or: [...(run.profileId ? [{ profileId: run.profileId }] : []), { name: run.name }] }).select("id").lean<Array<{ id: string }>>();
     const known = (await BuildAccount.distinct("domain", { runId: { $in: Array.from(new Set([run.id, ...same.map((x) => x.id)])) } })).map(String).filter(Boolean).slice(0, 50000);
-    const limit = Math.max(1, testLimits().discover_limit ?? DISCOVER_BATCH);
+    const first = (run.batches || 1) === 1 && !run.discoverState && (run.counts.discovered || 0) === 0;
+    const limit = Math.max(1, testLimits().discover_limit ?? (first ? FIRST_CHUNK : DISCOVER_BATCH));
     return {
       flow: "discover",
       body: {
@@ -702,7 +705,7 @@ async function analyse(run: Run) {
   if (leads.length) await mergeLeads(run.projectId, leads.map((l) => ({ fields: l.input })), leadExtraFields(run));
   const allDomains = [...accts.map((a) => a.domain), ...derived.keys()];
   const task = (kind: Task["kind"], domains: string[]): Task => ({ id: uid(), kind, domains, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
-  for (const c of chunks(allDomains, CHUNK)) run.tasks.push(task("score", c));
+  for (const c of firstFast(allDomains)) run.tasks.push(task("score", c));
   if (wantAcct(run, "mau")) for (const c of chunks(allDomains, CHUNK)) run.tasks.push(task("mau", c));
   if (researchFields(run).length || (wantAcct(run, "annual_revenue") && blitzReady())) for (const c of chunks(allDomains, RESEARCH_CHUNK)) run.tasks.push(task("extras", c));
   if (wantLead(run, "linkedin_url")) {

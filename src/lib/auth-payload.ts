@@ -34,6 +34,21 @@ export type UserDoc = {
   accountType?: string; companyId?: string; entRole?: string; accessTabsOverride?: unknown;
 };
 
+async function actingName(companyId: string, role: string, as: string, ownerEmail: string): Promise<string> {
+  const { default: UserModel } = await import("@/lib/models/user");
+  const pick = async (q: Record<string, unknown>) => (await UserModel.findOne(q).select("name").lean<{ name?: string } | null>())?.name || "";
+  if (as) {
+    const byEmail = await pick({ email: as.toLowerCase() });
+    if (byEmail) return byEmail;
+  }
+  if (role === "ent_admin") {
+    const head = await pick({ companyId, entRole: "ent_admin", accountType: "enterprise" });
+    if (head) return head;
+    if (ownerEmail) return pick({ email: ownerEmail.toLowerCase() });
+  }
+  return "";
+}
+
 export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
   let accountType: "agency" | "enterprise" = doc.accountType === "enterprise" ? "enterprise" : "agency";
   let companyId = doc.companyId || "";
@@ -51,8 +66,9 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
   if (accountType === "enterprise" && companyId) {
     company = await companyById(companyId).catch(() => null);
   }
+  const viewedName = acting ? await actingName(companyId, acting.role, acting.as, company?.ownerEmail || "").catch(() => "") : "";
   return {
-    name: doc.name || "",
+    name: viewedName || doc.name || "",
     email: doc.email || "",
     role: doc.role || "pod",
     podId: doc.podId || "",
