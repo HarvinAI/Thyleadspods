@@ -42,6 +42,14 @@ export function cleanCompanyName(raw: string): string {
   const original = String(raw || "").normalize("NFKC").replace(/\s+/g, " ").trim();
   if (!original) return "";
   let s = original;
+  const head = s.split(/\s[|·•–—:]\s|\s-\s|:\s/)[0].trim();
+  if (head.length >= 2) s = head;
+  for (let i = 0; i < 3; i++) {
+    const before = s;
+    s = s.replace(/\s*(?:\([^()]*\)|\[[^[\]]*\])\s*$/, "").trim();
+    if (s === before) break;
+  }
+  if (s.length < 2) s = original;
   const m = CUT.exec(s);
   if (m && m.index > 0) s = s.slice(0, m.index);
   s = s.replace(/\s*\((?:india|usa|us|uk|singapore|uae|global|international|formerly[^)]*)\)\s*$/i, "");

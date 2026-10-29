@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { spendUpTo } from "@/lib/enterprise/reveal";
+import { cleanCompanyName } from "@/lib/enterprise/normalize";
 import { ICP_CREDIT } from "@/lib/enterprise/build-fields";
 import IcpProfile from "@/lib/models/icp-profile";
 import TalAccount from "@/lib/models/tal-account";
@@ -289,11 +290,11 @@ export async function GET(req: NextRequest) {
     const fromProfile = (t?: string, label = "Company profile"): X[] => tokens(t).map((v, i) => { const k = entryKey(v); return { id: `p${i}`, domain: k?.domain || "", name: k?.domain ? v : v, source: label, note: "Edit in Company profile", at: null, removable: false }; });
     const lists: Record<string, X[]> = {
       customers: [...manual("customer"), ...fromProfile(ctxDoc?.clients)],
-      opportunities: [...manual("opportunity"), ...opps.map((o, i) => ({ id: `o${i}`, domain: normalizeDomain(o.domain || ""), name: o.company || o.domain || "", source: `Opportunity · ${String(o.stage || "").replace(/_/g, " ")}`, note: "", at: iso(o.updatedAt), removable: false }))],
-      dnc: [...manual("dnc"), ...fromProfile(ctxDoc?.dnc), ...dnc.map((d) => ({ id: `w${d.projectId}|${d.domain}`, domain: d.domain, name: d.company || d.domain, source: d.dnc ? `Workspace DNC${me.head ? ` · ${ws.get(d.projectId) || ""}` : ""}` : "Junk", note: "", at: iso(d.updatedAt), removable: false }))],
+      opportunities: [...manual("opportunity"), ...opps.map((o, i) => ({ id: `o${i}`, domain: normalizeDomain(o.domain || ""), name: cleanCompanyName(o.company || "") || o.domain || "", source: `Opportunity · ${String(o.stage || "").replace(/_/g, " ")}`, note: "", at: iso(o.updatedAt), removable: false }))],
+      dnc: [...manual("dnc"), ...fromProfile(ctxDoc?.dnc), ...dnc.map((d) => ({ id: `w${d.projectId}|${d.domain}`, domain: d.domain, name: cleanCompanyName(d.company || "") || d.domain, source: d.dnc ? `Workspace DNC${me.head ? ` · ${ws.get(d.projectId) || ""}` : ""}` : "Junk", note: "", at: iso(d.updatedAt), removable: false }))],
       competitors: manual("competitor"),
       rejected: recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).map((r) => ({
-        id: `${r.projectId}|${r.domain}`, projectId: r.projectId, domain: r.domain, name: r.name || r.domain, source: r.state === "rejected" ? "Rejected" : r.stateNote === "Replaced" ? "Replaced" : "Archived",
+        id: `${r.projectId}|${r.domain}`, projectId: r.projectId, domain: r.domain, name: cleanCompanyName(r.name || "") || r.domain, source: r.state === "rejected" ? "Rejected" : r.stateNote === "Replaced" ? "Replaced" : "Archived",
         note: r.stateNote || "", at: iso(r.updatedAt), removable: false, restorable: true, score: r.score ?? null,
       })),
     };

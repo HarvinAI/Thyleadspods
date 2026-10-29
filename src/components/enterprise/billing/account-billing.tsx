@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BarChart3, CheckCircle2, CreditCard, FileText, Loader2, MapPin, Receipt, Settings, Smartphone, Wallet, Landmark } from "lucide-react";
-import { Badge, Button, Card, cx } from "@/components/enterprise/head/kit";
+import { Button, Card, cx } from "@/components/enterprise/head/kit";
 import PlansPanel from "@/components/enterprise/billing/plans-panel";
 
 type Instrument = { method: string; last4: string; network: string; type: string; issuer: string; vpa: string; bank: string; wallet: string; usedFor?: string };
@@ -162,94 +162,144 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
 
   const usage = usageTab === "phone" ? phone : usageTab === "mailboxes" ? mail : null;
   const noun = usageTab === "phone" ? "Phone Numbers" : "Mailboxes";
+  const per = sub?.plan.interval === "yearly" ? "year" : "month";
+  const dateLine = sub
+    ? sub.cancelAtEnd ? `Access ends ${day(sub.currentEnd) || "at the end of this period"}` : sub.currentEnd ? `Renews ${day(sub.currentEnd)}` : "Renewal date not available yet"
+    : `Monthly credits reset ${nextReset()}`;
+  const pillTone: Record<string, string> = {
+    green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    amber: "bg-amber-50 text-amber-700 ring-amber-200",
+    blue: "bg-sky-50 text-sky-700 ring-sky-200",
+    red: "bg-rose-50 text-rose-700 ring-rose-200",
+    slate: "bg-slate-100 text-slate-600 ring-slate-200",
+  };
+  const pill = (tone: string, text: string) => (
+    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-semibold ring-1 ring-inset", pillTone[tone] || pillTone.slate)}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />{text}
+    </span>
+  );
+  const iconBox = (Icon: typeof Receipt, tone: string) => <span className={cx("w-9 h-9 rounded-lg grid place-items-center", tone)}><Icon size={17} /></span>;
+  const stat = (k: string, v: string, hint?: string) => (
+    <div key={k} className="rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-3 min-w-0">
+      <p className="text-[11.5px] font-medium uppercase tracking-wide text-slate-500 truncate">{k}</p>
+      <p className="mt-1 text-[16px] font-semibold text-slate-900 tabular-nums truncate">{v}</p>
+      {hint && <p className="text-[11.5px] text-slate-500 truncate">{hint}</p>}
+    </div>
+  );
+  const segBtn = "h-8 px-3 rounded-md text-[12.5px] font-semibold whitespace-nowrap transition-colors";
 
   return (
     <div>
       {header}
-      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.45fr_1fr] gap-5">
-        <Card title="Harvin Subscription" icon={<span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Receipt size={17} /></span>}>
-          <div className="grid grid-cols-1 @min-[820px]:grid-cols-[1.3fr_1fr] gap-5">
-            <div className="rounded-xl border border-slate-200 p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0"><p className="text-[13px] text-slate-500">Current Plan</p><p className="text-[24px] font-bold text-slate-900 mt-1">{planName}</p>{blurb && <p className="text-[13px] text-slate-500 mt-1">{blurb}</p>}</div>
-                <Badge tone={status.tone}>{status.text}</Badge>
+      <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.5fr_1fr] gap-5 items-stretch">
+        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Harvin Subscription" icon={iconBox(Receipt, "bg-[#FEF3EE] text-[#C94C1E]")}
+          action={<button type="button" onClick={openPlans} className="text-[13px] font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">View all plans →</button>}>
+          <div className="rounded-xl border border-slate-200 p-5 @min-[820px]:p-6 flex-1 flex flex-col">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[12px] font-medium uppercase tracking-wide text-slate-500">Current plan</p>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h4 className="text-[26px] leading-tight font-bold text-slate-900">{planName}</h4>
+                  <p className="whitespace-nowrap text-[18px] font-semibold text-slate-900 tabular-nums">{sub ? inr(sub.plan.price) : "₹0"}<span className="text-[13px] font-medium text-slate-500"> / {per}</span></p>
+                </div>
+                {blurb && <p className="mt-1 text-[13.5px] text-slate-500">{blurb}</p>}
               </div>
-              <div className="grid grid-cols-3 gap-3 border-t border-slate-100 mt-5 pt-4">
-                <div><p className="text-[15px] font-semibold text-slate-900">{sub ? `${inr(sub.plan.price)} / ${sub.plan.interval === "yearly" ? "year" : "month"}` : "₹0"}</p><p className="text-[12.5px] text-slate-500">Plan cost</p></div>
-                <div><p className="text-[15px] font-semibold text-slate-900">{sub?.plan.interval === "yearly" ? "Yearly" : "Monthly"}</p><p className="text-[12.5px] text-slate-500">Billing cycle</p></div>
-                <div><p className="text-[15px] font-semibold text-slate-900">{sub ? (sub.cancelAtEnd ? day(sub.currentEnd) || "Not available" : day(sub.currentEnd) || "Not available") : nextReset()}</p><p className="text-[12.5px] text-slate-500">{sub ? (sub.cancelAtEnd ? "Plan ends" : "Next billing date") : "Credits reset"}</p></div>
-              </div>
-              <div className="flex flex-wrap gap-3 mt-5">
-                <Button variant="primary" icon={Settings} onClick={openPlans}>{sub ? "Manage Subscription" : "Upgrade Plan"}</Button>
-                <Button icon={FileText} onClick={scrollToHistory}>View Invoices</Button>
-              </div>
+              {pill(status.tone, status.text)}
             </div>
-            <div className="rounded-xl bg-slate-50 p-5">
-              <p className="text-[14px] font-semibold text-slate-900 mb-3">Plan includes</p>
-              <ul className="space-y-2.5">{includes.map((f) => <li key={f} className="flex items-center gap-2.5 text-[13.5px] text-slate-700"><CheckCircle2 size={16} className="text-emerald-500 shrink-0" />{f}</li>)}</ul>
-              <button type="button" onClick={openPlans} className="mt-4 text-[13.5px] font-semibold text-blue-600 hover:underline">View all plans →</button>
+            <p className={cx("mt-3 text-[13px]", sub?.cancelAtEnd ? "text-amber-700" : "text-slate-600")}>{dateLine}</p>
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <p className="text-[12px] font-medium uppercase tracking-wide text-slate-500 mb-2.5">Plan includes</p>
+              <ul className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-x-6 gap-y-2">
+                {includes.map((f) => <li key={f} className="flex items-center gap-2 text-[13.5px] text-slate-700 min-w-0"><CheckCircle2 size={15} className="text-emerald-500 shrink-0" /><span className="truncate">{f}</span></li>)}
+              </ul>
+            </div>
+            <div className="mt-auto pt-5 flex flex-wrap items-center gap-2.5">
+              <Button variant="primary" icon={Settings} onClick={openPlans} className="whitespace-nowrap">{sub ? "Manage Subscription" : "Upgrade Plan"}</Button>
+              <Button icon={FileText} onClick={scrollToHistory} className="whitespace-nowrap">View Invoices</Button>
             </div>
           </div>
         </Card>
 
-        <Card title="Usage & Add-ons" icon={<span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center"><BarChart3 size={17} /></span>}>
-          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 p-1 mb-4">
+        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Usage & Add-ons" icon={iconBox(BarChart3, "bg-blue-50 text-blue-600")}>
+          <div className="inline-flex self-start max-w-full overflow-x-auto rounded-lg bg-slate-100 p-1 mb-5">
             {([["credits", "Credits"], ["phone", "Phone Numbers"], ["mailboxes", "Mailboxes"]] as const).map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setUsageTab(k)} className={cx("px-4 py-2 rounded-lg text-[13.5px] font-semibold", usageTab === k ? "bg-[#FEF3EE] text-[#C94C1E] border-b-2 border-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}>{l}</button>
+              <button key={k} type="button" onClick={() => setUsageTab(k)} className={cx(segBtn, usageTab === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>{l}</button>
             ))}
           </div>
           {usageTab === "credits" ? (
             <>
-              <div className="grid grid-cols-2 border-b border-slate-100 pb-4">
-                <div><p className="text-[13px] text-slate-500">Credits Available</p><p className="text-[26px] font-bold text-slate-900 tabular-nums">{w.balance.toLocaleString()}</p></div>
-                <div className="border-l border-slate-100 pl-5"><p className="text-[13px] text-slate-500">Monthly Credits Left</p><p className="text-[26px] font-bold text-slate-900 inline-flex flex-wrap items-center gap-3 tabular-nums">{w.allowanceLeft.toLocaleString()}<Badge tone="green">resets {nextReset().replace(/, \d{4}$/, "")}</Badge></p></div>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-[12px] font-medium uppercase tracking-wide text-slate-500">Credits available</p>
+                  <p className="text-[30px] leading-tight font-bold text-slate-900 tabular-nums">{w.balance.toLocaleString()}</p>
+                </div>
+                <span className="whitespace-nowrap text-[12.5px] text-slate-500">Resets {nextReset()}</span>
               </div>
-              <div className="grid grid-cols-3 gap-3 pt-4">
-                {[["Credits included", `${w.monthlyAllowance.toLocaleString()} / month`], ["Used this month", `${used.toLocaleString()} (${usedPct}%)`], ["Purchased credits", `${w.topupLeft.toLocaleString()} left`]].map(([k, v]) => (
-                  <div key={k}><p className="text-[12.5px] text-slate-500">{k}</p><p className="text-[14px] font-semibold text-slate-900 mt-1 tabular-nums">{v}</p></div>
-                ))}
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-[12.5px] text-slate-600 mb-1.5">
+                  <span>Monthly credits used</span>
+                  <span className="tabular-nums font-medium text-slate-800">{used.toLocaleString()} / {w.monthlyAllowance.toLocaleString()}</span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100} aria-label="Monthly credits used">
+                  <div className={cx("h-full rounded-full", usedPct >= 90 ? "bg-rose-500" : usedPct >= 70 ? "bg-amber-500" : "bg-[#C94C1E]")} style={{ width: `${Math.min(100, usedPct)}%` }} />
+                </div>
               </div>
-              <Button icon={Settings} className="mt-5" onClick={openPlans}>Buy Credits</Button>
+              <div className="mt-4 grid grid-cols-1 @min-[480px]:grid-cols-3 gap-2.5">
+                {stat("Monthly left", w.allowanceLeft.toLocaleString(), `${100 - Math.min(100, usedPct)}% remaining`)}
+                {stat("Purchased", w.topupLeft.toLocaleString(), "Never expire")}
+                {stat("Included", w.monthlyAllowance.toLocaleString(), `per ${per}`)}
+              </div>
+              <div className="mt-auto pt-5"><Button icon={Settings} onClick={openPlans}>Buy Credits</Button></div>
             </>
           ) : (
             <>
               {!usage || usage.loading ? (
-                <div className="py-10 grid place-items-center"><Loader2 size={20} className="animate-spin text-slate-400" /></div>
+                <div className="flex-1 py-10 grid place-items-center"><Loader2 size={20} className="animate-spin text-slate-400" /></div>
               ) : usage.error ? (
-                <p className="py-6 text-[13.5px] text-slate-500">{usage.error}</p>
+                <p className="flex-1 py-6 text-[13.5px] text-slate-500">{usage.error}</p>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 border-b border-slate-100 pb-4">
-                    <div><p className="text-[13px] text-slate-500">{usageTab === "phone" ? "Phone Numbers" : "Mailboxes"}</p><p className="text-[26px] font-bold text-slate-900 tabular-nums">{usage.total}</p></div>
-                    <div className="border-l border-slate-100 pl-5"><p className="text-[13px] text-slate-500">{usageTab === "phone" ? "Active Numbers" : "Connected Mailboxes"}</p><p className="text-[26px] font-bold text-slate-900 inline-flex flex-wrap items-center gap-3 tabular-nums">{usage.active}{usage.total - usage.active > 0 && <Badge tone="green">{usage.total - usage.active} available</Badge>}</p></div>
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <p className="text-[12px] font-medium uppercase tracking-wide text-slate-500">{usageTab === "phone" ? "Phone numbers" : "Mailboxes"}</p>
+                      <p className="text-[30px] leading-tight font-bold text-slate-900 tabular-nums">{usage.total}</p>
+                    </div>
+                    {usage.total - usage.active > 0 && pill("green", `${usage.total - usage.active} available`)}
                   </div>
-                  <div className="grid grid-cols-3 gap-3 pt-4">
-                    {usage.extra.map(([k, v]) => <div key={k}><p className="text-[12.5px] text-slate-500">{k}</p><p className="text-[14px] font-semibold text-slate-900 mt-1 tabular-nums">{v}</p></div>)}
+                  <div className="mt-4 grid grid-cols-2 @min-[480px]:grid-cols-4 gap-2.5">
+                    {stat(usageTab === "phone" ? "Active" : "Connected", String(usage.active))}
+                    {usage.extra.map(([k, v]) => stat(k, v))}
                   </div>
                 </>
               )}
-              <Button icon={Settings} className="mt-5" href={usageTab === "phone" ? "/dialer" : "/mailboxes"}>Manage {noun}</Button>
+              <div className="mt-auto pt-5"><Button icon={Settings} href={usageTab === "phone" ? "/dialer" : "/mailboxes"}>Manage {noun}</Button></div>
             </>
           )}
         </Card>
 
-        <div id="billing-history" className="scroll-mt-24">
-          <Card title="Billing History" icon={<span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center"><FileText size={17} /></span>}
-            action={paid.length > 5 ? <button type="button" onClick={() => setShowAll((v) => !v)} className="text-[13.5px] font-semibold text-blue-600">{showAll ? "Show less" : "View All →"}</button> : undefined}>
+        <div id="billing-history" className="scroll-mt-24 h-full">
+          <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Billing History" icon={iconBox(FileText, "bg-blue-50 text-blue-600")}
+            action={paid.length > 5 ? <button type="button" onClick={() => setShowAll((v) => !v)} className="text-[13px] font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">{showAll ? "Show less" : `View all ${paid.length} →`}</button> : undefined}>
             {paid.length === 0 ? (
-              <p className="py-6 text-center text-[13px] text-slate-400">No payments yet. Receipts appear here after your first payment.</p>
+              <div className="flex-1 grid place-items-center rounded-xl border border-dashed border-slate-200 py-10 text-center">
+                <div>
+                  <span className="mx-auto w-10 h-10 rounded-full bg-slate-100 text-slate-400 grid place-items-center"><FileText size={18} /></span>
+                  <p className="mt-2 text-[13.5px] font-medium text-slate-700">No payments yet</p>
+                  <p className="text-[12.5px] text-slate-500">Receipts appear here after your first payment.</p>
+                </div>
+              </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full min-w-[560px] text-[13.5px]">
-                  <thead><tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50"><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5">Description</th><th className="px-3 py-2.5">Amount</th><th className="px-3 py-2.5">Status</th><th className="px-3 py-2.5">Invoice</th></tr></thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {rows.map((p) => (
-                      <tr key={p.id}>
-                        <td className="px-3 py-3 whitespace-nowrap">{day(p.at)}</td>
-                        <td className="px-3 py-3">{p.label}{p.mode === "test" && <span className="ml-2 text-[10.5px] font-semibold text-slate-400">TEST</span>}</td>
-                        <td className="px-3 py-3 tabular-nums">{inr(p.amount)}</td>
-                        <td className="px-3 py-3">{p.status === "paid" ? <Badge tone="green">Paid</Badge> : <span title={p.error}><Badge tone="red">Failed</Badge></span>}</td>
-                        <td className="px-3 py-3">{p.status === "paid" ? <a href={`/billing/receipt/${p.id}`} target="_blank" rel="noreferrer" className="text-blue-600 underline underline-offset-2">View</a> : <span className="text-slate-400">Not available</span>}</td>
+                  <thead><tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-slate-200"><th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Description</th><th className="px-4 py-2.5 text-right">Amount</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5 text-right">Invoice</th></tr></thead>
+                  <tbody>
+                    {rows.map((p, i) => (
+                      <tr key={p.id} className={cx("border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors", i % 2 === 1 && "bg-slate-50/40")}>
+                        <td className="px-4 py-3 whitespace-nowrap text-slate-600">{day(p.at)}</td>
+                        <td className="px-4 py-3 text-slate-900">{p.label}{p.mode === "test" && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">TEST</span>}</td>
+                        <td className="px-4 py-3 text-right tabular-nums font-medium text-slate-900 whitespace-nowrap">{inr(p.amount)}</td>
+                        <td className="px-4 py-3">{p.status === "paid" ? pill("green", "Paid") : <span title={p.error}>{pill("red", "Failed")}</span>}</td>
+                        <td className="px-4 py-3 text-right">{p.status === "paid" ? <a href={`/billing/receipt/${p.id}`} target="_blank" rel="noreferrer" className="font-semibold text-[#C94C1E] hover:underline">View</a> : <span className="text-slate-400">Not available</span>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -259,29 +309,28 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
           </Card>
         </div>
 
-        <Card title="Payment Method" icon={<span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><CreditCard size={17} /></span>}>
-          <div className="flex flex-wrap items-center gap-4 pb-4 border-b border-slate-100">
-            <span className="w-16 h-12 rounded-xl bg-slate-100 grid place-items-center shrink-0">{pm ? pm.mark : <CreditCard size={22} className="text-slate-400" />}</span>
+        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Payment Method" icon={iconBox(CreditCard, "bg-[#FEF3EE] text-[#C94C1E]")}>
+          <div className="flex items-center gap-4 rounded-xl border border-slate-200 p-4">
+            <span className="w-14 h-10 rounded-lg bg-slate-100 grid place-items-center shrink-0">{pm ? pm.mark : <CreditCard size={20} className="text-slate-400" />}</span>
             <div className="flex-1 min-w-0">
               {pm ? (
-                <><p className="text-[16px] font-semibold text-slate-900 truncate">{pm.title}</p><p className="text-[13px] text-slate-500 capitalize">{pm.sub}</p></>
+                <><p className="text-[15px] font-semibold text-slate-900 truncate">{pm.title}</p><p className="text-[12.5px] text-slate-500 capitalize truncate">{pm.sub}</p></>
               ) : (
-                <><p className="text-[15px] font-semibold text-slate-900">No payment method yet</p><p className="text-[13px] text-slate-500">Saved securely with your first payment.</p></>
+                <><p className="text-[14px] font-semibold text-slate-900">No payment method yet</p><p className="text-[12.5px] text-slate-500">Saved securely with your first payment.</p></>
               )}
             </div>
-            <Button onClick={() => setMethodNote((v) => !v)}>Update</Button>
+            <button type="button" onClick={() => setMethodNote((v) => !v)} className="shrink-0 h-8 px-3 rounded-lg border border-slate-200 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Update</button>
           </div>
           {methodNote && (
-            <div className="mt-4 rounded-lg bg-slate-50 px-4 py-3 text-[13px] text-slate-600">
+            <div className="mt-3 rounded-lg bg-slate-50 px-4 py-3 text-[12.5px] text-slate-600">
               {sub ? "Your plan renews on the card or UPI you subscribed with. To switch, cancel the plan and subscribe again with the new method, or ask our team to help." : "You choose how to pay each time you buy a plan or credits, so there's nothing to update here."}
               {sub && <button type="button" onClick={() => window.dispatchEvent(new Event("harvin:support"))} className="ml-1 font-semibold text-[#C94C1E] hover:underline">Contact support</button>}
             </div>
           )}
-          <div className="flex items-start gap-4 pt-4">
-            <MapPin size={20} className="text-slate-500 mt-0.5 shrink-0" />
+          <div className="mt-4 flex-1 rounded-xl border border-slate-200 p-4">
             {editAddr ? (
-              <div className="flex-1 min-w-0 space-y-3">
-                <p className="text-[14px] font-semibold text-slate-900">Billing Address</p>
+              <div className="space-y-3">
+                <p className="text-[14px] font-semibold text-slate-900 flex items-center gap-2"><MapPin size={16} className="text-slate-500" />Billing Address</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {([["name", "Full name"], ["company", "Company name"], ["email", "Billing email"], ["gstin", "GSTIN (optional)"]] as const).map(([k, l]) => (
                     <input key={k} aria-label={l} placeholder={l} className={inputCls} value={editAddr[k]} onChange={(e) => setEditAddr({ ...editAddr, [k]: e.target.value })} />
@@ -299,22 +348,24 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                 </div>
               </div>
             ) : (
-              <>
+              <div className="flex items-start gap-3">
+                <MapPin size={18} className="text-slate-500 mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="text-[14px] font-semibold text-slate-900">Billing Address</p>
                   {a ? (
-                    <p className="text-[13.5px] text-slate-600 leading-relaxed">
+                    <p className="mt-0.5 text-[13px] text-slate-600 leading-relaxed">
                       {a.name}{a.company && <span className="block">{a.company}</span>}
                       <span className="block">{[a.line1, a.line2].filter(Boolean).join(", ")}</span>
                       <span className="block">{[a.city, a.state].filter(Boolean).join(", ")}{a.pincode ? ` – ${a.pincode}` : ""}{a.country ? `, ${a.country}` : ""}</span>
                       {a.gstin && <span className="block">GSTIN {a.gstin}</span>}
                     </p>
                   ) : (
-                    <p className="text-[13.5px] text-slate-500">Add the address and GSTIN to show on your receipts.</p>
+                    <p className="mt-0.5 text-[13px] text-slate-500">Add your address and GSTIN to show them on receipts.</p>
                   )}
                 </div>
-                <Button onClick={() => setEditAddr(a ? { ...EMPTY_ADDRESS, ...a } : { ...EMPTY_ADDRESS, name: data.payer?.name || fallbackName, company: data.companyName, email: data.payer?.email || "" })}>{a ? "Edit" : "Add"}</Button>
-              </>
+                <button type="button" onClick={() => setEditAddr(a ? { ...EMPTY_ADDRESS, ...a } : { ...EMPTY_ADDRESS, name: data.payer?.name || fallbackName, company: data.companyName, email: data.payer?.email || "" })}
+                  className="shrink-0 h-8 px-3 rounded-lg border border-slate-200 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">{a ? "Edit" : "Add"}</button>
+              </div>
             )}
           </div>
         </Card>
