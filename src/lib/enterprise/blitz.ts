@@ -1,4 +1,5 @@
 import { countryName } from "@/lib/enterprise/countries";
+import { joinPlace, placeParts } from "@/lib/enterprise/places";
 import { normalizeDomain } from "@/lib/accounts-domain";
 
 const BASE = "https://api.blitz-api.ai/v2";
@@ -30,7 +31,7 @@ type Company = {
   followers?: number; founded_year?: number; hq?: { city?: string; state?: string; country_name?: string }; domain?: string; revenue_range?: string | null;
 };
 
-export const LEAD_PROFILE_KEYS = ["headline", "person_location", "current_role_since", "job_change", "last_company", "last_title", "education", "skills", "certifications", "connections"] as const;
+export const LEAD_PROFILE_KEYS = ["headline", "person_city", "person_state", "person_country", "person_location", "current_role_since", "job_change", "last_company", "last_title", "education", "skills", "certifications", "connections"] as const;
 export const ACCOUNT_PROFILE_KEYS = ["description", "company_type", "founded_year", "linkedin_employees", "linkedin_followers", "specialties"] as const;
 
 const month = (iso?: string | null) => {
@@ -84,7 +85,15 @@ export async function blitzPerson(linkedinUrl: string): Promise<Record<string, s
   const url = String(linkedinUrl || "").trim();
   if (!/linkedin\.com\/in\//i.test(url)) return null;
   const j = await call<{ found?: boolean; person?: Person | null }>("/enrichment/person", { person_linkedin_url: /^https?:/i.test(url) ? url : `https://${url}` });
-  return j?.found && j.person ? personFields(j.person) : null;
+  if (!j?.found || !j.person) return null;
+  const out = personFields(j.person);
+  const parts = await placeParts(j.person.location);
+  const place = joinPlace(parts);
+  if (place) out.person_location = place; else delete out.person_location;
+  if (parts.city) out.person_city = parts.city;
+  if (parts.state) out.person_state = parts.state;
+  if (parts.country) out.person_country = parts.country;
+  return out;
 }
 
 export async function blitzCompany(domain: string, linkedinUrl?: string): Promise<Record<string, string> | null> {
