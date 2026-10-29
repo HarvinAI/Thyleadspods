@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Briefcase, Building2, Download, Search, SlidersHorizontal, Users, X, Contact as ContactIcon } from "lucide-react";
+import { Briefcase, Building2, Columns3, Download, Search, SlidersHorizontal, Users, X, Contact as ContactIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, Modal, Pager, PrimaryBtn, downloadCsv, inputCls } from "@/components/enterprise/sdr/accounts/ui";
@@ -12,9 +12,9 @@ import { DbStat, FilterSelect } from "@/components/enterprise/data-building/cand
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
-type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string };
+type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string; extra?: Record<string, string> };
 type Opt = { value: string; label?: string; count: number };
-type Resp = Base & { latest?: { id: string; name: string; at: string | null } | null; builds?: Array<{ value: string; label: string; count: number }>; stats: { all: number; netNew: number }; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[] }; total: number; page: number; pages: number; per: number; items: Lead[] };
+type Resp = Base & { latest?: { id: string; name: string; at: string | null } | null; builds?: Array<{ value: string; label: string; count: number }>; stats: { all: number; netNew: number }; extraColumns?: Array<{ key: string; label: string }>; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[] }; total: number; page: number; pages: number; per: number; items: Lead[] };
 type LF = Record<string, string>;
 const LF_KEYS = ["title", "seniority", "country", "leadStatus", "has", "acctIndustry", "sizeMin", "sizeMax", "fitMin", "owner"];
 const split = (v?: string) => String(v || "").split("|").filter(Boolean);
@@ -96,6 +96,14 @@ const dash = <span className="text-[12.5px] text-slate-400">Not available</span>
 
 export default function DbLeads({ ctx }: { ctx: Ctx }) {
   const cw = useColumnWidths("discover-people");
+  const [colsOpen, setColsOpen] = useState(false);
+  const [extraOn, setExtraOn] = useState<string[]>([]);
+  const extraKey = `db.people.extra.${ctx.actor}`;
+  useEffect(() => {
+    const t = window.setTimeout(() => { try { setExtraOn(JSON.parse(localStorage.getItem(extraKey) || "[]")); } catch {} }, 0);
+    return () => window.clearTimeout(t);
+  }, [extraKey]);
+  const persistExtra = (next: string[]) => { setExtraOn(next); try { localStorage.setItem(extraKey, JSON.stringify(next)); } catch {} };
   const [segment, setSegment] = useState<"all" | "new">("all");
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
@@ -112,6 +120,8 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
   const query: Record<string, string | number> = { view: "dbleads", segment, q: debQ, contact, page, per, build, ...lf };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
+  const extraCols = data?.extraColumns || [];
+  const extraShown = extraCols.filter((c) => extraOn.includes(c.key));
   const urlFor = (extra: Record<string, string>) => {
     const sp = new URLSearchParams({ actor: ctx.actor, ...extra });
     for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
@@ -179,7 +189,28 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
             className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", lfCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
             <SlidersHorizontal size={14} />More filters{lfCount ? ` (${lfCount})` : ""}
           </button>
-          {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setContact(""); setBuild(""); setPage(1); }} className="ml-auto h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+          <div className="ml-auto flex items-center gap-1.5">
+            {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setContact(""); setBuild(""); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+            <div className="relative">
+              <button type="button" onClick={() => setColsOpen((o) => !o)} title="Choose columns" className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", colsOpen ? "border-slate-300 bg-slate-50 text-slate-900" : extraOn.length ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+                <Columns3 size={14} />Columns{extraOn.length ? ` (+${extraOn.length})` : ""}
+              </button>
+              {colsOpen && (
+                <>
+                  <div className="fixed inset-0 z-20" onClick={() => setColsOpen(false)} />
+                  <div className="absolute right-0 mt-1.5 z-30 w-64 max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-2">
+                    <p className="px-3.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">More columns</p>
+                    {extraCols.map((c) => (
+                      <label key={c.key} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] text-slate-700 cursor-pointer hover:bg-slate-50">
+                        <Checkbox label={c.label} checked={extraOn.includes(c.key)} onChange={() => persistExtra(extraOn.includes(c.key) ? extraOn.filter((x) => x !== c.key) : [...extraOn, c.key])} />{c.label}
+                      </label>
+                    ))}
+                    <button type="button" onClick={() => persistExtra(extraOn.length === extraCols.length ? [] : extraCols.map((c) => c.key))} className="w-full text-left px-3.5 pt-2 mt-1 border-t border-slate-100 text-[12.5px] font-semibold text-[#C94C1E]">{extraOn.length === extraCols.length ? "Hide extra columns" : "Show all columns"}</button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
         </div>
         {picked.size > 0 && (
           <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
@@ -196,12 +227,12 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
               <tr>
                 <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
                   onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-                <th className={stickyTh(1)} style={cw.colStyle("person")}>Person<ColResizer {...cw.handle("person")} /></th><th className={thCls} style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th><th className={thCls} style={cw.colStyle("title")}>Title<ColResizer {...cw.handle("title")} /></th><th className={thCls} style={cw.colStyle("email")}>Email<ColResizer {...cw.handle("email")} /></th><th className={thCls} style={cw.colStyle("phone")}>Phone<ColResizer {...cw.handle("phone")} /></th><th className={thCls} style={cw.colStyle("location")}>Location<ColResizer {...cw.handle("location")} /></th><th className={thCls}>{data?.head ? "SDR" : "Owner"}</th>
+                <th className={stickyTh(1)} style={cw.colStyle("person")}>Person<ColResizer {...cw.handle("person")} /></th><th className={thCls} style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th><th className={thCls} style={cw.colStyle("title")}>Title<ColResizer {...cw.handle("title")} /></th><th className={thCls} style={cw.colStyle("email")}>Email<ColResizer {...cw.handle("email")} /></th><th className={thCls} style={cw.colStyle("phone")}>Phone<ColResizer {...cw.handle("phone")} /></th><th className={thCls} style={cw.colStyle("location")}>Location<ColResizer {...cw.handle("location")} /></th>{extraShown.map((c) => <th key={c.key} className={thCls} style={cw.colStyle(`x:${c.key}`)}>{c.label}<ColResizer {...cw.handle(`x:${c.key}`)} /></th>)}<th className={thCls}>{data?.head ? "SDR" : "Owner"}</th>
               </tr>
             </thead>
             <tbody>
-              {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={8} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-              {data && rows.length === 0 && <tr><td colSpan={8} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{any ? "No leads match these filters." : "No leads yet. Build a new list to find leads at your accounts."}</td></tr>}
+              {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={8 + extraShown.length} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+              {data && rows.length === 0 && <tr><td colSpan={8 + extraShown.length} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{any ? "No leads match these filters." : "No leads yet. Build a new list to find leads at your accounts."}</td></tr>}
               {rows.map((l) => {
                 const contactInfo = { name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees };
                 const on = picked.has(rk(l));
@@ -219,6 +250,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                     <td className={tdCls} style={cw.colStyle("email")}>{l.email ? <span className="text-slate-800">{l.email}</span> : <RevealContact kind="email" projectId={l.projectId} contact={contactInfo} />}</td>
                     <td className={tdCls} style={cw.colStyle("phone")}>{l.phone ? <span className="text-slate-800 tabular-nums">{l.phone}</span> : <RevealContact kind="phone" projectId={l.projectId} contact={contactInfo} />}</td>
                     <td className={cx(tdCls, "max-w-[180px]")} style={cw.colStyle("location")}><span className="block truncate">{l.location || dash}</span></td>
+                    {extraShown.map((c) => { const v = l.extra?.[c.key] || ""; return <td key={c.key} className={cx(tdCls, "max-w-[260px]")} style={cw.colStyle(`x:${c.key}`)}>{v ? <span className="block truncate" title={v}>{v}</span> : dash}</td>; })}
                     <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")}>{l.owner || dash}</td>
                   </tr>
                 );

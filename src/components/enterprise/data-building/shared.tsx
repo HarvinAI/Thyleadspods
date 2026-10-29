@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Globe, Plus, UserRound, X } from "lucide-react";
+import { Check, ChevronDown, Globe, Plus, Radar, UserRound, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
 
@@ -300,7 +300,9 @@ export function ColResizer({ onResize, onReset }: { onResize: (w: number) => voi
   return (
     <span role="separator" aria-orientation="vertical" aria-label="Resize column" title="Drag to resize, double-click to reset"
       onPointerDown={start} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); onReset(); }}
-      className={cx("absolute right-0 top-0 h-full w-1.5 cursor-col-resize select-none touch-none z-30 transition-colors", drag ? "bg-[#C94C1E]/60" : "hover:bg-slate-300")} />
+      className="group/rs absolute -right-1.5 top-0 h-full w-3 cursor-col-resize select-none touch-none z-30 flex items-center justify-center">
+      <span className={cx("block rounded-full transition-all", drag ? "w-[3px] h-full bg-[#C94C1E]" : "w-px h-[60%] bg-slate-300 group-hover/rs:w-[3px] group-hover/rs:h-full group-hover/rs:bg-[#C94C1E]")} />
+    </span>
   );
 }
 
@@ -363,5 +365,99 @@ export function SelectAllBar({ pageCount, total, allPicked, selectedCount, busy,
           <button type="button" disabled={busy || allPicked} onClick={onSelectAll} className="font-semibold text-[#C94C1E] hover:underline disabled:opacity-60">{busy ? "Selecting…" : `Select all ${total.toLocaleString()} ${noun}`}</button></>
       )}
     </div>
+  );
+}
+
+type EnrichTally = { done: number; found: number; none: number; skipped: number; failed: number };
+
+export function EnrichCompanies({ actor, companies, className }: { actor: string; companies: Array<{ domain: string; name: string }>; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const [signals, setSignals] = useState(true);
+  const [phase, setPhase] = useState<"setup" | "running" | "done">("setup");
+  const [tally, setTally] = useState<EnrichTally>({ done: 0, found: 0, none: 0, skipped: 0, failed: 0 });
+  const [stopped, setStopped] = useState("");
+  const list = companies.filter((c) => c.domain);
+  const n = list.length;
+
+  const close = () => { if (phase === "running") return; setOpen(false); setPhase("setup"); setTally({ done: 0, found: 0, none: 0, skipped: 0, failed: 0 }); setStopped(""); };
+
+  const run = async () => {
+    setPhase("running");
+    const { announceBalance } = await import("@/components/enterprise/reveal-contact");
+    const { publishSignals } = await import("@/components/enterprise/reveal-signals");
+    const t: EnrichTally = { done: 0, found: 0, none: 0, skipped: 0, failed: 0 };
+    let halt = "";
+    let next = 0;
+    const work = async () => {
+      while (!halt && next < list.length) {
+        const c = list[next++];
+        const r = await fetch("/api/enterprise/signals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, domain: c.domain, name: c.name }) }).catch(() => null);
+        const j = r ? await r.json().catch(() => null) as { status?: string; signals?: Array<{ type: string; title: string; url: string; source: string; snippet: string; publishedAt: string }>; balance?: number; revealedAt?: string; message?: string } | null : null;
+        if (typeof j?.balance === "number") announceBalance(j.balance);
+        if (j?.status === "revealed") { t.found += 1; publishSignals(c.domain, "revealed", j.signals || [], j.revealedAt); }
+        else if (j?.status === "none") { t.none += 1; publishSignals(c.domain, "none", [], j.revealedAt); }
+        else if (j?.status === "no_credits") { t.skipped += 1; halt = j.message || "Your team ran out of credits."; }
+        else t.failed += 1;
+        t.done += 1;
+        setTally({ ...t });
+      }
+    };
+    await Promise.all([work(), work(), work()]);
+    if (halt) { t.skipped += Math.max(0, list.length - t.done); setTally({ ...t }); }
+    setStopped(halt);
+    setPhase("done");
+  };
+
+  const pct = n ? Math.round((tally.done / n) * 100) : 0;
+  return (
+    <>
+      <Btn onClick={() => setOpen(true)} disabled={n === 0} icon={<Radar size={14} />} className={className || "h-9 px-3 text-[12.5px]"}>Enrich</Btn>
+      {open && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-[2px] grid place-items-center p-4" onClick={close}>
+          <div className="w-full max-w-[520px] rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Enrich ${n} companies`}>
+            <header className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
+              <div>
+                <h2 className="text-[17px] font-semibold text-slate-900">Enrich {n.toLocaleString()} {n === 1 ? "company" : "companies"}</h2>
+                <p className="text-[12.5px] text-slate-500 mt-0.5">{phase === "setup" ? "Choose what Harvin should add to the selected companies." : phase === "running" ? "Keep this window open until it finishes." : "Finished."}</p>
+              </div>
+              {phase !== "running" && <button type="button" onClick={close} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>}
+            </header>
+            <div className="px-6 py-5">
+              {phase === "setup" ? (
+                <label className={cx("flex items-start gap-3 rounded-xl border px-4 py-3.5 cursor-pointer", signals ? "border-[#F0C9B5] bg-[#FDF6F2]" : "border-slate-200")}>
+                  <input type="checkbox" checked={signals} onChange={(e) => setSignals(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#C94C1E]" />
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-semibold text-slate-900">Reveal news signals</span>
+                    <span className="block text-[12.5px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion news from the last 60 days.</span>
+                    <span className="block text-[12.5px] font-semibold text-[#C94C1E] mt-1.5">Up to {n.toLocaleString()} credit{n === 1 ? "" : "s"} · 1 credit per company where signals are found · companies revealed in the last 30 days are free</span>
+                  </span>
+                </label>
+              ) : (
+                <div>
+                  <div className="flex items-center justify-between text-[13px] mb-1.5">
+                    <span className="font-semibold text-slate-800">{phase === "running" ? "Revealing signals" : "Signals revealed"} {tally.done.toLocaleString()} / {n.toLocaleString()}</span>
+                    <span className="text-slate-500 tabular-nums">{pct}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E] transition-all duration-300" style={{ width: `${Math.max(phase === "running" ? 3 : 0, pct)}%` }} /></div>
+                  <dl className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[["Signals found", tally.found, "text-emerald-700"], ["No news", tally.none, "text-slate-700"], ["Skipped", tally.skipped, "text-amber-700"], ["Failed", tally.failed, "text-rose-700"]].map(([k, v, cls]) => (
+                      <div key={k as string} className="rounded-lg bg-slate-50 px-3 py-2"><dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{k}</dt><dd className={cx("text-[16px] font-bold tabular-nums", cls as string)}>{(v as number).toLocaleString()}</dd></div>
+                    ))}
+                  </dl>
+                  {stopped && <p className="mt-3 text-[12.5px] text-amber-700">{stopped} The remaining companies were skipped.</p>}
+                  {phase === "done" && !stopped && <p className="mt-3 text-[12.5px] text-slate-500">Credits are only charged for companies where signals were found.</p>}
+                </div>
+              )}
+            </div>
+            <footer className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100">
+              {phase === "setup" && <Btn onClick={close}>Cancel</Btn>}
+              {phase === "setup" && <Btn variant="primary" onClick={() => void run()} disabled={!signals || n === 0}>Enrich {n.toLocaleString()} {n === 1 ? "company" : "companies"}</Btn>}
+              {phase === "done" && <Btn variant="primary" onClick={close}>Close</Btn>}
+            </footer>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }

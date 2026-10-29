@@ -64,6 +64,14 @@ const when = (iso: string) => {
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 30 ? `${days}d ago` : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 };
 
+export function publishSignals(domain: string, status: "revealed" | "none", signals: Signal[], revealedAt?: string) {
+  const d = cleanDomain(domain);
+  if (!d) return;
+  const row: Row = { domain: d, status, signals: signals || [], revealedAt: revealedAt || new Date().toISOString() };
+  known.set(d, row);
+  listeners.get(d)?.forEach((fn) => fn(row));
+}
+
 function useSignals(domain: string) {
   const { user } = useAuth();
   const actor = user?.email || "";

@@ -8,7 +8,7 @@ import {
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { LinkedInGlyph, Pager, downloadCsv } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, ColResizer, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, ColResizer, EnrichCompanies, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
@@ -269,11 +269,10 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               {fields.map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap" style={cw.colStyle(f.key)}>{f.label}<ColResizer {...cw.handle(f.key)} /></th>)}
               <th className="px-4 py-3" style={cw.colStyle("people")}>People<ColResizer {...cw.handle("people")} /></th>
               <th className="px-4 py-3" style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>
-              <th className="px-4 py-3" style={cw.colStyle("status")}>Status<ColResizer {...cw.handle("status")} /></th>
             </tr></thead>
             <tbody>
-              {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={fields.length + 6} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-              {data && items.length === 0 && <tr><td colSpan={fields.length + 6} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No companies here.</td></tr>}
+              {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={fields.length + 5} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+              {data && items.length === 0 && <tr><td colSpan={fields.length + 5} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No companies here.</td></tr>}
               {items.map((a) => {
                 const on = picked.has(a.domain);
                 const isOpen = open.has(a.domain);
@@ -282,7 +281,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                   <FragmentRow key={a.domain}>
                     <tr className={cx("group border-b border-slate-100 align-middle", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
                       <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-3", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}>{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
-                      <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_#e2e8f0]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} /></span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
+                      <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_#e2e8f0]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} />{a.inTal && <span title="In Target List" className="inline-flex items-center h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">TAL</span>}{a.excluded && <span title={a.excluded} className="inline-flex items-center h-5 px-1.5 rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold shrink-0">Excluded</span>}</span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
                       <td className="px-4 py-3" style={cw.colStyle("fit")}><ScorePill n={a.score} reason={a.reason || ""} /></td>
                       {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-4 py-3" style={cw.colStyle("people")}>
@@ -294,16 +293,11 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                         </button>}
                       </td>
                       <td className="px-4 py-3" style={cw.colStyle("signals")} onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={a.domain} name={a.name} /></td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={cw.colStyle("status")}>
-                        {a.inTal ? <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-[12.5px] font-semibold"><CheckCircle2 size={13} />In Target List</span>
-                          : a.excluded ? <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-rose-50 text-rose-600 text-[12.5px] font-semibold">{a.excluded}</span>
-                            : <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-slate-100 text-slate-600 text-[12.5px] font-semibold">Recommendation</span>}
-                      </td>
                     </tr>
                     {isOpen && a.leads.length > 0 && (
                       <tr className="bg-slate-50/60 border-b border-slate-100">
                         <td />
-                        <td colSpan={fields.length + 5} className="px-4 py-3">
+                        <td colSpan={fields.length + 4} className="px-4 py-3">
                           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                             <table className="w-full">
                               <thead><tr className="text-left text-[12px] font-semibold text-slate-500 bg-slate-50"><th className="px-3 py-2">Person</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">Phone</th><th className="px-3 py-2">Source</th></tr></thead>
@@ -341,6 +335,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <p className="text-[14px] font-bold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select the accounts you want to work"}</p>
               <p className="text-[12.5px] text-slate-500">{picked.size ? `${leadsMoving.toLocaleString()} lead${leadsMoving === 1 ? "" : "s"} move with them. Unselected accounts stay in Discover as Net New.` : "Their leads move with them. Everything else stays in Discover as Net New."}</p>
             </div>
+            <EnrichCompanies actor={ctx.actor} companies={Array.from(picked.keys()).map((d) => ({ domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} className="h-11 px-4 text-[13.5px]" />
             <Btn title={picked.size ? "0.5 credit per lead found" : undefined} onClick={() => void findLeads()} busy={busy} disabled={picked.size === 0} icon={<Users size={15} />} className="h-11">Find leads{picked.size ? ` (${picked.size.toLocaleString()})` : ""}</Btn>
             {leadForm && <LeadDetailsModal run={run} count={picked.size} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
             {(c?.fit || 0) > 0 && <Btn onClick={() => add(true)} busy={busy} className="h-11">Add all strong fits</Btn>}

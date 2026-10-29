@@ -12,7 +12,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, downloadCsv, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
-  Btn, Checkbox, ColResizer, CompanyLinks, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
+  Btn, Checkbox, ColResizer, CompanyLinks, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -24,11 +24,14 @@ type Resp = Base & {
   options: { industries: Option[]; countries: Option[]; missing: Option[]; categories?: Option[]; tech?: Option[]; funding?: Option[]; territories?: Option[]; locations?: Option[]; owners?: Array<{ email: string; name: string }> };
   total: number; page: number; pages: number; per: number; items: Row[]; unscored: number;
   formatColumns?: Array<{ key: string; label: string }>;
+  extraColumns?: Array<{ key: string; label: string }>;
   latest?: { id: string; name: string; at: string | null } | null;
   builds?: Array<{ value: string; label: string; count: number }>;
 };
 
-type Row = AccountRow & { fields?: Record<string, string>; linkedin?: string; category?: string; hq?: string };
+type Row = AccountRow & { fields?: Record<string, string>; extra?: Record<string, string>; linkedin?: string; category?: string; hq?: string };
+
+const BASE_DUPES = new Set(["industry", "employee_count", "annual_revenue", "location"]);
 
 type View = { status: string; industry: string; country: string; missing: string; owner: string; state: string };
 const NO_VIEW: View = { status: "", industry: "", country: "", missing: "", owner: "", state: "" };
@@ -151,11 +154,20 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const persistCols = (next: string[]) => { setHidden(next); try { localStorage.setItem(colKey, JSON.stringify(next)); } catch {} };
   const cw = useColumnWidths("discover-companies");
   const show = (k: string) => !hidden.includes(k);
+  const [extraOn, setExtraOn] = useState<string[]>([]);
+  const extraKey = `db.discovery.extra.${ctx.actor}`;
+  useEffect(() => {
+    const t = window.setTimeout(() => { try { setExtraOn(JSON.parse(localStorage.getItem(extraKey) || "[]")); } catch {} }, 0);
+    return () => window.clearTimeout(t);
+  }, [extraKey]);
+  const persistExtra = (next: string[]) => { setExtraOn(next); try { localStorage.setItem(extraKey, JSON.stringify(next)); } catch {} };
 
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
 
   const query = { view: "candidates", q: debQ, sort, page, per, status: view.status, state: view.state, build, ...panel };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
+  const extraCols = (data?.extraColumns || []).filter((c) => !BASE_DUPES.has(c.key));
+  const extraShown = extraCols.filter((c) => extraOn.includes(c.key));
   const rows = data?.items || [];
   const key = (r: AccountRow) => `${r.projectId}|${r.domain}`;
   const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
@@ -210,7 +222,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
 
   const st = data?.stats;
   const profiles = data?.profileOptions || [];
-  const cols = 4 + OPT_COLS.filter((c) => show(c.key)).length;
+  const cols = 4 + OPT_COLS.filter((c) => show(c.key)).length + extraShown.length;
   const moreCount = Object.values(panel).filter(Boolean).length;
 
   return (
@@ -238,6 +250,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
           <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-[#F6D3C4] bg-[#FFFAF7] min-h-[65px]">
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length.toLocaleString()} selected</span>
             <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} className="h-9 px-3 text-[12.5px]">Add to Target List</Btn>
+            <EnrichCompanies actor={ctx.actor} companies={selected.map((r) => ({ domain: r.domain, name: r.name }))} />
             <Btn onClick={() => bulk("rejected", selected)} busy={busy === "rejected"} icon={<Ban size={14} />} className="h-9 px-3 text-[12.5px]">Reject</Btn>
             <Btn onClick={() => bulk("archived", selected)} busy={busy === "archived"} icon={<Archive size={14} />} className="h-9 px-3 text-[12.5px]">Archive</Btn>
             <Btn onClick={() => setMove(selected)} icon={<Shuffle size={14} />} className="h-9 px-3 text-[12.5px]">Move to ICP</Btn>
@@ -267,13 +280,19 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
               {colsOpen && (
                 <>
                   <div className="fixed inset-0 z-20" onClick={() => setColsOpen(false)} />
-                  <div className="absolute right-0 mt-1.5 z-30 w-56 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-2">
+                  <div className="absolute right-0 mt-1.5 z-30 w-64 max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-2">
                     {OPT_COLS.map((c) => (
                       <label key={c.key} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] text-slate-700 cursor-pointer hover:bg-slate-50">
                         <Checkbox label={c.label} checked={!hidden.includes(c.key)} onChange={() => persistCols(hidden.includes(c.key) ? hidden.filter((x) => x !== c.key) : [...hidden, c.key])} />{c.key === "owner" && !data?.head ? "Stage" : c.label}
                       </label>
                     ))}
-                    <button type="button" onClick={() => persistCols([])} className="w-full text-left px-3.5 pt-2 mt-1 border-t border-slate-100 text-[12.5px] font-semibold text-[#C94C1E]">Show all columns</button>
+                    {extraCols.length > 0 && <p className="px-3.5 pt-2.5 pb-1 mt-1 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-400">More columns</p>}
+                    {extraCols.map((c) => (
+                      <label key={c.key} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] text-slate-700 cursor-pointer hover:bg-slate-50">
+                        <Checkbox label={c.label} checked={extraOn.includes(c.key)} onChange={() => persistExtra(extraOn.includes(c.key) ? extraOn.filter((x) => x !== c.key) : [...extraOn, c.key])} />{c.label}
+                      </label>
+                    ))}
+                    <button type="button" onClick={() => { persistCols([]); persistExtra(extraCols.map((c) => c.key)); }} className="w-full text-left px-3.5 pt-2 mt-1 border-t border-slate-100 text-[12.5px] font-semibold text-[#C94C1E]">Show all columns</button>
                   </div>
                 </>
               )}
@@ -305,6 +324,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                   {show("hq") && <th className={thCls} style={cw.colStyle("hq")}>Headquarters<ColResizer {...cw.handle("hq")} /></th>}
                   {show("leads") && <th className={thCls} style={cw.colStyle("leads")}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">People</button><ColResizer {...cw.handle("leads")} /></th>}
                   {show("signals") && <th className={thCls} style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>}
+                  {extraShown.map((c) => <th key={c.key} className={thCls} style={cw.colStyle(`x:${c.key}`)}>{c.label}<ColResizer {...cw.handle(`x:${c.key}`)} /></th>)}
                   {show("owner") && <th className={thCls} style={cw.colStyle("owner")}>{data?.head ? "SDR" : "Stage"}<ColResizer {...cw.handle("owner")} /></th>}
                   <th className={cx(thCls, "w-12")} />
                 </tr>
@@ -348,6 +368,10 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                       {show("signals") && (
                       <td className={tdCls} style={cw.colStyle("signals")} onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={r.domain} name={r.name} /></td>
                       )}
+                      {extraShown.map((c) => {
+                        const v = r.extra?.[c.key] || r.fields?.[c.key] || "";
+                        return <td key={c.key} className={cx(tdCls, "max-w-[260px]")} style={cw.colStyle(`x:${c.key}`)}>{v ? <span className="block truncate" title={v}>{v}</span> : dash}</td>;
+                      })}
                       {show("owner") && (
                       <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")} style={cw.colStyle("owner")}>{data?.head ? r.owner : r.stage}</td>
                       )}

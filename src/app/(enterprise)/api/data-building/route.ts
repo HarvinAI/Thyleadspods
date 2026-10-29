@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { spendUpTo } from "@/lib/enterprise/reveal";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
-import { ICP_CREDIT } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, ICP_CREDIT, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import IcpProfile from "@/lib/models/icp-profile";
 import TalAccount from "@/lib/models/tal-account";
@@ -19,7 +19,7 @@ import {
 } from "@/lib/enterprise/data-building";
 import { buildTal, companyOwners, exportTal, filterTal, fitReasonOf, sortTal, talKpis, talOptions, talRowOf, type TalFilters } from "@/lib/enterprise/data-building-tal";
 import Notification from "@/lib/models/notification";
-import { BuildAccount, BuildContext, BuildRun } from "@/lib/models/build-run";
+import { BuildAccount, BuildContext, BuildLead, BuildRun } from "@/lib/models/build-run";
 import { EXCLUSION_KINDS, Exclusion, ExclusionRule, RULE_FIELDS, RULE_OPS, type ExclusionKind } from "@/lib/models/exclusion";
 import Opportunity from "@/lib/models/opportunity";
 import { describeRule, entryKey, loadExclusions, nameKey } from "@/lib/enterprise/exclusions";
@@ -206,6 +206,76 @@ function fieldsOf(raw: Record<string, unknown>, cols: FormatCol[]): Record<strin
   }
   const out: Record<string, string> = {};
   for (const c of cols) out[c.key] = bySlug.get(slug(c.key)) || bySlug.get(slug(c.label)) || "";
+  return out;
+}
+
+type ExtraCol = { key: string; label: string };
+const ACCT_EXTRA = ACCOUNT_FIELDS.filter((f) => !["company_name", "domain", "company_linkedin_url"].includes(f.key));
+const LEAD_EXTRA = LEAD_FIELDS.filter((f) => !["full_name", "first_name", "last_name", "company_name", "company_domain", "linkedin_url", "email", "phone", "job_title"].includes(f.key));
+const docValues = (d: { input?: Record<string, unknown>; enriched?: Record<string, unknown>; estimated?: Record<string, unknown> }) => {
+  const out: Record<string, string> = {};
+  for (const src of [d.estimated, d.enriched, d.input]) for (const [k, v] of Object.entries(src || {})) { const t = String(v ?? "").trim(); if (t) out[k] = t; }
+  return out;
+};
+
+function accountExtraCols(formatCols: FormatCol[]): ExtraCol[] {
+  const taken = new Set<string>();
+  for (const f of ACCT_EXTRA) { taken.add(slug(f.key)); taken.add(slug(f.label)); for (const a of f.aliases) taken.add(slug(a)); }
+  return [...ACCT_EXTRA.map((f) => ({ key: f.key, label: f.label })), ...formatCols.filter((c) => !taken.has(slug(c.label)) && !taken.has(slug(c.key)))];
+}
+
+async function companyRunIds(companyId: string) {
+  return (await BuildRun.find({ companyId }).select("id").lean<Array<{ id: string }>>()).map((r) => r.id);
+}
+
+async function accountExtras(companyId: string, items: UniverseEntry[], cols: ExtraCol[]): Promise<Map<string, Record<string, string>>> {
+  const runIds = await companyRunIds(companyId);
+  const domains = Array.from(new Set(items.map((u) => u.row.domain)));
+  const built = new Map<string, Record<string, string>>();
+  if (runIds.length && domains.length) {
+    const docs = await BuildAccount.find({ runId: { $in: runIds }, domain: { $in: domains } }).sort({ updatedAt: 1 }).select("domain input enriched estimated")
+      .lean<Array<{ domain: string; input?: Record<string, unknown>; enriched?: Record<string, unknown>; estimated?: Record<string, unknown> }>>();
+    for (const d of docs) built.set(d.domain, { ...(built.get(d.domain) || {}), ...docValues(d) });
+  }
+  const fieldBy = new Map(ACCOUNT_FIELDS.map((f) => [f.key, f]));
+  const out = new Map<string, Record<string, string>>();
+  for (const u of items) {
+    const bySlug = new Map<string, string>();
+    for (const [k, v] of Object.entries(u.raw || {})) { const t = String(v ?? "").trim(); if (t) bySlug.set(slug(k), t); }
+    const b = built.get(u.row.domain) || {};
+    const vals: Record<string, string> = {};
+    for (const c of cols) {
+      const f = fieldBy.get(c.key);
+      const names = [c.key, c.label, ...(f?.aliases || [])].map(slug);
+      vals[c.key] = b[c.key] || names.map((n) => bySlug.get(n)).find(Boolean) || "";
+    }
+    out.set(keyOf(u.row.projectId, u.row.domain), vals);
+  }
+  return out;
+}
+
+async function leadExtras(companyId: string, leads: Array<{ id: string; name: string; linkedin: string; accountDomain: string }>): Promise<Map<string, Record<string, string>>> {
+  const out = new Map<string, Record<string, string>>();
+  const runIds = await companyRunIds(companyId);
+  const domains = Array.from(new Set(leads.map((l) => l.accountDomain).filter(Boolean)));
+  if (!runIds.length || !domains.length) return out;
+  const docs = await BuildLead.find({ runId: { $in: runIds }, accountDomain: { $in: domains } }).sort({ updatedAt: 1 }).select("accountDomain input enriched")
+    .lean<Array<{ accountDomain: string; input?: Record<string, unknown>; enriched?: Record<string, unknown> }>>();
+  const nk = (s: string) => String(s || "").toLowerCase().replace(/[^a-z]+/g, "");
+  const li = (s: string) => String(s || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
+  const byLi = new Map<string, Record<string, string>>();
+  const byName = new Map<string, Record<string, string>>();
+  for (const d of docs) {
+    const v = docValues(d);
+    const l = li(v.linkedin_url || "");
+    if (l) byLi.set(l, { ...(byLi.get(l) || {}), ...v });
+    const n = nk(v.full_name || `${v.first_name || ""}${v.last_name || ""}`);
+    if (n) byName.set(`${d.accountDomain}|${n}`, { ...(byName.get(`${d.accountDomain}|${n}`) || {}), ...v });
+  }
+  for (const l of leads) {
+    const v = (l.linkedin && byLi.get(li(l.linkedin))) || byName.get(`${l.accountDomain}|${nk(l.name)}`) || {};
+    out.set(l.id, Object.fromEntries(LEAD_EXTRA.map((f) => [f.key, v[f.key] || ""])));
+  }
   return out;
 }
 
@@ -468,7 +538,13 @@ export async function GET(req: NextRequest) {
       },
       total: filtered.length, page: p, pages, per,
       formatColumns: formatCols,
-      items: filtered.slice(from, from + per).map(({ u, r }) => ({ ...rowOut(u, r, profileName), fields: fieldsOf(u.raw, formatCols), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" })),
+      extraColumns: accountExtraCols(formatCols),
+      items: await (async () => {
+        const pageRows = filtered.slice(from, from + per);
+        const cols = accountExtraCols(formatCols);
+        const extras = await accountExtras(me.companyId, pageRows.map((x) => x.u), cols);
+        return pageRows.map(({ u, r }) => ({ ...rowOut(u, r, profileName), fields: fieldsOf(u.raw, formatCols), extra: extras.get(keyOf(u.row.projectId, u.row.domain)) || {}, linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" }));
+      })(),
       unscored: Math.max(0, universe.size - recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).length),
     });
   }
@@ -567,10 +643,11 @@ export async function GET(req: NextRequest) {
         statuses: countBy(live, (l) => l.status).filter((o) => o.value).sort((a, b) => b.count - a.count),
       },
       total: filtered.length, page: p, pages, per,
+      extraColumns: LEAD_EXTRA.map((f) => ({ key: f.key, label: f.label })),
       items: await (async () => {
         const pageRows = filtered.slice(from, from + per);
-        const photos = await photosFor(pageRows.map((l) => l.linkedin));
-        return pageRows.map((l) => ({ ...leadOut(l), photo: photoOf(photos, l.linkedin) }));
+        const [photos, extras] = await Promise.all([photosFor(pageRows.map((l) => l.linkedin)), leadExtras(me.companyId, pageRows)]);
+        return pageRows.map((l) => ({ ...leadOut(l), photo: photoOf(photos, l.linkedin), extra: extras.get(l.id) || {} }));
       })(),
     });
   }
