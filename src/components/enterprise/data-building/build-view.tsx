@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Plus, Search, Square, UserRound, Users, X,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Play, Plus, Search, Square, UserRound, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
@@ -443,6 +443,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   const [cancelling, setCancelling] = useState(false);
   const [collecting, setCollecting] = useState(false);
   const [findingMore, setFindingMore] = useState(false);
+  const [resuming, setResuming] = useState(false);
   useEffect(() => {
     let off = false;
     fetch(`/api/data-building/builds?view=run&id=${encodeURIComponent(id)}&actor=${encodeURIComponent(ctx.actor)}`, { cache: "no-store" })
@@ -461,6 +462,15 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
     await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "cancel", id }) }).catch(() => null);
     setCancelling(false);
     setTick((x) => x + 1);
+  }
+
+  async function resume() {
+    setResuming(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "resume", id }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setResuming(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Could not resume.");
+    if (r?.ok) { ctx.refresh(); setTick((x) => x + 1); }
   }
 
   async function collect() {
@@ -502,8 +512,8 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
               {!running && run.discover && !run.discover.exhausted && run.status !== "cancelled" && (
                 <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
-                  title={`Searches for up to ${run.discover.size.toLocaleString()} more companies that match this ICP, skipping every company already in this list. Accounts are free; each lead found costs 0.5 credit.`}>
-                  Find {run.discover.size.toLocaleString()} more accounts
+                  title={`Keeps searching for more companies that match this ICP, skipping every company already in this list. Accounts are free; each lead found costs 0.5 credit.`}>
+                  Find more accounts
                 </Btn>
               )}
               {!running && <Btn onClick={() => void collect()} busy={collecting} icon={<UserRound size={15} />}>Get LinkedIn details</Btn>}
@@ -512,8 +522,13 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
           </div>
           {running && !finding && <Progress run={run} onCancel={cancel} cancelling={cancelling} />}
           {finding?.has("__profiles__") && <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-[13px] text-indigo-800 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading LinkedIn profiles. Person and company details fill in below as they arrive.</p>}
-          {!running && run.status === "cancelled" && <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[13.5px] text-slate-700">{run.message || "This build was stopped."}</p>}
-          {!running && run.status === "error" && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{run.message || "This build couldn't finish."} {run.errors[0] ? `(${run.errors[0]})` : ""}</p>}
+          {!running && (run.status === "draft" || run.status === "cancelled" || run.status === "error") && (
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+              <span className="inline-flex h-6 items-center rounded-md bg-white border border-amber-200 px-2 text-[11.5px] font-bold text-amber-700">DRAFT</span>
+              <p className="flex-1 min-w-0 text-[13.5px] text-amber-900">{run.message || "This list stopped before it finished. Everything found so far is saved."}</p>
+              <Btn variant="primary" onClick={() => void resume()} busy={resuming} icon={<Play size={14} />}>Resume</Btn>
+            </div>
+          )}
           {!running && run.discover && (run.counts.discovered || 0) > 0 && (
             <p className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[13px] text-slate-600">
               {(run.counts.discovered || 0).toLocaleString()} accounts found{run.discover.batch > 1 ? ` across ${run.discover.batch} batches` : ""}.{" "}

@@ -70,6 +70,13 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   const toggle = (d: string) => setPicked((s) => { const n = new Set(s); if (n.has(d)) n.delete(d); else n.add(d); return n; });
   const topN = (n: number) => setPicked(new Set((items || []).slice(0, n).map((i) => i.domain)));
 
+  async function resume() {
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "resume", id: runId }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    ctx.say(!!r?.ok, j.message || j.error || "Could not resume.");
+    if (r?.ok) { setRun(null); setTick((x) => x + 1); }
+  }
+
   async function go() {
     if (picked.size === 0) { ctx.say(false, "Select the accounts you want leads for."); return; }
     if (onPicked) { onPicked(Array.from(picked)); return; }
@@ -124,8 +131,14 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
     );
   }
 
-  if (run.status === "error" || run.status === "cancelled") {
-    return <div className="bg-white rounded-xl border border-rose-200 px-6 py-5 text-[13.5px] text-rose-700">{run.message || "Scoring couldn't finish."}</div>;
+  if (run.status === "error" || run.status === "cancelled" || run.status === "draft") {
+    return (
+      <div className="bg-white rounded-xl border border-amber-200 px-6 py-5 flex flex-wrap items-center gap-3">
+        <span className="inline-flex h-6 items-center rounded-md bg-amber-50 border border-amber-200 px-2 text-[11.5px] font-bold text-amber-700">DRAFT</span>
+        <p className="flex-1 min-w-0 text-[13.5px] text-slate-700">{run.message || "This list stopped before it finished. Everything found so far is saved as a draft."}</p>
+        <button type="button" onClick={() => void resume()} className="h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18]">Resume</button>
+      </div>
+    );
   }
 
   return (

@@ -10,7 +10,7 @@ import { logActivity } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, ICP_CREDIT, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
-import { DISCOVER_BATCH, advance, leadsPerAccount, requestLeads, requestMoreAccounts, requestProfiles, stagesFor } from "@/lib/enterprise/build-runner";
+import { DISCOVER_BATCH, advance, leadsPerAccount, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
@@ -443,8 +443,15 @@ export async function POST(req: NextRequest) {
 
   if (action === "cancel") {
     if (run.status !== "queued" && run.status !== "running") return bad("This build has already finished.");
-    await BuildRun.updateOne({ id }, { $set: { status: "cancelled", finishedAt: new Date(), message: "Stopped by you. Everything finished so far is kept." } });
+    await BuildRun.updateOne({ id }, { $set: { status: "draft", finishedAt: new Date(), message: "Stopped by you. Everything found so far is saved as a draft; click Resume to carry on." } });
     return NextResponse.json({ ok: true });
+  }
+
+  if (action === "resume") {
+    const r = await resumeRun(id);
+    if (!r.ok) return bad(r.error || "Could not resume.");
+    runOnce(`build:${id}`, 1000, () => advance(id));
+    return NextResponse.json({ ok: true, message: "Resuming where it stopped." });
   }
 
   if (action === "collectProfiles") {

@@ -73,7 +73,7 @@ export function placesFor(a: Audience): Place[] {
 
 export const FACTS = `
 - Credits: finding and enriching accounts is free. Each lead (person) found costs 0.5 credit; a list can find 1-10 people per account. Premium columns (Category, MAU, Business Model, Store Count) cost 1 credit per account where Harvin finds a value. Saving a new ICP profile costs 1 credit. Revealing an email costs 1-3 credits; a phone 10-18. Nothing is charged when nothing is found.
-- Creating a list from scratch finds up to 1,000 matching companies per batch and scores each one. When it finishes, "Find 1,000 more accounts" on the list searches for the next batch, skipping companies already found, until no more match the ICP.
+- Creating a list from scratch finds every company that matches the ICP (in batches, up to 10,000) and scores each one. Lists from the same ICP never repeat companies. If a list stops before it finishes it is saved as a Draft; open it and click Resume.
 - Builds run in the background; you can leave the page. Results appear under Data Building > Lists.
 - Job titles are searched in rank order. If a company has nobody with a title, Harvin finds the closest person who handles that job (e.g. a CTO or VP Engineering for Head of Technology).
 - "Not scored" means no ICP fit score yet; "Not available" means Harvin found nothing for that field.

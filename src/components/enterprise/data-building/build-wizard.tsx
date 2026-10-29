@@ -473,7 +473,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                   </>
                 ) : (
                   <>
-                    <Row k="Accounts" v="Up to 1,000 matching companies, each scored 0–100. Find 1,000 more from the list any time." />
+                    <Row k="Accounts" v="Every company that matches your ICP, each scored 0–100. Companies already found by earlier lists for this ICP are skipped." />
                     <Row k="Leads" v="None yet. After Harvin finds and scores the accounts, you pick the ones you want and choose the job titles, people location and lead details." />
                     <Row k="Add-on columns" v={addons.length ? ACCOUNT_FIELDS.filter((f) => addons.includes(f.key)).map((f) => f.label).join(", ") : "None"} />
                     <Row k="Credits" v={`Accounts are free.${addons.length ? ` Add-ons: up to ${addons.length} credit${addons.length === 1 ? "" : "s"} per strong-fit account (1 per value found).` : ""} Leads cost 0.5 credit each, charged when you find them.`} />

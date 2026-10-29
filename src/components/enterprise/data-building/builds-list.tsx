@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, CircleAlert, FileSpreadsheet, Loader2, Pencil, Plus, Square, Wand2 } from "lucide-react";
+import { CheckCircle2, ChevronRight, CircleAlert, FilePen, FileSpreadsheet, Loader2, Pencil, Plus, Wand2 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, EmptyState } from "@/components/enterprise/data-building/shared";
@@ -14,8 +14,9 @@ const STATUS: Record<string, { label: string; cls: string; icon: React.Component
   running: { label: "Running", cls: "bg-indigo-50 text-indigo-700", icon: Loader2 },
   done: { label: "Ready to review", cls: "bg-emerald-50 text-emerald-700", icon: CheckCircle2 },
   partial: { label: "Ready (some steps failed)", cls: "bg-amber-50 text-amber-700", icon: CircleAlert },
-  error: { label: "Failed", cls: "bg-rose-50 text-rose-600", icon: CircleAlert },
-  cancelled: { label: "Stopped", cls: "bg-slate-100 text-slate-500", icon: Square },
+  error: { label: "Draft", cls: "bg-amber-50 text-amber-700", icon: FilePen },
+  cancelled: { label: "Draft", cls: "bg-amber-50 text-amber-700", icon: FilePen },
+  draft: { label: "Draft", cls: "bg-amber-50 text-amber-700", icon: FilePen },
 };
 
 export function useRuns(actor: string, version: number, limit = 20) {
@@ -173,7 +174,7 @@ function RunRow({ run, onOpen, onEdit }: { run: Run; onOpen: () => void; onEdit?
                 </div>
               ))}
             </dl>
-            <span className="inline-flex items-center gap-1 h-9 px-3 rounded-lg text-[12.5px] font-semibold text-[#C94C1E] bg-[#FBEEE7] border border-[#F0C9B5] group-hover:bg-[#F8E2D6] whitespace-nowrap shrink-0">Open list<ChevronRight size={14} /></span>
+            <span className="inline-flex items-center gap-1 h-9 px-3 rounded-lg text-[12.5px] font-semibold text-[#C94C1E] bg-[#FBEEE7] border border-[#F0C9B5] group-hover:bg-[#F8E2D6] whitespace-nowrap shrink-0">{["draft", "error", "cancelled"].includes(run.status) ? "Resume draft" : "Open list"}<ChevronRight size={14} /></span>
           </div>
         )}
       </div>

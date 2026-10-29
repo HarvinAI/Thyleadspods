@@ -33,7 +33,7 @@ export const ENRICH_STAGES: Array<{ key: StageKey; label: string }> = [
 export const GENERATE_STAGES: Array<{ key: StageKey; label: string }> = [
   { key: "company", label: "Analysing your company profile" },
   { key: "criteria", label: "Applying the ICP criteria" },
-  { key: "discover", label: "Discovering up to 1,000 accounts and scoring each one" },
+  { key: "discover", label: "Discovering every matching account and scoring each one" },
   { key: "extras", label: "Filling the add-on columns for strong-fit accounts" },
   { key: "find_leads", label: "Finding relevant leads for those accounts" },
   { key: "enrich_leads", label: "Enriching account and lead information" },
@@ -51,6 +51,7 @@ function testLimits(): Record<string, number> {
 }
 const MAX_LEAD_ACCOUNTS = 400;
 export const DISCOVER_BATCH = 1000;
+const MAX_DISCOVER_BATCHES = 10;
 const MAX_GENERATE_LEAD_ACCOUNTS = 1000;
 const MIN_SCORE = 60;
 const BLOCKED = "api_error";
@@ -890,6 +891,11 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: run.discoverState, discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
   }
   await applyResults(run, t, res.json.results || [], res.json.companies || []);
+  if (t.kind === "fresh" && !run.discoverExhausted && (run.batches || 1) < MAX_DISCOVER_BATCHES) {
+    run.batches = (run.batches || 1) + 1;
+    await BuildRun.updateOne({ id: run.id }, { $set: { batches: run.batches } });
+    run.tasks.push({ id: uid(), kind: "fresh", domains: [], jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
+  }
   if (res.json.status === "partial") run.errors.push(`${t.kind}: ${(res.json.errors || []).map((e) => e.error).filter(Boolean).join("; ") || "partial results"}`);
   t.status = "done"; t.endedAt = new Date(); t.progress = "";
 }
@@ -899,7 +905,7 @@ function taskDetail(run: Run, kind: Task["kind"]) {
   const done = list.filter((t) => t.status === "done" || t.status === "error").length;
   const cur = list.find((t) => t.status === "running");
   const total = list.reduce((n, t) => n + t.domains.length, 0);
-  const base = kind === "fresh" ? "Searching companies that match your ICP" : `${total.toLocaleString()} accounts in ${list.length} batch${list.length === 1 ? "" : "es"} (${done}/${list.length} done)`;
+  const base = kind === "fresh" ? `Searching every company that matches your ICP${run.counts.discovered ? ` · ${run.counts.discovered.toLocaleString()} found so far` : ""}` : `${total.toLocaleString()} accounts in ${list.length} batch${list.length === 1 ? "" : "es"} (${done}/${list.length} done)`;
   return cur?.progress ? `${base} · ${cur.progress}` : base;
 }
 
@@ -976,8 +982,8 @@ export async function advance(runId: string): Promise<void> {
     run.errors.push(e instanceof Error ? e.message : String(e));
     const st = run.stages.find((s) => s.status === "running");
     if (st) { st.status = "error"; st.endedAt = new Date(); }
-    run.status = "error";
-    await save(run, { finishedAt: new Date(), message: "Something went wrong while building. Everything finished so far is saved." });
+    run.status = "draft";
+    await save(run, { finishedAt: new Date(), message: "This list stopped before it finished. Everything found so far is saved as a draft; click Resume to carry on." });
   } finally {
     await BuildRun.updateOne({ id: runId }, { $set: { leaseUntil: null } });
   }
@@ -1038,6 +1044,21 @@ export async function requestMoreAccounts(runId: string): Promise<{ ok: boolean;
   });
   if (r.modifiedCount !== 1) return { ok: false, batch: 0, error: "This list is already being updated." };
   return { ok: true, batch };
+}
+
+export async function resumeRun(runId: string): Promise<{ ok: boolean; error?: string }> {
+  await connectDB();
+  const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
+  if (!doc) return { ok: false, error: "List not found" };
+  if (!["draft", "error", "cancelled"].includes(doc.status)) return { ok: false, error: "Only drafts can be resumed." };
+  const from = doc.stages.findIndex((s) => s.status !== "done" && s.status !== "skipped");
+  if (from < 0) return { ok: false, error: "Every step already finished." };
+  const stages = doc.stages.map((s, i) => (i >= from ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+  const tasks = (doc.tasks || []).map((t) => (t.status === "error" || t.status === "running" ? { ...t, status: "pending" as const, attempts: 0, jobId: "", error: "", progress: "" } : t));
+  const r = await BuildRun.updateOne({ id: runId, status: { $in: ["draft", "error", "cancelled"] } }, {
+    $set: { stages, tasks, status: "running", message: "", finishedAt: null, leaseUntil: null, leadsBlocked: false, "counts.creditsShort": 0, "counts.leadsShort": 0, "counts.premiumShort": 0 },
+  });
+  return r.modifiedCount === 1 ? { ok: true } : { ok: false, error: "This list is already running." };
 }
 
 export async function requestProfiles(runId: string): Promise<{ ok: boolean; error?: string }> {
