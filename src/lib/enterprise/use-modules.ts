@@ -3,12 +3,11 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import { navAllowed, pathAllowed, type CompanyModules } from "@/lib/enterprise/modules";
 
 export function useModules(): CompanyModules | null {
   const { user } = useAuth();
-  if (!user || user.accountType !== "enterprise" || isDemoCompanyUser(user)) return null;
+  if (!user || user.accountType !== "enterprise") return null;
   return user.company?.modules || null;
 }
 
