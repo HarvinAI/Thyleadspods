@@ -16,6 +16,7 @@ import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { csvOf } from "@/lib/enterprise/sdr-book";
 import { spendUpTo, walletOf } from "@/lib/enterprise/reveal";
+import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
 
@@ -109,6 +110,7 @@ export async function GET(req: NextRequest) {
       domain: a.domain, name: cleanCompanyName(a.name || a.input?.company_name || "") || a.domain, score: typeof a.score === "number" ? a.score : null, passed: !!a.passed,
       confidence: a.confidence || "", reason: a.reason || "", industry: pick(a, "industry") || pick(a, "category"), employees: pick(a, "employee_count"),
       location: pick(a, "location") || pick(a, "country"), searched: !!a.leadSearched,
+      funding: pick(a, "funding_stage"), revenue: pick(a, "annual_revenue"), linkedin: pick(a, "company_linkedin_url"),
     })).sort((x, y) => (y.score ?? -1) - (x.score ?? -1) || x.name.localeCompare(y.name));
     return NextResponse.json({ run: runOut(run, ws.get(run.projectId) || ""), items });
   }
@@ -158,10 +160,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       total, page: p, pages, per,
       profileFields: LEAD_FIELDS.filter((f) => f.profile && run.profileFields?.leads?.includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
-      items: rows.map((l) => {
+      items: (await (async () => {
+        const photos = await photosFor(rows.map((l) => String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")));
+        return rows.map((l) => ({ l, photo: String(l.enriched?.photo_url || "") || photoOf(photos, String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")) }));
+      })()).map(({ l, photo }) => {
         const a = acctBy.get(l.accountDomain);
         return {
-          key: l.key, source: l.source, tier: l.matchedTier || "",
+          key: l.key, source: l.source, tier: l.matchedTier || "", photo,
           name: cleanPersonName(l.input?.full_name || `${l.input?.first_name || ""} ${l.input?.last_name || ""}`.trim()),
           accountDomain: l.accountDomain, accountName: cleanCompanyName(a?.name || a?.input?.company_name || l.input?.company_name || "") || l.accountDomain,
           accountEmployees: a?.input?.employee_count || a?.enriched?.employee_count || "",
@@ -207,6 +212,7 @@ export async function GET(req: NextRequest) {
       score: number | null; confidence: string; reason: string; passed: boolean | null; contactStatus: string; excluded: string; addedToTal: boolean;
     }>>();
     const leads = await BuildLead.find({ runId: id, accountDomain: { $in: accts.map((a) => a.domain) } }).lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>();
+    const leadPhotos = await photosFor(leads.map((l) => String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")));
     const tal = await TalAccount.find({ companyId: m.companyId, projectId: run.projectId, domain: { $in: accts.map((a) => a.domain) } }).select("domain state").lean<Array<{ domain: string; state?: string }>>();
     const stateBy = new Map(tal.map((t) => [t.domain, t.state || "candidate"]));
     const cell = (f: { key: string }, a: { input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string> }) => {
@@ -252,7 +258,7 @@ export async function GET(req: NextRequest) {
         excluded: a.excluded, inTal: stateBy.get(a.domain) === "active",
         fields: Object.fromEntries(runAccountFields(run).map((f) => { const c = cell(f, a); return [f.key, a.source === "discovered" && c.state === "uploaded" ? { ...c, state: "enriched" } : c]; })),
         leads: leads.filter((l) => l.accountDomain === a.domain).map((l) => ({
-          key: l.key, source: l.source, tier: l.matchedTier || "",
+          key: l.key, source: l.source, tier: l.matchedTier || "", photo: String(l.enriched?.photo_url || "") || photoOf(leadPhotos, String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")),
           name: cleanPersonName(l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim()),
           fields: Object.fromEntries(LEAD_FIELDS.map((f) => [f.key, l.source === "found"
             ? (String(l.input?.[f.key] || l.enriched?.[f.key] || "").trim() ? { value: String(l.input?.[f.key] || l.enriched?.[f.key]).trim(), state: "enriched" } : { value: "", state: "missing" })
@@ -343,7 +349,7 @@ export async function POST(req: NextRequest) {
       }
     }
     if (journey === "enrich" && !icp.name) icp.name = str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName || (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 120).replace(/\.(csv|xlsx|xls)$/i, "") || "Enrichment";
-    if (icp.titles.length === 0 && !(journey === "enrich" && body.leadMode === "none")) return bad("Add at least one lead title, e.g. CEO.");
+    if (icp.titles.length === 0 && !(journey === "enrich" && body.leadMode === "none") && !(journey === "generate" && body.leadMode === "selected")) return bad("Add at least one lead title, e.g. CEO.");
 
     const saved = await BuildContext.findOne({ companyId: m.companyId }).lean<Record<string, string> | null>();
     const context = {
@@ -401,7 +407,7 @@ export async function POST(req: NextRequest) {
     }
 
     const id = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const leadMode = journey === "enrich" ? (body.leadMode === "selected" && scoringOn ? "selected" : body.leadMode === "none" ? "none" : "all") : "";
+    const leadMode = journey === "enrich" ? (body.leadMode === "selected" && scoringOn ? "selected" : body.leadMode === "none" ? "none" : "all") : body.leadMode === "selected" ? "selected" : "";
     const scoring = journey === "generate" ? true : scoringOn;
     if (icp.mauMin != null && icp.mauMax != null && icp.mauMin > icp.mauMax) return bad("MAU minimum is larger than the maximum.");
     const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
@@ -459,6 +465,20 @@ export async function POST(req: NextRequest) {
     const domains = Array.isArray(body.domains) ? (body.domains as unknown[]).map((d) => normDomain(String(d))).filter(Boolean).slice(0, 2000) : [];
     if (domains.length === 0) return bad("Select the accounts to find leads for.");
     if ((await walletOf(m.companyId)).balance < 0.5) return bad("Your team is out of credits. Each lead costs 0.5 credit; add credits from Account & Billing.", 402);
+    const lead = body.lead && typeof body.lead === "object" ? body.lead as Record<string, unknown> : null;
+    if (lead) {
+      const titles = list(lead.titles, 25);
+      if (titles.length === 0) return bad("Add at least one job title, e.g. CEO.");
+      const pf = (lead.profileFields || {}) as Record<string, unknown>;
+      await BuildRun.updateOne({ id }, {
+        $set: {
+          "icp.titles": titles, "icp.leadLocations": list(lead.leadLocations, 30), "icp.leadsPerAccount": leadsPerAccount({ leadsPerAccount: num(lead.leadsPerAccount) ?? undefined }),
+          "profileFields.leads": list(pf.leads, 20).filter((k) => LEAD_FIELDS.some((f) => f.key === k && f.profile)),
+          "profileFields.accounts": list(pf.accounts, 20).filter((k) => ACCOUNT_FIELDS.some((f) => f.key === k && f.profile)),
+        },
+        $unset: { "icp.fallbacks": "" },
+      });
+    }
     const r = await requestLeads(id, domains);
     if (!r.ok) return bad(r.error || "Could not start the lead search.");
     runOnce(`build:${id}`, 3000, () => advance(id));

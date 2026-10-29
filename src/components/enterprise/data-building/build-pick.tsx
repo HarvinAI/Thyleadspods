@@ -1,24 +1,36 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Loader2, Search, Users, X } from "lucide-react";
+import { CheckCircle2, Globe, Loader2, Search, Users, X } from "lucide-react";
+import { LinkedinGlyph } from "@/components/enterprise/sdr/home/glyphs";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Checkbox, ScorePill } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import type { Run } from "@/components/enterprise/data-building/build-view";
 
-type Item = { domain: string; name: string; score: number | null; passed: boolean; confidence: string; reason: string; industry: string; employees: string; location: string; searched: boolean };
+type Item = { domain: string; name: string; score: number | null; passed: boolean; confidence: string; reason: string; industry: string; employees: string; location: string; searched: boolean; funding?: string; revenue?: string; linkedin?: string };
+type Bucket = "all" | "strong" | "medium" | "weak";
+
+const bucketOf = (i: Item): Exclude<Bucket, "all"> => (i.passed || (i.score ?? -1) >= 60 ? "strong" : (i.score ?? -1) >= 40 ? "medium" : "weak");
+const BUCKETS: Array<{ key: Bucket; label: string; tone: string; dot: string }> = [
+  { key: "all", label: "Total accounts", tone: "text-slate-900", dot: "bg-slate-400" },
+  { key: "strong", label: "Strong fit", tone: "text-emerald-700", dot: "bg-emerald-500" },
+  { key: "medium", label: "Medium fit", tone: "text-amber-700", dot: "bg-amber-500" },
+  { key: "weak", label: "Weak fit", tone: "text-rose-700", dot: "bg-rose-500" },
+];
+const NO_FUNDING = "__none__";
 
 const live = (s: string) => s === "queued" || s === "running";
 
-export default function BuildPick({ ctx, runId, onDone }: { ctx: Ctx; runId: string; onDone: () => void }) {
+export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; runId: string; onDone: () => void; onPicked?: (domains: string[]) => void }) {
   const [run, setRun] = useState<Run | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
   const [tick, setTick] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
-  const [onlyFit, setOnlyFit] = useState(false);
+  const [bucket, setBucket] = useState<Bucket>("all");
+  const [funding, setFunding] = useState("");
   const [shown, setShown] = useState(100);
   const [busy, setBusy] = useState(false);
 
@@ -38,8 +50,20 @@ export default function BuildPick({ ctx, runId, onDone }: { ctx: Ctx; runId: str
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (items || []).filter((i) => (!onlyFit || i.passed) && (!s || i.name.toLowerCase().includes(s) || i.domain.includes(s) || i.industry.toLowerCase().includes(s)));
-  }, [items, q, onlyFit]);
+    return (items || []).filter((i) => (bucket === "all" || bucketOf(i) === bucket)
+      && (!funding || (funding === NO_FUNDING ? !i.funding : i.funding === funding))
+      && (!s || i.name.toLowerCase().includes(s) || i.domain.includes(s) || i.industry.toLowerCase().includes(s)));
+  }, [items, q, bucket, funding]);
+  const counts = useMemo(() => {
+    const c: Record<Bucket, number> = { all: 0, strong: 0, medium: 0, weak: 0 };
+    for (const i of items || []) { c.all += 1; c[bucketOf(i)] += 1; }
+    return c;
+  }, [items]);
+  const fundings = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const i of items || []) m.set(i.funding || NO_FUNDING, (m.get(i.funding || NO_FUNDING) || 0) + 1);
+    return Array.from(m.entries()).sort((a, b) => (a[0] === NO_FUNDING ? 1 : b[0] === NO_FUNDING ? -1 : b[1] - a[1]));
+  }, [items]);
   const fits = (items || []).filter((i) => i.passed).length;
   const visible = list.slice(0, shown);
   const allVisibleOn = visible.length > 0 && visible.every((i) => picked.has(i.domain));
@@ -48,6 +72,7 @@ export default function BuildPick({ ctx, runId, onDone }: { ctx: Ctx; runId: str
 
   async function go() {
     if (picked.size === 0) { ctx.say(false, "Select the accounts you want leads for."); return; }
+    if (onPicked) { onPicked(Array.from(picked)); return; }
     setBusy(true);
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "findLeads", id: runId, domains: Array.from(picked) }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
@@ -95,6 +120,19 @@ export default function BuildPick({ ctx, runId, onDone }: { ctx: Ctx; runId: str
         </div>
       </div>
 
+      <div className="grid grid-cols-2 @min-[760px]:grid-cols-4 sm:grid-cols-4 gap-3">
+        {BUCKETS.map((b) => {
+          const active = bucket === b.key;
+          return (
+            <button key={b.key} type="button" onClick={() => { setBucket(active && b.key !== "all" ? "all" : b.key); setShown(100); }} aria-pressed={active}
+              className={cx("text-left rounded-xl border px-4 py-3.5 transition-colors", active ? "border-[#C94C1E] bg-[#FEF6F1] ring-1 ring-[#C94C1E]/30" : "border-slate-200 bg-white hover:bg-slate-50")}>
+              <p className="text-[12.5px] font-medium text-slate-500 flex items-center gap-1.5"><span className={cx("w-2 h-2 rounded-full", b.dot)} />{b.label}</p>
+              <p className={cx("text-[24px] font-bold tabular-nums mt-1", b.tone)}>{counts[b.key].toLocaleString()}</p>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100">
           <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-slate-300 bg-white w-[280px] max-w-full focus-within:border-slate-900">
@@ -102,30 +140,35 @@ export default function BuildPick({ ctx, runId, onDone }: { ctx: Ctx; runId: str
             <input value={q} onChange={(e) => { setQ(e.target.value); setShown(100); }} placeholder="Search companies or industry" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
-          {[["all", "All accounts"], ["fit", "Strong fit only"]].map(([k, l]) => (
-            <button key={k} type="button" onClick={() => { setOnlyFit(k === "fit"); setShown(100); }}
-              className={cx("h-9 px-3.5 rounded-full border text-[12.5px] font-semibold", (k === "fit") === onlyFit ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
-          ))}
+          <span className="relative">
+            <select value={funding} onChange={(e) => { setFunding(e.target.value); setShown(100); }} aria-label="Funding"
+              className="appearance-none h-10 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700 focus:outline-none focus:border-slate-900">
+              <option value="">Funding: Any</option>
+              {fundings.map(([f, n]) => <option key={f} value={f}>{f === NO_FUNDING ? "Not available" : f} ({n.toLocaleString()})</option>)}
+            </select>
+          </span>
           <span className="ml-auto text-[12.5px] text-slate-500">{list.length.toLocaleString()} shown</span>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px]">
-            <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50 border-b border-slate-200">
+        <div className="overflow-auto max-h-[calc(100vh-280px)]">
+          <table className="w-full min-w-[980px]">
+            <thead className="sticky top-0 z-10"><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50 border-b border-slate-200">
               <th className="px-4 py-3 w-12"><Checkbox label="Select all shown" checked={allVisibleOn} indeterminate={!allVisibleOn && visible.some((i) => picked.has(i.domain))}
                 onChange={() => setPicked((s) => { const n = new Set(s); if (allVisibleOn) visible.forEach((i) => n.delete(i.domain)); else visible.forEach((i) => n.add(i.domain)); return n; })} /></th>
-              <th className="px-3 py-3">Company</th><th className="px-3 py-3">Fit</th><th className="px-3 py-3">Industry</th><th className="px-3 py-3">Employees</th><th className="px-3 py-3">Location</th><th className="px-3 py-3">Why</th>
+              <th className="px-3 py-3">Company</th><th className="px-3 py-3">Fit</th><th className="px-3 py-3">Industry</th><th className="px-3 py-3">Employees</th><th className="px-3 py-3">Revenue</th><th className="px-3 py-3">Funding</th><th className="px-3 py-3">Location</th><th className="px-3 py-3">Why</th>
             </tr></thead>
             <tbody>
-              {visible.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-[13.5px] text-slate-500">No companies match.</td></tr>}
+              {visible.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-[13.5px] text-slate-500">No companies match.</td></tr>}
               {visible.map((i) => {
                 const on = picked.has(i.domain);
                 return (
                   <tr key={i.domain} onClick={() => toggle(i.domain)} className={cx("border-t border-slate-100 text-[13px] cursor-pointer", on ? "bg-slate-50" : "hover:bg-slate-50/60")}>
                     <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}><Checkbox label={`Select ${i.name}`} checked={on} onChange={() => toggle(i.domain)} /></td>
-                    <td className="px-3 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="block font-semibold text-slate-900 truncate max-w-[220px]">{i.name}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
+                    <td className="px-3 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{i.name}</span>{i.linkedin && <a href={/^https?:/i.test(i.linkedin) ? i.linkedin : `https://${i.linkedin}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={`${i.name} on LinkedIn`} className="w-5 h-5 shrink-0 rounded grid place-items-center border border-slate-200 text-[#0A66C2] hover:bg-slate-50"><LinkedinGlyph size={11} /></a>}<a href={`https://${i.domain}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={`${i.name} website`} className="w-5 h-5 shrink-0 rounded grid place-items-center border border-slate-200 text-slate-500 hover:bg-slate-50"><Globe size={11} /></a></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
                     <td className="px-3 py-2.5"><span className="inline-flex items-center gap-2"><ScorePill n={i.score} />{i.passed && <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">Strong fit</span>}</span></td>
                     <td className="px-3 py-2.5 text-slate-700 max-w-[200px] truncate">{i.industry || "Not available"}</td>
                     <td className="px-3 py-2.5 text-slate-700 tabular-nums">{i.employees || "Not available"}</td>
+                    <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">{i.revenue || "Not available"}</td>
+                    <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">{i.funding || "Not available"}</td>
                     <td className="px-3 py-2.5 text-slate-700 max-w-[180px] truncate">{i.location || "Not available"}</td>
                     <td className="px-3 py-2.5 text-slate-500 max-w-[320px] truncate" title={i.reason}>{i.reason || "Not available"}</td>
                   </tr>
@@ -142,12 +185,12 @@ export default function BuildPick({ ctx, runId, onDone }: { ctx: Ctx; runId: str
           <span className="w-9 h-9 rounded-lg bg-slate-100 grid place-items-center shrink-0"><Users size={16} className="text-slate-700" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select accounts to find leads for"}</p>
-            <p className="text-[12.5px] text-slate-500">{picked.size ? `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.` : "Tick accounts in the list, or use Select strong fits / Top N above."}</p>
+            <p className="text-[12.5px] text-slate-500">{picked.size ? (onPicked ? "Next, choose the job titles, how many people per company and their location." : `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.`) : "Tick accounts in the list, or use Select strong fits / Top N above."}</p>
           </div>
-          <button type="button" onClick={onDone} className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Skip for now</button>
+          <button type="button" onClick={onDone} className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">{onPicked ? "Open the list" : "Skip for now"}</button>
           <button type="button" onClick={() => void go()} disabled={busy || picked.size === 0}
-            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-slate-900 text-white text-[13.5px] font-semibold hover:bg-slate-800 disabled:opacity-50">
-            {busy && <Loader2 size={15} className="animate-spin" />}Find leads{picked.size ? ` for ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"}` : ""}
+            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-50">
+            {busy && <Loader2 size={15} className="animate-spin" />}{onPicked ? "Next: lead details" : "Find leads"}{picked.size ? ` for ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"}` : ""}
           </button>
         </div>
       </div>

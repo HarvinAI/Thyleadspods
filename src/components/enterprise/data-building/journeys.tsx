@@ -18,7 +18,7 @@ const JOURNEYS = [
     icon: Search,
     title: "Create a new list",
     body: "Tell Harvin who you want to target. Harvin finds matching companies, helps you review the right ones and finds the people you should contact.",
-    steps: ["Target companies and titles", "Review and start"],
+    steps: ["Target companies", "Pick accounts", "Lead details"],
     cta: "Create a list",
   },
 ];
@@ -58,7 +58,7 @@ export default function JourneyPicker({ onPick, onBack, full, onCompany }: { onP
               </ol>
               <div className="mt-5 pt-4 border-t border-slate-100">
                 <button type="button" onClick={() => onPick(j.key)}
-                  className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-slate-900 text-white text-[13.5px] font-semibold hover:bg-slate-800">
+                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-[#F0C9B5] bg-[#FBEEE7] text-[#C94C1E] text-[13.5px] font-semibold hover:bg-[#F8E2D6] transition-colors">
                   {j.cta}<ArrowRight size={15} />
                 </button>
               </div>

@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ExternalLink, Search, UserRound, Users, X } from "lucide-react";
+import { ExternalLink, Search, Users, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
-import { LinkedInGlyph, Pager, type Option } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, EmptyState, TableShell, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { Pager, type Option } from "@/components/enterprise/sdr/accounts/ui";
+import { Btn, Checkbox, EmptyState, LinkedInLink, PersonAvatar, TableShell, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import { FilterSelect } from "@/components/enterprise/data-building/candidates";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 
-type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; accountName: string; accountDomain: string; status: string; owner: string; profileName: string; employees?: string };
+type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; status: string; owner: string; profileName: string; employees?: string };
 type Resp = Base & {
   stats: { leads: number; accounts: number; accountsWithLeads: number; withEmail: number; withPhone: number };
   statuses: Option[];
@@ -23,7 +23,6 @@ const STATUS_CLS: Record<string, string> = {
   Interested: "bg-emerald-50 text-emerald-700", "Not Interested": "bg-rose-50 text-rose-600", "Meeting Booked": "bg-violet-50 text-violet-600",
 };
 
-function linkOf(raw: string) { return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`; }
 
 export default function TalLeads({ ctx }: { ctx: Ctx }) {
   const [q, setQ] = useState("");
@@ -103,7 +102,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
                 {rows.map((l) => (
                   <tr key={l.id} className={cx(picked.has(rk(l)) ? "bg-[#FFFAF7]" : "hover:bg-slate-50/70")}>
                     <td className={tdCls}><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
-                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><span className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" aria-hidden><UserRound size={16} strokeWidth={1.75} /></span><span className="min-w-0"><span className="flex items-center gap-1.5 font-semibold text-slate-900 max-w-[220px]"><span className="truncate">{l.name}</span>{l.linkedin && <a href={linkOf(l.linkedin)} target="_blank" rel="noreferrer" title="LinkedIn" className="shrink-0 rounded hover:bg-slate-100"><LinkedInGlyph size={14} /></a>}</span></span></span></td>
+                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={32} /><span className="flex items-center gap-1.5 font-semibold text-slate-900 max-w-[240px] min-w-0"><span className="truncate">{l.name}</span><LinkedInLink url={l.linkedin} label={`${l.name} on LinkedIn`} /></span></span></td>
                     <td className={cx(tdCls, "text-slate-600 truncate max-w-[200px]")}>{l.title || "Not available"}</td>
                     <td className={tdCls}><button type="button" onClick={() => ctx.openAccount({ projectId: l.projectId, domain: l.accountDomain })} className="text-left min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[180px] hover:text-[#C94C1E]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[180px]">{l.accountDomain}</span></button></td>
                     <td className={cx(tdCls, "text-slate-600 truncate max-w-[160px]")}>{l.profileName || "Not available"}</td>

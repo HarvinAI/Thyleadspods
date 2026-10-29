@@ -1,5 +1,6 @@
 import { countryName } from "@/lib/enterprise/countries";
 import { joinPlace, placeParts } from "@/lib/enterprise/places";
+import { rememberPhoto } from "@/lib/enterprise/photos";
 import { normalizeDomain } from "@/lib/accounts-domain";
 
 const BASE = "https://api.blitz-api.ai/v2";
@@ -23,7 +24,7 @@ export const blitzReady = () => !!(process.env.BLITZ_API_KEY || "").trim();
 type Loc = { city?: string | null; state_code?: string | null; country_code?: string | null };
 type Exp = { company_name?: string; job_title?: string; job_start_date?: string | null; job_end_date?: string | null; job_is_current?: boolean };
 type Person = {
-  headline?: string; location?: Loc; connections_count?: number; experiences?: Exp[];
+  headline?: string; location?: Loc; connections_count?: number; experiences?: Exp[]; profile_picture_url?: string | null;
   education?: Array<{ school_name?: string; degree?: string; end_date?: string | null }>; skills?: unknown[]; certifications?: Array<{ name?: string } | string>;
 };
 type Company = {
@@ -47,6 +48,7 @@ export function personFields(p: Person): Record<string, string> {
   const current = exps.find((e) => e.job_is_current) || exps[0];
   const previous = exps.find((e) => e !== current && !e.job_is_current && e.company_name && e.company_name !== current?.company_name);
   if (p.headline) out.headline = p.headline;
+  if (p.profile_picture_url && /^https?:\/\//i.test(p.profile_picture_url)) out.photo_url = p.profile_picture_url;
   const loc = p.location || {};
   const place = [loc.city, loc.state_code, loc.country_code ? countryName(loc.country_code) : ""].filter(Boolean).join(", ");
   if (place) out.person_location = place;
@@ -93,6 +95,7 @@ export async function blitzPerson(linkedinUrl: string): Promise<Record<string, s
   if (parts.city) out.person_city = parts.city;
   if (parts.state) out.person_state = parts.state;
   if (parts.country) out.person_country = parts.country;
+  if (out.photo_url) await rememberPhoto(url, out.photo_url).catch(() => undefined);
   return out;
 }
 

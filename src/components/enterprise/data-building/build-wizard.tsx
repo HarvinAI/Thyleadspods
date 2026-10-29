@@ -19,7 +19,7 @@ import { TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
 import BuildPick from "@/components/enterprise/data-building/build-pick";
 
-type Step = { key: "upload" | "titles" | "review" | "pick" | "target"; title: string; sub: string };
+type Step = { key: "upload" | "titles" | "review" | "pick" | "target" | "leads"; title: string; sub: string };
 
 const range = (a: number | null, b: number | null, money?: boolean, unit = "") => (a == null && b == null ? "" : `${a != null ? fmtCompact(a, money) : "Any"} – ${b != null ? fmtCompact(b, money) : "Any"}${unit}`);
 
@@ -44,12 +44,12 @@ function SecondaryButton({ children, onClick }: { children: ReactNode; onClick: 
   return <button type="button" onClick={onClick} className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">{children}</button>;
 }
 
-function Stepper({ steps, step, maxStep, locked, onGo }: { steps: Step[]; step: number; maxStep: number; locked: boolean; onGo: (i: number) => void }) {
+function Stepper({ steps, step, maxStep, locked, onGo, openFrom = Infinity }: { steps: Step[]; step: number; maxStep: number; locked: boolean; onGo: (i: number) => void; openFrom?: number }) {
   return (
     <nav aria-label="Steps" className="bg-white rounded-xl border border-slate-200 px-2 py-2 mb-5 overflow-x-auto">
       <ol className="flex items-stretch min-w-max">
         {steps.map((s, i) => {
-          const on = i === step, done = i < step || (i <= maxStep && i !== step), can = locked ? i === step : i <= maxStep;
+          const on = i === step, done = i < step || (i <= maxStep && i !== step), can = locked ? i === step || (i >= openFrom && i <= maxStep) : i <= maxStep;
           return (
             <li key={s.key} className="flex items-center flex-1 min-w-[200px]">
               <button type="button" disabled={!can} onClick={() => onGo(i)}
@@ -112,6 +112,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [collectLeads, setCollectLeads] = useState<string[]>(LEAD_PROFILE.map((f) => f.key));
   const [collectAccts, setCollectAccts] = useState<string[]>(ACCOUNT_PROFILE.map((f) => f.key));
   const [runId, setRunId] = useState("");
+  const [chosen, setChosen] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [ctxVersion, setCtxVersion] = useState(0);
@@ -129,8 +130,10 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const pickMode = journey === "enrich" && !leadsOnly && scoring && leadMode === "selected";
   const steps: Step[] = journey === "generate"
     ? [
-      { key: "target", title: "Target companies and titles", sub: "Who to find, and the roles at each" },
-      { key: "review", title: "Review and start", sub: "Confirm and run the generation" },
+      { key: "target", title: "Target companies", sub: "Who to find" },
+      { key: "review", title: "Review and find accounts", sub: "Harvin finds and scores them" },
+      { key: "pick", title: "Pick accounts", sub: "Choose who gets people" },
+      { key: "leads", title: "Lead details", sub: "Titles, location and details" },
     ]
     : leadsOnly
       ? [
@@ -197,6 +200,19 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  async function findLeads() {
+    if (titles.length === 0) { setErrors({ titles: "Add at least one job title." }); return; }
+    setBusy(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      actor: ctx.actor, action: "findLeads", id: runId, domains: chosen,
+      lead: { titles, leadLocations: leadPlaces.map(countryCode).filter(Boolean), leadsPerAccount: perAccount, profileFields: { leads: collectLeads, accounts: collectAccts } },
+    }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Could not start the lead search.");
+    if (r?.ok) { ctx.refresh(); onStarted(runId); }
+  }
+
   async function submit() {
     if (runId) { setStep(steps.length - 1); return; }
     for (let i = 0; i < steps.length - 1; i++) if (!validate(steps[i].key)) { setStep(i); return; }
@@ -207,7 +223,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: true, profileId: final.profileId, icp: { ...final, description: final.customerProfile, leadLocations: leadCodes, leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: collectLeads, accounts: collectAccts } }
+      ? { journey, scoring: true, leadMode: "selected", profileId: final.profileId, icp: { ...final, businessModel: "", titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
       : {
         journey, scoring, profileId: scoring ? profileId : "", leadMode: leadsOnly ? "none" : scoring ? leadMode : "all",
         icp: { titles: leadsOnly ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
@@ -226,6 +242,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     if (!r?.ok) { ctx.say(false, j.error || "Could not start."); return; }
     ctx.refresh();
     if (pickMode) { setRunId(String(j.id)); setStep(3); setMaxStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (journey === "generate") { setRunId(String(j.id)); setStep(2); setMaxStep(2); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     onStarted(String(j.id));
   }
 
@@ -243,7 +260,10 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     </Section>
   );
   const addonBlock = (
-    <Section title="Add-on columns" sub="Premium columns Harvin fills for every strong-fit account. Each costs 1 credit per account where a value is found.">
+    <Section title="Add-on columns" sub="Premium columns Harvin fills for every strong-fit account. Each costs 1 credit per account where a value is found."
+      action={<span className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[12.5px] font-semibold whitespace-nowrap", addons.length ? "border-[#F0C9B5] bg-[#FBEEE7] text-[#C94C1E]" : "border-slate-200 bg-slate-50 text-slate-500")}>
+        {addons.length ? `${addons.length} selected · up to ${addons.length} credit${addons.length === 1 ? "" : "s"} per strong-fit account` : "No add-ons · 0 credits"}
+      </span>}>
       <div className="flex flex-wrap gap-2">
         {ACCOUNT_FIELDS.filter((f) => f.premium).map((f) => {
           const on = addons.includes(f.key);
@@ -293,7 +313,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   );
   const isLast = cur === "review";
   const nextLabel = isLast
-    ? journey === "generate" ? "Generate Accounts & Leads" : leadsOnly ? "Enrich Leads + Fill Gaps" : pickMode ? (runId ? "Back to account picker" : "Score accounts") : "Enrich Accounts & Leads + Fill Gaps"
+    ? journey === "generate" ? (runId ? "Back to accounts" : "Find accounts") : leadsOnly ? "Enrich Leads + Fill Gaps" : pickMode ? (runId ? "Back to account picker" : "Score accounts") : "Enrich Accounts & Leads + Fill Gaps"
     : `Continue to ${steps[step + 1].title.toLowerCase()}`;
 
   const scoreBlock = (
@@ -335,7 +355,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         <h1 className="text-[26px] leading-tight font-semibold text-slate-900 mt-1">{journey === "enrich" ? (leadsOnly ? "Enrich leads" : "Enrich accounts and leads") : "Generate accounts and leads"}</h1>
       </div>
 
-      <Stepper steps={steps} step={step} maxStep={maxStep} locked={!!runId} onGo={goTo} />
+      <Stepper steps={steps} step={step} maxStep={maxStep} locked={!!runId} openFrom={journey === "generate" ? 2 : Infinity} onGo={(i) => (runId ? (setStep(i), window.scrollTo({ top: 0, behavior: "smooth" })) : goTo(i))} />
 
       <div className="min-w-0 space-y-5">
         {cur === "upload" && (
@@ -370,11 +390,26 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
             onPickProfile={(id) => { const p = profiles.find((x) => x.id === id); setIcp(p ? draftFromProfile(p) : { ...EMPTY_ICP }); }} />
         )}
         {cur === "target" && addonBlock}
-        {cur === "target" && perAccountBlock}
-        {cur === "target" && leadLocationBlock}
-        {cur === "target" && collectBlock}
 
-        {cur === "pick" && runId && <BuildPick ctx={ctx} runId={runId} onDone={() => onStarted(runId)} />}
+        {cur === "pick" && runId && (journey === "generate"
+          ? <BuildPick ctx={ctx} runId={runId} onDone={() => onStarted(runId)} onPicked={(d) => { setChosen(d); setStep(3); setMaxStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+          : <BuildPick ctx={ctx} runId={runId} onDone={() => onStarted(runId)} />)}
+
+        {cur === "leads" && runId && (
+          <>
+            <Section title="Job titles" sub={`Rank the roles to find at each of the ${chosen.length.toLocaleString()} accounts you picked. Harvin searches in this order; if a title isn't at a company, it finds the closest person who handles it.`}>
+              <TitlesField value={titles} onChange={(v) => { setTitles(v); setTitlesTouched(true); }} error={errors.titles} />
+            </Section>
+            {perAccountBlock}
+            {leadLocationBlock}
+            {collectBlock}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3.5">
+              <SecondaryButton onClick={() => setStep(2)}><ArrowLeft size={15} />Back to accounts</SecondaryButton>
+              <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Up to {(chosen.length * perAccount).toLocaleString()} leads · 0.5 credit per lead found (up to {(chosen.length * perAccount * LEAD_CREDIT).toLocaleString()} credits).</span>
+              <PrimaryButton onClick={() => void findLeads()} busy={busy}>Find leads for {chosen.length.toLocaleString()} account{chosen.length === 1 ? "" : "s"}</PrimaryButton>
+            </div>
+          </>
+        )}
 
         {cur === "review" && (
           <>
@@ -393,11 +428,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     <Row k="Your company" v={<>{company.context.overview}<br /><span className="text-slate-500 text-[12.5px]">From your company profile.</span></>} />
                   </dl>
                 </Section>
-                <Section title="Job titles, in search order" sub={`Up to ${perAccount} ${perAccount === 1 ? "person" : "people"} per company · People location: ${leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"}`}>
-                  <ol className="space-y-1.5">
-                    {final.titles.map((t, i) => <li key={t} className="flex items-center gap-3 text-[14px] text-slate-800"><span className="w-6 h-6 rounded-md bg-slate-100 grid place-items-center text-[12px] font-semibold text-slate-600">{i + 1}</span>{t}</li>)}
-                  </ol>
-                </Section>
+
               </>
             ) : (
               <Section title="Uploaded data">
@@ -426,9 +457,9 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                 ) : (
                   <>
                     <Row k="Accounts" v="Up to 1,000 matching companies, each scored 0–100. Find 1,000 more from the list any time." />
-                    <Row k="Leads" v={`Up to ${perAccount} per strong-fit account, following your title order. If a title isn't at a company, Harvin finds the closest person who handles it.`} />
+                    <Row k="Leads" v="None yet. After Harvin finds and scores the accounts, you pick the ones you want and choose the job titles, people location and lead details." />
                     <Row k="Add-on columns" v={addons.length ? ACCOUNT_FIELDS.filter((f) => addons.includes(f.key)).map((f) => f.label).join(", ") : "None"} />
-                    <Row k="Credits" v={`0.5 per lead found${addons.length ? `, plus 1 per add-on value found` : ""}. Accounts are free.`} />
+                    <Row k="Credits" v={`Accounts are free.${addons.length ? ` Add-ons: up to ${addons.length} credit${addons.length === 1 ? "" : "s"} per strong-fit account (1 per value found).` : ""} Leads cost 0.5 credit each, charged when you find them.`} />
                     <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                   </>
                 )}
@@ -439,7 +470,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
           </>
         )}
 
-        {cur !== "pick" && (
+        {cur !== "pick" && cur !== "leads" && (
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3.5">
             {step === 0 ? <SecondaryButton onClick={onExit}>Cancel</SecondaryButton> : <SecondaryButton onClick={() => setStep(step - 1)}><ArrowLeft size={15} />Back</SecondaryButton>}
             {isLast && pickMode && !runId && <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Starts scoring now. No people are searched until you pick companies.</span>}

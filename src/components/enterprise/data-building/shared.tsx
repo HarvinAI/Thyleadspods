@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Globe, Plus, UserRound, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
 
@@ -216,10 +216,58 @@ export function UsageBar({ used, limit, compact }: { used: number; limit: number
 }
 
 export function TableShell({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto">{children}</div>;
+  return <div className="overflow-auto max-h-[calc(100vh-180px)]">{children}</div>;
 }
 
-export const thCls = "px-3 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap bg-slate-50/70 border-b border-slate-200";
+export const thCls = "sticky top-0 z-10 px-3 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap bg-slate-50 shadow-[inset_0_-1px_0_#e2e8f0]";
+
+const hrefOf = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`);
+
+function LinkedInMark({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M7.1 9.6H4.5V19h2.6V9.6zM5.8 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm13.7 8.6c0-2.6-.6-4.2-3.4-4.2-1.4 0-2.3.7-2.6 1.4V9.6h-2.5V19h2.6v-4.7c0-1.2.2-2.4 1.8-2.4 1.5 0 1.5 1.4 1.5 2.5V19h2.6v-5.4z" />
+    </svg>
+  );
+}
+
+const iconBtn = "inline-grid place-items-center w-6 h-6 rounded-md border border-slate-200 bg-white text-slate-500 hover:text-[#0A66C2] hover:border-slate-300 shrink-0 transition-colors";
+
+export function LinkedInLink({ url, label }: { url?: string; label: string }) {
+  if (!url) return null;
+  return (
+    <a href={hrefOf(url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={label} title={label} className={iconBtn}>
+      <LinkedInMark />
+    </a>
+  );
+}
+
+export function WebsiteLink({ domain, label }: { domain?: string; label: string }) {
+  if (!domain) return null;
+  return (
+    <a href={hrefOf(domain)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={label} title={label} className={cx(iconBtn, "hover:text-slate-800")}>
+      <Globe size={13} />
+    </a>
+  );
+}
+
+export function CompanyLinks({ linkedin, domain, name }: { linkedin?: string; domain?: string; name: string }) {
+  if (!linkedin && !domain) return null;
+  return (
+    <span className="inline-flex items-center gap-1 shrink-0">
+      <LinkedInLink url={linkedin} label={`${name} on LinkedIn`} />
+      <WebsiteLink domain={domain} label={`${name} website`} />
+    </span>
+  );
+}
+
+export function PersonAvatar({ photo, name, size = 32 }: { photo?: string; name: string; size?: number }) {
+  const [failed, setFailed] = useState(false);
+  if (photo && !failed) {
+    return <img src={photo} alt={name} width={size} height={size} onError={() => setFailed(true)} className="rounded-full object-cover border border-slate-200 shrink-0 bg-slate-100" style={{ width: size, height: size }} />;
+  }
+  return <span className="rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" style={{ width: size, height: size }} aria-hidden><UserRound size={Math.round(size / 2)} strokeWidth={1.75} /></span>;
+}
 export const tdCls = "px-3 py-3 text-[13.5px] text-slate-700 border-b border-slate-100 align-middle";
 
 export function SelectAllBar({ pageCount, total, allPicked, selectedCount, busy, onSelectAll, onClear, noun = "accounts" }: {

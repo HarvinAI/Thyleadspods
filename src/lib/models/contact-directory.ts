@@ -14,6 +14,7 @@ const ContactDirectorySchema = new Schema({
   email: { type: String, default: "", index: true },
   emailStatus: { type: String, default: "" },
   phone: { type: String, default: "" },
+  photoUrl: { type: String, default: "" },
   sources: { type: [String], default: [] },
   emailCheckedAt: { type: Date, default: null },
   emailNotFoundAt: { type: Date, default: null },

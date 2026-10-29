@@ -9,7 +9,7 @@ import { keyOf, outreachOf, type TalDoc, type UniverseEntry } from "@/lib/enterp
 export type TalOwner = { email: string; name: string };
 
 export type TalRow = {
-  projectId: string; domain: string; name: string; workspace: string;
+  projectId: string; domain: string; name: string; workspace: string; linkedin?: string;
   profileId: string; profileName: string; score: number; confidence: string; status: string; priority: string;
   ownerEmail: string; ownerName: string; territory: string;
   stakeholders: number; contactable: number; people: string[]; signals: number;
@@ -56,7 +56,7 @@ export function talRowOf(
 ): TalRow {
   const owner = r.ownerEmail ? { email: r.ownerEmail, name: r.ownerName || r.ownerEmail } : r.ownerCleared ? null : byProject.get(r.projectId) || null;
   return {
-    projectId: u.row.projectId, domain: u.row.domain, name: u.row.name, workspace: u.row.clientName,
+    projectId: u.row.projectId, domain: u.row.domain, name: u.row.name, workspace: u.row.clientName, linkedin: u.extra.linkedin || "",
     profileId: r.profileId || "", profileName: r.profileId ? profileName.get(r.profileId) || "Deleted profile" : "",
     score: r.score || 0, confidence: r.confidence || "", status: r.status || "", priority: r.priority || "medium",
     ownerEmail: owner?.email || "", ownerName: owner?.name || "", territory: u.territory,

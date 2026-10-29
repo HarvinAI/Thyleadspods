@@ -6,13 +6,12 @@ import { useSearchParams } from "next/navigation";
 import {
   Archive, Ban, ChevronDown, Columns3, SlidersHorizontal, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Shuffle, Target, X,
 } from "lucide-react";
-import { LinkedInGlyph } from "@/components/enterprise/sdr/accounts/ui";
 import DbLeads from "@/components/enterprise/data-building/db-leads";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, downloadCsv, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
-  Btn, Checkbox, ConfidencePill, EmptyState, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
+  Btn, Checkbox, CompanyLinks, ConfidencePill, EmptyState, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -98,11 +97,10 @@ export function DbStat({ label, sub, value, active, onClick, tone = "text-slate-
 }
 
 const dash = <span className="text-[12.5px] text-slate-400">Not available</span>;
-const linkOf = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`);
 
 const OPT_COLS = [
   { key: "industry", label: "Industry" }, { key: "employees", label: "Employees" }, { key: "revenue", label: "Revenue" },
-  { key: "hq", label: "Headquarters" }, { key: "linkedin", label: "LinkedIn" }, { key: "leads", label: "People" }, { key: "owner", label: "SDR" },
+  { key: "hq", label: "Headquarters" }, { key: "leads", label: "People" }, { key: "owner", label: "SDR" },
 ];
 
 export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string }) {
@@ -251,6 +249,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
             options={[{ value: "relevant", label: "Relevant", count: st?.relevant }, { value: "review", label: "Needs review", count: st?.review }, { value: "not_relevant", label: "Not relevant", count: st?.notRelevant }]} />
           <FilterSelect label="Industry" value={panel.industry && !panel.industry.includes("|") ? panel.industry : ""} onChange={(v) => setP("industry", v)} allLabel="All" options={data?.options.industries || []} />
           <FilterSelect label="Location" value={panel.location && !panel.location.includes("|") ? panel.location : ""} onChange={(v) => setP("location", v)} allLabel="All" options={data?.options.countries || []} />
+          <FilterSelect label="Funding" value={panel.funding && !panel.funding.includes("|") ? panel.funding : ""} onChange={(v) => setP("funding", v)} allLabel="Any" options={data?.options.funding || []} />
           <FilterSelect label="Show" value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All accounts" : "Net new"}
             options={[{ value: "all", label: "All companies" }, { value: "active", label: "In Target List" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
           <button type="button" onClick={() => { setFiltersOpen(true); setColsOpen(false); }}
@@ -310,7 +309,6 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                   {show("employees") && <th className={thCls}>Employees</th>}
                   {show("revenue") && <th className={thCls}>Revenue</th>}
                   {show("hq") && <th className={thCls}>Headquarters</th>}
-                  {show("linkedin") && <th className={cx(thCls, "min-w-[170px]")}>LinkedIn</th>}
                   {show("leads") && <th className={thCls}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">People</button></th>}
                   {show("owner") && <th className={thCls}>{data?.head ? "SDR" : "Stage"}</th>}
                   <th className={cx(thCls, "w-12")} />
@@ -330,7 +328,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                         <span className="flex items-center gap-3 min-w-0">
                           <Logo domain={r.domain} name={r.name} size={32} rounded="rounded-lg" />
                           <span className="min-w-0">
-                            <span className="flex items-center gap-2"><span className="font-semibold text-slate-900 truncate max-w-[220px]">{r.name}</span>{inTal && <span className="shrink-0 h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center">TAL</span>}</span>
+                            <span className="flex items-center gap-2"><span className="font-semibold text-slate-900 truncate max-w-[220px]">{r.name}</span><CompanyLinks linkedin={r.linkedin} domain={r.domain} name={r.name} />{inTal && <span className="shrink-0 h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center">TAL</span>}</span>
                             <span className="block text-[12px] text-slate-400 truncate max-w-[240px]">{r.domain}</span>
                           </span>
                         </span>
@@ -349,11 +347,6 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                       )}
                       {show("hq") && (
                       <td className={cx(tdCls, "max-w-[220px]")}><span className="block truncate" title={hq}>{hq || dash}</span></td>
-                      )}
-                      {show("linkedin") && (
-                      <td className={tdCls} onClick={(e) => e.stopPropagation()}>
-                        {r.linkedin ? <a href={linkOf(r.linkedin)} target="_blank" rel="noreferrer" title={r.linkedin} className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"><LinkedInGlyph size={13} />Company page</a> : dash}
-                      </td>
                       )}
                       {show("leads") && (
                       <td className={cx(tdCls, "tabular-nums")}>{r.leads ? r.leads.toLocaleString() : dash}</td>

@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import { spendUpTo } from "@/lib/enterprise/reveal";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
 import { ICP_CREDIT } from "@/lib/enterprise/build-fields";
+import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import IcpProfile from "@/lib/models/icp-profile";
 import TalAccount from "@/lib/models/tal-account";
 import DataBuildingActivity from "@/lib/models/data-building-activity";
@@ -565,7 +566,11 @@ export async function GET(req: NextRequest) {
         statuses: countBy(live, (l) => l.status).filter((o) => o.value).sort((a, b) => b.count - a.count),
       },
       total: filtered.length, page: p, pages, per,
-      items: filtered.slice(from, from + per).map(leadOut),
+      items: await (async () => {
+        const pageRows = filtered.slice(from, from + per);
+        const photos = await photosFor(pageRows.map((l) => l.linkedin));
+        return pageRows.map((l) => ({ ...leadOut(l), photo: photoOf(photos, l.linkedin) }));
+      })(),
     });
   }
 
@@ -580,6 +585,7 @@ export async function GET(req: NextRequest) {
     const filtered = rows.filter((l) => (!status || l.status === status) && (!q || [l.name, l.email, l.title, l.accountName, l.accountDomain].some((v) => v.toLowerCase().includes(q.toLowerCase()))));
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     const accountsWithLeads = new Set(rows.map((l) => keyOf(l.projectId, l.accountDomain))).size;
+    const photos = await photosFor(filtered.slice(from, from + per).map((l) => l.linkedin));
     return NextResponse.json({
       ...base,
       stats: { leads: rows.length, accounts: activeKeys.size, accountsWithLeads, withEmail: rows.filter((l) => l.email).length, withPhone: rows.filter((l) => l.phone).length },
@@ -590,6 +596,7 @@ export async function GET(req: NextRequest) {
         accountName: l.accountName, accountDomain: l.accountDomain, status: l.status, owner: ownerByKey.get(keyOf(l.projectId, l.accountDomain)) || l.owner,
         employees: universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "",
         profileName: profileName.get(activeKeys.get(keyOf(l.projectId, l.accountDomain)) || "") || "",
+        photo: photoOf(photos, l.linkedin),
       })),
     });
   }

@@ -448,7 +448,7 @@ async function leadProfiles(run: Run, t: Task) {
     const got = await blitzPerson(li);
     if (!got) return;
     const set: Record<string, string> = {};
-    for (const [k, v] of Object.entries(got)) if (want.has(k) && v && !String(l.input[k] || l.enriched[k] || "").trim()) set[`enriched.${k}`] = v;
+    for (const [k, v] of Object.entries(got)) if ((want.has(k) || k === "photo_url") && v && !String(l.input[k] || l.enriched[k] || "").trim()) set[`enriched.${k}`] = v;
     if (Object.keys(set).length) { await BuildLead.updateOne({ runId: run.id, key: l.key }, { $set: set }); n += 1; }
   });
   run.counts.profilesRead = (run.counts.profilesRead || 0) + n;

@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Briefcase, Building2, Download, Search, SlidersHorizontal, UserRound, Users, X, Contact as ContactIcon } from "lucide-react";
+import { Briefcase, Building2, Download, Search, SlidersHorizontal, Users, X, Contact as ContactIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { GhostBtn, LinkedInGlyph, Modal, Pager, PrimaryBtn, downloadCsv, inputCls } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, SelectAllBar, TableShell, TagInput, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { GhostBtn, Modal, Pager, PrimaryBtn, downloadCsv, inputCls } from "@/components/enterprise/sdr/accounts/ui";
+import { Btn, Checkbox, LinkedInLink, PersonAvatar, SelectAllBar, TableShell, TagInput, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import { Field2, Range, Toggle } from "@/components/enterprise/data-building/active-tal";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { DbStat, FilterSelect } from "@/components/enterprise/data-building/candidates";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
-type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string };
+type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string };
 type Opt = { value: string; label?: string; count: number };
 type Resp = Base & { latest?: { id: string; name: string; at: string | null } | null; builds?: Array<{ value: string; label: string; count: number }>; stats: { all: number; netNew: number }; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[] }; total: number; page: number; pages: number; per: number; items: Lead[] };
 type LF = Record<string, string>;
@@ -93,7 +93,6 @@ function LeadFilters({ data, value, onApply, onClose }: { data: Resp | null; val
 }
 
 const dash = <span className="text-[12.5px] text-slate-400">Not available</span>;
-const linkOf = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`);
 
 export default function DbLeads({ ctx }: { ctx: Ctx }) {
   const [segment, setSegment] = useState<"all" | "new">("all");
@@ -196,19 +195,19 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
               <tr>
                 <th className={cx(thCls, "w-12")}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
                   onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-                <th className={thCls}>Person</th><th className={thCls}>Company</th><th className={thCls}>Title</th><th className={thCls}>Email</th><th className={thCls}>Phone</th><th className={thCls}>LinkedIn</th><th className={thCls}>Location</th><th className={thCls}>{data?.head ? "SDR" : "Owner"}</th>
+                <th className={thCls}>Person</th><th className={thCls}>Company</th><th className={thCls}>Title</th><th className={thCls}>Email</th><th className={thCls}>Phone</th><th className={thCls}>Location</th><th className={thCls}>{data?.head ? "SDR" : "Owner"}</th>
               </tr>
             </thead>
             <tbody>
-              {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={9} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-              {data && rows.length === 0 && <tr><td colSpan={9} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{any ? "No leads match these filters." : "No leads yet. Build a new list to find leads at your accounts."}</td></tr>}
+              {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={8} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+              {data && rows.length === 0 && <tr><td colSpan={8} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{any ? "No leads match these filters." : "No leads yet. Build a new list to find leads at your accounts."}</td></tr>}
               {rows.map((l) => {
                 const contactInfo = { name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees };
                 const on = picked.has(rk(l));
                 return (
                   <tr key={rk(l)} className={on ? "bg-[#FFFAF7]" : "hover:bg-slate-50/70"}>
                     <td className={tdCls}><Checkbox label={`Select ${l.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
-                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><span className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" aria-hidden><UserRound size={16} strokeWidth={1.75} /></span><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span></span></td>
+                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={32} /><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span><LinkedInLink url={l.linkedin} label={`${l.name} on LinkedIn`} /></span></td>
                     <td className={tdCls}>
                       <button type="button" onClick={() => ctx.openAccount({ projectId: l.projectId, domain: l.accountDomain })} className="flex items-center gap-2.5 min-w-0 text-left group">
                         <Logo domain={l.accountDomain} name={l.accountName} size={26} rounded="rounded-md" />
@@ -218,7 +217,6 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                     <td className={cx(tdCls, "max-w-[220px]")}><span className="block truncate" title={l.title}>{l.title || dash}</span></td>
                     <td className={tdCls}>{l.email ? <span className="text-slate-800">{l.email}</span> : <RevealContact kind="email" projectId={l.projectId} contact={contactInfo} />}</td>
                     <td className={tdCls}>{l.phone ? <span className="text-slate-800 tabular-nums">{l.phone}</span> : <RevealContact kind="phone" projectId={l.projectId} contact={contactInfo} />}</td>
-                    <td className={tdCls}>{l.linkedin ? <a href={linkOf(l.linkedin)} target="_blank" rel="noreferrer" title={l.linkedin} className="inline-flex items-center gap-1.5 h-7 px-2 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"><LinkedInGlyph size={13} />Profile</a> : dash}</td>
                     <td className={cx(tdCls, "max-w-[180px]")}><span className="block truncate">{l.location || dash}</span></td>
                     <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")}>{l.owner || dash}</td>
                   </tr>

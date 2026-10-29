@@ -11,14 +11,14 @@ import {
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, fmtAgo, inputCls } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, tdCls, thCls, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, CompanyLinks, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, tdCls, thCls, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
 import { FilterSelect, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
 import { AddAccountsModal, ReplaceModal } from "@/components/enterprise/data-building/tal-modals";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import type { TalPriority } from "@/lib/enterprise/data-building-rules";
 
 type Row = {
-  projectId: string; domain: string; name: string; workspace: string; profileId: string; profileName: string;
+  projectId: string; domain: string; name: string; workspace: string; profileId: string; profileName: string; linkedin?: string;
   score: number; confidence: string; status: string; priority: TalPriority; ownerEmail: string; ownerName: string; territory: string;
   stakeholders: number; contactable: number; people: string[]; signals: number; outreach: string;
   lastActivity: string | null; lastActivityText: string; addedAt: string | null;
@@ -410,7 +410,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       case "company": return (
         <span className="flex items-center gap-3 min-w-0">
           <Logo domain={r.domain} name={r.name} size={32} rounded="rounded-lg" />
-          <span className="min-w-0"><span className="block font-semibold text-slate-900 truncate max-w-[200px]">{r.name}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{r.domain}</span></span>
+          <span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{r.name}</span><CompanyLinks linkedin={r.linkedin} domain={r.domain} name={r.name} /></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{r.domain}</span></span>
         </span>
       );
       case "profile": return <span className="block truncate max-w-[160px] text-slate-600">{r.profileName || <span className="text-slate-400">Added manually</span>}</span>;

@@ -289,7 +289,6 @@ function CriterionRow({ label, onRemove, children, error }: { label: string; onR
 export function targetingErrors(d: IcpDraft): Record<string, string> {
   const e = icpErrors(d);
   delete e.name; delete e.customerProfile;
-  if (d.titles.length === 0) e.titles = "Add at least one lead title.";
   return e;
 }
 
@@ -302,8 +301,9 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
   const merge = (a: string[] = [], b: string[]) => Array.from(new Set([...a, ...b]));
   const on = (k: CriterionKey) => value.criteria.includes(k);
   const remove = (k: CriterionKey) => onChange({ ...value, criteria: value.criteria.filter((x) => x !== k) });
-  const ordered = CRITERIA.filter((c) => on(c.key));
   const targeting = variant === "targeting";
+  const criteria = targeting ? CRITERIA.filter((c) => c.key !== "business") : CRITERIA;
+  const ordered = criteria.filter((c) => on(c.key));
   const picker = profiles && profiles.length > 0 && onPickProfile ? (
     <span className="relative">
       <select value={value.profileId} onChange={(e) => onPickProfile(e.target.value)} aria-label="Saved ICP profile"
@@ -349,7 +349,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
       </Section>}
 
       <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Add only the filters that matter to you." : "Add only the filters that matter to you. Remove any you don't need."}
-        action={<div className="flex flex-wrap items-center gap-2">{targeting && picker}<AddCriterion available={CRITERIA.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} /></div>}>
+        action={<div className="flex flex-wrap items-center gap-2">{targeting && picker}<AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} /></div>}>
         {targeting && (
           <div className="grid grid-cols-1 @min-[760px]:grid-cols-[200px_minmax(0,1fr)_auto] gap-x-5 gap-y-2 pb-4">
             <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">Industries<span className="text-rose-500 ml-0.5">*</span></p>
@@ -392,11 +392,6 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         )}
       </Section>
 
-      {targeting && (
-        <Section title="Job titles" sub="Rank the roles to find at each company. Harvin searches only these titles, in this order, and stops once it has the number of people you choose below.">
-          <TitlesField value={value.titles} onChange={(v) => set("titles", v)} error={errors.titles} />
-        </Section>
-      )}
     </div>
   );
 }
