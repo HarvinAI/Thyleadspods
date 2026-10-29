@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
+import { navAllowed } from "@/lib/enterprise/modules";
 import { useSidebar } from "@/lib/sidebar-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
@@ -31,6 +33,7 @@ export const AE_NAV: Item[] = [
 ];
 
 function Sidebar() {
+  const modules = useModules();
   const { user, logout } = useAuth();
   const { collapsed, toggle } = useSidebar();
   const pathname = usePathname() || "/ae";
@@ -78,7 +81,7 @@ function Sidebar() {
         </button>
       )}
       <nav className="flex-1 overflow-y-auto py-2 px-3 space-y-1">
-        {AE_NAV.map((item) => {
+        {AE_NAV.filter((item) => navAllowed(modules, item.key)).map((item) => {
           const on = item.match(pathname);
           const Icon = item.icon;
           return (
@@ -153,6 +156,7 @@ export default function AeShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() || "/";
   const inWorkspace = pathname === "/ae" || pathname.startsWith("/ae/");
+  const blocked = useModuleGate(pathname, AE_NAV);
   useEffect(() => {
     if (!inWorkspace) router.replace("/ae");
   }, [inWorkspace, router]);
@@ -163,7 +167,7 @@ export default function AeShell({ children }: { children: ReactNode }) {
         <WorkspaceBanner />
         <TopBar />
         <div className="flex-1 min-h-0">
-          <Suspense fallback={null}>{inWorkspace ? children : null}</Suspense>
+          <Suspense fallback={null}>{inWorkspace && !blocked ? children : null}</Suspense>
         </div>
       </main>
     </div>

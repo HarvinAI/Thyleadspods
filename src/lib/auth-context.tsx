@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { clearCachedFetch } from "@/lib/use-cached-fetch";
 import { useRouter } from "next/navigation";
+import type { CompanyModules } from "@/lib/enterprise/modules";
 
 export type UserRole = "superadmin" | "admin" | "pod" | "client";
 
@@ -25,7 +26,7 @@ export interface User {
   actingAs?: string;
   companyId?: string;
   entRole?: "ent_admin" | "sdr" | "ae" | "";
-  company?: { companyId: string; name: string; domain: string; logoUrl: string } | null;
+  company?: { companyId: string; name: string; domain: string; logoUrl: string; modules?: CompanyModules } | null;
 }
 
 interface AuthContextType {

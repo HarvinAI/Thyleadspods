@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
+import { navAllowed } from "@/lib/enterprise/modules";
 import { useSidebar } from "@/lib/sidebar-context";
 import { DEFAULT_PRESET, resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise/command-center";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
@@ -62,6 +64,7 @@ function active(pathname: string, item: HeadNavItem): boolean {
 }
 
 function Sidebar() {
+  const modules = useModules();
   const pathname = usePathname() || "/";
   const { user, logout } = useAuth();
   const { collapsed, toggle } = useSidebar();
@@ -99,7 +102,7 @@ function Sidebar() {
         </button>
       )}
       <nav className={cx("flex-1 overflow-y-auto py-2 space-y-1", collapsed ? "px-3" : "px-3")}>
-        {HEAD_NAV.map((item) => {
+        {HEAD_NAV.filter((item) => navAllowed(modules, item.key)).map((item) => {
           const on = active(pathname, item);
           const Icon = item.icon;
           return (
@@ -149,6 +152,8 @@ function Sidebar() {
 }
 
 export default function HeadShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname() || "/";
+  const blocked = useModuleGate(pathname, HEAD_NAV, "command");
   const [preset, setPreset] = useState<RangePreset>(DEFAULT_PRESET);
   const [range, setRange] = useState<DateRange>(() => resolveRange(DEFAULT_PRESET));
   const state = useMemo<RangeState>(() => ({
@@ -160,7 +165,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
       <div className="fixed inset-0 flex bg-[#F6F7F9]">
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
-          <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{children}</HeadCornerProvider></main>
+          <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{blocked ? null : children}</HeadCornerProvider></main>
         </div>
       </div>
     </HeadRangeContext.Provider>
@@ -168,6 +173,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
 }
 
 export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
+  const modules = useModules();
   const { user, logout } = useAuth();
   const name = user?.name || user?.email || "";
   return (
@@ -176,7 +182,7 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
         <img src="/harvin-logo.png" alt="" width={28} height={28} />
       </button>
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-1 flex flex-col items-center gap-1 w-full px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {HEAD_NAV.map((item) => {
+        {HEAD_NAV.filter((item) => navAllowed(modules, item.key)).map((item) => {
           const Icon = item.icon;
           return (
             <button key={item.key} type="button" onClick={() => onLeave(item.href)} title={item.label}

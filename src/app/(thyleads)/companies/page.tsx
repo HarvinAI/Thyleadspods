@@ -6,6 +6,8 @@ import { Building2, Loader2, LogIn, LogOut, Users, FolderKanban, ShieldAlert, Tr
 import { useAuth } from "@/lib/auth-context";
 import CompanyMembersDrawer from "@/components/thyleads/company-members-drawer";
 import CompanyCredits, { type CompanyWallet } from "@/components/thyleads/company-credits";
+import CompanyModulesCard from "@/components/thyleads/company-modules";
+import type { CompanyModules } from "@/lib/enterprise/modules";
 
 
 type Company = {
@@ -63,6 +65,7 @@ export default function CompaniesPage() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [wallets, setWallets] = useState<Record<string, CompanyWallet>>({});
+  const [modules, setModules] = useState<Record<string, CompanyModules>>({});
 
   const load = useCallback(async () => {
     if (!user?.email) return;
@@ -70,6 +73,12 @@ export default function CompaniesPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { companies?: CompanyWallet[] } | null) => { if (j?.companies) setWallets(Object.fromEntries(j.companies.map((w) => [w.companyId, w]))); })
       .catch(() => undefined);
+    if (user.role === "superadmin") {
+      fetch(`/api/admin/company-modules?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: { modules?: Record<string, CompanyModules> } | null) => { if (j?.modules) setModules(j.modules); })
+        .catch(() => undefined);
+    }
     try {
       const res = await fetch(`/api/admin/companies?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
       const json = await res.json();
@@ -79,7 +88,7 @@ export default function CompaniesPage() {
       setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Network error"); }
     finally { setLoading(false); }
-  }, [user?.email]);
+  }, [user?.email, user?.role]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -169,6 +178,9 @@ export default function CompaniesPage() {
 
                 <CompanyCredits key={`${c.companyId}-${wallets[c.companyId]?.monthlyAllowance ?? ""}`} actor={user?.email || ""} wallet={wallets[c.companyId]}
                   onSaved={(w) => setWallets((prev) => ({ ...prev, [c.companyId]: w }))} />
+
+                <CompanyModulesCard actor={user?.email || ""} companyId={c.companyId} value={modules[c.companyId]}
+                  onSaved={(m) => setModules((prev) => ({ ...prev, [c.companyId]: m }))} />
 
                 <div className="mt-3 flex items-center gap-2">
                   <button onClick={() => setOpenCompany(c.companyId)} className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">

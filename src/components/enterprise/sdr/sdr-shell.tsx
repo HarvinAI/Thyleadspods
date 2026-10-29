@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
+import { navAllowed } from "@/lib/enterprise/modules";
 import { useSidebar } from "@/lib/sidebar-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
@@ -58,12 +60,13 @@ export const SDR_NAV: Item[] = [
 ];
 
 function SidebarNav({ collapsed }: { collapsed: boolean }) {
+  const modules = useModules();
   const pathname = usePathname() || "/";
   const params = useSearchParams();
   const q = new URLSearchParams(params?.toString() || "");
   return (
     <nav className="flex-1 overflow-y-auto py-2 px-3 space-y-0.5">
-      {SDR_NAV.map((item) => {
+      {SDR_NAV.filter((item) => navAllowed(modules, item.key)).map((item) => {
         const on = item.match(pathname);
         const Icon = item.icon;
         return (
@@ -216,6 +219,7 @@ function TopBar() {
 const HEAD_ONLY = ["/team", "/members", "/command-center", "/settings"];
 
 function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => void }) {
+  const modules = useModules();
   const { user } = useAuth();
   const { collapsed, toggle } = useSidebar();
   const pathname = usePathname() || "/";
@@ -252,7 +256,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
       )}
       {!collapsed && <div className="px-2 pb-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sections</div>}
       <nav className="space-y-0.5">
-        {SDR_NAV.map((item) => {
+        {SDR_NAV.filter((item) => navAllowed(modules, item.key)).map((item) => {
           const Icon = item.icon;
           const on = item.match(pathname);
           if (collapsed) {
@@ -297,6 +301,7 @@ export default function SdrShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname() || "/";
+  const blocked = useModuleGate(pathname, SDR_NAV);
   const viewing = useSdrView(user?.email);
   const moved = useRef(false);
   const asAe = user?.entRole === "ae";
@@ -321,7 +326,7 @@ export default function SdrShell({ children }: { children: ReactNode }) {
       <main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
         <WorkspaceBanner />
         <TopBar />
-        <div className="flex-1 min-h-0">{children}</div>
+        <div className="flex-1 min-h-0">{blocked ? null : children}</div>
       </main>
     </div>
   );

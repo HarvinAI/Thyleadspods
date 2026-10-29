@@ -1,5 +1,6 @@
 import { companyById, tabsForEnterpriseRole, asEnterpriseRole, type CompanyDoc } from "@/lib/enterprise/enterprise";
 import { activeImpersonation } from "@/lib/tenancy";
+import { resolveModules, type CompanyModules } from "@/lib/enterprise/modules";
 
 
 export type PublicUser = {
@@ -22,7 +23,7 @@ export type PublicUser = {
   companyId: string;
   entRole: "" | "ent_admin" | "sdr" | "ae";
   actingAs: string;
-  company: { companyId: string; name: string; domain: string; logoUrl: string } | null;
+  company: { companyId: string; name: string; domain: string; logoUrl: string; modules: CompanyModules } | null;
 };
 
 export type UserDoc = {
@@ -79,6 +80,7 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
         name: company.name,
         domain: company.domain || "",
         logoUrl: company.logoUrl || "",
+        modules: resolveModules((company as CompanyDoc & { modules?: unknown }).modules),
       }
       : null,
   };
