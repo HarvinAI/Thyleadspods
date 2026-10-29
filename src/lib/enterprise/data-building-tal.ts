@@ -10,7 +10,7 @@ export type TalOwner = { email: string; name: string };
 
 export type TalRow = {
   projectId: string; domain: string; name: string; workspace: string; linkedin?: string;
-  profileId: string; profileName: string; score: number; confidence: string; status: string; priority: string;
+  profileId: string; profileName: string; score: number; confidence: string; status: string; priority: string; reason?: string;
   ownerEmail: string; ownerName: string; territory: string;
   stakeholders: number; contactable: number; people: string[]; signals: number;
   outreach: string; lastActivity: string | null; lastActivityText: string; addedAt: string | null;
@@ -47,6 +47,15 @@ export async function companyOwners(me: SdrIdentity): Promise<{ owners: TalOwner
   return { owners, byProject };
 }
 
+export function fitReasonOf(u: UniverseEntry, r: TalDoc | undefined): string {
+  if (u.extra.aiReason) return u.extra.aiReason;
+  const outs = r?.outcomes || [];
+  if (!outs.length) return "";
+  const list = (res: string) => outs.filter((o) => o.result === res).map((o) => o.detail || o.label).filter(Boolean);
+  const pass = list("pass"), fail = list("fail"), missing = list("missing");
+  return [pass.length ? `Matches: ${pass.join("; ")}.` : "", fail.length ? `Doesn't match: ${fail.join("; ")}.` : "", missing.length ? `No data for: ${missing.join("; ")}.` : ""].filter(Boolean).join(" ");
+}
+
 export function talRowOf(
   u: UniverseEntry,
   r: TalDoc & { ownerEmail?: string; ownerName?: string; ownerCleared?: boolean },
@@ -58,7 +67,7 @@ export function talRowOf(
   return {
     projectId: u.row.projectId, domain: u.row.domain, name: u.row.name, workspace: u.row.clientName, linkedin: u.extra.linkedin || "",
     profileId: r.profileId || "", profileName: r.profileId ? profileName.get(r.profileId) || "Deleted profile" : "",
-    score: r.score || 0, confidence: r.confidence || "", status: r.status || "", priority: r.priority || "medium",
+    score: r.score || 0, confidence: r.confidence || "", status: r.status || "", priority: r.priority || "medium", reason: fitReasonOf(u, r),
     ownerEmail: owner?.email || "", ownerName: owner?.name || "", territory: u.territory,
     stakeholders: people.length, contactable: people.filter((p) => p.email || p.phone).length, people: people.slice(0, 3).map((p) => p.name),
     signals: u.signals, outreach: outreachOf(u.row.stage),

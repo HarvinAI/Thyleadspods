@@ -17,7 +17,7 @@ import {
   TAL_CHANGE_LIMIT, generateForProfile, inScope, keyOf, loadUniverse, logActivity, monthlyChanges, rescoreActiveProfiles, talScope, toProfileDto,
   type ProfileDoc, type TalDoc, type UniverseEntry,
 } from "@/lib/enterprise/data-building";
-import { buildTal, companyOwners, exportTal, filterTal, sortTal, talKpis, talOptions, talRowOf, type TalFilters } from "@/lib/enterprise/data-building-tal";
+import { buildTal, companyOwners, exportTal, filterTal, fitReasonOf, sortTal, talKpis, talOptions, talRowOf, type TalFilters } from "@/lib/enterprise/data-building-tal";
 import Notification from "@/lib/models/notification";
 import { BuildAccount, BuildContext, BuildRun } from "@/lib/models/build-run";
 import { EXCLUSION_KINDS, Exclusion, ExclusionRule, RULE_FIELDS, RULE_OPS, type ExclusionKind } from "@/lib/models/exclusion";
@@ -166,6 +166,7 @@ function rowOut(u: UniverseEntry, r: TalDoc | undefined, profileName: Map<string
     stage: u.row.stage,
     score: r ? r.score ?? 0 : null,
     confidence: r?.confidence || null,
+    reason: fitReasonOf(u, r),
     status: r?.status || null,
     missing: r?.missing || [],
     state: r?.state || null,

@@ -8,7 +8,7 @@ import {
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { LinkedInGlyph, Pager, downloadCsv } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, ColResizer, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
@@ -136,6 +136,7 @@ function CellView({ c, link }: { c: Cell | undefined; link?: boolean }) {
 const SHOW_ACCT = ["category", "business_type", "employee_count", "location", "country"];
 
 function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx; id: string; run: Run; onReopened: () => void; finding?: Set<string> | null; refresh?: number }) {
+  const cw = useColumnWidths("list-companies");
   const [leadForm, setLeadForm] = useState(false);
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
@@ -261,11 +262,14 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
         <div className="overflow-auto max-h-[calc(100vh-200px)]">
           <table className="w-full" style={{ minWidth: 760 + fields.length * 140 }}>
             <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_#e2e8f0]">
-              <th className="px-4 py-3 w-12"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && selectable.some((i) => picked.has(i.domain))}
+              <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && selectable.some((i) => picked.has(i.domain))}
                 onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) selectable.forEach((i) => n.delete(i.domain)); else selectable.forEach((i) => n.set(i.domain, i.leads.length)); return n; })} /></th>
-              <th className="px-4 py-3">Company</th><th className="px-4 py-3">Fit</th>
-              {fields.map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap">{f.label}</th>)}
-              <th className="px-4 py-3">People</th><th className="px-4 py-3">Signals</th><th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th>
+              <th className="px-4 py-3" style={cw.colStyle("fit")}>Fit<ColResizer {...cw.handle("fit")} /></th>
+              {fields.map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap" style={cw.colStyle(f.key)}>{f.label}<ColResizer {...cw.handle(f.key)} /></th>)}
+              <th className="px-4 py-3" style={cw.colStyle("people")}>People<ColResizer {...cw.handle("people")} /></th>
+              <th className="px-4 py-3" style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>
+              <th className="px-4 py-3" style={cw.colStyle("status")}>Status<ColResizer {...cw.handle("status")} /></th>
             </tr></thead>
             <tbody>
               {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={fields.length + 6} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
@@ -276,12 +280,12 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                 const can = !a.inTal && !a.excluded;
                 return (
                   <FragmentRow key={a.domain}>
-                    <tr className={cx("border-b border-slate-100 align-middle", on && "bg-[#FFFAF7]")}>
-                      <td className="px-4 py-3">{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
-                      <td className="px-4 py-3"><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} /></span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
-                      <td className="px-4 py-3" title={a.reason}><ScorePill n={a.score} /></td>
-                      {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]"><CellView c={a.fields[f.key]} link={f.key === "company_linkedin_url"} /></td>)}
-                      <td className="px-4 py-3">
+                    <tr className={cx("group border-b border-slate-100 align-middle", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
+                      <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-3", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}>{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
+                      <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_#e2e8f0]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} /></span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
+                      <td className="px-4 py-3" style={cw.colStyle("fit")}><ScorePill n={a.score} reason={a.reason || ""} /></td>
+                      {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} link={f.key === "company_linkedin_url"} /></td>)}
+                      <td className="px-4 py-3" style={cw.colStyle("people")}>
                         {finding?.has(a.domain) && a.leads.length === 0 ? <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-indigo-50 text-indigo-700 text-[12.5px] font-semibold whitespace-nowrap"><Loader2 size={13} className="animate-spin" />Finding people…</span> :
                         <button type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; })} disabled={a.leads.length === 0}
                           className={cx("inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12.5px] font-semibold", a.leads.length ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-50 text-slate-400")}>
@@ -289,8 +293,8 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                           {finding?.has(a.domain) && <Loader2 size={12} className="animate-spin text-indigo-600" />}
                         </button>}
                       </td>
-                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={a.domain} name={a.name} /></td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-4 py-3" style={cw.colStyle("signals")} onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={a.domain} name={a.name} /></td>
+                      <td className="px-4 py-3 whitespace-nowrap" style={cw.colStyle("status")}>
                         {a.inTal ? <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-[12.5px] font-semibold"><CheckCircle2 size={13} />In Target List</span>
                           : a.excluded ? <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-rose-50 text-rose-600 text-[12.5px] font-semibold">{a.excluded}</span>
                             : <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-slate-100 text-slate-600 text-[12.5px] font-semibold">Recommendation</span>}
@@ -357,6 +361,7 @@ function SourceChip({ source, tier }: { source: string; tier: string }) {
 type LeadRow = { key: string; source: string; tier: string; name: string; photo?: string; accountDomain: string; accountName: string; accountEmployees: string; fields: Record<string, Cell> };
 
 function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run: Run }) {
+  const cw = useColumnWidths("list-people");
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
   const [shownQ, setShownQ] = useState(q);
@@ -396,9 +401,14 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
       <div className="overflow-auto max-h-[calc(100vh-200px)]">
         <table className="w-full" style={{ minWidth: 1000 + (data?.profileFields?.length || 0) * 170 }}>
           <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_#e2e8f0]">
-            <th className="px-4 py-3 w-12"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && items.some((l) => picked.has(rk(l)))}
+            <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && items.some((l) => picked.has(rk(l)))}
               onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) items.forEach((l) => n.delete(rk(l))); else items.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-            <th className="px-4 py-3">Person</th><th className="px-4 py-3">Company</th><th className="px-4 py-3">Title</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Phone</th>{(data?.profileFields || []).map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap">{f.label}</th>)}<th className="px-4 py-3">Source</th>
+            <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]" style={cw.colStyle("person")}>Person<ColResizer {...cw.handle("person")} /></th>
+            <th className="px-4 py-3" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th>
+            <th className="px-4 py-3" style={cw.colStyle("title")}>Title<ColResizer {...cw.handle("title")} /></th>
+            <th className="px-4 py-3" style={cw.colStyle("email")}>Email<ColResizer {...cw.handle("email")} /></th>
+            <th className="px-4 py-3" style={cw.colStyle("phone")}>Phone<ColResizer {...cw.handle("phone")} /></th>
+            {(data?.profileFields || []).map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap" style={cw.colStyle(f.key)}>{f.label}<ColResizer {...cw.handle(f.key)} /></th>)}<th className="px-4 py-3">Source</th>
           </tr></thead>
           <tbody>
             {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={9} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
@@ -406,14 +416,14 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
             {items.map((l) => {
               const contact = { name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: l.accountName, domain: l.accountDomain, employeeCount: l.accountEmployees };
               return (
-                <tr key={rk(l)} className={cx("border-b border-slate-100 text-[13px] align-middle", picked.has(rk(l)) && "bg-[#FFFAF7]")}>
-                  <td className="px-3 py-2.5"><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
-                  <td className="px-4 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={30} /><span className="font-semibold text-slate-800 truncate max-w-[200px]">{l.name || "Not available"}</span><LinkedInLink url={l.fields.linkedin_url?.value} label={`${l.name} on LinkedIn`} /></span></td>
-                  <td className="px-3 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={l.accountDomain} name={l.accountName} size={24} rounded="rounded-md" /><span className="min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[200px]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{l.accountDomain}</span></span></span></td>
-                  <td className="px-3 py-2.5"><CellView c={l.fields.job_title} /></td>
-                  <td className="px-3 py-2.5">{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={contact} />}</td>
-                  <td className="px-3 py-2.5">{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={contact} />}</td>
-                  {(data?.profileFields || []).map((f) => <td key={f.key} className="px-3 py-2.5 max-w-[240px]"><CellView c={l.fields[f.key]} /></td>)}
+                <tr key={rk(l)} className={cx("group border-b border-slate-100 text-[13px] align-middle", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
+                  <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-2.5", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
+                  <td className={cx("sticky left-12 z-[5] px-4 py-2.5 shadow-[inset_-1px_0_0_#e2e8f0]", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={30} /><span className="font-semibold text-slate-800 truncate max-w-[200px]">{l.name || "Not available"}</span><LinkedInLink url={l.fields.linkedin_url?.value} label={`${l.name} on LinkedIn`} /></span></td>
+                  <td className="px-4 py-2.5" style={cw.colStyle("company")}><span className="flex items-center gap-2.5 min-w-0"><Logo domain={l.accountDomain} name={l.accountName} size={24} rounded="rounded-md" /><span className="min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[200px]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{l.accountDomain}</span></span></span></td>
+                  <td className="px-4 py-2.5" style={cw.colStyle("title")}><CellView c={l.fields.job_title} /></td>
+                  <td className="px-4 py-2.5" style={cw.colStyle("email")}>{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={contact} />}</td>
+                  <td className="px-4 py-2.5" style={cw.colStyle("phone")}>{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={contact} />}</td>
+                  {(data?.profileFields || []).map((f) => <td key={f.key} className="px-4 py-2.5 max-w-[240px]" style={cw.colStyle(f.key)}><CellView c={l.fields[f.key]} /></td>)}
                   <td className="px-3 py-2.5"><SourceChip source={l.source} tier={l.tier} /></td>
                 </tr>
               );

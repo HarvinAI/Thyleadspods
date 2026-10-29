@@ -11,7 +11,7 @@ import {
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, fmtAgo, inputCls } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, CompanyLinks, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, tdCls, thCls, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, ColResizer, CompanyLinks, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
 import { FilterSelect, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
 import { AddAccountsModal, ReplaceModal } from "@/components/enterprise/data-building/tal-modals";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -19,7 +19,7 @@ import type { TalPriority } from "@/lib/enterprise/data-building-rules";
 
 type Row = {
   projectId: string; domain: string; name: string; workspace: string; profileId: string; profileName: string; linkedin?: string;
-  score: number; confidence: string; status: string; priority: TalPriority; ownerEmail: string; ownerName: string; territory: string;
+  score: number; confidence: string; status: string; priority: TalPriority; ownerEmail: string; ownerName: string; territory: string; reason?: string;
   stakeholders: number; contactable: number; people: string[]; signals: number; outreach: string;
   lastActivity: string | null; lastActivityText: string; addedAt: string | null;
   industry: string; category: string; location: string; country: string; hq: string; employees: string; revenue: string; tech: string[]; funding: string; missing: string[];
@@ -368,6 +368,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const selected = Array.from(checked.values());
   const head = !!data?.head;
   const shown = COLS.filter((c) => c.always || !hidden.includes(c.key));
+  const cw = useColumnWidths("tal-companies");
   const panelCount = PANEL_KEYS.filter((x) => filters[x] && !QUICK_KEYS.includes(x)).length;
   const anyFilter = !!(debQ || Object.values(filters).some(Boolean));
 
@@ -414,7 +415,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
         </span>
       );
       case "profile": return <span className="block truncate max-w-[160px] text-slate-600">{r.profileName || <span className="text-slate-400">Added manually</span>}</span>;
-      case "fit": return <ScorePill n={r.score} />;
+      case "fit": return <ScorePill n={r.score} reason={r.reason || ""} />;
       case "priority": return <span onClick={(e) => e.stopPropagation()}><KebabMenu width={150} trigger={<PriorityPill p={r.priority} />} items={(["high", "medium", "low"] as TalPriority[]).map((p) => ({ label: p[0].toUpperCase() + p.slice(1), icon: Flag, onClick: () => setPrio([r], p) }))} /></span>;
       case "owner": return r.ownerName ? <span className="flex items-center gap-2 min-w-0"><Avatar name={r.ownerName} size={26} /><span className="truncate max-w-[120px]">{r.ownerName}</span></span>
         : <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-slate-100 text-slate-500 text-[12.5px] font-semibold">Unassigned</span>;
@@ -511,12 +512,13 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
             <table className="w-full" style={{ minWidth: 260 + shown.length * 110 }}>
               <thead>
                 <tr>
-                  <th className={cx(thCls, "w-12")}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((r) => checked.has(key(r)))}
+                  <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((r) => checked.has(key(r)))}
                     onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) rows.forEach((r) => n.delete(key(r))); else rows.forEach((r) => n.set(key(r), r)); return n; })} /></th>
                   {shown.map((c) => (
-                    <th key={c.key} className={thCls}>
+                    <th key={c.key} className={c.key === "company" ? stickyTh(1) : thCls} style={cw.colStyle(c.key)}>
                       {c.sort ? <button type="button" onClick={() => setSort(sort === `-${c.sort}` ? c.sort! : `-${c.sort}`)} className="hover:text-slate-800 inline-flex items-center gap-1">
                         {c.label}{sort.replace(/^-/, "") === c.sort ? (sort.startsWith("-") ? " ↓" : " ↑") : ""}</button> : c.label}
+                      <ColResizer {...cw.handle(c.key)} />
                     </th>
                   ))}
                   <th className={cx(thCls, "w-14 text-center")}>Actions</th>
@@ -528,9 +530,9 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
                 {rows.map((r) => {
                   const on = checked.has(key(r));
                   return (
-                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("cursor-pointer transition-colors", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50/70")}>
-                      <td className={tdCls}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} /></td>
-                      {shown.map((c) => <td key={c.key} className={tdCls}>{cell(c.key, r)}</td>)}
+                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer transition-colors", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
+                      <td className={stickyTd(0, on)}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} /></td>
+                      {shown.map((c) => <td key={c.key} className={c.key === "company" ? stickyTd(1, on) : tdCls} style={cw.colStyle(c.key)}>{cell(c.key, r)}</td>)}
                       <td className={cx(tdCls, "text-center")} onClick={(e) => e.stopPropagation()}>
                         <KebabMenu trigger={<MoreVertical size={17} />} items={[
                           { label: "View company", icon: Eye, onClick: () => ctx.openAccount(r) },

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown, Globe, Plus, UserRound, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
@@ -17,7 +18,7 @@ export type Summary = {
 export type AccountRow = {
   projectId: string; domain: string; name: string; owner: string; industry: string; location: string; country: string;
   employees: string; revenue: string; tech: string[]; leads: number; stage: string;
-  score: number | null; confidence: Confidence | null; status: FitStatus | null; missing: string[];
+  score: number | null; confidence: Confidence | null; status: FitStatus | null; missing: string[]; reason?: string;
   state: "candidate" | "active" | "rejected" | "archived" | null; priority: TalPriority | null;
   profileId: string; profileName: string; updatedAt: string | null; addedToTalAt: string | null;
 };
@@ -68,7 +69,8 @@ export function scoreCls(n: number | null): string {
   return "bg-rose-50 text-rose-600";
 }
 
-export function ScorePill({ n, size = 40 }: { n: number | null; size?: number }) {
+export function ScorePill({ n, size = 40, reason }: { n: number | null; size?: number; reason?: string }) {
+  const [tip, setTip] = useState<{ x: number; y: number; below: boolean } | null>(null);
   const has = n != null && n > 0;
   if (!has) return <span className="inline-flex items-center h-7 px-2 rounded-lg bg-slate-100 text-[12px] font-semibold text-slate-500 whitespace-nowrap">Not scored</span>;
   const v = Math.max(0, Math.min(100, Math.round(n as number)));
@@ -77,12 +79,24 @@ export function ScorePill({ n, size = 40 }: { n: number | null; size?: number })
   const c = 2 * Math.PI * r;
   const tone = v >= 80 ? { ring: "#16A34A", text: "text-emerald-700", bg: "#F0FDF4" } : v >= 60 ? { ring: "#D97706", text: "text-amber-700", bg: "#FFFBEB" } : { ring: "#DC2626", text: "text-rose-700", bg: "#FEF2F2" };
   return (
-    <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }} title={`ICP fit ${v} of 100`} aria-label={`ICP fit ${v}`}>
+    <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }} aria-label={`ICP fit ${v}`} tabIndex={reason !== undefined ? 0 : undefined}
+      onMouseEnter={(e) => { if (reason === undefined) return; const r = e.currentTarget.getBoundingClientRect(); setTip({ x: r.left + r.width / 2, y: r.top, below: r.top < 170 }); }}
+      onMouseLeave={() => setTip(null)}
+      onFocus={(e) => { if (reason === undefined) return; const r = e.currentTarget.getBoundingClientRect(); setTip({ x: r.left + r.width / 2, y: r.top, below: r.top < 170 }); }}
+      onBlur={() => setTip(null)}>
       <svg width={size} height={size} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill={tone.bg} stroke="#E2E8F0" strokeWidth={stroke} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={tone.ring} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
       </svg>
       <span className={cx("absolute inset-0 grid place-items-center tabular-nums font-bold tracking-tight", tone.text)} style={{ fontSize: v === 100 ? size * 0.3 : size * 0.34 }}>{v}</span>
+      {tip && typeof document !== "undefined" && createPortal(
+        <span role="tooltip" className="fixed z-[100] w-max max-w-[320px] rounded-lg bg-slate-900 px-3 py-2 text-left text-[12.5px] leading-snug text-white shadow-xl pointer-events-none"
+          style={{ left: Math.min(Math.max(12, tip.x - 160), window.innerWidth - 332), top: tip.below ? tip.y + size + 8 : undefined, bottom: tip.below ? undefined : window.innerHeight - tip.y + 8 }}>
+          <span className="block font-semibold mb-0.5">ICP fit {v}/100</span>
+          <span className="block text-slate-200">{reason?.trim() || "No explanation recorded"}</span>
+        </span>,
+        document.body,
+      )}
     </span>
   );
 }
@@ -236,12 +250,66 @@ export function TableShell({ children }: { children: ReactNode }) {
 
 export const thCls = "sticky top-0 z-10 px-5 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap bg-slate-50 shadow-[inset_0_-1px_0_#e2e8f0]";
 
+const stickyBase = "sticky top-0 z-20 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap bg-slate-50";
+export function stickyTh(col: 0 | 1, extra?: string) {
+  return cx(stickyBase, col === 0 ? "left-0 w-12 min-w-[48px] max-w-[48px] px-4 shadow-[inset_0_-1px_0_#e2e8f0]" : "left-12 px-5 shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]", extra);
+}
+export function stickyTd(col: 0 | 1, selected?: boolean, extra?: string) {
+  return cx("sticky z-[5] py-3.5 text-[13.5px] text-slate-700 border-b border-slate-100 align-middle",
+    col === 0 ? "left-0 w-12 min-w-[48px] max-w-[48px] px-4" : "left-12 px-5 shadow-[inset_-1px_0_0_#e2e8f0]",
+    selected ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50", extra);
+}
+
+export function useColumnWidths(tableKey: string) {
+  const storeKey = `harvin:colw:${tableKey}`;
+  const [widths, setWidths] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try { const raw = window.localStorage.getItem(storeKey); if (raw) setWidths(JSON.parse(raw) as Record<string, number>); } catch {}
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [storeKey]);
+  const setWidth = useCallback((col: string, w: number | null) => {
+    setWidths((prev) => {
+      const next = { ...prev };
+      if (w == null) delete next[col]; else next[col] = Math.round(w);
+      try { window.localStorage.setItem(storeKey, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  }, [storeKey]);
+  const colStyle = useCallback((col: string): CSSProperties | undefined => (widths[col] ? { width: widths[col], minWidth: widths[col], maxWidth: widths[col] } : undefined), [widths]);
+  const handle = useCallback((col: string) => ({ onResize: (w: number) => setWidth(col, w), onReset: () => setWidth(col, null) }), [setWidth]);
+  return { widths, setWidth, colStyle, handle };
+}
+
+export function ColResizer({ onResize, onReset }: { onResize: (w: number) => void; onReset: () => void }) {
+  const [drag, setDrag] = useState(false);
+  const start = (e: React.PointerEvent<HTMLSpanElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const th = e.currentTarget.parentElement;
+    if (!th) return;
+    const startX = e.clientX;
+    const startW = th.getBoundingClientRect().width;
+    setDrag(true);
+    const move = (ev: PointerEvent) => onResize(Math.max(80, Math.min(600, startW + ev.clientX - startX)));
+    const up = () => { setDrag(false); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return (
+    <span role="separator" aria-orientation="vertical" aria-label="Resize column" title="Drag to resize, double-click to reset"
+      onPointerDown={start} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); onReset(); }}
+      className={cx("absolute right-0 top-0 h-full w-1.5 cursor-col-resize select-none touch-none z-30 transition-colors", drag ? "bg-[#C94C1E]/60" : "hover:bg-slate-300")} />
+  );
+}
+
 const hrefOf = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`);
 
 
-const iconBtn = "inline-grid place-items-center w-6 h-6 rounded-md border border-slate-200 bg-white text-slate-500 hover:text-[#0A66C2] hover:border-slate-300 shrink-0 transition-colors";
+const iconBtn = "inline-grid place-items-center w-5 h-5 rounded-[5px] border border-slate-200 bg-white text-slate-500 hover:text-[#0A66C2] hover:border-slate-300 shrink-0 transition-colors";
 
-export function LinkedInLink({ url, label, size = 22 }: { url?: string; label: string; size?: number }) {
+export function LinkedInLink({ url, label, size = 16 }: { url?: string; label: string; size?: number }) {
   if (!url) return null;
   return (
     <a href={hrefOf(url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={label} title={label}
@@ -258,7 +326,7 @@ export function WebsiteLink({ domain, label }: { domain?: string; label: string 
   if (!domain) return null;
   return (
     <a href={hrefOf(domain)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={label} title={label} className={cx(iconBtn, "hover:text-slate-800")}>
-      <Globe size={13} />
+      <Globe size={12} />
     </a>
   );
 }

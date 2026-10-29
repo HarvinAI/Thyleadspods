@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Loader2, Radar, Search, Users, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { Checkbox, CompanyLinks, ScorePill } from "@/components/enterprise/data-building/shared";
+import { Checkbox, ColResizer, CompanyLinks, ScorePill, useColumnWidths } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import type { Run } from "@/components/enterprise/data-building/build-view";
 
@@ -23,6 +23,7 @@ const NO_FUNDING = "__none__";
 const live = (s: string) => s === "queued" || s === "running";
 
 export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; runId: string; onDone: () => void; onPicked?: (domains: string[]) => void }) {
+  const cw = useColumnWidths("pick-accounts");
   const [run, setRun] = useState<Run | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
   const [tick, setTick] = useState(0);
@@ -175,26 +176,26 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
         </div>
         <div className="overflow-auto max-h-[calc(100vh-280px)]">
           <table className="w-full min-w-[980px]">
-            <thead className="sticky top-0 z-10"><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50 border-b border-slate-200">
-              <th className="px-4 py-3 w-12"><Checkbox label="Select all shown" checked={allVisibleOn} indeterminate={!allVisibleOn && visible.some((i) => picked.has(i.domain))}
+            <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_#e2e8f0]">
+              <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all shown" checked={allVisibleOn} indeterminate={!allVisibleOn && visible.some((i) => picked.has(i.domain))}
                 onChange={() => setPicked((s) => { const n = new Set(s); if (allVisibleOn) visible.forEach((i) => n.delete(i.domain)); else visible.forEach((i) => n.add(i.domain)); return n; })} /></th>
-              <th className="px-4 py-3">Company</th><th className="px-4 py-3">Fit</th><th className="px-4 py-3">Industry</th><th className="px-4 py-3">Employees</th><th className="px-4 py-3">Revenue</th><th className="px-4 py-3">Funding</th><th className="px-4 py-3">Location</th><th className="px-4 py-3">Why</th>
+              <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th><th className="px-4 py-3" style={cw.colStyle("fit")}>Fit<ColResizer {...cw.handle("fit")} /></th><th className="px-4 py-3" style={cw.colStyle("industry")}>Industry<ColResizer {...cw.handle("industry")} /></th><th className="px-4 py-3" style={cw.colStyle("employees")}>Employees<ColResizer {...cw.handle("employees")} /></th><th className="px-4 py-3" style={cw.colStyle("revenue")}>Revenue<ColResizer {...cw.handle("revenue")} /></th><th className="px-4 py-3" style={cw.colStyle("funding")}>Funding<ColResizer {...cw.handle("funding")} /></th><th className="px-4 py-3" style={cw.colStyle("location")}>Location<ColResizer {...cw.handle("location")} /></th><th className="px-4 py-3" style={cw.colStyle("why")}>Why<ColResizer {...cw.handle("why")} /></th>
             </tr></thead>
             <tbody>
               {visible.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-[13.5px] text-slate-500">No companies match.</td></tr>}
               {visible.map((i) => {
                 const on = picked.has(i.domain);
                 return (
-                  <tr key={i.domain} onClick={() => toggle(i.domain)} className={cx("border-t border-slate-100 text-[13px] cursor-pointer", on ? "bg-slate-50" : "hover:bg-slate-50/60")}>
-                    <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}><Checkbox label={`Select ${i.name}`} checked={on} onChange={() => toggle(i.domain)} /></td>
-                    <td className="px-4 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{i.name}</span><CompanyLinks linkedin={i.linkedin} domain={i.domain} name={i.name} /></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
-                    <td className="px-4 py-2.5"><ScorePill n={i.score} /></td>
-                    <td className="px-4 py-2.5 text-slate-700 max-w-[200px] truncate">{i.industry || "Not available"}</td>
-                    <td className="px-4 py-2.5 text-slate-700 tabular-nums">{i.employees || "Not available"}</td>
-                    <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{i.revenue || "Not available"}</td>
-                    <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{i.funding || "Not available"}</td>
-                    <td className="px-4 py-2.5 text-slate-700 max-w-[180px] truncate">{i.location || "Not available"}</td>
-                    <td className="px-4 py-2.5 text-slate-500 max-w-[320px] truncate" title={i.reason}>{i.reason || "Not available"}</td>
+                  <tr key={i.domain} onClick={() => toggle(i.domain)} className={cx("group border-t border-slate-100 text-[13px] cursor-pointer", on ? "bg-slate-50" : "hover:bg-slate-50")}>
+                    <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-2.5", on ? "bg-slate-50" : "bg-white group-hover:bg-slate-50")} onClick={(e) => e.stopPropagation()}><Checkbox label={`Select ${i.name}`} checked={on} onChange={() => toggle(i.domain)} /></td>
+                    <td className={cx("sticky left-12 z-[5] px-4 py-2.5 shadow-[inset_-1px_0_0_#e2e8f0]", on ? "bg-slate-50" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{i.name}</span><CompanyLinks linkedin={i.linkedin} domain={i.domain} name={i.name} /></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
+                    <td className="px-4 py-2.5" style={cw.colStyle("fit")}><ScorePill n={i.score} reason={i.reason || ""} /></td>
+                    <td className="px-4 py-2.5 text-slate-700 max-w-[200px] truncate" style={cw.colStyle("industry")}>{i.industry || "Not available"}</td>
+                    <td className="px-4 py-2.5 text-slate-700 tabular-nums" style={cw.colStyle("employees")}>{i.employees || "Not available"}</td>
+                    <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap" style={cw.colStyle("revenue")}>{i.revenue || "Not available"}</td>
+                    <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap" style={cw.colStyle("funding")}>{i.funding || "Not available"}</td>
+                    <td className="px-4 py-2.5 text-slate-700 max-w-[180px] truncate" style={cw.colStyle("location")}>{i.location || "Not available"}</td>
+                    <td className="px-4 py-2.5 text-slate-500 max-w-[320px] truncate" style={cw.colStyle("why")} title={i.reason}>{i.reason || "Not available"}</td>
                   </tr>
                 );
               })}

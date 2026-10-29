@@ -5,7 +5,7 @@ import { Briefcase, Building2, Download, Search, SlidersHorizontal, Users, X, Co
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, Modal, Pager, PrimaryBtn, downloadCsv, inputCls } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, LinkedInLink, PersonAvatar, SelectAllBar, TableShell, TagInput, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, ColResizer, LinkedInLink, PersonAvatar, SelectAllBar, TableShell, TagInput, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import { Field2, Range, Toggle } from "@/components/enterprise/data-building/active-tal";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { DbStat, FilterSelect } from "@/components/enterprise/data-building/candidates";
@@ -95,6 +95,7 @@ function LeadFilters({ data, value, onApply, onClose }: { data: Resp | null; val
 const dash = <span className="text-[12.5px] text-slate-400">Not available</span>;
 
 export default function DbLeads({ ctx }: { ctx: Ctx }) {
+  const cw = useColumnWidths("discover-people");
   const [segment, setSegment] = useState<"all" | "new">("all");
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
@@ -193,9 +194,9 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
           <table className="w-full min-w-[1200px]">
             <thead>
               <tr>
-                <th className={cx(thCls, "w-12")}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
+                <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
                   onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-                <th className={thCls}>Person</th><th className={thCls}>Company</th><th className={thCls}>Title</th><th className={thCls}>Email</th><th className={thCls}>Phone</th><th className={thCls}>Location</th><th className={thCls}>{data?.head ? "SDR" : "Owner"}</th>
+                <th className={stickyTh(1)} style={cw.colStyle("person")}>Person<ColResizer {...cw.handle("person")} /></th><th className={thCls} style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th><th className={thCls} style={cw.colStyle("title")}>Title<ColResizer {...cw.handle("title")} /></th><th className={thCls} style={cw.colStyle("email")}>Email<ColResizer {...cw.handle("email")} /></th><th className={thCls} style={cw.colStyle("phone")}>Phone<ColResizer {...cw.handle("phone")} /></th><th className={thCls} style={cw.colStyle("location")}>Location<ColResizer {...cw.handle("location")} /></th><th className={thCls}>{data?.head ? "SDR" : "Owner"}</th>
               </tr>
             </thead>
             <tbody>
@@ -205,19 +206,19 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                 const contactInfo = { name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees };
                 const on = picked.has(rk(l));
                 return (
-                  <tr key={rk(l)} className={on ? "bg-[#FFFAF7]" : "hover:bg-slate-50/70"}>
-                    <td className={tdCls}><Checkbox label={`Select ${l.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
-                    <td className={tdCls}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={32} /><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span><LinkedInLink url={l.linkedin} label={`${l.name} on LinkedIn`} /></span></td>
-                    <td className={tdCls}>
-                      <button type="button" onClick={() => ctx.openAccount({ projectId: l.projectId, domain: l.accountDomain })} className="flex items-center gap-2.5 min-w-0 text-left group">
+                  <tr key={rk(l)} className={cx("group", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
+                    <td className={stickyTd(0, on)}><Checkbox label={`Select ${l.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
+                    <td className={stickyTd(1, on)} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={32} /><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span><LinkedInLink url={l.linkedin} label={`${l.name} on LinkedIn`} /></span></td>
+                    <td className={tdCls} style={cw.colStyle("company")}>
+                      <button type="button" onClick={() => ctx.openAccount({ projectId: l.projectId, domain: l.accountDomain })} className="flex items-center gap-2.5 min-w-0 text-left group/acct">
                         <Logo domain={l.accountDomain} name={l.accountName} size={26} rounded="rounded-md" />
-                        <span className="min-w-0"><span className="flex items-center gap-1.5"><span className="block font-medium text-slate-800 truncate max-w-[190px] group-hover:underline">{l.accountName || l.accountDomain}</span>{l.inTal && <span className="shrink-0 h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center">Target</span>}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[190px]">{l.accountDomain}</span></span>
+                        <span className="min-w-0"><span className="flex items-center gap-1.5"><span className="block font-medium text-slate-800 truncate max-w-[190px] group-hover/acct:underline">{l.accountName || l.accountDomain}</span>{l.inTal && <span className="shrink-0 h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center">Target</span>}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[190px]">{l.accountDomain}</span></span>
                       </button>
                     </td>
-                    <td className={cx(tdCls, "max-w-[220px]")}><span className="block truncate" title={l.title}>{l.title || dash}</span></td>
-                    <td className={tdCls}>{l.email ? <span className="text-slate-800">{l.email}</span> : <RevealContact kind="email" projectId={l.projectId} contact={contactInfo} />}</td>
-                    <td className={tdCls}>{l.phone ? <span className="text-slate-800 tabular-nums">{l.phone}</span> : <RevealContact kind="phone" projectId={l.projectId} contact={contactInfo} />}</td>
-                    <td className={cx(tdCls, "max-w-[180px]")}><span className="block truncate">{l.location || dash}</span></td>
+                    <td className={cx(tdCls, "max-w-[220px]")} style={cw.colStyle("title")}><span className="block truncate" title={l.title}>{l.title || dash}</span></td>
+                    <td className={tdCls} style={cw.colStyle("email")}>{l.email ? <span className="text-slate-800">{l.email}</span> : <RevealContact kind="email" projectId={l.projectId} contact={contactInfo} />}</td>
+                    <td className={tdCls} style={cw.colStyle("phone")}>{l.phone ? <span className="text-slate-800 tabular-nums">{l.phone}</span> : <RevealContact kind="phone" projectId={l.projectId} contact={contactInfo} />}</td>
+                    <td className={cx(tdCls, "max-w-[180px]")} style={cw.colStyle("location")}><span className="block truncate">{l.location || dash}</span></td>
                     <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")}>{l.owner || dash}</td>
                   </tr>
                 );

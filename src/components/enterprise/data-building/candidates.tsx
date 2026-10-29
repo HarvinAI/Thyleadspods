@@ -12,7 +12,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, downloadCsv, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
-  Btn, Checkbox, CompanyLinks, EmptyState, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
+  Btn, Checkbox, ColResizer, CompanyLinks, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -149,6 +149,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
     return () => window.clearTimeout(t);
   }, [colKey]);
   const persistCols = (next: string[]) => { setHidden(next); try { localStorage.setItem(colKey, JSON.stringify(next)); } catch {} };
+  const cw = useColumnWidths("discover-companies");
   const show = (k: string) => !hidden.includes(k);
 
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
@@ -294,17 +295,17 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
             <table className="w-full min-w-[1340px]">
               <thead>
                 <tr>
-                  <th className={cx(thCls, "w-12")}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((r) => checked.has(key(r)))}
+                  <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((r) => checked.has(key(r)))}
                     onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) rows.forEach((r) => n.delete(key(r))); else rows.forEach((r) => n.set(key(r), r)); return n; })} /></th>
-                  <th className={thCls}><button type="button" onClick={() => setSort(sort === "name" ? "-name" : "name")} className="hover:text-slate-800">Company</button></th>
-                  <th className={thCls}><button type="button" onClick={() => setSort(sort === "-score" ? "score" : "-score")} className="hover:text-slate-800">ICP fit {sort.endsWith("score") ? (sort.startsWith("-") ? "↓" : "↑") : ""}</button></th>
-                  {show("industry") && <th className={thCls}>Industry</th>}
-                  {show("employees") && <th className={thCls}>Employees</th>}
-                  {show("revenue") && <th className={thCls}>Revenue</th>}
-                  {show("hq") && <th className={thCls}>Headquarters</th>}
-                  {show("leads") && <th className={thCls}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">People</button></th>}
-                  {show("signals") && <th className={thCls}>Signals</th>}
-                  {show("owner") && <th className={thCls}>{data?.head ? "SDR" : "Stage"}</th>}
+                  <th className={stickyTh(1)} style={cw.colStyle("name")}><button type="button" onClick={() => setSort(sort === "name" ? "-name" : "name")} className="hover:text-slate-800">Company</button><ColResizer {...cw.handle("name")} /></th>
+                  <th className={thCls} style={cw.colStyle("fit")}><button type="button" onClick={() => setSort(sort === "-score" ? "score" : "-score")} className="hover:text-slate-800">ICP fit {sort.endsWith("score") ? (sort.startsWith("-") ? "↓" : "↑") : ""}</button><ColResizer {...cw.handle("fit")} /></th>
+                  {show("industry") && <th className={thCls} style={cw.colStyle("industry")}>Industry<ColResizer {...cw.handle("industry")} /></th>}
+                  {show("employees") && <th className={thCls} style={cw.colStyle("employees")}>Employees<ColResizer {...cw.handle("employees")} /></th>}
+                  {show("revenue") && <th className={thCls} style={cw.colStyle("revenue")}>Revenue<ColResizer {...cw.handle("revenue")} /></th>}
+                  {show("hq") && <th className={thCls} style={cw.colStyle("hq")}>Headquarters<ColResizer {...cw.handle("hq")} /></th>}
+                  {show("leads") && <th className={thCls} style={cw.colStyle("leads")}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">People</button><ColResizer {...cw.handle("leads")} /></th>}
+                  {show("signals") && <th className={thCls} style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>}
+                  {show("owner") && <th className={thCls} style={cw.colStyle("owner")}>{data?.head ? "SDR" : "Stage"}<ColResizer {...cw.handle("owner")} /></th>}
                   <th className={cx(thCls, "w-12")} />
                 </tr>
               </thead>
@@ -316,9 +317,9 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                   const inTal = r.state === "active";
                   const hq = r.hq || [r.location, r.country].filter((x, i, a) => x && a.indexOf(x) === i).join(", ");
                   return (
-                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("cursor-pointer transition-colors", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50/70")}>
-                      <td className={tdCls}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} /></td>
-                      <td className={tdCls}>
+                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer transition-colors", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
+                      <td className={stickyTd(0, on)}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} /></td>
+                      <td className={stickyTd(1, on)} style={cw.colStyle("name")}>
                         <span className="flex items-center gap-3 min-w-0">
                           <Logo domain={r.domain} name={r.name} size={32} rounded="rounded-lg" />
                           <span className="min-w-0">
@@ -326,29 +327,29 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                           </span>
                         </span>
                       </td>
-                      <td className={tdCls}><ScorePill n={r.score} /></td>
+                      <td className={tdCls} style={cw.colStyle("fit")}><ScorePill n={r.score} reason={r.reason || ""} /></td>
                       {show("industry") && (
-                      <td className={cx(tdCls, "max-w-[200px]")}>
+                      <td className={cx(tdCls, "max-w-[200px]")} style={cw.colStyle("industry")}>
                         {r.industry || r.category ? <span className="block min-w-0"><span className="block truncate text-slate-800">{r.industry || r.category}</span>{r.industry && r.category && r.category !== r.industry && <span className="block truncate text-[12px] text-slate-400">{r.category}</span>}</span> : dash}
                       </td>
                       )}
                       {show("employees") && (
-                      <td className={cx(tdCls, "tabular-nums")}>{r.employees || dash}</td>
+                      <td className={cx(tdCls, "tabular-nums")} style={cw.colStyle("employees")}>{r.employees || dash}</td>
                       )}
                       {show("revenue") && (
-                      <td className={cx(tdCls, "tabular-nums")}>{r.revenue || dash}</td>
+                      <td className={cx(tdCls, "tabular-nums")} style={cw.colStyle("revenue")}>{r.revenue || dash}</td>
                       )}
                       {show("hq") && (
-                      <td className={cx(tdCls, "max-w-[220px]")}><span className="block truncate" title={hq}>{hq || dash}</span></td>
+                      <td className={cx(tdCls, "max-w-[220px]")} style={cw.colStyle("hq")}><span className="block truncate" title={hq}>{hq || dash}</span></td>
                       )}
                       {show("leads") && (
-                      <td className={cx(tdCls, "tabular-nums")}>{r.leads ? r.leads.toLocaleString() : dash}</td>
+                      <td className={cx(tdCls, "tabular-nums")} style={cw.colStyle("leads")}>{r.leads ? r.leads.toLocaleString() : dash}</td>
                       )}
                       {show("signals") && (
-                      <td className={tdCls} onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={r.domain} name={r.name} /></td>
+                      <td className={tdCls} style={cw.colStyle("signals")} onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={r.domain} name={r.name} /></td>
                       )}
                       {show("owner") && (
-                      <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")}>{data?.head ? r.owner : r.stage}</td>
+                      <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")} style={cw.colStyle("owner")}>{data?.head ? r.owner : r.stage}</td>
                       )}
                       <td className={tdCls} onClick={(e) => e.stopPropagation()}>
                         <KebabMenu trigger={<MoreVertical size={17} />} items={[
