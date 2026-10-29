@@ -129,7 +129,6 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const [panel, setPanel] = useState<Record<string, string>>(() => { const out: Record<string, string> = {}; const pr = params.get("profile"); if (pr) out.profile = pr; return out; });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const profile = panel.profile && !panel.profile.includes("|") ? panel.profile : "";
-  const setP = (k: string, v: string) => { setPanel((x) => { const n = { ...x }; if (v) n[k] = v; else delete n[k]; return n; }); setPage(1); };
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
   const [view, setView] = useState<View>({ ...NO_VIEW, status: params.get("status") || "" });
