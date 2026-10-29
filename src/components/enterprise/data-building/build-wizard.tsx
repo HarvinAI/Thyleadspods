@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronDown, Loader2, Pencil, Plus } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { dbPost, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
-import IcpForm, { EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, icpErrors, targetingErrors, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
+import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, icpErrors, targetingErrors, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
 import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -108,7 +108,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [leadMode] = useState<"all" | "selected">("all");
   const [leadPlaces, setLeadPlaces] = useState<string[]>([]);
   const [perAccount, setPerAccount] = useState(5);
-  const [addons, setAddons] = useState<string[]>([]);
+  const [targetSource, setTargetSource] = useState<"" | "new" | "saved">("");
   const [collectLeads, setCollectLeads] = useState<string[]>(LEAD_PROFILE.map((f) => f.key));
   const [collectAccts, setCollectAccts] = useState<string[]>(ACCOUNT_PROFILE.map((f) => f.key));
   const [runId, setRunId] = useState("");
@@ -148,6 +148,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       ];
   const cur = steps[Math.min(step, steps.length - 1)]?.key || "upload";
   const final = cleanDraft(icp);
+  const addons = Array.from(new Set(final.criteria.map((k) => CRITERION_ADDON[k]).filter((k): k is string => !!k)));
 
   const acctRows = useMemo(() => (accounts ? canonicalRows("accounts", accounts) : []), [accounts]);
   const leadRows = useMemo(() => (leads ? canonicalRows("leads", leads) : []), [leads]);
@@ -188,7 +189,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       if (scoring && !profileId) e.profile = "Choose the ICP to score against, or untick scoring.";
     }
     if (key === "titles" && titles.length === 0) e.titles = "Add at least one lead title.";
-    if (key === "target") Object.assign(e, targetingErrors(icp));
+    if (key === "target") { if (journey === "generate" && !targetSource) e.targetSource = "Start a new target profile or choose a saved one."; else Object.assign(e, targetingErrors(icp)); }
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -223,7 +224,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: true, leadMode: "selected", profileId: final.profileId, icp: { ...final, businessModel: "", titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
+      ? { journey, scoring: true, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
       : {
         journey, scoring, profileId: scoring ? profileId : "", leadMode: leadsOnly ? "none" : scoring ? leadMode : "all",
         icp: { titles: leadsOnly ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
@@ -257,24 +258,6 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         className="h-10 w-[200px] px-3 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
       </select>
-    </Section>
-  );
-  const addonBlock = (
-    <Section title="Add-on columns" sub="Premium columns Harvin fills for every strong-fit account. Each costs 1 credit per account where a value is found."
-      action={<span className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[12.5px] font-semibold whitespace-nowrap", addons.length ? "border-[#F0C9B5] bg-[#FBEEE7] text-[#C94C1E]" : "border-slate-200 bg-slate-50 text-slate-500")}>
-        {addons.length ? `${addons.length} selected · up to ${addons.length} credit${addons.length === 1 ? "" : "s"} per strong-fit account` : "No add-ons · 0 credits"}
-      </span>}>
-      <div className="flex flex-wrap gap-2">
-        {ACCOUNT_FIELDS.filter((f) => f.premium).map((f) => {
-          const on = addons.includes(f.key);
-          return (
-            <button key={f.key} type="button" aria-pressed={on} onClick={() => setAddons(on ? addons.filter((k) => k !== f.key) : [...addons, f.key])}
-              className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>
-              {on ? <Check size={13} /> : <Plus size={13} />}{f.label}
-            </button>
-          );
-        })}
-      </div>
     </Section>
   );
   const leadLocationBlock = (
@@ -385,11 +368,45 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
           </>
         )}
 
-        {cur === "target" && (
-          <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} profiles={profiles.map((p) => ({ id: p.id, name: p.name }))}
-            onPickProfile={(id) => { const p = profiles.find((x) => x.id === id); setIcp(p ? draftFromProfile(p) : { ...EMPTY_ICP }); }} />
+        {cur === "target" && !targetSource && (
+          <Section title="Target profile" sub="Start a new one or reuse a saved profile.">
+            <div className="grid grid-cols-1 @min-[760px]:grid-cols-2 gap-4">
+              <button type="button" onClick={() => { setIcp({ ...EMPTY_ICP, criteria: [] }); setTargetSource("new"); setErrors({}); }}
+                className="flex items-start gap-3 text-left rounded-xl border border-slate-200 bg-white px-4 py-4 hover:border-[#F0C9B5] hover:bg-[#FDF8F5] transition-colors">
+                <span className="w-9 h-9 rounded-lg bg-[#FBEEE7] text-[#C94C1E] grid place-items-center shrink-0"><Plus size={17} /></span>
+                <span className="min-w-0">
+                  <span className="block text-[14px] font-semibold text-slate-900">New target profile</span>
+                  <span className="block text-[12.5px] text-slate-500 mt-0.5">Set industries, geography, size and any other filters from scratch.</span>
+                </span>
+              </button>
+              <div className="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                <span className="block text-[14px] font-semibold text-slate-900">Use a saved profile</span>
+                <span className="block text-[12.5px] text-slate-500 mt-0.5 mb-2.5">{profiles.length ? "Pick one to start from its criteria." : "You don't have a saved profile yet."}</span>
+                {profiles.length > 0 && (
+                  <span className="relative block">
+                    <select value="" aria-label="Saved target profile" onChange={(e) => { const p = profiles.find((x) => x.id === e.target.value); if (p) { setIcp(draftFromProfile(p)); setTargetSource("saved"); setErrors({}); } }}
+                      className="appearance-none w-full h-10 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13.5px] text-slate-800 focus:outline-none focus:border-slate-500">
+                      <option value="">Choose a saved profile…</option>
+                      {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                    <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  </span>
+                )}
+              </div>
+            </div>
+            {errors.targetSource && <p className="mt-3 text-[12.5px] text-rose-600">{errors.targetSource}</p>}
+          </Section>
         )}
-        {cur === "target" && addonBlock}
+        {cur === "target" && targetSource && (
+          <>
+            <div className="flex items-center justify-between gap-3 -mb-2">
+              <p className="text-[13px] text-slate-600">{targetSource === "saved" && icp.name ? <>Using saved profile <span className="font-semibold text-slate-900">{icp.name}</span></> : "New target profile"}</p>
+              <button type="button" onClick={() => { setTargetSource(""); setErrors({}); }} className="text-[13px] font-semibold text-[#C94C1E] hover:underline">Change</button>
+            </div>
+            <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} profiles={profiles.map((p) => ({ id: p.id, name: p.name }))}
+              onPickProfile={(id) => { const p = profiles.find((x) => x.id === id); setIcp(p ? draftFromProfile(p) : { ...EMPTY_ICP, criteria: [] }); setTargetSource(p ? "saved" : "new"); }} />
+          </>
+        )}
 
         {cur === "pick" && runId && (journey === "generate"
           ? <BuildPick ctx={ctx} runId={runId} onDone={() => onStarted(runId)} onPicked={(d) => { setChosen(d); setStep(3); setMaxStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); }} />

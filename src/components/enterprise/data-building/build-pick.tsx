@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Loader2, Radar, Search, Users, X } from "lucide-react";
+import { Check, CheckCircle2, Loader2, Search, Users, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Checkbox, ColResizer, CompanyLinks, ScorePill, useColumnWidths } from "@/components/enterprise/data-building/shared";
@@ -84,44 +84,42 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   if (!run || live(run.status)) {
     const stages = (run?.stages || []).filter((st) => st.key !== "find_leads" && st.key !== "enrich_leads");
     const done = stages.filter((st) => st.status === "done" || st.status === "skipped").length;
-    const pct = stages.length ? Math.round((done / stages.length) * 100) : 4;
+    const pct = stages.length ? Math.round((done / stages.length) * 100) : 0;
     const cur = stages.find((st) => st.status === "running");
     const found = Number(run?.counts?.discovered || 0);
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <div className="px-6 py-6 flex flex-wrap items-center gap-5 bg-gradient-to-r from-[#FEF6F1] to-white border-b border-slate-100">
-          <span className="relative w-16 h-16 grid place-items-center shrink-0">
-            <span className="absolute inset-0 rounded-full bg-[#C94C1E]/15 animate-ping" />
-            <span className="absolute inset-2 rounded-full bg-[#C94C1E]/20 animate-pulse" />
-            <span className="relative w-10 h-10 rounded-full bg-[#C94C1E] text-white grid place-items-center shadow-lg shadow-[#C94C1E]/30"><Radar size={20} className="animate-[spin_3s_linear_infinite]" /></span>
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[17px] font-semibold text-slate-900">Finding and scoring companies</h2>
-            <p className="text-[13px] text-slate-600 mt-0.5">{cur ? `${cur.label}${cur.detail ? ` · ${cur.detail}` : ""}` : "Getting started…"}</p>
+      <div className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+        <div className="flex flex-wrap items-start justify-between gap-4 px-6 pt-5">
+          <div className="min-w-0">
+            <h2 className="text-[16px] font-semibold text-slate-900">Finding companies</h2>
+            <p className="text-[13px] text-slate-500 mt-0.5">{cur ? `${cur.label}${cur.detail ? ` · ${cur.detail}` : ""}` : "Starting…"}</p>
           </div>
           <div className="text-right">
-            <p className="text-[28px] font-bold text-slate-900 tabular-nums leading-none">{found.toLocaleString()}</p>
+            <p className="text-[22px] font-semibold text-slate-900 tabular-nums leading-none">{found.toLocaleString()}</p>
             <p className="text-[12px] text-slate-500 mt-1">companies found</p>
           </div>
         </div>
-        <div className="px-6 py-5">
-          <div className="relative h-2.5 rounded-full bg-slate-100 overflow-hidden">
-            <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#E8875F] to-[#C94C1E] transition-all duration-700" style={{ width: `${Math.max(6, pct)}%` }} />
-            <div className="absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,rgba(255,255,255,0.55)_50%,transparent_75%)] bg-[length:200%_100%] animate-[shimmer_1.6s_linear_infinite]" />
-          </div>
-          <ol className="mt-5 grid gap-2.5 sm:grid-cols-2">
-            {stages.map((st) => (
-              <li key={st.key} className="flex items-center gap-2.5 text-[13px]">
-                {st.status === "done" || st.status === "skipped" ? <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
-                  : st.status === "running" ? <Loader2 size={16} className="text-[#C94C1E] animate-spin shrink-0" />
-                    : <span className="w-4 h-4 rounded-full border-2 border-slate-200 shrink-0" />}
-                <span className={cx(st.status === "running" ? "font-semibold text-slate-900" : st.status === "pending" ? "text-slate-400" : "text-slate-600")}>{st.label}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="text-[12.5px] text-slate-500 mt-5">No people are searched yet. When scoring finishes, the companies appear here, best fit first, for you to pick from. You can leave this page; the list keeps running.</p>
+        <div className="px-6 pt-4">
+          <div className="flex items-center justify-between text-[12px] text-slate-500 mb-1.5"><span>{done} of {stages.length || "…"} steps</span><span className="tabular-nums">{pct}%</span></div>
+          <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E] transition-[width] duration-500" style={{ width: `${pct}%` }} /></div>
         </div>
-        <style>{`@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}`}</style>
+        <ol className="flex flex-wrap items-center gap-x-2 gap-y-2 px-6 py-4">
+          {stages.map((st, i) => {
+            const ok = st.status === "done" || st.status === "skipped";
+            const now = st.status === "running";
+            return (
+              <li key={st.key} className="flex items-center gap-2">
+                {i > 0 && <span className={cx("w-6 h-px", ok || now ? "bg-[#C94C1E]/40" : "bg-slate-200")} />}
+                <span className={cx("w-5 h-5 rounded-full grid place-items-center text-[11px] font-semibold shrink-0", ok ? "bg-[#C94C1E] text-white" : now ? "border border-[#C94C1E] text-[#C94C1E]" : "border border-slate-300 text-slate-400")}>
+                  {ok ? <Check size={11} strokeWidth={3} /> : i + 1}
+                </span>
+                <span className={cx("text-[12.5px] whitespace-nowrap", now ? "font-semibold text-slate-900" : ok ? "text-slate-600" : "text-slate-400")}>{st.label}</span>
+                {now && <Loader2 size={12} className="animate-spin text-slate-400" />}
+              </li>
+            );
+          })}
+        </ol>
+        <p className="px-6 pb-5 text-[12.5px] text-slate-500 border-t border-slate-100 pt-3">No people are searched yet. When scoring finishes, the companies appear here, best fit first, for you to pick from. You can leave this page; the list keeps running.</p>
       </div>
     );
   }

@@ -19,16 +19,17 @@ export function anyAware(prev: string[], next: string[]): string[] {
 import { TITLE_SUGGESTIONS } from "@/lib/enterprise/build-fields";
 import { ALL_KNOWN_TITLES } from "@/lib/enterprise/sdr-watchlist-icp";
 
-export type CriterionKey = "size" | "geography" | "revenue" | "mau" | "technologies" | "stores" | "funding" | "business";
+export type CriterionKey = "size" | "geography" | "revenue" | "mau" | "technologies" | "stores" | "funding" | "business" | "category";
 
 export type IcpDraft = {
   profileId: string; name: string; customerProfile: string; industries: string[]; locations: string[];
   sizeMin: number | null; sizeMax: number | null; revenueMin: number | null; revenueMax: number | null; mauMin: number | null; mauMax: number | null;
   storesMin: number | null; storesMax: number | null;
-  technologies: string[]; businessModel: string; fundingStages: string[]; titles: string[]; criteria: CriterionKey[];
+  technologies: string[]; businessModel: string; fundingStages: string[]; titles: string[]; criteria: CriterionKey[]; categories: string[];
 };
 
-const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business"]);
+export const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business", "category"]);
+export const CRITERION_ADDON: Partial<Record<CriterionKey, string>> = { category: "category", business: "business_type", mau: "mau", stores: "store_count", funding: "funding_stage" };
 
 function PremiumBadge() {
   return <span className="inline-flex items-center h-[18px] px-1.5 rounded border border-[#F0C9B5] bg-[#FBEEE7] text-[10px] font-bold tracking-wide text-[#C94C1E] whitespace-nowrap">PREMIUM</span>;
@@ -43,12 +44,13 @@ export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }>
   { key: "stores", label: "Store count", hint: "Number of offline stores" },
   { key: "funding", label: "Funding stage", hint: "Seed, Series A, …" },
   { key: "business", label: "Business model", hint: "B2B, B2C, B2B2C" },
+  { key: "category", label: "Category", hint: "e.g. Skincare brand, Quick commerce" },
 ];
 
 export const EMPTY_ICP: IcpDraft = {
   profileId: "", name: "", customerProfile: "", industries: [], locations: [], sizeMin: null, sizeMax: null, revenueMin: null, revenueMax: null,
   mauMin: null, mauMax: null, storesMin: null, storesMax: null, technologies: [], businessModel: "B2B", fundingStages: [], titles: ["CEO", "CTO", "Head of Marketing", "VP of Sales"],
-  criteria: ["size", "geography", "business"],
+  criteria: ["size", "geography", "business"], categories: [],
 };
 
 type ProfileLike = IcpProfileDto & { mauMin?: number | null; mauMax?: number | null; storesMin?: number | null; storesMax?: number | null };
@@ -57,7 +59,7 @@ export function draftFromProfile(p: ProfileLike): IcpDraft {
   const d: IcpDraft = {
     profileId: p.id, name: p.name, customerProfile: p.customerProfile || p.description || "", industries: p.industries, locations: p.locations,
     sizeMin: p.sizeMin, sizeMax: p.sizeMax, revenueMin: p.revenueMin, revenueMax: p.revenueMax, mauMin: p.mauMin ?? null, mauMax: p.mauMax ?? null, storesMin: p.storesMin ?? null, storesMax: p.storesMax ?? null,
-    technologies: p.technologies, businessModel: p.businessModel || "", fundingStages: p.fundingStages || [], titles: p.titles?.length ? p.titles : EMPTY_ICP.titles, criteria: [],
+    technologies: p.technologies, businessModel: p.businessModel || "", fundingStages: p.fundingStages || [], titles: p.titles?.length ? p.titles : EMPTY_ICP.titles, criteria: [], categories: (p as ProfileLike & { categories?: string[] }).categories || [],
   };
   const on: CriterionKey[] = [];
   if (d.sizeMin != null || d.sizeMax != null) on.push("size");
@@ -68,6 +70,7 @@ export function draftFromProfile(p: ProfileLike): IcpDraft {
   if (d.storesMin != null || d.storesMax != null) on.push("stores");
   if (d.fundingStages.length) on.push("funding");
   if (d.businessModel) on.push("business");
+  if (d.categories.length) on.push("category");
   d.criteria = on;
   return d;
 }
@@ -84,6 +87,7 @@ export function cleanDraft(d: IcpDraft): IcpDraft {
     storesMin: on.has("stores") ? d.storesMin : null, storesMax: on.has("stores") ? d.storesMax : null,
     fundingStages: on.has("funding") ? d.fundingStages : [],
     businessModel: on.has("business") ? d.businessModel : "",
+    categories: on.has("category") ? d.categories : [],
   };
 }
 
@@ -103,6 +107,7 @@ export function icpErrors(d: IcpDraft): Record<string, string> {
 const INDUSTRIES = ["FinTech", "Payments", "SaaS", "Financial Services", "E-commerce", "D2C", "Healthcare", "EdTech", "Logistics", "Manufacturing", "Retail", "Insurance", "Banking", "IT Services", "Telecom", "Media", "Martech", "Real Estate", "Travel", "Gaming", "Cybersecurity", "AI / ML", "Beauty", "Consumer Goods", "Automotive", "Energy"];
 const LOCATIONS = ["India", "United States", "United Kingdom", "Singapore", "United Arab Emirates", "Germany", "Canada", "Australia", "Europe", "Southeast Asia", "Middle East"];
 const TECH = ["AWS", "Google Cloud", "Azure", "Stripe", "Razorpay", "MongoDB", "PostgreSQL", "Salesforce", "HubSpot", "Shopify", "Snowflake", "Kubernetes", "Segment", "Zendesk"];
+const CATEGORY_SUGGESTIONS = ["Skincare brand", "Beauty brand", "Fashion brand", "Food & beverage brand", "Quick commerce", "Marketplace", "Fintech app", "B2B SaaS", "Consumer electronics", "Home & furniture", "Health & wellness", "EdTech platform"];
 const FUNDING = ["Bootstrapped", "Seed", "Series A", "Series B", "Series C", "Series D+", "Public"];
 
 export function Label({ children, required, hint }: { children: ReactNode; required?: boolean; hint?: string }) {
@@ -308,7 +313,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
   const on = (k: CriterionKey) => value.criteria.includes(k);
   const remove = (k: CriterionKey) => onChange({ ...value, criteria: value.criteria.filter((x) => x !== k) });
   const targeting = variant === "targeting";
-  const criteria = targeting ? CRITERIA.filter((c) => c.key !== "business") : CRITERIA;
+  const criteria = CRITERIA;
   const ordered = criteria.filter((c) => on(c.key));
   const picker = profiles && profiles.length > 0 && onPickProfile ? (
     <span className="relative">
@@ -378,6 +383,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                 {c.key === "geography" && <TagInput value={value.locations} onChange={(v) => set("locations", anyAware(value.locations, v))} options={merge(options?.locations, ["Any", ...LOCATIONS, ...COUNTRIES.map((x) => x.name)])} placeholder="Add countries or regions" addLabel="Add location" />}
                 {c.key === "technologies" && <TagInput value={value.technologies} onChange={(v) => set("technologies", v)} options={merge(options?.tech, [...TECH, ...KNOWN_TECHNOLOGIES])} placeholder="Add technologies" addLabel="Add technology" />}
                 {c.key === "stores" && <RangeRow min={value.storesMin} max={value.storesMax} onMin={(v) => set("storesMin", v)} onMax={(v) => set("storesMax", v)} steps={STORE_STEPS} />}
+                {c.key === "category" && <TagInput value={value.categories} onChange={(v) => set("categories", v)} options={CATEGORY_SUGGESTIONS} placeholder="Add categories" addLabel="Add category" />}
                 {c.key === "funding" && <TagInput value={value.fundingStages} onChange={(v) => set("fundingStages", v)} options={FUNDING} placeholder="Add funding stages" addLabel="Add stage" />}
                 {c.key === "business" && (
                   <div className="flex flex-wrap gap-2 pt-1">
