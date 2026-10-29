@@ -19,6 +19,7 @@ export type CompanySignal = { type: SignalType; title: string; url: string; sour
 const KEEP = new Set<string>(SIGNAL_TYPES.map((t) => t.key));
 const TERMS = "funding OR raises OR investment OR acquires OR acquisition OR merger OR layoffs OR \"job cuts\" OR hiring OR appoints OR expansion OR expands OR launches";
 const FRESH_MS = 30 * 86_400_000;
+const NONE_FRESH_MS = 3 * 86_400_000;
 
 const SignalRevealSchema = new Schema({
   companyId: { type: String, required: true },
@@ -68,7 +69,7 @@ export async function revealSignals(opts: { companyId: string; actor: string; do
   if (!domain && !name) return out("error", [], 0, "This company needs a name or a domain.", wallet.balance);
 
   const prior = domain ? await SignalReveal.findOne({ companyId: opts.companyId, domain }).lean<Doc | null>() : null;
-  if (prior && Date.now() - new Date(prior.revealedAt).getTime() < FRESH_MS) return out(prior.status, prior.signals || [], 0, "Revealed recently.", wallet.balance, prior.revealedAt);
+  if (prior && Date.now() - new Date(prior.revealedAt).getTime() < (prior.status === "none" ? NONE_FRESH_MS : FRESH_MS)) return out(prior.status, prior.signals || [], 0, "Revealed recently.", wallet.balance, prior.revealedAt);
   if (!isSerpApiConfigured()) return out("error", [], 0, "Signals aren't available on this server right now.", wallet.balance);
   if (wallet.balance < SIGNAL_CREDIT) return out("no_credits", [], SIGNAL_CREDIT, `This needs ${SIGNAL_CREDIT} credit and your team has ${wallet.balance} left.`, wallet.balance);
 
