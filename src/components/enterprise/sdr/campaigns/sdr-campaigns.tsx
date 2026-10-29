@@ -14,7 +14,7 @@ import { defaultCampaignName } from "@/lib/campaign-naming";
 import { readableTextToHtml } from "@/lib/templates-helpers";
 import { demoPayload, type SdrCampaignCard, type SdrCampaignsPayload, type SdrChannel } from "@/lib/enterprise/sdr-demo-campaigns";
 import CampaignList, { type CardAction } from "./campaign-list";
-import CampaignDashboard from "./campaign-dashboard";
+import CampaignDashboard, { asDashTab } from "./campaign-dashboard";
 import { ChannelTile, Modal, Toast, fmt, fmtDate, pct, useOutside } from "./campaign-ui";
 
 type Project = { id: string; name: string };
@@ -332,7 +332,7 @@ export default function SdrCampaigns() {
           <button type="button" onClick={() => setParam({ view: "dashboard" })} className={toggleBtn(view === "dashboard")}>
             <BarChart3 size={17} />Dashboard
           </button>
-          <button type="button" onClick={() => setParam({ view: null })} className={toggleBtn(view === "campaigns")}>
+          <button type="button" onClick={() => setParam({ view: null, tab: null })} className={toggleBtn(view === "campaigns")}>
             <Send size={17} />{copy.toggle}
           </button>
         </div>
@@ -378,7 +378,8 @@ export default function SdrCampaigns() {
             <div className="skln h-[320px] rounded-2xl" />
           </div>
         ) : (
-          <CampaignDashboard channel={channel} data={payload} demo={isDemo} onViewCampaigns={() => setParam({ view: null })} onAction={runAction} />
+          <CampaignDashboard channel={channel} data={payload} demo={isDemo} tab={asDashTab(params.get("tab"))}
+            onTab={(t) => setParam({ tab: t === "trend" ? null : t })} onAction={runAction} />
         )
       ) : (
         <>

@@ -28,6 +28,8 @@ export type SdrCampaignCard = {
 
 export type SdrTrendPoint = { date: string; a: number; b: number; c: number; d: number };
 export type SdrTopMessage = { preview: string; campaign: string; campaignId: string; replies: number; rate: number };
+export type SdrStepStat = { key: string; label: string; sent: number; opened: number; accepted: number; replied: number; bounced: number };
+export type SdrLinkedInFlow = { leads: number; crSent: number; crAccepted: number; msgSent: number; msgReplies: number };
 
 export type SdrCampaignsPayload = {
   channel: SdrChannel;
@@ -36,6 +38,8 @@ export type SdrCampaignsPayload = {
   range: { days: number; sent: number; s2: number; s3: number; s4: number; s5: number; series: SdrTrendPoint[] };
   rangeByCampaign: Record<string, { sent: number; s2: number; s3: number; s4: number; s5: number }>;
   top: SdrTopMessage[];
+  steps?: SdrStepStat[];
+  flow?: SdrLinkedInFlow;
   warming?: boolean;
   configured?: boolean;
   fetchedAt?: string | null;
@@ -121,5 +125,30 @@ export function demoPayload(channel: SdrChannel, days: number): SdrCampaignsPayl
     },
     rangeByCampaign,
     top: channel === "linkedin" ? DEMO_LINKEDIN_TOP : DEMO_EMAIL_TOP,
+    steps: demoSteps(channel, sent, sum("b"), sum("c")),
+    ...(channel === "linkedin" ? { flow: demoFlow(campaigns) } : {}),
   };
+}
+
+function demoFlow(campaigns: SdrCampaignCard[]): SdrLinkedInFlow {
+  const total = (k: "target" | "sent" | "s3" | "s4") => campaigns.reduce((a, c) => a + c[k], 0);
+  const accepted = total("s3");
+  return { leads: total("target"), crSent: total("sent"), crAccepted: accepted, msgSent: Math.round(accepted * 1.62), msgReplies: total("s4") };
+}
+
+function demoSteps(channel: SdrChannel, sent: number, b: number, c: number): SdrStepStat[] {
+  const row = (key: string, label: string, v: Partial<SdrStepStat>): SdrStepStat => ({ key, label, sent: 0, opened: 0, accepted: 0, replied: 0, bounced: 0, ...v });
+  if (channel === "linkedin") {
+    const msgReplies = Math.round(c * 0.85);
+    return [
+      row("connection", "Connection request", { sent, accepted: b }),
+      row("message", "Message", { sent: Math.round(b * 0.9), replied: msgReplies }),
+      row("inmail", "InMail", { sent: Math.round(sent * 0.06), replied: c - msgReplies }),
+    ];
+  }
+  const share = [0.46, 0.28, 0.17, 0.09];
+  const replyShare = [0.52, 0.27, 0.14, 0.07];
+  return share.map((s, i) => row(`step-${i + 1}`, `Step ${i + 1}`, {
+    sent: Math.round(sent * s), opened: Math.round(b * s), replied: Math.round(c * replyShare[i]), bounced: Math.round(sent * s * 0.012),
+  }));
 }

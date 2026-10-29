@@ -9,5 +9,5 @@ export async function sdrDeniesProject(actor: string, projectId: string | null |
 }
 
 export function sdrLinkedInCachePrefix(email: string): string {
-  return `route:sdr-linkedin:${String(email || "").toLowerCase()}:`;
+  return `route:sdr-linkedin:v2:${String(email || "").toLowerCase()}:`;
 }

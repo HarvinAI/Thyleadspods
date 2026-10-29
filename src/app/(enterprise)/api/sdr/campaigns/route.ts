@@ -9,7 +9,7 @@ import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { getCachedResponse } from "@/lib/route-cache";
 import { sdrLinkedInCachePrefix } from "@/lib/enterprise/sdr-campaign-scope";
 import { heyreachConfigured, heyreachAllCampaigns, heyreachAllSenders, heyreachStatsFor, type HeyreachDayStat } from "@/lib/heyreach";
-import type { SdrCampaignCard, SdrCampaignStatus, SdrCampaignsPayload, SdrTopMessage, SdrTrendPoint } from "@/lib/enterprise/sdr-demo-campaigns";
+import type { SdrCampaignCard, SdrCampaignStatus, SdrCampaignsPayload, SdrStepStat, SdrTopMessage, SdrTrendPoint } from "@/lib/enterprise/sdr-demo-campaigns";
 
 export const dynamic = "force-dynamic";
 
@@ -106,6 +106,7 @@ async function emailPayload(me: SdrIdentity, days: number): Promise<SdrCampaigns
   const today = isoDay(new Date());
   const rangeByCampaign: SdrCampaignsPayload["rangeByCampaign"] = {};
   const top: SdrTopMessage[] = [];
+  const stepBy = new Map<number, SdrStepStat>();
 
   const cards: SdrCampaignCard[] = campaigns.map((c) => {
     const id = str(c.id);
@@ -140,6 +141,11 @@ async function emailPayload(me: SdrIdentity, days: number): Promise<SdrCampaigns
       const stepNo = num(b.step);
       const bSent = num(b.sent);
       const bReplied = num(b.replied);
+      if (stepNo > 0 && bSent > 0) {
+        const agg = stepBy.get(stepNo) || { key: `step-${stepNo}`, label: `Step ${stepNo}`, sent: 0, opened: 0, accepted: 0, replied: 0, bounced: 0 };
+        agg.sent += bSent; agg.opened += num(b.opened); agg.replied += bReplied; agg.bounced += num(b.bounced);
+        stepBy.set(stepNo, agg);
+      }
       if (!bSent || !bReplied) continue;
       const own = steps.find((x) => num(x.step) === stepNo);
       const plat = platformSteps.find((x) => num(x.seq_number) === stepNo);
@@ -197,11 +203,15 @@ async function emailPayload(me: SdrIdentity, days: number): Promise<SdrCampaigns
     },
     rangeByCampaign,
     top: top.sort((x, y) => y.replies - x.replies).slice(0, 6),
+    steps: Array.from(stepBy.entries()).sort((x, y) => x[0] - y[0]).map(([, s]) => s),
     configured: true,
   };
 }
 
-type LiDay = { date: string; sent: number; accepted: number; replies: number; interested: number };
+type LiDay = {
+  date: string; sent: number; accepted: number; replies: number; interested: number;
+  msgSent?: number; msgReplies?: number; inmailSent?: number; inmailReplies?: number;
+};
 type LiSnapshot = {
   campaigns: Array<{ id: number; name: string; status: string; totalUsers: number; finished: number; startedAt: string; owners: string[]; days: LiDay[] }>;
 };
@@ -232,6 +242,10 @@ async function computeLinkedIn(ids: number[]): Promise<LiSnapshot> {
         accepted: s.connectionsAccepted || 0,
         replies: (s.totalMessageReplies || 0) + (s.totalInmailReplies || 0),
         interested: s.autoTaggedInterested || 0,
+        msgSent: s.messagesSent || 0,
+        msgReplies: s.totalMessageReplies || 0,
+        inmailSent: s.inmailMessagesSent || 0,
+        inmailReplies: s.totalInmailReplies || 0,
       })).sort((x, y) => x.date.localeCompare(y.date)),
     })),
   };
@@ -272,19 +286,26 @@ async function linkedInPayload(me: SdrIdentity, days: number): Promise<SdrCampai
   const seriesBy = new Map(series.map((p) => [p.date, p]));
   const today = isoDay(new Date());
   const cards: SdrCampaignCard[] = [];
+  const st = { crSent: 0, crAccepted: 0, msgSent: 0, msgReplies: 0, inmailSent: 0, inmailReplies: 0 };
+  const flow = { leads: 0, crSent: 0, crAccepted: 0, msgSent: 0, msgReplies: 0 };
   for (const c of snap.campaigns || []) {
     if (!ids.includes(c.id)) continue;
+    flow.leads += c.totalUsers;
     const life = { sent: 0, accepted: 0, replies: 0, interested: 0 };
     const r = { sent: 0, s2: 0, s3: 0, s4: 0, s5: 0 };
     let lastDay = "";
     let lastCount = 0;
     for (const d of c.days || []) {
       life.sent += d.sent; life.accepted += d.accepted; life.replies += d.replies; life.interested += d.interested;
+      flow.crSent += d.sent; flow.crAccepted += d.accepted; flow.msgSent += d.msgSent || 0; flow.msgReplies += d.msgReplies || 0;
       if (d.sent > 0 && d.date >= lastDay) { lastDay = d.date; lastCount = d.sent; }
       const p = seriesBy.get(d.date);
       if (!p) continue;
       p.a += d.sent; p.b += d.accepted; p.c += d.replies; p.d += d.interested;
       r.sent += d.sent; r.s2 += d.accepted; r.s3 += d.replies; r.s4 += d.interested;
+      st.crSent += d.sent; st.crAccepted += d.accepted;
+      st.msgSent += d.msgSent || 0; st.msgReplies += d.msgReplies || 0;
+      st.inmailSent += d.inmailSent || 0; st.inmailReplies += d.inmailReplies || 0;
     }
     const id = `li-${c.id}`;
     base.rangeByCampaign[id] = r;
@@ -318,6 +339,13 @@ async function linkedInPayload(me: SdrIdentity, days: number): Promise<SdrCampai
   const sum = (k: "a" | "b" | "c" | "d") => series.reduce((acc, p) => acc + p[k], 0);
   base.campaigns = cards;
   base.range = { ...base.range, sent: sum("a"), s2: sum("b"), s3: sum("c"), s4: sum("d") };
+  const step = (key: string, label: string, v: Partial<SdrStepStat>): SdrStepStat => ({ key, label, sent: 0, opened: 0, accepted: 0, replied: 0, bounced: 0, ...v });
+  base.steps = [
+    step("connection", "Connection request", { sent: st.crSent, accepted: st.crAccepted }),
+    step("message", "Message", { sent: st.msgSent, replied: st.msgReplies }),
+    step("inmail", "InMail", { sent: st.inmailSent, replied: st.inmailReplies }),
+  ].filter((s) => s.sent > 0 || s.accepted > 0 || s.replied > 0);
+  base.flow = flow;
   base.warming = cached.warming && (snap.campaigns || []).length === 0;
   base.fetchedAt = cached.fetchedAt;
   return base;
