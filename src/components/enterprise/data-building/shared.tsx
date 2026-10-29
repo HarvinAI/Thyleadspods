@@ -238,22 +238,18 @@ export const thCls = "sticky top-0 z-10 px-5 py-3 text-left text-[12.5px] font-s
 
 const hrefOf = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`);
 
-function LinkedInMark({ size = 13 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="currentColor" d="M7.1 9.6H4.5V19h2.6V9.6zM5.8 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm13.7 8.6c0-2.6-.6-4.2-3.4-4.2-1.4 0-2.3.7-2.6 1.4V9.6h-2.5V19h2.6v-4.7c0-1.2.2-2.4 1.8-2.4 1.5 0 1.5 1.4 1.5 2.5V19h2.6v-5.4z" />
-    </svg>
-  );
-}
 
 const iconBtn = "inline-grid place-items-center w-6 h-6 rounded-md border border-slate-200 bg-white text-slate-500 hover:text-[#0A66C2] hover:border-slate-300 shrink-0 transition-colors";
 
-export function LinkedInLink({ url, label }: { url?: string; label: string }) {
+export function LinkedInLink({ url, label, size = 22 }: { url?: string; label: string; size?: number }) {
   if (!url) return null;
   return (
     <a href={hrefOf(url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={label} title={label}
-      className="inline-grid place-items-center w-6 h-6 rounded-[5px] bg-[#0A66C2] text-white hover:bg-[#004182] shrink-0 transition-colors">
-      <LinkedInMark size={14} />
+      className="inline-grid place-items-center shrink-0 rounded-[4px] transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A66C2]/40" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="2" fill="#fff" />
+        <path fill="#0A66C2" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125zM7.119 20.452H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+      </svg>
     </a>
   );
 }
