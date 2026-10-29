@@ -38,7 +38,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
     let off = false;
     const sp = new URLSearchParams({ actor: ctx.actor, view: "ranked", id: runId });
     fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json())
-      .then((j: { run?: Run; items?: Item[] }) => { if (off) return; if (j.run) setRun(j.run); if (j.run && !live(j.run.status)) setItems(j.items || []); })
+      .then((j: { run?: Run; items?: Item[] }) => { if (off) return; if (j.run) setRun(j.run); if (j.run) setItems(live(j.run.status) ? (j.items || []).filter((i) => i.score !== null) : j.items || []); })
       .catch(() => null);
     return () => { off = true; };
   }, [ctx.actor, runId, tick]);
@@ -88,7 +88,8 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
     if (r?.ok) onDone();
   }
 
-  if (!run || live(run.status)) {
+  const stillRunning = !!run && live(run.status);
+  if (!run || (stillRunning && (items || []).length === 0)) {
     const stages = (run?.stages || []).filter((st) => st.key !== "find_leads" && st.key !== "enrich_leads");
     const done = stages.filter((st) => st.status === "done" || st.status === "skipped").length;
     const pct = stages.length ? Math.round((done / stages.length) * 100) : 0;
@@ -143,6 +144,13 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
 
   return (
     <div className="space-y-4">
+      {stillRunning && (
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-2.5 flex items-center gap-2.5">
+          <Loader2 size={14} className="animate-spin text-[#C94C1E] shrink-0" />
+          <p className="min-w-0 flex-1 text-[13px] font-semibold text-slate-800 truncate">Still finding companies · {(items || []).length.toLocaleString()} so far</p>
+          <span className="text-[12px] text-slate-500 truncate">{run.stages.find((st) => st.status === "running")?.label || ""}</span>
+        </div>
+      )}
       <div className="bg-white rounded-xl border border-slate-200 px-5 py-4 flex flex-wrap items-center gap-3">
         <span className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 grid place-items-center shrink-0"><CheckCircle2 size={18} /></span>
         <div className="min-w-0 flex-1">

@@ -55,6 +55,13 @@ function runAccountFields(r: Pick<RunDoc, "fields" | "customFields" | "profileFi
   return [...base, ...custom];
 }
 
+function listAccountFields(r: Pick<RunDoc, "fields" | "customFields" | "profileFields">): Array<BuildField & { extra?: boolean; inRun: boolean }> {
+  const inRun = new Set(runAccountFields(r).map((f) => f.key));
+  const base = ACCOUNT_FIELDS.filter((f) => f.key !== "company_name" && f.key !== "domain").map((f) => ({ ...f, extra: !!f.optional, inRun: inRun.has(f.key) }));
+  const custom = (r.customFields || []).map((f) => ({ key: f.key, label: f.label, aliases: [], enrichable: true, extra: true, inRun: inRun.has(f.key) }));
+  return [...base, ...custom];
+}
+
 const customKey = (label: string) => `x_${label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40)}`;
 
 function runOut(r: RunDoc, workspace: string) {
@@ -182,7 +189,11 @@ export async function GET(req: NextRequest) {
     const per = Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
     const page = Math.max(1, Number(sp.get("page")) || 1);
     const base: Record<string, unknown> = { runId: id };
-    if (filter === "fit") base.passed = true;
+    if (filter === "fit" || filter === "strong") base.passed = true;
+    if (filter === "medium") { base.passed = { $ne: true }; base.score = { $gte: 40 }; }
+    if (filter === "low") { base.passed = { $ne: true }; base.score = { $gte: 20, $lt: 40 }; }
+    if (filter === "not_relevant") { base.passed = { $ne: true }; base.score = { $lt: 20 }; }
+    if (filter === "review") base.score = null;
     if (filter === "excluded") base.excluded = { $ne: "" };
     else base.excluded = "";
     if (filter === "pending") base.addedToTal = false;
@@ -223,9 +234,20 @@ export async function GET(req: NextRequest) {
       return { value: "", state: "missing" };
     };
     const [counts] = await Promise.all([
-      BuildAccount.aggregate<{ _id: null; all: number; fit: number; excluded: number; added: number }>([
+      BuildAccount.aggregate<{ _id: null; all: number; fit: number; medium: number; low: number; notRelevant: number; review: number; excluded: number; added: number }>([
         { $match: { runId: id } },
-        { $group: { _id: null, all: { $sum: { $cond: [{ $eq: ["$excluded", ""] }, 1, 0] } }, fit: { $sum: { $cond: [{ $and: [{ $eq: ["$passed", true] }, { $eq: ["$excluded", ""] }] }, 1, 0] } }, excluded: { $sum: { $cond: [{ $ne: ["$excluded", ""] }, 1, 0] } }, added: { $sum: { $cond: ["$addedToTal", 1, 0] } } } },
+        { $addFields: { inList: { $eq: ["$excluded", ""] }, isPassed: { $eq: ["$passed", true] }, scored: { $ne: [{ $ifNull: ["$score", null] }, null] } } },
+        { $group: {
+          _id: null,
+          all: { $sum: { $cond: ["$inList", 1, 0] } },
+          fit: { $sum: { $cond: [{ $and: ["$isPassed", "$inList"] }, 1, 0] } },
+          medium: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $gte: ["$score", 40] }] }, 1, 0] } },
+          low: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $gte: ["$score", 20] }, { $lt: ["$score", 40] }] }, 1, 0] } },
+          notRelevant: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $lt: ["$score", 20] }] }, 1, 0] } },
+          review: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$scored"] }] }, 1, 0] } },
+          excluded: { $sum: { $cond: [{ $ne: ["$excluded", ""] }, 1, 0] } },
+          added: { $sum: { $cond: ["$addedToTal", 1, 0] } },
+        } },
       ]),
     ]);
     const allAccts = await BuildAccount.find({ runId: id, excluded: "" }).select("source input enriched").lean<Array<{ source: string; input?: Record<string, string>; enriched?: Record<string, string> }>>();
@@ -249,14 +271,14 @@ export async function GET(req: NextRequest) {
         accountTotal: allAccts.length, leadTotal: allLeads.length,
       },
       run: runOut(run, ws.get(run.projectId) || ""),
-      accountFields: runAccountFields(run).filter((f) => f.key !== "company_name" && f.key !== "domain").map((f) => ({ key: f.key, label: f.label, extra: !!f.extra })),
+      accountFields: listAccountFields(run).map((f) => ({ key: f.key, label: f.label, extra: !!f.extra, inRun: f.inRun })),
       leadFields: LEAD_FIELDS.filter((f) => !["first_name", "last_name", "company_name", "company_domain"].includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
-      counts: counts[0] || { all: 0, fit: 0, excluded: 0, added: 0 },
+      counts: counts[0] || { all: 0, fit: 0, medium: 0, low: 0, notRelevant: 0, review: 0, excluded: 0, added: 0 },
       total, page: p, pages, per,
       items: accts.map((a) => ({
         domain: a.domain, name: cleanCompanyName(a.name || a.input?.company_name || "") || a.domain, source: a.source, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed,
         excluded: a.excluded, inTal: stateBy.get(a.domain) === "active",
-        fields: Object.fromEntries(runAccountFields(run).map((f) => { const c = cell(f, a); return [f.key, a.source === "discovered" && c.state === "uploaded" ? { ...c, state: "enriched" } : c]; })),
+        fields: Object.fromEntries(listAccountFields(run).map((f) => { const c = cell(f, a); return [f.key, a.source === "discovered" && c.state === "uploaded" ? { ...c, state: "enriched" } : c]; })),
         leads: leads.filter((l) => l.accountDomain === a.domain).map((l) => ({
           key: l.key, source: l.source, tier: l.matchedTier || "", photo: String(l.enriched?.photo_url || "") || photoOf(leadPhotos, String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")),
           name: cleanPersonName(l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim()),

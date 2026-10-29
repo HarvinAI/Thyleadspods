@@ -922,6 +922,20 @@ export async function advance(runId: string): Promise<void> {
   ).lean<Run | null>();
   if (!doc) return;
   const run: Run = { ...doc, counts: doc.counts || {}, errors: doc.errors || [], tasks: doc.tasks || [], stages: doc.stages || [] };
+  const waiting = (doc as Run & { queuedLeads?: string[] }).queuedLeads || [];
+  if (waiting.length) {
+    await BuildRun.updateOne({ id: runId }, { $pullAll: { queuedLeads: waiting } });
+    const already = new Set(run.tasks.filter((t) => t.kind === "leads" && t.status !== "error").flatMap((t) => t.domains));
+    const fresh = waiting.filter((d) => !already.has(d));
+    for (const c of chunks(fresh, CHUNK)) run.tasks.push({ id: uid(), kind: "leads", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
+    const order = run.stages.findIndex((s) => s.key === "find_leads");
+    if (fresh.length && order >= 0 && run.stages[order].status !== "pending" && run.stages[order].status !== "running") {
+      run.stages = run.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+    }
+    const latest = await BuildRun.findOne({ id: runId }).select("icp profileFields").lean<{ icp?: Icp; profileFields?: Run["profileFields"] } | null>();
+    if (latest?.icp) run.icp = latest.icp;
+    if (latest?.profileFields) run.profileFields = latest.profileFields;
+  }
   try {
     if (run.status === "queued") { run.status = "running"; await save(run, { startedAt: new Date() }); }
     const meta = await companyMeta(run.companyId);
@@ -1017,11 +1031,14 @@ export async function requestLeads(runId: string, domains: string[]): Promise<{ 
   await connectDB();
   const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
   if (!doc) return { ok: false, queued: 0, error: "Build not found" };
-  if (doc.status === "queued" || doc.status === "running") return { ok: false, queued: 0, error: "This build is still running. Try again when it finishes." };
   const order = doc.stages.findIndex((s) => s.key === "find_leads");
   if (order < 0) return { ok: false, queued: 0, error: "This build can't search for leads." };
   const want = (await BuildAccount.find({ runId, domain: { $in: domains.map((d) => normalizeDomain(d)).filter(Boolean) }, excluded: "" }).select("domain").lean<Array<{ domain: string }>>()).map((x) => x.domain);
   if (want.length === 0) return { ok: false, queued: 0, error: "None of those accounts are in this build." };
+  if (doc.status === "queued" || doc.status === "running") {
+    await BuildRun.updateOne({ id: runId }, { $addToSet: { queuedLeads: { $each: want } } });
+    return { ok: true, queued: want.length };
+  }
   const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
   const pending = (doc.tasks || []).filter((t) => !(t.kind === "leads" && (t.status === "pending" || t.status === "running")));
   const fresh = chunks(want, CHUNK).map((c) => ({ id: uid(), kind: "leads" as const, domains: c, jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }));

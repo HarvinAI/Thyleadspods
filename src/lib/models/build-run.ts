@@ -59,6 +59,7 @@ const BuildRunSchema = new Schema({
   discoverState: { type: Schema.Types.Mixed, default: null },
   discoverExhausted: { type: Boolean, default: false },
   discoverTotal: { type: Number, default: 0 },
+  queuedLeads: { type: [String], default: [] },
 }, { timestamps: true, minimize: false });
 
 BuildRunSchema.index({ companyId: 1, createdAt: -1 });

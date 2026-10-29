@@ -36,13 +36,12 @@ export const ACTIVITY_ICON: Record<string, { icon: React.ComponentType<{ size?: 
   assign: { icon: Users, cls: "bg-violet-50 text-violet-600" },
 };
 
-function Kpi({ label, value, sub, tone, onClick }: { label: string; value: ReactNode; sub: string; tone: string; onClick?: () => void }) {
+function Kpi({ label, value, tone, onClick }: { label: string; value: ReactNode; tone: string; onClick?: () => void }) {
   return (
     <button type="button" onClick={onClick}
       className="text-left bg-white rounded-2xl border border-slate-200/80 px-5 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-sm transition-all min-w-0">
       <p className="text-[13.5px] text-slate-600 truncate">{label}</p>
       <p className={cx("text-[30px] leading-none font-bold tabular-nums tracking-tight mt-3 truncate", tone)}>{value}</p>
-      <p className="text-[13px] text-slate-500 mt-2.5 truncate">{sub}</p>
     </button>
   );
 }
@@ -100,11 +99,11 @@ export default function Overview({ ctx, data, loading, error, onStart }: { ctx: 
       )}
 
       <div className="grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1050px]:grid-cols-5 gap-4">
-        <Kpi label="Active Companies" value={dots(m?.active)} tone="text-emerald-600" sub="In your Target List" onClick={() => ctx.go("tal")} />
-        <Kpi label="Net New companies" value={dots(m?.newRecommendations)} tone="text-[#C94C1E]" sub="High fit, not in Target List" onClick={() => ctx.go("candidates", { status: "relevant" })} />
-        <Kpi label="People Mapped" value={dots(m?.stakeholders)} tone="text-emerald-600" sub={`${m?.perAccount ?? 0} per company`} onClick={() => ctx.go("leads")} />
-        <Kpi label="Contactable People" value={dots(m?.contactable)} tone="text-emerald-600" sub={`${m?.contactablePct ?? 0}% have email or phone`} onClick={() => ctx.go("leads")} />
-        <Kpi label="Target List Changes (This month)" value={dots(m?.changes)} tone="text-[#C94C1E]" sub="Companies added or moved" onClick={() => ctx.go("activity")} />
+        <Kpi label="Active Companies" value={dots(m?.active)} tone="text-emerald-600" onClick={() => ctx.go("tal")} />
+        <Kpi label="Net New companies" value={dots(m?.newRecommendations)} tone="text-[#C94C1E]" onClick={() => ctx.go("candidates", { status: "relevant" })} />
+        <Kpi label="People Mapped" value={dots(m?.stakeholders)} tone="text-emerald-600" onClick={() => ctx.go("leads")} />
+        <Kpi label="Contactable People" value={dots(m?.contactable)} tone="text-emerald-600" onClick={() => ctx.go("leads")} />
+        <Kpi label="Target List Changes (This month)" value={dots(m?.changes)} tone="text-[#C94C1E]" onClick={() => ctx.go("activity")} />
       </div>
 
       <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-6 items-start">

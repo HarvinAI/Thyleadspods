@@ -31,7 +31,7 @@ type Resp = Base & {
 
 type Row = AccountRow & { fields?: Record<string, string>; extra?: Record<string, string>; linkedin?: string; category?: string; hq?: string };
 
-const BASE_DUPES = new Set(["industry", "employee_count", "annual_revenue", "location"]);
+const BASE_DUPES = new Set(["industry", "employee_count", "annual_revenue", "location", "country"]);
 
 type View = { status: string; industry: string; country: string; missing: string; owner: string; state: string };
 const NO_VIEW: View = { status: "", industry: "", country: "", missing: "", owner: "", state: "" };
@@ -89,13 +89,12 @@ export function FilterSelect({ label, value, onChange, options, allLabel, width 
   );
 }
 
-export function DbStat({ label, sub, value, active, onClick, tone = "text-slate-900" }: { label: string; sub: string; value: number | undefined; active: boolean; onClick: () => void; tone?: string }) {
+export function DbStat({ label, value, active, onClick, tone = "text-slate-900" }: { label: string; value: number | undefined; active: boolean; onClick: () => void; tone?: string }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
       className={cx("w-[260px] max-w-full text-left bg-white rounded-2xl border px-5 py-3.5 transition-colors", active ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : "border-slate-200/80 hover:border-slate-300")}>
       <span className="block text-[13px] text-slate-500">{label}</span>
       <span className={cx("block text-[26px] font-bold leading-none mt-1.5 tabular-nums", tone)}>{value == null ? "…" : value.toLocaleString()}</span>
-      <span className="block text-[12px] text-slate-400 mt-1.5">{sub}</span>
     </button>
   );
 }
@@ -104,7 +103,7 @@ const dash = <span className="text-[12.5px] text-slate-400">Not available</span>
 
 const OPT_COLS = [
   { key: "industry", label: "Industry" }, { key: "employees", label: "Employees" }, { key: "revenue", label: "Revenue" },
-  { key: "hq", label: "Headquarters" }, { key: "leads", label: "People" }, { key: "signals", label: "Signals" }, { key: "owner", label: "SDR" },
+  { key: "hq", label: "Headquarters" }, { key: "country", label: "Country" }, { key: "leads", label: "People" }, { key: "signals", label: "Signals" }, { key: "owner", label: "SDR" },
 ];
 
 export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string }) {
@@ -241,8 +240,8 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
       </>, slot)}
 
       <div className="flex flex-wrap items-stretch gap-3 mb-4">
-        <DbStat label="Total companies discovered" sub="Every company in your database" value={st?.all} active={view.state === "all"} onClick={() => setV("state", "all")} />
-        <DbStat label="Net New" sub={data?.latest ? `First found in your latest build: ${data.latest.name}` : "First found in your latest build"} value={st?.netNew} active={view.state === ""} onClick={() => setV("state", "")} tone="text-[#C94C1E]" />
+        <DbStat label="Total companies discovered" value={st?.all} active={view.state === "all"} onClick={() => setV("state", "all")} />
+        <DbStat label="Net New" value={st?.netNew} active={view.state === ""} onClick={() => setV("state", "")} tone="text-[#C94C1E]" />
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -322,9 +321,10 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                   {show("employees") && <th className={thCls} style={cw.colStyle("employees")}>Employees<ColResizer {...cw.handle("employees")} /></th>}
                   {show("revenue") && <th className={thCls} style={cw.colStyle("revenue")}>Revenue<ColResizer {...cw.handle("revenue")} /></th>}
                   {show("hq") && <th className={thCls} style={cw.colStyle("hq")}>Headquarters<ColResizer {...cw.handle("hq")} /></th>}
+                  {show("country") && <th className={thCls} style={cw.colStyle("country")}>Country<ColResizer {...cw.handle("country")} /></th>}
+                  {extraShown.map((c) => <th key={c.key} className={thCls} style={cw.colStyle(`x:${c.key}`)}>{c.label}<ColResizer {...cw.handle(`x:${c.key}`)} /></th>)}
                   {show("leads") && <th className={thCls} style={cw.colStyle("leads")}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">People</button><ColResizer {...cw.handle("leads")} /></th>}
                   {show("signals") && <th className={thCls} style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>}
-                  {extraShown.map((c) => <th key={c.key} className={thCls} style={cw.colStyle(`x:${c.key}`)}>{c.label}<ColResizer {...cw.handle(`x:${c.key}`)} /></th>)}
                   {show("owner") && <th className={thCls} style={cw.colStyle("owner")}>{data?.head ? "SDR" : "Stage"}<ColResizer {...cw.handle("owner")} /></th>}
                   <th className={cx(thCls, "w-12")} />
                 </tr>
@@ -335,7 +335,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                 {rows.map((r) => {
                   const on = checked.has(key(r));
                   const inTal = r.state === "active";
-                  const hq = r.hq || [r.location, r.country].filter((x, i, a) => x && a.indexOf(x) === i).join(", ");
+                  const hq = r.hq || r.location || (show("country") ? "" : r.country);
                   return (
                     <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer transition-colors", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
                       <td className={stickyTd(0, on)}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} /></td>
@@ -362,16 +362,19 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                       {show("hq") && (
                       <td className={cx(tdCls, "max-w-[220px]")} style={cw.colStyle("hq")}><span className="block truncate" title={hq}>{hq || dash}</span></td>
                       )}
+                      {show("country") && (
+                      <td className={cx(tdCls, "whitespace-nowrap")} style={cw.colStyle("country")}>{r.country || dash}</td>
+                      )}
+                      {extraShown.map((c) => {
+                        const v = r.extra?.[c.key] || r.fields?.[c.key] || "";
+                        return <td key={c.key} className={cx(tdCls, "max-w-[260px]")} style={cw.colStyle(`x:${c.key}`)}>{v ? <span className="block truncate" title={v}>{v}</span> : dash}</td>;
+                      })}
                       {show("leads") && (
                       <td className={cx(tdCls, "tabular-nums")} style={cw.colStyle("leads")}>{r.leads ? r.leads.toLocaleString() : dash}</td>
                       )}
                       {show("signals") && (
                       <td className={tdCls} style={cw.colStyle("signals")} onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={r.domain} name={r.name} /></td>
                       )}
-                      {extraShown.map((c) => {
-                        const v = r.extra?.[c.key] || r.fields?.[c.key] || "";
-                        return <td key={c.key} className={cx(tdCls, "max-w-[260px]")} style={cw.colStyle(`x:${c.key}`)}>{v ? <span className="block truncate" title={v}>{v}</span> : dash}</td>;
-                      })}
                       {show("owner") && (
                       <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")} style={cw.colStyle("owner")}>{data?.head ? r.owner : r.stage}</td>
                       )}

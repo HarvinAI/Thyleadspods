@@ -160,8 +160,8 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
     <div>
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
       <div className="flex flex-wrap items-stretch gap-3 mb-4">
-        <DbStat label="Total people discovered" sub="Every person across your companies" value={st?.all} active={segment === "all"} onClick={() => { setSegment("all"); setPage(1); }} />
-        <DbStat label="Net New" sub={data?.latest ? `First found in your latest build: ${data.latest.name}` : "First found in your latest build"} value={st?.netNew} active={segment === "new"} onClick={() => { setSegment("new"); setPage(1); }} tone="text-[#C94C1E]" />
+        <DbStat label="Total people discovered" value={st?.all} active={segment === "all"} onClick={() => { setSegment("all"); setPage(1); }} />
+        <DbStat label="Net New" value={st?.netNew} active={segment === "new"} onClick={() => { setSegment("new"); setPage(1); }} tone="text-[#C94C1E]" />
         <div className="relative ml-auto self-center">
           <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={16} />} className="h-11">Export</Btn>
           {exportOpen && (
