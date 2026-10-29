@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
+import { spendUpTo } from "@/lib/enterprise/reveal";
+import { ICP_CREDIT } from "@/lib/enterprise/build-fields";
 import IcpProfile from "@/lib/models/icp-profile";
 import TalAccount from "@/lib/models/tal-account";
 import DataBuildingActivity from "@/lib/models/data-building-activity";
@@ -727,6 +729,7 @@ export async function POST(req: NextRequest) {
       if (!saved) return bad("Profile not found", 404);
       await logActivity(me, "icp", `ICP profile updated: ${name}`, `${doc.rules.length} qualification rules`);
     } else {
+      if ((await spendUpTo(me.companyId, ICP_CREDIT)) < ICP_CREDIT) return bad(`Creating an ICP profile uses ${ICP_CREDIT} credit and your team is out of credits. Add credits from Account & Billing.`, 402);
       const newId = `icp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       await IcpProfile.create({ ...doc, id: newId, companyId: me.companyId, status: "active", createdBy: me.email, createdByName: me.name });
       saved = await IcpProfile.findOne({ id: newId }).lean<ProfileDoc | null>();

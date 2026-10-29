@@ -27,7 +27,7 @@ type Person = {
 };
 type Company = {
   name?: string; about?: string; specialties?: string[] | string | null; industry?: string; type?: string; size?: string; employees_on_linkedin?: number;
-  followers?: number; founded_year?: number; hq?: { city?: string; state?: string; country_name?: string }; domain?: string;
+  followers?: number; founded_year?: number; hq?: { city?: string; state?: string; country_name?: string }; domain?: string; revenue_range?: string | null;
 };
 
 export const LEAD_PROFILE_KEYS = ["headline", "person_location", "current_role_since", "job_change", "last_company", "last_title", "education", "skills", "certifications", "connections"] as const;
@@ -76,6 +76,7 @@ export function companyFields(c: Company): Record<string, string> {
   if (c.size) out.employee_count = c.size;
   if (c.hq?.city || c.hq?.country_name) out.location = [c.hq?.city, c.hq?.state, c.hq?.country_name].filter(Boolean).join(", ");
   if (c.hq?.country_name) out.country = c.hq.country_name;
+  if (c.revenue_range) out.annual_revenue = c.revenue_range;
   return out;
 }
 

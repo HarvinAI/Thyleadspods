@@ -328,7 +328,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <p className="text-[14px] font-bold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select the accounts you want to work"}</p>
               <p className="text-[12.5px] text-slate-500">{picked.size ? `${leadsMoving.toLocaleString()} lead${leadsMoving === 1 ? "" : "s"} move with them. Unselected accounts stay in Discover as Net New.` : "Their leads move with them. Everything else stays in Discover as Net New."}</p>
             </div>
-            {run.journey === "enrich" && <Btn title={picked.size ? `Up to ${picked.size.toLocaleString()} credits: 1 per account with leads found` : undefined} onClick={findLeads} busy={busy} disabled={picked.size === 0} icon={<Users size={15} />} className="h-11">Find leads{picked.size ? ` (${picked.size.toLocaleString()})` : ""}</Btn>}
+            {run.journey === "enrich" && <Btn title={picked.size ? "0.5 credit per lead found" : undefined} onClick={findLeads} busy={busy} disabled={picked.size === 0} icon={<Users size={15} />} className="h-11">Find leads{picked.size ? ` (${picked.size.toLocaleString()})` : ""}</Btn>}
             {(c?.fit || 0) > 0 && <Btn onClick={() => add(true)} busy={busy} className="h-11">Add all strong fits</Btn>}
             <Btn variant="primary" onClick={() => add(false)} busy={busy} disabled={picked.size === 0} className="h-11 px-6">Add Selected Companies to Target List</Btn>
           </div>
@@ -492,7 +492,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
               {!running && run.discover && !run.discover.exhausted && run.status !== "cancelled" && (
                 <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
-                  title={`Searches for up to ${run.discover.size.toLocaleString()} more companies that match this ICP, skipping every company already in this list. Uses 1 credit per company found.`}>
+                  title={`Searches for up to ${run.discover.size.toLocaleString()} more companies that match this ICP, skipping every company already in this list. Accounts are free; each lead found costs 0.5 credit.`}>
                   Find {run.discover.size.toLocaleString()} more accounts
                 </Btn>
               )}

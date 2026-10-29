@@ -1,12 +1,13 @@
 const BASE = (process.env.LEADGEN_API_URL || "https://leadgen-api-124505732717.asia-south1.run.app/api/v1").replace(/\/+$/, "");
 const KEY = process.env.LEADGEN_API_KEY || "";
 
-export type LeadgenContact = { name?: string; title?: string; linkedin_url?: string; matched_tier?: string };
+export type LeadgenContact = { name?: string; title?: string; linkedin_url?: string; matched_tier?: string; persona_rank?: number | null; match_type?: string };
 export type LeadgenCompany = {
   rank?: number; company_name?: string; domain?: string; score?: number | null; confidence?: string | null; reason?: string | null;
   passed_threshold?: boolean | null; category?: string | null; business_type?: string | null; industry?: string | null;
   employee_count?: string | number | null; location?: string | null; profile_estimated?: boolean | null;
   company_linkedin?: string | null; linkedin_source?: string | null; contact_status?: string; contacts?: LeadgenContact[];
+  annual_revenue?: string | null; monthly_visits?: number | null; mau_note?: string | null;
 };
 export type LeadgenJob = {
   job_id: string; status: "processing" | "success" | "partial" | "error"; progress_message?: string; message?: string;
@@ -35,7 +36,7 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 25_000)
   }
 }
 
-export async function startFlow(flow: "fresh-search" | "score-and-leads" | "leads" | "discover", body: Record<string, unknown>) {
+export async function startFlow(flow: "fresh-search" | "score-and-leads" | "leads" | "discover" | "mau", body: Record<string, unknown>) {
   const r = await call<{ job_id?: string; input?: Record<string, unknown> }>(`/flows/${flow}`, { method: "POST", body: JSON.stringify(body) });
   if (r.status !== 202 || !r.json?.job_id) return { jobId: "", error: r.error || "Could not start the job." };
   return { jobId: r.json.job_id, error: "" };
@@ -51,4 +52,12 @@ export async function jobResults(jobId: string) {
 
 export async function health() {
   return call<{ status?: string; busy?: boolean; limits?: Record<string, number> }>("/health", {}, 10_000);
+}
+
+export async function monthlyVisits(companies: Array<{ company_name: string; domain: string; employees?: string }>) {
+  const r = await call<{ results?: Array<{ domain?: string; monthly_visits?: number | null }> }>("/layers/mau", { method: "POST", body: JSON.stringify({ companies }) }, 90_000);
+  if (!r.ok || !r.json) return { ok: false, error: r.error || "MAU lookup failed", visits: new Map<string, number>() };
+  const visits = new Map<string, number>();
+  for (const row of r.json.results || []) if (row.domain && typeof row.monthly_visits === "number") visits.set(row.domain, row.monthly_visits);
+  return { ok: true, error: "", visits };
 }

@@ -97,6 +97,7 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
       <td className="px-4 py-3 align-middle">
         <span className="text-[13.5px] font-semibold text-slate-800">{f.label}</span>
         {f.required && <span className="ml-2 inline-flex h-5 px-1.5 items-center rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold">REQ</span>}
+        {f.premium && <span title="1 credit for each account where Harvin finds a value" className="ml-2 inline-flex h-5 px-1.5 items-center rounded bg-amber-50 text-amber-700 text-[10.5px] font-bold">PREMIUM</span>}
       </td>
       <td className="px-4 py-3 align-middle">
         <div className="flex flex-col gap-1.5 min-w-[220px]">
@@ -236,7 +237,7 @@ function AddColumn({ kind, hidden, onAdd, onCustom }: { kind: "accounts" | "lead
         <div className="absolute left-5 bottom-full mb-1.5 z-30 w-80 bg-white border border-slate-200 rounded-lg shadow-lg py-1">
           {hidden.length === 0 && <p className="px-3.5 py-2 text-[12.5px] text-slate-500">Name the column you want Harvin to fill.</p>}
           {hidden.map((f) => (
-            <button key={f.key} type="button" onClick={() => { onAdd(f.key); setOpen(false); }} className="w-full text-left px-3.5 py-2 text-[13.5px] text-slate-800 hover:bg-slate-50">{f.label}</button>
+            <button key={f.key} type="button" onClick={() => { onAdd(f.key); setOpen(false); }} className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2 text-[13.5px] text-slate-800 hover:bg-slate-50">{f.label}{f.premium && <span className="text-[11px] font-semibold text-amber-700">Premium · 1 credit/account</span>}</button>
           ))}
           {(
             <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { onCustom(custom.trim()); setCustom(""); setOpen(false); } }} className="flex gap-2 px-3 py-2 border-t border-slate-100 mt-1">

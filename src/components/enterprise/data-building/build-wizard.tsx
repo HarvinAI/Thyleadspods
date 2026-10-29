@@ -8,7 +8,7 @@ import IcpForm, { EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile,
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
 import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, estimateMinutes, normDomain, resolveColumn } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_CREDIT, LEAD_FIELDS, estimateMinutes, normDomain, resolveColumn } from "@/lib/enterprise/build-fields";
 
 const LEAD_PROFILE = LEAD_FIELDS.filter((f) => f.profile);
 const ACCOUNT_PROFILE = ACCOUNT_FIELDS.filter((f) => f.profile);
@@ -108,6 +108,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [leadMode] = useState<"all" | "selected">("all");
   const [leadPlaces, setLeadPlaces] = useState<string[]>([]);
   const [perAccount, setPerAccount] = useState(5);
+  const [addons, setAddons] = useState<string[]>([]);
   const [collectLeads, setCollectLeads] = useState<string[]>(LEAD_PROFILE.map((f) => f.key));
   const [collectAccts, setCollectAccts] = useState<string[]>(ACCOUNT_PROFILE.map((f) => f.key));
   const [runId, setRunId] = useState("");
@@ -170,7 +171,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const emailGaps = leads && leadKeys.includes("email") ? leadRows.filter((r) => !r.email).length : 0;
   const liGaps = leads && leadKeys.includes("linkedin_url") ? leadRows.filter((r) => !r.linkedin_url).length : 0;
   const findsLeads = journey === "enrich" && !leadsOnly && !pickMode;
-  const creditCap = allAccounts + (findsLeads ? allAccounts : 0);
+  const premiumCount = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium).length : 0;
+  const creditCap = (findsLeads ? allAccounts * perAccount * LEAD_CREDIT : 0) + premiumCount * allAccounts;
   const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps, scoring: true });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
@@ -205,7 +207,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: true, profileId: final.profileId, icp: { ...final, description: final.customerProfile, leadLocations: leadCodes, leadsPerAccount: perAccount }, profileFields: { leads: collectLeads, accounts: collectAccts } }
+      ? { journey, scoring: true, profileId: final.profileId, icp: { ...final, description: final.customerProfile, leadLocations: leadCodes, leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: collectLeads, accounts: collectAccts } }
       : {
         journey, scoring, profileId: scoring ? profileId : "", leadMode: leadsOnly ? "none" : scoring ? leadMode : "all",
         icp: { titles: leadsOnly ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
@@ -238,6 +240,21 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         className="h-10 w-[200px] px-3 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
       </select>
+    </Section>
+  );
+  const addonBlock = (
+    <Section title="Add-on columns" sub="Premium columns Harvin fills for every strong-fit account. Each costs 1 credit per account where a value is found.">
+      <div className="flex flex-wrap gap-2">
+        {ACCOUNT_FIELDS.filter((f) => f.premium).map((f) => {
+          const on = addons.includes(f.key);
+          return (
+            <button key={f.key} type="button" aria-pressed={on} onClick={() => setAddons(on ? addons.filter((k) => k !== f.key) : [...addons, f.key])}
+              className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>
+              {on ? <Check size={13} /> : <Plus size={13} />}{f.label}
+            </button>
+          );
+        })}
+      </div>
     </Section>
   );
   const leadLocationBlock = (
@@ -352,6 +369,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
           <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} profiles={profiles.map((p) => ({ id: p.id, name: p.name }))}
             onPickProfile={(id) => { const p = profiles.find((x) => x.id === id); setIcp(p ? draftFromProfile(p) : { ...EMPTY_ICP }); }} />
         )}
+        {cur === "target" && addonBlock}
         {cur === "target" && perAccountBlock}
         {cur === "target" && leadLocationBlock}
         {cur === "target" && collectBlock}
@@ -408,11 +426,13 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                 ) : (
                   <>
                     <Row k="Accounts" v="Up to 1,000 matching companies, each scored 0–100. Find 1,000 more from the list any time." />
-                    <Row k="Leads" v={`Up to ${perAccount} per strong-fit account, following your title order`} />
+                    <Row k="Leads" v={`Up to ${perAccount} per strong-fit account, following your title order. If a title isn't at a company, Harvin finds the closest person who handles it.`} />
+                    <Row k="Add-on columns" v={addons.length ? ACCOUNT_FIELDS.filter((f) => addons.includes(f.key)).map((f) => f.label).join(", ") : "None"} />
+                    <Row k="Credits" v={`0.5 per lead found${addons.length ? `, plus 1 per add-on value found` : ""}. Accounts are free.`} />
                     <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                   </>
                 )}
-                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus 1–3 per email found` : ""}` : "Up to 65 credits"}<br /><span className="text-slate-500 text-[12.5px]">1 credit per company enriched, plus 1 credit per company Harvin finds people for, however many people it finds. Nothing is charged when nothing is found.</span></>} />
+                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus 1–3 per email found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">Accounts are free. Each lead found costs 0.5 credit, and each premium column (Category, MAU, Business Model, Store Count) costs 1 credit per account where a value is found. Nothing is charged when nothing is found.</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding; the job starts when it's back." : ""}`} />
               </dl>
             </Section>

@@ -142,7 +142,7 @@ export default function BuildPick({ ctx, runId, onDone }: { ctx: Ctx; runId: str
           <span className="w-9 h-9 rounded-lg bg-slate-100 grid place-items-center shrink-0"><Users size={16} className="text-slate-700" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select accounts to find leads for"}</p>
-            <p className="text-[12.5px] text-slate-500">{picked.size ? `Up to ${(picked.size * 5).toLocaleString()} leads, 5 per account · up to ${picked.size.toLocaleString()} credit${picked.size === 1 ? "" : "s"}, 1 per account with leads found.` : "Tick accounts in the list, or use Select strong fits / Top N above."}</p>
+            <p className="text-[12.5px] text-slate-500">{picked.size ? `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.` : "Tick accounts in the list, or use Select strong fits / Top N above."}</p>
           </div>
           <button type="button" onClick={onDone} className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Skip for now</button>
           <button type="button" onClick={() => void go()} disabled={busy || picked.size === 0}

@@ -1,11 +1,11 @@
-export type BuildField = { key: string; label: string; required?: boolean; enrichable?: boolean; optional?: boolean; profile?: boolean; aliases: string[] };
+export type BuildField = { key: string; label: string; required?: boolean; enrichable?: boolean; optional?: boolean; profile?: boolean; premium?: boolean; aliases: string[] };
 
 export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "company_name", label: "Company Name", aliases: ["company", "company name", "name", "account", "account name", "organisation", "organization"] },
   { key: "domain", label: "Domain", required: true, aliases: ["domain", "website", "url", "site", "company domain", "company website", "web"] },
   { key: "industry", label: "Industry", enrichable: true, aliases: ["industry", "sector", "vertical"] },
-  { key: "category", label: "Category", enrichable: true, aliases: ["category", "segment", "category or segment", "sub category", "subcategory"] },
-  { key: "business_type", label: "Business Model", enrichable: true, aliases: ["business model", "business type", "b2b b2c", "model", "type"] },
+  { key: "category", label: "Category", enrichable: true, optional: true, premium: true, aliases: ["category", "segment", "category or segment", "sub category", "subcategory"] },
+  { key: "business_type", label: "Business Model", enrichable: true, optional: true, premium: true, aliases: ["business model", "business type", "b2b b2c", "model", "type"] },
   { key: "employee_count", label: "Employee Count", enrichable: true, aliases: ["employees", "employee count", "headcount", "company size", "size", "no of employees", "employee size"] },
   { key: "annual_revenue", label: "Annual Revenue", enrichable: true, aliases: ["revenue", "annual revenue", "turnover", "arr"] },
   { key: "location", label: "Headquarters", enrichable: true, aliases: ["location", "headquarters", "hq", "city", "address", "hq location"] },
@@ -13,7 +13,8 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "company_linkedin_url", label: "Company LinkedIn URL", enrichable: true, aliases: ["company linkedin", "linkedin", "company linkedin url", "linkedin url", "linkedin page"] },
   { key: "technologies", label: "Technologies", enrichable: true, optional: true, aliases: ["technologies", "tech stack", "tech", "tools"] },
   { key: "funding_stage", label: "Funding Stage", enrichable: true, optional: true, aliases: ["funding", "funding stage", "stage", "series"] },
-  { key: "mau", label: "MAU", enrichable: true, optional: true, aliases: ["mau", "monthly active users", "active users", "monthly users"] },
+  { key: "mau", label: "MAU", enrichable: true, optional: true, premium: true, aliases: ["mau", "monthly active users", "active users", "monthly users", "monthly visits"] },
+  { key: "store_count", label: "Store Count", enrichable: true, optional: true, premium: true, aliases: ["store count", "stores", "number of stores", "outlets", "offline stores"] },
   { key: "description", label: "About", enrichable: true, optional: true, profile: true, aliases: ["about", "description", "company description", "overview"] },
   { key: "company_type", label: "Company Type", enrichable: true, optional: true, profile: true, aliases: ["company type", "ownership", "organization type"] },
   { key: "founded_year", label: "Founded", enrichable: true, optional: true, profile: true, aliases: ["founded", "founded year", "year founded"] },
@@ -21,6 +22,11 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "linkedin_followers", label: "LinkedIn Followers", enrichable: true, optional: true, profile: true, aliases: ["linkedin followers", "followers"] },
   { key: "specialties", label: "Specialties", enrichable: true, optional: true, profile: true, aliases: ["specialties", "specialities"] },
 ];
+
+export const PREMIUM_KEYS = ["category", "business_type", "mau", "store_count"] as const;
+export const PREMIUM_CREDIT = 1;
+export const LEAD_CREDIT = 0.5;
+export const ICP_CREDIT = 1;
 
 export const LEAD_FIELDS: BuildField[] = [
   { key: "full_name", label: "Full Name", aliases: ["name", "full name", "contact name", "lead name", "contact"] },

@@ -298,7 +298,6 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "create") {
-    if ((await walletOf(m.companyId)).balance <= 0) return bad("Your team is out of credits. Add credits to enrich accounts and find leads.", 402);
     const journey = body.journey === "generate" ? "generate" : "enrich";
     const projectId = m.head ? await ensurePoolProject(m.companyId) : (m.projectIds.includes(str(body.projectId, 120)) ? str(body.projectId, 120) : m.projectIds[0] || "");
     if (!projectId) return bad("Your workspace isn't set up yet.");
@@ -449,7 +448,6 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "findMore") {
-    if ((await walletOf(m.companyId)).balance <= 0) return bad("Your team is out of credits. Add credits to find more accounts.", 402);
     const r = await requestMoreAccounts(id);
     if (!r.ok) return bad(r.error || "Could not start the search.");
     runOnce(`build:${id}`, 3000, () => advance(id));
@@ -459,7 +457,7 @@ export async function POST(req: NextRequest) {
   if (action === "findLeads") {
     const domains = Array.isArray(body.domains) ? (body.domains as unknown[]).map((d) => normDomain(String(d))).filter(Boolean).slice(0, 2000) : [];
     if (domains.length === 0) return bad("Select the accounts to find leads for.");
-    if ((await walletOf(m.companyId)).balance <= 0) return bad("Your team is out of credits. Add credits to enrich accounts and find leads.", 402);
+    if ((await walletOf(m.companyId)).balance < 0.5) return bad("Your team is out of credits. Each lead costs 0.5 credit; add credits from Account & Billing.", 402);
     const r = await requestLeads(id, domains);
     if (!r.ok) return bad(r.error || "Could not start the lead search.");
     runOnce(`build:${id}`, 3000, () => advance(id));
