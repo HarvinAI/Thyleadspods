@@ -68,21 +68,21 @@ export function scoreCls(n: number | null): string {
   return "bg-rose-50 text-rose-600";
 }
 
-export function ScorePill({ n, size = 34 }: { n: number | null; size?: number }) {
+export function ScorePill({ n, size = 40 }: { n: number | null; size?: number }) {
   const has = n != null && n > 0;
-  const v = has ? Math.max(0, Math.min(100, Math.round(n as number))) : 0;
-  const stroke = 3.5;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
   if (!has) return <span className="inline-flex items-center h-7 px-2 rounded-lg bg-slate-100 text-[12px] font-semibold text-slate-500 whitespace-nowrap">Not scored</span>;
-  const color = v >= 80 ? "#22A06B" : v >= 60 ? "#E2A03F" : "#E5484D";
+  const v = Math.max(0, Math.min(100, Math.round(n as number)));
+  const stroke = 3;
+  const r = (size - stroke) / 2 - 0.5;
+  const c = 2 * Math.PI * r;
+  const tone = v >= 80 ? { ring: "#16A34A", text: "text-emerald-700", bg: "#F0FDF4" } : v >= 60 ? { ring: "#D97706", text: "text-amber-700", bg: "#FFFBEB" } : { ring: "#DC2626", text: "text-rose-700", bg: "#FEF2F2" };
   return (
-    <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }} title={has ? `ICP fit ${v} of 100` : "Not scored"} aria-label={has ? `ICP fit ${v}` : "Not scored"}>
+    <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }} title={`ICP fit ${v} of 100`} aria-label={`ICP fit ${v}`}>
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E2E8F0" strokeWidth={stroke} />
-        {has && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />}
+        <circle cx={size / 2} cy={size / 2} r={r} fill={tone.bg} stroke="#E2E8F0" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={tone.ring} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
       </svg>
-      <span className={cx("absolute inset-0 grid place-items-center tabular-nums font-bold", has ? "text-slate-800" : "text-slate-400")} style={{ fontSize: has ? size * 0.34 : size * 0.3 }}>{v}</span>
+      <span className={cx("absolute inset-0 grid place-items-center tabular-nums font-bold tracking-tight", tone.text)} style={{ fontSize: v === 100 ? size * 0.3 : size * 0.34 }}>{v}</span>
     </span>
   );
 }
@@ -234,7 +234,7 @@ export function TableShell({ children }: { children: ReactNode }) {
   return <div className="overflow-auto max-h-[calc(100vh-180px)]">{children}</div>;
 }
 
-export const thCls = "sticky top-0 z-10 px-3 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap bg-slate-50 shadow-[inset_0_-1px_0_#e2e8f0]";
+export const thCls = "sticky top-0 z-10 px-5 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap bg-slate-50 shadow-[inset_0_-1px_0_#e2e8f0]";
 
 const hrefOf = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`);
 
@@ -284,7 +284,7 @@ export function PersonAvatar({ photo, name, size = 32 }: { photo?: string; name:
   }
   return <span className="rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" style={{ width: size, height: size }} aria-hidden><UserRound size={Math.round(size / 2)} strokeWidth={1.75} /></span>;
 }
-export const tdCls = "px-3 py-3 text-[13.5px] text-slate-700 border-b border-slate-100 align-middle";
+export const tdCls = "px-5 py-3.5 text-[13.5px] text-slate-700 border-b border-slate-100 align-middle";
 
 export function SelectAllBar({ pageCount, total, allPicked, selectedCount, busy, onSelectAll, onClear, noun = "accounts" }: {
   pageCount: number; total: number; allPicked: boolean; selectedCount: number; busy?: boolean; onSelectAll: () => void; onClear: () => void; noun?: string;

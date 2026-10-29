@@ -178,7 +178,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
             <thead className="sticky top-0 z-10"><tr className="text-left text-[12.5px] font-semibold text-slate-500 bg-slate-50 border-b border-slate-200">
               <th className="px-4 py-3 w-12"><Checkbox label="Select all shown" checked={allVisibleOn} indeterminate={!allVisibleOn && visible.some((i) => picked.has(i.domain))}
                 onChange={() => setPicked((s) => { const n = new Set(s); if (allVisibleOn) visible.forEach((i) => n.delete(i.domain)); else visible.forEach((i) => n.add(i.domain)); return n; })} /></th>
-              <th className="px-3 py-3">Company</th><th className="px-3 py-3">Fit</th><th className="px-3 py-3">Industry</th><th className="px-3 py-3">Employees</th><th className="px-3 py-3">Revenue</th><th className="px-3 py-3">Funding</th><th className="px-3 py-3">Location</th><th className="px-3 py-3">Why</th>
+              <th className="px-4 py-3">Company</th><th className="px-4 py-3">Fit</th><th className="px-4 py-3">Industry</th><th className="px-4 py-3">Employees</th><th className="px-4 py-3">Revenue</th><th className="px-4 py-3">Funding</th><th className="px-4 py-3">Location</th><th className="px-4 py-3">Why</th>
             </tr></thead>
             <tbody>
               {visible.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-[13.5px] text-slate-500">No companies match.</td></tr>}
@@ -187,14 +187,14 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
                 return (
                   <tr key={i.domain} onClick={() => toggle(i.domain)} className={cx("border-t border-slate-100 text-[13px] cursor-pointer", on ? "bg-slate-50" : "hover:bg-slate-50/60")}>
                     <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}><Checkbox label={`Select ${i.name}`} checked={on} onChange={() => toggle(i.domain)} /></td>
-                    <td className="px-3 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{i.name}</span><CompanyLinks linkedin={i.linkedin} domain={i.domain} name={i.name} /></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
-                    <td className="px-3 py-2.5"><span className="inline-flex items-center gap-2"><ScorePill n={i.score} />{i.passed && <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">Strong fit</span>}</span></td>
-                    <td className="px-3 py-2.5 text-slate-700 max-w-[200px] truncate">{i.industry || "Not available"}</td>
-                    <td className="px-3 py-2.5 text-slate-700 tabular-nums">{i.employees || "Not available"}</td>
-                    <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">{i.revenue || "Not available"}</td>
-                    <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">{i.funding || "Not available"}</td>
-                    <td className="px-3 py-2.5 text-slate-700 max-w-[180px] truncate">{i.location || "Not available"}</td>
-                    <td className="px-3 py-2.5 text-slate-500 max-w-[320px] truncate" title={i.reason}>{i.reason || "Not available"}</td>
+                    <td className="px-4 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{i.name}</span><CompanyLinks linkedin={i.linkedin} domain={i.domain} name={i.name} /></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
+                    <td className="px-4 py-2.5"><ScorePill n={i.score} /></td>
+                    <td className="px-4 py-2.5 text-slate-700 max-w-[200px] truncate">{i.industry || "Not available"}</td>
+                    <td className="px-4 py-2.5 text-slate-700 tabular-nums">{i.employees || "Not available"}</td>
+                    <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{i.revenue || "Not available"}</td>
+                    <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{i.funding || "Not available"}</td>
+                    <td className="px-4 py-2.5 text-slate-700 max-w-[180px] truncate">{i.location || "Not available"}</td>
+                    <td className="px-4 py-2.5 text-slate-500 max-w-[320px] truncate" title={i.reason}>{i.reason || "Not available"}</td>
                   </tr>
                 );
               })}
