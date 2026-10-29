@@ -4,6 +4,7 @@ import ContactDirectory from "@/lib/models/contact-directory";
 import { CreditWallet, RevealRecord } from "@/lib/models/reveal-credits";
 import { normDomain } from "@/lib/enterprise/build-fields";
 import { pipecornReady, pipecornResult, pipecornStart } from "@/lib/enterprise/pipecorn";
+import { signalhireFind, signalhireReady } from "@/lib/enterprise/signalhire";
 
 import { contactKeyOf, costOf, linkedinKey, nameKey, splitName, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
@@ -215,14 +216,20 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     await ContactDirectory.updateOne({ key }, { $set: kind === "email" ? { emailNotFoundAt: new Date(), emailCheckedAt: new Date() } : { phoneNotFoundAt: new Date(), phoneCheckedAt: new Date() } });
     return out("not_found", "", 0, kind === "email" ? "No email found for this person. No credits used." : "No phone number found for this person. No credits used.", (await walletOf(companyId)).balance);
   };
-  if (!pipecornReady()) return missing();
+  const lastLayer = async () => {
+    const sh = await signalhireFind(kind, input.linkedin || "");
+    if (!sh.value) return missing();
+    await upsertContact({ ...input, ...(kind === "email" ? { email: sh.value, emailStatus: "unknown" } : { phone: sh.value }), source: "signalhire" });
+    return charge(sh.value, "signalhire", employees);
+  };
+  if (!pipecornReady()) return lastLayer();
   const held = await spend(companyId, estimate);
   if (!held.ok) return out("no_credits", "", estimate, `This needs ${estimate} credits and your team has ${(await walletOf(companyId)).balance} left this month.`, (await walletOf(companyId)).balance);
   const { first, last } = splitName(input);
   const job = await pipecornStart(kind, { first, last, domain: normDomain(input.domain || ""), company: input.company || "", linkedin: input.linkedin || "" });
   if (!job.id) {
     await refund(companyId, held.fromAllowance, held.fromTopup);
-    return job.error === "not enough to search" ? missing() : out("error", "", 0, "The lookup service didn't respond. Try again in a minute; no credits used.", (await walletOf(companyId)).balance);
+    return job.error === "not enough to search" || signalhireReady() ? lastLayer() : out("error", "", 0, "The lookup service didn't respond. Try again in a minute; no credits used.", (await walletOf(companyId)).balance);
   }
   const token = crypto.randomBytes(18).toString("hex");
   await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "pending", value: "", credits: estimate, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup, source: "pipecorn", token, providerId: job.id } }, { upsert: true });
@@ -254,10 +261,15 @@ async function settleProvider(token: string, kind: RevealKind, id: string): Prom
   const rec = await RevealRecord.findOne({ token, kind, status: "pending" }).lean<{ companyId: string; projectId: string; contactKey: string; fromAllowance: number; fromTopup: number; name: string; title: string; company: string; domain: string; linkedin: string } | null>();
   if (!rec) return none;
   const input: RevealInput = { name: rec.name, title: rec.title, company: rec.company, domain: rec.domain, linkedin: rec.linkedin };
+  if (res.status === "not_found") {
+    const sh = await signalhireFind(kind, rec.linkedin);
+    if (sh.value) { res.status = "found"; res.value = sh.value; res.detail = "signalhire"; }
+  }
   if (res.status === "found") {
-    const claimed = await RevealRecord.updateOne({ token, status: "pending" }, { $set: { status: "revealed", value: res.value, token: "" } });
+    const via = res.detail === "signalhire" ? "signalhire" : "pipecorn";
+    const claimed = await RevealRecord.updateOne({ token, status: "pending" }, { $set: { status: "revealed", value: res.value, token: "", source: via } });
     if (claimed.modifiedCount !== 1) return none;
-    await upsertContact({ ...input, ...(kind === "email" ? { email: res.value, emailStatus: res.detail || "unknown" } : { phone: res.value }), source: "pipecorn" });
+    await upsertContact({ ...input, ...(kind === "email" ? { email: res.value, emailStatus: via === "signalhire" ? "unknown" : res.detail || "unknown" } : { phone: res.value }), source: via });
     return { handled: true, companyId: rec.companyId, projectId: rec.projectId, kind, value: res.value, input };
   }
   const claimed = await RevealRecord.updateOne({ token, status: "pending" }, { $set: { status: "not_found", credits: 0, token: "" } });

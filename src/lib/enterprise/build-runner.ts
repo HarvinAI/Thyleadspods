@@ -571,7 +571,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     let n = 0;
     for (const c of results.length ? results : companies) {
       const a = byDomain.get(normalizeDomain(c.domain || ""));
-      if (!a || typeof c.monthly_visits !== "number" || /not in the tranco/i.test(String(c.mau_note || "")) || String(a.input.mau || a.enriched.mau || "").trim()) continue;
+      if (!a || typeof c.monthly_visits !== "number" || String(a.input.mau || a.enriched.mau || "").trim()) continue;
       a.estimated.mau = `${compact(c.monthly_visits)} monthly visits`;
       n += 1;
     }
@@ -602,8 +602,8 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     const leads = kept.flatMap((c) => c.contacts.map((p) => contactLead(normalizeDomain(c.domain || ""), String(c.company_name || ""), p)).filter(Boolean) as LeadDoc[]);
     const n = await addFoundLeads(run, leads);
     run.counts.discovered = (run.counts.discovered || 0) + docs.length;
-    const strong = docs.filter((a) => !before.has(a.domain) && a.passed).map((a) => a.domain);
-    queueColumnTasks(run, strong);
+    const fresh = docs.filter((a) => !before.has(a.domain));
+    queueColumnTasks(run, fresh.map((a) => a.domain), fresh.filter((a) => a.passed).map((a) => a.domain));
     run.counts.leadsFound = (run.counts.leadsFound || 0) + n;
     return;
   }
@@ -660,11 +660,10 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
   if (t.kind === "score") run.counts.scored = (run.counts.scored || 0) + rows.filter((r) => typeof r.score === "number").length;
 }
 
-function queueColumnTasks(run: Run, domains: string[]) {
+function queueColumnTasks(run: Run, all: string[], strong: string[]) {
   const task = (kind: Task["kind"], list: string[]): Task => ({ id: uid(), kind, domains: list, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
-  if (domains.length === 0) return;
-  if (wantAcct(run, "mau")) for (const c of chunks(domains, CHUNK)) run.tasks.push(task("mau", c));
-  if (researchFields(run).length || wantAcct(run, "annual_revenue")) for (const c of chunks(domains, RESEARCH_CHUNK)) run.tasks.push(task("extras", c));
+  if (wantAcct(run, "mau")) for (const c of chunks(all, CHUNK)) run.tasks.push(task("mau", c));
+  if (researchFields(run).length) for (const c of chunks(strong, RESEARCH_CHUNK)) run.tasks.push(task("extras", c));
 }
 
 async function queueLeadTasks(run: Run) {

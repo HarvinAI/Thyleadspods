@@ -28,6 +28,12 @@ export type IcpDraft = {
   technologies: string[]; businessModel: string; fundingStages: string[]; titles: string[]; criteria: CriterionKey[];
 };
 
+const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business"]);
+
+function PremiumBadge() {
+  return <span className="inline-flex items-center h-[18px] px-1.5 rounded border border-[#F0C9B5] bg-[#FBEEE7] text-[10px] font-bold tracking-wide text-[#C94C1E] whitespace-nowrap">PREMIUM</span>;
+}
+
 export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }> = [
   { key: "size", label: "Company size", hint: "Number of employees" },
   { key: "geography", label: "Geography", hint: "Countries or regions" },
@@ -110,7 +116,7 @@ export function Label({ children, required, hint }: { children: ReactNode; requi
 
 export function Section({ title, sub, children, action }: { title: string; sub?: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <section className="bg-white rounded-xl border border-slate-200">
+    <section className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
       <header className="flex flex-wrap items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
         <div className="min-w-0"><h3 className="text-[15px] font-semibold text-slate-900">{title}</h3>{sub && <p className="text-[13px] text-slate-500 mt-0.5">{sub}</p>}</div>
         {action}
@@ -261,11 +267,11 @@ function AddCriterion({ available, onAdd }: { available: typeof CRITERIA; onAdd:
         <Plus size={15} />Add criterion
       </button>
       {open && (
-        <div className="absolute right-0 mt-1.5 z-30 w-64 bg-white border border-slate-200 rounded-lg shadow-lg py-1">
+        <div className="absolute right-0 mt-1.5 z-30 w-72 bg-white border border-slate-200 rounded-lg shadow-lg py-1">
           {available.map((c) => (
             <button key={c.key} type="button" onClick={() => { onAdd(c.key); setOpen(false); }} className="w-full text-left px-3.5 py-2 hover:bg-slate-50">
-              <span className="block text-[13.5px] font-medium text-slate-800">{c.label}</span>
-              <span className="block text-[12px] text-slate-500">{c.hint}</span>
+              <span className="flex items-center gap-2"><span className="text-[13.5px] font-medium text-slate-800">{c.label}</span>{PREMIUM_CRITERIA.has(c.key) && <PremiumBadge />}</span>
+              <span className="flex items-center justify-between gap-2 text-[12px] text-slate-500"><span>{c.hint}</span>{PREMIUM_CRITERIA.has(c.key) && <span className="font-semibold text-[#C94C1E] whitespace-nowrap">1 credit / account</span>}</span>
             </button>
           ))}
         </div>
@@ -274,10 +280,10 @@ function AddCriterion({ available, onAdd }: { available: typeof CRITERIA; onAdd:
   );
 }
 
-function CriterionRow({ label, onRemove, children, error }: { label: string; onRemove: () => void; children: ReactNode; error?: string }) {
+function CriterionRow({ label, onRemove, children, error, premium }: { label: string; onRemove: () => void; children: ReactNode; error?: string; premium?: boolean }) {
   return (
     <div className="grid grid-cols-1 @min-[760px]:grid-cols-[200px_minmax(0,1fr)_auto] gap-x-5 gap-y-2 py-4 border-t border-slate-100 first:border-t-0 first:pt-0">
-      <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">{label}</p>
+      <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">{label}{premium && <span className="block mt-1"><PremiumBadge /> <span className="text-[11px] font-medium text-[#C94C1E]">1 credit / account</span></span>}</p>
       <div className="min-w-0">{children}{error && <p className="text-[12.5px] text-rose-600 mt-1.5">{error}</p>}</div>
       <button type="button" onClick={onRemove} className="self-start mt-1.5 inline-flex items-center gap-1 h-8 px-2.5 rounded-md text-[12.5px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label={`Remove ${label}`}>
         <X size={14} />Remove
@@ -365,7 +371,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         ) : (
           <div className={cx(targeting && "border-t border-slate-100 pt-4")}>
             {ordered.map((c) => (
-              <CriterionRow key={c.key} label={c.label} onRemove={() => remove(c.key)} error={c.key === "size" ? errors.size : c.key === "revenue" ? errors.revenue : c.key === "mau" ? errors.mau : c.key === "stores" ? errors.stores : undefined}>
+              <CriterionRow key={c.key} label={c.label} premium={PREMIUM_CRITERIA.has(c.key)} onRemove={() => remove(c.key)} error={c.key === "size" ? errors.size : c.key === "revenue" ? errors.revenue : c.key === "mau" ? errors.mau : c.key === "stores" ? errors.stores : undefined}>
                 {c.key === "size" && <RangeRow min={value.sizeMin} max={value.sizeMax} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={SIZE_STEPS} />}
                 {c.key === "revenue" && <RangeRow min={value.revenueMin} max={value.revenueMax} onMin={(v) => set("revenueMin", v)} onMax={(v) => set("revenueMax", v)} steps={REVENUE_STEPS} money />}
                 {c.key === "mau" && <RangeRow min={value.mauMin} max={value.mauMax} onMin={(v) => set("mauMin", v)} onMax={(v) => set("mauMax", v)} steps={MAU_STEPS} />}

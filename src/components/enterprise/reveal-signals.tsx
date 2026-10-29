@@ -119,7 +119,7 @@ function Dots({ signals }: { signals: Signal[] }) {
 
 export function RevealSignalsCell({ domain, name }: { domain: string; name: string }) {
   const { st, run } = useSignals(domain);
-  const [open, setOpen] = useState<{ top: number; left: number } | null>(null);
+  const [open, setOpen] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -141,14 +141,15 @@ export function RevealSignalsCell({ domain, name }: { domain: string; name: stri
           if (open) { setOpen(null); return; }
           const r = e.currentTarget.getBoundingClientRect();
           const w = Math.min(380, window.innerWidth - 16);
-          const below = window.innerHeight - r.bottom > 360;
-          setOpen({ top: below ? r.bottom + 6 : Math.max(8, r.top - 366), left: Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) });
+          const below = window.innerHeight - r.bottom > 340 || r.top < 340;
+          const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+          setOpen(below ? { top: r.bottom + 6, left } : { bottom: window.innerHeight - r.top + 6, left });
         }}
           className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[12px] font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap">
           <Dots signals={st.signals} />{st.signals.length} signal{st.signals.length === 1 ? "" : "s"}
         </button>
         {open && typeof document !== "undefined" && createPortal(
-          <div ref={pop} onClick={(e) => e.stopPropagation()} style={{ top: open.top, left: open.left }} className="fixed z-[95] w-[380px] max-w-[calc(100vw-16px)] rounded-xl border border-slate-200 bg-white shadow-xl p-3 text-left">
+          <div ref={pop} onClick={(e) => e.stopPropagation()} style={{ top: open.top, bottom: open.bottom, left: open.left }} className="fixed z-[95] w-[380px] max-w-[calc(100vw-16px)] rounded-xl border border-slate-200 bg-white shadow-xl p-3 text-left">
             <div className="flex items-center justify-between mb-1">
               <p className="text-[13px] font-semibold text-slate-900">Signals · {name}</p>
               <button type="button" onClick={() => setOpen(null)} aria-label="Close" className="p-1 rounded text-slate-400 hover:text-slate-700"><X size={14} /></button>
