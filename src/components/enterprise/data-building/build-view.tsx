@@ -11,6 +11,7 @@ import { LinkedInGlyph, Pager, downloadCsv } from "@/components/enterprise/sdr/a
 import { Btn, Checkbox, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
+import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { TitlesField } from "@/components/enterprise/data-building/icp-form";
@@ -264,11 +265,11 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                 onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) selectable.forEach((i) => n.delete(i.domain)); else selectable.forEach((i) => n.set(i.domain, i.leads.length)); return n; })} /></th>
               <th className="px-3 py-3">Company</th><th className="px-3 py-3">Fit</th>
               {fields.map((f) => <th key={f.key} className="px-3 py-3 whitespace-nowrap">{f.label}</th>)}
-              <th className="px-3 py-3">People</th><th className="px-3 py-3">Status</th>
+              <th className="px-3 py-3">People</th><th className="px-3 py-3">Signals</th><th className="px-3 py-3">Status</th>
             </tr></thead>
             <tbody>
-              {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={fields.length + 5} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-              {data && items.length === 0 && <tr><td colSpan={fields.length + 5} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No companies here.</td></tr>}
+              {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={fields.length + 6} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+              {data && items.length === 0 && <tr><td colSpan={fields.length + 6} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No companies here.</td></tr>}
               {items.map((a) => {
                 const on = picked.has(a.domain);
                 const isOpen = open.has(a.domain);
@@ -277,7 +278,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                   <FragmentRow key={a.domain}>
                     <tr className={cx("border-b border-slate-100 align-middle", on && "bg-[#FFFAF7]")}>
                       <td className="px-3 py-3">{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
-                      <td className="px-3 py-3"><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} /></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{a.domain}{a.source === "from_leads" ? " · from your leads" : a.source === "discovered" ? " · discovered" : ""}</span></span></span></td>
+                      <td className="px-3 py-3"><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} /></span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
                       <td className="px-3 py-3" title={a.reason}><span className="inline-flex items-center gap-2"><ScorePill n={a.score} />{a.confidence && <span className="text-[11.5px] text-slate-400 capitalize">{a.confidence}</span>}</span></td>
                       {fields.map((f) => <td key={f.key} className="px-3 py-3 text-[13px]"><CellView c={a.fields[f.key]} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-3 py-3">
@@ -288,6 +289,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                           {finding?.has(a.domain) && <Loader2 size={12} className="animate-spin text-indigo-600" />}
                         </button>}
                       </td>
+                      <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={a.domain} name={a.name} /></td>
                       <td className="px-3 py-3 whitespace-nowrap">
                         {a.inTal ? <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-[12.5px] font-semibold"><CheckCircle2 size={13} />In Target List</span>
                           : a.excluded ? <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-rose-50 text-rose-600 text-[12.5px] font-semibold">{a.excluded}</span>
@@ -297,7 +299,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                     {isOpen && a.leads.length > 0 && (
                       <tr className="bg-slate-50/60 border-b border-slate-100">
                         <td />
-                        <td colSpan={fields.length + 4} className="px-3 py-3">
+                        <td colSpan={fields.length + 5} className="px-3 py-3">
                           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                             <table className="w-full">
                               <thead><tr className="text-left text-[12px] font-semibold text-slate-500 bg-slate-50"><th className="px-3 py-2">Person</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">Phone</th><th className="px-3 py-2">Source</th></tr></thead>

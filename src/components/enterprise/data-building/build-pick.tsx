@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Globe, Loader2, Radar, Search, Users, X } from "lucide-react";
-import { LinkedinGlyph } from "@/components/enterprise/sdr/home/glyphs";
+import { CheckCircle2, Loader2, Radar, Search, Users, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { Checkbox, ScorePill } from "@/components/enterprise/data-building/shared";
+import { Checkbox, CompanyLinks, ScorePill } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import type { Run } from "@/components/enterprise/data-building/build-view";
 
@@ -188,7 +187,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
                 return (
                   <tr key={i.domain} onClick={() => toggle(i.domain)} className={cx("border-t border-slate-100 text-[13px] cursor-pointer", on ? "bg-slate-50" : "hover:bg-slate-50/60")}>
                     <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}><Checkbox label={`Select ${i.name}`} checked={on} onChange={() => toggle(i.domain)} /></td>
-                    <td className="px-3 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{i.name}</span>{i.linkedin && <a href={/^https?:/i.test(i.linkedin) ? i.linkedin : `https://${i.linkedin}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={`${i.name} on LinkedIn`} className="w-5 h-5 shrink-0 rounded grid place-items-center border border-slate-200 text-[#0A66C2] hover:bg-slate-50"><LinkedinGlyph size={11} /></a>}<a href={`https://${i.domain}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={`${i.name} website`} className="w-5 h-5 shrink-0 rounded grid place-items-center border border-slate-200 text-slate-500 hover:bg-slate-50"><Globe size={11} /></a></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
+                    <td className="px-3 py-2.5"><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{i.name}</span><CompanyLinks linkedin={i.linkedin} domain={i.domain} name={i.name} /></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
                     <td className="px-3 py-2.5"><span className="inline-flex items-center gap-2"><ScorePill n={i.score} />{i.passed && <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">Strong fit</span>}</span></td>
                     <td className="px-3 py-2.5 text-slate-700 max-w-[200px] truncate">{i.industry || "Not available"}</td>
                     <td className="px-3 py-2.5 text-slate-700 tabular-nums">{i.employees || "Not available"}</td>

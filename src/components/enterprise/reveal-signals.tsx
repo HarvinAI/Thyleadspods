@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ExternalLink, Radar, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
@@ -118,31 +119,43 @@ function Dots({ signals }: { signals: Signal[] }) {
 
 export function RevealSignalsCell({ domain, name }: { domain: string; name: string }) {
   const { st, run } = useSignals(domain);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<{ top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const h = (e: MouseEvent) => { const t = e.target as Node; if (!ref.current?.contains(t) && !pop.current?.contains(t)) setOpen(null); };
+    const close = (e: Event) => { if (e.target instanceof Node && pop.current?.contains(e.target)) return; setOpen(null); };
     document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => { document.removeEventListener("mousedown", h); window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
   }, [open]);
   if (st.status === "loading") return <WaterfallBuffer kind="signal" />;
   if (st.status === "none") return <span className="text-[12px] text-slate-400" title="No hiring, layoff, M&A, funding or expansion news in the last 60 days">None</span>;
   if (st.status === "revealed") {
     return (
       <div ref={ref} className="relative inline-block">
-        <button type="button" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
+        <button type="button" onClick={(e) => {
+          e.stopPropagation();
+          if (open) { setOpen(null); return; }
+          const r = e.currentTarget.getBoundingClientRect();
+          const w = Math.min(380, window.innerWidth - 16);
+          const below = window.innerHeight - r.bottom > 360;
+          setOpen({ top: below ? r.bottom + 6 : Math.max(8, r.top - 366), left: Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) });
+        }}
           className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[12px] font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap">
           <Dots signals={st.signals} />{st.signals.length} signal{st.signals.length === 1 ? "" : "s"}
         </button>
-        {open && (
-          <div onClick={(e) => e.stopPropagation()} className="absolute z-40 right-0 mt-1.5 w-[380px] max-w-[85vw] rounded-xl border border-slate-200 bg-white shadow-xl p-3 text-left">
+        {open && typeof document !== "undefined" && createPortal(
+          <div ref={pop} onClick={(e) => e.stopPropagation()} style={{ top: open.top, left: open.left }} className="fixed z-[95] w-[380px] max-w-[calc(100vw-16px)] rounded-xl border border-slate-200 bg-white shadow-xl p-3 text-left">
             <div className="flex items-center justify-between mb-1">
               <p className="text-[13px] font-semibold text-slate-900">Signals · {name}</p>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="p-1 rounded text-slate-400 hover:text-slate-700"><X size={14} /></button>
+              <button type="button" onClick={() => setOpen(null)} aria-label="Close" className="p-1 rounded text-slate-400 hover:text-slate-700"><X size={14} /></button>
             </div>
-            <div className="max-h-[320px] overflow-y-auto"><SignalList signals={st.signals} /></div>
-          </div>
+            <div className="max-h-[300px] overflow-y-auto"><SignalList signals={st.signals} /></div>
+          </div>,
+          document.body,
         )}
       </div>
     );

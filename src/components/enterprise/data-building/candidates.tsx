@@ -1,5 +1,6 @@
 "use client";
 
+import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
@@ -100,7 +101,7 @@ const dash = <span className="text-[12.5px] text-slate-400">Not available</span>
 
 const OPT_COLS = [
   { key: "industry", label: "Industry" }, { key: "employees", label: "Employees" }, { key: "revenue", label: "Revenue" },
-  { key: "hq", label: "Headquarters" }, { key: "leads", label: "People" }, { key: "owner", label: "SDR" },
+  { key: "hq", label: "Headquarters" }, { key: "leads", label: "People" }, { key: "signals", label: "Signals" }, { key: "owner", label: "SDR" },
 ];
 
 export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string }) {
@@ -310,6 +311,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                   {show("revenue") && <th className={thCls}>Revenue</th>}
                   {show("hq") && <th className={thCls}>Headquarters</th>}
                   {show("leads") && <th className={thCls}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">People</button></th>}
+                  {show("signals") && <th className={thCls}>Signals</th>}
                   {show("owner") && <th className={thCls}>{data?.head ? "SDR" : "Stage"}</th>}
                   <th className={cx(thCls, "w-12")} />
                 </tr>
@@ -329,7 +331,6 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                           <Logo domain={r.domain} name={r.name} size={32} rounded="rounded-lg" />
                           <span className="min-w-0">
                             <span className="flex items-center gap-2"><span className="font-semibold text-slate-900 truncate max-w-[220px]">{r.name}</span><CompanyLinks linkedin={r.linkedin} domain={r.domain} name={r.name} />{inTal && <span className="shrink-0 h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center">TAL</span>}</span>
-                            <span className="block text-[12px] text-slate-400 truncate max-w-[240px]">{r.domain}</span>
                           </span>
                         </span>
                       </td>
@@ -350,6 +351,9 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                       )}
                       {show("leads") && (
                       <td className={cx(tdCls, "tabular-nums")}>{r.leads ? r.leads.toLocaleString() : dash}</td>
+                      )}
+                      {show("signals") && (
+                      <td className={tdCls} onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={r.domain} name={r.name} /></td>
                       )}
                       {show("owner") && (
                       <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")}>{data?.head ? r.owner : r.stage}</td>

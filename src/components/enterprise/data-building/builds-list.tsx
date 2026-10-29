@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, CircleAlert, Loader2, Pencil, Plus, Square, Wand2 } from "lucide-react";
+import { CheckCircle2, ChevronRight, CircleAlert, FileSpreadsheet, Loader2, Pencil, Plus, Square, Wand2 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, EmptyState } from "@/components/enterprise/data-building/shared";
@@ -134,31 +134,48 @@ export function RunCard({ run, onOpen, onEdit }: { run: Run; onOpen: () => void;
 
 function RunRow({ run, onOpen, onEdit }: { run: Run; onOpen: () => void; onEdit?: () => void }) {
   const s = summary(run);
+  const chips = s.criteria.split(" · ").filter(Boolean);
   return (
     <li role="button" tabIndex={0} onClick={onOpen} onKeyDown={keyOpen(onOpen)}
-      className="group flex flex-col @min-[760px]:flex-row @min-[760px]:items-center gap-3 @min-[760px]:gap-6 px-5 py-4 cursor-pointer hover:bg-slate-50/70 transition-colors focus:outline-none focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C94C1E]/30">
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className={cx("w-1.5 h-1.5 rounded-full shrink-0", run.journey === "enrich" ? "bg-[#C94C1E]" : "bg-indigo-500")} />
-          <h3 className="text-[14.5px] font-semibold text-slate-900 truncate">{run.name}</h3>
-          <StatusPill run={run} />
+      className="group flex flex-col bg-white rounded-2xl border border-slate-200/80 p-5 min-w-0 cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-[#F0C9B5] hover:shadow-[0_6px_24px_rgba(15,23,42,0.06)] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/30">
+      <div className="flex items-start gap-3 min-w-0">
+        <span className={cx("w-10 h-10 rounded-xl grid place-items-center shrink-0", run.journey === "enrich" ? "bg-[#FBEEE7] text-[#C94C1E]" : "bg-indigo-50 text-indigo-600")}>
+          {run.journey === "enrich" ? <FileSpreadsheet size={18} /> : <Wand2 size={18} />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <h3 className="text-[15px] font-semibold text-slate-900 truncate">{run.name}</h3>
+            <StatusPill run={run} />
+          </div>
+          <p className="text-[12px] text-slate-500 truncate mt-0.5">{s.meta}</p>
         </div>
-        <p className="text-[12px] text-slate-500 truncate pl-3.5">{s.meta}</p>
-        <div className="flex items-center gap-2 min-w-0 pl-3.5">
-          <p className="text-[12.5px] text-slate-700 truncate min-w-0" title={s.criteria}>{s.criteria}</p>
+        {onEdit && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit ICP" aria-label="Edit ICP"
+            className="w-8 h-8 grid place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-[#C94C1E] hover:border-[#F0C9B5] hover:bg-[#FDF1EB] shrink-0 transition-colors">
+            <Pencil size={14} />
+          </button>
+        )}
+      </div>
+      {(chips.length > 0 || s.titles.length > 0) && (
+        <div className="flex flex-wrap items-center gap-1.5 mt-3.5 min-w-0">
+          {chips.map((c) => <span key={c} className="inline-flex items-center h-6 px-2 rounded-md bg-slate-50 border border-slate-200 text-[11.5px] font-medium text-slate-600 max-w-[200px] truncate">{c}</span>)}
           <TitleChips titles={s.titles} />
         </div>
-      </div>
-      <div className="flex items-center gap-4 shrink-0 pl-3.5 @min-[760px]:pl-0">
-        {s.live ? <div className="w-[260px] max-w-full"><Progress pct={s.pct} step={s.step} /></div> : (
-          <dl className="grid grid-cols-3 gap-5 @min-[760px]:w-[290px]">
-            {s.stats.map((x) => <div key={x.label} className="@min-[760px]:text-right"><dd className={cx("text-[15px] font-semibold tabular-nums", x.accent ? "text-[#C94C1E]" : "text-slate-900")}>{x.value.toLocaleString()}</dd><dt className="text-[11px] text-slate-400 whitespace-nowrap">{x.label}</dt></div>)}
-          </dl>
+      )}
+      <div className="mt-auto pt-4">
+        {s.live ? <div className="pt-1"><Progress pct={s.pct} step={s.step} /></div> : (
+          <div className="flex items-end gap-3">
+            <dl className="grid grid-cols-3 gap-2 flex-1">
+              {s.stats.map((x) => (
+                <div key={x.label} className="rounded-lg bg-slate-50 px-3 py-2">
+                  <dt className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400 whitespace-nowrap">{x.label}</dt>
+                  <dd className={cx("text-[16px] font-bold tabular-nums mt-0.5", x.accent ? "text-[#C94C1E]" : "text-slate-900")}>{x.value.toLocaleString()}</dd>
+                </div>
+              ))}
+            </dl>
+            <span className="inline-flex items-center gap-1 h-9 px-3 rounded-lg text-[12.5px] font-semibold text-[#C94C1E] bg-[#FBEEE7] border border-[#F0C9B5] group-hover:bg-[#F8E2D6] whitespace-nowrap shrink-0">Open list<ChevronRight size={14} /></span>
+          </div>
         )}
-        <div className="flex items-center gap-1 w-[96px] justify-end">
-          {onEdit && <span className="opacity-100 @min-[760px]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"><EditButton onEdit={onEdit} /></span>}
-          <ChevronRight size={16} className="text-slate-300 group-hover:text-slate-500 shrink-0" />
-        </div>
       </div>
     </li>
   );
@@ -181,16 +198,9 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
         </div>
       )}
       {runs && runs.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
-          <div className="hidden @min-[760px]:flex items-center gap-6 px-5 h-10 border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-            <span className="flex-1 pl-3.5">List</span>
-            <span className="w-[290px] grid grid-cols-3 gap-5 text-right"><span>Companies</span><span>People</span><span>In TAL</span></span>
-            <span className="w-[96px]" />
-          </div>
-          <ul className="divide-y divide-slate-100">
-            {runs.map((r) => <RunRow key={r.id} run={r} onOpen={() => open(r.id)} onEdit={r.profileId ? () => ctx.editProfile(r.profileId!) : undefined} />)}
-          </ul>
-        </div>
+        <ul className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-4">
+          {runs.map((r) => <RunRow key={r.id} run={r} onOpen={() => open(r.id)} onEdit={r.profileId ? () => ctx.editProfile(r.profileId!) : undefined} />)}
+        </ul>
       )}
     </div>
   );

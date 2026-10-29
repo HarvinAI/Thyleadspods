@@ -68,8 +68,23 @@ export function scoreCls(n: number | null): string {
   return "bg-rose-50 text-rose-600";
 }
 
-export function ScorePill({ n }: { n: number | null }) {
-  return <span className={cx("inline-flex items-center justify-center min-w-[42px] h-7 px-2 rounded-lg tabular-nums whitespace-nowrap", n == null || n === 0 ? "text-[12px] font-semibold bg-slate-100 text-slate-500" : cx("text-[13px] font-bold", scoreCls(n)))}>{n == null || n === 0 ? "Not scored" : n}</span>;
+export function ScorePill({ n, size = 34 }: { n: number | null; size?: number }) {
+  const has = n != null && n > 0;
+  const v = has ? Math.max(0, Math.min(100, Math.round(n as number))) : 0;
+  const stroke = 3.5;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  if (!has) return <span className="inline-flex items-center h-7 px-2 rounded-lg bg-slate-100 text-[12px] font-semibold text-slate-500 whitespace-nowrap">Not scored</span>;
+  const color = v >= 80 ? "#22A06B" : v >= 60 ? "#E2A03F" : "#E5484D";
+  return (
+    <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }} title={has ? `ICP fit ${v} of 100` : "Not scored"} aria-label={has ? `ICP fit ${v}` : "Not scored"}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E2E8F0" strokeWidth={stroke} />
+        {has && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />}
+      </svg>
+      <span className={cx("absolute inset-0 grid place-items-center tabular-nums font-bold", has ? "text-slate-800" : "text-slate-400")} style={{ fontSize: has ? size * 0.34 : size * 0.3 }}>{v}</span>
+    </span>
+  );
 }
 
 const CONF: Record<Confidence, string> = { High: "bg-emerald-50 text-emerald-700", Medium: "bg-amber-50 text-amber-700", Low: "bg-rose-50 text-rose-600" };
@@ -236,8 +251,9 @@ const iconBtn = "inline-grid place-items-center w-6 h-6 rounded-md border border
 export function LinkedInLink({ url, label }: { url?: string; label: string }) {
   if (!url) return null;
   return (
-    <a href={hrefOf(url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={label} title={label} className={iconBtn}>
-      <LinkedInMark />
+    <a href={hrefOf(url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={label} title={label}
+      className="inline-grid place-items-center w-6 h-6 rounded-[5px] bg-[#0A66C2] text-white hover:bg-[#004182] shrink-0 transition-colors">
+      <LinkedInMark size={14} />
     </a>
   );
 }
