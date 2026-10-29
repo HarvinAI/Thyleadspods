@@ -27,6 +27,7 @@ const RevealRecordSchema = new Schema({
   linkedin: { type: String, default: "" },
   token: { type: String, default: "" },
   apolloRequestId: { type: String, default: "" },
+  providerId: { type: String, default: "" },
 }, { timestamps: true });
 
 RevealRecordSchema.index({ companyId: 1, contactKey: 1, kind: 1 }, { unique: true });

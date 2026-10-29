@@ -78,6 +78,8 @@ export const FACTS = `
 - Job titles are searched in rank order. If a company has nobody with a title, Harvin finds the closest person who handles that job (e.g. a CTO or VP Engineering for Head of Technology).
 - "Not scored" means no ICP fit score yet; "Not available" means Harvin found nothing for that field.
 - Exclusions apply to every build and to Discover.
+- Signals: on a company (Target List Signals column, or the company page) click Reveal to get hiring, layoff, M&A, funding and expansion news from the last 60 days. It costs 1 credit, only when something is found; revealing again within 30 days is free.
+- Email and phone reveals search Harvin's own database first, then verified sources, then a deep search. A reveal can show 'Searching deeper' for up to a few minutes; you're only charged if it's found.
 - To find people for one company that a build missed, open the build, tick the company and click Find people.
 - To get LinkedIn details (headline, past company, education, job change) for an older build, open it and click Get LinkedIn details.
 - Calls with the Harvin team are requested by raising a ticket (Request a call). The team emails a meeting link to the user's login email and posts it on the ticket.

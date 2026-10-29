@@ -74,6 +74,31 @@ export function CreditsPill({ compact }: { compact?: boolean } = {}) {
 }
 
 type State = { status: "idle" | "loading" | "revealed" | "pending" | "not_found" | "no_credits" | "error"; value: string; message: string };
+
+export const WATERFALL = ["Harvin database", "Verified sources", "Deep search"];
+const STEP_AT = [0, 1800, 6000];
+
+export function WaterfallBuffer({ kind, className, since }: { kind: RevealKind | "signal"; className?: string; since?: number }) {
+  const [start] = useState(() => since || Date.now());
+  const [now, setNow] = useState(start);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 400);
+    return () => clearInterval(t);
+  }, []);
+  const steps = kind === "signal" ? ["Scanning news", "Reading articles", "Classifying signals"] : WATERFALL;
+  const elapsed = now - start;
+  const step = STEP_AT.filter((at) => elapsed >= at).length - 1;
+  return (
+    <span className={cx("inline-flex items-center gap-2 h-7 px-2.5 rounded-md border border-[#C94C1E]/30 bg-[#FEF6F1] text-[12px] font-semibold text-[#A93D18] whitespace-nowrap", className)}
+      title={steps.map((s, i) => `${i + 1}. ${s}`).join("  →  ")} role="status" aria-live="polite">
+      <Loader2 size={12} className="animate-spin shrink-0" />
+      <span className="flex items-center gap-0.5" aria-hidden>
+        {steps.map((s, i) => <span key={s} className={cx("h-1.5 w-3 rounded-full transition-colors", i < step ? "bg-[#C94C1E]" : i === step ? "bg-[#C94C1E] animate-pulse" : "bg-[#C94C1E]/20")} />)}
+      </span>
+      <span>{steps[Math.max(0, step)]}…</span>
+    </span>
+  );
+}
 type Known = { kind: RevealKind; status: string; value: string };
 
 const known = new Map<string, Known[]>();
@@ -164,7 +189,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
       timer.current = null;
       if (j?.wallet) window.dispatchEvent(new CustomEvent(EVENT, { detail: j.wallet.balance }));
       remember(key, { kind, status: row.status, value: row.value });
-      setSt(row.status === "revealed" ? { status: "revealed", value: row.value, message: "" } : { status: "not_found", value: "", message: "No phone number found. Credits refunded." });
+      setSt(row.status === "revealed" ? { status: "revealed", value: row.value, message: "" } : { status: "not_found", value: "", message: `No ${kind === "email" ? "email" : "phone number"} found. Credits refunded.` });
     }, 15_000);
   }, [actor, key, kind]);
 
@@ -209,8 +234,14 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     );
   }
 
+  if (st.status === "loading") return <WaterfallBuffer kind={kind} className={className} />;
+
   if (st.status === "pending") {
-    return <span className={cx("inline-flex items-center text-[12px] text-slate-400", className)} title="Not found yet. If it turns up, it appears here and only then are credits charged.">Not available</span>;
+    return (
+      <span className={cx("inline-flex items-center gap-1.5 text-[12px] text-slate-500", className)} title="Still searching deeper. If it turns up, it appears here and only then are credits charged.">
+        <Loader2 size={12} className="animate-spin text-[#C94C1E]" />Searching deeper…
+      </span>
+    );
   }
 
   if (st.status === "not_found" || st.status === "no_credits" || st.status === "error") {
@@ -224,12 +255,12 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
 
   const disabled = !key;
   return (
-    <button type="button" onClick={() => void run()} disabled={disabled || st.status === "loading"}
+    <button type="button" onClick={() => void run()} disabled={disabled}
       title={disabled ? "Needs a LinkedIn URL, or a name and company domain" : `Reveal ${kind} · ${cost} credit${cost === "1" ? "" : "s"}`}
       className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[12px] font-semibold whitespace-nowrap transition-colors",
         disabled ? "border-slate-200 text-slate-300 cursor-not-allowed" : "border-[#C94C1E]/40 text-[#C94C1E] bg-[#FEF6F1] hover:bg-[#FBE7DB]", className)}>
-      {st.status === "loading" ? <Loader2 size={12} className="animate-spin" /> : <Lock size={12} />}
-      {st.status === "loading" ? "Revealing…" : kind === "email" ? "Reveal email" : "Reveal phone"}
+      <Lock size={12} />
+      {kind === "email" ? "Reveal email" : "Reveal phone"}
     </button>
   );
 }

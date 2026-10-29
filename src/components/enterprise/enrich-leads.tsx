@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Coins, Loader2, Mail, Phone, ScanSearch, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
-import { announceBalance, knownReveal, publishReveal, useCredits } from "@/components/enterprise/reveal-contact";
+import { WaterfallBuffer, announceBalance, knownReveal, publishReveal, useCredits } from "@/components/enterprise/reveal-contact";
 import { contactKeyOf, costOf, isBigSenior, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
 export type EnrichLead = {
@@ -191,6 +191,7 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
                 <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                   <div className={cx("h-full rounded-full bg-[#C94C1E] transition-all duration-500", phase === "running" && "animate-pulse")} style={{ width: `${Math.max(4, pct)}%` }} />
                 </div>
+                {phase === "running" && <div className="mt-3 flex items-center gap-2 text-[12px] text-slate-500"><WaterfallBuffer key={done} kind={email ? "email" : "phone"} /><span>Harvin database → Verified sources → Deep search</span></div>}
                 {phase === "done" && <p className="text-[12.5px] text-slate-500 mt-2">{spent > 0 ? `${spent.toLocaleString()} credits used.` : "No credits used."}</p>}
               </div>
             </div>

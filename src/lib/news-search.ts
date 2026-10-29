@@ -46,11 +46,11 @@ export function normalizeWindowDays(raw: unknown): NewsWindowDays {
   return 30;
 }
 
-function buildQuery(company: string, domain: string, days: NewsWindowDays): string {
+function buildQuery(company: string, domain: string, days: NewsWindowDays, terms?: string): string {
   const cleanCompany = company.trim();
   const anchor = cleanCompany ? `"${cleanCompany}"` : (domain || "").trim();
   if (!anchor) return "";
-  return `${anchor} when:${days}d`;
+  return `${anchor}${terms ? ` (${terms})` : ""} when:${days}d`;
 }
 
 const COMPANY_NOISE_SUFFIXES = /\b(inc|llc|ltd|limited|corp|corporation|co|gmbh|sa|sas|sl|ag|pvt|private|plc|holdings|technologies|technology|tech|labs|the)\b\.?/g;
@@ -133,14 +133,14 @@ function parseRelativeDate(raw: string): string {
 export async function searchCompanyNewsSerp(
   company: string,
   domain: string,
-  opts?: { maxResults?: number; days?: NewsWindowDays; signal?: AbortSignal },
+  opts?: { maxResults?: number; days?: NewsWindowDays; signal?: AbortSignal; terms?: string },
 ): Promise<NewsItem[]> {
   const key = process.env.SERPAPI_API_KEY;
   if (!key) throw new Error("SERPAPI_API_KEY not configured");
   const days = normalizeWindowDays(opts?.days);
   const params = new URLSearchParams({
     engine: "google_news",
-    q: buildQuery(company, domain, days),
+    q: buildQuery(company, domain, days, opts?.terms),
     api_key: key,
     gl: "us",
     hl: "en",

@@ -1,5 +1,6 @@
 "use client";
 
+import { RevealSignalsPanel } from "@/components/enterprise/reveal-signals";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -671,6 +672,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
             ))}
           </ul>
           {v.signals.length > 0 && <button type="button" onClick={() => setModal("signals")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View Intent Details</button>}
+          {(v.domain || domain) && <RevealSignalsPanel domain={v.domain || domain} name={v.name} />}
         </Card>
 
           <Card title={`Technologies${techList.length ? ` (${techList.length})` : ""}`} icon={<Cpu size={18} className="text-[#C94C1E]" />}

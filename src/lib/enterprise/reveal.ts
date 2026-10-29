@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import ContactDirectory from "@/lib/models/contact-directory";
 import { CreditWallet, RevealRecord } from "@/lib/models/reveal-credits";
 import { normDomain } from "@/lib/enterprise/build-fields";
+import { pipecornReady, pipecornResult, pipecornStart } from "@/lib/enterprise/pipecorn";
 
 import { contactKeyOf, costOf, linkedinKey, nameKey, splitName, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
@@ -18,6 +19,7 @@ export const DEFAULT_ALLOWANCE = 500;
 const NOT_FOUND_TTL = 30 * 86_400_000;
 const PHONE_PENDING_TTL = 60 * 60_000;
 const PHONE_INLINE_WAIT = 40_000;
+const EMAIL_INLINE_WAIT = 30_000;
 const periodKey = () => new Date().toISOString().slice(0, 7);
 
 export async function walletOf(companyId: string) {
@@ -104,39 +106,25 @@ export async function upsertContact(c: RevealInput & { email?: string; emailStat
   await ContactDirectory.updateOne({ key }, { $set: set, $addToSet: { sources: c.source } }, { upsert: true });
 }
 
-type ApolloPerson = {
-  email?: string; email_status?: string; title?: string; name?: string; linkedin_url?: string;
-  organization?: { estimated_num_employees?: number; name?: string; primary_domain?: string };
-  phone_numbers?: Array<{ sanitized_number?: string; raw_number?: string }>;
-};
-
-async function apolloMatch(input: RevealInput, opts: { phone?: boolean; webhookUrl?: string } = {}): Promise<{ person: ApolloPerson | null; error: string; requestId?: string }> {
-  const key = (process.env.APOLLO_API_KEY || "").trim();
-  if (!key) return { person: null, error: "Apollo is not configured on this server." };
-  const { first, last, full } = splitName(input);
-  const body: Record<string, unknown> = { reveal_personal_emails: false, reveal_phone_number: !!opts.phone };
-  if (opts.webhookUrl) body.webhook_url = opts.webhookUrl;
-  if (input.linkedin) body.linkedin_url = input.linkedin;
-  if (first) body.first_name = first;
-  if (last) body.last_name = last;
-  if (full) body.name = full;
-  if (input.company) body.organization_name = input.company;
-  const d = normDomain(input.domain || "");
-  if (d) body.domain = d;
+async function blitzPhone(linkedin: string): Promise<{ phone: string; error: string }> {
+  const key = (process.env.BLITZ_API_KEY || "").trim();
+  const url = String(linkedin || "").trim();
+  if (!key || !/linkedin\.com\/in\//i.test(url)) return { phone: "", error: "skip" };
+  const profile = /^https?:\/\//i.test(url) ? url : `https://${url.replace(/^\/+/, "")}`;
   try {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 20_000);
-    const r = await fetch("https://api.apollo.io/api/v1/people/match", {
-      method: "POST", headers: { "Content-Type": "application/json", "X-Api-Key": key, "Cache-Control": "no-cache" },
-      body: JSON.stringify(body), signal: ctrl.signal,
+    const t = setTimeout(() => ctrl.abort(), 15_000);
+    const r = await fetch("https://api.blitz-api.ai/v2/enrichment/phone", {
+      method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key },
+      body: JSON.stringify({ person_linkedin_url: profile }), signal: ctrl.signal,
     }).finally(() => clearTimeout(t));
-    if (r.status === 401 || r.status === 403) return { person: null, error: "The contact lookup service isn't connected right now. No credits were used. Ask your admin to check the Apollo key." };
-    if (r.status === 429) return { person: null, error: "The contact lookup service is busy. Try again in a minute. No credits were used." };
-    if (!r.ok) return { person: null, error: `The contact lookup failed (${r.status}). No credits were used.` };
-    const j = await r.json().catch(() => ({})) as { person?: ApolloPerson | null; request_id_str?: string; request_id?: number | string };
-    return { person: j.person || null, error: "", requestId: String(j.request_id_str || j.request_id || "") };
-  } catch (e) {
-    return { person: null, error: e instanceof Error && e.name === "AbortError" ? "Apollo did not respond in time." : "Could not reach Apollo." };
+    if (!r.ok) return { phone: "", error: `blitz ${r.status}` };
+    const j = await r.json().catch(() => ({})) as { found?: boolean; phone?: string | null; phones?: Array<string | { number?: string; phone?: string }> };
+    const list = [j.phone, ...(j.phones || []).map((x) => (typeof x === "string" ? x : x?.number || x?.phone))].map((x) => String(x || "").trim());
+    const phone = list.find((x) => /\d{6,}/.test(x.replace(/\D/g, ""))) || "";
+    return { phone: j.found !== false ? phone : "", error: "" };
+  } catch {
+    return { phone: "", error: "blitz unreachable" };
   }
 }
 
@@ -215,110 +203,84 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   const estimate = costOf(kind, title, employees);
   if (wallet.balance < estimate) return out("no_credits", "", estimate, `This needs ${estimate} credits and your team has ${wallet.balance} left this month.`, wallet.balance);
 
-  if (kind === "email") {
-    const blitz = await blitzEmail(input.linkedin || "");
-    if (blitz.email) {
-      await upsertContact({ ...input, employeeCount: employees ? String(employees) : "", email: blitz.email, emailStatus: "verified", source: "blitz" });
-      return charge(blitz.email, "blitz", employees);
-    }
-    const { person, error } = await apolloMatch(input);
-    if (error) return out("error", "", 0, error, wallet.balance);
-    const emp = person?.organization?.estimated_num_employees || employees;
-    if (person && usableEmail(person.email, person.email_status)) {
-      await upsertContact({ ...input, title: input.title || person.title || "", employeeCount: emp ? String(emp) : "", email: person.email, emailStatus: person.email_status || "", source: "apollo" });
-      return charge(String(person.email), "apollo", emp);
-    }
-    await upsertContact({ ...input, source: "apollo" });
-    await ContactDirectory.updateOne({ key }, { $set: { emailNotFoundAt: new Date(), emailCheckedAt: new Date() } });
-    return out("not_found", "", 0, "No email found for this person. No credits used.", wallet.balance);
+  const blitz = kind === "email" ? await blitzEmail(input.linkedin || "") : await blitzPhone(input.linkedin || "");
+  const blitzValue = "email" in blitz ? blitz.email : blitz.phone;
+  if (blitzValue) {
+    await upsertContact({ ...input, employeeCount: employees ? String(employees) : "", ...(kind === "email" ? { email: blitzValue, emailStatus: "verified" } : { phone: blitzValue }), source: "blitz" });
+    return charge(blitzValue, "blitz", employees);
   }
 
+  const missing = async () => {
+    await upsertContact({ ...input, source: "pipecorn" });
+    await ContactDirectory.updateOne({ key }, { $set: kind === "email" ? { emailNotFoundAt: new Date(), emailCheckedAt: new Date() } : { phoneNotFoundAt: new Date(), phoneCheckedAt: new Date() } });
+    return out("not_found", "", 0, kind === "email" ? "No email found for this person. No credits used." : "No phone number found for this person. No credits used.", (await walletOf(companyId)).balance);
+  };
+  if (!pipecornReady()) return missing();
   const held = await spend(companyId, estimate);
   if (!held.ok) return out("no_credits", "", estimate, `This needs ${estimate} credits and your team has ${(await walletOf(companyId)).balance} left this month.`, (await walletOf(companyId)).balance);
-  const token = crypto.randomBytes(18).toString("hex");
-  await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "pending", value: "", credits: estimate, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup, source: "apollo", token } }, { upsert: true });
-  const hook = `${(opts.webhookBase || process.env.APP_URL || "https://portal-thyleads.com").replace(/\/+$/, "")}/api/enterprise/reveal/phone-callback?t=${token}`;
-  const { person, error, requestId } = await apolloMatch(input, { phone: true, webhookUrl: hook });
-  if (requestId) await RevealRecord.updateOne({ token }, { $set: { apolloRequestId: requestId } });
-  if (error) {
+  const { first, last } = splitName(input);
+  const job = await pipecornStart(kind, { first, last, domain: normDomain(input.domain || ""), company: input.company || "", linkedin: input.linkedin || "" });
+  if (!job.id) {
     await refund(companyId, held.fromAllowance, held.fromTopup);
-    await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { status: "refunded" } });
-    return out("error", "", 0, error, (await walletOf(companyId)).balance);
+    return job.error === "not enough to search" ? missing() : out("error", "", 0, "The lookup service didn't respond. Try again in a minute; no credits used.", (await walletOf(companyId)).balance);
   }
-  if (person) await upsertContact({ ...input, title: input.title || person.title || "", employeeCount: person.organization?.estimated_num_employees ? String(person.organization.estimated_num_employees) : "", email: usableEmail(person.email, person.email_status) ? person.email : "", emailStatus: person.email_status || "", source: "apollo" });
-  const settled = await awaitPhone(token, requestId || "", PHONE_INLINE_WAIT);
+  const token = crypto.randomBytes(18).toString("hex");
+  await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "pending", value: "", credits: estimate, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup, source: "pipecorn", token, providerId: job.id } }, { upsert: true });
+  const settled = await awaitProvider(token, kind, job.id, kind === "email" ? EMAIL_INLINE_WAIT : PHONE_INLINE_WAIT);
   if (settled === "found") {
     const rec = await RevealRecord.findOne({ companyId, contactKey: key, kind }).select("value").lean<{ value?: string } | null>();
-    return out("revealed", rec?.value || "", estimate, "", (await walletOf(companyId)).balance);
+    return out("revealed", rec?.value || "", estimate, "", (await walletOf(companyId)).balance, "pipecorn");
   }
-  if (settled === "not_found") return out("not_found", "", 0, "No phone number found. No credits used.", (await walletOf(companyId)).balance);
+  if (settled === "not_found") return out("not_found", "", 0, kind === "email" ? "No email found for this person. No credits used." : "No phone number found. No credits used.", (await walletOf(companyId)).balance);
   return out("pending", "", estimate, "Still checking. It shows here if it's found, and you're only charged then.", (await walletOf(companyId)).balance);
 }
 
-async function awaitPhone(token: string, requestId: string, ms: number): Promise<"found" | "not_found" | "pending"> {
-  const key = (process.env.APOLLO_API_KEY || "").trim();
+async function awaitProvider(token: string, kind: RevealKind, id: string, ms: number): Promise<"found" | "not_found" | "pending"> {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 3500));
-    const rec = await RevealRecord.findOne({ $or: [{ token }, { apolloRequestId: requestId || "__none__" }], kind: "phone" }).select("status").lean<{ status: string } | null>();
-    if (rec && rec.status === "revealed") return "found";
-    if (rec && rec.status !== "pending") return "not_found";
-    if (!key || !requestId) continue;
-    try {
-      const r = await fetch(`https://api.apollo.io/api/v1/webhook_result/${encodeURIComponent(requestId)}`, { headers: { "X-Api-Key": key }, cache: "no-store" });
-      if (!r.ok) continue;
-      const j = await r.json().catch(() => null) as { webhook_status?: string; webhook_result?: { status?: string } } | null;
-      const status = String(j?.webhook_result?.status || j?.webhook_status || "").toLowerCase();
-      if (!j || !/success|failed|error|complete/.test(status)) continue;
-      const res = await completePhone(token, j.webhook_result || j);
-      if (res.handled) return res.phone ? "found" : "not_found";
-    } catch {}
+    await new Promise((r) => setTimeout(r, 3000));
+    const res = await settleProvider(token, kind, id);
+    if (res.handled) return res.value ? "found" : "not_found";
   }
   return "pending";
 }
 
-export type PhoneCompletion = { handled: boolean; companyId: string; projectId: string; phone: string; input: RevealInput };
+export type RevealCompletion = { handled: boolean; companyId: string; projectId: string; kind: RevealKind; value: string; input: RevealInput };
 
-export async function completePhone(token: string, payload: unknown): Promise<PhoneCompletion> {
-  await connectDB();
-  const rec = await RevealRecord.findOne({ token, kind: "phone", status: "pending" }).lean<{ companyId: string; projectId: string; contactKey: string; fromAllowance: number; fromTopup: number; name: string; title: string; company: string; domain: string; linkedin: string } | null>();
-  if (!rec) return { handled: false, companyId: "", projectId: "", phone: "", input: {} };
+async function settleProvider(token: string, kind: RevealKind, id: string): Promise<RevealCompletion> {
+  const none: RevealCompletion = { handled: false, companyId: "", projectId: "", kind, value: "", input: {} };
+  const res = await pipecornResult(id, kind);
+  if (res.status === "pending" || res.status === "error") return none;
+  const rec = await RevealRecord.findOne({ token, kind, status: "pending" }).lean<{ companyId: string; projectId: string; contactKey: string; fromAllowance: number; fromTopup: number; name: string; title: string; company: string; domain: string; linkedin: string } | null>();
+  if (!rec) return none;
   const input: RevealInput = { name: rec.name, title: rec.title, company: rec.company, domain: rec.domain, linkedin: rec.linkedin };
-  const text = JSON.stringify(payload || {});
-  const nums = Array.from(text.matchAll(/"(?:sanitized_number|raw_number|sanitized_phone|phone_number|number)"\s*:\s*"([^"]{6,})"/g)).map((m) => m[1]);
-  const phone = nums.find((n) => /\d{6,}/.test(n.replace(/\D/g, ""))) || "";
-  if (phone) {
-    await RevealRecord.updateOne({ token }, { $set: { status: "revealed", value: phone, token: "" } });
-    await upsertContact({ ...input, phone, source: "apollo" });
-    return { handled: true, companyId: rec.companyId, projectId: rec.projectId, phone, input };
+  if (res.status === "found") {
+    const claimed = await RevealRecord.updateOne({ token, status: "pending" }, { $set: { status: "revealed", value: res.value, token: "" } });
+    if (claimed.modifiedCount !== 1) return none;
+    await upsertContact({ ...input, ...(kind === "email" ? { email: res.value, emailStatus: res.detail || "unknown" } : { phone: res.value }), source: "pipecorn" });
+    return { handled: true, companyId: rec.companyId, projectId: rec.projectId, kind, value: res.value, input };
   }
+  const claimed = await RevealRecord.updateOne({ token, status: "pending" }, { $set: { status: "not_found", credits: 0, token: "" } });
+  if (claimed.modifiedCount !== 1) return none;
   await refund(rec.companyId, rec.fromAllowance, rec.fromTopup);
-  await RevealRecord.updateOne({ token }, { $set: { status: "not_found", credits: 0, token: "" } });
-  await ContactDirectory.updateOne({ key: rec.contactKey }, { $set: { phoneNotFoundAt: new Date(), phoneCheckedAt: new Date() } });
-  return { handled: true, companyId: rec.companyId, projectId: rec.projectId, phone: "", input };
+  await ContactDirectory.updateOne({ key: rec.contactKey }, { $set: kind === "email" ? { emailNotFoundAt: new Date(), emailCheckedAt: new Date() } : { phoneNotFoundAt: new Date(), phoneCheckedAt: new Date() } });
+  return { handled: true, companyId: rec.companyId, projectId: rec.projectId, kind, value: "", input };
 }
 
 export async function pollPendingPhones(): Promise<number> {
   await connectDB();
-  const key = (process.env.APOLLO_API_KEY || "").trim();
-  if (!key) return 0;
-  const pending = await RevealRecord.find({ kind: "phone", status: "pending", apolloRequestId: { $ne: "" }, token: { $ne: "" } })
-    .limit(20).select("token apolloRequestId").lean<Array<{ token: string; apolloRequestId: string }>>();
+  if (!pipecornReady()) return 0;
+  const pending = await RevealRecord.find({ status: "pending", source: "pipecorn", providerId: { $ne: "" }, token: { $ne: "" } })
+    .limit(20).select("token providerId kind").lean<Array<{ token: string; providerId: string; kind: RevealKind }>>();
   let done = 0;
   for (const p of pending) {
     try {
-      const r = await fetch(`https://api.apollo.io/api/v1/webhook_result/${encodeURIComponent(p.apolloRequestId)}`, { headers: { "X-Api-Key": key }, cache: "no-store" });
-      if (!r.ok) continue;
-      const j = await r.json().catch(() => null) as { webhook_status?: string; webhook_result?: { status?: string } } | null;
-      const status = String(j?.webhook_result?.status || j?.webhook_status || "").toLowerCase();
-      if (!j || !/success|failed|error|complete/.test(status)) continue;
-      const res = await completePhone(p.token, j.webhook_result || j);
-      if (res.handled) {
-        done += 1;
-        if (res.phone && res.projectId) {
-          const { saveRevealToWorkspace } = await import("@/lib/enterprise/reveal-store");
-          await saveRevealToWorkspace(res.companyId, res.projectId, "phone", res.input, res.phone).catch(() => undefined);
-        }
+      const res = await settleProvider(p.token, p.kind, p.providerId);
+      if (!res.handled) continue;
+      done += 1;
+      if (res.value && res.projectId) {
+        const { saveRevealToWorkspace } = await import("@/lib/enterprise/reveal-store");
+        await saveRevealToWorkspace(res.companyId, res.projectId, res.kind, res.input, res.value).catch(() => undefined);
       }
     } catch {}
   }
@@ -327,7 +289,7 @@ export async function pollPendingPhones(): Promise<number> {
 
 export async function expirePendingPhones(): Promise<number> {
   await connectDB();
-  const stale = await RevealRecord.find({ kind: "phone", status: "pending", updatedAt: { $lt: new Date(Date.now() - PHONE_PENDING_TTL) } })
+  const stale = await RevealRecord.find({ status: "pending", updatedAt: { $lt: new Date(Date.now() - PHONE_PENDING_TTL) } })
     .limit(50).lean<Array<{ _id: unknown; companyId: string; contactKey: string; fromAllowance: number; fromTopup: number }>>();
   for (const r of stale) {
     const res = await RevealRecord.updateOne({ _id: r._id, status: "pending" }, { $set: { status: "refunded", credits: 0, token: "" } });

@@ -1,5 +1,6 @@
 "use client";
 
+import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
@@ -420,7 +421,12 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       case "territory": return <span className="whitespace-nowrap text-slate-600">{r.territory || "Not available"}</span>;
       case "stakeholders": return <People names={r.people} total={r.stakeholders} />;
       case "contactable": return <span className={cx("inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-full text-[12.5px] font-bold", r.contactable >= 3 ? "bg-emerald-50 text-emerald-700" : r.contactable > 0 ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-600")}>{r.contactable}</span>;
-      case "signals": return <span className="inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-full bg-slate-100 text-slate-700 text-[12.5px] font-bold">{r.signals}</span>;
+      case "signals": return (
+        <span className="inline-flex items-center gap-1.5">
+          {r.signals > 0 && <span title="Intent signals" className="inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-full bg-slate-100 text-slate-700 text-[12.5px] font-bold">{r.signals}</span>}
+          <RevealSignalsCell domain={r.domain} name={r.name} />
+        </span>
+      );
       case "outreach": return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap", OUTREACH_CLS[r.outreach] || "bg-slate-100 text-slate-600")}>{r.outreach}</span>;
       case "activity": return <span className="whitespace-nowrap text-slate-500" title={r.lastActivityText}>{r.lastActivity ? fmtAgo(r.lastActivity) : "Not available"}</span>;
     }
