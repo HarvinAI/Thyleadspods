@@ -211,16 +211,12 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const st = data?.stats;
   const profiles = data?.profileOptions || [];
   const cols = 4 + OPT_COLS.filter((c) => show(c.key)).length;
-  const moreCount = Object.entries(panel).filter(([k, v]) => !(["profile", "industry", "location"].includes(k) && !v.includes("|"))).length;
+  const moreCount = Object.values(panel).filter(Boolean).length;
 
   return (
     <div>
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
       {slot && createPortal(<>
-          <Btn variant="primary" busy={busy === "active"} onClick={() => bulk("active", selected.length ? selected : rows.filter((r) => r.status === "relevant" && r.state !== "active"))}
-            icon={<Plus size={17} />} className="h-11 px-5 order-2" title={selected.length ? "Add the selected accounts" : "Add the relevant accounts on this page"}>
-            Add to Target List{selected.length ? ` (${selected.length})` : ""}
-          </Btn>
           <div className="relative order-1">
             <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={16} />} className="h-11">Export<ChevronDown size={14} /></Btn>
             {exportOpen && (
@@ -238,24 +234,31 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100">
-          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[250px] max-w-full focus-within:border-[#C94C1E]">
+        {selected.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-[#F6D3C4] bg-[#FFFAF7] min-h-[65px]">
+            <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length.toLocaleString()} selected</span>
+            <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} className="h-9 px-3 text-[12.5px]">Add to Target List</Btn>
+            <Btn onClick={() => bulk("rejected", selected)} busy={busy === "rejected"} icon={<Ban size={14} />} className="h-9 px-3 text-[12.5px]">Reject</Btn>
+            <Btn onClick={() => bulk("archived", selected)} busy={busy === "archived"} icon={<Archive size={14} />} className="h-9 px-3 text-[12.5px]">Archive</Btn>
+            <Btn onClick={() => setMove(selected)} icon={<Shuffle size={14} />} className="h-9 px-3 text-[12.5px]">Move to ICP</Btn>
+            <Btn variant="danger" onClick={async () => { setBusy("dnc"); if (await addDnc(ctx, selected)) setChecked(new Map()); setBusy(""); }} busy={busy === "dnc"} icon={<ShieldBan size={14} />} className="h-9 px-3 text-[12.5px]">Add to DNC</Btn>
+            <button type="button" onClick={() => setChecked(new Map())} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800"><X size={14} />Clear selection</button>
+          </div>
+        ) : (
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100 min-h-[65px]">
+          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[240px] max-w-full focus-within:border-[#C94C1E]">
             <Search size={15} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
-          <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} />
-          <FilterSelect label="ICP" value={profile} onChange={(v) => setP("profile", v)} allLabel="All" options={profiles.map((p) => ({ value: p.id, label: `${p.name}${p.status === "paused" ? " (paused)" : ""}` }))} />
-          <FilterSelect label="Fit" value={view.status} onChange={(v) => setV("status", v)} allLabel="Any"
+          <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} width={190} />
+          <FilterSelect label="Fit" value={view.status} onChange={(v) => setV("status", v)} allLabel="Any" width={150}
             options={[{ value: "relevant", label: "Relevant", count: st?.relevant }, { value: "review", label: "Needs review", count: st?.review }, { value: "not_relevant", label: "Not relevant", count: st?.notRelevant }]} />
-          <FilterSelect label="Industry" value={panel.industry && !panel.industry.includes("|") ? panel.industry : ""} onChange={(v) => setP("industry", v)} allLabel="All" options={data?.options.industries || []} />
-          <FilterSelect label="Location" value={panel.location && !panel.location.includes("|") ? panel.location : ""} onChange={(v) => setP("location", v)} allLabel="All" options={data?.options.countries || []} />
-          <FilterSelect label="Funding" value={panel.funding && !panel.funding.includes("|") ? panel.funding : ""} onChange={(v) => setP("funding", v)} allLabel="Any" options={data?.options.funding || []} />
-          <FilterSelect label="Show" value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All accounts" : "Net new"}
+          <FilterSelect label="Show" value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All" : "Net new"} width={160}
             options={[{ value: "all", label: "All companies" }, { value: "active", label: "In Target List" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
           <button type="button" onClick={() => { setFiltersOpen(true); setColsOpen(false); }}
-            className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", moreCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
-            <SlidersHorizontal size={14} />More filters{moreCount ? ` (${moreCount})` : ""}
+            className={cx("h-10 px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", moreCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+            <SlidersHorizontal size={14} />Filters{moreCount ? <span className="ml-0.5 inline-grid place-items-center min-w-5 h-5 px-1 rounded-full bg-[#C94C1E] text-white text-[11px]">{moreCount}</span> : null}
           </button>
           <div className="ml-auto flex items-center gap-1.5">
             {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setBuild(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
@@ -278,18 +281,8 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
           </div>
         </div>
 
-        {selected.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
-            <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
-            <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} className="h-8 px-3 text-[12.5px]">Add to Target List</Btn>
-            <Btn onClick={() => bulk("rejected", selected)} busy={busy === "rejected"} icon={<Ban size={14} />} className="h-8 px-3 text-[12.5px]">Reject</Btn>
-            <Btn onClick={() => bulk("archived", selected)} busy={busy === "archived"} icon={<Archive size={14} />} className="h-8 px-3 text-[12.5px]">Archive</Btn>
-            <Btn onClick={() => setMove(selected)} icon={<Shuffle size={14} />} className="h-8 px-3 text-[12.5px]">Move to ICP</Btn>
-            <Btn variant="danger" onClick={async () => { setBusy("dnc"); if (await addDnc(ctx, selected)) setChecked(new Map()); setBusy(""); }} busy={busy === "dnc"} icon={<ShieldBan size={14} />} className="h-8 px-3 text-[12.5px]">Add to DNC</Btn>
-            <button type="button" onClick={() => setChecked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
-          </div>
-        )}
 
+        )}
         <SelectAllBar pageCount={rows.length} total={data?.total || 0} allPicked={checked.size >= (data?.total || 0)} selectedCount={rows.filter((r) => checked.has(key(r))).length === rows.length ? checked.size : 0}
           busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setChecked(new Map())} />
         {data && data.stats.all === 0 && !anyFilter ? (
