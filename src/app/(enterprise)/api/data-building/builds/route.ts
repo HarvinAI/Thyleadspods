@@ -8,14 +8,14 @@ import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
 import { logActivity } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
-import { ACCOUNT_FIELDS, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, ICP_CREDIT, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
 import { DISCOVER_BATCH, advance, leadsPerAccount, requestLeads, requestMoreAccounts, requestProfiles, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { csvOf } from "@/lib/enterprise/sdr-book";
-import { walletOf } from "@/lib/enterprise/reveal";
+import { spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
 
@@ -395,6 +395,7 @@ export async function POST(req: NextRequest) {
       if (same) { profileId = same.id; await IcpProfile.updateOne({ id: profileId }, { $set: profileFields }); }
     }
     if (!profileId && usesProfile) {
+      if ((await spendUpTo(m.companyId, ICP_CREDIT)) < ICP_CREDIT) return bad(`Saving this ICP uses ${ICP_CREDIT} credit and your team is out of credits. Add credits from Account & Billing.`, 402);
       profileId = `icp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       await IcpProfile.create({ ...profileFields, id: profileId, companyId: m.companyId, status: "active", createdBy: m.email, createdByName: m.name });
     }
