@@ -119,11 +119,11 @@ export function Label({ children, required, hint }: { children: ReactNode; requi
   );
 }
 
-export function Section({ title, sub, children, action }: { title: string; sub?: string; children: ReactNode; action?: ReactNode }) {
+export function Section({ title, sub, children, action, heading }: { title: string; sub?: string; children: ReactNode; action?: ReactNode; heading?: ReactNode }) {
   return (
     <section className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
       <header className="flex flex-wrap items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
-        <div className="min-w-0"><h3 className="text-[15px] font-semibold text-slate-900">{title}</h3>{sub && <p className="text-[13px] text-slate-500 mt-0.5">{sub}</p>}</div>
+        <div className="min-w-0 flex-1">{heading || <h3 className="text-[15px] font-semibold text-slate-900">{title}</h3>}{sub && <p className="text-[13px] text-slate-500 mt-0.5">{sub}</p>}</div>
         {action}
       </header>
       <div className="px-6 py-5">{children}</div>
@@ -315,16 +315,6 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
   const targeting = variant === "targeting";
   const criteria = CRITERIA;
   const ordered = criteria.filter((c) => on(c.key));
-  const picker = profiles && profiles.length > 0 && onPickProfile ? (
-    <span className="relative">
-      <select value={value.profileId} onChange={(e) => onPickProfile(e.target.value)} aria-label="Saved ICP profile"
-        className="appearance-none h-9 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900">
-        <option value="">Start from a saved ICP…</option>
-        {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select>
-      <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-    </span>
-  ) : null;
   return (
     <div className="space-y-5">
       {!targeting && <Section title="Profile" sub="Name this ICP and describe who you want as customers."
@@ -360,7 +350,11 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
       </Section>}
 
       <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Add only the filters that matter to you." : "Add only the filters that matter to you. Remove any you don't need."}
-        action={<div className="flex flex-wrap items-center gap-2">{targeting && picker}<AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} /></div>}>
+        heading={targeting ? (
+          <input value={value.name} onChange={(e) => set("name", e.target.value)} aria-label="ICP name" placeholder="Name this ICP, e.g. D2C brands in India" maxLength={120}
+            className="w-full max-w-[560px] h-10 -ml-1 px-1 rounded-md bg-transparent text-[18px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-medium border border-transparent hover:border-slate-200 focus:border-slate-300 focus:bg-white focus:outline-none" />
+        ) : undefined}
+        action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} /></div>}>
         {targeting && (
           <div className="grid grid-cols-1 @min-[760px]:grid-cols-[200px_minmax(0,1fr)_auto] gap-x-5 gap-y-2 pb-4">
             <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">Industries<span className="text-rose-500 ml-0.5">*</span></p>

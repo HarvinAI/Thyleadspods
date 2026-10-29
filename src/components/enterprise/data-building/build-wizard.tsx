@@ -369,38 +369,22 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         )}
 
         {cur === "target" && !targetSource && (
-          <Section title="Target profile" sub="Start a new one or reuse a saved profile.">
-            <div className="grid grid-cols-1 @min-[760px]:grid-cols-2 gap-4">
-              <button type="button" onClick={() => { setIcp({ ...EMPTY_ICP, criteria: [] }); setTargetSource("new"); setErrors({}); }}
-                className="flex items-start gap-3 text-left rounded-xl border border-slate-200 bg-white px-4 py-4 hover:border-[#F0C9B5] hover:bg-[#FDF8F5] transition-colors">
-                <span className="w-9 h-9 rounded-lg bg-[#FBEEE7] text-[#C94C1E] grid place-items-center shrink-0"><Plus size={17} /></span>
-                <span className="min-w-0">
-                  <span className="block text-[14px] font-semibold text-slate-900">New target profile</span>
-                  <span className="block text-[12.5px] text-slate-500 mt-0.5">Set industries, geography, size and any other filters from scratch.</span>
-                </span>
-              </button>
-              <div className="rounded-xl border border-slate-200 bg-white px-4 py-4">
-                <span className="block text-[14px] font-semibold text-slate-900">Use a saved profile</span>
-                <span className="block text-[12.5px] text-slate-500 mt-0.5 mb-2.5">{profiles.length ? "Pick one to start from its criteria." : "You don't have a saved profile yet."}</span>
-                {profiles.length > 0 && (
-                  <span className="relative block">
-                    <select value="" aria-label="Saved target profile" onChange={(e) => { const p = profiles.find((x) => x.id === e.target.value); if (p) { setIcp(draftFromProfile(p)); setTargetSource("saved"); setErrors({}); } }}
-                      className="appearance-none w-full h-10 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13.5px] text-slate-800 focus:outline-none focus:border-slate-500">
-                      <option value="">Choose a saved profile…</option>
-                      {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </select>
-                    <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                  </span>
-                )}
-              </div>
-            </div>
+          <Section title="Target profile" sub="Start a new target profile for this list.">
+            <button type="button" onClick={() => { setIcp({ ...EMPTY_ICP, criteria: [] }); setTargetSource("new"); setErrors({}); }}
+              className="w-full flex items-start gap-3 text-left rounded-xl border border-slate-200 bg-white px-4 py-4 hover:border-[#F0C9B5] hover:bg-[#FDF8F5] transition-colors">
+              <span className="w-9 h-9 rounded-lg bg-[#FBEEE7] text-[#C94C1E] grid place-items-center shrink-0"><Plus size={17} /></span>
+              <span className="min-w-0">
+                <span className="block text-[14px] font-semibold text-slate-900">New target profile</span>
+                <span className="block text-[12.5px] text-slate-500 mt-0.5">Name it, then set industries, geography, size and any other filters.</span>
+              </span>
+            </button>
             {errors.targetSource && <p className="mt-3 text-[12.5px] text-rose-600">{errors.targetSource}</p>}
           </Section>
         )}
         {cur === "target" && targetSource && (
           <>
             <div className="flex items-center justify-between gap-3 -mb-2">
-              <p className="text-[13px] text-slate-600">{targetSource === "saved" && icp.name ? <>Using saved profile <span className="font-semibold text-slate-900">{icp.name}</span></> : "New target profile"}</p>
+              <p className="text-[13px] text-slate-600">New target profile</p>
               <button type="button" onClick={() => { setTargetSource(""); setErrors({}); }} className="text-[13px] font-semibold text-[#C94C1E] hover:underline">Change</button>
             </div>
             <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} profiles={profiles.map((p) => ({ id: p.id, name: p.name }))}

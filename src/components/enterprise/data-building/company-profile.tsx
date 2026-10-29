@@ -12,7 +12,7 @@ export type CompanyCtx = {
   leadTargets: string; topTitles: string; seniority: string; leadRegions: string; leadAvoid: string; pitch: string;
 };
 export const EMPTY_CTX: CompanyCtx = { overview: "", products: "", won: "", lost: "", clients: "", dnc: "", leadTargets: "", topTitles: "", seniority: "", leadRegions: "", leadAvoid: "", pitch: "" };
-const SENIORITY = ["Founder / Owner", "C-Level", "VP", "Head", "Director", "Manager", "Individual contributor"];
+const SENIORITY = ["Founder / Owner", "C-Level", "VP", "Head", "Director", "Manager"];
 export type CtxResp = { context: Partial<CompanyCtx>; company: { name: string; domain: string }; projects: Array<{ id: string; clientName: string }>; head: boolean };
 
 export function useCompanyContext(actor: string, version = 0) {
