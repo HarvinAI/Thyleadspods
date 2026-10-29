@@ -215,7 +215,9 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   return (
     <div>
       <div className="grid grid-cols-3 gap-4 mb-4">
-        {kpi("Accounts", c?.all ?? "…", "all", run.counts.creditsUsed ? `${run.counts.creditsUsed.toLocaleString()} credit${run.counts.creditsUsed === 1 ? "" : "s"} used on this build` : "Show every account")}
+        {run.discover && run.discover.totalMatches > (c?.all ?? 0) && !run.discover.exhausted
+          ? kpi("Matching companies", run.discover.totalMatches, "all", `${(c?.all ?? 0).toLocaleString()} loaded into this list${run.counts.creditsUsed ? ` · ${run.counts.creditsUsed.toLocaleString()} credits used` : ""}`)
+          : kpi("Accounts", c?.all ?? "…", "all", run.counts.creditsUsed ? `${run.counts.creditsUsed.toLocaleString()} credit${run.counts.creditsUsed === 1 ? "" : "s"} used on this build` : "Show every account")}
         {kpi("Leads found", leadsFound, "leads", "Show every lead and its account")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded", "Clients, DNC or your own company")}
       </div>
@@ -512,8 +514,8 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
               {!running && run.discover && !run.discover.exhausted && run.status !== "cancelled" && (
                 <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
-                  title={`Keeps searching for more companies that match this ICP, skipping every company already in this list. Accounts are free; each lead found costs 0.5 credit.`}>
-                  Find more accounts
+                  title={`Loads the next 1,000 companies that match this ICP, skipping every company already in this list. Accounts are free; each lead found costs 0.5 credit.`}>
+                  Load more accounts
                 </Btn>
               )}
               {!running && <Btn onClick={() => void collect()} busy={collecting} icon={<UserRound size={15} />}>Get LinkedIn details</Btn>}

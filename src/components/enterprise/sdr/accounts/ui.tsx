@@ -241,13 +241,13 @@ export function SplitButton({ label, icon, onMain, items, width = 240 }: { label
 }
 
 function pageWindow(page: number, pages: number): Array<number | "gap"> {
-  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+  if (pages <= 6) return Array.from({ length: pages }, (_, i) => i + 1);
   const out: Array<number | "gap"> = [];
-  const start = page <= 4 ? 1 : Math.min(page - 2, pages - 5);
-  const end = page <= 4 ? 5 : Math.min(pages, start + 4);
+  const start = page <= 4 ? 1 : Math.min(page - 2, pages - 4);
+  const end = Math.min(pages, page <= 4 ? 5 : start + 4);
   if (start > 1) { out.push(1); if (start > 2) out.push("gap"); }
   for (let i = start; i <= end; i++) out.push(i);
-  if (end < pages) { if (end < pages - 1) out.push("gap"); out.push(pages); }
+  if (end < pages) out.push("gap");
   return out;
 }
 
