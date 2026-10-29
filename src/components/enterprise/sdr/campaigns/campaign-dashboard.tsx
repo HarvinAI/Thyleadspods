@@ -7,7 +7,8 @@ import type { LucideIcon } from "lucide-react";
 import { ChartLegend, DemoNote, LineChart, cx } from "@/components/enterprise/head/kit";
 import type { SdrCampaignCard, SdrCampaignsPayload, SdrChannel } from "@/lib/enterprise/sdr-demo-campaigns";
 import type { CardAction } from "./campaign-list";
-import { Modal, StatusDot, fmt, pct, useOutside } from "./campaign-ui";
+import LinkedInStepFlow from "./linkedin-step-flow";
+import { StatusDot, fmt, pct, useOutside } from "./campaign-ui";
 
 const COLORS = ["#3B82F6", "#F97316", "#22C55E", "#8B5CF6", "#EC4899"];
 
@@ -71,9 +72,8 @@ function Funnel({ stages }: { stages: Array<{ label: string; value: number; colo
   const H = 48;
   const W = 140;
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <h3 className="text-[15px] font-bold text-slate-900">Funnel Overview</h3>
+    <div className="min-w-0">
+      <div className="flex items-center justify-end gap-3 mb-4">
         <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-white">
           {(["count", "conv"] as const).map((m) => (
             <button key={m} type="button" onClick={() => setMode(m)}
@@ -156,17 +156,42 @@ function RowMenu({ c, onAction }: { c: SdrCampaignCard; onAction: (c: SdrCampaig
   );
 }
 
-export default function CampaignDashboard({ channel, data, demo, onViewCampaigns, onAction }: {
+export type DashTab = "trend" | "funnel" | "campaigns" | "top" | "steps";
+
+export function asDashTab(v: string | null): DashTab {
+  return v === "funnel" || v === "campaigns" || v === "top" || v === "steps" ? v : "trend";
+}
+
+function RateCell({ num, den }: { num: number; den: number }) {
+  const ratio = den ? Math.min(1, num / den) : 0;
+  return (
+    <div className="flex items-center gap-2.5 min-w-[150px]">
+      <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+        <div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${ratio * 100}%` }} />
+      </div>
+      <span className="w-12 text-right tabular-nums text-slate-700">{pct(num, den)}</span>
+    </div>
+  );
+}
+
+export default function CampaignDashboard({ channel, data, demo, tab, onTab, onAction }: {
   channel: SdrChannel;
   data: SdrCampaignsPayload;
   demo: boolean;
-  onViewCampaigns: () => void;
+  tab: DashTab;
+  onTab: (t: DashTab) => void;
   onAction: (c: SdrCampaignCard, a: CardAction | "open") => void;
 }) {
   const conf = CONF[channel];
   const r = data.range;
-  const [allTop, setAllTop] = useState(false);
-  const [allRows, setAllRows] = useState(false);
+  const tabs: Array<{ key: DashTab; label: string }> = [
+    { key: "trend", label: "Performance Trend" },
+    { key: "funnel", label: "Funnel Overview" },
+    { key: "campaigns", label: "Campaign Performance" },
+    { key: "top", label: conf.topTitle },
+    { key: "steps", label: "Step Analytics" },
+  ];
+  const steps = data.steps || [];
   const active = data.campaigns.filter((c) => c.status === "active").length;
 
   const kpiValues = channel === "linkedin"
@@ -252,54 +277,121 @@ export default function CampaignDashboard({ channel, data, demo, onViewCampaigns
     </div>
   );
 
+  const dash = <span className="text-slate-300">—</span>;
+  const stepTable = (
+    <div className="overflow-x-auto">
+      <table className="w-full text-[13px]">
+        <thead>
+          <tr className="text-left text-[12.5px] text-slate-500 bg-slate-50/70 border-y border-slate-100">
+            <th className="px-5 py-2.5 font-semibold">Step</th>
+            <th className="px-3 py-2.5 font-semibold">Sent</th>
+            {channel === "linkedin" ? (
+              <>
+                <th className="px-3 py-2.5 font-semibold">Accepted</th>
+                <th className="px-3 py-2.5 font-semibold">Replies</th>
+                <th className="px-5 py-2.5 font-semibold whitespace-nowrap">Acceptance / Reply Rate</th>
+              </>
+            ) : (
+              <>
+                <th className="px-3 py-2.5 font-semibold">Opened</th>
+                <th className="px-3 py-2.5 font-semibold">Replies</th>
+                <th className="px-3 py-2.5 font-semibold">Bounced</th>
+                <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Open Rate</th>
+                <th className="px-5 py-2.5 font-semibold whitespace-nowrap">Reply Rate</th>
+              </>
+            )}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {steps.map((s) => (
+            <tr key={s.key} className="hover:bg-slate-50/50">
+              <td className="px-5 py-3 font-semibold text-slate-900 whitespace-nowrap">{s.label}</td>
+              <td className="px-3 py-3 text-slate-700 tabular-nums">{fmt(s.sent)}</td>
+              {channel === "linkedin" ? (
+                <>
+                  <td className="px-3 py-3 text-slate-700 tabular-nums">{s.key === "connection" ? fmt(s.accepted) : dash}</td>
+                  <td className="px-3 py-3 text-slate-700 tabular-nums">{s.key === "connection" ? dash : fmt(s.replied)}</td>
+                  <td className="px-5 py-3"><RateCell num={s.key === "connection" ? s.accepted : s.replied} den={s.sent} /></td>
+                </>
+              ) : (
+                <>
+                  <td className="px-3 py-3 text-slate-700 tabular-nums">{fmt(s.opened)}</td>
+                  <td className="px-3 py-3 text-slate-700 tabular-nums">{fmt(s.replied)}</td>
+                  <td className="px-3 py-3 text-slate-700 tabular-nums">{fmt(s.bounced)}</td>
+                  <td className="px-3 py-3 text-slate-700 tabular-nums">{pct(s.opened, s.sent)}</td>
+                  <td className="px-5 py-3"><RateCell num={s.replied} den={s.sent} /></td>
+                </>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
   return (
     <>
       <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
         {conf.kpis.map((k, i) => <KpiCard key={k.label} {...k} value={kpiValues[i].value} sub={kpiValues[i].sub} />)}
       </div>
 
-      <div className="grid grid-cols-1 @min-[1250px]:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-5 mb-5">
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
-          <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
-            <h3 className="text-[15px] font-bold text-slate-900">Performance Trend</h3>
-            <ChartLegend items={conf.series.map((s, i) => ({ label: s, color: COLORS[i] }))} />
-          </div>
-          {r.sent === 0 && r.s2 === 0 && r.s3 === 0
-            ? <p className="py-20 text-center text-[13px] text-slate-500">No activity in the last {r.days} days.</p>
-            : <LineChart labels={labels} showDots={false} height={250}
-              series={conf.series.map((s, i) => ({ name: s, color: COLORS[i], values: r.series.map((p) => [p.a, p.b, p.c, p.d][i]) }))} />}
+      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
+        <div role="tablist" className="border-b border-slate-200 px-3 flex items-center gap-1 overflow-x-auto">
+          {tabs.map((t) => {
+            const on = tab === t.key;
+            return (
+              <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => onTab(t.key)}
+                className={cx("px-3.5 py-3 text-[13.5px] font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors",
+                  on ? "border-[#C94C1E] text-[#C94C1E]" : "border-transparent text-slate-500 hover:text-slate-800")}>
+                {t.label}
+              </button>
+            );
+          })}
         </div>
-        <Funnel stages={conf.funnel.map((l, i) => ({ label: l, value: stages[i] || 0, color: COLORS[i] }))} />
-      </div>
 
-      <div className="grid grid-cols-1 @min-[1250px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-5">
-        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0 pb-2">
-          <header className="flex items-center justify-between px-5 pt-4 pb-3">
-            <h3 className="text-[15px] font-bold text-slate-900">Campaign Performance</h3>
-            <button type="button" onClick={() => (rows.length > 5 ? setAllRows(true) : onViewCampaigns())} className="text-[13px] font-semibold text-blue-600 hover:text-blue-700">View all</button>
-          </header>
-          {rows.length === 0 ? <p className="px-5 py-10 text-center text-[13px] text-slate-500">No campaign activity in this period.</p> : table(rows.slice(0, 5))}
-        </section>
-        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0 pb-2">
-          <header className="flex items-center justify-between px-5 pt-4 pb-3">
-            <h3 className="text-[15px] font-bold text-slate-900">{conf.topTitle}</h3>
-            {data.top.length > 0 && <button type="button" onClick={() => setAllTop(true)} className="text-[13px] font-semibold text-blue-600 hover:text-blue-700">View all</button>}
-          </header>
-          {data.top.length === 0 ? <p className="px-5 py-10 text-center text-[13px] text-slate-500">{conf.topEmpty}</p> : topTable(data.top.slice(0, 3))}
-        </section>
-      </div>
+        {tab === "trend" ? (
+          <div className="p-5">
+            <div className="flex items-center justify-end gap-3 flex-wrap mb-3">
+              <ChartLegend items={conf.series.map((s, i) => ({ label: s, color: COLORS[i] }))} />
+            </div>
+            {r.sent === 0 && r.s2 === 0 && r.s3 === 0
+              ? <p className="py-20 text-center text-[13px] text-slate-500">No activity in the last {r.days} days.</p>
+              : <LineChart labels={labels} showDots={false} height={300}
+                series={conf.series.map((s, i) => ({ name: s, color: COLORS[i], values: r.series.map((p) => [p.a, p.b, p.c, p.d][i]) }))} />}
+          </div>
+        ) : tab === "funnel" ? (
+          <div className="p-5">
+            <Funnel stages={conf.funnel.map((l, i) => ({ label: l, value: stages[i] || 0, color: COLORS[i] }))} />
+          </div>
+        ) : tab === "campaigns" ? (
+          <div className="pt-3 pb-2">
+            {rows.length === 0 ? <p className="px-5 py-10 text-center text-[13px] text-slate-500">No campaign activity in this period.</p> : table(rows)}
+          </div>
+        ) : tab === "top" ? (
+          <div className="pt-3 pb-2">
+            {data.top.length === 0 ? <p className="px-5 py-10 text-center text-[13px] text-slate-500">{conf.topEmpty}</p> : topTable(data.top)}
+          </div>
+        ) : (
+          <div className="pb-2">
+            {channel === "linkedin" && data.flow && (
+              <div className="p-5 border-b border-slate-100">
+                {data.flow.leads === 0 && data.flow.crSent === 0
+                  ? <p className="py-10 text-center text-[13px] text-slate-500">The sequence flow appears once leads enter your LinkedIn campaigns.</p>
+                  : <LinkedInStepFlow flow={data.flow} />}
+              </div>
+            )}
+            <p className="px-5 pt-4 pb-3 text-[12.5px] text-slate-500">
+              {channel === "linkedin"
+                ? `By step type across your LinkedIn campaigns, last ${r.days} days. Connection requests are measured by acceptance, messages and InMails by replies.`
+                : "By sequence step across your email campaigns, all time."}
+            </p>
+            {steps.length === 0
+              ? <p className="px-5 py-10 text-center text-[13px] text-slate-500">{channel === "linkedin" ? `No LinkedIn steps sent in the last ${r.days} days.` : "Step-level data appears once your sequences start sending."}</p>
+              : stepTable}
+          </div>
+        )}
+      </section>
       {demo && <DemoNote>Sample data — your dashboard fills in once your campaigns start sending.</DemoNote>}
-
-      {allTop && (
-        <Modal title={conf.topTitle} subtitle={`Ranked by replies · last ${r.days} days of sends`} onClose={() => setAllTop(false)} width="max-w-3xl">
-          <div className="-mx-6">{topTable(data.top)}</div>
-        </Modal>
-      )}
-      {allRows && (
-        <Modal title="Campaign Performance" subtitle={`Last ${r.days} days`} onClose={() => setAllRows(false)} width="max-w-4xl">
-          <div className="-mx-6">{table(rows)}</div>
-        </Modal>
-      )}
     </>
   );
 }
