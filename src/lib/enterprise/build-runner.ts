@@ -166,6 +166,7 @@ const onlyPassed = (run: Run) => run.leadMode !== "all" && (run.scoring || run.j
 type AcctDoc = { domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; passed: boolean | null; contactStatus: string; leadSearched: boolean; excluded: string; source: string; confidence: string; reason: string; premiumCharged?: string[] };
 type LeadDoc = { key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> };
 
+const SONNET_RESEARCH = new Set(["store_count", "funding_stage"]);
 const cleanValue = (v: unknown) => (v == null ? "" : String(v).replace(/<\/?cite\b[^>]*>/gi, "").replace(/\s+/g, " ").trim());
 const uid = () => Math.random().toString(36).slice(2, 10);
 const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
@@ -359,37 +360,49 @@ async function research(run: Run, t: Task) {
   const todo = accts.filter((a) => !a.excluded && fields.some((f) => !String(a.input[f.key] || a.enriched[f.key] || a.estimated[f.key] || "").trim()));
   if (todo.length === 0) return;
   if (!isLlmLive()) { t.error = "Research isn't available on this server"; return; }
-  const companies = todo.map((a) => ({ domain: a.domain, name: a.name || a.input.company_name || a.domain, industry: a.input.industry || a.enriched.industry || "", country: a.input.country || a.enriched.country || "" }));
-  const out = await llm({
-    model: "sonnet", webSearch: Math.min(10, todo.length * 2), maxTokens: 4000, jsonOnly: true, mockOutput: "{\"results\":[]}",
-    system: "You are a B2B company researcher. For each company you are given, find the requested facts. Search the web when you are unsure. Use null when you can't find a value; never invent precise numbers. Keep each value short.",
-    user: `Fields:\n${fields.map((f) => `- ${f.key}: ${f.label} (${f.hint})`).join("\n")}\n\nCompanies:\n${JSON.stringify(companies)}\n\nReturn {"results":[{"domain":"...","values":{"<field key>":"<value or null>"}}]} with one entry per company.`,
-  });
-  if (out.error) throw new Error(out.error);
-  const at = out.text.lastIndexOf("{\"results\"");
-  const text = out.text.slice(at >= 0 ? at : out.text.indexOf("{"), out.text.lastIndexOf("}") + 1);
-  const parsed = (JSON.parse(text || "{}") as { results?: Array<{ domain?: string; values?: Record<string, unknown> }> }).results || [];
   const byDomain = new Map(todo.map((a) => [a.domain, a]));
-  let n = 0;
-  for (const r of parsed) {
-    const a = byDomain.get(normalizeDomain(String(r.domain || "")));
-    if (!a) continue;
-    for (const f of fields) {
-      const v = r.values?.[f.key];
-      const s = cleanValue(v);
-      if (!s || /^(null|unknown|n\/a|none|-)$/i.test(s) || String(a.input[f.key] || a.enriched[f.key] || a.estimated[f.key] || "").trim()) continue;
-      a.estimated[f.key] = s.slice(0, 200);
-      n += 1;
+  const missing = (a: AcctDoc, k: string) => !String(a.input[k] || a.enriched[k] || a.estimated[k] || "").trim();
+  const groups = [
+    { model: "sonnet" as const, fields: fields.filter((f) => SONNET_RESEARCH.has(f.key)) },
+    { model: "haiku" as const, fields: fields.filter((f) => !SONNET_RESEARCH.has(f.key)) },
+  ].filter((g) => g.fields.length > 0);
+  const results = await Promise.allSettled(groups.map(async (g) => {
+    const list = todo.filter((a) => g.fields.some((f) => missing(a, f.key)));
+    if (list.length === 0) return 0;
+    const companies = list.map((a) => ({ domain: a.domain, name: a.name || a.input.company_name || a.domain, industry: a.input.industry || a.enriched.industry || "", country: a.input.country || a.enriched.country || "" }));
+    const out = await llm({
+      model: g.model, webSearch: Math.min(10, list.length * 2), maxTokens: 4000, jsonOnly: true, mockOutput: "{\"results\":[]}",
+      system: "You are a B2B company researcher. For each company you are given, find the requested facts. Search the web when you are unsure. Use null when you can't find a value; never invent precise numbers. Keep each value short.",
+      user: `Fields:\n${g.fields.map((f) => `- ${f.key}: ${f.label} (${f.hint})`).join("\n")}\n\nCompanies:\n${JSON.stringify(companies)}\n\nReturn {"results":[{"domain":"...","values":{"<field key>":"<value or null>"}}]} with one entry per company.`,
+    });
+    if (out.error) throw new Error(out.error);
+    const at = out.text.lastIndexOf("{\"results\"");
+    const text = out.text.slice(at >= 0 ? at : out.text.indexOf("{"), out.text.lastIndexOf("}") + 1);
+    const parsed = (JSON.parse(text || "{}") as { results?: Array<{ domain?: string; values?: Record<string, unknown> }> }).results || [];
+    let got = 0;
+    for (const r of parsed) {
+      const a = byDomain.get(normalizeDomain(String(r.domain || "")));
+      if (!a) continue;
+      for (const f of g.fields) {
+        const s = cleanValue(r.values?.[f.key]);
+        if (!s || /^(null|unknown|n\/a|none|-)$/i.test(s) || !missing(a, f.key)) continue;
+        a.estimated[f.key] = s.slice(0, 200);
+        got += 1;
+      }
     }
-  }
+    return got;
+  }));
+  const n = results.reduce((sum, r) => sum + (r.status === "fulfilled" ? r.value : 0), 0);
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
   await chargePremium(run, Array.from(byDomain.values()));
   await saveAccts(run.id, Array.from(byDomain.values()));
   run.counts.researched = (run.counts.researched || 0) + n;
+  if (failed) throw failed.reason;
 }
 
 async function askResearch(subjects: unknown[], fields: Array<{ key: string; label: string; hint: string }>, what: string): Promise<Array<{ id?: string; values?: Record<string, unknown> }>> {
   const out = await llm({
-    model: "sonnet", webSearch: Math.min(10, subjects.length * 2), maxTokens: 4000, jsonOnly: true, mockOutput: "{\"results\":[]}",
+    model: "haiku", webSearch: Math.min(10, subjects.length * 2), maxTokens: 4000, jsonOnly: true, mockOutput: "{\"results\":[]}",
     system: `You are a B2B researcher. For each ${what} you are given, find the requested facts. Search the web when you are unsure. Use null when you can't find a value; never invent precise numbers. Keep each value short.`,
     user: `Fields:\n${fields.map((f) => `- ${f.key}: ${f.label} (${f.hint})`).join("\n")}\n\n${what}s:\n${JSON.stringify(subjects)}\n\nReturn {"results":[{"id":"...","values":{"<field key>":"<value or null>"}}]} with one entry per ${what}, using the id given.`,
   });
