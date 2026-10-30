@@ -48,7 +48,7 @@ async function headIdentity(actorEmail: string): Promise<SdrIdentity | null> {
     companyId: head.companyId,
     projectIds: projects.map((p) => p.id).filter(Boolean),
     projects: projects.map((p) => ({ id: p.id, clientName: p.clientName || p.id })),
-    viaImpersonation: false,
+    viaImpersonation: !!head.impersonating,
     head: true,
   };
 }

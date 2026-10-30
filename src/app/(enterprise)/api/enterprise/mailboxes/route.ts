@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
   if (actor.entRole !== "sdr" && actor.entRole !== "ent_admin") {
     return NextResponse.json({ error: "Only an SDR or the head of sales can add a sending address" }, { status: 403 });
   }
+  if (actor.impersonating) return NextResponse.json({ error: "You're viewing this workspace. Only its members can add their own sending addresses." }, { status: 403 });
 
   const fromEmail = String(body.fromEmail || "").toLowerCase().trim();
   if (!isEmail(fromEmail)) return NextResponse.json({ error: "That doesn't look like a valid email address" }, { status: 400 });

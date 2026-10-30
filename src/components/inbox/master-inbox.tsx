@@ -6,6 +6,8 @@ import { hasTabAccess } from "@/lib/admin-tabs";
 import { Inbox, Search, RefreshCw, Loader2, Mail, MailOpen, Megaphone, ChevronDown, ChevronRight, Check, Star, Send, FileText, Clock, Bell, CalendarClock, Archive, MailQuestion, ArrowUpDown, Filter } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { LinkedInInbox } from "@/components/heyreach/linkedin-inbox";
+import LinkedInInboxView from "@/components/enterprise/sdr/inbox/linkedin-inbox";
+import { useToast } from "@/components/enterprise/sdr/inbox/parts";
 import { InboxConversation } from "@/components/inbox/inbox-conversation";
 import { HeadInboxFrame, HeadChannelToggle, HeadCustomLabels, HeadThreadAvatar } from "@/components/enterprise/head/inbox/head-inbox-parts";
 
@@ -514,7 +516,7 @@ export default function MasterInbox({ variant, headTop, initialChannel }: { vari
   if (isHead && channel === "linkedin") {
     return (
       <HeadInboxFrame top={headTop?.(channel)} toggle={<HeadChannelToggle value={channel} onChange={setChannel} />}>
-        <LinkedInInbox actorEmail={user?.email || ""} />
+        <HeadLinkedInInbox />
       </HeadInboxFrame>
     );
   }
@@ -1102,3 +1104,12 @@ function SidebarItem({ label, count, active, onClick, hideCount }: { label: stri
   );
 }
 
+function HeadLinkedInInbox() {
+  const { toast, node } = useToast();
+  return (
+    <>
+      <LinkedInInboxView toast={toast} />
+      {node}
+    </>
+  );
+}

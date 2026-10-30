@@ -16,6 +16,13 @@ export async function workIdentity(actor: string): Promise<WorkIdentity | null> 
   if (sdr) return { actor: sdr.actor, email: sdr.email, name: sdr.name, companyId: sdr.companyId, role: "sdr", viaImpersonation: sdr.viaImpersonation };
   const head = await enterpriseActor(actor);
   if (head && head.entRole === "ent_admin") {
+    if (head.impersonating) {
+      await connectDB();
+      const UserModel = (await import("@/lib/models/user")).default;
+      const real = await UserModel.findOne({ companyId: head.companyId, accountType: "enterprise", entRole: "ent_admin", ...(head.viewedEmail ? { email: head.viewedEmail } : {}) }).select("email name").lean<{ email?: string; name?: string } | null>();
+      if (!real?.email) return null;
+      return { actor: String(actor).toLowerCase(), email: real.email.toLowerCase(), name: real.name || real.email, companyId: head.companyId, role: "head", viaImpersonation: true };
+    }
     return { actor: String(actor).toLowerCase(), email: head.email.toLowerCase(), name: head.name || head.email, companyId: head.companyId, role: "head", viaImpersonation: false };
   }
   return null;

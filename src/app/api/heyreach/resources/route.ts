@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { tenancyOf } from "@/lib/tenancy";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 async function role(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
   if (!e) return "";
+  if ((await tenancyOf(e)).kind === "enterprise") return "";
   if (e === SUPERADMIN_EMAIL) return "superadmin";
   await connectDB();
   const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();
@@ -17,7 +19,9 @@ async function role(email: string): Promise<string> {
 }
 
 export async function GET(req: NextRequest) {
-  const r = await role(req.nextUrl.searchParams.get("actor") || "");
+  const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
+  if (actor && (await tenancyOf(actor)).kind === "enterprise") return NextResponse.json({ configured: false, senders: [], lists: [] });
+  const r = await role(actor);
   if (r !== "superadmin" && r !== "admin" && r !== "pod") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!heyreachConfigured()) return NextResponse.json({ configured: false, senders: [], lists: [] });
 

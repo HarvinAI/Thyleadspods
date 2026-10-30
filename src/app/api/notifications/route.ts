@@ -1,29 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Notification from "@/lib/models/notification";
+import UserModel from "@/lib/models/user";
+import { activeImpersonation } from "@/lib/tenancy";
 
-function buildQuery(role: string, podId: string, email: string) {
-  const q: Record<string, unknown> = {};
+const NO_EMAIL = { $in: ["", null] };
+
+async function scopeQuery(rawEmail: string): Promise<Record<string, unknown> | null> {
+  const email = String(rawEmail || "").trim().toLowerCase();
+  if (!email) return null;
+  const u = await UserModel.findOne({ email }).select("role podId accountType companyId").lean<{ role?: string; podId?: string; accountType?: string; companyId?: string } | null>();
+  if (!u) return null;
+  if (u.accountType === "enterprise") return { forUserEmail: email };
+  if (await activeImpersonation(email).catch(() => null)) return null;
+  const role = u.role || "";
   if (role === "superadmin" || role === "admin") {
-    q.$or = [{ forRole: "admin" }, { forRole: "superadmin" }, { forUserEmail: email.toLowerCase() }];
-  } else if (role === "pod") {
-    q.$or = [
-      { forRole: "pod", forPodId: "" },
-      { forRole: "pod", forPodId: podId },
-      { forUserEmail: email.toLowerCase() },
-    ];
-  } else {
-    q.forUserEmail = email.toLowerCase();
+    return { $or: [{ forRole: "admin", forUserEmail: NO_EMAIL }, { forRole: "superadmin", forUserEmail: NO_EMAIL }, { forUserEmail: email }] };
   }
-  return q;
+  if (role === "pod") {
+    const podId = String(u.podId || "");
+    return { $or: [{ forRole: "pod", forPodId: { $in: ["", null] }, forUserEmail: NO_EMAIL }, ...(podId ? [{ forRole: "pod", forPodId: podId, forUserEmail: NO_EMAIL }] : []), { forUserEmail: email }] };
+  }
+  return { forUserEmail: email };
 }
 
 export async function GET(req: NextRequest) {
   await connectDB();
-  const role = req.nextUrl.searchParams.get("role") || "";
-  const podId = req.nextUrl.searchParams.get("podId") || "";
   const email = req.nextUrl.searchParams.get("email") || "";
-  const q = buildQuery(role, podId, email);
+  const q = await scopeQuery(email);
+  if (!q) return NextResponse.json({ notifications: [] });
   const docs = await Notification.find(q).sort({ createdAt: -1 }).limit(200).lean();
   const emailLower = email.toLowerCase();
   const notifications = docs.map((d) => {
@@ -64,7 +69,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   await connectDB();
-  const { ids, email, all, role, podId, resolveIds } = await req.json();
+  const { ids, email, all, resolveIds } = await req.json();
   const emailLower = (email || "").toLowerCase();
   if (!emailLower) return NextResponse.json({ error: "email required" }, { status: 400 });
 
@@ -73,8 +78,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
   if (all) {
-    const q = buildQuery(role || "", podId || "", emailLower);
-    await Notification.updateMany(q, { $addToSet: { readBy: emailLower } });
+    const q = await scopeQuery(emailLower);
+    if (q) await Notification.updateMany(q, { $addToSet: { readBy: emailLower } });
     return NextResponse.json({ ok: true });
   }
   if (Array.isArray(ids) && ids.length) {
@@ -86,11 +91,10 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   await connectDB();
-  const role = req.nextUrl.searchParams.get("role") || "";
-  const podId = req.nextUrl.searchParams.get("podId") || "";
   const email = req.nextUrl.searchParams.get("email") || "";
   const emailLower = email.toLowerCase();
-  const q = buildQuery(role, podId, emailLower);
-  await Notification.deleteMany({ $and: [q, { $or: [{ important: { $ne: true } }, { resolvedBy: emailLower }] }] });
+  const q = await scopeQuery(emailLower);
+  if (!q) return NextResponse.json({ ok: true });
+  await Notification.deleteMany({ $and: [{ forUserEmail: emailLower }, q, { $or: [{ important: { $ne: true } }, { resolvedBy: emailLower }] }] });
   return NextResponse.json({ ok: true });
 }

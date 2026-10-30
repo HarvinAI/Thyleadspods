@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { tenancyOf } from "@/lib/tenancy";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import HeyreachLink from "@/lib/models/heyreach-link";
@@ -27,6 +28,7 @@ export const dynamic = "force-dynamic";
 async function isStaff(email: string): Promise<boolean> {
   const e = (email || "").toLowerCase().trim();
   if (!e) return false;
+  if ((await tenancyOf(e)).kind === "enterprise") return false;
   if (e === SUPERADMIN_EMAIL) return true;
   await connectDB();
   const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();
@@ -36,6 +38,7 @@ async function isStaff(email: string): Promise<boolean> {
 async function role(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
   if (!e) return "";
+  if ((await tenancyOf(e)).kind === "enterprise") return "";
   if (e === SUPERADMIN_EMAIL) return "superadmin";
   await connectDB();
   const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();

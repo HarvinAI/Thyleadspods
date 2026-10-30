@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import LeadsSheet from "@/lib/models/leads-sheet";
-import MasterMeeting from "@/lib/models/master-meeting";
+import ClientDetail from "@/lib/models/client-detail";
 import ProjectAccount from "@/lib/models/project-account";
 import InboxThread from "@/lib/models/inbox-thread";
 import { normalizeDomain } from "@/lib/accounts-domain";
@@ -9,6 +9,7 @@ import { numberKey } from "@/lib/dialer-contacts";
 import { toE164 } from "@/lib/dialer-number";
 import { wrap } from "@/lib/server-cache";
 import { DEMO_QUEUE, type QueueContact, type QueueIntent } from "@/lib/enterprise/sdr-demo-dialer";
+import { companyEmailCampaignIds } from "@/lib/enterprise/sdr-company-campaigns";
 import { sdrDialerContext, feedbackFor, istDayStart } from "../shared";
 
 export const dynamic = "force-dynamic";
@@ -90,20 +91,18 @@ async function candidates(projects: Array<{ id: string; clientName: string }>): 
     }
   }
 
-  const clientNames = projects.map((p) => p.clientName).filter(Boolean);
-  if (clientNames.length) {
-    const meetings = await MasterMeeting.find({ clientName: { $in: clientNames }, contactNumber: { $nin: ["", null] } })
-      .select("id clientName companyName contactName contactTitle contactEmail contactNumber")
+  if (ids.length) {
+    const meetings = await ClientDetail.find({ projectId: { $in: ids }, contactNumber: { $nin: ["", null] } })
+      .select("projectId id clientName companyName contactName contactTitle contactEmail contactNumber")
       .sort({ updatedAt: -1 })
       .limit(500)
-      .lean<Array<{ id: string; clientName?: string; companyName?: string; contactName?: string; contactTitle?: string; contactEmail?: string; contactNumber?: string }>>()
+      .lean<Array<{ projectId: string; id: string; clientName?: string; companyName?: string; contactName?: string; contactTitle?: string; contactEmail?: string; contactNumber?: string }>>()
       .catch(() => []);
     for (const m of meetings) {
       if (!m.contactName) continue;
       const email = (m.contactEmail || "").toLowerCase();
-      const project = projects.find((p) => p.clientName === m.clientName);
       push({
-        id: `meeting:${m.id}`,
+        id: `meeting:${m.projectId}:${m.id}`,
         name: m.contactName,
         title: m.contactTitle || "",
         company: m.companyName || "",
@@ -111,8 +110,8 @@ async function candidates(projects: Array<{ id: string; clientName: string }>): 
         email,
         phone: toE164(m.contactNumber || ""),
         linkedin: "",
-        client: m.clientName || "",
-        projectId: project?.id || "",
+        client: nameOf.get(m.projectId) || m.clientName || "",
+        projectId: m.projectId,
         source: "meeting",
       });
     }
@@ -144,6 +143,7 @@ export async function GET(req: NextRequest) {
 
   const domains = Array.from(new Set(all.map((c) => c.domain).filter(Boolean)));
   const emails = Array.from(new Set(all.map((c) => c.email).filter(Boolean)));
+  const campaignIds = emails.length ? await companyEmailCampaignIds(me).catch(() => [] as number[]) : [];
   const [accounts, threads] = await Promise.all([
     domains.length
       ? ProjectAccount.find({ projectId: { $in: me.projectIds }, domain: { $in: domains } })
@@ -151,8 +151,8 @@ export async function GET(req: NextRequest) {
         .lean<Array<{ projectId: string; domain: string; company?: string; dnc?: boolean; junk?: boolean; score?: number | null; signalScore?: number | null; extras?: Record<string, unknown> }>>()
         .catch(() => [])
       : Promise.resolve([]),
-    emails.length
-      ? InboxThread.find({ leadEmail: { $in: emails } })
+    emails.length && campaignIds.length
+      ? InboxThread.find({ campaignId: { $in: campaignIds }, leadEmail: { $in: emails } })
         .select("leadEmail replyCount category lastReplyAt")
         .lean<Array<{ leadEmail: string; replyCount?: number; category?: string; lastReplyAt?: Date | null }>>()
         .catch(() => [])

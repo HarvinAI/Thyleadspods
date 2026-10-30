@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { tenancyOf } from "@/lib/tenancy";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import HeyreachLink from "@/lib/models/heyreach-link";
@@ -12,6 +13,7 @@ export const maxDuration = 60;
 async function canManage(email: string, projectId: string): Promise<boolean> {
   const e = (email || "").toLowerCase().trim();
   if (!e) return false;
+  if ((await tenancyOf(e)).kind === "enterprise") return false;
   if (e === SUPERADMIN_EMAIL) return true;
   await connectDB();
   const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();

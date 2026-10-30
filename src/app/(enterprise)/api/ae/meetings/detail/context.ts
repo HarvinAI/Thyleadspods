@@ -1,7 +1,6 @@
 import { connectDB } from "@/lib/mongodb";
 import ProjectAccount from "@/lib/models/project-account";
 import AccountNews from "@/lib/models/account-news";
-import Lead from "@/lib/models/lead";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import ClientCampaign from "@/lib/models/client-campaign";
 import Project from "@/lib/models/project";
@@ -12,9 +11,11 @@ import HeyreachLink from "@/lib/models/heyreach-link";
 import ProjectDocument from "@/lib/models/project-document";
 import UserModel from "@/lib/models/user";
 import DialerCallFeedback from "@/lib/models/dialer-call-feedback";
+import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
 import { SIGNAL_KEYS, SIGNAL_LABELS, type AccountSignalSet } from "@/lib/account-signals";
 import { callsAcrossAccounts } from "@/lib/dialer-calls";
-import { parseDialerTs, dialerConfigured } from "@/lib/dialer";
+import { parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { ownersForCalls } from "@/lib/dialer-owners";
 import { getScanDb, normalizeScanDomain } from "@/lib/techscan";
 import { techIconUrl } from "@/lib/techscan/tech-icons";
 import type { AeIdentity } from "@/lib/enterprise/ae-scope";
@@ -111,12 +112,12 @@ async function settled<T>(p: Promise<T>, fallback: T, ms = 6000): Promise<T> {
   }
 }
 
-async function findLeadRow(projectId: string, email: string): Promise<Record<string, unknown> | null> {
-  if (!projectId || !email) return null;
+async function findLeadRow(projectIds: string[], email: string): Promise<Record<string, unknown> | null> {
+  if (!projectIds.length || !email) return null;
   const rx = { $regex: `^${escapeRx(email)}$`, $options: "i" };
   const keys = ["email", "Email", "Email Address", "email address", "emailAddress", "work_email", "Work Email", "Business Email", "Contact Email", "contactEmail", "E-mail"];
   const rows = await LeadsSheet.aggregate([
-    { $match: { projectId } },
+    { $match: { projectId: { $in: projectIds } } },
     { $project: { rows: 1 } },
     { $unwind: "$rows" },
     { $match: { $or: keys.map((k) => ({ [`rows.extras.${k}`]: rx })) } },
@@ -170,22 +171,70 @@ async function emailInteractions(me: AeIdentity, email: string, sdrName: string)
   });
 }
 
+function tail10(p: string | null | undefined): string {
+  return String(p || "").replace(/\D/g, "").slice(-10);
+}
+
+async function companyCalls(me: AeIdentity, num: string): Promise<{ calls: Array<{ call: DialerCall; by: string }>; members: string[] }> {
+  if (!me.companyId) return { calls: [], members: [] };
+  const users = await UserModel.find({ companyId: me.companyId, accountType: "enterprise" }).select("email").lean<Array<{ email?: string }>>();
+  const members = Array.from(new Set(users.map((u) => String(u.email || "").toLowerCase().trim()).filter(Boolean)));
+  if (!members.length) return { calls: [], members };
+  const grants = await DialerSeatGrant.find({ memberEmail: { $in: members } })
+    .select("memberEmail seatEmail number")
+    .lean<Array<{ memberEmail: string; seatEmail?: string; number?: string }>>()
+    .catch(() => []);
+  const grantBy = new Map(grants.map((g) => [String(g.memberEmail || "").toLowerCase(), g]));
+  const bySeat = new Map<string, Array<{ email: string; pinned: string }>>();
+  for (const email of members) {
+    const g = grantBy.get(email);
+    const seat = (g?.seatEmail || "").toLowerCase().trim() || email;
+    const list = bySeat.get(seat) || [];
+    list.push({ email, pinned: g?.seatEmail ? tail10(g.number) : "" });
+    bySeat.set(seat, list);
+  }
+  const perSeat = await Promise.all(Array.from(bySeat.entries()).map(async ([seat, owners]) => {
+    const res = await callsAcrossAccounts({ seat, number: num, maxPages: 2 }).catch(() => null);
+    if (!res || !res.ok) return [] as Array<{ call: DialerCall; by: string }>;
+    const borrowed = owners.some((o) => o.email !== seat);
+    const ownerOf = borrowed ? await ownersForCalls(res.results).catch((): Record<string, { email: string }> => ({})) : {};
+    const out: Array<{ call: DialerCall; by: string }> = [];
+    for (const c of res.results) {
+      const id = String(c.call_id || c.id || "");
+      const vn = tail10(c.virtual_number);
+      const owner = (ownerOf[id]?.email || "").toLowerCase();
+      const who = owners.find((o) => (!o.pinned || o.pinned === vn) && (o.email === seat || owner === o.email));
+      if (who) out.push({ call: c, by: who.email });
+    }
+    return out;
+  }));
+  const seen = new Set<string>();
+  const calls: Array<{ call: DialerCall; by: string }> = [];
+  for (const row of perSeat.flat()) {
+    const k = `${row.call.call_id || row.call.id || ""}|${row.call.call_start_time || ""}|${row.call.candidate_number || ""}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    calls.push(row);
+  }
+  return { calls, members };
+}
+
 async function callInteractions(me: AeIdentity, phone: string, contactName: string): Promise<Interaction[]> {
   const num = phoneKey(phone);
   if (!num || num.replace(/\D/g, "").length < 7 || !dialerConfigured()) return [];
-  const res = await callsAcrossAccounts({ number: num, maxPages: 2 });
-  if (!res.ok) return [];
-  const last10 = num.replace(/\D/g, "").slice(-10);
-  const calls = res.results.filter((c) => String(c.candidate_number || "").replace(/\D/g, "").slice(-10) === last10);
+  const res = await companyCalls(me, num);
+  const last10 = tail10(num);
+  const calls = res.calls.filter((r) => tail10(r.call.candidate_number) === last10);
   if (!calls.length) return [];
-  const feedback = await DialerCallFeedback.find({ callId: { $in: calls.map((c) => String(c.call_id || c.id || "")) } })
+  const feedback = await DialerCallFeedback.find({ callId: { $in: calls.map((r) => String(r.call.call_id || r.call.id || "")) }, memberEmail: { $in: res.members } })
     .lean<Array<{ callId?: string; notes?: string; callNotes?: string; outcome?: string }>>().catch(() => []);
   const fb = new Map(feedback.map((f) => [String(f.callId || ""), f]));
-  return calls.map((c) => {
+  return calls.map(({ call: c, by }) => {
     const id = String(c.call_id || c.id || "");
     const f = fb.get(id);
     const mins = Math.round((Number(c.call_duration) || 0) * 10) / 10;
-    const creator = String(c.creator || "").toLowerCase();
+    const raw = String(c.creator || "").toLowerCase();
+    const creator = raw && res.members.includes(raw) ? raw : by;
     const note = [f?.callNotes, f?.notes, c.notes].filter(Boolean).join("\n").trim();
     return {
       id: `call:${id}`,
@@ -242,7 +291,7 @@ export async function buildMeetingContext(me: AeIdentity, key: string, opts: { i
   const raw = hit.raw;
   const projectIds = m.projectId && me.projectIds.includes(m.projectId) ? [m.projectId, ...me.projectIds.filter((p) => p !== m.projectId)] : me.projectIds;
 
-  const [acctRows, lead, sheetRow, sdrUser] = await Promise.all([
+  const [acctRows, sheetRow, sdrUser] = await Promise.all([
     m.domain || m.company
       ? ProjectAccount.find({
         projectId: { $in: projectIds },
@@ -252,8 +301,7 @@ export async function buildMeetingContext(me: AeIdentity, key: string, opts: { i
         ],
       }).limit(5).lean<Array<Record<string, unknown>>>()
       : Promise.resolve([] as Array<Record<string, unknown>>),
-    m.email ? Lead.findOne({ email: { $regex: `^${escapeRx(m.email)}$`, $options: "i" } }).lean<Record<string, unknown> | null>().catch(() => null) : Promise.resolve(null),
-    settled(findLeadRow(m.projectId, m.email), null, 5000),
+    settled((async () => (m.projectId && me.projectIds.includes(m.projectId) ? await findLeadRow([m.projectId], m.email) : null) || findLeadRow(me.projectIds, m.email))(), null, 5000),
     m.bookedByRole === "SDR" && m.bookedByEmail
       ? UserModel.findOne({ email: m.bookedByEmail }).select("name email jobTitle").lean<{ name?: string; email: string; jobTitle?: string } | null>()
       : Promise.resolve(null),
@@ -263,7 +311,7 @@ export async function buildMeetingContext(me: AeIdentity, key: string, opts: { i
   const ex = (acct?.extras || {}) as Record<string, unknown>;
   const domain = m.domain || String(acct?.domain || "");
 
-  const leadEx: Record<string, unknown> = { ...(sheetRow || {}), ...((lead || {}) as Record<string, unknown>) };
+  const leadEx: Record<string, unknown> = { ...(sheetRow || {}) };
   const linkedin = m.linkedin || pick(leadEx, ["linkedinUrl", "linkedin", "linkedin url", "person linkedin url", "linkedin profile", "profile url"]);
   const skip = new Set(["_id", "__v", "leadid", "createdat", "updatedat", "accountid", "id"].map(norm));
   const prospect: Prospect = {

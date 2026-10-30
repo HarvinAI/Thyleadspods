@@ -7,7 +7,7 @@ import { SENT, bundleFor, idOf, sentFor, type Item } from "@/lib/linkedin-inbox-
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const me = await sdrIdentity(req.nextUrl.searchParams.get("actor") || "");
+  const me = await sdrIdentity(req.nextUrl.searchParams.get("actor") || "", { allowHead: true });
   if (!me) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const bundle = await bundleFor(me.projectIds);
   const extra = sentFor(me.email);
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const me = await sdrIdentity(String(body.actor || ""));
+  const me = await sdrIdentity(String(body.actor || ""), { allowHead: true });
   if (!me) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const message = String(body.message || "").trim();
   const conversationId = String(body.conversationId || "");

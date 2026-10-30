@@ -51,6 +51,7 @@ export async function POST(req: NextRequest) {
   const me = await workIdentity(String(b.actor || ""));
   if (!me) return NextResponse.json({ error: "Not part of an enterprise workspace" }, { status: 403 });
   const action = clean(b.action, 20);
+  if (me.viaImpersonation && action === "connect") return NextResponse.json({ error: "You're viewing this workspace. Only the person can connect their own work email." }, { status: 403 });
 
   if (action === "connect") {
     const p = clean(b.provider, 20) as MailProvider;

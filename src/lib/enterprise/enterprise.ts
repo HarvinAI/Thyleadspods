@@ -127,14 +127,16 @@ export async function enterpriseActor(email: string): Promise<EnterpriseActor | 
   if (u.accountType !== "enterprise" || !u.companyId) {
     const acting = await activeImpersonation(e);
     if (!acting) return null;
+    const pick = (q: Record<string, unknown>) => UserModel.findOne({ accountType: "enterprise", companyId: acting.companyId, ...q }).select("email name").lean<{ email?: string; name?: string } | null>();
+    const viewed = (acting.as ? await pick({ email: acting.as.toLowerCase() }) : null) || (acting.role === "ent_admin" ? await pick({ entRole: "ent_admin" }) : null);
     return {
-      email: u.email,
-      name: u.name || "",
+      email: (viewed?.email || u.email).toLowerCase(),
+      name: viewed?.name || viewed?.email || u.name || "",
       companyId: acting.companyId,
       entRole: acting.role,
       company: await companyById(acting.companyId),
       impersonating: true,
-      viewedEmail: (acting.as || "").toLowerCase(),
+      viewedEmail: (viewed?.email || "").toLowerCase(),
     };
   }
 

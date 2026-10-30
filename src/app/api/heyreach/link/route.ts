@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { tenancyOf } from "@/lib/tenancy";
 import { agencyScoped } from "@/lib/agency-scope";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 async function role(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
   if (!e) return "";
+  if ((await tenancyOf(e)).kind === "enterprise") return "";
   if (e === SUPERADMIN_EMAIL) return "superadmin";
   await connectDB();
   const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();

@@ -5,13 +5,14 @@ import AccountNews from "@/lib/models/account-news";
 import InboxThread from "@/lib/models/inbox-thread";
 import InboxMessage from "@/lib/models/inbox-message";
 import HeyReachEvent from "@/lib/models/heyreach-event";
-import MasterMeeting from "@/lib/models/master-meeting";
+import ClientDetail from "@/lib/models/client-detail";
 import Template from "@/lib/models/template";
 import DialerCallFeedback from "@/lib/models/dialer-call-feedback";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { numberKey } from "@/lib/dialer-contacts";
 import { activeSignals, SIGNAL_LABELS, type AccountSignalSet } from "@/lib/account-signals";
 import { DEMO_SUMMARY, DEFAULT_SCRIPT } from "@/lib/enterprise/sdr-demo-dialer";
+import { companyEmailCampaignIds, companyHeyreachCampaignIds } from "@/lib/enterprise/sdr-company-campaigns";
 import { sdrDialerContext, type FeedbackRow } from "../shared";
 
 export const dynamic = "force-dynamic";
@@ -80,13 +81,19 @@ export async function GET(req: NextRequest) {
     : null;
   const inScope = !!account;
   const extras = (account?.extras || {}) as Record<string, unknown>;
+  const clientNames = new Map(me.projects.map((p) => [p.id, p.clientName]));
+  const [emailCampaignIds, liCampaignIds] = await Promise.all([
+    inScope && (email || domain) ? companyEmailCampaignIds(me).catch(() => [] as number[]) : Promise.resolve([] as number[]),
+    linkedin ? companyHeyreachCampaignIds(me.projectIds).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+  ]);
+  const domainRe = { $regex: `@${domain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" };
 
   const [news, threads, calls, meetings, li, templates] = await Promise.all([
     inScope
       ? AccountNews.findOne({ projectId: account!.projectId, domain }).select("items fetchedAt").lean<{ items?: Array<{ title: string; url: string; source: string; snippet: string; publishedAt: string; category: string; score: number }> } | null>().catch(() => null)
       : Promise.resolve(null),
-    inScope && (email || domain)
-      ? InboxThread.find(email ? { $or: [{ leadEmail: email }, { leadEmail: { $regex: `@${domain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" } }] } : { leadEmail: { $regex: `@${domain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" } })
+    inScope && (email || domain) && emailCampaignIds.length
+      ? InboxThread.find({ campaignId: { $in: emailCampaignIds }, ...(email ? { $or: [{ leadEmail: email }, { leadEmail: domainRe }] } : { leadEmail: domainRe }) })
         .select("threadKey leadEmail leadFirstName leadLastName replyCount lastReplyAt lastReplyPreview campaignName category")
         .limit(40)
         .lean<Array<{ threadKey: string; leadEmail: string; leadFirstName?: string; leadLastName?: string; replyCount?: number; lastReplyAt?: Date | null; lastReplyPreview?: string; campaignName?: string; category?: string }>>()
@@ -95,11 +102,17 @@ export async function GET(req: NextRequest) {
     number
       ? DialerCallFeedback.collection.find({ memberEmail: me.email, number }).sort({ at: -1 }).limit(20).toArray().then((r) => r as unknown as FeedbackRow[]).catch(() => [] as FeedbackRow[])
       : Promise.resolve([] as FeedbackRow[]),
-    inScope && email
-      ? MasterMeeting.find({ contactEmail: email }).select("meetingDate meetingStatus clientName").limit(5).lean<Array<{ meetingDate?: string; meetingStatus?: string; clientName?: string }>>().catch(() => [])
+    inScope && email && me.projectIds.length
+      ? ClientDetail.find({ projectId: { $in: me.projectIds }, contactEmail: { $regex: `^${email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" }, meetingStatus: { $ne: "pipeline" } })
+        .select("projectId meetingDate meetingStatus clientName")
+        .sort({ updatedAt: -1 })
+        .limit(5)
+        .lean<Array<{ projectId: string; meetingDate?: string; meetingStatus?: string; clientName?: string }>>()
+        .then((r) => r.map((m) => ({ ...m, clientName: clientNames.get(m.projectId) || m.clientName || "" })))
+        .catch(() => [])
       : Promise.resolve([]),
-    linkedin
-      ? HeyReachEvent.find({ leadProfileUrl: linkedin }).select("eventType campaignName message receivedAt").sort({ receivedAt: -1 }).limit(20).lean<Array<{ eventType?: string; campaignName?: string; message?: string; receivedAt?: Date }>>().catch(() => [])
+    linkedin && liCampaignIds.length
+      ? HeyReachEvent.find({ leadProfileUrl: linkedin, campaignId: { $in: liCampaignIds } }).select("eventType campaignName message receivedAt").sort({ receivedAt: -1 }).limit(20).lean<Array<{ eventType?: string; campaignName?: string; message?: string; receivedAt?: Date }>>().catch(() => [])
       : Promise.resolve([]),
     Template.find({ projectId: { $in: me.projectIds }, $or: [{ tags: { $regex: "call", $options: "i" } }, { name: { $regex: "call|script", $options: "i" } }] })
       .select("name body updatedAt")
