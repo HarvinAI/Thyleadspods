@@ -67,7 +67,7 @@ function ClassicCommandCenter() {
 
   const greeting = greetingFor();
   const quote = quoteForDay();
-  const firstName = data?.person.firstName || (user?.name || "").split(/\s+/)[0] || "there";
+  const firstName = (user?.name || "").split(/\s+/)[0] || data?.person.firstName || "there";
 
   function changeRange(next: { preset: RangePreset; range?: DateRange }) {
     setPreset(next.preset);

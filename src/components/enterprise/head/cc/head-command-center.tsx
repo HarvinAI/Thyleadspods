@@ -326,7 +326,7 @@ export default function HeadCommandCenter() {
   const router = useRouter();
   const { preset, range, setRange } = useHeadRange();
   const { data, error, reload } = useCcData<CommandCenterPayload>("/api/command-center", preset, range);
-  const firstName = data?.person.firstName || (user?.name || "").split(/\s+/)[0] || "there";
+  const firstName = (user?.name || "").split(/\s+/)[0] || data?.person.firstName || "there";
   const updated = data?.generatedAt ? new Date(data.generatedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
