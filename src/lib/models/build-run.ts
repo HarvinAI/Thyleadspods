@@ -20,6 +20,7 @@ const TaskSchema = new Schema({
   error: { type: String, default: "" },
   startedAt: { type: Date, default: null },
   endedAt: { type: Date, default: null },
+  relaxed: { type: Boolean, default: false },
 }, { _id: false });
 
 const BuildRunSchema = new Schema({

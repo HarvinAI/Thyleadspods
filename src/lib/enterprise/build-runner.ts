@@ -125,7 +125,7 @@ async function personasFor(run: Run) {
 }
 
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string };
-type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null };
+type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
   id: string; companyId: string; projectId: string; actor: string; actorName: string; journey: "enrich" | "generate"; name: string; profileId: string;
@@ -166,6 +166,11 @@ const onlyPassed = (run: Run) => run.leadMode !== "all" && (run.scoring || run.j
 type AcctDoc = { domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; passed: boolean | null; contactStatus: string; leadSearched: boolean; excluded: string; source: string; confidence: string; reason: string; premiumCharged?: string[] };
 type LeadDoc = { key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> };
 
+const JUNK_DOMAINS = new Set(["google.com", "linkedin.com", "facebook.com", "instagram.com", "youtube.com", "twitter.com", "x.com", "linktr.ee", "bit.ly", "wikipedia.org", "amazon.com", "amazon.in", "flipkart.com", "myntra.com", "shopify.com", "myshopify.com", "wordpress.com", "blogspot.com", "wixsite.com", "medium.com", "crunchbase.com", "tracxn.com", "zaubacorp.com", "justdial.com", "indiamart.com"]);
+const isJunkDomain = (d: string) => !d || JUNK_DOMAINS.has(d) || /\.(myshopify|wixsite|wordpress|blogspot)\.com$/.test(d);
+const SENIOR_TITLE = /\b(chief|c[a-z]o|founder|co-?founder|owner|proprietor|partner|president|director|head|vp|vice president|general manager|gm|managing director|md)\b/i;
+const JUNIOR_TITLE = /\b(as+is?tant|shop owner|store owner|intern|trainee|stylist|designer|executive assistant|apprentice|student|freelance|consultant to)\b/i;
+const seniorPerson = (title: string) => SENIOR_TITLE.test(title) && !JUNIOR_TITLE.test(title);
 const SONNET_RESEARCH = new Set(["store_count", "funding_stage"]);
 const cleanValue = (v: unknown) => (v == null ? "" : String(v).replace(/<\/?cite\b[^>]*>/gi, "").replace(/\s+/g, " ").trim());
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -532,9 +537,14 @@ async function addFoundLeads(run: Run, all: LeadDoc[]) {
   }
   if (merges.length) await BuildLead.bulkWrite(merges as Parameters<typeof BuildLead.bulkWrite>[0], { ordered: false });
   if (leads.length === 0) return 0;
-  const existing = new Set((await BuildLead.find({ runId: run.id, key: { $in: leads.map((l) => l.key) } }).select("key").lean<Array<{ key: string }>>()).map((x) => x.key));
-  const fresh = Array.from(new Map(leads.filter((l) => !existing.has(l.key)).map((l) => [l.key, l])).values());
-  if (fresh.length === 0) return 0;
+  const prior = await BuildLead.find({ runId: run.id, key: { $in: leads.map((l) => l.key) } }).select("key accountDomain").lean<Array<{ key: string; accountDomain: string }>>();
+  const moves = prior.filter((x) => isJunkDomain(x.accountDomain)).map((x) => ({ x, l: leads.find((l) => l.key === x.key && !isJunkDomain(l.accountDomain)) })).filter((m): m is { x: { key: string; accountDomain: string }; l: LeadDoc } => !!m.l);
+  if (moves.length) await BuildLead.bulkWrite(moves.map(({ l }) => ({ updateOne: { filter: { runId: run.id, key: l.key }, update: { $set: { accountDomain: l.accountDomain, "input.company_domain": l.accountDomain, "input.company_name": l.input.company_name } } } })) as Parameters<typeof BuildLead.bulkWrite>[0], { ordered: false });
+  const existing = new Set(prior.map((x) => x.key));
+  const firstByKey = new Map<string, LeadDoc>();
+  for (const l of leads) if (!existing.has(l.key) && !firstByKey.has(l.key)) firstByKey.set(l.key, l);
+  const fresh = Array.from(firstByKey.values());
+  if (fresh.length === 0) return moves.length;
   const paid = await spendUpTo(run.companyId, fresh.length * LEAD_CREDIT);
   const afford = Math.floor(paid / LEAD_CREDIT + 1e-9);
   run.counts.creditsUsed = (run.counts.creditsUsed || 0) + paid;
@@ -548,7 +558,7 @@ async function addFoundLeads(run: Run, all: LeadDoc[]) {
       upsert: true,
     },
   })) as Parameters<typeof BuildLead.bulkWrite>[0], { ordered: false });
-  return res.upsertedCount || 0;
+  return (res.upsertedCount || 0) + moves.length;
 }
 
 async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow: "fresh-search" | "score-and-leads" | "leads" | "discover" | "mau"; body: Record<string, unknown> } | null> {
@@ -577,6 +587,9 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
   }
   if (t.kind === "mau") {
     return { flow: "mau", body: { label: `${run.name || "Data Builder"} MAU`, companies: accts.map((a) => ({ company_name: a.name || a.input.company_name || a.domain, domain: a.domain, employees: a.input.employee_count || a.enriched.employee_count || a.estimated.employee_count || "" })) } };
+  }
+  if (t.kind === "leads" && t.relaxed) {
+    return { flow: "leads", body: { label: `${run.name || "Data Builder"} wider`, companies, personas: [{ name: "SENIOR", titles: ["Chief", "Founder", "Owner", "Managing Director", "Director", "Head", "Vice President", "VP", "General Manager", "President", "Partner"], fallback: [], fallback_relaxed: true }], ...(run.icp.leadLocations?.length ? { region: run.icp.leadLocations.join(", ") } : {}), limits: { max_people_per_company: Math.min(3, leadsPerAccount(run.icp)) } } };
   }
   if (t.kind === "leads") {
     return { flow: "leads", body: { label: run.name || "Data Builder", companies, personas: await personasFor(run), ...(run.icp.leadLocations?.length ? { region: run.icp.leadLocations.join(", ") } : {}), limits: { max_people_per_company: leadsPerAccount(run.icp) } } };
@@ -611,6 +624,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     for (const c of [...companies, ...results]) { const d = normalizeDomain(c.domain || ""); if (d) all.set(d, { ...(all.get(d) || {}), ...c }); }
     const docs: AcctDoc[] = [];
     for (const [d, c] of all) {
+      if (isJunkDomain(d)) continue;
       const a: AcctDoc = { domain: d, name: cleanCompanyName(String(c.company_name || "")) || d, input: { company_name: String(c.company_name || ""), domain: d }, enriched: {}, estimated: {}, score: null, passed: null, contactStatus: "", leadSearched: false, excluded: "", source: "discovered", confidence: "", reason: "" };
       applyCompany(a, c, run);
       docs.push(a);
@@ -662,18 +676,26 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
   }
   const found: LeadDoc[] = [];
   const blocked = new Set<string>();
+  const empty: string[] = [];
   for (const c of rows) {
     const d = normalizeDomain(c.domain || "");
     const a = byDomain.get(d);
-    if (!a) continue;
+    if (!a || isJunkDomain(d)) continue;
     if (t.kind === "score") applyCompany(a, c, run);
     else {
       if (c.contact_status === BLOCKED) blocked.add(d); else a.leadSearched = true;
       if (c.contact_status) a.contactStatus = c.contact_status;
       if (c.company_linkedin && !a.input.company_linkedin_url && !a.enriched.company_linkedin_url) a.enriched.company_linkedin_url = String(c.company_linkedin);
     }
-    for (const p of c.contacts || []) { if (!wantedPerson(run, p)) continue; const l = contactLead(d, a.name || a.input.company_name || "", p); if (l) found.push(l); }
+    let kept = 0;
+    for (const p of c.contacts || []) {
+      if (t.relaxed ? !seniorPerson(String(p.title || "")) : !wantedPerson(run, p)) continue;
+      const l = contactLead(d, a.name || a.input.company_name || "", p);
+      if (l) { found.push(l); kept += 1; }
+    }
+    if (t.kind === "leads" && !t.relaxed && kept === 0 && c.contact_status !== BLOCKED) empty.push(d);
   }
+  if (empty.length) for (const c of chunks(empty, CHUNK)) run.tasks.push({ id: uid(), kind: "leads", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null, relaxed: true });
   if (t.kind === "leads") {
     for (const d of t.domains) { const a = byDomain.get(d); if (a && !blocked.has(d)) a.leadSearched = true; }
     if (rows.length && blocked.size === rows.length) run.leadsBlocked = true;
@@ -939,8 +961,9 @@ export async function advance(runId: string): Promise<void> {
   const waiting = (doc as Run & { queuedLeads?: string[] }).queuedLeads || [];
   if (waiting.length) {
     await BuildRun.updateOne({ id: runId }, { $pullAll: { queuedLeads: waiting } });
-    const already = new Set(run.tasks.filter((t) => t.kind === "leads" && t.status !== "error").flatMap((t) => t.domains));
+    const already = new Set(run.tasks.filter((t) => t.kind === "leads" && (t.status === "pending" || t.status === "running")).flatMap((t) => t.domains));
     const fresh = waiting.filter((d) => !already.has(d));
+    if (fresh.length) await BuildAccount.updateMany({ runId, domain: { $in: fresh } }, { $set: { leadSearched: false } });
     for (const c of chunks(fresh, CHUNK)) run.tasks.push({ id: uid(), kind: "leads", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
     const order = run.stages.findIndex((s) => s.key === "find_leads");
     if (fresh.length && order >= 0 && run.stages[order].status !== "pending" && run.stages[order].status !== "running") {
