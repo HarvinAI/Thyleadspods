@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     if (foreign.length) await EnterpriseMailbox.deleteMany({ _id: { $in: foreign.map((b) => b._id) } });
     if (calendars.length) {
       await UserModel.updateMany(
-        { email: { $in: calendars.map((c) => c.email) } },
+        { email: { $in: calendars.map((c) => String(c.email || "")).filter(Boolean) } },
         { $set: { calendarRefreshToken: "", calendarConnected: false, calendarAccount: "", calendarError: "" } },
         { strict: false },
       );
