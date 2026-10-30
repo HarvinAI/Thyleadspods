@@ -28,7 +28,7 @@ const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
   { key: "builds", label: "Lists" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },
-  { key: "company", label: "Customer Profile" },
+  { key: "company", label: "Company Profile" },
 ];
 
 const TAL_TABS: Array<{ key: Tab; label: string }> = [

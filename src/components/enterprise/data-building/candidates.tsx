@@ -10,7 +10,7 @@ import {
 import DbLeads from "@/components/enterprise/data-building/db-leads";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, downloadCsv, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
+import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, downloadCsvOrError, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
   Btn, Checkbox, ColResizer, CompanyLinks, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
@@ -20,7 +20,7 @@ import { FiltersPanel } from "@/components/enterprise/data-building/active-tal";
 
 type Resp = Base & {
   summary: Summary;
-  stats: { total: number; relevant: number; review: number; notRelevant: number; rejected: number; archived: number; all: number; netNew: number };
+  stats: { total: number; relevant: number; review: number; notRelevant: number; strong?: number; medium?: number; low?: number; rejected: number; archived: number; all: number; netNew: number };
   options: { industries: Option[]; countries: Option[]; missing: Option[]; categories?: Option[]; tech?: Option[]; funding?: Option[]; territories?: Option[]; locations?: Option[]; owners?: Array<{ email: string; name: string }> };
   total: number; page: number; pages: number; per: number; items: Row[]; unscored: number;
   formatColumns?: Array<{ key: string; label: string }>;
@@ -37,6 +37,8 @@ type View = { status: string; industry: string; country: string; missing: string
 const NO_VIEW: View = { status: "", industry: "", country: "", missing: "", owner: "", state: "" };
 
 export const itemOf = (r: { projectId: string; domain: string }) => ({ projectId: r.projectId, domain: r.domain });
+
+const FIT_ALIAS: Record<string, string> = { relevant: "strong", review: "medium", not_relevant: "low", strong: "strong", medium: "medium", low: "low" };
 
 export function MoveModal({ ctx, profiles, rows, onClose, onDone }: { ctx: Ctx; profiles: ProfileOption[]; rows: Array<{ projectId: string; domain: string }>; onClose: () => void; onDone: () => void }) {
   const [id, setId] = useState(profiles[0]?.id || "");
@@ -133,7 +135,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const profile = panel.profile && !panel.profile.includes("|") ? panel.profile : "";
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
-  const [view, setView] = useState<View>({ ...NO_VIEW, status: params.get("status") || "" });
+  const [view, setView] = useState<View>({ ...NO_VIEW, status: FIT_ALIAS[params.get("status") || ""] || "" });
   const [sort, setSort] = useState("-score");
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
@@ -195,19 +197,26 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   async function exportCsv(onlySelected: boolean) {
     setExportOpen(false);
     if (onlySelected && selected.length === 0) { ctx.say(false, "Select accounts to export."); return; }
+    setBusy("export");
     if (onlySelected) {
-      const head = ["Company", "Domain", "ICP Score", "Industry", "Category", "Employees", "Revenue", "Headquarters", "LinkedIn", "Leads", "SDR"];
-      const esc = (v: string | number | null) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-      const csv = [head, ...selected.map((r) => [r.name, r.domain, r.score, r.industry, r.category || "", r.employees, r.revenue, r.hq || r.location || r.country, r.linkedin || "", r.leads, r.owner])].map((l) => l.map(esc).join(",")).join("\n");
-      const href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      const r = await fetch("/api/data-building", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: ctx.actor, action: "exportAccounts", items: selected.map(itemOf) }),
+      }).catch(() => null);
+      setBusy("");
+      if (!r?.ok) { const j = r ? await r.json().catch(() => ({})) as { error?: string } : {}; ctx.say(false, j.error || "Export failed."); return; }
+      const href = URL.createObjectURL(await r.blob());
       const a = document.createElement("a"); a.href = href; a.download = "accounts-selected.csv"; document.body.appendChild(a); a.click(); a.remove();
       window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      ctx.say(true, `Exported ${selected.length.toLocaleString()} account${selected.length === 1 ? "" : "s"}.`);
       return;
     }
     const sp = new URLSearchParams({ actor: ctx.actor, format: "csv" });
     for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
-    const ok = await downloadCsv(`/api/data-building?${sp.toString()}`, "accounts.csv");
-    if (!ok) ctx.say(false, "Export failed.");
+    const err = await downloadCsvOrError(`/api/data-building?${sp.toString()}`, "accounts.csv");
+    setBusy("");
+    if (err) { ctx.say(false, err); return; }
+    ctx.say(true, "Export downloaded.");
   }
 
   async function regenerate() {
@@ -229,9 +238,10 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
       {slot && createPortal(<>
           <div className="relative order-1">
-            <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={16} />} className="h-11">Export<ChevronDown size={14} /></Btn>
+            <Btn onClick={() => setExportOpen((o) => !o)} busy={busy === "export"} icon={<Download size={16} />} className="h-11" title="Export · 1 credit per account">Export<ChevronDown size={14} /></Btn>
             {exportOpen && (
-              <div className="absolute right-0 mt-1.5 z-30 w-56 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
+              <div className="absolute right-0 mt-1.5 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
+                <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-[#C94C1E]">1 credit per account exported</p>
                 <button type="button" onClick={() => exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
                 <button type="button" onClick={() => exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected only ({selected.length})</button>
               </div>
@@ -264,8 +274,8 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
           <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} width={190} />
-          <FilterSelect label="Fit" value={view.status} onChange={(v) => setV("status", v)} allLabel="Any" width={150}
-            options={[{ value: "relevant", label: "Relevant", count: st?.relevant }, { value: "review", label: "Needs review", count: st?.review }, { value: "not_relevant", label: "Not relevant", count: st?.notRelevant }]} />
+          <FilterSelect label="Fit" value={view.status} onChange={(v) => setV("status", v)} allLabel="All" width={170}
+            options={[{ value: "strong", label: "Strong fit", count: st?.strong }, { value: "medium", label: "Medium fit", count: st?.medium }, { value: "low", label: "Low fit", count: st?.low }]} />
           <FilterSelect label="Show" value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All" : "Net new"} width={160}
             options={[{ value: "all", label: "All companies" }, { value: "active", label: "In Target List" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
           <button type="button" onClick={() => { setFiltersOpen(true); setColsOpen(false); }}

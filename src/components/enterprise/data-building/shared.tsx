@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Globe, Plus, Radar, UserRound, X } from "lucide-react";
+import { Check, ChevronDown, Globe, Plus, Radar, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
 
@@ -343,12 +343,44 @@ export function CompanyLinks({ linkedin, domain, name }: { linkedin?: string; do
   );
 }
 
-export function PersonAvatar({ photo, name, size = 32 }: { photo?: string; name: string; size?: number }) {
+const AV_BG = ["#FDE7DC", "#FEF3C7", "#DCFCE7", "#DBEAFE", "#EDE9FE", "#FCE7F3", "#CCFBF1", "#E0F2FE", "#FFEDD5", "#ECFCCB"];
+const AV_SKIN = ["#FFDBB4", "#F9D7B9", "#EDB98A", "#D08B5B", "#AE5D29", "#8D5524"];
+const AV_HAIR = ["#2C1B18", "#4A312C", "#724133", "#A55728", "#B58143", "#D6B370", "#71717A"];
+const AV_SHIRT = ["#C94C1E", "#334155", "#0F766E", "#1D4ED8", "#7C3AED", "#BE185D", "#B45309", "#475569"];
+const avatarCache = new Map<string, string>();
+
+function hashOf(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i += 1) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+export function dummyAvatar(seed: string): string {
+  const k = seed.trim().toLowerCase() || "?";
+  const hit = avatarCache.get(k);
+  if (hit) return hit;
+  const h = hashOf(k);
+  const h2 = hashOf(`${k}#`);
+  const bg = AV_BG[h % AV_BG.length];
+  const skin = AV_SKIN[(h >>> 8) % AV_SKIN.length];
+  const hair = AV_HAIR[(h >>> 16) % AV_HAIR.length];
+  const shirt = AV_SHIRT[h2 % AV_SHIRT.length];
+  const style = (h2 >>> 8) % 3;
+  const back = style === 2 ? `<path d="M18 28c0-10 6-16 14-16s14 6 14 16v13c-5 2-23 2-28 0z" fill="${hair}"/>` : "";
+  const front = style === 1
+    ? `<path d="M19 28c-1-10 5-16 13-16s14 6 13 16c-2-3-3-6-3-8-6 2-14 1-20-3-1 4-2 8-3 11z" fill="${hair}"/>`
+    : `<path d="M20 26c0-8 5-13 12-13s12 5 12 13c-3-4-7-6-12-6s-9 2-12 6z" fill="${hair}"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/>${back}<path d="M10 64c0-12 10-20 22-20s22 8 22 20z" fill="${shirt}"/><rect x="28" y="36" width="8" height="9" rx="3" fill="${skin}"/><circle cx="32" cy="27" r="12" fill="${skin}"/>${front}</svg>`;
+  const uri = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  avatarCache.set(k, uri);
+  return uri;
+}
+
+export function PersonAvatar({ photo, name, seed, size = 32, className }: { photo?: string; name: string; seed?: string; size?: number; className?: string }) {
   const [failed, setFailed] = useState(false);
-  if (photo && !failed) {
-    return <img src={photo} alt={name} width={size} height={size} onError={() => setFailed(true)} className="rounded-full object-cover border border-slate-200 shrink-0 bg-slate-100" style={{ width: size, height: size }} />;
-  }
-  return <span className="rounded-full bg-slate-100 border border-slate-200 text-slate-500 grid place-items-center shrink-0" style={{ width: size, height: size }} aria-hidden><UserRound size={Math.round(size / 2)} strokeWidth={1.75} /></span>;
+  const src = photo && !failed ? photo : dummyAvatar(seed || name);
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt={name} width={size} height={size} onError={() => setFailed(true)} className={cx("rounded-full object-cover border border-slate-200 shrink-0 bg-slate-100", className)} style={{ width: size, height: size }} />;
 }
 export const tdCls = "px-5 py-3.5 text-[13.5px] text-slate-700 border-b border-slate-100 align-middle";
 
@@ -370,7 +402,7 @@ export function SelectAllBar({ pageCount, total, allPicked, selectedCount, busy,
 
 type EnrichTally = { done: number; found: number; none: number; skipped: number; failed: number };
 
-export function EnrichCompanies({ actor, companies, className }: { actor: string; companies: Array<{ domain: string; name: string }>; className?: string }) {
+export function EnrichCompanies({ actor, companies, className, label = "Enrich" }: { actor: string; companies: Array<{ domain: string; name: string }>; className?: string; label?: string }) {
   const [open, setOpen] = useState(false);
   const [signals, setSignals] = useState(true);
   const [phase, setPhase] = useState<"setup" | "running" | "done">("setup");
@@ -411,7 +443,7 @@ export function EnrichCompanies({ actor, companies, className }: { actor: string
   const pct = n ? Math.round((tally.done / n) * 100) : 0;
   return (
     <>
-      <Btn onClick={() => setOpen(true)} disabled={n === 0} icon={<Radar size={14} />} className={className || "h-9 px-3 text-[12.5px]"}>Enrich</Btn>
+      <Btn onClick={() => setOpen(true)} disabled={n === 0} icon={<Radar size={14} />} className={className || "h-9 px-3 text-[12.5px]"}>{label}</Btn>
       {open && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-[2px] grid place-items-center p-4" onClick={close}>
           <div className="w-full max-w-[520px] rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Enrich ${n} companies`}>

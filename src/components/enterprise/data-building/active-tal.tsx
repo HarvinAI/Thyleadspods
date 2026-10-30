@@ -281,6 +281,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
     ctx.say(true, "Export downloaded.");
     onClose();
   }
+  const cost = scope === "all" ? total : scope === "filtered" ? filtered : selected.length;
   const radio = (v: typeof scope, label: string, disabled = false) => (
     <label className={cx("flex items-center gap-3 text-[14px] cursor-pointer", disabled ? "text-slate-300" : "text-slate-700")}>
       <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[#C94C1E]" />{label}
@@ -288,7 +289,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
   );
   return (
     <Modal title="Export Companies" onClose={onClose} width={760}
-      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Export</PrimaryBtn></>}>
+      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#C94C1E]">{cost.toLocaleString()} credit{cost === 1 ? "" : "s"} · 1 per account</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Export</PrimaryBtn></>}>
       <div className="grid grid-cols-1 @min-[600px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-6">
         <div className="space-y-5">
           <div className="space-y-2.5">
@@ -309,7 +310,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
           <div className="space-y-2.5">
             <p className="text-[14px] font-bold text-slate-900">Export structure</p>
             {box("stakeholders", "Leads (basic info)")}{box("emails", "Email addresses")}{box("phones", "Phone numbers")}{box("engagement", "Engagement activity")}
-            <p className="text-[12px] text-slate-500">With people, emails or phones ticked you get one row per person.</p>
+            <p className="text-[12px] text-slate-500">With people, emails or phones ticked you get one row per person. Only leads with a revealed email or phone are included.</p>
           </div>
           <div>
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Format</p>
@@ -396,7 +397,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
   const headerActions = (
     <>
-      <Btn onClick={() => setModal("export")} icon={<Download size={16} />} className="h-11">Export</Btn>
+      <Btn onClick={() => setModal("export")} icon={<Download size={16} />} className="h-11" title="Export · 1 credit per account">Export</Btn>
       <KebabMenu width={230} trigger={<span className="grid place-items-center w-11 h-11 rounded-xl border border-slate-200 bg-white"><MoreHorizontal size={18} /></span>} items={[
         { label: "Add companies", icon: Plus, onClick: () => setModal("add") },
         { label: "Assign companies", icon: UserCog, hidden: !head, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts to assign."); return; } setTarget(selected); setModal("assign"); } },
@@ -497,7 +498,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
             {(["high", "medium", "low"] as TalPriority[]).map((p) => <Btn key={p} onClick={() => setPrio(selected, p)} icon={<Flag size={13} />} className="h-8 px-3 text-[12.5px] capitalize">{p}</Btn>)}
             <Btn onClick={() => { setTarget(selected); setModal("move"); }} icon={<Shuffle size={14} />} className="h-8 px-3 text-[12.5px]">Move to ICP</Btn>
             <Btn onClick={() => { setTarget(selected); setModal("replace"); }} icon={<Repeat size={14} />} className="h-8 px-3 text-[12.5px]">Replace</Btn>
-            <Btn onClick={() => setModal("export")} icon={<Download size={14} />} className="h-8 px-3 text-[12.5px]">Export</Btn>
+            <Btn onClick={() => setModal("export")} icon={<Download size={14} />} className="h-8 px-3 text-[12.5px]" title="Export · 1 credit per account">Export</Btn>
             <Btn variant="danger" onClick={() => remove(selected)} icon={<UserMinus size={14} />} className="h-8 px-3 text-[12.5px]">Remove from TAL</Btn>
             <button type="button" onClick={() => setChecked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
           </div>

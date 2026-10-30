@@ -21,6 +21,8 @@ import BuildPick from "@/components/enterprise/data-building/build-pick";
 
 type Step = { key: "upload" | "titles" | "review" | "pick" | "target" | "leads"; title: string; sub: string };
 
+const NEW_TARGET = "__new__";
+
 const range = (a: number | null, b: number | null, money?: boolean, unit = "") => (a == null && b == null ? "" : `${a != null ? fmtCompact(a, money) : "Any"} – ${b != null ? fmtCompact(b, money) : "Any"}${unit}`);
 
 function Row({ k, v }: { k: string; v: ReactNode }) {
@@ -34,7 +36,7 @@ function Row({ k, v }: { k: string; v: ReactNode }) {
 function PrimaryButton({ children, onClick, busy, disabled }: { children: ReactNode; onClick: () => void; busy?: boolean; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={busy || disabled}
-      className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-slate-900 text-white text-[13.5px] font-semibold hover:bg-slate-800 disabled:opacity-60">
+      className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
       {busy && <Loader2 size={15} className="animate-spin" />}{children}
     </button>
   );
@@ -53,9 +55,9 @@ function Stepper({ steps, step, maxStep, locked, onGo, openFrom = Infinity }: { 
           return (
             <li key={s.key} className="flex items-center flex-1 min-w-[200px]">
               <button type="button" disabled={!can} onClick={() => onGo(i)}
-                className={cx("flex-1 flex items-start gap-3 rounded-lg px-3 py-2.5 text-left disabled:cursor-not-allowed", on ? "bg-slate-100" : can ? "hover:bg-slate-50" : "")}>
+                className={cx("flex-1 flex items-start gap-3 rounded-lg px-3 py-2.5 text-left disabled:cursor-not-allowed", on ? "bg-amber-50 ring-1 ring-inset ring-[#C94C1E]/25 shadow-[inset_3px_0_0_#C94C1E]" : can ? "hover:bg-slate-50" : "")}>
                 <span className={cx("w-6 h-6 rounded-full grid place-items-center text-[12px] font-semibold shrink-0 mt-0.5 border",
-                  on ? "bg-slate-900 border-slate-900 text-white" : done ? "bg-white border-slate-900 text-slate-900" : "bg-white border-slate-300 text-slate-400")}>
+                  on ? "bg-[#C94C1E] border-[#C94C1E] text-white" : done ? "bg-amber-50 border-[#C94C1E] text-[#C94C1E]" : "bg-white border-slate-300 text-slate-400")}>
                   {done && !on ? <Check size={13} strokeWidth={3} /> : i + 1}
                 </span>
                 <span className="min-w-0">
@@ -252,10 +254,18 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   }
 
   const leadCodes = leadPlaces.map(countryCode).filter(Boolean);
+  const startFrom = targetSource === "new" ? NEW_TARGET : targetSource === "saved" ? icp.profileId : "";
+  const pickStart = (v: string) => {
+    const p = profiles.find((x) => x.id === v);
+    if (p) { setIcp(draftFromProfile(p)); setTargetSource("saved"); }
+    else if (v === NEW_TARGET) { setIcp({ ...EMPTY_ICP, criteria: [] }); setTargetSource("new"); }
+    else { setIcp({ ...EMPTY_ICP, criteria: [] }); setTargetSource(""); }
+    setErrors({});
+  };
   const perAccountBlock = (
     <Section title="People per company" sub="How many people Harvin finds at each company, following your job title order. Up to 10.">
       <select value={perAccount} onChange={(e) => setPerAccount(Number(e.target.value))} aria-label="People per company"
-        className="h-10 w-[200px] px-3 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
+        className="h-10 w-[200px] px-3 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15 focus:border-[#C94C1E]">
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
       </select>
     </Section>
@@ -278,7 +288,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
           const sel = on.includes(f.key);
           return (
             <button key={f.key} type="button" aria-pressed={sel} onClick={() => set(sel ? on.filter((k) => k !== f.key) : [...on, f.key])}
-              className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium", sel ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>
+              className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium", sel ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>
               {sel && <Check size={13} />}{f.label}
             </button>
           );
@@ -302,7 +312,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const scoreBlock = (
     <section className="bg-white rounded-xl border border-slate-200 px-5 py-4">
       <label className="flex items-start gap-3 cursor-pointer">
-        <input type="checkbox" checked={scoring} onChange={(e) => setScoring(e.target.checked)} className="mt-1 w-4 h-4 accent-slate-900" />
+        <input type="checkbox" checked={scoring} onChange={(e) => setScoring(e.target.checked)} className="mt-1 w-4 h-4 accent-[#C94C1E]" />
         <span><span className="block text-[14px] font-semibold text-slate-900">Also score the companies against your ICP</span>
           <span className="block text-[13px] text-slate-500">Each company gets a 0–100 fit score, so you can filter down to the best fits. Company details are filled either way.</span></span>
       </label>
@@ -311,7 +321,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
           {profiles.length > 0 ? (
             <span className="relative">
               <select value={profileId} onChange={(e) => { setProfileId(e.target.value || "-"); setTitlesTouched(false); }} aria-label="ICP to score against"
-                className={cx("appearance-none h-10 min-w-[260px] pl-3.5 pr-9 rounded-lg border bg-white text-[13.5px] font-medium text-slate-800 focus:outline-none focus:border-slate-900", errors.profile ? "border-rose-300" : "border-slate-300")}>
+                className={cx("appearance-none h-10 min-w-[260px] pl-3.5 pr-9 rounded-lg border bg-white text-[13.5px] font-medium text-slate-800 focus:outline-none focus:border-[#C94C1E]", errors.profile ? "border-rose-300" : "border-slate-300")}>
                 <option value="">Choose an ICP…</option>
                 {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
@@ -330,7 +340,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   return (
     <div className="max-w-[1320px]">
       <div className="flex items-center justify-between gap-4 mb-3">
-        <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button>
+        <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#C94C1E]"><ArrowLeft size={15} />Data Building</button>
         <HeadCorner />
       </div>
       <div className="mb-5">
@@ -368,28 +378,28 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
           </>
         )}
 
-        {cur === "target" && !targetSource && (
-          <Section title="Target profile" sub="Start a new target profile for this list.">
-            <button type="button" onClick={() => { setIcp({ ...EMPTY_ICP, criteria: [] }); setTargetSource("new"); setErrors({}); }}
-              className="w-full flex items-start gap-3 text-left rounded-xl border border-slate-200 bg-white px-4 py-4 hover:border-[#F0C9B5] hover:bg-[#FDF8F5] transition-colors">
-              <span className="w-9 h-9 rounded-lg bg-[#FBEEE7] text-[#C94C1E] grid place-items-center shrink-0"><Plus size={17} /></span>
-              <span className="min-w-0">
-                <span className="block text-[14px] font-semibold text-slate-900">New target profile</span>
-                <span className="block text-[12.5px] text-slate-500 mt-0.5">Name it, then set industries, geography, size and any other filters.</span>
-              </span>
-            </button>
-            {errors.targetSource && <p className="mt-3 text-[12.5px] text-rose-600">{errors.targetSource}</p>}
-          </Section>
+        {cur === "target" && (
+          <section className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)] px-6 py-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <label htmlFor="icp-start-from" className="text-[13.5px] font-semibold text-slate-800">Start from</label>
+            <span className="relative">
+              <select id="icp-start-from" value={startFrom} onChange={(e) => pickStart(e.target.value)}
+                className={cx("appearance-none h-10 min-w-[300px] max-w-full pl-3.5 pr-9 rounded-lg border bg-white text-[13.5px] font-medium text-slate-800 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15", errors.targetSource ? "border-rose-300" : "border-slate-300")}>
+                {!targetSource && <option value="">Choose a saved ICP or start new…</option>}
+                <option value={NEW_TARGET}>New target profile</option>
+                {profiles.length > 0 && (
+                  <optgroup label="Saved ICPs">
+                    {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </optgroup>
+                )}
+              </select>
+              <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </span>
+            {profilesResp.loading && profiles.length === 0 && <Loader2 size={15} className="animate-spin text-slate-400" />}
+            {errors.targetSource && <p className="w-full text-[12.5px] text-rose-600">{errors.targetSource}</p>}
+          </section>
         )}
         {cur === "target" && targetSource && (
-          <>
-            <div className="flex items-center justify-between gap-3 -mb-2">
-              <p className="text-[13px] text-slate-600">New target profile</p>
-              <button type="button" onClick={() => { setTargetSource(""); setErrors({}); }} className="text-[13px] font-semibold text-[#C94C1E] hover:underline">Change</button>
-            </div>
-            <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} profiles={profiles.map((p) => ({ id: p.id, name: p.name }))}
-              onPickProfile={(id) => { const p = profiles.find((x) => x.id === id); setIcp(p ? draftFromProfile(p) : { ...EMPTY_ICP, criteria: [] }); setTargetSource(p ? "saved" : "new"); }} />
-          </>
+          <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} />
         )}
 
         {cur === "pick" && runId && (journey === "generate"
@@ -426,7 +436,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     {final.technologies.length > 0 && <Row k="Technologies" v={final.technologies.join(", ")} />}
                     {final.fundingStages.length > 0 && <Row k="Funding stage" v={final.fundingStages.join(", ")} />}
                     {final.businessModel && <Row k="Business model" v={final.businessModel} />}
-                    <Row k="Your company" v={<>{company.context.overview}<br /><span className="text-slate-500 text-[12.5px]">From your company profile.</span></>} />
+                    <Row k="Your company" v={<>{company.context.overview}<br /><span className="text-slate-500 text-[12.5px]">From your Company Profile.</span></>} />
                   </dl>
                 </Section>
 

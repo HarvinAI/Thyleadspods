@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, CheckCircle2, Loader2, Search, Users, X } from "lucide-react";
+import { CheckCircle2, Loader2, Search, Users, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Checkbox, ColResizer, CompanyLinks, ScorePill, useColumnWidths } from "@/components/enterprise/data-building/shared";
@@ -92,42 +92,25 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   if (!run || (stillRunning && (items || []).length === 0)) {
     const stages = (run?.stages || []).filter((st) => st.key !== "find_leads" && st.key !== "enrich_leads");
     const done = stages.filter((st) => st.status === "done" || st.status === "skipped").length;
-    const pct = stages.length ? Math.round((done / stages.length) * 100) : 0;
-    const cur = stages.find((st) => st.status === "running");
     const found = Number(run?.counts?.discovered || 0);
+    const scored = Number(run?.counts?.scored || 0);
+    const ratio = found > 0 ? Math.min(1, scored / found) : stages.length ? done / stages.length : null;
+    const pct = ratio == null ? null : Math.max(4, Math.round(ratio * 100));
     return (
-      <div className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-        <div className="flex flex-wrap items-start justify-between gap-4 px-6 pt-5">
-          <div className="min-w-0">
-            <h2 className="text-[16px] font-semibold text-slate-900">Finding companies</h2>
-            <p className="text-[13px] text-slate-500 mt-0.5">{cur ? `${cur.label}${cur.detail ? ` · ${cur.detail}` : ""}` : "Starting…"}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-[22px] font-semibold text-slate-900 tabular-nums leading-none">{found.toLocaleString()}</p>
-            <p className="text-[12px] text-slate-500 mt-1">companies found</p>
-          </div>
+      <div className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)] px-6 py-14 grid place-items-center text-center">
+        <div className="relative w-16 h-16 grid place-items-center" aria-hidden>
+          <span className="absolute inset-0 rounded-full bg-[#C94C1E]/10 animate-ping [animation-duration:2.4s]" />
+          <span className="absolute inset-1.5 rounded-full border-2 border-[#C94C1E]/15" />
+          <span className="absolute inset-1.5 rounded-full border-2 border-transparent border-t-[#C94C1E] animate-spin [animation-duration:1.4s]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#C94C1E]" />
         </div>
-        <div className="px-6 pt-4">
-          <div className="flex items-center justify-between text-[12px] text-slate-500 mb-1.5"><span>{done} of {stages.length || "…"} steps</span><span className="tabular-nums">{pct}%</span></div>
-          <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E] transition-[width] duration-500" style={{ width: `${pct}%` }} /></div>
-        </div>
-        <ol className="flex flex-wrap items-center gap-x-2 gap-y-2 px-6 py-4">
-          {stages.map((st, i) => {
-            const ok = st.status === "done" || st.status === "skipped";
-            const now = st.status === "running";
-            return (
-              <li key={st.key} className="flex items-center gap-2">
-                {i > 0 && <span className={cx("w-6 h-px", ok || now ? "bg-[#C94C1E]/40" : "bg-slate-200")} />}
-                <span className={cx("w-5 h-5 rounded-full grid place-items-center text-[11px] font-semibold shrink-0", ok ? "bg-[#C94C1E] text-white" : now ? "border border-[#C94C1E] text-[#C94C1E]" : "border border-slate-300 text-slate-400")}>
-                  {ok ? <Check size={11} strokeWidth={3} /> : i + 1}
-                </span>
-                <span className={cx("text-[12.5px] whitespace-nowrap", now ? "font-semibold text-slate-900" : ok ? "text-slate-600" : "text-slate-400")}>{st.label}</span>
-                {now && <Loader2 size={12} className="animate-spin text-slate-400" />}
-              </li>
-            );
-          })}
-        </ol>
-        <p className="px-6 pb-5 text-[12.5px] text-slate-500 border-t border-slate-100 pt-3">No people are searched yet. When scoring finishes, the companies appear here, best fit first, for you to pick from. You can leave this page; the list keeps running.</p>
+        <h2 className="mt-6 text-[17px] font-semibold text-slate-900">Finding companies</h2>
+        <p className="mt-1.5 text-[13px] text-slate-500 tabular-nums" aria-live="polite">{found || scored ? `${found.toLocaleString()} found · ${scored.toLocaleString()} scored` : "Starting…"}</p>
+        {pct != null && (
+          <div className="mt-5 w-full max-w-[280px] h-1 rounded-full bg-slate-100 overflow-hidden">
+            <div className="h-full rounded-full bg-[#C94C1E] transition-[width] duration-700" style={{ width: `${pct}%` }} />
+          </div>
+        )}
       </div>
     );
   }
@@ -179,14 +162,14 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100">
-          <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-slate-300 bg-white w-[280px] max-w-full focus-within:border-slate-900">
+          <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-slate-300 bg-white w-[280px] max-w-full focus-within:border-[#C94C1E]">
             <Search size={15} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => { setQ(e.target.value); setShown(100); }} placeholder="Search companies or industry" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
           <span className="relative">
             <select value={funding} onChange={(e) => { setFunding(e.target.value); setShown(100); }} aria-label="Funding"
-              className="appearance-none h-10 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700 focus:outline-none focus:border-slate-900">
+              className="appearance-none h-10 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700 focus:outline-none focus:border-[#C94C1E]">
               <option value="">Funding: Any</option>
               {fundings.map(([f, n]) => <option key={f} value={f}>{f === NO_FUNDING ? "Not available" : f} ({n.toLocaleString()})</option>)}
             </select>
@@ -205,9 +188,9 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
               {visible.map((i) => {
                 const on = picked.has(i.domain);
                 return (
-                  <tr key={i.domain} onClick={() => toggle(i.domain)} className={cx("group border-t border-slate-100 text-[13px] cursor-pointer", on ? "bg-slate-50" : "hover:bg-slate-50")}>
-                    <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-2.5", on ? "bg-slate-50" : "bg-white group-hover:bg-slate-50")} onClick={(e) => e.stopPropagation()}><Checkbox label={`Select ${i.name}`} checked={on} onChange={() => toggle(i.domain)} /></td>
-                    <td className={cx("sticky left-12 z-[5] px-4 py-2.5 shadow-[inset_-1px_0_0_#e2e8f0]", on ? "bg-slate-50" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{i.name}</span><CompanyLinks linkedin={i.linkedin} domain={i.domain} name={i.name} /></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
+                  <tr key={i.domain} onClick={() => toggle(i.domain)} className={cx("group border-t border-slate-100 text-[13px] cursor-pointer", on ? "bg-amber-50/60" : "hover:bg-slate-50")}>
+                    <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-2.5", on ? "bg-amber-50/60" : "bg-white group-hover:bg-slate-50")} onClick={(e) => e.stopPropagation()}><Checkbox label={`Select ${i.name}`} checked={on} onChange={() => toggle(i.domain)} /></td>
+                    <td className={cx("sticky left-12 z-[5] px-4 py-2.5 shadow-[inset_-1px_0_0_#e2e8f0]", on ? "bg-amber-50/60" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{i.name}</span><CompanyLinks linkedin={i.linkedin} domain={i.domain} name={i.name} /></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
                     <td className="px-4 py-2.5" style={cw.colStyle("fit")}><ScorePill n={i.score} reason={i.reason || ""} /></td>
                     <td className="px-4 py-2.5 text-slate-700 max-w-[200px] truncate" style={cw.colStyle("industry")}>{i.industry || "Not available"}</td>
                     <td className="px-4 py-2.5 text-slate-700 tabular-nums" style={cw.colStyle("employees")}>{i.employees || "Not available"}</td>
@@ -226,7 +209,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
 
       <div className="sticky bottom-4 z-30">
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur px-5 py-3.5 shadow-[0_12px_40px_rgba(15,23,42,0.18)]">
-          <span className="w-9 h-9 rounded-lg bg-slate-100 grid place-items-center shrink-0"><Users size={16} className="text-slate-700" /></span>
+          <span className="w-9 h-9 rounded-lg bg-amber-50 grid place-items-center shrink-0"><Users size={16} className="text-[#C94C1E]" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select accounts to find leads for"}</p>
             <p className="text-[12.5px] text-slate-500">{picked.size ? (onPicked ? "Next, choose the job titles, how many people per company and their location." : `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.`) : "Tick accounts in the list, or use Select strong fits / Top N above."}</p>

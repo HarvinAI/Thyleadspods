@@ -187,8 +187,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
   const open = (id: string) => ctx.go("builds", { build: id });
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <p className="text-[14px] text-slate-500">Every enrichment and generation you&apos;ve run. Open one to review its results and add accounts to your Target List.</p>
+      <div className="flex flex-wrap items-center justify-end gap-3 mb-4">
         <Btn variant="primary" onClick={() => onStart()} icon={<Plus size={17} />} className="h-11 px-5">Build New List</Btn>
       </div>
       {runs === null && <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">{[0, 1, 2].map((i) => <div key={i} className="h-[84px] px-5 py-4"><div className="h-full rounded-lg bg-slate-100 animate-pulse" /></div>)}</div>}

@@ -354,6 +354,23 @@ export async function downloadCsv(url: string, fileName: string): Promise<boolea
   } catch { return false; }
 }
 
+export async function downloadCsvOrError(url: string, fileName: string): Promise<string> {
+  try {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) {
+      const j = (await r.json().catch(() => ({}))) as { error?: string };
+      return j.error || "Export failed.";
+    }
+    const blob = await r.blob();
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = href; a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    return "";
+  } catch { return "Export failed."; }
+}
+
 export type CampaignTarget = { projectId: string; id: string; name: string; status: string };
 
 export function CampaignModal({ targets, count, noun, onClose, onPick }: {

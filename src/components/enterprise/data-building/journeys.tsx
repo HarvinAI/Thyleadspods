@@ -36,7 +36,7 @@ export default function JourneyPicker({ onPick, onBack, full, onCompany }: { onP
       {!full && (
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <h3 className="text-[15px] font-semibold text-slate-900">Create a new list</h3>
-          {onCompany && <button type="button" onClick={onCompany} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-600 hover:text-slate-900"><Building2 size={15} />Customer profile</button>}
+          {onCompany && <button type="button" onClick={onCompany} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-600 hover:text-slate-900"><Building2 size={15} />Company Profile</button>}
         </div>
       )}
       <div className="grid grid-cols-1 @min-[860px]:grid-cols-2 gap-4">

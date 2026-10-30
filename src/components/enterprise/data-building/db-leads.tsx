@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Briefcase, Building2, Columns3, Download, Search, SlidersHorizontal, Users, X, Contact as ContactIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { GhostBtn, Modal, Pager, PrimaryBtn, downloadCsv, inputCls } from "@/components/enterprise/sdr/accounts/ui";
+import { GhostBtn, Modal, Pager, PrimaryBtn, downloadCsvOrError, inputCls } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, ColResizer, LinkedInLink, PersonAvatar, SelectAllBar, TableShell, TagInput, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import { Field2, Range, Toggle } from "@/components/enterprise/data-building/active-tal";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
@@ -137,16 +137,20 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   async function exportCsv(onlySelected: boolean) {
     setExportOpen(false);
     if (onlySelected) {
-      const list = Array.from(picked.values());
-      if (list.length === 0) { ctx.say(false, "Select leads to export."); return; }
+      const chosen = Array.from(picked.values());
+      if (chosen.length === 0) { ctx.say(false, "Select leads to export."); return; }
+      const list = chosen.filter((l) => !!(String(l.email || "").trim() || String(l.phone || "").trim()));
+      if (list.length === 0) { ctx.say(false, "No leads to export yet. Reveal a lead's email or phone first, then export it."); return; }
       const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
       const csv = [["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Location", "Owner"], ...list.map((l) => [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, l.location, l.owner])].map((r) => r.map((x) => esc(String(x || ""))).join(",")).join("\n");
       const href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
       const a = document.createElement("a"); a.href = href; a.download = "leads-selected.csv"; document.body.appendChild(a); a.click(); a.remove();
       window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      if (list.length < chosen.length) ctx.say(true, `Exported ${list.length.toLocaleString()} of ${chosen.length.toLocaleString()} leads. The rest have no revealed email or phone yet.`);
       return;
     }
-    if (!(await downloadCsv(urlFor({ format: "csv" }), "leads.csv"))) ctx.say(false, "Export failed.");
+    const err = await downloadCsvOrError(urlFor({ format: "csv" }), "leads.csv");
+    if (err) ctx.say(false, err);
   }
   const rows = data?.items || [];
   const st = data?.stats;
@@ -163,9 +167,10 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
         <DbStat label="Total people discovered" value={st?.all} active={segment === "all"} onClick={() => { setSegment("all"); setPage(1); }} />
         <DbStat label="Net New" value={st?.netNew} active={segment === "new"} onClick={() => { setSegment("new"); setPage(1); }} tone="text-[#C94C1E]" />
         <div className="relative ml-auto self-center">
-          <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={16} />} className="h-11">Export</Btn>
+          <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={16} />} className="h-11" title="Only leads with a revealed email or phone">Export</Btn>
           {exportOpen && (
-            <div className="absolute right-0 mt-1.5 z-30 w-56 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
+            <div className="absolute right-0 mt-1.5 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
+              <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-slate-500">Free · only leads with a revealed email or phone</p>
               <button type="button" onClick={() => void exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
               <button type="button" onClick={() => void exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected only ({picked.size})</button>
             </div>

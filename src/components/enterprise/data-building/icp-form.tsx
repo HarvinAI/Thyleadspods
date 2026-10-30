@@ -131,7 +131,7 @@ export function Section({ title, sub, children, action, heading }: { title: stri
   );
 }
 
-const inputCls = "w-full h-11 px-3.5 rounded-lg border bg-white text-[14px] text-slate-800 focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/5";
+const inputCls = "w-full h-11 px-3.5 rounded-lg border bg-white text-[14px] text-slate-800 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15";
 
 function NumSelect({ value, onChange, steps, money, placeholder }: { value: number | null; onChange: (v: number | null) => void; steps: number[]; money?: boolean; placeholder: string }) {
   return (
@@ -204,7 +204,7 @@ export function TitleInput({ taken, onAdd, invalid, placeholder = "Type a job ti
             return (
               <li key={`${t}-${i}`} role="option" aria-selected={i === hi}>
                 <button type="button" onMouseEnter={() => setHi(i)} onClick={() => pick(t)}
-                  className={cx("w-full text-left px-3.5 py-2 text-[13.5px]", i === hi ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
+                  className={cx("w-full text-left px-3.5 py-2 text-[13.5px]", i === hi ? "bg-amber-50 text-slate-900" : "text-slate-700")}>
                   {custom ? <>Add &ldquo;<b className="font-semibold">{t}</b>&rdquo;</> : t}
                 </button>
               </li>
@@ -238,7 +238,7 @@ export function TitlesField({ value, onChange, error }: { value: string[]; onCha
             <li key={t} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag != null) move(drag, i); setDrag(null); }}
               className={cx("flex items-center gap-3 px-3 py-2.5 bg-white", drag === i && "opacity-50")}>
               <GripVertical size={16} className="text-slate-300 cursor-grab shrink-0" />
-              <span className={cx("w-7 h-7 rounded-md grid place-items-center text-[12.5px] font-semibold shrink-0", i === 0 ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600")}>{i + 1}</span>
+              <span className={cx("w-7 h-7 rounded-md grid place-items-center text-[12.5px] font-semibold shrink-0", i === 0 ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-600")}>{i + 1}</span>
               <span className="flex-1 min-w-0 text-[14px] text-slate-800 truncate">{t}</span>
               {i === 0 && <span className="hidden @min-[600px]:inline text-[11.5px] font-medium text-slate-500">Searched first</span>}
               <div className="flex items-center gap-0.5">
@@ -321,7 +321,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         action={profiles && profiles.length > 0 && onPickProfile ? (
           <span className="relative">
             <select value={value.profileId} onChange={(e) => onPickProfile(e.target.value)} aria-label="Saved ICP profile"
-              className="appearance-none h-9 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 focus:outline-none focus:border-slate-900">
+              className="appearance-none h-9 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 focus:outline-none focus:border-[#C94C1E]">
               <option value="">Start from a saved profile…</option>
               {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
@@ -338,7 +338,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
             <Label required hint="The companies you want as customers. This text guides how every company is scored.">Target customer description</Label>
             <textarea value={value.customerProfile} onChange={(e) => set("customerProfile", e.target.value)} rows={3}
               placeholder="Mid-market fintech companies in India with 200–2,000 employees that sell to SMBs"
-              className={cx("w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] resize-y focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/5", errors.customerProfile ? "border-rose-300" : "border-slate-300")} />
+              className={cx("w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] resize-y focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15", errors.customerProfile ? "border-rose-300" : "border-slate-300")} />
             {errors.customerProfile && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.customerProfile}</p>}
           </div>
           <div>
@@ -386,7 +386,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                       const onM = sel.includes(m);
                       return (
                         <button key={m} type="button" aria-pressed={onM} onClick={() => set("businessModel", (onM ? sel.filter((x) => x !== m) : [...sel, m]).join(","))}
-                          className={cx("h-9 px-4 rounded-lg border text-[13.5px] font-medium inline-flex items-center gap-1.5", onM ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{onM && <Check size={14} />}{m}</button>
+                          className={cx("h-9 px-4 rounded-lg border text-[13.5px] font-medium inline-flex items-center gap-1.5", onM ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{onM && <Check size={14} />}{m}</button>
                       );
                     })}
                     <span className="self-center text-[12px] text-slate-500">Pick one or more.</span>

@@ -33,7 +33,7 @@ function Area({ label, hint, value, onChange, placeholder, rows = 3, required, e
     <div>
       <Label required={required} hint={hint}>{label}</Label>
       <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder}
-        className={cx("w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] resize-y focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/5", error ? "border-rose-300" : "border-slate-300")} />
+        className={cx("w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] resize-y focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15", error ? "border-rose-300" : "border-slate-300")} />
       {error && <p className="text-[12.5px] text-rose-600 mt-1.5">{error}</p>}
     </div>
   );
@@ -67,7 +67,7 @@ export function CompanyFields({ value, onChange, companyName, error }: { value: 
                 const on = list.includes(lvl);
                 return (
                   <button key={lvl} type="button" aria-pressed={on} onClick={() => onChange({ ...value, seniority: (on ? list.filter((x) => x !== lvl) : [...list, lvl]).join(", ") })}
-                    className={cx("h-9 px-3.5 rounded-lg border text-[13px] font-medium", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{lvl}</button>
+                    className={cx("h-9 px-3.5 rounded-lg border text-[13px] font-medium", on ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{lvl}</button>
                 );
               })}
             </div>
@@ -110,8 +110,8 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "saveContext", context: draft }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
-    if (!r?.ok) { ctx.say(false, j.error || "Could not save your customer profile."); return; }
-    ctx.say(true, "Customer profile saved.");
+    if (!r?.ok) { ctx.say(false, j.error || "Could not save your Company Profile."); return; }
+    ctx.say(true, "Company Profile saved.");
     onDone();
   }
 
@@ -123,7 +123,7 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
             <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button>
             <HeadCorner />
           </div>
-          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{first ? "First, tell Harvin about your company" : "Customer profile"}</h1>
+          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{first ? "First, tell Harvin about your company" : "Company Profile"}</h1>
         </>
       )}
       <p className={cx("text-[14px] text-slate-500 mb-6", !embedded && "mt-1")}>{first ? "You fill this in once. Harvin uses it for every list, and it stays saved until you change it." : "Your business and the people you sell to. Harvin uses this for every list it builds; changes apply to new lists."}</p>
@@ -133,8 +133,8 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
           <Footer>
             {embedded ? <span /> : <button type="button" onClick={onBack} className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>}
             <button type="button" onClick={() => void save()} disabled={busy}
-              className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-slate-900 text-white text-[13.5px] font-semibold hover:bg-slate-800 disabled:opacity-60">
-              {busy && <Loader2 size={15} className="animate-spin" />}{first ? "Save and continue" : "Save customer profile"}
+              className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
+              {busy && <Loader2 size={15} className="animate-spin" />}{first ? "Save and continue" : "Save Company Profile"}
             </button>
           </Footer>
         </>

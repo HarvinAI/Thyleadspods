@@ -17,6 +17,7 @@ import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { csvOf } from "@/lib/enterprise/sdr-book";
 import { spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
+import { chargeAccountExport, leadExportable } from "@/lib/enterprise/export-credits";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
 
@@ -27,6 +28,7 @@ const bad = (error: string, status = 400) => NextResponse.json({ error }, { stat
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 const str = (v: unknown, max = 4000) => String(v ?? "").trim().slice(0, max);
 const list = (v: unknown, max = 50) => (Array.isArray(v) ? v.map((x) => str(x, 120)).filter(Boolean).slice(0, max) : []);
+const escRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const num = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 async function me(actor: string) {
@@ -144,9 +146,11 @@ export async function GET(req: NextRequest) {
           fields: { job_title: cellOf(v(l, "job_title")), linkedin_url: cellOf(v(l, "linkedin_url")), email: cellOf(v(l, "email")), phone: cellOf(v(l, "phone")) },
         })) });
       }
+      const exportable = allRows.filter((l) => leadExportable(l));
+      if (exportable.length === 0) return bad("No leads to export yet. Reveal a lead's email or phone first, then export it.");
       const prof = LEAD_FIELDS.filter((f) => f.profile && run.profileFields?.leads?.includes(f.key));
       const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", ...prof.map((f) => f.label), "Source"],
-        allRows.map((l) => [cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "job_title"), v(l, "email"), v(l, "phone"), v(l, "linkedin_url"), cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")), l.accountDomain, ...prof.map((f) => v(l, f.key)), l.source === "found" ? "Found by Harvin" : "Your sheet"]));
+        exportable.map((l) => [cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "job_title"), v(l, "email"), v(l, "phone"), v(l, "linkedin_url"), cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")), l.accountDomain, ...prof.map((f) => v(l, f.key)), l.source === "found" ? "Found by Harvin" : "Your sheet"]));
       return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads.csv"` } });
     }
     const total = await BuildLead.countDocuments(base);
@@ -189,26 +193,48 @@ export async function GET(req: NextRequest) {
     const per = Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
     const page = Math.max(1, Number(sp.get("page")) || 1);
     const base: Record<string, unknown> = { runId: id };
+    const and: Array<Record<string, unknown>> = [];
+    const colFilters = (() => { try { const v = JSON.parse(sp.get("f") || "[]"); return Array.isArray(v) ? v as Array<Record<string, unknown>> : []; } catch { return []; } })()
+      .map((x) => ({ key: String(x?.key ?? "").replace(/[^a-z0-9_]/gi, "").slice(0, 60), value: String(x?.value ?? "").trim().slice(0, 200) }))
+      .filter((x) => x.key && x.value).slice(0, 20);
+    const colClauses: Array<Record<string, unknown>> = [];
+    let leadDomains: string[] | null = null;
+    for (const cf of colFilters) {
+      if (cf.key === "has_leads") {
+        if (cf.value !== "yes" && cf.value !== "no") continue;
+        leadDomains = leadDomains || (await BuildLead.distinct("accountDomain", { runId: id })).map(String);
+        colClauses.push({ domain: cf.value === "yes" ? { $in: leadDomains } : { $nin: leadDomains } });
+        continue;
+      }
+      const rx = { $regex: escRx(cf.value), $options: "i" };
+      if (cf.key === "company_name") colClauses.push({ $or: [{ name: rx }, { "input.company_name": rx }] });
+      else if (cf.key === "domain") colClauses.push({ domain: rx });
+      else colClauses.push({ $or: [{ [`input.${cf.key}`]: rx }, { [`enriched.${cf.key}`]: rx }, { [`estimated.${cf.key}`]: rx }] });
+    }
+    and.push(...colClauses);
     if (filter === "fit" || filter === "strong") base.passed = true;
-    if (filter === "medium") { base.passed = { $ne: true }; base.score = { $gte: 40 }; }
-    if (filter === "low") { base.passed = { $ne: true }; base.score = { $gte: 20, $lt: 40 }; }
+    if (filter === "medium") { base.passed = { $ne: true }; and.push({ $or: [{ score: { $gte: 40 } }, { score: null }] }); }
+    if (filter === "low") { base.passed = { $ne: true }; base.score = { $lt: 40 }; }
     if (filter === "not_relevant") { base.passed = { $ne: true }; base.score = { $lt: 20 }; }
     if (filter === "review") base.score = null;
     if (filter === "excluded") base.excluded = { $ne: "" };
     else base.excluded = "";
     if (filter === "pending") base.addedToTal = false;
-    if (filter === "leads") base.domain = { $in: await BuildLead.distinct("accountDomain", { runId: id }) };
+    if (filter === "leads") and.push({ domain: { $in: leadDomains || await BuildLead.distinct("accountDomain", { runId: id }) } });
     if (filter.startsWith("filled:")) {
       const k = filter.slice(7).replace(/[^a-z_]/g, "");
       const has = (path: string) => ({ [path]: { $exists: true, $nin: ["", null] } });
       const none = (path: string) => ({ $or: [{ [path]: { $exists: false } }, { [path]: { $in: ["", null] } }] });
-      base.$and = [{ $or: [{ source: "discovered", ...has(`input.${k}`) }, { source: "discovered", ...has(`enriched.${k}`) }, { source: { $ne: "discovered" }, ...has(`enriched.${k}`), ...none(`input.${k}`) }] }];
+      and.push({ $or: [{ source: "discovered", ...has(`input.${k}`) }, { source: "discovered", ...has(`enriched.${k}`) }, { source: { $ne: "discovered" }, ...has(`enriched.${k}`), ...none(`input.${k}`) }] });
     }
-    if (q) base.$or = [{ domain: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }, { name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }];
+    if (q) and.push({ $or: [{ domain: { $regex: escRx(q), $options: "i" } }, { name: { $regex: escRx(q), $options: "i" } }] });
+    if (and.length) base.$and = and;
     if (sp.get("all") === "1" || sp.get("format") === "csv") {
       const allAccts = await BuildAccount.find(base).sort({ score: -1, name: 1 }).limit(20000).lean<Array<{ domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; excluded: string }>>();
       const leadCounts = new Map((await BuildLead.aggregate<{ _id: string; n: number }>([{ $match: { runId: id } }, { $group: { _id: "$accountDomain", n: { $sum: 1 } } }])).map((x) => [x._id, x.n]));
       if (sp.get("all") === "1") return NextResponse.json({ items: allAccts.filter((a) => !a.excluded).map((a) => ({ domain: a.domain, leads: leadCounts.get(a.domain) || 0 })), total: allAccts.length });
+      const charged = await chargeAccountExport(run.companyId, allAccts.length);
+      if (charged) return charged;
       const fields = runAccountFields(run).filter((f) => f.key !== "company_name" && f.key !== "domain");
       const val = (a: (typeof allAccts)[number], k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
       const body = csvOf(["Company", "Domain", "ICP Score", ...fields.map((f) => f.label), "Leads", "Excluded"],
@@ -235,14 +261,14 @@ export async function GET(req: NextRequest) {
     };
     const [counts] = await Promise.all([
       BuildAccount.aggregate<{ _id: null; all: number; fit: number; medium: number; low: number; notRelevant: number; review: number; excluded: number; added: number }>([
-        { $match: { runId: id } },
+        { $match: colClauses.length ? { runId: id, $and: colClauses } : { runId: id } },
         { $addFields: { inList: { $eq: ["$excluded", ""] }, isPassed: { $eq: ["$passed", true] }, scored: { $ne: [{ $ifNull: ["$score", null] }, null] } } },
         { $group: {
           _id: null,
           all: { $sum: { $cond: ["$inList", 1, 0] } },
           fit: { $sum: { $cond: [{ $and: ["$isPassed", "$inList"] }, 1, 0] } },
-          medium: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $gte: ["$score", 40] }] }, 1, 0] } },
-          low: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $gte: ["$score", 20] }, { $lt: ["$score", 40] }] }, 1, 0] } },
+          medium: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, { $or: [{ $not: ["$scored"] }, { $gte: ["$score", 40] }] }] }, 1, 0] } },
+          low: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $lt: ["$score", 40] }] }, 1, 0] } },
           notRelevant: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $lt: ["$score", 20] }] }, 1, 0] } },
           review: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$scored"] }] }, 1, 0] } },
           excluded: { $sum: { $cond: [{ $ne: ["$excluded", ""] }, 1, 0] } },
@@ -321,8 +347,8 @@ export async function POST(req: NextRequest) {
     };
     if (!context.overview) return bad("Tell us what your company does.");
     await BuildContext.updateOne({ companyId: m.companyId }, { $set: { ...context, updatedBy: m.email } }, { upsert: true });
-    await logActivity(m, "icp", "Customer profile updated", context.overview.slice(0, 120));
-    return NextResponse.json({ ok: true, context, message: "Customer profile saved." });
+    await logActivity(m, "icp", "Company Profile updated", context.overview.slice(0, 120));
+    return NextResponse.json({ ok: true, context, message: "Company Profile saved." });
   }
 
   if (action === "create") {
