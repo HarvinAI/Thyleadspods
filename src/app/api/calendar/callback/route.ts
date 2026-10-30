@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import UserModel from "@/lib/models/user";
 import { getOAuth2Client, appOrigin } from "@/lib/google-calendar";
 import { accountEmailFromIdToken, readState, saveConnection } from "@/lib/enterprise/ae-calendar";
 import { SUPPORT_STATE_PREFIX, saveSupportCalendar } from "@/lib/support/calendar";
@@ -52,29 +51,5 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  if (!code || !userId) {
-    return NextResponse.redirect(backTo(req, "/attendance?error=missing_params"));
-  }
-
-  try {
-    const client = getOAuth2Client();
-    const { tokens } = await client.getToken(code);
-
-    if (!tokens.refresh_token) {
-      return NextResponse.redirect(backTo(req, "/attendance?error=no_refresh_token"));
-    }
-
-    await connectDB();
-    await UserModel.findOneAndUpdate(
-      { email: { $regex: new RegExp(`^${userId}@`, "i") } },
-      {
-        calendarRefreshToken: tokens.refresh_token,
-        calendarConnected: true,
-      }
-    );
-
-    return NextResponse.redirect(backTo(req, "/attendance?connected=true"));
-  } catch {
-    return NextResponse.redirect(backTo(req, "/attendance?error=auth_failed"));
-  }
+  return NextResponse.redirect(backTo(req, "/attendance?error=auth_failed"));
 }

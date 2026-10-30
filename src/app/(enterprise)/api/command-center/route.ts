@@ -166,7 +166,7 @@ export async function GET(req: NextRequest) {
       .select("id clientName clientId monthlyTargetInternal weeklyTargetExternal sdrEmail archived")
       .lean<Array<{ id: string; clientName?: string; clientId?: string; monthlyTargetInternal?: number; weeklyTargetExternal?: number; sdrEmail?: string; archived?: boolean }>>(),
     UserModel.find({ companyId: ent.companyId, accountType: "enterprise" })
-      .select("email name entRole region monthlyTarget createdAt status calendarRefreshToken")
+      .select("email name entRole region monthlyTarget createdAt status")
       .lean<Array<{ email: string; name?: string; entRole?: string; region?: string; monthlyTarget?: number; createdAt?: Date; status?: string }>>(),
   ]);
 
@@ -712,8 +712,9 @@ export async function GET(req: NextRequest) {
 
   let scheduleNote = schedule.length > 0 ? "Team meetings booked for today" : "Nothing booked for today";
   try {
-    const me = await UserModel.findOne({ email: actorEmail }).select("calendarRefreshToken").lean<{ calendarRefreshToken?: string } | null>();
-    if (me?.calendarRefreshToken) {
+    const me = await UserModel.findOne({ email: actorEmail }).select("calendarRefreshToken accountType companyId").lean<{ calendarRefreshToken?: string; accountType?: string; companyId?: string } | null>();
+    const ownsWorkspace = me?.accountType === "enterprise" && !!me.companyId && me.companyId === ent.companyId;
+    if (ownsWorkspace && me?.calendarRefreshToken) {
       const startOfDay = dayKeyToDate(today).toISOString();
       const endOfDay = new Date(dayKeyToDate(today).getTime() + 86_399_000).toISOString();
       const events = (await Promise.race([

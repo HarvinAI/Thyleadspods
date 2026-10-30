@@ -4,20 +4,18 @@ import UserModel from "@/lib/models/user";
 import { getCalendarEvents } from "@/lib/google-calendar";
 
 export async function GET(req: NextRequest) {
-  const userId = req.nextUrl.searchParams.get("userId");
+  const actor = String(req.nextUrl.searchParams.get("actor") || "").trim().toLowerCase();
   const timeMin = req.nextUrl.searchParams.get("timeMin") || undefined;
   const timeMax = req.nextUrl.searchParams.get("timeMax") || undefined;
 
-  if (!userId) {
-    return NextResponse.json({ error: "userId required" }, { status: 400 });
+  if (!actor || !actor.includes("@")) {
+    return NextResponse.json({ error: "actor required", connected: false }, { status: 400 });
   }
 
   await connectDB();
-  const user = await UserModel.findOne({
-    email: { $regex: new RegExp(`^${userId}@`, "i") },
-  });
+  const user = await UserModel.findOne({ email: actor }).select("calendarRefreshToken").lean<{ calendarRefreshToken?: string } | null>();
 
-  if (!user || !user.calendarRefreshToken) {
+  if (!user?.calendarRefreshToken) {
     return NextResponse.json({ error: "Calendar not connected", connected: false }, { status: 400 });
   }
 

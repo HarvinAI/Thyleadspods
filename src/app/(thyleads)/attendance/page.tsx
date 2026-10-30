@@ -464,12 +464,12 @@ export default function AttendancePage() {
   }, [podViewMode, isSuperadmin, fetchLeaveHistory, fetchRegularizeHistory]);
 
   const fetchCalendarEvents = useCallback(async () => {
-    if (!userId) return;
+    if (!user?.email) return;
     try {
       const startOfDay = new Date();
       startOfDay.setHours(0, 0, 0, 0);
       const endOfDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000);
-      const res = await fetch(`/api/calendar/events?userId=${userId}&timeMin=${startOfDay.toISOString()}&timeMax=${endOfDay.toISOString()}`);
+      const res = await fetch(`/api/calendar/events?actor=${encodeURIComponent(user?.email || "")}&timeMin=${startOfDay.toISOString()}&timeMax=${endOfDay.toISOString()}`);
       const data = await res.json();
       if (data.connected === false) {
         setCalendarConnected(false);
@@ -480,7 +480,7 @@ export default function AttendancePage() {
     } catch {
       setCalendarConnected(false);
     }
-  }, [userId]);
+  }, [user?.email]);
 
   useEffect(() => {
     let ignore = false;
@@ -494,7 +494,7 @@ export default function AttendancePage() {
       const res = await fetch("/api/calendar/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ actor: user?.email || "" }),
       });
       const data = await res.json();
       if (data.url) window.location.href = data.url;
