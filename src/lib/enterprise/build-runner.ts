@@ -146,7 +146,7 @@ const wantAcct = (run: Run, k: string) => (PREMIUM.has(k) ? !!run.fields?.accoun
 const wantLead = (run: Run, k: string) => !run.fields?.leads?.length || run.fields.leads.includes(k);
 export const RESEARCH_FIELDS: Array<{ key: string; label: string; hint: string }> = [
   { key: "annual_revenue", label: "Annual Revenue", hint: "Annual revenue in USD, e.g. $12M" },
-  { key: "store_count", label: "Store Count", hint: "Number of physical retail stores or outlets they operate, e.g. 120; 0 if they sell only online" },
+  { key: "store_count", label: "Store Count", hint: "Number of the brand's own or franchised stores, i.e. outlets carrying only this brand's name, e.g. 120. Do not count shops, supermarkets, pharmacies, cafes or marketplaces that merely stock the brand, retail touchpoints, points of sale or distribution reach. Use the most recent figure from the company, a filing or credible press. 0 if they have no stores of their own" },
   { key: "technologies", label: "Technologies", hint: "Main tools and platforms they use, comma separated" },
   { key: "funding_stage", label: "Funding Stage", hint: "Latest funding stage and total funding raised to date, e.g. Series B · $45M raised in total; 'Bootstrapped' if they never raised" },
 ];
@@ -166,6 +166,7 @@ const onlyPassed = (run: Run) => run.leadMode !== "all" && (run.scoring || run.j
 type AcctDoc = { domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; passed: boolean | null; contactStatus: string; leadSearched: boolean; excluded: string; source: string; confidence: string; reason: string; premiumCharged?: string[] };
 type LeadDoc = { key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> };
 
+const cleanValue = (v: unknown) => (v == null ? "" : String(v).replace(/<\/?cite\b[^>]*>/gi, "").replace(/\s+/g, " ").trim());
 const uid = () => Math.random().toString(36).slice(2, 10);
 const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const nameKey = (s: string) => String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z\s]/g, " ").replace(/\b(dr|mr|mrs|ms|jr|sr)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -375,7 +376,7 @@ async function research(run: Run, t: Task) {
     if (!a) continue;
     for (const f of fields) {
       const v = r.values?.[f.key];
-      const s = v == null ? "" : String(v).trim();
+      const s = cleanValue(v);
       if (!s || /^(null|unknown|n\/a|none|-)$/i.test(s) || String(a.input[f.key] || a.enriched[f.key] || a.estimated[f.key] || "").trim()) continue;
       a.estimated[f.key] = s.slice(0, 200);
       n += 1;
@@ -413,7 +414,7 @@ async function researchLeads(run: Run, t: Task) {
     const set: Record<string, string> = {};
     for (const f of fields) {
       const v = r.values?.[f.key];
-      const s = v == null ? "" : String(v).trim();
+      const s = cleanValue(v);
       if (!s || /^(null|unknown|n\/a|none|-)$/i.test(s) || String(l.input[f.key] || l.enriched[f.key] || "").trim()) continue;
       set[`enriched.${f.key}`] = s.slice(0, 200);
       n += 1;
