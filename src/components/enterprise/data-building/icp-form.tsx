@@ -16,7 +16,7 @@ export function anyAware(prev: string[], next: string[]): string[] {
   if (added && isAny(added)) return ["Any"];
   return next.length > 1 ? next.filter((x) => !isAny(x)) : next;
 }
-import { TITLE_SUGGESTIONS } from "@/lib/enterprise/build-fields";
+import { TITLE_SUGGESTIONS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { ALL_KNOWN_TITLES } from "@/lib/enterprise/sdr-watchlist-icp";
 
 export type CriterionKey = "size" | "geography" | "revenue" | "mau" | "technologies" | "stores" | "funding" | "business" | "category";
@@ -30,6 +30,9 @@ export type IcpDraft = {
 
 export const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business", "category"]);
 export const CRITERION_ADDON: Partial<Record<CriterionKey, string>> = { category: "category", business: "business_type", mau: "mau", stores: "store_count", funding: "funding_stage" };
+export const FREE_CRITERIA: CriterionKey[] = ["size", "geography", "revenue", "technologies"];
+export const withFreeCriteria = (d: IcpDraft): IcpDraft => ({ ...d, criteria: Array.from(new Set([...FREE_CRITERIA, ...d.criteria])) });
+const priceLabel = (k: CriterionKey) => { const n = premiumPrice(CRITERION_ADDON[k] || ""); return `${n} credit${n === 1 ? "" : "s"} / account`; };
 
 function PremiumBadge() {
   return <span className="inline-flex items-center h-[18px] px-1.5 rounded border border-[#F0C9B5] bg-[#FBEEE7] text-[10px] font-bold tracking-wide text-[#C94C1E] whitespace-nowrap">PREMIUM</span>;
@@ -256,7 +259,7 @@ export function TitlesField({ value, onChange, error }: { value: string[]; onCha
   );
 }
 
-function AddCriterion({ available, onAdd }: { available: typeof CRITERIA; onAdd: (k: CriterionKey) => void }) {
+function AddCriterion({ available, onAdd, label = "Add criterion" }: { available: typeof CRITERIA; onAdd: (k: CriterionKey) => void; label?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -269,14 +272,14 @@ function AddCriterion({ available, onAdd }: { available: typeof CRITERIA; onAdd:
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50">
-        <Plus size={15} />Add criterion
+        <Plus size={15} />{label}
       </button>
       {open && (
         <div className="absolute right-0 mt-1.5 z-30 w-72 bg-white border border-slate-200 rounded-lg shadow-lg py-1">
           {available.map((c) => (
             <button key={c.key} type="button" onClick={() => { onAdd(c.key); setOpen(false); }} className="w-full text-left px-3.5 py-2 hover:bg-slate-50">
               <span className="flex items-center gap-2"><span className="text-[13.5px] font-medium text-slate-800">{c.label}</span>{PREMIUM_CRITERIA.has(c.key) && <PremiumBadge />}</span>
-              <span className="flex items-center justify-between gap-2 text-[12px] text-slate-500"><span>{c.hint}</span>{PREMIUM_CRITERIA.has(c.key) && <span className="font-semibold text-[#C94C1E] whitespace-nowrap">1 credit / account</span>}</span>
+              <span className="flex items-center justify-between gap-2 text-[12px] text-slate-500"><span>{c.hint}</span>{PREMIUM_CRITERIA.has(c.key) && <span className="font-semibold text-[#C94C1E] whitespace-nowrap">{priceLabel(c.key)}</span>}</span>
             </button>
           ))}
         </div>
@@ -285,14 +288,16 @@ function AddCriterion({ available, onAdd }: { available: typeof CRITERIA; onAdd:
   );
 }
 
-function CriterionRow({ label, onRemove, children, error, premium }: { label: string; onRemove: () => void; children: ReactNode; error?: string; premium?: boolean }) {
+function CriterionRow({ label, onRemove, children, error, premium, price }: { label: string; onRemove?: () => void; children: ReactNode; error?: string; premium?: boolean; price?: string }) {
   return (
     <div className="grid grid-cols-1 @min-[760px]:grid-cols-[200px_minmax(0,1fr)_auto] gap-x-5 gap-y-2 py-4 border-t border-slate-100 first:border-t-0 first:pt-0">
-      <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">{label}{premium && <span className="block mt-1"><PremiumBadge /> <span className="text-[11px] font-medium text-[#C94C1E]">1 credit / account</span></span>}</p>
+      <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">{label}{premium && <span className="block mt-1"><PremiumBadge /> <span className="text-[11px] font-medium text-[#C94C1E]">{price || "1 credit / account"}</span></span>}</p>
       <div className="min-w-0">{children}{error && <p className="text-[12.5px] text-rose-600 mt-1.5">{error}</p>}</div>
-      <button type="button" onClick={onRemove} className="self-start mt-1.5 inline-flex items-center gap-1 h-8 px-2.5 rounded-md text-[12.5px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label={`Remove ${label}`}>
-        <X size={14} />Remove
-      </button>
+      {onRemove ? (
+        <button type="button" onClick={onRemove} className="self-start mt-1.5 inline-flex items-center gap-1 h-8 px-2.5 rounded-md text-[12.5px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label={`Remove ${label}`}>
+          <X size={14} />Remove
+        </button>
+      ) : <span />}
     </div>
   );
 }
@@ -313,8 +318,37 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
   const on = (k: CriterionKey) => value.criteria.includes(k);
   const remove = (k: CriterionKey) => onChange({ ...value, criteria: value.criteria.filter((x) => x !== k) });
   const targeting = variant === "targeting";
-  const criteria = CRITERIA;
+  const criteria = targeting ? CRITERIA.filter((c) => PREMIUM_CRITERIA.has(c.key)) : CRITERIA;
   const ordered = criteria.filter((c) => on(c.key));
+  const fixed = targeting ? CRITERIA.filter((c) => FREE_CRITERIA.includes(c.key)) : [];
+  const errorFor = (k: CriterionKey) => (k === "size" ? errors.size : k === "revenue" ? errors.revenue : k === "mau" ? errors.mau : k === "stores" ? errors.stores : undefined);
+  const control = (key: CriterionKey) => {
+    return (
+      <>
+        {key === "size" && <RangeRow min={value.sizeMin} max={value.sizeMax} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={SIZE_STEPS} />}
+        {key === "revenue" && <RangeRow min={value.revenueMin} max={value.revenueMax} onMin={(v) => set("revenueMin", v)} onMax={(v) => set("revenueMax", v)} steps={REVENUE_STEPS} money />}
+        {key === "mau" && <RangeRow min={value.mauMin} max={value.mauMax} onMin={(v) => set("mauMin", v)} onMax={(v) => set("mauMax", v)} steps={MAU_STEPS} />}
+        {key === "geography" && <TagInput value={value.locations} onChange={(v) => set("locations", anyAware(value.locations, v))} options={merge(options?.locations, ["Any", ...LOCATIONS, ...COUNTRIES.map((x) => x.name)])} placeholder="Add countries or regions" addLabel="Add location" />}
+        {key === "technologies" && <TagInput value={value.technologies} onChange={(v) => set("technologies", v)} options={merge(options?.tech, [...TECH, ...KNOWN_TECHNOLOGIES])} placeholder="Add technologies" addLabel="Add technology" />}
+        {key === "stores" && <RangeRow min={value.storesMin} max={value.storesMax} onMin={(v) => set("storesMin", v)} onMax={(v) => set("storesMax", v)} steps={STORE_STEPS} />}
+        {key === "category" && <TagInput value={value.categories} onChange={(v) => set("categories", v)} options={CATEGORY_SUGGESTIONS} placeholder="Add categories" addLabel="Add category" />}
+        {key === "funding" && <TagInput value={value.fundingStages} onChange={(v) => set("fundingStages", v)} options={FUNDING} placeholder="Add funding stages" addLabel="Add stage" />}
+        {key === "business" && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {BUSINESS_MODELS.map((m) => {
+              const sel = businessModels(value.businessModel);
+              const onM = sel.includes(m);
+              return (
+                <button key={m} type="button" aria-pressed={onM} onClick={() => set("businessModel", (onM ? sel.filter((x) => x !== m) : [...sel, m]).join(","))}
+                  className={cx("h-9 px-4 rounded-lg border text-[13.5px] font-medium inline-flex items-center gap-1.5", onM ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{onM && <Check size={14} />}{m}</button>
+              );
+            })}
+            <span className="self-center text-[12px] text-slate-500">Pick one or more.</span>
+          </div>
+        )}
+      </>
+    );
+  };
   return (
     <div className="space-y-5">
       {!targeting && <Section title="Profile" sub="Name this ICP and describe who you want as customers."
@@ -349,12 +383,12 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         </div>
       </Section>}
 
-      <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Add only the filters that matter to you." : "Add only the filters that matter to you. Remove any you don't need."}
+      <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it. Premium criteria cost credits per account." : "Add only the filters that matter to you. Remove any you don't need."}
         heading={targeting ? (
           <input value={value.name} onChange={(e) => set("name", e.target.value)} aria-label="ICP name" placeholder="Name this ICP, e.g. D2C brands in India" maxLength={120}
             className="w-full max-w-[560px] h-10 -ml-1 px-1 rounded-md bg-transparent text-[18px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-medium border border-transparent hover:border-slate-200 focus:border-slate-300 focus:bg-white focus:outline-none" />
         ) : undefined}
-        action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} /></div>}>
+        action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} {...(targeting ? { label: "Add premium criterion" } : {})} /></div>}>
         {targeting && (
           <div className="grid grid-cols-1 @min-[760px]:grid-cols-[200px_minmax(0,1fr)_auto] gap-x-5 gap-y-2 pb-4">
             <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">Industries<span className="text-rose-500 ml-0.5">*</span></p>
@@ -365,34 +399,18 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
             <span />
           </div>
         )}
+        {fixed.length > 0 && (
+          <div className="border-t border-slate-100 pt-4 pb-2">
+            {fixed.map((c) => <CriterionRow key={c.key} label={c.label} error={errorFor(c.key)}>{control(c.key)}</CriterionRow>)}
+          </div>
+        )}
+        {targeting && <p className="pt-4 border-t border-slate-100 text-[12px] font-bold uppercase tracking-wider text-slate-500">Premium criteria</p>}
         {ordered.length === 0 ? (
-          <p className={cx("text-[13.5px] text-slate-500", targeting && "border-t border-slate-100 pt-4")}>{targeting ? "No other filters. Add company size, geography, revenue and more with Add criterion." : "No extra criteria. Accounts are matched on industry and your description only."}</p>
+          <p className={cx("text-[13.5px] text-slate-500", targeting && "pt-2")}>{targeting ? "No premium criteria. Add MAU, store count, funding stage, business model or category with Add premium criterion." : "No extra criteria. Accounts are matched on industry and your description only."}</p>
         ) : (
-          <div className={cx(targeting && "border-t border-slate-100 pt-4")}>
+          <div className={cx(targeting && "pt-3")}>
             {ordered.map((c) => (
-              <CriterionRow key={c.key} label={c.label} premium={PREMIUM_CRITERIA.has(c.key)} onRemove={() => remove(c.key)} error={c.key === "size" ? errors.size : c.key === "revenue" ? errors.revenue : c.key === "mau" ? errors.mau : c.key === "stores" ? errors.stores : undefined}>
-                {c.key === "size" && <RangeRow min={value.sizeMin} max={value.sizeMax} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={SIZE_STEPS} />}
-                {c.key === "revenue" && <RangeRow min={value.revenueMin} max={value.revenueMax} onMin={(v) => set("revenueMin", v)} onMax={(v) => set("revenueMax", v)} steps={REVENUE_STEPS} money />}
-                {c.key === "mau" && <RangeRow min={value.mauMin} max={value.mauMax} onMin={(v) => set("mauMin", v)} onMax={(v) => set("mauMax", v)} steps={MAU_STEPS} />}
-                {c.key === "geography" && <TagInput value={value.locations} onChange={(v) => set("locations", anyAware(value.locations, v))} options={merge(options?.locations, ["Any", ...LOCATIONS, ...COUNTRIES.map((x) => x.name)])} placeholder="Add countries or regions" addLabel="Add location" />}
-                {c.key === "technologies" && <TagInput value={value.technologies} onChange={(v) => set("technologies", v)} options={merge(options?.tech, [...TECH, ...KNOWN_TECHNOLOGIES])} placeholder="Add technologies" addLabel="Add technology" />}
-                {c.key === "stores" && <RangeRow min={value.storesMin} max={value.storesMax} onMin={(v) => set("storesMin", v)} onMax={(v) => set("storesMax", v)} steps={STORE_STEPS} />}
-                {c.key === "category" && <TagInput value={value.categories} onChange={(v) => set("categories", v)} options={CATEGORY_SUGGESTIONS} placeholder="Add categories" addLabel="Add category" />}
-                {c.key === "funding" && <TagInput value={value.fundingStages} onChange={(v) => set("fundingStages", v)} options={FUNDING} placeholder="Add funding stages" addLabel="Add stage" />}
-                {c.key === "business" && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {BUSINESS_MODELS.map((m) => {
-                      const sel = businessModels(value.businessModel);
-                      const onM = sel.includes(m);
-                      return (
-                        <button key={m} type="button" aria-pressed={onM} onClick={() => set("businessModel", (onM ? sel.filter((x) => x !== m) : [...sel, m]).join(","))}
-                          className={cx("h-9 px-4 rounded-lg border text-[13.5px] font-medium inline-flex items-center gap-1.5", onM ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{onM && <Check size={14} />}{m}</button>
-                      );
-                    })}
-                    <span className="self-center text-[12px] text-slate-500">Pick one or more.</span>
-                  </div>
-                )}
-              </CriterionRow>
+              <CriterionRow key={c.key} label={c.label} premium={PREMIUM_CRITERIA.has(c.key)} price={priceLabel(c.key)} onRemove={() => remove(c.key)} error={errorFor(c.key)}>{control(c.key)}</CriterionRow>
             ))}
           </div>
         )}
