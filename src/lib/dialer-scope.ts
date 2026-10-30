@@ -4,6 +4,7 @@ import Project from "@/lib/models/project";
 import { canWriteFor, hasTabAccess } from "@/lib/admin-tabs";
 import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
 import DialerViewGrant from "@/lib/models/dialer-view-grant";
+import { activeImpersonation } from "@/lib/tenancy";
 
 export type DialerScope =
   | { ok: true; scope: "all"; client: string; seatEmail?: string; seatCanCall?: boolean; numberId?: string; number?: string; viewingMember?: string }
@@ -44,9 +45,24 @@ export async function resolveDialerScope(actor: string, requestedClient = "", vi
 
   await connectDB();
   const u = await UserModel.findOne({ email })
-    .select("role projectId accessTabs clientAccess")
-    .lean<{ role?: string; projectId?: string; accessTabs?: string[] | null; clientAccess?: Record<string, string> } | null>();
+    .select("role projectId accessTabs clientAccess accountType companyId")
+    .lean<{ role?: string; projectId?: string; accessTabs?: string[] | null; clientAccess?: Record<string, string>; accountType?: string; companyId?: string } | null>();
   if (!u) return { ok: false, status: 403, error: "Unknown account." };
+
+  if (u.accountType !== "enterprise") {
+    const acting = await activeImpersonation(email).catch(() => null);
+    if (acting) {
+      let as = (acting.as || "").toLowerCase();
+      if (!as && acting.role === "ent_admin") {
+        const head = await UserModel.findOne({ companyId: acting.companyId, accountType: "enterprise", entRole: "ent_admin" }).select("email").lean<{ email?: string } | null>();
+        as = (head?.email || "").toLowerCase();
+      }
+      if (!as || as === email) return { ok: false, status: 403, error: "Calling isn't connected for this workspace yet." };
+      const theirs = await resolveDialerScope(as, requestedClient);
+      if (!theirs.ok || theirs.scope === "client") return theirs;
+      return { ...theirs, seatCanCall: false, viewingMember: as } as DialerScope;
+    }
+  }
 
   if (u.role === "client") {
     const projectId = (u.projectId || "").trim();
@@ -88,6 +104,10 @@ export async function resolveDialerScope(actor: string, requestedClient = "", vi
       numberId: granted ? (grant?.numberId || "") : "",
       number: granted ? (grant?.number || "") : "",
     };
+  }
+
+  if (u.accountType === "enterprise") {
+    return { ok: true, scope: "seat", client: requestedClient, seatEmail: email, seatCanCall: true, numberId: "", number: "" };
   }
 
   const adminGrant = await DialerSeatGrant.findOne({ memberEmail: email })

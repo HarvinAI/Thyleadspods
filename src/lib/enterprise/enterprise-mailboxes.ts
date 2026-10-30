@@ -4,7 +4,7 @@ import { enterpriseActor, type EnterpriseActor } from "@/lib/enterprise/enterpri
 
 export function mailboxFilterFor(actor: EnterpriseActor): Record<string, unknown> | null {
   if (actor.entRole === "ent_admin") return { companyId: actor.companyId };
-  if (actor.entRole === "sdr") return { companyId: actor.companyId, ownerEmail: actor.email.toLowerCase() };
+  if (actor.entRole === "sdr") return { companyId: actor.companyId, ownerEmail: (actor.impersonating ? actor.viewedEmail || "" : actor.email).toLowerCase() };
   return null;
 }
 
@@ -53,6 +53,7 @@ export async function listMailboxes(actorEmail: string): Promise<{ actor: Enterp
 
 export async function ensurePrimaryMailbox(actor: EnterpriseActor): Promise<void> {
   if (actor.entRole !== "sdr" && actor.entRole !== "ent_admin") return;
+  if (actor.impersonating) return;
   await connectDB();
   const email = actor.email.toLowerCase();
   await EnterpriseMailbox.updateOne(

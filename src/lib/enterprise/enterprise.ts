@@ -111,6 +111,8 @@ export type EnterpriseActor = {
   companyId: string;
   entRole: EnterpriseRole;
   company: CompanyDoc | null;
+  impersonating?: boolean;
+  viewedEmail?: string;
 };
 
 export async function enterpriseActor(email: string): Promise<EnterpriseActor | null> {
@@ -131,6 +133,8 @@ export async function enterpriseActor(email: string): Promise<EnterpriseActor | 
       companyId: acting.companyId,
       entRole: acting.role,
       company: await companyById(acting.companyId),
+      impersonating: true,
+      viewedEmail: (acting.as || "").toLowerCase(),
     };
   }
 
