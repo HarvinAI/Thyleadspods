@@ -7,7 +7,7 @@ import DataBuildingActivity from "@/lib/models/data-building-activity";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
-import { ACCOUNT_FIELDS, LEAD_CREDIT, LEAD_FIELDS, PREMIUM_CREDIT, PREMIUM_KEYS } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, LEAD_CREDIT, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { businessModels, priorityFor, withoutAny } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { reveal, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
@@ -303,7 +303,10 @@ async function chargePremium(run: Run, accts: AcctDoc[]) {
     }
   }
   if (due.length === 0) return 0;
-  const n = Math.floor(await spendUpTo(run.companyId, due.length * PREMIUM_CREDIT) / PREMIUM_CREDIT);
+  const fits = (budget: number) => { let used = 0, k = 0; for (const d of due) { const p = premiumPrice(d.key); if (used + p > budget + 1e-9) break; used += p; k += 1; } return { used, k }; };
+  const want = fits((await walletOf(run.companyId)).balance);
+  const paid = want.used > 0 ? await spendUpTo(run.companyId, want.used) : 0;
+  const { used, k: n } = fits(paid);
   const ops: Array<Record<string, unknown>> = [];
   due.forEach(({ a, key }, i) => {
     if (i < n) { a.premiumCharged = [...(a.premiumCharged || []), key]; return; }
@@ -312,7 +315,7 @@ async function chargePremium(run: Run, accts: AcctDoc[]) {
   });
   for (const a of new Set(due.slice(0, n).map((d) => d.a))) ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { premiumCharged: a.premiumCharged } } } });
   if (ops.length) await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
-  run.counts.creditsUsed = (run.counts.creditsUsed || 0) + n * PREMIUM_CREDIT;
+  run.counts.creditsUsed = (run.counts.creditsUsed || 0) + used;
   run.counts.premiumValues = (run.counts.premiumValues || 0) + n;
   if (n < due.length) run.counts.premiumShort = (run.counts.premiumShort || 0) + (due.length - n);
   return n;
@@ -321,7 +324,7 @@ async function chargePremium(run: Run, accts: AcctDoc[]) {
 async function affordable(run: Run, t: Task): Promise<string[] | null> {
   if (t.kind !== "leads" && t.kind !== "mau") return t.domains;
   const { balance } = await walletOf(run.companyId);
-  const need = t.kind === "leads" ? LEAD_CREDIT : PREMIUM_CREDIT;
+  const need = t.kind === "leads" ? LEAD_CREDIT : premiumPrice("mau");
   if (balance >= need) return t.domains;
   run.counts.creditsShort = (run.counts.creditsShort || 0) + t.domains.length;
   return null;

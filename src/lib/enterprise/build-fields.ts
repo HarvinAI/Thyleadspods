@@ -25,6 +25,10 @@ export const ACCOUNT_FIELDS: BuildField[] = [
 
 export const PREMIUM_KEYS = ["category", "business_type", "mau", "store_count", "funding_stage"] as const;
 export const PREMIUM_CREDIT = 1;
+export const PREMIUM_PRICE: Record<(typeof PREMIUM_KEYS)[number], number> = { category: 1, business_type: 1, mau: 1, store_count: 2, funding_stage: 2 };
+export const premiumPrice = (key: string) => PREMIUM_PRICE[key as keyof typeof PREMIUM_PRICE] ?? PREMIUM_CREDIT;
+export const PREMIUM_CHECK_ACCOUNTS = 1000;
+export const premiumCreditsNeeded = (keys: string[]) => Array.from(new Set(keys)).filter((k) => k in PREMIUM_PRICE).reduce((sum, k) => sum + premiumPrice(k), 0) * PREMIUM_CHECK_ACCOUNTS;
 export const LEAD_CREDIT = 0.5;
 export const ICP_CREDIT = 1;
 

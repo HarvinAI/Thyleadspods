@@ -8,7 +8,7 @@ import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
 import { logActivity } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
-import { ACCOUNT_FIELDS, ICP_CREDIT, LEAD_FIELDS, estimateMinutes, normDomain } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, ICP_CREDIT, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
 import { DISCOVER_BATCH, advance, leadsPerAccount, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
@@ -391,6 +391,11 @@ export async function POST(req: NextRequest) {
     }
     if (journey === "generate") {
       if (icp.industries.length === 0) return bad("Pick at least one target industry.");
+      const need = premiumCreditsNeeded(fields.accounts);
+      if (need > 0) {
+        const { balance } = await walletOf(m.companyId);
+        if (balance < need) return NextResponse.json({ error: `Insufficient credits. Your premium criteria need up to ${need.toLocaleString()} credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts and your team has ${Math.floor(balance).toLocaleString()}.`, code: "insufficient_credits", need, balance: Math.floor(balance) }, { status: 402 });
+      }
       if (!icp.name) icp.name = [icp.industries.slice(0, 2).join(" & "), icp.locations.slice(0, 2).join(", ")].filter(Boolean).join(" · ").slice(0, 120);
       if (!icp.customerProfile && !icp.description) {
         icp.customerProfile = [`Companies in ${icp.industries.join(", ")}`, icp.locations.length ? `based in ${icp.locations.join(", ")}` : "", icp.sizeMin || icp.sizeMax ? `with ${icp.sizeMin ?? "any"} to ${icp.sizeMax ?? "any"} employees` : "", icp.businessModel ? `selling ${icp.businessModel}` : ""].filter(Boolean).join(" ");
