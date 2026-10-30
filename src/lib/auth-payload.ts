@@ -23,6 +23,7 @@ export type PublicUser = {
   companyId: string;
   entRole: "" | "ent_admin" | "sdr" | "ae";
   actingAs: string;
+  viewedEmail: string;
   company: { companyId: string; name: string; domain: string; logoUrl: string; modules: CompanyModules } | null;
 };
 
@@ -34,9 +35,12 @@ export type UserDoc = {
   accountType?: string; companyId?: string; entRole?: string; accessTabsOverride?: unknown;
 };
 
-async function actingName(companyId: string, role: string, as: string, ownerEmail: string): Promise<string> {
+async function actingPerson(companyId: string, role: string, as: string, ownerEmail: string): Promise<{ name: string; email: string }> {
   const { default: UserModel } = await import("@/lib/models/user");
-  const pick = async (q: Record<string, unknown>) => (await UserModel.findOne(q).select("name").lean<{ name?: string } | null>())?.name || "";
+  const pick = async (q: Record<string, unknown>) => {
+    const u = await UserModel.findOne(q).select("name email").lean<{ name?: string; email?: string } | null>();
+    return u ? { name: u.name || "", email: (u.email || "").toLowerCase() } : null;
+  };
   if (as) {
     const byEmail = await pick({ email: as.toLowerCase() });
     if (byEmail) return byEmail;
@@ -44,9 +48,9 @@ async function actingName(companyId: string, role: string, as: string, ownerEmai
   if (role === "ent_admin") {
     const head = await pick({ companyId, entRole: "ent_admin", accountType: "enterprise" });
     if (head) return head;
-    if (ownerEmail) return pick({ email: ownerEmail.toLowerCase() });
+    if (ownerEmail) return (await pick({ email: ownerEmail.toLowerCase() })) || { name: "", email: ownerEmail.toLowerCase() };
   }
-  return "";
+  return { name: "", email: "" };
 }
 
 export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
@@ -66,9 +70,9 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
   if (accountType === "enterprise" && companyId) {
     company = await companyById(companyId).catch(() => null);
   }
-  const viewedName = acting ? await actingName(companyId, acting.role, acting.as, company?.ownerEmail || "").catch(() => "") : "";
+  const viewed = acting ? await actingPerson(companyId, acting.role, acting.as, company?.ownerEmail || "").catch(() => ({ name: "", email: "" })) : { name: "", email: "" };
   return {
-    name: viewedName || doc.name || "",
+    name: viewed.name || doc.name || "",
     email: doc.email || "",
     role: doc.role || "pod",
     podId: doc.podId || "",
@@ -88,6 +92,7 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
     accountType,
     impersonating,
     actingAs: acting?.as || "",
+    viewedEmail: viewed.email,
     companyId,
     entRole,
     company: company

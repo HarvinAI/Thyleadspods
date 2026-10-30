@@ -286,7 +286,7 @@ function ProfileMenu() {
             />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-slate-900 truncate">{user?.name || "Account"}</p>
-              <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+              <p className="text-xs text-slate-400 truncate">{user?.viewedEmail || user?.email}</p>
             </div>
           </div>
           <div className="px-3.5 py-2 border-b border-slate-100">

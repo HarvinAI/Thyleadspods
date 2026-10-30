@@ -19,7 +19,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: message }, { status });
     }
   }
-  return NextResponse.json({ ...(await summaryFor(head.companyId)), payer: { name: head.name || head.email, email: head.email } });
+  const { default: UserModel } = await import("@/lib/models/user");
+  const admin = await UserModel.findOne({ companyId: head.companyId, accountType: "enterprise", entRole: "ent_admin" }).select("name email").lean<{ name?: string; email?: string } | null>().catch(() => null);
+  const payer = admin?.email ? { name: admin.name || admin.email, email: admin.email } : { name: head.name || head.email, email: head.email };
+  return NextResponse.json({ ...(await summaryFor(head.companyId)), payer });
 }
 
 export async function POST(req: NextRequest) {

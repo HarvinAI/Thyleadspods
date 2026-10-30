@@ -66,6 +66,8 @@ function PasswordInput({ value, onChange, placeholder }: { value: string; onChan
 export default function HeadProfile() {
   const { user, setUser } = useAuth();
   const email = user?.email || "";
+  const viewing = !!user?.impersonating;
+  const shown = (viewing && user?.viewedEmail) || email;
   const params = useSearchParams();
   const [tab, setTab] = useState<Tab>(() => (["personal", "billing", "security"].includes(params.get("tab") || "") ? params.get("tab") as Tab : "personal"));
   const [editing, setEditing] = useState(false);
@@ -89,12 +91,12 @@ export default function HeadProfile() {
   const [profile, setProfile] = useState<Profile>(defaults);
 
   useEffect(() => {
-    if (!email) return;
+    if (!shown) return;
     try {
-      const raw = localStorage.getItem(storeKey(email));
+      const raw = localStorage.getItem(storeKey(shown));
       setProfile(raw ? { ...defaults, ...JSON.parse(raw), name: user?.name || defaults.name } : defaults);
     } catch { setProfile(defaults); }
-  }, [email, defaults, user?.name]);
+  }, [shown, defaults, user?.name]);
 
   const flash = (kind: "ok" | "err", text: string) => { setMsg({ kind, text }); setTimeout(() => setMsg(null), 3500); };
 
@@ -103,15 +105,15 @@ export default function HeadProfile() {
     try {
       const [u, s] = await Promise.all([
         fetch(`/api/users?actor=${encodeURIComponent(email)}`, { cache: "no-store" }),
-        fetch(`/api/account/security?actor=${encodeURIComponent(email)}`, { cache: "no-store" }),
+        viewing ? Promise.resolve(new Response("{}")) : fetch(`/api/account/security?actor=${encodeURIComponent(email)}`, { cache: "no-store" }),
       ]);
       const uj = await u.json().catch(() => ({}));
       const sj = await s.json().catch(() => ({}));
-      const me = (uj.users || []).find((m: { email?: string }) => (m.email || "").toLowerCase() === email.toLowerCase());
+      const me = (uj.users || []).find((m: { email?: string }) => (m.email || "").toLowerCase() === shown.toLowerCase());
       if (me) setSelf({ id: me.id, createdAt: me.createdAt, verified: me.verified });
-      if (s.ok) setTwoFa(!!sj.twoFactorEnabled);
+      if (s.ok && !viewing) setTwoFa(!!sj.twoFactorEnabled);
     } catch { }
-  }, [email]);
+  }, [email, shown, viewing]);
   useEffect(() => { void loadSelf(); }, [loadSelf]);
 
   async function savePhoto(url: string) {
@@ -130,7 +132,7 @@ export default function HeadProfile() {
   }
 
   function saveProfile() {
-    try { localStorage.setItem(storeKey(email), JSON.stringify({ ...profile, name: undefined })); } catch { }
+    try { localStorage.setItem(storeKey(shown), JSON.stringify({ ...profile, name: undefined })); } catch { }
     setEditing(false);
     flash("ok", "Profile saved");
   }
@@ -144,6 +146,7 @@ export default function HeadProfile() {
   ];
 
   async function changePassword() {
+    if (viewing) { flash("err", "You're viewing this workspace. Only the person can change their own password."); return; }
     if (!rules.every((r) => r.ok)) { flash("err", "The new password doesn't meet every requirement yet"); return; }
     if (pw.next !== pw.confirm) { flash("err", "The two new passwords don't match"); return; }
     setPwBusy(true);
@@ -156,6 +159,7 @@ export default function HeadProfile() {
   }
 
   async function setTwoFactor(on: boolean) {
+    if (viewing) { flash("err", "You're viewing this workspace. Only the person can change their own 2FA."); return; }
     const r = await fetch("/api/account/security", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: email, twoFactorEnabled: on }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { flash("err", j.error || "Could not change two-factor authentication"); return; }
@@ -169,7 +173,7 @@ export default function HeadProfile() {
   const joinedLong = joinedAt ? niceDate(joinedAt, { month: "long", day: "numeric", year: "numeric" }) : "—";
   const companyName = user?.company?.name || "";
   const verified = self?.verified ?? true;
-  const name = user?.name || profile.name || email;
+  const name = user?.name || profile.name || shown;
 
   const TABS: Array<{ key: Tab; label: string; icon: typeof User }> = [
     { key: "personal", label: "Personal Information", icon: User },
@@ -193,7 +197,7 @@ export default function HeadProfile() {
             <Badge tone="purple">{profile.jobTitle || "Head of SDR"}</Badge>
           </div>
           <div className="mt-3 flex items-center gap-6 flex-wrap text-[14px] text-slate-600">
-            <span className="inline-flex items-center gap-2"><Mail size={16} className="text-slate-500" />{email}</span>
+            <span className="inline-flex items-center gap-2"><Mail size={16} className="text-slate-500" />{shown}</span>
             <span className="inline-flex items-center gap-2"><MapPin size={16} className="text-slate-500" />{profile.location}</span>
             {joined && <span className="inline-flex items-center gap-2"><CalendarDays size={16} className="text-slate-500" />Joined {joined}</span>}
           </div>
@@ -219,7 +223,7 @@ export default function HeadProfile() {
               : <Button icon={Pencil} onClick={() => setEditing(true)}>Edit</Button>}>
             <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-x-6 gap-y-5 pt-2">
               <Field label="Full Name"><input className={inputCls} value={name} disabled /></Field>
-              <Field label="Email Address"><input className={inputCls} value={email} disabled /></Field>
+              <Field label="Email Address"><input className={inputCls} value={shown} disabled /></Field>
               <Field label="Phone Number">
                 <div className="relative"><span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]">🇮🇳</span>
                   <input className={cx(inputCls, "pl-11")} value={profile.phone} disabled={!editing} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></div>
@@ -323,10 +327,10 @@ export default function HeadProfile() {
                 <div className="flex-1">
                   <p className="text-[18px] font-bold text-slate-900">Email Verification</p>
                   <p className="text-[13.5px] text-slate-500">{verified ? "Your email address is verified." : "Your email address isn't verified yet."}</p>
-                  <div className="mt-4 flex items-center gap-3"><span className="text-[15px] font-semibold text-slate-900">{email}</span>{verified ? <Badge tone="green"><CheckCircle2 size={13} /> Verified</Badge> : <Badge tone="amber">Pending</Badge>}</div>
+                  <div className="mt-4 flex items-center gap-3"><span className="text-[15px] font-semibold text-slate-900">{shown}</span>{verified ? <Badge tone="green"><CheckCircle2 size={13} /> Verified</Badge> : <Badge tone="amber">Pending</Badge>}</div>
                   {verified && joinedLong && <p className="text-[12.5px] text-slate-500 mt-1">Verified on {joinedLong}</p>}
                 </div>
-                <Button onClick={() => flash("ok", `Verification email sent to ${email}`)}>Resend Verification Email</Button>
+                <Button onClick={() => flash("ok", `Verification email sent to ${shown}`)}>Resend Verification Email</Button>
               </div>
             </Card>
             <Card>
@@ -350,8 +354,8 @@ export default function HeadProfile() {
             </div>
             <div className="mt-6 flex items-center gap-4">
               <span className={cx("w-3 h-3 rounded-full", twoFa ? "bg-emerald-500" : "bg-slate-300")} />
-              <div className="flex-1"><p className={cx("text-[16px] font-semibold", twoFa ? "text-emerald-600" : "text-slate-600")}>{twoFa === null ? "Checking…" : twoFa ? "Enabled" : "Disabled"}</p><p className="text-[13px] text-slate-500">{twoFa ? "Your account is protected with 2FA." : "Sign-in only asks for your password."}</p></div>
-              <Button onClick={() => setManage2fa((m) => !m)}>Manage 2FA</Button>
+              <div className="flex-1"><p className={cx("text-[16px] font-semibold", twoFa ? "text-emerald-600" : "text-slate-600")}>{viewing ? "Only visible to this person" : twoFa === null ? "Checking…" : twoFa ? "Enabled" : "Disabled"}</p><p className="text-[13px] text-slate-500">{twoFa ? "Your account is protected with 2FA." : "Sign-in only asks for your password."}</p></div>
+              {!viewing && <Button onClick={() => setManage2fa((m) => !m)}>Manage 2FA</Button>}
             </div>
             {manage2fa && twoFa !== null && (
               <div className="mt-4 rounded-xl bg-slate-50 p-4 text-[13.5px] text-slate-700">
