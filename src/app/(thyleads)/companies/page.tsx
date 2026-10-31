@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import CompanyMembersDrawer from "@/components/thyleads/company-members-drawer";
 import CompanyCredits, { type CompanyWallet } from "@/components/thyleads/company-credits";
 import CompanyModulesCard from "@/components/thyleads/company-modules";
+import CompanyDialerCard from "@/components/thyleads/company-dialer";
 import type { CompanyModules } from "@/lib/enterprise/modules";
 
 
@@ -181,6 +182,8 @@ export default function CompaniesPage() {
 
                 <CompanyModulesCard actor={user?.email || ""} companyId={c.companyId} value={modules[c.companyId]}
                   onSaved={(m) => setModules((prev) => ({ ...prev, [c.companyId]: m }))} />
+
+                {user?.role === "superadmin" && modules[c.companyId]?.dialer && <CompanyDialerCard actor={user.email} companyId={c.companyId} />}
 
                 <div className="mt-3 flex items-center gap-2">
                   <button onClick={() => setOpenCompany(c.companyId)} className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">

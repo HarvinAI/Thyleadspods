@@ -298,3 +298,25 @@ export async function placeCall(input: {
     }),
   }, BASE_V1);
 }
+
+export type NewDialerUser = {
+  creator: string; email: string; roles: number[]; license: "Plan" | "Viewer"; number: string;
+  firstName: string; lastName?: string; addons?: string[];
+};
+
+export async function createDialerUser(input: NewDialerUser): Promise<DialerResult<{ user_id?: string; email?: string }>> {
+  const res = await call<{ data?: { user_id?: string; email?: string } }>("/integrations/users/", {
+    method: "POST",
+    body: JSON.stringify({
+      creator: input.creator,
+      email: input.email,
+      roles: input.roles,
+      license: input.license,
+      number: input.number,
+      first_name: input.firstName,
+      ...(input.lastName ? { last_name: input.lastName } : {}),
+      ...(input.addons?.length ? { addon_licenses: input.addons } : {}),
+    }),
+  });
+  return res.ok ? { ok: true, data: res.data?.data || {} } : res;
+}
