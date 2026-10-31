@@ -52,7 +52,7 @@ export default function ScoreAccountsModal({
 
   async function handleStartScoring() {
     if (!customerProfile.trim()) {
-      setErrorMsg("Please describe your Ideal Customer Profile (ICP).");
+      setErrorMsg("Please describe your Target Profile.");
       return;
     }
     if (companies.length === 0) {
@@ -257,7 +257,7 @@ export default function ScoreAccountsModal({
           </div>
 
           <Field
-            label="Ideal Customer Profile (ICP Description) *"
+            label="Target Profile Description *"
             hint="Describe who you sell to, problems you solve, company sizes, and attributes of a high-intent buyer."
           >
             <textarea

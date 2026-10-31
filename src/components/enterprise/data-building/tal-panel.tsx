@@ -10,8 +10,8 @@ export default function IcpBadge({ actor, projectId, domain }: { actor: string; 
   const name = data?.account?.profileName;
   if (!name) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FEF3EE] text-[#C94C1E] text-[13px] font-semibold" title="ICP profile">
-      <Target size={14} />ICP: {name}
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FEF3EE] text-[#C94C1E] text-[13px] font-semibold" title="Target Profile">
+      <Target size={14} />Target Profile: {name}
     </span>
   );
 }

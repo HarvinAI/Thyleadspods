@@ -8,9 +8,9 @@ import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
 import { logActivity } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
-import { ACCOUNT_FIELDS, ICP_CREDIT, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, ICP_CREDIT, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
-import { DISCOVER_BATCH, advance, leadsPerAccount, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, stagesFor } from "@/lib/enterprise/build-runner";
+import { DISCOVER_BATCH, advance, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
@@ -20,6 +20,7 @@ import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { chargeAccountExport, leadExportable } from "@/lib/enterprise/export-credits";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
+import { accountFilterQuery, effectiveRow, facetsFrom, matchesNode, needsNodeFilter, parseFilters, projectionFor, type FieldKey } from "@/lib/enterprise/account-filters";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -29,6 +30,7 @@ const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOStrin
 const str = (v: unknown, max = 4000) => String(v ?? "").trim().slice(0, max);
 const list = (v: unknown, max = 50) => (Array.isArray(v) ? v.map((x) => str(x, 120)).filter(Boolean).slice(0, max) : []);
 const escRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const buildValuePaths = (k: FieldKey) => [`input.${k}`, `enriched.${k}`, `estimated.${k}`];
 const num = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 async function me(actor: string) {
@@ -194,23 +196,15 @@ export async function GET(req: NextRequest) {
     const page = Math.max(1, Number(sp.get("page")) || 1);
     const base: Record<string, unknown> = { runId: id };
     const and: Array<Record<string, unknown>> = [];
-    const colFilters = (() => { try { const v = JSON.parse(sp.get("f") || "[]"); return Array.isArray(v) ? v as Array<Record<string, unknown>> : []; } catch { return []; } })()
-      .map((x) => ({ key: String(x?.key ?? "").replace(/[^a-z0-9_]/gi, "").slice(0, 60), value: String(x?.value ?? "").trim().slice(0, 200) }))
-      .filter((x) => x.key && x.value).slice(0, 20);
-    const colClauses: Array<Record<string, unknown>> = [];
-    let leadDomains: string[] | null = null;
-    for (const cf of colFilters) {
-      if (cf.key === "has_leads") {
-        if (cf.value !== "yes" && cf.value !== "no") continue;
-        leadDomains = leadDomains || (await BuildLead.distinct("accountDomain", { runId: id })).map(String);
-        colClauses.push({ domain: cf.value === "yes" ? { $in: leadDomains } : { $nin: leadDomains } });
-        continue;
-      }
-      const rx = { $regex: escRx(cf.value), $options: "i" };
-      if (cf.key === "company_name") colClauses.push({ $or: [{ name: rx }, { "input.company_name": rx }] });
-      else if (cf.key === "domain") colClauses.push({ domain: rx });
-      else colClauses.push({ $or: [{ [`input.${cf.key}`]: rx }, { [`enriched.${cf.key}`]: rx }, { [`estimated.${cf.key}`]: rx }] });
-    }
+    const f = parseFilters(sp.get("f"));
+    const leadDomains = f.hasLeads || filter === "leads" ? (await BuildLead.distinct("accountDomain", { runId: id })).map(String) : null;
+    const fq = accountFilterQuery(f, { valuePaths: buildValuePaths, namePaths: ["name", "input.company_name", "domain"], leadDomains: leadDomains || [], domainPath: "domain", fit: { passedPath: "passed", scorePath: "score" } });
+    const colClauses: Array<Record<string, unknown>> = Object.keys(fq).length ? [fq] : [];
+    const facetRows = await BuildAccount.find({ runId: id, ...fq }).select(projectionFor(buildValuePaths, undefined, ["domain", "excluded"])).limit(20000).lean<Array<Record<string, unknown>>>();
+    const projected = facetRows.map((r) => ({ domain: String(r.domain || ""), excluded: String(r.excluded || ""), row: effectiveRow(r, buildValuePaths) }));
+    const passing = needsNodeFilter(f) ? projected.filter((r) => matchesNode(r.row, f)) : projected;
+    if (needsNodeFilter(f)) colClauses.push({ domain: { $in: passing.map((r) => r.domain) } });
+    const facets = facetsFrom(passing.filter((r) => !r.excluded).map((r) => r.row));
     and.push(...colClauses);
     if (filter === "fit" || filter === "strong") base.passed = true;
     if (filter === "medium") { base.passed = { $ne: true }; and.push({ $or: [{ score: { $gte: 40 } }, { score: null }] }); }
@@ -220,7 +214,7 @@ export async function GET(req: NextRequest) {
     if (filter === "excluded") base.excluded = { $ne: "" };
     else base.excluded = "";
     if (filter === "pending") base.addedToTal = false;
-    if (filter === "leads") and.push({ domain: { $in: leadDomains || await BuildLead.distinct("accountDomain", { runId: id }) } });
+    if (filter === "leads") and.push({ domain: { $in: leadDomains || [] } });
     if (filter.startsWith("filled:")) {
       const k = filter.slice(7).replace(/[^a-z_]/g, "");
       const has = (path: string) => ({ [path]: { $exists: true, $nin: ["", null] } });
@@ -237,7 +231,7 @@ export async function GET(req: NextRequest) {
       if (charged) return charged;
       const fields = runAccountFields(run).filter((f) => f.key !== "company_name" && f.key !== "domain");
       const val = (a: (typeof allAccts)[number], k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
-      const body = csvOf(["Company", "Domain", "ICP Score", ...fields.map((f) => f.label), "Leads", "Excluded"],
+      const body = csvOf(["Company", "Domain", "Fit Score", ...fields.map((f) => f.label), "Leads", "Excluded"],
         allAccts.map((a) => [cleanCompanyName(a.name || val(a, "company_name")) || a.domain, a.domain, a.score ?? "", ...fields.map((f) => val(a, f.key)), leadCounts.get(a.domain) || 0, a.excluded || ""]));
       return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${(run.name || "build").replace(/[^\w.-]+/g, "_")}-accounts.csv"` } });
     }
@@ -300,6 +294,7 @@ export async function GET(req: NextRequest) {
       accountFields: listAccountFields(run).map((f) => ({ key: f.key, label: f.label, extra: !!f.extra, inRun: f.inRun })),
       leadFields: LEAD_FIELDS.filter((f) => !["first_name", "last_name", "company_name", "company_domain"].includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
       counts: counts[0] || { all: 0, fit: 0, medium: 0, low: 0, notRelevant: 0, review: 0, excluded: 0, added: 0 },
+      facets,
       total, page: p, pages, per,
       items: accts.map((a) => ({
         domain: a.domain, name: cleanCompanyName(a.name || a.input?.company_name || "") || a.domain, source: a.source, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed,
@@ -377,10 +372,10 @@ export async function POST(req: NextRequest) {
       accounts: list(pfIn.accounts, 20).filter((k) => ACCOUNT_FIELDS.some((f) => f.key === k && f.profile)),
     };
     const usesProfile = journey === "generate" || scoringOn;
-    if (usesProfile && journey === "enrich" && !str(body.profileId, 60)) return bad("Choose the ICP to score against, or untick scoring.");
+    if (usesProfile && journey === "enrich" && !str(body.profileId, 60)) return bad("Choose the Target Profile to score against, or untick scoring.");
     if (journey === "enrich" && scoringOn) {
       const prof = await IcpProfile.findOne({ id: str(body.profileId, 60), companyId: m.companyId }).lean<Record<string, unknown> | null>();
-      if (!prof) return bad("That ICP profile no longer exists. Choose another one.");
+      if (!prof) return bad("That Target Profile no longer exists. Choose another one.");
       const titles = icp.titles.length ? icp.titles : list(prof.titles, 25);
       Object.assign(icp, {
         name: str(prof.name, 120), description: str(prof.description, 2000), customerProfile: str(prof.customerProfile, 2000),
@@ -454,7 +449,7 @@ export async function POST(req: NextRequest) {
       if (same) { profileId = same.id; await IcpProfile.updateOne({ id: profileId }, { $set: profileFields }); }
     }
     if (!profileId && usesProfile) {
-      if ((await spendUpTo(m.companyId, ICP_CREDIT)) < ICP_CREDIT) return bad(`Saving this ICP uses ${ICP_CREDIT} credit and your team is out of credits. Add credits from Account & Billing.`, 402);
+      if ((await spendUpTo(m.companyId, ICP_CREDIT)) < ICP_CREDIT) return bad(`Saving this Target Profile uses ${ICP_CREDIT} credit and your team is out of credits. Add credits from Account & Billing.`, 402);
       profileId = `icp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       await IcpProfile.create({ ...profileFields, id: profileId, companyId: m.companyId, status: "active", createdBy: m.email, createdByName: m.name });
     }
@@ -490,6 +485,45 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, id, estimateMinutes: estimate });
   }
 
+  if (action === "enrichAccounts") {
+    const columns = list(body.columns, 20).filter((k) => ENRICH_COLUMN_KEYS.includes(k));
+    if (columns.length === 0) return bad("Pick at least one column to enrich.");
+    if (columns.some((k) => (ENRICH_COLUMNS.find((c) => c.key === k)?.price || 0) > 0) && (await walletOf(m.companyId)).balance < 1) return NextResponse.json({ error: "Your team is out of credits. Add credits from Account & Billing, then try again.", code: "insufficient_credits" }, { status: 402 });
+    const raw = Array.isArray(body.items) ? (body.items as Array<Record<string, unknown>>).slice(0, ENRICH_COLUMN_MAX_ACCOUNTS) : [];
+    const byProject = new Map<string, Map<string, Record<string, string>>>();
+    for (const it of raw) {
+      const projectId = m.head && !str(it?.projectId, 120) ? m.projectIds[0] || "" : str(it?.projectId, 120);
+      const domain = normDomain(str(it?.domain, 300));
+      if (!domain || !m.projectIds.includes(projectId)) continue;
+      const input: Record<string, string> = { domain, company_name: cleanCompanyName(str(it.name, 200)) || domain };
+      for (const k of ["industry", "country"]) { const v = str(it[k], 200); if (v) input[k] = v; }
+      const group = byProject.get(projectId) || new Map<string, Record<string, string>>();
+      group.set(domain, input);
+      byProject.set(projectId, group);
+    }
+    const total = Array.from(byProject.values()).reduce((n, g) => n + g.size, 0);
+    if (total === 0) return bad("Select the accounts to enrich.");
+    const labels = columns.map((k) => ENRICH_COLUMNS.find((c) => c.key === k)?.label || k);
+    const name = `Enrich ${labels.join(", ")}`.slice(0, 120);
+    const ids: string[] = [];
+    for (const [projectId, group] of byProject) {
+      const runId = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      await BuildRun.create({
+        id: runId, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey: "enrich", name, profileId: "", icp: { name, titles: [] }, context: {}, scoring: false, leadMode: "none",
+        fields: { accounts: ["company_name", "domain"], leads: [] }, customFields: [], leadCustomFields: [], profileFields: { leads: [], accounts: [] }, uploads: {},
+        stages: stagesFor("enrich").filter((s) => s.key === "extras" || s.key === "fill" || s.key === "prepare"), tasks: [], counts: {}, estimateMinutes: Math.max(2, Math.round(group.size * 0.1)), status: "draft",
+      });
+      const docs = Array.from(group.values()).map((input) => ({ runId, companyId: m.companyId, projectId, domain: input.domain, name: input.company_name, source: "uploaded", input }));
+      for (let i = 0; i < docs.length; i += 500) await BuildAccount.insertMany(docs.slice(i, i + 500), { ordered: false });
+      const r = await requestColumns(runId, columns);
+      if (!r.ok) { await BuildRun.deleteOne({ id: runId }); await BuildAccount.deleteMany({ runId }); return bad(r.error || "Could not start the enrichment."); }
+      ids.push(runId);
+      runOnce(`build:${runId}`, 1000, () => advance(runId));
+    }
+    await logActivity(m, "upload", `Enrichment started: ${name}`, `${total.toLocaleString()} account${total === 1 ? "" : "s"} from Discover`);
+    return NextResponse.json({ ok: true, id: ids[0], ids, accounts: total, columns, message: `Enriching ${total.toLocaleString()} account${total === 1 ? "" : "s"}. Values appear in these columns as they're found; track progress in Lists.` });
+  }
+
   const id = str(body.id, 60);
   const run = await BuildRun.findOne({ id }).lean<RunDoc | null>();
   if (!run || !canSee(m, run)) return bad("Build not found", 404);
@@ -519,6 +553,16 @@ export async function POST(req: NextRequest) {
     if (!r.ok) return bad(r.error || "Could not start the search.");
     runOnce(`build:${id}`, 3000, () => advance(id));
     return NextResponse.json({ ok: true, batch: r.batch, message: `Finding up to ${DISCOVER_BATCH.toLocaleString()} more accounts (batch ${r.batch}). They appear here as they're scored.` });
+  }
+
+  if (action === "addColumns") {
+    const columns = list(body.columns, 20).filter((k) => ENRICH_COLUMN_KEYS.includes(k));
+    if (columns.length === 0) return bad("Pick at least one column to enrich.");
+    if (columns.some((k) => (ENRICH_COLUMNS.find((c) => c.key === k)?.price || 0) > 0) && (await walletOf(m.companyId)).balance < 1) return NextResponse.json({ error: "Your team is out of credits. Add credits from Account & Billing, then try again.", code: "insufficient_credits" }, { status: 402 });
+    const r = await requestColumns(id, columns);
+    if (!r.ok) return bad(r.error || "Could not add those columns.");
+    runOnce(`build:${id}`, 1000, () => advance(id));
+    return NextResponse.json({ ok: true, accounts: r.accounts, columns: r.columns, message: `Enriching ${r.accounts.toLocaleString()} account${r.accounts === 1 ? "" : "s"}. The new columns fill in as values are found.` });
   }
 
   if (action === "findLeads") {

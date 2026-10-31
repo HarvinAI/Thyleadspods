@@ -302,7 +302,7 @@ export function Stepper({ step, watchlistId }: { step: 3 | 4; watchlistId: strin
   const steps = [
     { n: 1, label: "Watchlist Dashboard", href: "/watchlists" },
     { n: 2, label: "Watchlist Accounts", href: `/watchlists/${encodeURIComponent(watchlistId)}` },
-    { n: 3, label: "Decision-Maker ICP Setup", href: `/watchlists/${encodeURIComponent(watchlistId)}?step=icp` },
+    { n: 3, label: "Decision-Maker Target Profile Setup", href: `/watchlists/${encodeURIComponent(watchlistId)}?step=icp` },
     { n: 4, label: "Decision Makers", href: `/watchlists/${encodeURIComponent(watchlistId)}?step=makers` },
   ];
   return (

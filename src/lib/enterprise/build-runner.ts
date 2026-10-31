@@ -7,7 +7,7 @@ import DataBuildingActivity from "@/lib/models/data-building-activity";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
-import { ACCOUNT_FIELDS, LEAD_CREDIT, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_CREDIT, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { businessModels, priorityFor, withoutAny } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { reveal, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
@@ -32,7 +32,7 @@ export const ENRICH_STAGES: Array<{ key: StageKey; label: string }> = [
 
 export const GENERATE_STAGES: Array<{ key: StageKey; label: string }> = [
   { key: "company", label: "Analysing your company profile" },
-  { key: "criteria", label: "Applying the ICP criteria" },
+  { key: "criteria", label: "Applying the Target Profile criteria" },
   { key: "discover", label: "Discovering every matching account and scoring each one" },
   { key: "extras", label: "Filling the add-on columns for strong-fit accounts" },
   { key: "find_leads", label: "Finding relevant leads for those accounts" },
@@ -149,6 +149,8 @@ export const RESEARCH_FIELDS: Array<{ key: string; label: string; hint: string }
   { key: "store_count", label: "Store Count", hint: "Number of the brand's own or franchised stores, i.e. outlets carrying only this brand's name, e.g. 120. Do not count shops, supermarkets, pharmacies, cafes or marketplaces that merely stock the brand, retail touchpoints, points of sale or distribution reach. Use the most recent figure from the company, a filing or credible press. 0 if they have no stores of their own" },
   { key: "technologies", label: "Technologies", hint: "Main tools and platforms they use, comma separated" },
   { key: "funding_stage", label: "Funding Stage", hint: "Latest funding stage and total funding raised to date, e.g. Series B · $45M raised in total; 'Bootstrapped' if they never raised" },
+  { key: "category", label: "Category", hint: "The specific product category or segment the company is in, e.g. Skincare brand, Quick commerce, Payroll software" },
+  { key: "business_type", label: "Business Model", hint: "Who they sell to: B2B, B2C or B2B2C" },
 ];
 function leadResearchFields(run: Run) {
   return (run.leadCustomFields || []).filter((f) => run.fields?.leads?.includes(f.key));
@@ -859,7 +861,7 @@ async function finish(run: Run) {
   const waiting = run.leadsBlocked ? await BuildAccount.countDocuments({ runId: run.id, leadSearched: false, excluded: "", ...(asked ? { domain: { $in: asked } } : onlyPassed(run) ? { passed: true } : {}) }) : 0;
   const retryAt = waiting > 0 && (run.leadRetries || 0) < MAX_LEAD_RETRIES ? new Date(Date.now() + LEAD_RETRY_MS) : null;
   const empty = run.journey === "generate" && accounts === 0 && !failed
-    ? `Harvin searched ${(run.counts.searched || 0).toLocaleString()} companies, but none scored ${MIN_SCORE} or higher against this ICP. Try broader industries, geography or company size, then run it again.`
+    ? `Harvin searched ${(run.counts.searched || 0).toLocaleString()} companies, but none scored ${MIN_SCORE} or higher against this Target Profile. Try broader industries, geography or company size, then run it again.`
     : "";
   setStage(run, "prepare", "done", `${accounts.toLocaleString()} accounts and ${leads.toLocaleString()} leads ready to review`);
   const paused = retryAt
@@ -947,7 +949,7 @@ function taskDetail(run: Run, kind: Task["kind"]) {
   const done = list.filter((t) => t.status === "done" || t.status === "error").length;
   const cur = list.find((t) => t.status === "running");
   const total = list.reduce((n, t) => n + t.domains.length, 0);
-  const base = kind === "fresh" ? `Searching every company that matches your ICP${run.counts.discovered ? ` · ${run.counts.discovered.toLocaleString()} found so far` : ""}` : `${total.toLocaleString()} accounts in ${list.length} batch${list.length === 1 ? "" : "es"} (${done}/${list.length} done)`;
+  const base = kind === "fresh" ? `Searching every company that matches your Target Profile${run.counts.discovered ? ` · ${run.counts.discovered.toLocaleString()} found so far` : ""}` : `${total.toLocaleString()} accounts in ${list.length} batch${list.length === 1 ? "" : "es"} (${done}/${list.length} done)`;
   return cur?.progress ? `${base} · ${cur.progress}` : base;
 }
 
@@ -983,7 +985,7 @@ export async function advance(runId: string): Promise<void> {
     if (!stage) { await finish(run); return; }
 
     if (stage.key === "analyse") { setStage(run, "analyse", "running"); await save(run); await analyse(run); await save(run); return; }
-    if (stage.key === "company") { setStage(run, "company", "done", run.context.overview ? "Understood what you sell and who you've won" : "Using your ICP as the main signal"); await save(run); return; }
+    if (stage.key === "company") { setStage(run, "company", "done", run.context.overview ? "Understood what you sell and who you've won" : "Using your Target Profile as the main signal"); await save(run); return; }
     if (stage.key === "criteria") {
       run.tasks.push({ id: uid(), kind: "fresh", domains: [], jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
       setStage(run, "criteria", "done", `${(run.icp.industries || []).join(", ") || "Any industry"} · ${(run.icp.locations || []).join(", ") || "Worldwide"} · ${(run.icp.titles || []).length} lead titles`);
@@ -1031,7 +1033,7 @@ export async function advance(runId: string): Promise<void> {
       setStage(run, "score", "running"); await save(run);
       if (run.journey === "generate") await fill(run);
       const n = await recordScores(run);
-      setStage(run, "score", "done", run.scoring || run.journey === "generate" ? `${(run.counts.passed || 0).toLocaleString()} of ${n.toLocaleString()} accounts are a strong ICP fit` : "Scoring was turned off");
+      setStage(run, "score", "done", run.scoring || run.journey === "generate" ? `${(run.counts.passed || 0).toLocaleString()} of ${n.toLocaleString()} accounts are a strong fit` : "Scoring was turned off");
       await save(run); return;
     }
     if (stage.key === "prepare") { await finish(run); return; }
@@ -1093,7 +1095,7 @@ export async function requestMoreAccounts(runId: string): Promise<{ ok: boolean;
   if (!doc) return { ok: false, batch: 0, error: "Build not found" };
   if (doc.journey !== "generate") return { ok: false, batch: 0, error: "Only lists created from scratch can find more accounts." };
   if (doc.status === "queued" || doc.status === "running") return { ok: false, batch: 0, error: "This list is still being built. Try again when it finishes." };
-  if (doc.discoverExhausted) return { ok: false, batch: 0, error: "Harvin has already found every company that matches this ICP. Broaden the industries, geography or company size to find more." };
+  if (doc.discoverExhausted) return { ok: false, batch: 0, error: "Harvin has already found every company that matches this Target Profile. Broaden the industries, geography or company size to find more." };
   const order = doc.stages.findIndex((s) => s.key === "discover");
   if (order < 0) return { ok: false, batch: 0, error: "This list can't search for more accounts." };
   const batch = (doc.batches || 1) + 1;
@@ -1136,6 +1138,31 @@ export async function requestProfiles(runId: string): Promise<{ ok: boolean; err
   const tasks = (doc.tasks || []).filter((t) => t.kind !== "profiles" && t.kind !== "company_profiles");
   await BuildRun.updateOne({ id: runId }, { $set: { stages, tasks, profileFields: pf, status: "running", message: "", finishedAt: null, followUp: ["__profiles__"], "counts.profilesRead": 0, "counts.companiesRead": 0 } });
   return { ok: true };
+}
+
+export async function requestColumns(runId: string, keys: string[]): Promise<{ ok: boolean; accounts: number; columns: string[]; error?: string }> {
+  await connectDB();
+  const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
+  if (!doc) return { ok: false, accounts: 0, columns: [], error: "List not found" };
+  if (doc.status === "queued" || doc.status === "running") return { ok: false, accounts: 0, columns: [], error: "This list is still being built. Try again when it finishes." };
+  const order = doc.stages.findIndex((s) => s.key === "extras");
+  if (order < 0) return { ok: false, accounts: 0, columns: [], error: "This list can't add columns." };
+  const current = doc.fields?.accounts?.length ? doc.fields.accounts : [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...(doc.customFields || []).map((f) => f.key)];
+  const fresh = Array.from(new Set(keys)).filter((k) => ENRICH_COLUMN_KEYS.includes(k) && !current.includes(k));
+  if (fresh.length === 0) return { ok: false, accounts: 0, columns: [], error: "Those columns are already in this list." };
+  const domains = (await BuildAccount.find({ runId, excluded: "" }).sort({ passed: -1, score: -1 }).limit(ENRICH_COLUMN_MAX_ACCOUNTS).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
+  if (domains.length === 0) return { ok: false, accounts: 0, columns: [], error: "This list has no accounts yet." };
+  const task = (kind: Task["kind"], list: string[]): Task => ({ id: uid(), kind, domains: list, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
+  const tasks: Task[] = [];
+  if (fresh.includes("mau")) for (const c of chunks(domains, CHUNK)) tasks.push(task("mau", c));
+  if (fresh.some((k) => k !== "mau")) for (const c of chunks(domains, RESEARCH_CHUNK)) tasks.push(task("extras", c));
+  const rerun = new Set<StageKey>(["extras", "fill", "prepare", ...(doc.journey === "generate" ? ["score" as const] : [])]);
+  const stages = doc.stages.map((s) => (rerun.has(s.key) ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+  const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
+    $set: { "fields.accounts": [...current, ...fresh], stages, tasks: [...(doc.tasks || []), ...tasks], status: "running", message: "", finishedAt: null, leaseUntil: null, "counts.creditsShort": 0, "counts.premiumShort": 0 },
+  });
+  if (r.modifiedCount !== 1) return { ok: false, accounts: 0, columns: [], error: "This list is already being updated." };
+  return { ok: true, accounts: domains.length, columns: fresh };
 }
 
 let started = false;

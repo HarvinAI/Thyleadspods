@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Globe, Plus, Radar, X } from "lucide-react";
+import { Check, ChevronDown, Globe, Plus, Radar, Sparkles, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
+import { ENRICH_COLUMNS, ENRICH_COLUMN_MAX_ACCOUNTS } from "@/lib/enterprise/build-fields";
 
 export type Project = { id: string; clientName: string };
 export type ProfileOption = { id: string; name: string; status: string };
@@ -79,7 +80,7 @@ export function ScorePill({ n, size = 40, reason }: { n: number | null; size?: n
   const c = 2 * Math.PI * r;
   const tone = v >= 80 ? { ring: "#16A34A", text: "text-emerald-700", bg: "#F0FDF4" } : v >= 60 ? { ring: "#D97706", text: "text-amber-700", bg: "#FFFBEB" } : { ring: "#DC2626", text: "text-rose-700", bg: "#FEF2F2" };
   return (
-    <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }} aria-label={`ICP fit ${v}`} tabIndex={reason !== undefined ? 0 : undefined}
+    <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }} aria-label={`Fit ${v}`} tabIndex={reason !== undefined ? 0 : undefined}
       onMouseEnter={(e) => { if (reason === undefined) return; const r = e.currentTarget.getBoundingClientRect(); setTip({ x: r.left + r.width / 2, y: r.top, below: r.top < 170 }); }}
       onMouseLeave={() => setTip(null)}
       onFocus={(e) => { if (reason === undefined) return; const r = e.currentTarget.getBoundingClientRect(); setTip({ x: r.left + r.width / 2, y: r.top, below: r.top < 170 }); }}
@@ -92,7 +93,7 @@ export function ScorePill({ n, size = 40, reason }: { n: number | null; size?: n
       {tip && typeof document !== "undefined" && createPortal(
         <span role="tooltip" className="fixed z-[100] w-max max-w-[320px] rounded-lg bg-slate-900 px-3 py-2 text-left text-[12.5px] leading-snug text-white shadow-xl pointer-events-none"
           style={{ left: Math.min(Math.max(12, tip.x - 160), window.innerWidth - 332), top: tip.below ? tip.y + size + 8 : undefined, bottom: tip.below ? undefined : window.innerHeight - tip.y + 8 }}>
-          <span className="block font-semibold mb-0.5">ICP fit {v}/100</span>
+          <span className="block font-semibold mb-0.5">Fit {v}/100</span>
           <span className="block text-slate-200">{reason?.trim() || "No explanation recorded"}</span>
         </span>,
         document.body,
@@ -491,5 +492,78 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich" 
         document.body,
       )}
     </>
+  );
+}
+
+const creditText = (n: number) => (n === 0 ? "Free" : `${n.toLocaleString()} credit${n === 1 ? "" : "s"} / account`);
+
+export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = "left", className, disabled, disabledNote }: {
+  added: string[]; accounts: number; scope: string; onEnrich: (keys: string[]) => Promise<boolean>; align?: "left" | "right"; className?: string; disabled?: boolean; disabledNote?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const count = Math.min(accounts, ENRICH_COLUMN_MAX_ACCOUNTS);
+  const perAccount = ENRICH_COLUMNS.filter((c) => picked.includes(c.key)).reduce((n, c) => n + c.price, 0);
+  const total = perAccount * count;
+  const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+  async function go() {
+    if (picked.length === 0 || busy) return;
+    setBusy(true);
+    const ok = await onEnrich(picked);
+    setBusy(false);
+    if (ok) { setOpen(false); setPicked([]); }
+  }
+  return (
+    <div className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className={cx("px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors", open ? "border-[#C94C1E] bg-[#FFFAF7] text-[#C94C1E]" : "border-[#F0C9B5] bg-white text-[#C94C1E] hover:bg-[#FFFAF7]", className || "h-10")}>
+        <Sparkles size={14} />Enrich more columns
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
+          <div className={cx("absolute mt-1.5 z-30 w-[360px] max-w-[calc(100vw-32px)] bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)]", align === "right" ? "right-0" : "left-0")}>
+            <div className="px-4 pt-3.5 pb-2.5 border-b border-slate-100">
+              <p className="text-[14px] font-semibold text-slate-900">Enrich more columns</p>
+              <p className="text-[12.5px] text-slate-500 mt-0.5">Harvin researches these for {scope}.</p>
+            </div>
+            <div className="max-h-[50vh] overflow-y-auto py-1.5">
+              {ENRICH_COLUMNS.map((c) => {
+                const isAdded = added.includes(c.key);
+                const on = picked.includes(c.key);
+                return (
+                  <div key={c.key} role="button" tabIndex={isAdded ? -1 : 0} aria-disabled={isAdded} onClick={() => { if (!isAdded) toggle(c.key); }}
+                    onKeyDown={(e) => { if (!isAdded && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(c.key); } }}
+                    className={cx("flex items-start gap-3 px-4 py-2", isAdded ? "opacity-60 cursor-default" : "cursor-pointer hover:bg-slate-50")}>
+                    <span className="pt-0.5">{isAdded ? <span className="w-[18px] h-[18px] rounded-[5px] border border-slate-200 bg-slate-100 grid place-items-center text-slate-400"><Check size={12} strokeWidth={3} /></span> : <Checkbox label={c.label} checked={on} onChange={() => toggle(c.key)} />}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13.5px] font-medium text-slate-800">{c.label}</span>
+                      <span className="block text-[12px] text-slate-500 truncate">{c.hint}</span>
+                    </span>
+                    {isAdded
+                      ? <span className="shrink-0 mt-0.5 h-5 px-2 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-500 inline-flex items-center">Added</span>
+                      : <span className={cx("shrink-0 mt-0.5 h-5 px-2 rounded-full text-[11px] font-semibold inline-flex items-center whitespace-nowrap", c.price ? "border border-[#F0C9B5] bg-[#FBEEE7] text-[#C94C1E]" : "border border-emerald-200 bg-emerald-50 text-emerald-700")}>{creditText(c.price)}</span>}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="px-4 py-3 border-t border-slate-100">
+              <p className="text-[12.5px] text-slate-600 mb-2.5">
+                {disabled && disabledNote ? disabledNote
+                  : picked.length === 0 ? "Pick the columns to add."
+                    : total > 0 ? `Up to ${total.toLocaleString()} credit${total === 1 ? "" : "s"} for ${count.toLocaleString()} account${count === 1 ? "" : "s"} · charged only when a value is found`
+                      : `Free for ${count.toLocaleString()} account${count === 1 ? "" : "s"}`}
+                {accounts > ENRICH_COLUMN_MAX_ACCOUNTS && !disabled && picked.length > 0 && <span className="block text-slate-400 mt-0.5">Up to {ENRICH_COLUMN_MAX_ACCOUNTS.toLocaleString()} accounts per run.</span>}
+              </p>
+              <div className="flex items-center justify-end gap-2">
+                <Btn onClick={() => setOpen(false)} className="h-9 px-3 text-[13px]">Cancel</Btn>
+                <Btn variant="primary" onClick={() => void go()} busy={busy} disabled={disabled || picked.length === 0 || count === 0} icon={<Sparkles size={14} />} className="h-9 px-3.5 text-[13px]">Enrich</Btn>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

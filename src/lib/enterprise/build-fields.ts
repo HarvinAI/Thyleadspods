@@ -29,6 +29,20 @@ export const PREMIUM_PRICE: Record<(typeof PREMIUM_KEYS)[number], number> = { ca
 export const premiumPrice = (key: string) => PREMIUM_PRICE[key as keyof typeof PREMIUM_PRICE] ?? PREMIUM_CREDIT;
 export const PREMIUM_CHECK_ACCOUNTS = 1000;
 export const premiumCreditsNeeded = (keys: string[]) => Array.from(new Set(keys)).filter((k) => k in PREMIUM_PRICE).reduce((sum, k) => sum + premiumPrice(k), 0) * PREMIUM_CHECK_ACCOUNTS;
+export const ENRICH_COLUMN_MAX_ACCOUNTS = 1000;
+const ENRICH_COLUMN_INFO: Array<{ key: string; label: string; hint: string }> = [
+  { key: "category", label: "Category", hint: "Product category or segment, e.g. Skincare brand" },
+  { key: "business_type", label: "Business model", hint: "Whether they sell B2B, B2C or B2B2C" },
+  { key: "mau", label: "MAU (monthly visits)", hint: "Monthly visits to their website" },
+  { key: "store_count", label: "Store count", hint: "Own or franchised offline stores" },
+  { key: "funding_stage", label: "Funding stage", hint: "Latest round and total raised to date" },
+  { key: "technologies", label: "Technologies", hint: "Tools and platforms found on their website" },
+  { key: "annual_revenue", label: "Annual revenue", hint: "Estimated yearly revenue" },
+];
+export const ENRICH_COLUMNS: Array<{ key: string; label: string; hint: string; price: number }> = ENRICH_COLUMN_INFO
+  .filter((c) => ACCOUNT_FIELDS.some((f) => f.key === c.key && f.enrichable))
+  .map((c) => ({ ...c, price: ACCOUNT_FIELDS.some((f) => f.key === c.key && f.premium) ? premiumPrice(c.key) : 0 }));
+export const ENRICH_COLUMN_KEYS = ENRICH_COLUMNS.map((c) => c.key);
 export const LEAD_CREDIT = 0.5;
 export const ICP_CREDIT = 1;
 

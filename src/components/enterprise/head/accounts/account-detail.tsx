@@ -197,9 +197,9 @@ function campTone(s: string): Tone { return /active/i.test(s) ? "green" : /plan|
 
 function fitBand(score: number | null): { label: string; text: string; color: string; stroke: string } {
   if (score == null || score === 0) return { label: "Not scored", text: "No fit score in this account's data yet.", color: "text-slate-500", stroke: "#CBD5E1" };
-  if (score >= 70) return { label: "High fit", text: "Strong ICP match across industry, size and signals.", color: "text-emerald-600", stroke: "#22C55E" };
-  if (score >= 40) return { label: "Medium fit", text: "Partial ICP match. Some criteria line up.", color: "text-amber-600", stroke: "#F59E0B" };
-  return { label: "Low fit", text: "Weak ICP match on the current criteria.", color: "text-[#C94C1E]", stroke: "#C94C1E" };
+  if (score >= 70) return { label: "High fit", text: "Strong Target Profile match across industry, size and signals.", color: "text-emerald-600", stroke: "#22C55E" };
+  if (score >= 40) return { label: "Medium fit", text: "Partial Target Profile match. Some criteria line up.", color: "text-amber-600", stroke: "#F59E0B" };
+  return { label: "Low fit", text: "Weak Target Profile match on the current criteria.", color: "text-[#C94C1E]", stroke: "#C94C1E" };
 }
 
 function csvCell(v: string): string { return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }

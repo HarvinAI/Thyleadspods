@@ -4,6 +4,7 @@ import { spendUpTo } from "@/lib/enterprise/reveal";
 import { chargeAccountExport, leadExportable } from "@/lib/enterprise/export-credits";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
 import { ACCOUNT_FIELDS, ICP_CREDIT, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
+import { facetsFrom, matchesFilters, parseFilters, type FilterRow } from "@/lib/enterprise/account-filters";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import IcpProfile from "@/lib/models/icp-profile";
 import TalAccount from "@/lib/models/tal-account";
@@ -255,6 +256,36 @@ async function accountExtras(companyId: string, items: UniverseEntry[], cols: Ex
   return out;
 }
 
+const DISCOVER_KEYS = ["business_type", "mau", "store_count", "funding_stage", "category"];
+
+async function discoverValues(companyId: string, items: UniverseEntry[]): Promise<Map<string, Record<string, string>>> {
+  const runIds = await companyRunIds(companyId);
+  const domains = Array.from(new Set(items.map((u) => u.row.domain)));
+  const built = new Map<string, Record<string, string>>();
+  if (runIds.length && domains.length) {
+    const sel: Record<string, 1> = { domain: 1 };
+    for (const k of DISCOVER_KEYS) for (const src of ["input", "enriched", "estimated"]) sel[`${src}.${k}`] = 1;
+    const docs = await BuildAccount.find({ runId: { $in: runIds }, domain: { $in: domains } }).sort({ updatedAt: 1 }).select(sel)
+      .lean<Array<{ domain: string; input?: Record<string, unknown>; enriched?: Record<string, unknown>; estimated?: Record<string, unknown> }>>();
+    for (const d of docs) built.set(d.domain, { ...(built.get(d.domain) || {}), ...docValues(d) });
+  }
+  const fieldBy = new Map(ACCOUNT_FIELDS.map((f) => [f.key, f]));
+  const out = new Map<string, Record<string, string>>();
+  for (const u of items) {
+    const bySlug = new Map<string, string>();
+    for (const [k, v] of Object.entries(u.raw || {})) { const t = String(v ?? "").trim(); if (t) bySlug.set(slug(k), t); }
+    const b = built.get(u.row.domain) || {};
+    const vals: Record<string, string> = {};
+    for (const k of DISCOVER_KEYS) {
+      const f = fieldBy.get(k);
+      const names = [k, f?.label || "", ...(f?.aliases || [])].filter(Boolean).map(slug);
+      vals[k] = b[k] || names.map((n) => bySlug.get(n)).find(Boolean) || "";
+    }
+    out.set(keyOf(u.row.projectId, u.row.domain), vals);
+  }
+  return out;
+}
+
 async function leadExtras(companyId: string, leads: Array<{ id: string; name: string; linkedin: string; accountDomain: string }>): Promise<Map<string, Record<string, string>>> {
   const out = new Map<string, Record<string, string>>();
   const runIds = await companyRunIds(companyId);
@@ -300,7 +331,7 @@ const NO_LEADS_TO_EXPORT = "No leads to export yet. Reveal a lead's email or pho
 
 function candidatesCsv(rows: Array<{ u: UniverseEntry; r: TalDoc }>, profileName: Map<string, string>, formatCols: FormatCol[]): NextResponse {
   const body = csvOf(
-    ["Company", "Domain", "ICP Profile", "ICP Score", "Confidence", ...formatCols.map((c) => c.label), "SDR", "Status", "Missing Info"],
+    ["Company", "Domain", "Target Profile", "Fit Score", "Confidence", ...formatCols.map((c) => c.label), "SDR", "Status", "Missing Info"],
     rows.map(({ u, r }) => {
       const f = fieldsOf(u.raw, formatCols);
       return [u.row.name, u.row.domain, r.profileId ? profileName.get(r.profileId) || "" : "", r.score ?? "", r.confidence || "", ...formatCols.map((c) => f[c.key]), u.row.clientName, r.status || "", (r.missing || []).join("; ")];
@@ -508,9 +539,21 @@ export async function GET(req: NextRequest) {
     if (!panel.location && country) panel.location = country;
     if (sp.get("card") === "nostake") panel.card = "nostake";
     const passing = new Set(filterTal(talRows, panel).map((t) => keyOf(t.projectId, t.domain)));
+    const af = parseFilters(sp.get("f"));
+    const dv = await discoverValues(me.companyId, pool.map((x) => x.u));
+    const filterRows = new Map<string, FilterRow>(pool.map(({ u, r }) => {
+      const k = keyOf(r.projectId, r.domain);
+      const x = dv.get(k) || {};
+      return [k, {
+        name: u.row.name, domain: u.row.domain, industry: u.row.industry, country: u.row.country, location: [u.hq, u.row.location].filter(Boolean).join(" · "),
+        category: u.category || x.category, business_type: x.business_type, technologies: u.row.tech, funding_stage: u.funding || x.funding_stage,
+        employee_count: u.row.employees, annual_revenue: u.row.revenue, mau: x.mau, store_count: x.store_count, fit: fitBucketOf(r), leads: u.row.leads,
+      }];
+    }));
     const filtered = pool.filter(({ u, r }) =>
       matchesQ(u, q)
       && passing.has(keyOf(r.projectId, r.domain))
+      && matchesFilters(filterRows.get(keyOf(r.projectId, r.domain)) || {}, af)
       && (!status || fitBucketOf(r) === status)
       && (!missing || (missing === "any" ? (r.missing || []).length > 0 : missing === "none" ? (r.missing || []).length === 0 : (r.missing || []).includes(missing))));
     const sort = sp.get("sort") || "-score";
@@ -561,6 +604,7 @@ export async function GET(req: NextRequest) {
         ...(() => { const t = talOptions(talRows); return { categories: t.categories, tech: t.tech, funding: t.funding, territories: t.territories, locations: t.countries }; })(),
         owners: own.owners,
       },
+      facets: facetsFrom(filtered.map(({ r }) => filterRows.get(keyOf(r.projectId, r.domain)) || {})),
       total: filtered.length, page: p, pages, per,
       formatColumns: formatCols,
       extraColumns: accountExtraCols(formatCols),
@@ -840,13 +884,13 @@ export async function POST(req: NextRequest) {
     if (id) {
       saved = await IcpProfile.findOneAndUpdate({ id, companyId: me.companyId }, { $set: doc }, { new: true }).lean<ProfileDoc | null>();
       if (!saved) return bad("Profile not found", 404);
-      await logActivity(me, "icp", `ICP profile updated: ${name}`, `${doc.rules.length} qualification rules`);
+      await logActivity(me, "icp", `Target Profile updated: ${name}`, `${doc.rules.length} qualification rules`);
     } else {
-      if ((await spendUpTo(me.companyId, ICP_CREDIT)) < ICP_CREDIT) return bad(`Creating an ICP profile uses ${ICP_CREDIT} credit and your team is out of credits. Add credits from Account & Billing.`, 402);
+      if ((await spendUpTo(me.companyId, ICP_CREDIT)) < ICP_CREDIT) return bad(`Creating a Target Profile uses ${ICP_CREDIT} credit and your team is out of credits. Add credits from Account & Billing.`, 402);
       const newId = `icp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       await IcpProfile.create({ ...doc, id: newId, companyId: me.companyId, status: "active", createdBy: me.email, createdByName: me.name });
       saved = await IcpProfile.findOne({ id: newId }).lean<ProfileDoc | null>();
-      await logActivity(me, "icp", `ICP profile created: ${name}`, `${industries.join(", ")} · ${locations.join(", ")}`);
+      await logActivity(me, "icp", `Target Profile created: ${name}`, `${industries.join(", ")} · ${locations.join(", ")}`);
     }
     if (!saved) return bad("Could not save the profile", 500);
     let counts = null;
@@ -874,7 +918,7 @@ export async function POST(req: NextRequest) {
     const status = body.status === "paused" ? "paused" : "active";
     const r = await IcpProfile.findOneAndUpdate({ id: String(body.id || ""), companyId: me.companyId }, { $set: { status } }, { new: true }).lean<ProfileDoc | null>();
     if (!r) return bad("Profile not found", 404);
-    await logActivity(me, "icp", `ICP profile ${status === "paused" ? "paused" : "activated"}: ${r.name}`);
+    await logActivity(me, "icp", `Target Profile ${status === "paused" ? "paused" : "activated"}: ${r.name}`);
     return NextResponse.json({ ok: true });
   }
 
@@ -884,7 +928,7 @@ export async function POST(req: NextRequest) {
     if (!me.head && p.createdBy && p.createdBy !== me.email) return bad("Only the person who created this profile or your SDR Head can delete it.", 403);
     await IcpProfile.deleteOne({ id: p.id });
     const removed = await TalAccount.deleteMany({ companyId: me.companyId, profileId: p.id, state: "candidate" });
-    await logActivity(me, "icp", `ICP profile deleted: ${p.name}`, `${plural(removed.deletedCount || 0, "unreviewed account")} removed; Target List kept`);
+    await logActivity(me, "icp", `Target Profile deleted: ${p.name}`, `${plural(removed.deletedCount || 0, "unreviewed account")} removed; Target List kept`);
     return NextResponse.json({ ok: true });
   }
 

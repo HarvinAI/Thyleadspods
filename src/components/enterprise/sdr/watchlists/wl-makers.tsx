@@ -216,10 +216,10 @@ export default function WatchlistMakers({ id }: { id: string }) {
             void fetch(`/api/sdr/watchlists/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, starred: next }) })
               .then(async (r) => { if (!r.ok) { setMeta((m) => (m ? { ...m, starred: !next } : m)); toast(false, await readError(r, "Couldn't update the star")); } });
           }} /> : <div className="h-10" />}
-          <p className="text-[15px] text-slate-500 mt-1.5">{loading && !meta ? "Finding decision makers…" : `${matched.toLocaleString("en-US")} decision maker${matched === 1 ? "" : "s"} match your ICP. Select and add to a campaign.`}</p>
+          <p className="text-[15px] text-slate-500 mt-1.5">{loading && !meta ? "Finding decision makers…" : `${matched.toLocaleString("en-US")} decision maker${matched === 1 ? "" : "s"} match your Target Profile. Select and add to a campaign.`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Link href={`/watchlists/${encodeURIComponent(id)}?step=icp`} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={15} />Edit ICP</Link>
+          <Link href={`/watchlists/${encodeURIComponent(id)}?step=icp`} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={15} />Edit Target Profile</Link>
           <button type="button" disabled={exporting} onClick={() => void exportCsv()} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
             {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}Export
           </button>
@@ -313,12 +313,12 @@ export default function WatchlistMakers({ id }: { id: string }) {
                 <tr><td colSpan={10} className="py-14 text-center text-[13.5px] text-rose-600">{error}</td></tr>
               ) : noIcp ? (
                 <tr><td colSpan={10} className="py-14 text-center">
-                  <p className="text-[14px] font-semibold text-slate-800">Set up your decision-maker ICP first</p>
-                  <Link href={`/watchlists/${encodeURIComponent(id)}?step=icp`} className="inline-block mt-2 text-[13px] font-semibold text-[#C94C1E] hover:underline">Go to ICP setup</Link>
+                  <p className="text-[14px] font-semibold text-slate-800">Set up your decision-maker Target Profile first</p>
+                  <Link href={`/watchlists/${encodeURIComponent(id)}?step=icp`} className="inline-block mt-2 text-[13px] font-semibold text-[#C94C1E] hover:underline">Go to Target Profile setup</Link>
                 </td></tr>
               ) : rows.length === 0 ? (
                 <tr><td colSpan={10} className="py-14 text-center">
-                  <p className="text-[14px] font-semibold text-slate-800">{matched ? "No contacts match these filters" : "No decision makers match this ICP yet"}</p>
+                  <p className="text-[14px] font-semibold text-slate-800">{matched ? "No contacts match these filters" : "No decision makers match this Target Profile yet"}</p>
                   <p className="text-[13px] text-slate-500 mt-1">{matched ? "Try clearing some filters." : "Try adding more job titles or categories, or add leads to these accounts."}</p>
                 </td></tr>
               ) : rows.map((c) => {

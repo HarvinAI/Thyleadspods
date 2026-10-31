@@ -237,7 +237,7 @@ export function exportTal(rows: TalRow[], leadsByKey: Map<string, SdrLeadRow[]>,
     return out;
   };
   if (inc.account !== false) head.push("Company", "Domain", "Industry", "Category", "Headquarters", "Country", "Employees", "Revenue", "Technologies");
-  if (inc.icp) head.push("ICP Profile", "Fit Status", "Missing Info");
+  if (inc.icp) head.push("Target Profile", "Fit Status", "Missing Info");
   if (inc.scores) head.push("Fit Score", "Confidence", "Priority");
   if (inc.signals) head.push("Signals");
   if (inc.owner) head.push("Owner", "Territory", "Workspace");

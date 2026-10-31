@@ -273,7 +273,7 @@ const REPORTS: Array<{ label: string; sub: string; href: string; icon: LucideIco
   { label: "Meetings booked", sub: "Trend, sources and campaigns", href: "/command-center/meetings-booked", icon: CalendarDays },
   { label: "AE acceptance", sub: "Qualified vs rejected meetings", href: "/command-center/ae-acceptance", icon: CheckCircle2 },
   { label: "Team", sub: "Health, coaching and targets", href: "/team", icon: Users },
-  { label: "Data Building", sub: "ICPs, builds and recommendations", href: "/data-building", icon: Building2 },
+  { label: "Data Building", sub: "Target Profiles, builds and recommendations", href: "/data-building", icon: Building2 },
 ];
 
 function Reports({ className }: { className?: string }) {

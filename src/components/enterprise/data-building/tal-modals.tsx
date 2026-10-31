@@ -78,7 +78,7 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
               <thead><tr className="bg-slate-50 text-left text-[12.5px] font-semibold text-slate-500">
                 <th className="w-10 px-3 py-2.5"><Checkbox label="Select all" checked={items.length > 0 && items.every((i) => checked.has(k(i)))} onChange={() => setChecked(items.every((i) => checked.has(k(i))) ? new Set() : new Set(items.map(k)))} /></th>
                 <th className="px-3 py-2.5">Company</th><th className="px-3 py-2.5">Domain</th><th className="px-3 py-2.5">Industry</th><th className="px-3 py-2.5">Size</th>
-                <th className="px-3 py-2.5 text-center">ICP Score</th><th className="px-3 py-2.5 text-center">Actions</th>
+                <th className="px-3 py-2.5 text-center">Fit Score</th><th className="px-3 py-2.5 text-center">Actions</th>
               </tr></thead>
               <tbody>
                 {res.loading && !res.data && <tr><td colSpan={7} className="px-3 py-6 text-center text-[13px] text-slate-400">Searching…</td></tr>}
@@ -107,7 +107,7 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
         <div className="text-center py-6">
           <span className="mx-auto w-14 h-14 rounded-2xl bg-sky-50 text-sky-600 grid place-items-center"><FileSpreadsheet size={26} /></span>
           <p className="mt-3 text-[15px] font-bold text-slate-900">Upload a sheet of companies</p>
-          <p className="mt-1 text-[13.5px] text-slate-500 max-w-md mx-auto">CSV or Excel. You&apos;ll map your columns to the required fields (marked REQ) before anything is imported. New accounts are scored against your active ICP profiles and appear in Accounts.</p>
+          <p className="mt-1 text-[13.5px] text-slate-500 max-w-md mx-auto">CSV or Excel. You&apos;ll map your columns to the required fields (marked REQ) before anything is imported. New accounts are scored against your active Target Profiles and appear in Accounts.</p>
           <div className="mt-5"><Btn variant="primary" onClick={() => { onClose(); ctx.openUpload(); }} icon={<FileSpreadsheet size={16} />}>Choose file</Btn></div>
         </div>
       )}

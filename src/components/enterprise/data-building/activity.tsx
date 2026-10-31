@@ -31,12 +31,12 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
         <header className="px-5 pt-4 pb-3 border-b border-slate-100">
           <h3 className="text-[16px] font-bold text-slate-900">Activity</h3>
-          <p className="text-[12.5px] text-slate-500 mt-0.5">Uploads, ICP changes, scoring runs and every Target List change.</p>
+          <p className="text-[12.5px] text-slate-500 mt-0.5">Uploads, Target Profile changes, scoring runs and every Target List change.</p>
         </header>
         {error && <p className="m-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
         <ul className="divide-y divide-slate-100">
           {loading && !data && Array.from({ length: 5 }, (_, i) => <li key={i} className="px-5 py-4"><div className="h-9 rounded-lg bg-slate-100 animate-pulse" /></li>)}
-          {data && data.items.length === 0 && <li className="px-5 py-12 text-center text-[13.5px] text-slate-500">Nothing yet. Create an ICP profile or upload a sheet to get started.</li>}
+          {data && data.items.length === 0 && <li className="px-5 py-12 text-center text-[13.5px] text-slate-500">Nothing yet. Create a Target Profile or upload a sheet to get started.</li>}
           {(data?.items || []).map((a, i) => {
             const meta = ACTIVITY_ICON[a.kind] || ACTIVITY_ICON.icp;
             const Icon = meta.icon;
@@ -59,7 +59,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
       <div className="space-y-5 min-w-0">
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5">
           <h3 className="text-[16px] font-bold text-slate-900">Enrichment health</h3>
-          <p className="text-[12.5px] text-slate-500 mt-0.5">How complete your Target List data is. Gaps lower ICP confidence.</p>
+          <p className="text-[12.5px] text-slate-500 mt-0.5">How complete your Target List data is. Gaps lower fit confidence.</p>
           <div className="grid grid-cols-3 gap-3 mt-4">
             {([["Target List", e?.tal ?? 0, ""], ["AI scored", e?.aiScored ?? 0, `${pct(e?.aiScored || 0)}%`], ["With leads", e?.withLeads ?? 0, `${pct(e?.withLeads || 0)}%`]] as Array<[string, number, string]>).map(([l, v, p]) => (
               <div key={l} className="rounded-xl bg-slate-50 px-3 py-3 min-w-0">
@@ -92,7 +92,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
               <span className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center shrink-0"><Sparkles size={18} /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[14px] font-semibold text-slate-900">Score with AI</p>
-                <p className="text-[12.5px] text-slate-500">Research every Target List company against your ICP description and save an AI fit score and reason.</p>
+                <p className="text-[12.5px] text-slate-500">Research every Target List company against your Target Profile description and save an AI fit score and reason.</p>
                 <Btn variant="soft" disabled={!e?.tal} onClick={() => setScore(true)} icon={<Sparkles size={15} />} className="mt-2.5 h-9 px-3.5 text-[13px]">Score {e?.tal ? `${Math.min(e.tal, 500).toLocaleString()} accounts` : "accounts"}</Btn>
               </div>
             </div>

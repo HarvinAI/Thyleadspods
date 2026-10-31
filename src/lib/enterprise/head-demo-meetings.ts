@@ -54,7 +54,7 @@ const REJECT_PLAN: Array<{ reason: string; note: string }> = [
   { reason: "Wrong persona", note: "Wrong persona" },
   { reason: "Wrong persona", note: "Wrong persona" },
   { reason: "No buying intent", note: "No buying intent" },
-  { reason: "Outside ICP", note: "Outside ICP" },
+  { reason: "Outside Target Profile", note: "Outside Target Profile" },
 ];
 
 const DAY = 86_400_000;

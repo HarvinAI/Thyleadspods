@@ -40,7 +40,7 @@ const TAL_KEYS: Tab[] = ["tal", "leads"];
 const pathFor = (t: Tab) => (TAL_KEYS.includes(t) ? "/active-tal" : "/data-building");
 
 const TITLE: Record<"building" | "tal", { title: string; sub: string }> = {
-  building: { title: "Data Building", sub: "Configure ICPs, upload data, enrich companies and people, and review recommendations." },
+  building: { title: "Data Building", sub: "Configure Target Profiles, upload data, enrich companies and people, and review recommendations." },
   tal: { title: "Target List", sub: "The companies your SDR team is actively targeting, and the people at each." },
 };
 

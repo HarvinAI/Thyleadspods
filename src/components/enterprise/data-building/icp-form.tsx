@@ -31,7 +31,7 @@ export type IcpDraft = {
 export const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business", "category"]);
 export const CRITERION_ADDON: Partial<Record<CriterionKey, string>> = { category: "category", business: "business_type", mau: "mau", stores: "store_count", funding: "funding_stage" };
 export const FREE_CRITERIA: CriterionKey[] = ["size", "geography", "revenue", "technologies"];
-export const withFreeCriteria = (d: IcpDraft): IcpDraft => ({ ...d, criteria: Array.from(new Set([...FREE_CRITERIA, ...d.criteria])) });
+export const withFreeCriteria = (d: IcpDraft): IcpDraft => ({ ...d, criteria: [...FREE_CRITERIA] });
 const priceLabel = (k: CriterionKey) => { const n = premiumPrice(CRITERION_ADDON[k] || ""); return `${n} credit${n === 1 ? "" : "s"} / account`; };
 
 function PremiumBadge() {
@@ -318,8 +318,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
   const on = (k: CriterionKey) => value.criteria.includes(k);
   const remove = (k: CriterionKey) => onChange({ ...value, criteria: value.criteria.filter((x) => x !== k) });
   const targeting = variant === "targeting";
-  const criteria = targeting ? CRITERIA.filter((c) => PREMIUM_CRITERIA.has(c.key)) : CRITERIA;
-  const ordered = criteria.filter((c) => on(c.key));
+  const ordered = targeting ? [] : CRITERIA.filter((c) => on(c.key));
   const fixed = targeting ? CRITERIA.filter((c) => FREE_CRITERIA.includes(c.key)) : [];
   const errorFor = (k: CriterionKey) => (k === "size" ? errors.size : k === "revenue" ? errors.revenue : k === "mau" ? errors.mau : k === "stores" ? errors.stores : undefined);
   const control = (key: CriterionKey) => {
@@ -351,10 +350,10 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
   };
   return (
     <div className="space-y-5">
-      {!targeting && <Section title="Profile" sub="Name this ICP and describe who you want as customers."
+      {!targeting && <Section title="Profile" sub="Name this Target Profile and describe who you want as customers."
         action={profiles && profiles.length > 0 && onPickProfile ? (
           <span className="relative">
-            <select value={value.profileId} onChange={(e) => onPickProfile(e.target.value)} aria-label="Saved ICP profile"
+            <select value={value.profileId} onChange={(e) => onPickProfile(e.target.value)} aria-label="Saved Target Profile"
               className="appearance-none h-9 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 focus:outline-none focus:border-[#C94C1E]">
               <option value="">Start from a saved profile…</option>
               {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -383,12 +382,12 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         </div>
       </Section>}
 
-      <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it. Premium criteria cost credits per account." : "Add only the filters that matter to you. Remove any you don't need."}
+      <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it." : "Add only the filters that matter to you. Remove any you don't need."}
         heading={targeting ? (
-          <input value={value.name} onChange={(e) => set("name", e.target.value)} aria-label="ICP name" placeholder="Name this ICP, e.g. D2C brands in India" maxLength={120}
+          <input value={value.name} onChange={(e) => set("name", e.target.value)} aria-label="Target Profile name" placeholder="Name this Target Profile, e.g. D2C brands in India" maxLength={120}
             className="w-full max-w-[560px] h-10 -ml-1 px-1 rounded-md bg-transparent text-[18px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-medium border border-transparent hover:border-slate-200 focus:border-slate-300 focus:bg-white focus:outline-none" />
         ) : undefined}
-        action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} {...(targeting ? { label: "Add premium criterion" } : {})} /></div>}>
+        action={targeting ? undefined : <div className="flex flex-wrap items-center gap-2"><AddCriterion available={CRITERIA.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} /></div>}>
         {targeting && (
           <div className="grid grid-cols-1 @min-[760px]:grid-cols-[200px_minmax(0,1fr)_auto] gap-x-5 gap-y-2 pb-4">
             <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">Industries<span className="text-rose-500 ml-0.5">*</span></p>
@@ -404,16 +403,15 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
             {fixed.map((c) => <CriterionRow key={c.key} label={c.label} error={errorFor(c.key)}>{control(c.key)}</CriterionRow>)}
           </div>
         )}
-        {targeting && <p className="pt-4 border-t border-slate-100 text-[12px] font-bold uppercase tracking-wider text-slate-500">Premium criteria</p>}
-        {ordered.length === 0 ? (
-          <p className={cx("text-[13.5px] text-slate-500", targeting && "pt-2")}>{targeting ? "No premium criteria. Add MAU, store count, funding stage, business model or category with Add premium criterion." : "No extra criteria. Accounts are matched on industry and your description only."}</p>
+        {!targeting && (ordered.length === 0 ? (
+          <p className="text-[13.5px] text-slate-500">No extra criteria. Accounts are matched on industry and your description only.</p>
         ) : (
-          <div className={cx(targeting && "pt-3")}>
+          <div>
             {ordered.map((c) => (
               <CriterionRow key={c.key} label={c.label} premium={PREMIUM_CRITERIA.has(c.key)} price={priceLabel(c.key)} onRemove={() => remove(c.key)} error={errorFor(c.key)}>{control(c.key)}</CriterionRow>
             ))}
           </div>
-        )}
+        ))}
       </Section>
 
     </div>

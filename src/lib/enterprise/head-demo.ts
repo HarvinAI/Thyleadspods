@@ -31,7 +31,7 @@ export const REJECTION_REASONS = [
   { label: "Not enough business pain", count: 8, pct: 31 },
   { label: "Wrong persona", count: 6, pct: 23 },
   { label: "No buying intent", count: 5, pct: 19 },
-  { label: "Outside ICP", count: 3, pct: 12 },
+  { label: "Outside Target Profile", count: 3, pct: 12 },
   { label: "AE no-show", count: 2, pct: 8 },
   { label: "Other", count: 2, pct: 8 },
 ];

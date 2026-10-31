@@ -109,7 +109,7 @@ function reasonsOf(a: AccountDoc): HomeAccount["reasons"] {
     if (out.length >= 2) return out;
   }
   if ((a.leadCount || 0) > 0) out.push({ kind: "contacts", text: `${a.leadCount} contacts mapped` });
-  if (out.length < 2) out.push({ kind: "fit", text: a.verified ? "Verified ICP account" : "Matches your ICP" });
+  if (out.length < 2) out.push({ kind: "fit", text: a.verified ? "Verified Target Profile match" : "Matches your Target Profile" });
   return out.slice(0, 2);
 }
 

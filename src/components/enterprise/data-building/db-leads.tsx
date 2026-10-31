@@ -74,7 +74,7 @@ function LeadFilters({ data, value, onApply, onClose }: { data: Resp | null; val
             <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-5">
               <Field2 label="Company industry">{multi("acctIndustry", (o?.industries || []).map((x) => x.value), "Select industries")}</Field2>
               <Range label="Company size" min={f.sizeMin || ""} max={f.sizeMax || ""} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={[10, 50, 200, 500, 1000, 2000, 5000, 10000]} fmt={(n) => n.toLocaleString()} />
-              <Field2 label="Company ICP fit (at least)">
+              <Field2 label="Company fit (at least)">
                 <select value={f.fitMin || ""} onChange={(e) => set("fitMin", e.target.value)} className={cx(inputCls, "h-[52px]")}><option value="">Any</option>{[50, 60, 70, 80, 90].map((n) => <option key={n} value={n}>{n}+</option>)}</select>
               </Field2>
             </div>

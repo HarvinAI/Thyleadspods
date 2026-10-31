@@ -100,10 +100,10 @@ export default function WatchlistIcp({ id }: { id: string }) {
     writeSession(icpKey(id), icp);
     try {
       const r = await fetch(`/api/sdr/watchlists/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, icp }) });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't save the ICP"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't save the Target Profile"));
       router.push(`/watchlists/${encodeURIComponent(id)}?step=makers`);
     } catch (e) {
-      toast(false, e instanceof Error ? e.message : "Couldn't save the ICP");
+      toast(false, e instanceof Error ? e.message : "Couldn't save the Target Profile");
       setSaving(false);
     }
   }
@@ -124,7 +124,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
       <Stepper step={3} watchlistId={id} />
       <div className="grid gap-6 @min-[1060px]:grid-cols-[minmax(0,1fr)_400px] items-start">
         <div className="min-w-0">
-          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Decision-Maker ICP Setup</h1>
+          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Decision-Maker Target Profile Setup</h1>
           <p className="text-[15px] text-slate-500 mt-1.5 mb-6">
             Pick the decision-maker roles to target across{" "}
             <span className="font-semibold text-slate-700">{meta ? `${meta.name}’s ${scopeCount} account${scopeCount === 1 ? "" : "s"}` : "this watchlist"}</span>
@@ -208,7 +208,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
         </div>
 
         <aside className="bg-white rounded-2xl border border-slate-200/80 p-6 @min-[1060px]:sticky @min-[1060px]:top-4">
-          <h2 className="text-[18px] font-bold text-slate-900">ICP Summary</h2>
+          <h2 className="text-[18px] font-bold text-slate-900">Target Profile Summary</h2>
           <p className="text-[13.5px] text-slate-500 mt-1">Here’s what we’ll look for across your watchlist accounts.</p>
 
           <div className="flex items-center justify-between mt-6 mb-3">

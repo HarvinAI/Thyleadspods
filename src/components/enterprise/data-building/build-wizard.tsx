@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronDown, Loader2, Pencil, Plus } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { dbPost, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
-import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, icpErrors, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
+import IcpForm, { EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, icpErrors, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
 import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_CREDIT, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_CREDIT, LEAD_FIELDS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
 
 const LEAD_PROFILE = LEAD_FIELDS.filter((f) => f.profile);
 const ACCOUNT_PROFILE = ACCOUNT_FIELDS.filter((f) => f.profile);
@@ -85,13 +85,13 @@ function ProfileModal({ ctx, profile, onClose, onSaved }: { ctx: Ctx; profile: I
     setBusy(true);
     const r = await dbPost(ctx.actor, { action: "saveProfile", profile: { ...(profile || {}), ...draft, id: profile?.id || "", description: draft.customerProfile, rules: [] } });
     setBusy(false);
-    if (!r.ok) { ctx.say(false, String(r.json.error || "Could not save the ICP.")); return; }
-    ctx.say(true, profile ? "ICP updated." : "ICP created.");
+    if (!r.ok) { ctx.say(false, String(r.json.error || "Could not save the Target Profile.")); return; }
+    ctx.say(true, profile ? "Target Profile updated." : "Target Profile created.");
     onSaved(String((r.json.profile as { id?: string } | undefined)?.id || profile?.id || ""));
   }
   return (
-    <Modal title={profile ? `Edit ICP: ${profile.name}` : "New ICP"} subtitle="What a good company looks like. Harvin scores every company 0–100 against this." onClose={onClose} width={980}
-      footer={<><SecondaryButton onClick={onClose}>Cancel</SecondaryButton><PrimaryButton onClick={() => void save()} busy={busy}>{profile ? "Save ICP" : "Create ICP"}</PrimaryButton></>}>
+    <Modal title={profile ? `Edit Target Profile: ${profile.name}` : "New Target Profile"} subtitle="What a good company looks like. Harvin scores every company 0–100 against this." onClose={onClose} width={980}
+      footer={<><SecondaryButton onClick={onClose}>Cancel</SecondaryButton><PrimaryButton onClick={() => void save()} busy={busy}>{profile ? "Save Target Profile" : "Create Target Profile"}</PrimaryButton></>}>
       <IcpForm value={draft} onChange={setDraft} errors={errors} />
     </Modal>
   );
@@ -151,8 +151,6 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       ];
   const cur = steps[Math.min(step, steps.length - 1)]?.key || "upload";
   const final = cleanDraft(journey === "generate" ? withFreeCriteria(icp) : icp);
-  const addons = Array.from(new Set(final.criteria.map((k) => CRITERION_ADDON[k]).filter((k): k is string => !!k)));
-  const creditsNeeded = premiumCreditsNeeded(addons);
 
   const acctRows = useMemo(() => (accounts ? canonicalRows("accounts", accounts) : []), [accounts]);
   const leadRows = useMemo(() => (leads ? canonicalRows("leads", leads) : []), [leads]);
@@ -179,8 +177,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const emailGaps = leads && leadKeys.includes("email") ? leadRows.filter((r) => !r.email).length : 0;
   const liGaps = leads && leadKeys.includes("linkedin_url") ? leadRows.filter((r) => !r.linkedin_url).length : 0;
   const findsLeads = journey === "enrich" && !leadsOnly && !pickMode;
-  const premiumCount = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium).length : 0;
-  const creditCap = (findsLeads ? allAccounts * perAccount * LEAD_CREDIT : 0) + premiumCount * allAccounts;
+  const premiumPerAccount = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium).reduce((n, f) => n + premiumPrice(f.key), 0) : 0;
+  const creditCap = (findsLeads ? allAccounts * perAccount * LEAD_CREDIT : 0) + premiumPerAccount * allAccounts;
   const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps, scoring: true });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
@@ -190,7 +188,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       if (!accounts && !leads) e.upload = "Upload an accounts sheet, a leads sheet, or both.";
       const probs = [...(accounts ? uploadProblems("accounts", accounts) : []), ...(leads ? uploadProblems("leads", leads) : [])];
       if (probs.length) e.upload = probs[0];
-      if (scoring && !profileId) e.profile = "Choose the ICP to score against, or untick scoring.";
+      if (scoring && !profileId) e.profile = "Choose the Target Profile to score against, or untick scoring.";
     }
     if (key === "titles" && titles.length === 0) e.titles = "Add at least one lead title.";
     if (key === "target") { if (journey === "generate" && !targetSource) e.targetSource = "Start a new target profile or choose a saved one."; else Object.assign(e, targetingErrors(withFreeCriteria(icp))); }
@@ -228,7 +226,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: true, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
+      ? { journey, scoring: true, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, profileFields: { leads: [], accounts: [] } }
       : {
         journey, scoring, profileId: scoring ? profileId : "", leadMode: leadsOnly ? "none" : scoring ? leadMode : "all",
         icp: { titles: leadsOnly ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
@@ -245,7 +243,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
     if (!r?.ok) {
-      if (j.code === "insufficient_credits") { setNoCredits({ need: Number(j.need) || creditsNeeded, balance: Number(j.balance) || 0 }); return; }
+      if (j.code === "insufficient_credits") { setNoCredits({ need: Number(j.need) || 0, balance: Number(j.balance) || 0 }); return; }
       ctx.say(false, j.error || "Could not start.");
       return;
     }
@@ -319,23 +317,23 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     <section className="bg-white rounded-xl border border-slate-200 px-5 py-4">
       <label className="flex items-start gap-3 cursor-pointer">
         <input type="checkbox" checked={scoring} onChange={(e) => setScoring(e.target.checked)} className="mt-1 w-4 h-4 accent-[#C94C1E]" />
-        <span><span className="block text-[14px] font-semibold text-slate-900">Also score the companies against your ICP</span>
+        <span><span className="block text-[14px] font-semibold text-slate-900">Also score the companies against your Target Profile</span>
           <span className="block text-[13px] text-slate-500">Each company gets a 0–100 fit score, so you can filter down to the best fits. Company details are filled either way.</span></span>
       </label>
       {scoring && (
         <div className="mt-3.5 pl-7 flex flex-wrap items-center gap-2">
           {profiles.length > 0 ? (
             <span className="relative">
-              <select value={profileId} onChange={(e) => { setProfileId(e.target.value || "-"); setTitlesTouched(false); }} aria-label="ICP to score against"
+              <select value={profileId} onChange={(e) => { setProfileId(e.target.value || "-"); setTitlesTouched(false); }} aria-label="Target Profile to score against"
                 className={cx("appearance-none h-10 min-w-[260px] pl-3.5 pr-9 rounded-lg border bg-white text-[13.5px] font-medium text-slate-800 focus:outline-none focus:border-[#C94C1E]", errors.profile ? "border-rose-300" : "border-slate-300")}>
-                <option value="">Choose an ICP…</option>
+                <option value="">Choose a Target Profile…</option>
                 {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
               <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             </span>
-          ) : <span className="text-[13px] text-slate-600">You don&apos;t have an ICP yet.</span>}
-          {profile && <button type="button" onClick={() => setModal("edit")} className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={14} />Edit ICP</button>}
-          <button type="button" onClick={() => setModal("new")} className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><Plus size={15} />New ICP</button>
+          ) : <span className="text-[13px] text-slate-600">You don&apos;t have a Target Profile yet.</span>}
+          {profile && <button type="button" onClick={() => setModal("edit")} className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={14} />Edit Target Profile</button>}
+          <button type="button" onClick={() => setModal("new")} className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><Plus size={15} />New Target Profile</button>
           {profile && <span className="w-full text-[12.5px] text-slate-500">{[profile.industries.slice(0, 3).join(", "), profile.locations.slice(0, 2).join(", "), range(profile.sizeMin, profile.sizeMax, false, " employees")].filter(Boolean).join(" · ")}</span>}
           {errors.profile && <p className="w-full text-[12.5px] text-rose-600">{errors.profile}</p>}
         </div>
@@ -390,10 +388,10 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
             <span className="relative">
               <select id="icp-start-from" value={startFrom} onChange={(e) => pickStart(e.target.value)}
                 className={cx("appearance-none h-10 min-w-[300px] max-w-full pl-3.5 pr-9 rounded-lg border bg-white text-[13.5px] font-medium text-slate-800 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15", errors.targetSource ? "border-rose-300" : "border-slate-300")}>
-                {!targetSource && <option value="">Choose a saved ICP or start new…</option>}
+                {!targetSource && <option value="">Choose a saved Target Profile or start new…</option>}
                 <option value={NEW_TARGET}>New target profile</option>
                 {profiles.length > 0 && (
-                  <optgroup label="Saved ICPs">
+                  <optgroup label="Saved Target Profiles">
                     {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </optgroup>
                 )}
@@ -453,7 +451,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                   {accounts && <Row k="Accounts sheet" v={<>{accounts.fileName} · {acctRows.length.toLocaleString()} accounts<br /><span className="text-slate-500 text-[12.5px]">{acctCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
                   {leads && <Row k="Leads sheet" v={<>{leads.fileName} · {leadRows.length.toLocaleString()} leads{fromLeads ? ` (${fromLeads} companies from leads)` : ""}<br /><span className="text-slate-500 text-[12.5px]">{leadCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
                   <Row k="Fields to fill" v={gaps.length ? gaps.map((c) => `${c.kind} ${c.label.toLowerCase()} (${c.column ? `${100 - c.pct}% empty` : "missing"})`).join(", ") : "None"} />
-                  <Row k="Scoring" v={scoring ? `On, against ${profile?.name || "your ICP"}` : "Off"} />
+                  <Row k="Scoring" v={scoring ? `On, against ${profile?.name || "your Target Profile"}` : "Off"} />
                   {!leadsOnly && <Row k="Job titles" v={titles.map((t, i) => `${i + 1}. ${t}`).join("  ")} />}
                    {!leadsOnly && <Row k="People per company" v={pickMode ? `Up to ${perAccount} at each company you pick` : `Up to ${perAccount}`} />}
                   {!leadsOnly && <Row k="Lead location" v={leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"} />}
@@ -467,21 +465,18 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
               <dl>
                 {journey === "enrich" ? (
                   <>
-                    <Row k="Accounts" v={`${allAccounts.toLocaleString()}, details filled${scoring ? " and each scored against your ICP" : ""}`} />
+                    <Row k="Accounts" v={`${allAccounts.toLocaleString()}, details filled${scoring ? " and each scored against your Target Profile" : ""}`} />
                     {!leadsOnly && <Row k="Leads" v={pickMode ? "None yet. You pick the accounts after scoring" : `Up to ${perAccount} per account, following your title order`} />}
                     {leads && <Row k="Your leads" v={[`${leadRows.length.toLocaleString()} linked to their accounts`, liGaps ? `LinkedIn searched for ${liGaps.toLocaleString()}` : "", emailGaps ? `emails searched for ${emailGaps.toLocaleString()}` : ""].filter(Boolean).join("; ")} />}
                   </>
                 ) : (
                   <>
-                    <Row k="Accounts" v="Every company that matches your ICP, each scored 0–100. Companies already found by earlier lists for this ICP are skipped." />
+                    <Row k="Accounts" v="Every company that matches your Target Profile, each scored 0–100. Companies already found by earlier lists for this Target Profile are skipped." />
                     <Row k="Leads" v="None yet. After Harvin finds and scores the accounts, you pick the ones you want and choose the job titles, people location and lead details." />
-                    <Row k="Add-on columns" v={addons.length ? ACCOUNT_FIELDS.filter((f) => addons.includes(f.key)).map((f) => f.label).join(", ") : "None"} />
-                    <Row k="Credits" v={`Accounts are free.${addons.length ? ` Premium criteria: ${ACCOUNT_FIELDS.filter((f) => addons.includes(f.key)).map((f) => `${f.label} ${premiumPrice(f.key)}`).join(" + ")} credit${addons.reduce((n, k) => n + premiumPrice(k), 0) === 1 ? "" : "s"} per account where a value is found.` : ""} Leads cost 0.5 credit each, charged when you find them.`} />
-                    {creditsNeeded > 0 && <Row k="Credits needed to start" v={<>{creditsNeeded.toLocaleString()} credits<br /><span className="text-slate-500 text-[12.5px]">Enough for the premium criteria on the first {PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts. The list won&apos;t start with less.</span></>} />}
                     <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                   </>
                 )}
-                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus 1–3 per email found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">Accounts are free. Each lead found costs 0.5 credit, and each premium column (Category, MAU, Business Model, Store Count) costs 1 credit per account where a value is found. Nothing is charged when nothing is found.</span></>} />
+                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus 1–3 per email found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? "Accounts are free. Each lead found costs 0.5 credit. Premium columns cost per account where a value is found: Category, Business Model and MAU 1 credit; Store Count and Funding Stage 2 credits. Nothing is charged when nothing is found." : "Accounts are free. Each lead found costs 0.5 credit, charged when you find them. Add more columns later from the list with Enrich more columns."}</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding; the job starts when it's back." : ""}`} />
               </dl>
             </Section>
@@ -499,11 +494,11 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
 
       {noCredits && (
         <Modal title="Insufficient credits" subtitle="This list can't start with your current balance." onClose={() => setNoCredits(null)} width={520}
-          footer={<><SecondaryButton onClick={() => setNoCredits(null)}>Change criteria</SecondaryButton><PrimaryButton onClick={() => { window.location.href = "/profile?tab=billing"; }}>Add credits</PrimaryButton></>}>
+          footer={<><SecondaryButton onClick={() => setNoCredits(null)}>Close</SecondaryButton><PrimaryButton onClick={() => { window.location.href = "/profile?tab=billing"; }}>Add credits</PrimaryButton></>}>
           <div className="space-y-3 text-[13.5px] text-slate-700">
-            <p>Your premium criteria ({ACCOUNT_FIELDS.filter((f) => addons.includes(f.key)).map((f) => f.label).join(", ")}) need up to <strong>{noCredits.need.toLocaleString()} credits</strong> for the first {PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts.</p>
+            {noCredits.need > 0 && <p>This list needs up to <strong>{noCredits.need.toLocaleString()} credits</strong> to start.</p>}
             <p>Your team has <strong>{noCredits.balance.toLocaleString()} credits</strong> left.</p>
-            <p className="text-slate-500 text-[12.5px]">Remove some premium criteria, or add credits from Account &amp; Billing, then try again.</p>
+            <p className="text-slate-500 text-[12.5px]">Add credits from Account &amp; Billing, then try again.</p>
           </div>
         </Modal>
       )}

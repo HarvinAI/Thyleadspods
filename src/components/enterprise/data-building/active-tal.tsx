@@ -35,7 +35,7 @@ type Filters = Record<string, string>;
 
 const COLS: Array<{ key: string; label: string; sort?: string; always?: boolean }> = [
   { key: "company", label: "Company", sort: "name", always: true },
-  { key: "profile", label: "ICP Profile" },
+  { key: "profile", label: "Target Profile" },
   { key: "fit", label: "Fit Score", sort: "score" },
   { key: "priority", label: "Priority", sort: "priority" },
   { key: "owner", label: "Owner", sort: "owner" },
@@ -175,7 +175,7 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
           )}
           {sec === "tal" && (
             <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-5">
-              <Field2 label="ICP Profile">
+              <Field2 label="Target Profile">
                 <TagInput value={split(f.profile).map((id) => profiles?.find((p) => p.id === id)?.name || id)}
                   onChange={(names) => set("profile", join(names.map((n) => profiles?.find((p) => p.name === n)?.id || "").filter(Boolean)))}
                   options={(profiles || []).map((p) => p.name)} placeholder="Select profiles" />
@@ -301,7 +301,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
           <div>
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Include in export</p>
             <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 gap-x-4 gap-y-2.5">
-              {box("account", "Account information")}{box("icp", "ICP information")}{box("scores", "Fit & priority scores")}{box("signals", "Signals")}
+              {box("account", "Account information")}{box("icp", "Target Profile information")}{box("scores", "Fit & priority scores")}{box("signals", "Signals")}
               {box("owner", "Owner & territory")}{box("fields", "Uploaded sheet fields")}
             </div>
           </div>
@@ -450,7 +450,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
       {filters.card === "review" && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">
-          <span className="flex-1">Showing Target List companies that no longer meet your ICP or are missing key data.</span>
+          <span className="flex-1">Showing Target List companies that no longer meet your Target Profile or are missing key data.</span>
           <button type="button" onClick={() => setF("card", "")} className="font-semibold underline underline-offset-2">Show all</button>
         </div>
       )}
@@ -462,7 +462,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
-          <FilterSelect label="ICP" value={split(filters.profile).length === 1 ? filters.profile : ""} onChange={(v) => setF("profile", v)} allLabel="All" options={(data?.profileOptions || []).map((p) => ({ value: p.id, label: p.name }))} />
+          <FilterSelect label="Target Profile" value={split(filters.profile).length === 1 ? filters.profile : ""} onChange={(v) => setF("profile", v)} allLabel="All" options={(data?.profileOptions || []).map((p) => ({ value: p.id, label: p.name }))} />
           <FilterSelect label="Owner" value={split(filters.owner).length === 1 ? filters.owner : ""} onChange={(v) => setF("owner", v)} allLabel="Anyone" options={ownerOpts} />
           <FilterSelect label="Territory" value={split(filters.territory).length === 1 ? filters.territory : ""} onChange={(v) => setF("territory", v)} allLabel="All" options={(data?.options.territories || []).map((t) => ({ value: t.value, label: t.value, count: t.count }))} />
           <FilterSelect label="Fit" value={fitOpts.some((o) => o.value === fitVal) ? fitVal : ""} allLabel="Any"
@@ -496,7 +496,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
             {head && <Btn variant="primary" onClick={() => { setTarget(selected); setModal("assign"); }} icon={<UserCog size={14} />} className="h-8 px-3 text-[12.5px]">Assign</Btn>}
             {(["high", "medium", "low"] as TalPriority[]).map((p) => <Btn key={p} onClick={() => setPrio(selected, p)} icon={<Flag size={13} />} className="h-8 px-3 text-[12.5px] capitalize">{p}</Btn>)}
-            <Btn onClick={() => { setTarget(selected); setModal("move"); }} icon={<Shuffle size={14} />} className="h-8 px-3 text-[12.5px]">Move to ICP</Btn>
+            <Btn onClick={() => { setTarget(selected); setModal("move"); }} icon={<Shuffle size={14} />} className="h-8 px-3 text-[12.5px]">Move to Target Profile</Btn>
             <Btn onClick={() => { setTarget(selected); setModal("replace"); }} icon={<Repeat size={14} />} className="h-8 px-3 text-[12.5px]">Replace</Btn>
             <Btn onClick={() => setModal("export")} icon={<Download size={14} />} className="h-8 px-3 text-[12.5px]" title="Export · 1 credit per account">Export</Btn>
             <Btn variant="danger" onClick={() => remove(selected)} icon={<UserMinus size={14} />} className="h-8 px-3 text-[12.5px]">Remove from TAL</Btn>
@@ -538,7 +538,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
                         <KebabMenu trigger={<MoreVertical size={17} />} items={[
                           { label: "View company", icon: Eye, onClick: () => ctx.openAccount(r) },
                           { label: "Assign", icon: UserCog, hidden: !head, onClick: () => { setTarget([r]); setModal("assign"); } },
-                          { label: "Move to ICP", icon: Shuffle, onClick: () => { setTarget([r]); setModal("move"); } },
+                          { label: "Move to Target Profile", icon: Shuffle, onClick: () => { setTarget([r]); setModal("move"); } },
                           { label: "Replace", icon: Repeat, onClick: () => { setTarget([r]); setModal("replace"); } },
                           { label: "Remove from Target List", icon: UserMinus, onClick: () => remove([r]) },
                           { label: "Add to DNC", icon: ShieldBan, danger: true, onClick: () => addDnc(ctx, [r]) },

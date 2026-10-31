@@ -110,7 +110,7 @@ export default function Overview({ ctx, data, loading, error, onStart }: { ctx: 
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
           <h3 className="px-5 pt-5 pb-2 text-[17px] font-bold text-slate-900">Needs your attention</h3>
           <div className="divide-y divide-slate-100 pb-2">
-            <Attention icon={Sparkles} cls="bg-indigo-50 text-indigo-600" count={a?.recommendations || 0} title="new companies match your ICP" sub="High fit companies ready for review" action="Review Recommendations" onClick={() => ctx.go("candidates", { status: "relevant" })} />
+            <Attention icon={Sparkles} cls="bg-indigo-50 text-indigo-600" count={a?.recommendations || 0} title="new companies match your Target Profile" sub="High fit companies ready for review" action="Review Recommendations" onClick={() => ctx.go("candidates", { status: "relevant" })} />
             <Attention icon={TriangleAlert} cls="bg-amber-50 text-amber-600" count={a?.review || 0} title="Target List companies need review" sub="No longer meet criteria or missing key data" action="Review Companies" onClick={() => ctx.go("tal", { card: "review" })} />
             <Attention icon={UserRoundSearch} cls="bg-rose-50 text-rose-600" count={a?.noStakeholders || 0} title="companies have no relevant people" sub="Find and map key contacts" action="Find People" onClick={() => ctx.go("tal", { card: "nostake" })} />
           </div>

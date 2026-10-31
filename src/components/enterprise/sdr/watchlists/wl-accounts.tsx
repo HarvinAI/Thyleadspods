@@ -207,9 +207,9 @@ export default function WatchlistAccounts({ id }: { id: string }) {
           <div className="flex flex-col items-end">
             <button type="button" disabled={!meta || meta.count === 0} onClick={continueToIcp}
               className="inline-flex items-center gap-1.5 h-11 pl-5 pr-4 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-50">
-              Continue to ICP Setup<ChevronRight size={18} />
+              Continue to Target Profile Setup<ChevronRight size={18} />
             </button>
-            <span className="text-[12px] text-slate-600 mt-1.5">{selected.size > 0 ? `${selected.size} selected for ICP setup` : "select accounts for ICP setup"}</span>
+            <span className="text-[12px] text-slate-600 mt-1.5">{selected.size > 0 ? `${selected.size} selected for Target Profile setup` : "select accounts for Target Profile setup"}</span>
           </div>
         </div>
       </div>

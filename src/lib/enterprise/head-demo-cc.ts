@@ -67,7 +67,7 @@ export const AE_REASONS = [
   { label: "Not enough business pain", count: 8, pct: 31, color: "#EF4444" },
   { label: "Wrong persona", count: 6, pct: 23, color: "#F87171" },
   { label: "No buying intent", count: 5, pct: 19, color: "#A78BFA" },
-  { label: "Outside ICP", count: 3, pct: 12, color: "#C4B5FD" },
+  { label: "Outside Target Profile", count: 3, pct: 12, color: "#C4B5FD" },
   { label: "AE no-show", count: 2, pct: 8, color: "#CBD5E1" },
   { label: "Duplicate / existing opp", count: 1, pct: 4, color: "#CBD5E1" },
   { label: "Other", count: 1, pct: 4, color: "#CBD5E1" },
@@ -85,7 +85,7 @@ export const RECENT_REJECTED = [
   { account: "CloudCo", sdr: "Marcus Hale", date: "Sep 14", reason: "Not enough business pain" },
   { account: "Thyleads", sdr: "Rohan Jain", date: "Sep 12", reason: "Wrong persona" },
   { account: "Acme Corp", sdr: "Marcus Hale", date: "Sep 10", reason: "No buying intent" },
-  { account: "InnovateTech", sdr: "Rohan Jain", date: "Sep 9", reason: "Outside ICP" },
+  { account: "InnovateTech", sdr: "Rohan Jain", date: "Sep 9", reason: "Outside Target Profile" },
   { account: "Nimbus Inc", sdr: "Marcus Hale", date: "Sep 6", reason: "Not enough business pain" },
 ];
 

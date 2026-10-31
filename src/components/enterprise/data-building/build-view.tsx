@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Columns3, Download, ExternalLink, Filter, Loader2, Play, Plus, Search, Square, Users, X,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Play, Plus, Search, Square, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { LinkedInGlyph, Pager, downloadCsvOrError } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, ColResizer, EnrichCompanies, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, ColResizer, EnrichColumnsButton, EnrichCompanies, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
@@ -18,6 +18,7 @@ import { TitlesField } from "@/components/enterprise/data-building/icp-form";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
 import { DEFAULT_TITLES, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
+import { FilterSidebar, FilterToggleButton, chipsFor, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
 
 type Stage = { key: string; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: string | null; endedAt: string | null };
 export type Run = {
@@ -37,6 +38,7 @@ type Results = {
   coverage?: { accounts: Cover[]; leads: Cover[]; accountTotal: number; leadTotal: number };
   run: Run; accountFields: Array<{ key: string; label: string; extra?: boolean; inRun?: boolean }>; leadFields: Array<{ key: string; label: string }>;
   counts: { all: number; fit: number; medium?: number; low?: number; notRelevant?: number; review?: number; excluded: number; added: number }; total: number; page: number; pages: number; per: number; items: Item[];
+  facets?: FacetCounts;
 };
 
 const live = (s: string) => s === "queued" || s === "running";
@@ -157,7 +159,6 @@ function CellView({ c, link }: { c: Cell | undefined; link?: boolean }) {
 const DEFAULT_ACCT = ["industry", "employee_count", "annual_revenue", "location", "country"];
 const COL_LABEL: Record<string, string> = { employee_count: "Employees", annual_revenue: "Revenue", location: "Headquarters" };
 const FIT_OPTIONS: Array<[string, string]> = [["all", "All"], ["strong", "Strong fit"], ["medium", "Medium fit"], ["low", "Low fit"]];
-type ColFilter = { key: string; value: string };
 
 function PeopleStack({ leads }: { leads: Lead[] }) {
   const shown = leads.slice(0, 3);
@@ -170,65 +171,6 @@ function PeopleStack({ leads }: { leads: Lead[] }) {
   );
 }
 
-function FilterButton({ columns, value, onApply }: { columns: Array<{ key: string; label: string }>; value: ColFilter[]; onApply: (next: ColFilter[]) => void }) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<ColFilter[]>([]);
-  const hasLeads = value.find((f) => f.key === "has_leads")?.value || "";
-  const draftLeads = draft.find((f) => f.key === "has_leads")?.value || "";
-  const draftText = draft.filter((f) => f.key !== "has_leads");
-  const show = () => { setDraft(value.length ? value : [{ key: columns[0]?.key || "company_name", value: "" }]); setOpen(true); };
-  const setText = (i: number, patch: Partial<ColFilter>) => setDraft([...draftText.map((f, j) => (j === i ? { ...f, ...patch } : f)), ...(draftLeads ? [{ key: "has_leads", value: draftLeads }] : [])]);
-  const removeText = (i: number) => setDraft([...draftText.filter((_, j) => j !== i), ...(draftLeads ? [{ key: "has_leads", value: draftLeads }] : [])]);
-  const addText = () => setDraft([...draftText, { key: columns[0]?.key || "company_name", value: "" }, ...(draftLeads ? [{ key: "has_leads", value: draftLeads }] : [])]);
-  const setLeads = (v: string) => setDraft([...draftText, ...(v ? [{ key: "has_leads", value: v }] : [])]);
-  const apply = () => { onApply(draft.map((f) => ({ key: f.key, value: f.value.trim() })).filter((f) => f.value)); setOpen(false); };
-  const n = value.length;
-  return (
-    <div className="relative">
-      <button type="button" onClick={() => (open ? setOpen(false) : show())} className={cx("h-11 px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", n ? "border-[#E9B8A3] bg-[#FFFAF7] text-[#C94C1E]" : open ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
-        <Filter size={14} />Filter{n > 0 && <span className="ml-0.5 h-5 min-w-5 px-1.5 rounded-full bg-[#C94C1E] text-white text-[11px] font-bold grid place-items-center tabular-nums">{n}</span>}
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 mt-1.5 z-30 w-[min(440px,calc(100vw-32px))] bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)]">
-            <div className="px-4 pt-3.5 pb-2 flex items-center justify-between">
-              <p className="text-[13.5px] font-semibold text-slate-900">Filter companies</p>
-              {hasLeads || n ? <button type="button" onClick={() => { onApply([]); setOpen(false); }} className="text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear all</button> : null}
-            </div>
-            <div className="px-4 space-y-2 max-h-[50vh] overflow-y-auto">
-              {draftText.map((f, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <select value={f.key} onChange={(e) => setText(i, { key: e.target.value })} aria-label="Column" className="h-9 w-[150px] shrink-0 px-2 rounded-lg border border-slate-200 bg-white text-[12.5px] text-slate-700 focus:outline-none focus:border-[#C94C1E]">
-                    {columns.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-                  </select>
-                  <span className="text-[12px] text-slate-400 shrink-0">contains</span>
-                  <input value={f.value} onChange={(e) => setText(i, { value: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") apply(); }} placeholder="Value" aria-label="Value"
-                    className="h-9 flex-1 min-w-0 px-2.5 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#C94C1E]" />
-                  <button type="button" onClick={() => removeText(i)} aria-label="Remove condition" className="w-8 h-8 shrink-0 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={14} /></button>
-                </div>
-              ))}
-              <button type="button" onClick={addText} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#C94C1E] hover:underline"><Plus size={13} />Add condition</button>
-              <div className="flex items-center gap-2 pt-2 pb-1 border-t border-slate-100">
-                <span className="text-[12.5px] font-medium text-slate-700 w-[150px] shrink-0">Has leads</span>
-                <div className="inline-flex rounded-lg border border-slate-200 p-0.5">
-                  {[["", "Any"], ["yes", "Yes"], ["no", "No"]].map(([k, l]) => (
-                    <button key={k} type="button" onClick={() => setLeads(k)} className={cx("h-7 px-3 rounded-md text-[12.5px] font-semibold", draftLeads === k ? "bg-[#FEF3EE] text-[#C94C1E]" : "text-slate-500 hover:text-slate-800")}>{l}</button>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 px-4 py-3 mt-2 border-t border-slate-100">
-              <Btn onClick={() => setOpen(false)} className="h-9 px-3 text-[12.5px]">Cancel</Btn>
-              <Btn variant="primary" onClick={apply} className="h-9 px-4 text-[12.5px]">Apply filters</Btn>
-            </div>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx; id: string; run: Run; onReopened: () => void; finding?: Set<string> | null; refresh?: number }) {
   const cw = useColumnWidths("list-companies");
   const [leadForm, setLeadForm] = useState(false);
@@ -238,22 +180,29 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
   const [data, setData] = useState<Results | null>(null);
-  const [colFilters, setColFilters] = useState<ColFilter[]>([]);
+  const [filters, setFilters] = useState<AccountFilters>({});
+  const [sideOpen, setSideOpen] = useState(true);
+  const [loadedKey, setLoadedKey] = useState("");
   const [picked, setPicked] = useState<Map<string, number>>(new Map());
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [allBusy, setAllBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [colsOpen, setColsOpen] = useState(false);
   const [colPrefs, setColPrefs] = useState<{ on: string[]; off: string[] }>({ on: [], off: [] });
   const colPrefKey = `db.list.cols.${ctx.actor}`;
   useEffect(() => {
     const t = window.setTimeout(() => { try { const v = JSON.parse(localStorage.getItem(colPrefKey) || "null"); if (v && Array.isArray(v.on) && Array.isArray(v.off)) setColPrefs(v); } catch {} }, 0);
     return () => window.clearTimeout(t);
   }, [colPrefKey]);
+  useEffect(() => {
+    const t = window.setTimeout(() => { if (window.matchMedia("(max-width: 1023px)").matches) setSideOpen(false); }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
   const saveColPrefs = (next: { on: string[]; off: string[] }) => { setColPrefs(next); try { localStorage.setItem(colPrefKey, JSON.stringify(next)); } catch {} };
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  const fParam = colFilters.length ? JSON.stringify(colFilters) : "";
+  const fParam = serializeFilters(filters);
+  const chips = chipsFor(filters);
+  const applyFilters = (next: AccountFilters) => { setFilters(next); setPage(1); };
   const resultsUrl = (view: "results" | "leads", extra: Record<string, string>) => `/api/data-building/builds?${new URLSearchParams({ actor: ctx.actor, view, id, q: debQ, filter: view === "results" ? filter : "", ...(view === "results" && fParam ? { f: fParam } : {}), ...extra }).toString()}`;
   async function selectAllAccounts() {
     setAllBusy(true);
@@ -270,7 +219,8 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   useEffect(() => {
     let off = false;
     const sp = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per), ...(fParam ? { f: fParam } : {}) });
-    fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).then((j: Results) => { if (!off && j.items) setData(j); }).catch(() => null);
+    const k = sp.toString();
+    fetch(`/api/data-building/builds?${k}`, { cache: "no-store" }).then((r) => r.json()).then((j: Results) => { if (!off && j.items) setData(j); }).catch(() => null).finally(() => { if (!off) setLoadedKey(k); });
     return () => { off = true; };
   }, [ctx.actor, id, debQ, filter, page, per, fParam, refresh]);
 
@@ -278,23 +228,24 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const selectable = items.filter((i) => !i.inTal && !i.excluded);
   const allOn = selectable.length > 0 && selectable.every((i) => picked.has(i.domain));
   const allCols = useMemo(() => (data?.accountFields || []).filter((f) => f.key !== "company_linkedin_url").map((f) => ({ ...f, label: COL_LABEL[f.key] || f.label })), [data]);
-  const defaultOn = (f: { key: string; inRun?: boolean; extra?: boolean }) => DEFAULT_ACCT.includes(f.key) || (!!f.inRun && !!f.extra);
-  const isOn = (f: { key: string; inRun?: boolean; extra?: boolean }) => (colPrefs.off.includes(f.key) ? false : colPrefs.on.includes(f.key) || defaultOn(f));
   const fields = useMemo(() => {
     const on = allCols.filter((f) => (colPrefs.off.includes(f.key) ? false : colPrefs.on.includes(f.key) || DEFAULT_ACCT.includes(f.key) || (!!f.inRun && !!f.extra)));
     const base = DEFAULT_ACCT.map((k) => on.find((f) => f.key === k)).filter((f): f is (typeof on)[number] => !!f);
     return [...base, ...on.filter((f) => !DEFAULT_ACCT.includes(f.key))];
   }, [allCols, colPrefs]);
-  const toggleCol = (f: { key: string; inRun?: boolean; extra?: boolean }) => {
-    const nowOn = isOn(f);
-    const on = colPrefs.on.filter((k) => k !== f.key);
-    const off = colPrefs.off.filter((k) => k !== f.key);
-    if (nowOn) off.push(f.key); else if (!defaultOn(f)) on.push(f.key);
-    saveColPrefs({ on, off });
-  };
-  const filterCols = useMemo(() => [{ key: "company_name", label: "Company name" }, { key: "domain", label: "Domain" }, ...fields.map((f) => ({ key: f.key, label: f.label }))], [fields]);
+  const loadingKey = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per), ...(fParam ? { f: fParam } : {}) }).toString();
   const c = data?.counts;
   const leadsFound = run.counts.leadsFound || 0;
+
+  async function addColumns(keys: string[]): Promise<boolean> {
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "addColumns", id, columns: keys }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    ctx.say(!!r?.ok, j.message || j.error || "Could not add those columns.");
+    if (!r?.ok) return false;
+    saveColPrefs({ on: Array.from(new Set([...colPrefs.on, ...keys])), off: colPrefs.off.filter((k) => !keys.includes(k)) });
+    onReopened();
+    return true;
+  }
 
   async function findLeads(lead?: LeadDetails) {
     if (picked.size === 0) { ctx.say(false, "Select the accounts you want leads for."); return; }
@@ -336,7 +287,12 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
       )}
       {run.message && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 flex items-center gap-2"><CircleAlert size={15} />{run.message}</p>}
 
-      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+      {filter !== "leads" && sideOpen && (
+        <FilterSidebar value={filters} onChange={applyFilters} facets={data?.facets} loading={loadedKey !== loadingKey} onClose={() => setSideOpen(false)} defaultOpen={["industry"]}
+          sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "leads"]} />
+      )}
+      <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
           <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[360px] focus-within:border-[#C94C1E]">
             <Search size={16} className="text-slate-400 shrink-0" />
@@ -356,27 +312,10 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               </label>
             );
           })()}
-          {filter !== "leads" && <FilterButton columns={filterCols} value={colFilters} onApply={(next) => { setColFilters(next); setPage(1); }} />}
+          {filter !== "leads" && <FilterToggleButton value={filters} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />}
           {filter !== "leads" && (
-            <div className="relative">
-              <button type="button" onClick={() => setColsOpen((o) => !o)} className={cx("h-11 px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", colsOpen ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
-                <Columns3 size={14} />Columns
-              </button>
-              {colsOpen && (
-                <>
-                  <div className="fixed inset-0 z-20" onClick={() => setColsOpen(false)} />
-                  <div className="absolute left-0 mt-1.5 z-30 w-64 max-h-[60vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-2">
-                    {allCols.map((f) => (
-                      <label key={f.key} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] text-slate-700 cursor-pointer hover:bg-slate-50">
-                        <Checkbox label={f.label} checked={isOn(f)} onChange={() => toggleCol(f)} />{f.label}
-                      </label>
-                    ))}
-                    <button type="button" onClick={() => saveColPrefs({ on: allCols.map((f) => f.key), off: [] })} className="w-full text-left px-3.5 pt-2 mt-1 border-t border-slate-100 text-[12.5px] font-semibold text-[#C94C1E]">Show all columns</button>
-                    <button type="button" onClick={() => saveColPrefs({ on: [], off: [] })} className="w-full text-left px-3.5 pt-1.5 text-[12.5px] font-semibold text-slate-500">Reset to default</button>
-                  </div>
-                </>
-              )}
-            </div>
+            <EnrichColumnsButton className="h-11" added={allCols.filter((f) => f.inRun).map((f) => f.key)} accounts={c?.all || 0} scope="every account in this list, strong fits first"
+              disabled={live(run.status)} disabledNote="This list is still being built. Add columns when it finishes." onEnrich={addColumns} />
           )}
           {filledLabel && (
             <button type="button" onClick={() => pick("all")} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-slate-300 bg-slate-50 text-[13px] font-semibold text-slate-700 hover:bg-slate-100">
@@ -405,15 +344,15 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </div>
           </div>
         </div>
-        {filter !== "leads" && colFilters.length > 0 && (
+        {filter !== "leads" && chips.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50/50">
-            {colFilters.map((f, i) => (
-              <span key={`${f.key}-${i}`} className="inline-flex items-center gap-1.5 h-8 pl-3 pr-1.5 rounded-full border border-[#F0C9B5] bg-[#FFFAF7] text-[12.5px] text-slate-700">
-                <b className="font-semibold text-slate-900">{f.key === "has_leads" ? "Has leads" : filterCols.find((x) => x.key === f.key)?.label || f.key}</b>{f.key === "has_leads" ? (f.value === "yes" ? "yes" : "no") : <>contains “{f.value}”</>}
-                <button type="button" onClick={() => { setColFilters(colFilters.filter((_, j) => j !== i)); setPage(1); }} aria-label="Remove filter" className="w-5 h-5 grid place-items-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700"><X size={12} /></button>
+            {chips.map((ch) => (
+              <span key={ch.id} className="inline-flex items-center gap-1.5 h-8 pl-3 pr-1.5 rounded-full border border-[#F0C9B5] bg-[#FFFAF7] text-[12.5px] font-medium text-slate-800">
+                {ch.label}
+                <button type="button" onClick={() => applyFilters(ch.remove())} aria-label={`Remove ${ch.label}`} className="w-5 h-5 grid place-items-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700"><X size={12} /></button>
               </span>
             ))}
-            <button type="button" onClick={() => { setColFilters([]); setPage(1); }} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
+            <button type="button" onClick={() => applyFilters({})} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
           </div>
         )}
         {filter === "leads" ? <LeadsTable ctx={ctx} id={id} q={debQ} run={run} /> : (<>
@@ -425,7 +364,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && selectable.some((i) => picked.has(i.domain))}
                 onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) selectable.forEach((i) => n.delete(i.domain)); else selectable.forEach((i) => n.set(i.domain, i.leads.length)); return n; })} /></th>
               <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th>
-              <th className="px-4 py-3" style={cw.colStyle("fit")}>ICP fit<ColResizer {...cw.handle("fit")} /></th>
+              <th className="px-4 py-3" style={cw.colStyle("fit")}>Fit<ColResizer {...cw.handle("fit")} /></th>
               {fields.map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap" style={cw.colStyle(f.key)}>{f.label}<ColResizer {...cw.handle(f.key)} /></th>)}
               <th className="px-4 py-3" style={cw.colStyle("people")}>People<ColResizer {...cw.handle("people")} /></th>
               <th className="px-4 py-3" style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>
@@ -489,6 +428,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
         {data && data.total > 0 && <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />}
         </>)}
       </section>
+      </div>
 
       {leadForm && <LeadDetailsModal run={run} count={picked.size} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
       {filter !== "leads" && picked.size > 0 && (
@@ -665,7 +605,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
               {!running && run.discover && !run.discover.exhausted && run.status !== "cancelled" && (
                 <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
-                  title={`Loads the next 1,000 companies that match this ICP, skipping every company already in this list. Accounts are free; each lead found costs 0.5 credit.`}>
+                  title={`Loads the next 1,000 companies that match this Target Profile, skipping every company already in this list. Accounts are free; each lead found costs 0.5 credit.`}>
                   Load more accounts
                 </Btn>
               )}

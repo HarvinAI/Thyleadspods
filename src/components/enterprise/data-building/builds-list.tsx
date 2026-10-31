@@ -100,9 +100,9 @@ const keyOpen = (onOpen: () => void) => (e: React.KeyboardEvent) => { if (e.key 
 
 function EditButton({ onEdit }: { onEdit: () => void }) {
   return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit ICP" aria-label="Edit ICP"
+    <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit Target Profile" aria-label="Edit Target Profile"
       className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-slate-600 hover:text-[#C94C1E] hover:border-[#F0C9B5] hover:bg-[#FDF1EB] transition-colors">
-      <Pencil size={13} />Edit ICP
+      <Pencil size={13} />Edit Target Profile
     </button>
   );
 }
@@ -151,7 +151,7 @@ function RunRow({ run, onOpen, onEdit }: { run: Run; onOpen: () => void; onEdit?
           <p className="text-[12px] text-slate-500 truncate mt-0.5">{s.meta}</p>
         </div>
         {onEdit && (
-          <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit ICP" aria-label="Edit ICP"
+          <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit Target Profile" aria-label="Edit Target Profile"
             className="w-8 h-8 grid place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-[#C94C1E] hover:border-[#F0C9B5] hover:bg-[#FDF1EB] shrink-0 transition-colors">
             <Pencil size={14} />
           </button>

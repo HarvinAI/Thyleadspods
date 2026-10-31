@@ -8,8 +8,8 @@ const HEAD: Place[] = [
   { label: "Meetings", href: "/meetings", what: "All meetings booked by your SDRs, with status, AE and notes." },
   { label: "Inbox", href: "/inbox", what: "Replies from every campaign across email and LinkedIn, with categories like Interested or Not Interested." },
   { label: "Inbound", href: "/inbound", what: "Website forms and webhooks. Leads are looked up, qualified against a profile and assigned to the SDR for their region." },
-  { label: "Data Building", href: "/data-building", what: "Build lists: upload a companies or people sheet to enrich it, or generate new companies and people from an ICP. Tabs: Overview, Discover, Lists, Exclusions, Activity, Customer Profile." },
-  { label: "Data Building > Discover", href: "/data-building?tab=candidates", what: "Every company and person found. Net New shows what your latest build found. Filter by list, ICP, industry, location; export or add to the Target List." },
+  { label: "Data Building", href: "/data-building", what: "Build lists: upload a companies or people sheet to enrich it, or generate new companies and people from a Target Profile. Tabs: Overview, Discover, Lists, Exclusions, Activity, Customer Profile." },
+  { label: "Data Building > Discover", href: "/data-building?tab=candidates", what: "Every company and person found. Net New shows what your latest build found. Filter by list, Target Profile, industry, location; export or add to the Target List." },
   { label: "Data Building > Lists", href: "/data-building?tab=builds", what: "Every enrichment or generation run (a 'build'). Open one to see its companies and people, find more people, get LinkedIn details or export." },
   { label: "Create a new list", href: "/data-building?mode=start", what: "Enrich an uploaded company or people list (Enrich existing data), or create a new list from scratch by telling Harvin who to target." },
   { label: "Data Building > Exclusions", href: "/data-building?tab=exclusions", what: "Customers, Active Opportunities, DNC, Competitors, Rejected and Custom Rules. Excluded companies never appear in lists." },
@@ -72,11 +72,11 @@ export function placesFor(a: Audience): Place[] {
 }
 
 export const FACTS = `
-- Credits: finding and enriching accounts is free. Each lead (person) found costs 0.5 credit; a list can find 1-10 people per account. Premium columns (Category, MAU, Business Model, Store Count) cost 1 credit per account where Harvin finds a value. Saving a new ICP profile costs 1 credit. Revealing an email costs 1-3 credits; a phone 10-18. Nothing is charged when nothing is found.
-- Creating a list from scratch finds every company that matches the ICP (in batches, up to 10,000) and scores each one. Lists from the same ICP never repeat companies. If a list stops before it finishes it is saved as a Draft; open it and click Resume.
+- Credits: finding and enriching accounts is free. Each lead (person) found costs 0.5 credit; a list can find 1-10 people per account. Premium columns (Category, MAU, Business Model, Store Count) cost 1 credit per account where Harvin finds a value. Saving a new Target Profile costs 1 credit. Revealing an email costs 1-3 credits; a phone 10-18. Nothing is charged when nothing is found.
+- Creating a list from scratch finds every company that matches the Target Profile (in batches, up to 10,000) and scores each one. Lists from the same Target Profile never repeat companies. If a list stops before it finishes it is saved as a Draft; open it and click Resume.
 - Builds run in the background; you can leave the page. Results appear under Data Building > Lists.
 - Job titles are searched in rank order. If a company has nobody with a title, Harvin finds the closest person who handles that job (e.g. a CTO or VP Engineering for Head of Technology).
-- "Not scored" means no ICP fit score yet; "Not available" means Harvin found nothing for that field.
+- "Not scored" means no fit score yet; "Not available" means Harvin found nothing for that field.
 - Exclusions apply to every build and to Discover.
 - Signals: on a company (Target List Signals column, or the company page) click Reveal to get hiring, layoff, M&A, funding and expansion news from the last 60 days. It costs 1 credit, only when something is found; revealing again within 30 days is free.
 - Email and phone reveals search Harvin's own database first, then verified sources, then a deep search. A reveal can show 'Searching deeper' for up to a few minutes; you're only charged if it's found.
