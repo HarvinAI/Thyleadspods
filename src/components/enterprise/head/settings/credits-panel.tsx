@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Coins, Mail, Phone } from "lucide-react";
 import { Card } from "@/components/enterprise/head/kit";
+import { CREDIT_RULES_TEXT } from "@/lib/enterprise/pricing";
 
 type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; periodKey: string };
 type Row = { _id: string; kind: "email" | "phone"; status: string; value: string; credits: number; source: string; actor: string; name: string; title: string; company: string; updatedAt: string };
@@ -33,7 +34,7 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><Coins size={17} className="text-[#C94C1E]" /> Credits &amp; reveals</h3>
-          <p className="text-[12.5px] text-slate-500 mt-0.5">Revealing an email costs 1 credit (3 for a senior title at a 1,000+ employee company). A phone costs 10 (18). Nothing is charged when nothing is found.</p>
+          <p className="text-[12.5px] text-slate-500 mt-0.5">{CREDIT_RULES_TEXT.join(" ")}</p>
         </div>
         <div className="text-right">
           <p className="text-[26px] leading-none font-bold text-slate-900 tabular-nums">{w.balance.toLocaleString()}</p>

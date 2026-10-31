@@ -1,3 +1,5 @@
+import { CREDIT_RATES } from "@/lib/enterprise/pricing";
+
 export type BuildField = { key: string; label: string; required?: boolean; enrichable?: boolean; optional?: boolean; profile?: boolean; premium?: boolean; aliases: string[] };
 
 export const ACCOUNT_FIELDS: BuildField[] = [
@@ -7,7 +9,7 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "category", label: "Category", enrichable: true, optional: true, premium: true, aliases: ["category", "segment", "category or segment", "sub category", "subcategory"] },
   { key: "business_type", label: "Business Model", enrichable: true, optional: true, premium: true, aliases: ["business model", "business type", "b2b b2c", "model", "type"] },
   { key: "employee_count", label: "Employee Count", enrichable: true, aliases: ["employees", "employee count", "headcount", "company size", "size", "no of employees", "employee size"] },
-  { key: "annual_revenue", label: "Annual Revenue", enrichable: true, aliases: ["revenue", "annual revenue", "turnover", "arr"] },
+  { key: "annual_revenue", label: "Annual Revenue", enrichable: true, premium: true, aliases: ["revenue", "annual revenue", "turnover", "arr"] },
   { key: "location", label: "Headquarters", enrichable: true, aliases: ["location", "headquarters", "hq", "city", "address", "hq location"] },
   { key: "country", label: "Country", enrichable: true, aliases: ["country", "geo", "geography", "region"] },
   { key: "company_linkedin_url", label: "Company LinkedIn URL", enrichable: true, aliases: ["company linkedin", "linkedin", "company linkedin url", "linkedin url", "linkedin page"] },
@@ -23,9 +25,9 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "specialties", label: "Specialties", enrichable: true, optional: true, profile: true, aliases: ["specialties", "specialities"] },
 ];
 
-export const PREMIUM_KEYS = ["category", "business_type", "mau", "store_count", "funding_stage"] as const;
-export const PREMIUM_CREDIT = 1;
-export const PREMIUM_PRICE: Record<(typeof PREMIUM_KEYS)[number], number> = { category: 1, business_type: 1, mau: 1, store_count: 2, funding_stage: 2 };
+export const PREMIUM_KEYS = ["category", "business_type", "mau", "store_count", "funding_stage", "annual_revenue"] as const;
+export const PREMIUM_CREDIT = CREDIT_RATES.premiumField;
+export const PREMIUM_PRICE: Record<(typeof PREMIUM_KEYS)[number], number> = Object.fromEntries(PREMIUM_KEYS.map((k) => [k, PREMIUM_CREDIT])) as Record<(typeof PREMIUM_KEYS)[number], number>;
 export const premiumPrice = (key: string) => PREMIUM_PRICE[key as keyof typeof PREMIUM_PRICE] ?? PREMIUM_CREDIT;
 export const PREMIUM_CHECK_ACCOUNTS = 1000;
 export const premiumCreditsNeeded = (keys: string[]) => Array.from(new Set(keys)).filter((k) => k in PREMIUM_PRICE).reduce((sum, k) => sum + premiumPrice(k), 0) * PREMIUM_CHECK_ACCOUNTS;
@@ -43,8 +45,8 @@ export const ENRICH_COLUMNS: Array<{ key: string; label: string; hint: string; p
   .filter((c) => ACCOUNT_FIELDS.some((f) => f.key === c.key && f.enrichable))
   .map((c) => ({ ...c, price: ACCOUNT_FIELDS.some((f) => f.key === c.key && f.premium) ? premiumPrice(c.key) : 0 }));
 export const ENRICH_COLUMN_KEYS = ENRICH_COLUMNS.map((c) => c.key);
-export const LEAD_CREDIT = 0.5;
-export const ICP_CREDIT = 1;
+export const LEAD_CREDIT = CREDIT_RATES.findLeads;
+export const ICP_CREDIT = CREDIT_RATES.targetProfile;
 
 export const LEAD_FIELDS: BuildField[] = [
   { key: "full_name", label: "Full Name", aliases: ["name", "full name", "contact name", "lead name", "contact"] },

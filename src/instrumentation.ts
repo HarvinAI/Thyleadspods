@@ -19,4 +19,6 @@ export async function register() {
   startBuildWorker();
   const { startContactIndexer } = await import("@/lib/enterprise/contact-index");
   startContactIndexer();
+  const { startSignalMonitor } = await import("@/lib/enterprise/signal-reveal");
+  startSignalMonitor();
 }

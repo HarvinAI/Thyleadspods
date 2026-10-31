@@ -1,4 +1,5 @@
 import { normDomain } from "@/lib/enterprise/build-fields";
+import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 
 export type RevealKind = "email" | "phone";
 
@@ -46,15 +47,10 @@ export function isBigSenior(title?: string, employees?: string | number | null):
   return employeeNumber(employees) >= 1000 && SENIOR.test(String(title || ""));
 }
 
-export function costOf(kind: RevealKind, title?: string, employees?: string | number | null): number {
-  const big = isBigSenior(title, employees);
-  return kind === "email" ? (big ? 3 : 1) : (big ? 18 : 10);
+export function costOf(kind: RevealKind): number {
+  return kind === "email" ? CREDIT_RATES.verifiedEmail : CREDIT_RATES.phone;
 }
 
-
-export function costLabel(kind: RevealKind, title?: string, employees?: string | number | null): string {
-  const low = kind === "email" ? 1 : 10;
-  const high = kind === "email" ? 3 : 18;
-  if (employeeNumber(employees) > 0) return String(costOf(kind, title, employees));
-  return SENIOR.test(String(title || "")) ? `${low}-${high}` : String(low);
+export function costLabel(kind: RevealKind): string {
+  return String(costOf(kind));
 }

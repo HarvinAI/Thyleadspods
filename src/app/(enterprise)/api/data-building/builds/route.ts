@@ -8,16 +8,16 @@ import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
 import { logActivity } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
-import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, ICP_CREDIT, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
 import { DISCOVER_BATCH, advance, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { csvOf } from "@/lib/enterprise/sdr-book";
-import { spendUpTo, walletOf } from "@/lib/enterprise/reveal";
+import { walletOf } from "@/lib/enterprise/reveal";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
-import { chargeAccountExport, leadExportable } from "@/lib/enterprise/export-credits";
+import { chargeLeadExport, fromBuildLead } from "@/lib/enterprise/export-credits";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, accountFilterQuery, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey } from "@/lib/enterprise/account-filters";
@@ -148,8 +148,10 @@ export async function GET(req: NextRequest) {
           fields: { job_title: cellOf(v(l, "job_title")), linkedin_url: cellOf(v(l, "linkedin_url")), email: cellOf(v(l, "email")), phone: cellOf(v(l, "phone")) },
         })) });
       }
-      const exportable = allRows.filter((l) => leadExportable(l));
-      if (exportable.length === 0) return bad("No leads to export yet. Reveal a lead's email or phone first, then export it.");
+      const exportable = allRows;
+      if (exportable.length === 0) return bad("There are no leads to export.");
+      const denied = await chargeLeadExport(run.companyId, m.email, exportable.map(fromBuildLead));
+      if (denied) return denied;
       const prof = LEAD_FIELDS.filter((f) => f.profile && run.profileFields?.leads?.includes(f.key));
       const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", ...prof.map((f) => f.label), "Source"],
         exportable.map((l) => [cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "job_title"), v(l, "email"), v(l, "phone"), v(l, "linkedin_url"), cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")), l.accountDomain, ...prof.map((f) => v(l, f.key)), l.source === "found" ? "Found by Harvin" : "Your sheet"]));
@@ -229,8 +231,6 @@ export async function GET(req: NextRequest) {
       const allAccts = await BuildAccount.find(base).sort({ score: -1, name: 1 }).limit(20000).lean<Array<{ domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; excluded: string }>>();
       const leadCounts = new Map((await BuildLead.aggregate<{ _id: string; n: number }>([{ $match: { runId: id } }, { $group: { _id: "$accountDomain", n: { $sum: 1 } } }])).map((x) => [x._id, x.n]));
       if (sp.get("all") === "1") return NextResponse.json({ items: allAccts.filter((a) => !a.excluded).map((a) => ({ domain: a.domain, leads: leadCounts.get(a.domain) || 0 })), total: allAccts.length });
-      const charged = await chargeAccountExport(run.companyId, allAccts.length);
-      if (charged) return charged;
       const fields = runAccountFields(run).filter((f) => f.key !== "company_name" && f.key !== "domain");
       const val = (a: (typeof allAccts)[number], k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
       const body = csvOf(["Company", "Domain", "Fit Score", ...fields.map((f) => f.label), "Leads", "Excluded"],
@@ -451,7 +451,6 @@ export async function POST(req: NextRequest) {
       if (same) { profileId = same.id; await IcpProfile.updateOne({ id: profileId }, { $set: profileFields }); }
     }
     if (!profileId && usesProfile) {
-      if ((await spendUpTo(m.companyId, ICP_CREDIT)) < ICP_CREDIT) return bad(`Saving this Target Profile uses ${ICP_CREDIT} credit and your team is out of credits. Add credits from Account & Billing.`, 402);
       profileId = `icp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       await IcpProfile.create({ ...profileFields, id: profileId, companyId: m.companyId, status: "active", createdBy: m.email, createdByName: m.name });
     }
@@ -570,7 +569,6 @@ export async function POST(req: NextRequest) {
   if (action === "findLeads") {
     const domains = Array.isArray(body.domains) ? (body.domains as unknown[]).map((d) => normDomain(String(d))).filter(Boolean).slice(0, 2000) : [];
     if (domains.length === 0) return bad("Select the accounts to find leads for.");
-    if ((await walletOf(m.companyId)).balance < 0.5) return bad("Your team is out of credits. Each lead costs 0.5 credit; add credits from Account & Billing.", 402);
     const lead = body.lead && typeof body.lead === "object" ? body.lead as Record<string, unknown> : null;
     if (lead) {
       const titles = list(lead.titles, 25);

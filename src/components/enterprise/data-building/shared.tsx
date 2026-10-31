@@ -6,6 +6,7 @@ import { Check, ChevronDown, Globe, Plus, Radar, Sparkles, X } from "lucide-reac
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
 import { ENRICH_COLUMNS, ENRICH_COLUMN_MAX_ACCOUNTS } from "@/lib/enterprise/build-fields";
+import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 
 export type Project = { id: string; clientName: string };
 export type ProfileOption = { id: string; name: string; status: string };
@@ -425,10 +426,10 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich" 
       while (!halt && next < list.length) {
         const c = list[next++];
         const r = await fetch("/api/enterprise/signals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, domain: c.domain, name: c.name }) }).catch(() => null);
-        const j = r ? await r.json().catch(() => null) as { status?: string; signals?: Array<{ type: string; title: string; url: string; source: string; snippet: string; publishedAt: string }>; balance?: number; revealedAt?: string; message?: string } | null : null;
+        const j = r ? await r.json().catch(() => null) as { status?: string; signals?: Array<{ type: string; title: string; url: string; source: string; snippet: string; publishedAt: string }>; balance?: number; revealedAt?: string; message?: string; monitoring?: { active: boolean; renewsOn: string; stopReason: string } } | null : null;
         if (typeof j?.balance === "number") announceBalance(j.balance);
-        if (j?.status === "revealed") { t.found += 1; publishSignals(c.domain, "revealed", j.signals || [], j.revealedAt); }
-        else if (j?.status === "none") { t.none += 1; publishSignals(c.domain, "none", [], j.revealedAt); }
+        if (j?.status === "revealed") { t.found += 1; publishSignals(c.domain, "revealed", j.signals || [], j.revealedAt, j.monitoring); }
+        else if (j?.status === "none") { t.none += 1; publishSignals(c.domain, "none", [], j.revealedAt, j.monitoring); }
         else if (j?.status === "no_credits") { t.skipped += 1; halt = j.message || "Your team ran out of credits."; }
         else t.failed += 1;
         t.done += 1;
@@ -460,25 +461,25 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich" 
                 <label className={cx("flex items-start gap-3 rounded-xl border px-4 py-3.5 cursor-pointer", signals ? "border-[#F0C9B5] bg-[#FDF6F2]" : "border-slate-200")}>
                   <input type="checkbox" checked={signals} onChange={(e) => setSignals(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#C94C1E]" />
                   <span className="min-w-0">
-                    <span className="block text-[14px] font-semibold text-slate-900">Reveal news signals</span>
-                    <span className="block text-[12.5px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion news from the last 60 days.</span>
-                    <span className="block text-[12.5px] font-semibold text-[#C94C1E] mt-1.5">Up to {n.toLocaleString()} credit{n === 1 ? "" : "s"} · 1 credit per company where signals are found · companies revealed in the last 30 days are free</span>
+                    <span className="block text-[14px] font-semibold text-slate-900">Monitor news signals</span>
+                    <span className="block text-[12.5px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion news, checked daily. Renews monthly until you stop it.</span>
+                    <span className="block text-[12.5px] font-semibold text-[#C94C1E] mt-1.5">Up to {(n * CREDIT_RATES.signalMonitorMonth).toLocaleString()} credits this month · {CREDIT_RATES.signalMonitorMonth} per company per month, however many signals are found · companies already monitored this month are free</span>
                   </span>
                 </label>
               ) : (
                 <div>
                   <div className="flex items-center justify-between text-[13px] mb-1.5">
-                    <span className="font-semibold text-slate-800">{phase === "running" ? "Revealing signals" : "Signals revealed"} {tally.done.toLocaleString()} / {n.toLocaleString()}</span>
+                    <span className="font-semibold text-slate-800">{phase === "running" ? "Starting monitoring" : "Monitoring started"} {tally.done.toLocaleString()} / {n.toLocaleString()}</span>
                     <span className="text-slate-500 tabular-nums">{pct}%</span>
                   </div>
                   <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E] transition-all duration-300" style={{ width: `${Math.max(phase === "running" ? 3 : 0, pct)}%` }} /></div>
                   <dl className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {[["Signals found", tally.found, "text-emerald-700"], ["No news", tally.none, "text-slate-700"], ["Skipped", tally.skipped, "text-amber-700"], ["Failed", tally.failed, "text-rose-700"]].map(([k, v, cls]) => (
+                    {[["Signals found", tally.found, "text-emerald-700"], ["No news yet", tally.none, "text-slate-700"], ["Skipped", tally.skipped, "text-amber-700"], ["Failed", tally.failed, "text-rose-700"]].map(([k, v, cls]) => (
                       <div key={k as string} className="rounded-lg bg-slate-50 px-3 py-2"><dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{k}</dt><dd className={cx("text-[16px] font-bold tabular-nums", cls as string)}>{(v as number).toLocaleString()}</dd></div>
                     ))}
                   </dl>
                   {stopped && <p className="mt-3 text-[12.5px] text-amber-700">{stopped} The remaining companies were skipped.</p>}
-                  {phase === "done" && !stopped && <p className="mt-3 text-[12.5px] text-slate-500">Credits are only charged for companies where signals were found.</p>}
+                  {phase === "done" && !stopped && <p className="mt-3 text-[12.5px] text-slate-500">Each company renews at {CREDIT_RATES.signalMonitorMonth} credits on the 1st of the month. Stop any company from its Signals cell.</p>}
                 </div>
               )}
             </div>

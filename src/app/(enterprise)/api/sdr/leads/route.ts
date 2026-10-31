@@ -3,6 +3,7 @@ import { isDemoIdentity } from "@/lib/enterprise/demo-company";
 import { narrowToWorkspace, sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { LEAD_STATUSES, countBy, csvOf, loadLeadBook, type LeadStatus, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
 import { DEMO_SDR_LEADS } from "@/lib/enterprise/sdr-demo-accounts";
+import { chargeLeadExport } from "@/lib/enterprise/export-credits";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +85,10 @@ export async function GET(req: NextRequest) {
   if (sp.get("format") === "csv") {
     const pick = new Set((sp.get("ids") || "").split(",").map((d) => d.trim()).filter(Boolean));
     const out = pick.size > 0 ? rows.filter((l) => pick.has(l.id)) : filtered;
+    if (live && me.companyId) {
+      const denied = await chargeLeadExport(me.companyId, me.email, out.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })));
+      if (denied) return denied;
+    }
     const csv = csvOf(
       ["Lead Name", "Email", "Title", "Account", "Domain", "Industry", "Location", "LinkedIn", "Phone", "Status", "Owner", "Source"],
       out.map((l) => [l.name, l.email, l.title, l.accountName, l.accountDomain, l.industry, l.location, l.linkedin, l.phone, l.status, l.owner, l.source]),

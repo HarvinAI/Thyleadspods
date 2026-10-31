@@ -71,6 +71,15 @@ async function refund(companyId: string, fromAllowance: number, fromTopup: numbe
   await CreditWallet.updateOne({ companyId }, { $inc: { allowanceLeft: fromAllowance, topupLeft: fromTopup } });
 }
 
+export async function spendExactly(companyId: string, amount: number): Promise<{ ok: boolean; fromAllowance: number; fromTopup: number }> {
+  if (amount <= 0) return { ok: true, fromAllowance: 0, fromTopup: 0 };
+  return spend(companyId, amount);
+}
+
+export async function refundCredits(companyId: string, fromAllowance: number, fromTopup: number) {
+  if (fromAllowance > 0 || fromTopup > 0) await refund(companyId, fromAllowance, fromTopup);
+}
+
 type DirDoc = { key: string; email?: string; emailStatus?: string; phone?: string; title?: string; employeeCount?: string; emailNotFoundAt?: Date | null; phoneNotFoundAt?: Date | null; company?: string };
 
 async function findInDirectory(input: RevealInput): Promise<DirDoc[]> {
@@ -184,31 +193,30 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   const dir = await findInDirectory(input);
   const hit = dir.find((d) => (kind === "email" ? usableEmail(d.email, d.emailStatus) : !!d.phone));
   const employees = input.employeeCount || hit?.employeeCount || dir.find((d) => d.employeeCount)?.employeeCount || "";
-  const title = input.title || hit?.title || "";
 
-  const charge = async (value: string, source: string, emp: string | number) => {
-    const credits = costOf(kind, title, emp);
+  const charge = async (value: string, source: string) => {
+    const credits = costOf(kind);
     const s = await spend(companyId, credits);
     if (!s.ok) return out("no_credits", "", credits, `This needs ${credits} credits and your team has ${(await walletOf(companyId)).balance} left this month.`, (await walletOf(companyId)).balance);
     await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "revealed", value, credits, fromAllowance: s.fromAllowance, fromTopup: s.fromTopup, source, token: "" } }, { upsert: true });
     return out("revealed", value, credits, "", (await walletOf(companyId)).balance, source);
   };
 
-  if (hit) return charge(kind === "email" ? String(hit.email) : String(hit.phone), "database", employees);
+  if (hit) return charge(kind === "email" ? String(hit.email) : String(hit.phone), "database");
 
   const notFoundAt = dir.map((d) => (kind === "email" ? d.emailNotFoundAt : d.phoneNotFoundAt)).find(Boolean);
   if (notFoundAt && Date.now() - new Date(notFoundAt).getTime() < NOT_FOUND_TTL) {
     return out("not_found", "", 0, kind === "email" ? "No email found for this person. No credits used." : "No phone number found for this person. No credits used.", wallet.balance);
   }
 
-  const estimate = costOf(kind, title, employees);
+  const estimate = costOf(kind);
   if (wallet.balance < estimate) return out("no_credits", "", estimate, `This needs ${estimate} credits and your team has ${wallet.balance} left this month.`, wallet.balance);
 
   const blitz = kind === "email" ? await blitzEmail(input.linkedin || "") : await blitzPhone(input.linkedin || "");
   const blitzValue = "email" in blitz ? blitz.email : blitz.phone;
   if (blitzValue) {
     await upsertContact({ ...input, employeeCount: employees ? String(employees) : "", ...(kind === "email" ? { email: blitzValue, emailStatus: "verified" } : { phone: blitzValue }), source: "blitz" });
-    return charge(blitzValue, "blitz", employees);
+    return charge(blitzValue, "blitz");
   }
 
   const missing = async () => {
@@ -220,7 +228,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     const sh = await signalhireFind(kind, input.linkedin || "");
     if (!sh.value) return missing();
     await upsertContact({ ...input, ...(kind === "email" ? { email: sh.value, emailStatus: "unknown" } : { phone: sh.value }), source: "signalhire" });
-    return charge(sh.value, "signalhire", employees);
+    return charge(sh.value, "signalhire");
   };
   if (!pipecornReady()) return lastLayer();
   const held = await spend(companyId, estimate);

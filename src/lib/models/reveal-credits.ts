@@ -41,9 +41,19 @@ const CreditGrantSchema = new Schema({
   by: { type: String, default: "", lowercase: true },
 }, { timestamps: true });
 
+const LeadExportChargeSchema = new Schema({
+  companyId: { type: String, required: true },
+  leadKey: { type: String, required: true },
+  credits: { type: Number, default: 0 },
+  actor: { type: String, default: "", lowercase: true },
+}, { timestamps: true });
+LeadExportChargeSchema.index({ companyId: 1, leadKey: 1 }, { unique: true });
+
 export const CreditWallet = (mongoose.models.CreditWallet as mongoose.Model<mongoose.InferSchemaType<typeof CreditWalletSchema>>)
   || mongoose.model("CreditWallet", CreditWalletSchema);
 export const RevealRecord = (mongoose.models.RevealRecord as mongoose.Model<mongoose.InferSchemaType<typeof RevealRecordSchema>>)
   || mongoose.model("RevealRecord", RevealRecordSchema);
 export const CreditGrant = (mongoose.models.CreditGrant as mongoose.Model<mongoose.InferSchemaType<typeof CreditGrantSchema>>)
   || mongoose.model("CreditGrant", CreditGrantSchema);
+export const LeadExportCharge = (mongoose.models.LeadExportCharge as mongoose.Model<mongoose.InferSchemaType<typeof LeadExportChargeSchema>>)
+  || mongoose.model("LeadExportCharge", LeadExportChargeSchema);

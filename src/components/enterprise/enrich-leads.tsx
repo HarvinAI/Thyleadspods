@@ -23,16 +23,12 @@ export type EnrichLead = {
 type Outcome = "found" | "pending" | "not_found" | "no_credits" | "error";
 type Task = { lead: EnrichLead; kind: RevealKind; key: string; contact: RevealInput };
 
-const SENIOR = /\b(chief|ceo|cto|cfo|coo|cmo|cro|cpo|cio|ciso|cxo|founder|co-?founder|president|vp|svp|evp|vice president|head|director|partner|owner|managing director|general manager|gm)\b/i;
 
 const contactOf = (l: EnrichLead): RevealInput => ({ name: l.name, title: l.title, linkedin: l.linkedin, company: l.company, domain: l.domain, employeeCount: l.employeeCount });
 
-function costRange(kind: RevealKind, l: EnrichLead): [number, number] {
-  const known = Number(String(l.employeeCount ?? "").replace(/[^\d]/g, "")) > 0;
-  if (known) { const c = costOf(kind, l.title, l.employeeCount); return [c, c]; }
-  const low = kind === "email" ? 1 : 10;
-  const high = kind === "email" ? 3 : 18;
-  return [low, SENIOR.test(String(l.title || "")) ? high : low];
+function costRange(kind: RevealKind): [number, number] {
+  const c = costOf(kind);
+  return [c, c];
 }
 
 function needs(kind: RevealKind, l: EnrichLead, key: string): boolean {
@@ -66,7 +62,7 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
   const plan = useMemo(() => {
     const rows = leads.map((l) => ({ l, key: contactKeyOf(contactOf(l)) }));
     const pick = (kind: RevealKind) => rows.filter((r) => needs(kind, r.l, r.key));
-    const sum = (kind: RevealKind, list: typeof rows): [number, number] => list.reduce<[number, number]>((acc, r) => { const [a, b] = costRange(kind, r.l); return [acc[0] + a, acc[1] + b]; }, [0, 0]);
+    const sum = (kind: RevealKind, list: typeof rows): [number, number] => { const [a, b] = costRange(kind); return [a * list.length, b * list.length]; };
     const em = pick("email"), ph = pick("phone");
     return {
       noKey: rows.filter((r) => !r.key).length,
@@ -145,7 +141,7 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
           <Switch on={on && !empty} onChange={set} disabled={empty} label={`Enrich ${kind}`} />
         </div>
         <div className="mt-3 pt-3 border-t border-slate-200/70 flex items-center justify-between text-[12.5px]">
-          <span className="text-slate-500">{kind === "email" ? "1 credit each · 3 for a senior title at a 1,000+ company" : "10 credits each · 18 for a senior title at a 1,000+ company"}</span>
+          <span className="text-slate-500">{`${costOf(kind)} credits each, only when one is found`}</span>
           <span className={cx("font-bold tabular-nums", on && !empty ? "text-slate-900" : "text-slate-400")}>{empty ? "—" : `${fmtRange(p.cost)} credits`}</span>
         </div>
       </div>

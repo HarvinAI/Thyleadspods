@@ -6,10 +6,16 @@ import { ExternalLink, Radar, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
 import { WaterfallBuffer, announceBalance } from "@/components/enterprise/reveal-contact";
+import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 
 type Signal = { type: string; title: string; url: string; source: string; snippet: string; publishedAt: string };
-type Row = { domain: string; status: "revealed" | "none"; signals: Signal[]; revealedAt: string };
-type State = { status: "idle" | "loading" | "revealed" | "none" | "no_credits" | "error"; signals: Signal[]; message: string };
+type Monitoring = { active: boolean; renewsOn: string; stopReason: string };
+type Row = { domain: string; status: "revealed" | "none"; signals: Signal[]; revealedAt: string; monitoring?: Monitoring };
+type State = { status: "idle" | "loading" | "revealed" | "none" | "no_credits" | "error"; signals: Signal[]; message: string; monitoring: Monitoring };
+
+const OFF: Monitoring = { active: false, renewsOn: "", stopReason: "" };
+const MONTHLY = `${CREDIT_RATES.signalMonitorMonth} credits per company per month`;
+const renewLabel = (iso: string) => { const t = Date.parse(iso || ""); return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : ""; };
 
 export const SIGNAL_META: Record<string, { label: string; dot: string; chip: string }> = {
   funding: { label: "Funding", dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700 border-emerald-200" },
@@ -64,10 +70,10 @@ const when = (iso: string) => {
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 30 ? `${days}d ago` : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 };
 
-export function publishSignals(domain: string, status: "revealed" | "none", signals: Signal[], revealedAt?: string) {
+export function publishSignals(domain: string, status: "revealed" | "none", signals: Signal[], revealedAt?: string, monitoring?: Monitoring) {
   const d = cleanDomain(domain);
   if (!d) return;
-  const row: Row = { domain: d, status, signals: signals || [], revealedAt: revealedAt || new Date().toISOString() };
+  const row: Row = { domain: d, status, signals: signals || [], revealedAt: revealedAt || new Date().toISOString(), monitoring: monitoring || known.get(d)?.monitoring || OFF };
   known.set(d, row);
   listeners.get(d)?.forEach((fn) => fn(row));
 }
@@ -76,29 +82,26 @@ function useSignals(domain: string) {
   const { user } = useAuth();
   const actor = user?.email || "";
   const d = cleanDomain(domain);
-  const [st, setSt] = useState<State>({ status: "idle", signals: [], message: "" });
+  const [st, setSt] = useState<State>({ status: "idle", signals: [], message: "", monitoring: OFF });
   useEffect(() => {
     if (!actor || !d) return;
     return watch(actor, d, (row) => {
       if (!row) return;
-      setSt({ status: row.status, signals: row.signals || [], message: "" });
+      setSt({ status: row.status, signals: row.signals || [], message: "", monitoring: row.monitoring || OFF });
     });
   }, [actor, d]);
-  const run = async (name: string) => {
+  const send = async (payload: Record<string, unknown>) => {
     if (!actor || st.status === "loading") return;
-    setSt({ status: "loading", signals: [], message: "" });
-    const r = await fetch("/api/enterprise/signals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, domain: d, name }) }).catch(() => null);
+    const before = st;
+    setSt({ ...st, status: "loading", message: "" });
+    const r = await fetch("/api/enterprise/signals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, domain: d, ...payload }) }).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null;
-    if (!j) { setSt({ status: "error", signals: [], message: "Network error. Try again." }); return; }
+    if (!j) { setSt({ ...before, message: "Network error. Try again." }); return; }
     if (typeof j.balance === "number") announceBalance(j.balance);
-    if (j.status === "revealed" || j.status === "none") {
-      const row: Row = { domain: d, status: j.status, signals: j.signals || [], revealedAt: j.revealedAt || new Date().toISOString() };
-      known.set(d, row);
-      listeners.get(d)?.forEach((fn) => fn(row));
-    }
-    setSt({ status: j.status, signals: j.signals || [], message: j.message || "" });
+    if (j.status === "revealed" || j.status === "none") { publishSignals(d, j.status, j.signals || [], j.revealedAt, j.monitoring || OFF); setSt({ status: j.status, signals: j.signals || [], message: "", monitoring: j.monitoring || OFF }); return; }
+    setSt({ ...before, status: before.status === "idle" ? j.status : before.status, message: j.message || "Something went wrong." });
   };
-  return { st, run, canRun: !!(d || actor) };
+  return { st, start: (name: string) => send({ name }), stop: () => send({ action: "stop" }) };
 }
 
 function SignalList({ signals }: { signals: Signal[] }) {
@@ -125,8 +128,26 @@ function Dots({ signals }: { signals: Signal[] }) {
   return <span className="flex -space-x-0.5">{types.map((t) => <span key={t} className={cx("w-2 h-2 rounded-full ring-2 ring-white", SIGNAL_META[t]?.dot || "bg-slate-400")} />)}</span>;
 }
 
+function MonitorControl({ st, start, stop, name, compact }: { st: State; start: (name: string) => void; stop: () => void; name: string; compact?: boolean }) {
+  if (st.monitoring.active) {
+    return (
+      <span className={cx("inline-flex items-center gap-2 text-slate-500", compact ? "text-[11.5px]" : "text-[12px]")}>
+        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Monitoring</span>
+        {st.monitoring.renewsOn && <span>renews {renewLabel(st.monitoring.renewsOn)}</span>}
+        <button type="button" onClick={(e) => { e.stopPropagation(); stop(); }} className="font-semibold text-slate-600 hover:text-rose-600 underline-offset-2 hover:underline">Stop</button>
+      </span>
+    );
+  }
+  return (
+    <button type="button" onClick={(e) => { e.stopPropagation(); start(name); }} title={`Track hiring, layoff, M&A, funding and expansion news, checked daily · ${MONTHLY}`}
+      className={cx("inline-flex items-center gap-1.5 rounded-md border font-semibold whitespace-nowrap border-[#C94C1E]/40 text-[#C94C1E] bg-[#FEF6F1] hover:bg-[#FBE7DB]", compact ? "h-7 px-2.5 text-[12px]" : "h-8 px-3 text-[12.5px]")}>
+      <Radar size={compact ? 12 : 13} />{compact ? "Monitor" : `Monitor signals · ${CREDIT_RATES.signalMonitorMonth} credits/month`}
+    </button>
+  );
+}
+
 export function RevealSignalsCell({ domain, name }: { domain: string; name: string }) {
-  const { st, run } = useSignals(domain);
+  const { st, start, stop } = useSignals(domain);
   const [open, setOpen] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -140,8 +161,7 @@ export function RevealSignalsCell({ domain, name }: { domain: string; name: stri
     return () => { document.removeEventListener("mousedown", h); window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
   }, [open]);
   if (st.status === "loading") return <WaterfallBuffer kind="signal" />;
-  if (st.status === "none") return <span className="text-[12px] text-slate-400" title="No hiring, layoff, M&A, funding or expansion news in the last 60 days">None</span>;
-  if (st.status === "revealed") {
+  if (st.signals.length > 0) {
     return (
       <div ref={ref} className="relative inline-block">
         <button type="button" onClick={(e) => {
@@ -154,6 +174,7 @@ export function RevealSignalsCell({ domain, name }: { domain: string; name: stri
           setOpen(below ? { top: r.bottom + 6, left } : { bottom: window.innerHeight - r.top + 6, left });
         }}
           className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[12px] font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap">
+          {st.monitoring.active && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Monitoring" />}
           <Dots signals={st.signals} />{st.signals.length} signal{st.signals.length === 1 ? "" : "s"}
         </button>
         {open && typeof document !== "undefined" && createPortal(
@@ -163,37 +184,38 @@ export function RevealSignalsCell({ domain, name }: { domain: string; name: stri
               <button type="button" onClick={() => setOpen(null)} aria-label="Close" className="p-1 rounded text-slate-400 hover:text-slate-700"><X size={14} /></button>
             </div>
             <div className="max-h-[300px] overflow-y-auto"><SignalList signals={st.signals} /></div>
+            <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <MonitorControl st={st} start={start} stop={stop} name={name} compact />
+              {st.message && <span className="text-[11.5px] text-amber-700 truncate" title={st.message}>{st.message}</span>}
+            </div>
           </div>,
           document.body,
         )}
       </div>
     );
   }
+  if (st.monitoring.active) return <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500" title={`No news yet. Checked daily while monitoring is on · ${MONTHLY}`}><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Watching</span>;
   return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); void run(name); }} title={st.message || "Reveal hiring, layoff, M&A, funding and expansion news · 1 credit, only if something is found"}
-      className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[12px] font-semibold whitespace-nowrap",
-        st.status === "error" || st.status === "no_credits" ? "border-amber-300 bg-amber-50 text-amber-700" : "border-[#C94C1E]/40 text-[#C94C1E] bg-[#FEF6F1] hover:bg-[#FBE7DB]")}>
-      <Radar size={12} />{st.status === "no_credits" ? "No credits" : st.status === "error" ? "Retry" : "Reveal"}
-    </button>
+    <span title={st.message || undefined} className={cx(st.message && "[&>button]:border-amber-300 [&>button]:bg-amber-50 [&>button]:text-amber-700")}>
+      <MonitorControl st={st} start={start} stop={stop} name={name} compact />
+    </span>
   );
 }
 
 export function RevealSignalsPanel({ domain, name }: { domain: string; name: string }) {
-  const { st, run } = useSignals(domain);
+  const { st, start, stop } = useSignals(domain);
   return (
     <div className="mt-4 rounded-xl border border-slate-200 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[13.5px] font-semibold text-slate-900 flex items-center gap-2"><Radar size={15} className="text-[#C94C1E]" />News signals</p>
-          <p className="text-[12px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion in the last 60 days.</p>
+          <p className="text-[12px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion, checked daily while monitoring is on. {MONTHLY}; stop any time.</p>
         </div>
-        {st.status === "loading" ? <WaterfallBuffer kind="signal" />
-          : st.status === "revealed" || st.status === "none" ? null
-            : <button type="button" onClick={() => void run(name)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#C94C1E]/40 bg-[#FEF6F1] text-[12.5px] font-semibold text-[#C94C1E] hover:bg-[#FBE7DB]"><Radar size={13} />Reveal signals · 1 credit</button>}
+        {st.status === "loading" ? <WaterfallBuffer kind="signal" /> : <MonitorControl st={st} start={start} stop={stop} name={name} />}
       </div>
-      {st.status === "revealed" && <div className="mt-2"><SignalList signals={st.signals} /></div>}
-      {st.status === "none" && <p className="mt-2 text-[12.5px] text-slate-500">No hiring, layoff, M&amp;A, funding or expansion news in the last 60 days. No credits used.</p>}
-      {(st.status === "error" || st.status === "no_credits") && <p className="mt-2 text-[12.5px] text-amber-700">{st.message}</p>}
+      {st.signals.length > 0 && <div className="mt-2"><SignalList signals={st.signals} /></div>}
+      {st.signals.length === 0 && st.monitoring.active && st.status !== "loading" && <p className="mt-2 text-[12.5px] text-slate-500">No news yet. Harvin checks this company every day.</p>}
+      {st.message && <p className="mt-2 text-[12.5px] text-amber-700">{st.message}</p>}
     </div>
   );
 }

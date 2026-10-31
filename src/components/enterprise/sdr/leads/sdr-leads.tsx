@@ -19,7 +19,7 @@ import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { EnrichButton } from "@/components/enterprise/enrich-leads";
 import {
   CampaignModal, Field, GhostBtn, KebabMenu, LabeledSelect, LinkedInGlyph, LocationCell, Modal, Pager, PrimaryBtn, ProjectSelect, SplitButton,
-  downloadCsv, inputCls, useToast, type CampaignTarget, type Option,
+  downloadCsvOrError, inputCls, useToast, type CampaignTarget, type Option,
 } from "@/components/enterprise/sdr/accounts/ui";
 
 type Status = "New" | "Contacted" | "Engaged" | "Interested" | "Not Interested" | "Meeting Booked";
@@ -280,8 +280,8 @@ export default function SdrLeads() {
     sp.set("format", "csv");
     sp.delete("page"); sp.delete("per");
     if (list && list.length) sp.set("ids", list.map((l) => l.id).join(","));
-    const ok = await downloadCsv(`/api/sdr/leads?${sp.toString()}`, "leads.csv");
-    if (!ok) say(false, "Export failed. Try again.");
+    const err = await downloadCsvOrError(`/api/sdr/leads?${sp.toString()}`, "leads.csv");
+    if (err) say(false, err);
   }
 
   const campaignTargets = useMemo(() => {

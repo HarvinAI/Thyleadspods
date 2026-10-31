@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Coins, Copy, Loader2, Lock, Mail, Phone } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
+import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 import { contactKeyOf, costLabel, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
 type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; periodKey: string };
@@ -31,7 +32,7 @@ export function CreditsBadge({ className }: { className?: string }) {
   if (!w) return null;
   const low = w.balance < 20;
   return (
-    <span title={`${w.allowanceLeft.toLocaleString()} of ${w.monthlyAllowance.toLocaleString()} monthly credits left${w.topupLeft ? ` + ${w.topupLeft.toLocaleString()} top-up` : ""}. Email reveals cost 1-3 credits, phone reveals 10-18.`}
+    <span title={`${w.allowanceLeft.toLocaleString()} of ${w.monthlyAllowance.toLocaleString()} monthly credits left${w.topupLeft ? ` + ${w.topupLeft.toLocaleString()} top-up` : ""}. A verified email costs ${CREDIT_RATES.verifiedEmail} credits, a phone ${CREDIT_RATES.phone}.`}
       className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[12.5px] font-semibold tabular-nums whitespace-nowrap", low ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-700", className)}>
       <Coins size={14} className={low ? "text-amber-600" : "text-[#C94C1E]"} />
       {w.balance.toLocaleString()} credits
@@ -48,7 +49,7 @@ export function CreditsPill({ compact }: { compact?: boolean } = {}) {
   const usedPct = w.monthlyAllowance ? Math.min(100, Math.round(((w.monthlyAllowance - w.allowanceLeft) / w.monthlyAllowance) * 100)) : 0;
   if (compact) {
     return (
-      <div title={`${w.allowanceLeft.toLocaleString()} of ${w.monthlyAllowance.toLocaleString()} monthly credits left${w.topupLeft ? `, plus ${w.topupLeft.toLocaleString()} top-up credits` : ""}. Email reveals cost 1 credit (3 for a senior title at a 1,000+ employee company). Phone reveals cost 10 (18). Nothing is charged when nothing is found.`}
+      <div title={`${w.allowanceLeft.toLocaleString()} of ${w.monthlyAllowance.toLocaleString()} monthly credits left${w.topupLeft ? `, plus ${w.topupLeft.toLocaleString()} top-up credits` : ""}. A verified email costs ${CREDIT_RATES.verifiedEmail} credits, a phone ${CREDIT_RATES.phone}. Nothing is charged when nothing is found.`}
         className={cx("flex items-center gap-2.5 h-10 pl-1.5 pr-3 rounded-xl border", low ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white")}>
         <span className={cx("w-7 h-7 rounded-lg grid place-items-center shrink-0", low ? "bg-amber-500 text-white" : "bg-[#FEF3EE] text-[#C94C1E]")}><Coins size={15} /></span>
         <span className="flex flex-col justify-center gap-1">
@@ -59,7 +60,7 @@ export function CreditsPill({ compact }: { compact?: boolean } = {}) {
     );
   }
   return (
-    <div title={`Email reveals cost 1 credit (3 for a senior title at a 1,000+ employee company). Phone reveals cost 10 (18). Nothing is charged when nothing is found.${w.topupLeft ? ` Includes ${w.topupLeft.toLocaleString()} top-up credits.` : ""}`}
+    <div title={`A verified email costs ${CREDIT_RATES.verifiedEmail} credits, a phone ${CREDIT_RATES.phone}. Nothing is charged when nothing is found.${w.topupLeft ? ` Includes ${w.topupLeft.toLocaleString()} top-up credits.` : ""}`}
       className={cx("flex items-center gap-3 h-11 pl-2 pr-4 rounded-xl border shadow-sm", low ? "border-amber-300 bg-amber-50" : "border-[#F3C3AE] bg-gradient-to-r from-[#FEF3EE] to-white")}>
       <span className={cx("w-8 h-8 rounded-lg grid place-items-center shrink-0", low ? "bg-amber-500 text-white" : "bg-[#C94C1E] text-white")}><Coins size={16} /></span>
       <span className="leading-tight">
@@ -172,7 +173,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const actor = user?.email || "";
   const key = contactKeyOf(contact);
-  const cost = costLabel(kind, contact.title, contact.employeeCount);
+  const cost = costLabel(kind);
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
 

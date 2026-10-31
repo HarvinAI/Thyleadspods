@@ -3,9 +3,10 @@ import { connectDB } from "@/lib/mongodb";
 import { isSerpApiConfigured, searchCompanyNews, searchCompanyNewsSerp, type NewsItem } from "@/lib/news-search";
 import { normDomain } from "@/lib/enterprise/build-fields";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
-import { spendUpTo, walletOf } from "@/lib/enterprise/reveal";
+import { CREDIT_RATES } from "@/lib/enterprise/pricing";
+import { refundCredits, spendExactly, walletOf } from "@/lib/enterprise/reveal";
 
-export const SIGNAL_CREDIT = 1;
+export const SIGNAL_CREDIT = CREDIT_RATES.signalMonitorMonth;
 export const SIGNAL_TYPES = [
   { key: "hiring", label: "Hiring" },
   { key: "layoff", label: "Layoffs" },
@@ -18,8 +19,9 @@ export type CompanySignal = { type: SignalType; title: string; url: string; sour
 
 const KEEP = new Set<string>(SIGNAL_TYPES.map((t) => t.key));
 const TERMS = "funding OR raises OR investment OR acquires OR acquisition OR merger OR layoffs OR \"job cuts\" OR hiring OR appoints OR expansion OR expands OR launches";
-const FRESH_MS = 30 * 86_400_000;
-const NONE_FRESH_MS = 3 * 86_400_000;
+const REFRESH_MS = 24 * 3_600_000;
+const KEEP_SIGNALS = 40;
+const monthKey = (d = new Date()) => d.toISOString().slice(0, 7);
 
 const SignalRevealSchema = new Schema({
   companyId: { type: String, required: true },
@@ -36,18 +38,59 @@ SignalRevealSchema.index({ companyId: 1, domain: 1 }, { unique: true });
 export const SignalReveal = (mongoose.models.SignalReveal as mongoose.Model<mongoose.InferSchemaType<typeof SignalRevealSchema>>)
   || mongoose.model("SignalReveal", SignalRevealSchema);
 
-type Doc = { domain: string; name: string; status: "revealed" | "none"; signals: CompanySignal[]; credits: number; revealedAt: Date };
+const SignalMonitorSchema = new Schema({
+  companyId: { type: String, required: true },
+  domain: { type: String, required: true },
+  name: { type: String, default: "" },
+  active: { type: Boolean, default: true },
+  paidPeriod: { type: String, default: "" },
+  credits: { type: Number, default: 0 },
+  startedBy: { type: String, default: "", lowercase: true },
+  startedAt: { type: Date, default: Date.now },
+  stoppedAt: { type: Date, default: null },
+  stopReason: { type: String, default: "" },
+  checkedAt: { type: Date, default: null },
+}, { timestamps: true });
+SignalMonitorSchema.index({ companyId: 1, domain: 1 }, { unique: true });
+SignalMonitorSchema.index({ active: 1, paidPeriod: 1 });
+SignalMonitorSchema.index({ active: 1, checkedAt: 1 });
 
-export function signalOut(d: Doc) {
-  return { domain: d.domain, name: d.name, status: d.status, signals: d.signals || [], revealedAt: new Date(d.revealedAt).toISOString() };
+export const SignalMonitor = (mongoose.models.SignalMonitor as mongoose.Model<mongoose.InferSchemaType<typeof SignalMonitorSchema>>)
+  || mongoose.model("SignalMonitor", SignalMonitorSchema);
+
+type Doc = { domain: string; name: string; status: "revealed" | "none"; signals: CompanySignal[]; credits: number; revealedAt: Date };
+type MonitorDoc = { companyId: string; domain: string; name: string; active: boolean; paidPeriod: string; stopReason?: string; checkedAt?: Date | null };
+export type Monitoring = { active: boolean; renewsOn: string; stopReason: string };
+
+function nextRenewal(): string {
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString();
+}
+
+function monitoringOf(m: MonitorDoc | null | undefined): Monitoring {
+  return { active: !!m?.active, renewsOn: m?.active ? nextRenewal() : "", stopReason: m?.stopReason || "" };
+}
+
+export function signalOut(d: Doc | null, m?: MonitorDoc | null, domain = "") {
+  return {
+    domain: d?.domain || m?.domain || domain, name: d?.name || m?.name || "",
+    status: d ? d.status : "none" as const, signals: d?.signals || [],
+    revealedAt: d ? new Date(d.revealedAt).toISOString() : "",
+    monitoring: monitoringOf(m),
+  };
 }
 
 export async function revealedSignals(companyId: string, domains: string[]) {
   await connectDB();
   const list = Array.from(new Set(domains.map((d) => normDomain(d)).filter(Boolean))).slice(0, 500);
   if (!list.length) return [];
-  const rows = await SignalReveal.find({ companyId, domain: { $in: list } }).lean<Doc[]>();
-  return rows.map(signalOut);
+  const [rows, mons] = await Promise.all([
+    SignalReveal.find({ companyId, domain: { $in: list } }).lean<Doc[]>(),
+    SignalMonitor.find({ companyId, domain: { $in: list } }).lean<MonitorDoc[]>(),
+  ]);
+  const byDomain = new Map(rows.map((r) => [r.domain, r]));
+  const monBy = new Map(mons.map((m) => [m.domain, m]));
+  return list.filter((d) => byDomain.has(d) || monBy.has(d)).map((d) => signalOut(byDomain.get(d) || null, monBy.get(d) || null, d));
 }
 
 function toSignal(n: NewsItem): CompanySignal | null {
@@ -55,43 +98,127 @@ function toSignal(n: NewsItem): CompanySignal | null {
   return { type: n.category as SignalType, title: n.title, url: n.url, source: n.source, snippet: n.snippet, publishedAt: n.publishedAt };
 }
 
-export type SignalRevealResult = {
-  ok: boolean; status: "revealed" | "none" | "no_credits" | "error"; signals: CompanySignal[]; credits: number; balance: number; message: string; revealedAt?: string;
+export type SignalResult = {
+  ok: boolean; status: "revealed" | "none" | "no_credits" | "error"; signals: CompanySignal[]; credits: number; balance: number; message: string;
+  revealedAt?: string; monitoring: Monitoring;
 };
 
-export async function revealSignals(opts: { companyId: string; actor: string; domain: string; name: string }): Promise<SignalRevealResult> {
-  await connectDB();
-  const domain = normDomain(opts.domain || "");
-  const name = cleanCompanyName(opts.name || "") || domain;
-  const wallet = await walletOf(opts.companyId);
-  const out = (status: SignalRevealResult["status"], signals: CompanySignal[], credits: number, message: string, balance: number, at?: Date): SignalRevealResult =>
-    ({ ok: status === "revealed" || status === "none", status, signals, credits, balance, message, revealedAt: at ? at.toISOString() : undefined });
-  if (!domain && !name) return out("error", [], 0, "This company needs a name or a domain.", wallet.balance);
-
-  const prior = domain ? await SignalReveal.findOne({ companyId: opts.companyId, domain }).lean<Doc | null>() : null;
-  if (prior && Date.now() - new Date(prior.revealedAt).getTime() < (prior.status === "none" ? NONE_FRESH_MS : FRESH_MS)) return out(prior.status, prior.signals || [], 0, "Revealed recently.", wallet.balance, prior.revealedAt);
-  if (!isSerpApiConfigured()) return out("error", [], 0, "Signals aren't available on this server right now.", wallet.balance);
-  if (wallet.balance < SIGNAL_CREDIT) return out("no_credits", [], SIGNAL_CREDIT, `This needs ${SIGNAL_CREDIT} credit and your team has ${wallet.balance} left.`, wallet.balance);
-
-  let news: NewsItem[] = [];
+async function fetchSignals(name: string, domain: string): Promise<CompanySignal[] | null> {
   try {
     const [targeted, general] = await Promise.all([
       searchCompanyNewsSerp(name, domain, { days: 60, maxResults: 20, terms: TERMS }),
       searchCompanyNews(name, domain, { days: 60, maxResults: 20 }),
     ]);
     const seen = new Set<string>();
-    news = [...targeted, ...general].filter((n) => (seen.has(n.url) ? false : (seen.add(n.url), true)));
+    return [...targeted, ...general].filter((n) => (seen.has(n.url) ? false : (seen.add(n.url), true)))
+      .map(toSignal).filter((x): x is CompanySignal => !!x);
   } catch {
-    return out("error", [], 0, "Couldn't reach the news service. Try again in a minute; no credits used.", wallet.balance);
+    return null;
   }
-  const signals = news.map(toSignal).filter((s): s is CompanySignal => !!s)
-    .sort((a, b) => (Date.parse(b.publishedAt || "") || 0) - (Date.parse(a.publishedAt || "") || 0)).slice(0, 12);
+}
+
+const byDate = (a: CompanySignal, b: CompanySignal) => (Date.parse(b.publishedAt || "") || 0) - (Date.parse(a.publishedAt || "") || 0);
+
+async function refreshOne(companyId: string, domain: string, name: string): Promise<Doc | null> {
+  const found = await fetchSignals(name, domain);
   const now = new Date();
-  if (signals.length === 0) {
-    if (domain) await SignalReveal.updateOne({ companyId: opts.companyId, domain }, { $set: { name, status: "none", signals: [], credits: 0, actor: opts.actor, revealedAt: now } }, { upsert: true });
-    return out("none", [], 0, "No hiring, layoff, M&A, funding or expansion news in the last 60 days. No credits used.", wallet.balance, now);
+  await SignalMonitor.updateOne({ companyId, domain }, { $set: { checkedAt: now } });
+  if (!found) return SignalReveal.findOne({ companyId, domain }).lean<Doc | null>();
+  const prior = await SignalReveal.findOne({ companyId, domain }).lean<Doc | null>();
+  const seen = new Set<string>();
+  const merged = [...found, ...(prior?.signals || [])].filter((x) => (seen.has(x.url) ? false : (seen.add(x.url), true))).sort(byDate).slice(0, KEEP_SIGNALS);
+  await SignalReveal.updateOne({ companyId, domain }, { $set: { name, status: merged.length ? "revealed" : "none", signals: merged, revealedAt: now } }, { upsert: true });
+  return SignalReveal.findOne({ companyId, domain }).lean<Doc | null>();
+}
+
+export async function startMonitoring(opts: { companyId: string; actor: string; domain: string; name: string }): Promise<SignalResult> {
+  await connectDB();
+  const domain = normDomain(opts.domain || "");
+  const name = cleanCompanyName(opts.name || "") || domain;
+  const wallet = await walletOf(opts.companyId);
+  const fail = (status: "no_credits" | "error", message: string, balance: number, credits = 0): SignalResult =>
+    ({ ok: false, status, signals: [], credits, balance, message, monitoring: { active: false, renewsOn: "", stopReason: "" } });
+  if (!domain) return fail("error", "Signal monitoring needs the company's website domain.", wallet.balance);
+  if (!isSerpApiConfigured()) return fail("error", "Signals aren't available on this server right now. No credits used.", wallet.balance);
+  const period = monthKey();
+  const prior = await SignalMonitor.findOne({ companyId: opts.companyId, domain }).lean<MonitorDoc | null>();
+  let credits = 0;
+  if (prior?.paidPeriod === period) {
+    if (!prior.active) await SignalMonitor.updateOne({ companyId: opts.companyId, domain }, { $set: { active: true, stoppedAt: null, stopReason: "", startedBy: opts.actor } });
+  } else {
+    if (wallet.balance < SIGNAL_CREDIT) return fail("no_credits", `Monitoring a company costs ${SIGNAL_CREDIT} credits per month and your team has ${Math.floor(wallet.balance)} left.`, wallet.balance, SIGNAL_CREDIT);
+    const paid = await spendExactly(opts.companyId, SIGNAL_CREDIT);
+    if (!paid.ok) return fail("no_credits", `Monitoring a company costs ${SIGNAL_CREDIT} credits per month and your team doesn't have enough left.`, (await walletOf(opts.companyId)).balance, SIGNAL_CREDIT);
+    const res = await SignalMonitor.updateOne(
+      { companyId: opts.companyId, domain, paidPeriod: { $ne: period } },
+      { $set: { name, active: true, paidPeriod: period, startedBy: opts.actor, startedAt: new Date(), stoppedAt: null, stopReason: "" }, $inc: { credits: SIGNAL_CREDIT } },
+      { upsert: true },
+    ).catch(() => ({ modifiedCount: 0, upsertedCount: 0 }));
+    if ((res.modifiedCount || 0) + (res.upsertedCount || 0) === 0) {
+      await refundCredits(opts.companyId, paid.fromAllowance, paid.fromTopup);
+      await SignalMonitor.updateOne({ companyId: opts.companyId, domain }, { $set: { active: true, stoppedAt: null, stopReason: "" } });
+    } else credits = SIGNAL_CREDIT;
   }
-  const paid = await spendUpTo(opts.companyId, SIGNAL_CREDIT);
-  if (domain) await SignalReveal.updateOne({ companyId: opts.companyId, domain }, { $set: { name, status: "revealed", signals, credits: paid, actor: opts.actor, revealedAt: now } }, { upsert: true });
-  return out("revealed", signals, paid, "", (await walletOf(opts.companyId)).balance, now);
+  const doc = await refreshOne(opts.companyId, domain, name);
+  const mon = await SignalMonitor.findOne({ companyId: opts.companyId, domain }).lean<MonitorDoc | null>();
+  const out = signalOut(doc, mon, domain);
+  return {
+    ok: true, status: out.status, signals: out.signals, credits, balance: (await walletOf(opts.companyId)).balance,
+    message: out.signals.length ? "" : "No hiring, layoff, M&A, funding or expansion news yet. Harvin checks this company every day while monitoring is on.",
+    revealedAt: out.revealedAt || undefined, monitoring: out.monitoring,
+  };
+}
+
+export async function stopMonitoring(opts: { companyId: string; domain: string }): Promise<SignalResult> {
+  await connectDB();
+  const domain = normDomain(opts.domain || "");
+  await SignalMonitor.updateOne({ companyId: opts.companyId, domain, active: true }, { $set: { active: false, stoppedAt: new Date(), stopReason: "stopped" } });
+  const [doc, mon] = await Promise.all([
+    SignalReveal.findOne({ companyId: opts.companyId, domain }).lean<Doc | null>(),
+    SignalMonitor.findOne({ companyId: opts.companyId, domain }).lean<MonitorDoc | null>(),
+  ]);
+  const out = signalOut(doc, mon, domain);
+  return { ok: true, status: out.status, signals: out.signals, credits: 0, balance: (await walletOf(opts.companyId)).balance, message: "Monitoring stopped. No more monthly charges; the signals found so far stay here.", revealedAt: out.revealedAt || undefined, monitoring: out.monitoring };
+}
+
+export async function renewMonitors(limit = 200): Promise<number> {
+  await connectDB();
+  const period = monthKey();
+  const due = await SignalMonitor.find({ active: true, paidPeriod: { $ne: period } }).limit(limit).lean<MonitorDoc[]>();
+  let renewed = 0;
+  for (const m of due) {
+    const paid = await spendExactly(m.companyId, SIGNAL_CREDIT);
+    if (!paid.ok) {
+      await SignalMonitor.updateOne({ companyId: m.companyId, domain: m.domain, active: true, paidPeriod: m.paidPeriod }, { $set: { active: false, stoppedAt: new Date(), stopReason: "no_credits" } });
+      continue;
+    }
+    const res = await SignalMonitor.updateOne({ companyId: m.companyId, domain: m.domain, active: true, paidPeriod: m.paidPeriod }, { $set: { paidPeriod: period }, $inc: { credits: SIGNAL_CREDIT } });
+    if (res.modifiedCount === 1) renewed += 1;
+    else await refundCredits(m.companyId, paid.fromAllowance, paid.fromTopup);
+  }
+  return renewed;
+}
+
+export async function refreshMonitors(limit = 25): Promise<number> {
+  await connectDB();
+  if (!isSerpApiConfigured()) return 0;
+  const period = monthKey();
+  const due = await SignalMonitor.find({ active: true, paidPeriod: period, $or: [{ checkedAt: null }, { checkedAt: { $lt: new Date(Date.now() - REFRESH_MS) } }] })
+    .sort({ checkedAt: 1 }).limit(limit).lean<MonitorDoc[]>();
+  for (const m of due) await refreshOne(m.companyId, m.domain, m.name || m.domain).catch(() => null);
+  return due.length;
+}
+
+let started = false;
+export function startSignalMonitor() {
+  if (started) return;
+  started = true;
+  let busy = false;
+  const run = async () => {
+    if (busy) return;
+    busy = true;
+    try { await renewMonitors(); await refreshMonitors(); } catch {} finally { busy = false; }
+  };
+  setTimeout(() => { void run(); }, 90_000);
+  setInterval(() => { void run(); }, 10 * 60_000);
 }

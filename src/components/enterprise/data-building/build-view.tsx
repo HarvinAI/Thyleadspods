@@ -331,12 +331,12 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                   <div className="fixed inset-0 z-20" onClick={() => setExportOpen(false)} />
                   <div className="absolute right-0 mt-1.5 z-30 w-72 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
                     <button type="button" onClick={() => void exportBuild("results")} className="w-full px-3.5 py-2 text-left hover:bg-slate-50">
-                      <span className="flex items-center justify-between gap-2 text-[13px] font-semibold text-slate-800">Accounts (CSV)<span className="text-[11.5px] font-semibold text-[#C94C1E]">1 credit each</span></span>
-                      <span className="block text-[12px] text-slate-500 mt-0.5">{data?.total ? `${data.total.toLocaleString()} account${data.total === 1 ? "" : "s"} · ${data.total.toLocaleString()} credit${data.total === 1 ? "" : "s"}` : "Every account in this view"}</span>
+                      <span className="flex items-center justify-between gap-2 text-[13px] font-semibold text-slate-800">Accounts (CSV)<span className="text-[11.5px] font-semibold text-emerald-700">Free</span></span>
+                      <span className="block text-[12px] text-slate-500 mt-0.5">{data?.total ? `${data.total.toLocaleString()} account${data.total === 1 ? "" : "s"}` : "Every account in this view"}</span>
                     </button>
                     <button type="button" onClick={() => void exportBuild("leads")} className="w-full px-3.5 py-2 text-left hover:bg-slate-50">
                       <span className="block text-[13px] font-semibold text-slate-800">Leads (CSV)</span>
-                      <span className="block text-[12px] text-slate-500 mt-0.5">Only leads with a revealed email or phone</span>
+                      <span className="block text-[12px] text-slate-500 mt-0.5">Free for leads with an email or phone; otherwise 1 credit per lead, once</span>
                     </button>
                   </div>
                 </>
@@ -442,7 +442,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <EnrichCompanies actor={ctx.actor} label="Monitor Signal" companies={Array.from(picked.keys()).map((d) => ({ domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} className="h-10 px-4 text-[13px]" />
-              <Btn variant="primary" title="0.5 credit per lead found" onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find leads ({picked.size.toLocaleString()})</Btn>
+              <Btn variant="primary" title="Finding leads is free" onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find leads ({picked.size.toLocaleString()})</Btn>
             </div>
           </div>
         </div>
@@ -605,7 +605,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
               {!running && run.discover && !run.discover.exhausted && run.status !== "cancelled" && (
                 <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
-                  title={`Loads the next 1,000 companies that match this Target Profile, skipping every company already in this list. Accounts are free; each lead found costs 0.5 credit.`}>
+                  title={`Loads the next 1,000 companies that match this Target Profile, skipping every company already in this list. Finding accounts and leads is free.`}>
                   Load more accounts
                 </Btn>
               )}
@@ -699,7 +699,7 @@ function LeadDetailsModal({ run, count, onClose, onSubmit }: { run: Run; count: 
           </div>
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-100">
-          <span className="text-[12.5px] text-slate-500">Up to {(count * per).toLocaleString()} leads · 0.5 credit per lead found</span>
+          <span className="text-[12.5px] text-slate-500">Up to {(count * per).toLocaleString()} leads · finding leads is free</span>
           <div className="flex gap-2">
             <Btn onClick={onClose}>Cancel</Btn>
             <Btn variant="primary" onClick={submit} icon={<Users size={15} />}>Find leads</Btn>

@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import { spendUpTo } from "@/lib/enterprise/reveal";
-import { chargeAccountExport, leadExportable } from "@/lib/enterprise/export-credits";
+import { chargeLeadExport } from "@/lib/enterprise/export-credits";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
-import { ACCOUNT_FIELDS, ICP_CREDIT, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, countActive, facetsExcludingSelf, matchesFilters, onlyKeys, parseFilters, withoutKeys, type FilterRow } from "@/lib/enterprise/account-filters";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import IcpProfile from "@/lib/models/icp-profile";
@@ -327,7 +326,7 @@ function fitParam(v: string): FitBucket | "" {
   return "";
 }
 
-const NO_LEADS_TO_EXPORT = "No leads to export yet. Reveal a lead's email or phone first, then export it.";
+const NO_LEADS_TO_EXPORT = "There are no leads to export.";
 
 function candidatesCsv(rows: Array<{ u: UniverseEntry; r: TalDoc }>, profileName: Map<string, string>, formatCols: FormatCol[]): NextResponse {
   const body = csvOf(
@@ -572,8 +571,6 @@ export async function GET(req: NextRequest) {
     const formatCols = await formatColumnsFor(me);
     if (sp.get("format") === "csv") {
       if (filtered.length === 0) return bad("There are no accounts to export.");
-      const denied = await chargeAccountExport(me.companyId, filtered.length);
-      if (denied) return denied;
       return candidatesCsv(filtered, profileName, formatCols);
     }
     if (sp.get("all") === "1") {
@@ -701,10 +698,11 @@ export async function GET(req: NextRequest) {
     });
     if (sp.get("all") === "1") return NextResponse.json({ items: filtered.slice(0, 10000).map(leadOut), total: filtered.length });
     if (sp.get("format") === "csv") {
-      const exportable = filtered.filter((l) => leadExportable({ input: { email: l.email, phone: l.phone } }));
-      if (exportable.length === 0) return bad(NO_LEADS_TO_EXPORT);
+      if (filtered.length === 0) return bad(NO_LEADS_TO_EXPORT);
+      const denied = await chargeLeadExport(me.companyId, me.email, filtered.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })));
+      if (denied) return denied;
       const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Location", "Owner", "In Target List"],
-        exportable.map((l) => [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, l.location || l.country, l.owner, inTal(l) ? "Yes" : "No"]));
+        filtered.map((l) => [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, l.location || l.country, l.owner, inTal(l) ? "Yes" : "No"]));
       return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="leads.csv"' } });
     }
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
@@ -890,7 +888,6 @@ export async function POST(req: NextRequest) {
       if (!saved) return bad("Profile not found", 404);
       await logActivity(me, "icp", `Target Profile updated: ${name}`, `${doc.rules.length} qualification rules`);
     } else {
-      if ((await spendUpTo(me.companyId, ICP_CREDIT)) < ICP_CREDIT) return bad(`Creating a Target Profile uses ${ICP_CREDIT} credit and your team is out of credits. Add credits from Account & Billing.`, 402);
       const newId = `icp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       await IcpProfile.create({ ...doc, id: newId, companyId: me.companyId, status: "active", createdBy: me.email, createdByName: me.name });
       saved = await IcpProfile.findOne({ id: newId }).lean<ProfileDoc | null>();
@@ -1081,11 +1078,14 @@ export async function POST(req: NextRequest) {
     if (mode === "filtered") rows = sortTal(filterTal(rows, (body.filters || {}) as TalFilters), String((body.filters as TalFilters | undefined)?.sort || "-score"));
     if (mode === "selected") { const keys = new Set(items.map((i) => keyOf(i.projectId, i.domain))); rows = rows.filter((r) => keys.has(keyOf(r.projectId, r.domain))); }
     if (rows.length === 0) return bad("There are no accounts to export.");
-    const denied = await chargeAccountExport(me.companyId, rows.length);
-    if (denied) return denied;
+    const include = (body.include || {}) as Record<string, boolean>;
+    if (include.stakeholders || include.emails || include.phones) {
+      const people = rows.flatMap((r) => tal.leadsByKey.get(keyOf(r.projectId, r.domain)) || []);
+      const denied = await chargeLeadExport(me.companyId, me.email, people.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })));
+      if (denied) return denied;
+    }
     const raw = new Map(Array.from(universe.values()).map((u) => [u.key, u.raw]));
-    const leadsOut = new Map(Array.from(tal.leadsByKey.entries()).map(([k, list]) => [k, list.filter((l) => leadExportable({ input: { email: l.email, phone: l.phone } }))]));
-    const file = exportTal(rows, leadsOut, { include: (body.include || {}) as Record<string, boolean>, format: body.format === "xlsx" ? "xlsx" : "csv" }, raw);
+    const file = exportTal(rows, tal.leadsByKey, { include, format: body.format === "xlsx" ? "xlsx" : "csv" }, raw);
     return new NextResponse(file.body as BodyInit, { headers: { "Content-Type": file.type, "Content-Disposition": `attachment; filename="${file.name}"` } });
   }
 
@@ -1097,8 +1097,6 @@ export async function POST(req: NextRequest) {
     const rows: Array<{ u: UniverseEntry; r: TalDoc }> = [];
     for (const r of recs) { const u = universe.get(keyOf(r.projectId, r.domain)); if (u) rows.push({ u, r }); }
     if (rows.length === 0) return bad("There are no accounts to export.");
-    const denied = await chargeAccountExport(me.companyId, rows.length);
-    if (denied) return denied;
     const profiles = await IcpProfile.find({ companyId: me.companyId }).select("id name").lean<Array<{ id: string; name: string }>>();
     return candidatesCsv(rows, new Map(profiles.map((p) => [p.id, p.name])), await formatColumnsFor(me));
   }

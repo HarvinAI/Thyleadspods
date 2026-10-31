@@ -270,10 +270,10 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
       {slot && createPortal(<>
           <div className="relative order-1">
-            <Btn onClick={() => setExportOpen((o) => !o)} busy={busy === "export"} icon={<Download size={16} />} className="h-11" title="Export · 1 credit per account">Export<ChevronDown size={14} /></Btn>
+            <Btn onClick={() => setExportOpen((o) => !o)} busy={busy === "export"} icon={<Download size={16} />} className="h-11" title="Exporting accounts is free">Export<ChevronDown size={14} /></Btn>
             {exportOpen && (
               <div className="absolute right-0 mt-1.5 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
-                <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-[#C94C1E]">1 credit per account exported</p>
+                <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-emerald-700">Exporting accounts is free</p>
                 <button type="button" onClick={() => exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
                 <button type="button" onClick={() => exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected only ({selected.length})</button>
               </div>

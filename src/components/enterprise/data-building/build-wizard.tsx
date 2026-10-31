@@ -9,7 +9,8 @@ import IcpForm, { EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile,
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
 import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_CREDIT, LEAD_FIELDS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
+import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 
 const LEAD_PROFILE = LEAD_FIELDS.filter((f) => f.profile);
 const ACCOUNT_PROFILE = ACCOUNT_FIELDS.filter((f) => f.profile);
@@ -179,7 +180,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const liGaps = leads && leadKeys.includes("linkedin_url") ? leadRows.filter((r) => !r.linkedin_url).length : 0;
   const findsLeads = journey === "enrich" && !leadsOnly && !pickMode;
   const premiumPerAccount = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium).reduce((n, f) => n + premiumPrice(f.key), 0) : 0;
-  const creditCap = (findsLeads ? allAccounts * perAccount * LEAD_CREDIT : 0) + premiumPerAccount * allAccounts;
+  const creditCap = premiumPerAccount * allAccounts;
   const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps, scoring: true });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
@@ -421,7 +422,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
             {collectBlock}
             <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3.5">
               <SecondaryButton onClick={() => setStep(2)}><ArrowLeft size={15} />Back to accounts</SecondaryButton>
-              <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Up to {(chosen.length * perAccount).toLocaleString()} leads · 0.5 credit per lead found (up to {(chosen.length * perAccount * LEAD_CREDIT).toLocaleString()} credits).</span>
+              <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Up to {(chosen.length * perAccount).toLocaleString()} leads · finding leads is free.</span>
               <PrimaryButton onClick={() => void findLeads()} busy={busy}>Find leads for {chosen.length.toLocaleString()} account{chosen.length === 1 ? "" : "s"}</PrimaryButton>
             </div>
           </>
@@ -477,7 +478,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                   </>
                 )}
-                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus 1–3 per email found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? "Accounts are free. Each lead found costs 0.5 credit. Premium columns cost per account where a value is found: Category, Business Model and MAU 1 credit; Store Count and Funding Stage 2 credits. Nothing is charged when nothing is found." : "Accounts are free. Each lead found costs 0.5 credit, charged when you find them. Add more columns later from the list with Enrich more columns."}</span></>} />
+                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `Finding accounts and leads is free. Premium columns (Category, Business Model, MAU, Store Count, Funding Stage, Annual Revenue) cost ${CREDIT_RATES.premiumField} credit per account where a value is found. Nothing is charged when nothing is found.` : "Finding accounts and leads is free. Add more columns later from the list with Enrich more columns."}</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding; the job starts when it's back." : ""}`} />
               </dl>
             </Section>

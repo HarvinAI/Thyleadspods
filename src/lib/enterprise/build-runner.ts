@@ -7,7 +7,7 @@ import DataBuildingActivity from "@/lib/models/data-building-activity";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
-import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_CREDIT, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { businessModels, priorityFor, withoutAny } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { reveal, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
@@ -324,9 +324,9 @@ async function chargePremium(run: Run, accts: AcctDoc[]) {
 }
 
 async function affordable(run: Run, t: Task): Promise<string[] | null> {
-  if (t.kind !== "leads" && t.kind !== "mau") return t.domains;
+  if (t.kind !== "mau") return t.domains;
   const { balance } = await walletOf(run.companyId);
-  const need = t.kind === "leads" ? LEAD_CREDIT : premiumPrice("mau");
+  const need = premiumPrice("mau");
   if (balance >= need) return t.domains;
   run.counts.creditsShort = (run.counts.creditsShort || 0) + t.domains.length;
   return null;
@@ -550,12 +550,7 @@ async function addFoundLeads(run: Run, all: LeadDoc[]) {
   for (const l of leads) if (!existing.has(l.key) && !firstByKey.has(l.key)) firstByKey.set(l.key, l);
   const fresh = Array.from(firstByKey.values());
   if (fresh.length === 0) return moves.length;
-  const paid = await spendUpTo(run.companyId, fresh.length * LEAD_CREDIT);
-  const afford = Math.floor(paid / LEAD_CREDIT + 1e-9);
-  run.counts.creditsUsed = (run.counts.creditsUsed || 0) + paid;
-  if (afford < fresh.length) run.counts.leadsShort = (run.counts.leadsShort || 0) + (fresh.length - afford);
-  const kept = fresh.slice(0, afford);
-  if (kept.length === 0) return 0;
+  const kept = fresh;
   const res = await BuildLead.bulkWrite(kept.map((l) => ({
     updateOne: {
       filter: { runId: run.id, key: l.key },
@@ -867,10 +862,9 @@ async function finish(run: Run) {
   const paused = retryAt
     ? `Accounts are ready. Lead search for ${waiting.toLocaleString()} account${waiting === 1 ? "" : "s"} is paused because the lead provider's daily limit was reached. Harvin retries every hour and adds the leads to this build automatically (next try around ${istClock(retryAt)} IST).`
     : waiting > 0 ? `Lead search for ${waiting.toLocaleString()} account${waiting === 1 ? "" : "s"} could not run because the lead provider's limit was reached. Run the build again to find them.` : "";
-  const leadsShort = (run.counts.leadsShort || 0) + (run.counts.creditsShort || 0);
-  const premiumShort = run.counts.premiumShort || 0;
-  const credits = leadsShort || premiumShort
-    ? `Your team ran out of credits, so ${[leadsShort ? `${leadsShort.toLocaleString()} lead${leadsShort === 1 ? "" : "s"}` : "", premiumShort ? `${premiumShort.toLocaleString()} add-on value${premiumShort === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")} could not be added. Add credits, then select the accounts and click Find leads.`
+  const premiumShort = (run.counts.premiumShort || 0) + (run.counts.creditsShort || 0);
+  const credits = premiumShort
+    ? `Your team ran out of credits, so ${premiumShort.toLocaleString()} premium value${premiumShort === 1 ? "" : "s"} could not be added. Add credits, then use Enrich more columns to fill them.`
     : "";
   await save(run, { followUp: [], finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || (failed ? `${failed} step${failed === 1 ? "" : "s"} could not finish; results include everything else.` : empty) });
   await DataBuildingActivity.create({
