@@ -4,7 +4,7 @@ import { spendUpTo } from "@/lib/enterprise/reveal";
 import { chargeAccountExport, leadExportable } from "@/lib/enterprise/export-credits";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
 import { ACCOUNT_FIELDS, ICP_CREDIT, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
-import { facetsFrom, matchesFilters, parseFilters, type FilterRow } from "@/lib/enterprise/account-filters";
+import { FACET_FILTER_KEYS, countActive, facetsExcludingSelf, matchesFilters, onlyKeys, parseFilters, withoutKeys, type FilterRow } from "@/lib/enterprise/account-filters";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import IcpProfile from "@/lib/models/icp-profile";
 import TalAccount from "@/lib/models/tal-account";
@@ -550,12 +550,16 @@ export async function GET(req: NextRequest) {
         employee_count: u.row.employees, annual_revenue: u.row.revenue, mau: x.mau, store_count: x.store_count, fit: fitBucketOf(r), leads: u.row.leads,
       }];
     }));
-    const filtered = pool.filter(({ u, r }) =>
+    const afRest = withoutKeys(af, FACET_FILTER_KEYS);
+    const afFacets = onlyKeys(af, FACET_FILTER_KEYS);
+    const rowOf = (r: { projectId: string; domain: string }) => filterRows.get(keyOf(r.projectId, r.domain)) || {};
+    const baseSet = pool.filter(({ u, r }) =>
       matchesQ(u, q)
       && passing.has(keyOf(r.projectId, r.domain))
-      && matchesFilters(filterRows.get(keyOf(r.projectId, r.domain)) || {}, af)
+      && (!countActive(afRest) || matchesFilters(rowOf(r), afRest))
       && (!status || fitBucketOf(r) === status)
       && (!missing || (missing === "any" ? (r.missing || []).length > 0 : missing === "none" ? (r.missing || []).length === 0 : (r.missing || []).includes(missing))));
+    const filtered = countActive(afFacets) ? baseSet.filter(({ r }) => matchesFilters(rowOf(r), afFacets)) : baseSet.slice();
     const sort = sp.get("sort") || "-score";
     const dir = sort.startsWith("-") ? -1 : 1;
     const key = sort.replace(/^-/, "");
@@ -604,7 +608,7 @@ export async function GET(req: NextRequest) {
         ...(() => { const t = talOptions(talRows); return { categories: t.categories, tech: t.tech, funding: t.funding, territories: t.territories, locations: t.countries }; })(),
         owners: own.owners,
       },
-      facets: facetsFrom(filtered.map(({ r }) => filterRows.get(keyOf(r.projectId, r.domain)) || {})),
+      facets: facetsExcludingSelf(baseSet.map(({ r }) => rowOf(r)), afFacets),
       total: filtered.length, page: p, pages, per,
       formatColumns: formatCols,
       extraColumns: accountExtraCols(formatCols),

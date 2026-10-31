@@ -20,7 +20,7 @@ import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { chargeAccountExport, leadExportable } from "@/lib/enterprise/export-credits";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
-import { accountFilterQuery, effectiveRow, facetsFrom, matchesNode, needsNodeFilter, parseFilters, projectionFor, type FieldKey } from "@/lib/enterprise/account-filters";
+import { FACET_FILTER_KEYS, accountFilterQuery, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey } from "@/lib/enterprise/account-filters";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -198,13 +198,15 @@ export async function GET(req: NextRequest) {
     const and: Array<Record<string, unknown>> = [];
     const f = parseFilters(sp.get("f"));
     const leadDomains = f.hasLeads || filter === "leads" ? (await BuildLead.distinct("accountDomain", { runId: id })).map(String) : null;
-    const fq = accountFilterQuery(f, { valuePaths: buildValuePaths, namePaths: ["name", "input.company_name", "domain"], leadDomains: leadDomains || [], domainPath: "domain", fit: { passedPath: "passed", scorePath: "score" } });
+    const fq = accountFilterQuery(withoutKeys(f, FACET_FILTER_KEYS), { valuePaths: buildValuePaths, namePaths: ["name", "input.company_name", "domain"], leadDomains: leadDomains || [], domainPath: "domain", fit: { passedPath: "passed", scorePath: "score" } });
     const colClauses: Array<Record<string, unknown>> = Object.keys(fq).length ? [fq] : [];
     const facetRows = await BuildAccount.find({ runId: id, ...fq }).select(projectionFor(buildValuePaths, undefined, ["domain", "excluded"])).limit(20000).lean<Array<Record<string, unknown>>>();
     const projected = facetRows.map((r) => ({ domain: String(r.domain || ""), excluded: String(r.excluded || ""), row: effectiveRow(r, buildValuePaths) }));
-    const passing = needsNodeFilter(f) ? projected.filter((r) => matchesNode(r.row, f)) : projected;
-    if (needsNodeFilter(f)) colClauses.push({ domain: { $in: passing.map((r) => r.domain) } });
-    const facets = facetsFrom(passing.filter((r) => !r.excluded).map((r) => r.row));
+    const facetFilters = onlyKeys(f, FACET_FILTER_KEYS);
+    const facetOn = countActive(facetFilters) > 0;
+    const passing = facetOn ? projected.filter((r) => matchesFilters(r.row, facetFilters)) : projected;
+    if (facetOn) colClauses.push({ domain: { $in: passing.map((r) => r.domain) } });
+    const facets = facetsExcludingSelf(projected.filter((r) => !r.excluded).map((r) => r.row), facetFilters);
     and.push(...colClauses);
     if (filter === "fit" || filter === "strong") base.passed = true;
     if (filter === "medium") { base.passed = { $ne: true }; and.push({ $or: [{ score: { $gte: 40 } }, { score: null }] }); }

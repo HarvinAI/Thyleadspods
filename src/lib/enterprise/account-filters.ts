@@ -599,3 +599,32 @@ export function chipsFor(input: AccountFilters): FilterChip[] {
   if (f.hasLeads) chips.push({ id: "hasLeads", label: f.hasLeads === "yes" ? "Has leads" : "No leads", remove: without("hasLeads") });
   return chips;
 }
+
+const FACET_OWN: Record<FacetKey, Array<keyof AccountFilters>> = {
+  industry: ["industry"], country: ["country"], category: ["category"], businessModel: ["businessModel"], tech: ["tech"], funding: ["funding"],
+  size: ["size", "sizeRange"], revenue: ["revenue", "revenueRange"], mau: ["mau", "mauRange"], stores: ["stores", "storesRange"],
+};
+
+export const FACET_FILTER_KEYS: Array<keyof AccountFilters> = Array.from(new Set(Object.values(FACET_OWN).flat()));
+
+export function withoutKeys(f: AccountFilters, keys: Array<keyof AccountFilters>): AccountFilters {
+  const next: AccountFilters = { ...f };
+  for (const k of keys) delete next[k];
+  return next;
+}
+
+export function onlyKeys(f: AccountFilters, keys: Array<keyof AccountFilters>): AccountFilters {
+  const next: AccountFilters = {};
+  for (const k of keys) if (f[k] !== undefined) (next as Record<string, unknown>)[k] = f[k];
+  return next;
+}
+
+export function facetsExcludingSelf(rows: FilterRow[], f: AccountFilters, keys: FacetKey[] = FACET_KEYS, limit = 200): FacetCounts {
+  const out: FacetCounts = {};
+  for (const key of keys) {
+    const others = withoutKeys(f, FACET_OWN[key]);
+    const pool = countActive(others) ? rows.filter((r) => matchesFilters(r, others)) : rows;
+    out[key] = facetsFrom(pool, [key], limit)[key];
+  }
+  return out;
+}
