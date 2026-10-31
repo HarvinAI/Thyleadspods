@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, ArrowUp, CalendarClock, Check, ChevronLeft, ChevronRight, Headphones, House, Loader2, MessageSquare, MessageSquareText, Send, Ticket, TicketCheck, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { HARVIN_LOGO } from "@/lib/base-path";
 
 type Action = { type: "navigate"; href: string; label: string } | { type: "handoff"; label: string } | { type: "schedule"; label: string };
 type Msg = { id: string; from: "user" | "bot" | "agent" | "system"; authorName: string; text: string; actions: Action[]; at: string };
@@ -36,7 +37,7 @@ function Mono({ name = "H", size = 32, dark = true }: { name?: string; size?: nu
   if (!name || name === "H" || name === "Harvin") {
     return (
       <span className="rounded-full grid place-items-center shrink-0 bg-white ring-2 ring-white border border-neutral-200" style={{ width: size, height: size }}>
-        <img src="/harvin-logo.png" alt="Harvin" width={Math.round(size * 0.62)} height={Math.round(size * 0.62)} style={{ width: size * 0.62, height: size * 0.62 }} />
+        <img src={HARVIN_LOGO} alt="Harvin" width={Math.round(size * 0.62)} height={Math.round(size * 0.62)} style={{ width: size * 0.62, height: size * 0.62 }} />
       </span>
     );
   }
@@ -222,7 +223,7 @@ export default function SupportWidget() {
         <div className="flex-1 min-h-0 overflow-y-auto">
           <div className="px-6 pt-6 pb-10 bg-gradient-to-b from-neutral-200 via-neutral-100 to-white">
             <div className="flex items-center justify-between">
-              <img src="/harvin-logo.png" alt="Harvin" width={36} height={36} className="w-9 h-9 object-contain" />
+              <img src={HARVIN_LOGO} alt="Harvin" width={36} height={36} className="w-9 h-9 object-contain" />
               <div className="flex items-center gap-3">
                 <div className="flex -space-x-2.5">{(team.length ? team : ["Harvin"]).map((n, i) => <Mono key={i} name={n} size={34} />)}</div>
                 <button type="button" onClick={close} aria-label="Close" className="w-8 h-8 rounded-lg grid place-items-center text-neutral-600 hover:bg-white/70"><X size={18} /></button>

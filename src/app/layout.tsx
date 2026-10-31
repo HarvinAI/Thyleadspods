@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FETCH_BASE_SHIM, withBase } from "@/lib/base-path";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
@@ -29,10 +30,10 @@ export const metadata: Metadata = {
   description: "Harvin portal",
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icon.png", type: "image/png" },
+      { url: withBase("/favicon.ico"), sizes: "any" },
+      { url: withBase("/icon.png"), type: "image/png" },
     ],
-    apple: "/apple-icon.png",
+    apple: withBase("/apple-icon.png"),
   },
 };
 
@@ -46,6 +47,9 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full overflow-clip antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: FETCH_BASE_SHIM }} />
+      </head>
       <body className="h-full flex overflow-clip">
         <ChunkReloadGuard />
         <MobileBlocker />

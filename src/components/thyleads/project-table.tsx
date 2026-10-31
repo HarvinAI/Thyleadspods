@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
@@ -943,7 +944,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                         project={project}
                         editable={isAdmin}
                         onSave={(patch) => updateProject(project.id, patch)}
-                        href={`/client/${project.id}`}
+                        href={withBase(`/client/${project.id}`)}
                         remarkCount={projectRemarkCounts[project.id] || 0}
                         staticLogoSrc={staticLogoForName(project.clientName)}
                         isPerson={isEnterprise}

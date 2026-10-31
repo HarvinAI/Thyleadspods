@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Building2, Loader2, Search, Users, Check, AlertTriangle, RefreshCcw, History } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -206,7 +207,7 @@ export default function OrganizationsPage() {
                       {o.kind === "client" ? (
                         <button onClick={() => setDetailOrg({ orgId: o.orgId, name: o.name })} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><History size={12} /> Details</button>
                       ) : (
-                        <a href={`/companies?company=${encodeURIComponent(o.orgId)}`} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><Users size={12} /> Members</a>
+                        <a href={withBase(`/companies?company=${encodeURIComponent(o.orgId)}`)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><Users size={12} /> Members</a>
                       )}
                       <button onClick={() => save(o)} disabled={!dirty || savingId === o.orgId} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40">
                         {savingId === o.orgId ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save

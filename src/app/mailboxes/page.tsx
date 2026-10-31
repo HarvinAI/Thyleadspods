@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
@@ -931,7 +932,7 @@ function MailboxTable({ mailboxes, actorEmail, onAfterUnblock, notifiedAt, onAft
                   ) : (
                     <div className="flex flex-wrap gap-1">
                       {m.projects.slice(0, 2).map((p) => (
-                        <a key={p.projectId} href={`/client/${encodeURIComponent(p.projectId)}`} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] bg-[#FEF3EE] text-[#C94C1E] hover:bg-[#FDDECB]" title={p.clientName}>{p.clientName}</a>
+                        <a key={p.projectId} href={withBase(`/client/${encodeURIComponent(p.projectId)}`)} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] bg-[#FEF3EE] text-[#C94C1E] hover:bg-[#FDDECB]" title={p.clientName}>{p.clientName}</a>
                       ))}
                       {m.projects.length > 2 && <span className="text-[10px] text-slate-500">+{m.projects.length - 2}</span>}
                     </div>

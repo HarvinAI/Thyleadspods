@@ -15,6 +15,7 @@ import { useSidebar } from "@/lib/sidebar-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import NotificationBell from "@/components/enterprise/head/notification-bell";
+import { HARVIN_LOGO } from "@/lib/base-path";
 
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string) => boolean };
 
@@ -66,7 +67,7 @@ function Sidebar() {
     <aside className={cx("shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[240px]")}>
       <div className={cx("flex items-center h-[68px] shrink-0", collapsed ? "flex-col justify-center gap-1 px-2" : "justify-between pl-6 pr-3")}>
         <Link href="/ae" className="flex items-center gap-2.5 min-w-0" title="Harvin">
-          <img src="/harvin-logo.png" alt="" width={collapsed ? 28 : 30} height={collapsed ? 28 : 30} />
+          <img src={HARVIN_LOGO} alt="" width={collapsed ? 28 : 30} height={collapsed ? 28 : 30} />
           {!collapsed && <span className="text-[20px] font-bold text-white tracking-tight">Harvin</span>}
         </Link>
         {!collapsed && (

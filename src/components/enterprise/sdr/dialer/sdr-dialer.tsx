@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -874,7 +875,7 @@ function SoftphoneLine({ phone, actor }: { phone: ReturnType<typeof useSoftphone
   return (
     <p className="mt-2 text-center text-[11.5px] text-slate-500">
       {phone.needsReconnect ? "Browser calling needs reconnecting. " : "Calls ring your phone first. "}
-      <a href={`/api/dialer/oauth/start?actor=${encodeURIComponent(actor)}`} className="font-semibold text-[#C94C1E] hover:underline">Connect browser calling</a>
+      <a href={withBase(`/api/dialer/oauth/start?actor=${encodeURIComponent(actor)}`)} className="font-semibold text-[#C94C1E] hover:underline">Connect browser calling</a>
     </p>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
@@ -1512,7 +1513,7 @@ function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: strin
   if (phone.state === "idle") {
     return (
       <a
-        href={`/api/dialer/oauth/start?actor=${encodeURIComponent(actorEmail)}`}
+        href={withBase(`/api/dialer/oauth/start?actor=${encodeURIComponent(actorEmail)}`)}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
         title="Authorise this browser to make and receive calls with audio"
       >
@@ -1522,7 +1523,7 @@ function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: strin
   }
   if (phone.needsReconnect) {
     return (
-      <a href={`/api/dialer/oauth/start?actor=${encodeURIComponent(actorEmail)}`}
+      <a href={withBase(`/api/dialer/oauth/start?actor=${encodeURIComponent(actorEmail)}`)}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg"
         title="Browser calling was connected but the authorisation has expired">
         <Headphones size={13} /> Reconnect browser calling

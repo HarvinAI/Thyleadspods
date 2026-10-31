@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useMemo, useRef, useState } from "react";
 import { ClipboardCheck, FileText, Download, Trash2, Loader2, Check, FilePlus, FolderOpen, AlertCircle, FileSpreadsheet, FileImage, File as FileIcon, CheckCircle2 } from "lucide-react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
@@ -396,7 +397,7 @@ function DocumentsSection(props: {
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <a
-                      href={`/api/portal/documents/${d.id}?download=1`}
+                      href={withBase(`/api/portal/documents/${d.id}?download=1`)}
                       className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-500 hover:text-[#C94C1E] hover:bg-[#FEF3EE]"
                       title="Download"
                     >

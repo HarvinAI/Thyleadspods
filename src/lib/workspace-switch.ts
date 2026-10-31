@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { clearCachedFetch } from "@/lib/use-cached-fetch";
 
 export async function reloadIntoWorkspace(email: string, href: string): Promise<void> {
@@ -13,5 +14,5 @@ export async function reloadIntoWorkspace(email: string, href: string): Promise<
       localStorage.setItem("thyleads_user", JSON.stringify({ ...prev, ...fresh, email: prev.email || fresh.email }));
     }
   } catch {}
-  window.location.href = href;
+  window.location.href = withBase(href);
 }

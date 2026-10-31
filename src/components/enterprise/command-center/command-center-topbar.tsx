@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -220,7 +221,7 @@ export function RangePicker({
   );
 }
 
-const FALLBACK_AVATAR = "/avatar-demo.svg";
+const FALLBACK_AVATAR = withBase("/avatar-demo.svg");
 
 const ROLE_LABEL: Record<string, string> = {
   ent_admin: "Head of Sales",

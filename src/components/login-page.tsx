@@ -1,9 +1,11 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useState, useRef, useEffect } from "react";
 import { AlertCircle, Eye, EyeOff, ArrowLeft, Loader2, CheckCircle2, Mail } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { GoogleLogin } from "@react-oauth/google";
+import { HARVIN_LOGO } from "@/lib/base-path";
 
 type View = "login" | "register" | "forgot" | "otp" | "reset" | "success";
 
@@ -213,7 +215,7 @@ export default function LoginPage() {
         setUser(data.user);
         setView("success");
         setSuccess(otpType === "login" ? "Login successful! Redirecting..." : "Account verified! Redirecting...");
-        setTimeout(() => window.location.href = "/", 1500);
+        setTimeout(() => window.location.href = withBase("/"), 1500);
       } else if (otpType === "reset") {
         setView("reset");
       }
@@ -298,7 +300,7 @@ export default function LoginPage() {
 
           <div className="relative z-10 flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-white shadow-lg shadow-black/25 flex items-center justify-center shrink-0">
-              <img src="/harvin-logo.png" alt="Harvin" width={34} height={34} />
+              <img src={HARVIN_LOGO} alt="Harvin" width={34} height={34} />
             </div>
             <span className="text-[#EADFC8] text-xl font-semibold tracking-[0.22em] uppercase">
               Harvin
@@ -696,9 +698,9 @@ export default function LoginPage() {
         </div>
       </div>
       <div className="absolute bottom-4 inset-x-0 text-center text-[11px] text-slate-400">
-        <a href="/privacy" className="hover:text-slate-600 hover:underline">Privacy Policy</a>
+        <a href={withBase("/privacy")} className="hover:text-slate-600 hover:underline">Privacy Policy</a>
         <span className="mx-2">·</span>
-        <a href="/terms" className="hover:text-slate-600 hover:underline">Terms of Service</a>
+        <a href={withBase("/terms")} className="hover:text-slate-600 hover:underline">Terms of Service</a>
       </div>
     </div>
   );

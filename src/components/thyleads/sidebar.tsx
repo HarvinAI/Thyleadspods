@@ -11,6 +11,7 @@ import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
 import { SDR_SECTIONS, sdrWorkspaceId } from "@/lib/enterprise/sdr-workspace";
+import { HARVIN_LOGO } from "@/lib/base-path";
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -178,7 +179,7 @@ export default function Sidebar() {
   if (collapsed) {
     return (
       <aside className="w-16 bg-[#0D0D0C] text-slate-300 h-screen max-h-screen overflow-y-auto overflow-x-hidden [scrollbar-width:none] flex flex-col items-center border-r border-neutral-800 py-3 shrink-0 z-10 transition-all duration-200">
-        <img src="/harvin-logo.png" alt="Harvin" width={36} height={36} className="mb-2" />
+        <img src={HARVIN_LOGO} alt="Harvin" width={36} height={36} className="mb-2" />
 
         <button onClick={toggle} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/5 transition-colors mb-2" title="Expand sidebar">
           <PanelLeftOpen size={18} />
@@ -216,7 +217,7 @@ export default function Sidebar() {
   return (
     <aside className="w-64 bg-[#0D0D0C] text-slate-300 h-screen max-h-screen overflow-hidden flex flex-col border-r border-neutral-800 font-sans z-10 transition-all duration-200 shrink-0">
       <div className="p-4 flex items-center gap-3 border-b border-neutral-800 shrink-0">
-        <img src="/harvin-logo.png" alt="Harvin" width={32} height={32} />
+        <img src={HARVIN_LOGO} alt="Harvin" width={32} height={32} />
         <div className="flex-1 min-w-0">
           <h1 className="text-base font-bold text-white tracking-wide truncate">{workspaceName}</h1>
           <p className="text-[11px] text-slate-400 truncate">{standing}</p>

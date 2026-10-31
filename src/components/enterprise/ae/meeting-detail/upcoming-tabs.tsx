@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -467,7 +468,7 @@ export function TalkingPointsTab({ ctx }: { ctx: Ctx }) {
             <ul className="space-y-2">
               {d.documents.map((doc) => (
                 <li key={doc.id}>
-                  <a href={`/api/portal/documents/${encodeURIComponent(doc.id)}`} target="_blank" rel="noopener noreferrer"
+                  <a href={withBase(`/api/portal/documents/${encodeURIComponent(doc.id)}`)} target="_blank" rel="noopener noreferrer"
                     className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-[13.5px] text-slate-800">
                     <FileText size={17} className="text-rose-500 shrink-0" />
                     <span className="flex-1 truncate">{doc.name}</span>

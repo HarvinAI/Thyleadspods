@@ -1,3 +1,4 @@
+import { withBase } from "@/lib/base-path";
 type CheckoutResponse = { razorpay_payment_id: string; razorpay_order_id?: string; razorpay_subscription_id?: string; razorpay_signature: string };
 type CheckoutOptions = {
   key: string; name: string; description: string; image?: string; order_id?: string; subscription_id?: string; amount?: number; currency?: string;
@@ -34,7 +35,7 @@ export async function openCheckout(opts: Omit<CheckoutOptions, "handler" | "moda
     const rz = new Razorpay({
       ...opts,
       name: "Harvin",
-      image: `${window.location.origin}/harvin-logo.png`,
+      image: `${window.location.origin}${withBase("/harvin-logo.png")}`,
       theme: { color: "#111111" },
       handler: (response) => finish({ status: "paid", response }),
       modal: { ondismiss: () => finish(lastError ? { status: "failed", message: lastError } : { status: "dismissed" }) },

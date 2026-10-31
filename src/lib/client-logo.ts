@@ -1,18 +1,19 @@
+import { withBase } from "@/lib/base-path";
 import type { ClientProject } from "./data-types";
 
 export const clientLogos: Record<string, string> = {
-  thyleads: "/clients/thyleads.png",
-  clevertapin: "/clients/clevertap.png",
-  bluedove: "/clients/bluedove.png",
-  evality: "/clients/evality.png",
-  onecap: "/clients/onecap.png",
-  mynd: "/clients/mynd.png",
-  actyv: "/clients/actyv.png",
-  zigtal: "/clients/zigtal.png",
-  vwo: "/clients/vwo.png",
-  pazo: "/clients/pazo.png",
-  venwiz: "/clients/venwiz.png",
-  infeedo: "/clients/infeedo.png",
+  thyleads: withBase("/clients/thyleads.png"),
+  clevertapin: withBase("/clients/clevertap.png"),
+  bluedove: withBase("/clients/bluedove.png"),
+  evality: withBase("/clients/evality.png"),
+  onecap: withBase("/clients/onecap.png"),
+  mynd: withBase("/clients/mynd.png"),
+  actyv: withBase("/clients/actyv.png"),
+  zigtal: withBase("/clients/zigtal.png"),
+  vwo: withBase("/clients/vwo.png"),
+  pazo: withBase("/clients/pazo.png"),
+  venwiz: withBase("/clients/venwiz.png"),
+  infeedo: withBase("/clients/infeedo.png"),
 };
 
 export function extractDomain(input: string): string {

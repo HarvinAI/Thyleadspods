@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Play, Loader2, Download, Upload, FileText, Users, Sliders, BookOpen, Briefcase, Square, FlaskConical, AlertTriangle, Check, X, Sparkles, Search, AlertCircle, Shield, UserSearch } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -225,16 +226,16 @@ export default function PilotDetailView({ pilotId, onBack, canEdit }: { pilotId:
                 )}
               </>
             )}
-            <a href={`/api/outbound/pilots/${pilotId}/claude-instructions`} className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#C94C1E]/30 text-[#C94C1E] hover:bg-[#FEF3EE] text-xs font-semibold rounded-lg transition-colors" title="Download the Claude Project instructions (paste into Claude.ai Project → Project instructions, once)">
+            <a href={withBase(`/api/outbound/pilots/${pilotId}/claude-instructions`)} className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#C94C1E]/30 text-[#C94C1E] hover:bg-[#FEF3EE] text-xs font-semibold rounded-lg transition-colors" title="Download the Claude Project instructions (paste into Claude.ai Project → Project instructions, once)">
               <Download size={13} /> Project instructions (.md)
             </a>
             {data.leads.length > 0 && (
               <>
-                <a href={`/api/outbound/pilots/${pilotId}/xlsx`} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg transition-colors" title="Download live leads with subject_1/body_1...subject_3/body_3 columns">
+                <a href={withBase(`/api/outbound/pilots/${pilotId}/xlsx`)} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg transition-colors" title="Download live leads with subject_1/body_1...subject_3/body_3 columns">
                   <Download size={13} /> Download leads .xlsx
                 </a>
                 {data.pilot.hasCsv && (
-                  <a href={`/api/outbound/pilots/${pilotId}/csv`} className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold rounded-lg transition-colors" title="Download raw CSV (snapshot from last export run)">
+                  <a href={withBase(`/api/outbound/pilots/${pilotId}/csv`)} className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold rounded-lg transition-colors" title="Download raw CSV (snapshot from last export run)">
                     .csv
                   </a>
                 )}
@@ -434,7 +435,7 @@ export default function PilotDetailView({ pilotId, onBack, canEdit }: { pilotId:
               <span>
                 <strong>Test leads</strong> from "Test run (10)" iterations. Fully isolated from the production Leads tab — auto-generate, paste mode, and XLSX download all stay scoped here.
                 {(data.testLeads?.length || 0) > 0 && (
-                  <a href={`/api/outbound/pilots/${pilotId}/xlsx?test=1`} className="ml-2 underline font-semibold hover:text-amber-900">Download test .xlsx</a>
+                  <a href={withBase(`/api/outbound/pilots/${pilotId}/xlsx?test=1`)} className="ml-2 underline font-semibold hover:text-amber-900">Download test .xlsx</a>
                 )}
               </span>
             </div>
@@ -1282,7 +1283,7 @@ function CalibrationTab({ pilotId, canEdit }: { pilotId: string; canEdit: boolea
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Operator review loop (6 sub-loops)</p>
           <div className="flex gap-2">
             <button onClick={runLoop} disabled={busy} className="px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-40 text-white text-xs font-semibold rounded">Run review (28-day window)</button>
-            <a href={`/api/outbound/audit/outcomes?format=csv&pilotId=${encodeURIComponent(pilotId)}`} className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold rounded inline-flex items-center gap-1"><Download size={11} /> outcomes.csv</a>
+            <a href={withBase(`/api/outbound/audit/outcomes?format=csv&pilotId=${encodeURIComponent(pilotId)}`)} className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold rounded inline-flex items-center gap-1"><Download size={11} /> outcomes.csv</a>
           </div>
         </div>
         {digest && (

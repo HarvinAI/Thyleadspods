@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CalendarDays, Mail, NotebookPen, Phone, Play, Search, Sparkles, LayoutList } from "lucide-react";
@@ -72,7 +73,7 @@ function Detail({ ctx, item }: { ctx: Ctx; item: Interaction }) {
         <div className="mt-4">
           {item.kind === "call" && view === "recording" ? (
             item.recording
-              ? <audio controls className="w-full" src={`/api/dialer/recording?u=${encodeURIComponent(item.recording)}`} />
+              ? <audio controls className="w-full" src={withBase(`/api/dialer/recording?u=${encodeURIComponent(item.recording)}`)} />
               : <p className="text-[13px] text-slate-400">No recording was saved for this call.</p>
           ) : (
             <div className="text-[13px] text-slate-700 whitespace-pre-wrap max-h-[260px] overflow-auto leading-relaxed">

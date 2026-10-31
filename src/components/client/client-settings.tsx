@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ShieldOff, Loader2, Plus, UploadCloud, FileText, Download, Trash2, Search, Receipt, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -386,7 +387,7 @@ function InvoicesSection({ projectId, actorEmail, isStaff }: { projectId: string
                     <td className="px-4 py-2.5 text-slate-500 tabular-nums">{fmtBytes(d.size)}</td>
                     <td className="px-4 py-2.5 text-right">
                       <div className="inline-flex items-center gap-1.5">
-                        <a href={`/api/portal/documents/${d.id}?download=1`} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#e2d0ff] rounded-lg transition-colors">
+                        <a href={withBase(`/api/portal/documents/${d.id}?download=1`)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#e2d0ff] rounded-lg transition-colors">
                           <Download size={13} /> Download
                         </a>
                         {isStaff && (

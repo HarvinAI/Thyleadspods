@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownLeft, ArrowUpRight, CalendarCheck, Clock, Copy, Download, Headphones, Pause, Phone, PhoneCall, Play, Search, Timer, X,
@@ -119,7 +120,7 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
       audio.current = new Audio();
       audio.current.onended = () => setPlaying("");
     }
-    audio.current.src = c.recording.startsWith("http") ? `/api/dialer/recording?u=${encodeURIComponent(c.recording)}` : c.recording;
+    audio.current.src = c.recording.startsWith("http") ? withBase(`/api/dialer/recording?u=${encodeURIComponent(c.recording)}`) : c.recording;
     void audio.current.play().then(() => setPlaying(c.id)).catch(() => { setPlaying(""); say("This recording could not be played."); });
   }
 

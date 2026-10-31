@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownLeft, ArrowUpRight, ClipboardPaste, Copy, Delete, Grid3x3, Headphones, Loader2, Mic, MicOff, Phone, PhoneCall,
@@ -375,7 +376,7 @@ function History({ actor, refreshKey }: { actor: string; refreshKey: number }) {
                 <td className="px-4 py-2.5">
                   {r.recordingSid ? (
                     playing === r.recordingSid ? (
-                      <audio controls autoPlay className="h-8 w-56" src={`/api/twilio/recording-audio?actor=${encodeURIComponent(actor)}&sid=${encodeURIComponent(r.recordingSid)}`} />
+                      <audio controls autoPlay className="h-8 w-56" src={withBase(`/api/twilio/recording-audio?actor=${encodeURIComponent(actor)}&sid=${encodeURIComponent(r.recordingSid)}`)} />
                     ) : (
                       <button type="button" onClick={() => setPlaying(r.recordingSid)} className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-[12px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB]"><Play size={12} />{mmss(r.recordingDuration)}</button>
                     )

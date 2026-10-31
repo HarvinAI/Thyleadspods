@@ -1,5 +1,6 @@
 "use client";
 
+import { withoutBase } from "@/lib/base-path";
 import Link from "next/link";
 import { enterSdrView } from "@/lib/enterprise/sdr-view";
 import { useRouter } from "next/navigation";
@@ -86,7 +87,7 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
   const workspace = !!sdr.email && sdr.real !== false;
   const openWorkspace = () => {
     if (!user?.email || !sdr.email) return;
-    enterSdrView({ email: sdr.email, name: sdr.name, owner: user.email, from: window.location.pathname });
+    enterSdrView({ email: sdr.email, name: sdr.name, owner: user.email, from: withoutBase(window.location.pathname) });
     router.push("/");
   };
   return (

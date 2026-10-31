@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useAuth } from "./auth-context";
 
@@ -54,7 +55,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       if (typeof window !== "undefined" && "Notification" in window && window.Notification.permission === "granted" && document.hidden) {
         new window.Notification("Harvin — Notification", {
           body: message || "You have a new notification",
-          icon: "/harvin-logo.png",
+          icon: withBase("/harvin-logo.png"),
           tag: "thyleads-notification",
         });
       }

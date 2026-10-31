@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useEffect, useState } from "react";
 import { BarChart3, CheckCircle2, CreditCard, FileText, Loader2, MapPin, Receipt, Settings, Smartphone, Wallet, Landmark } from "lucide-react";
 import { Button, Card, cx } from "@/components/enterprise/head/kit";
@@ -299,7 +300,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                         <td className="px-4 py-3 text-slate-900">{p.label}{p.mode === "test" && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">TEST</span>}</td>
                         <td className="px-4 py-3 text-right tabular-nums font-medium text-slate-900 whitespace-nowrap">{inr(p.amount)}</td>
                         <td className="px-4 py-3">{p.status === "paid" ? pill("green", "Paid") : <span title={p.error}>{pill("red", "Failed")}</span>}</td>
-                        <td className="px-4 py-3 text-right">{p.status === "paid" ? <a href={`/billing/receipt/${p.id}`} target="_blank" rel="noreferrer" className="font-semibold text-[#C94C1E] hover:underline">View</a> : <span className="text-slate-400">Not available</span>}</td>
+                        <td className="px-4 py-3 text-right">{p.status === "paid" ? <a href={withBase(`/billing/receipt/${p.id}`)} target="_blank" rel="noreferrer" className="font-semibold text-[#C94C1E] hover:underline">View</a> : <span className="text-slate-400">Not available</span>}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -193,7 +194,7 @@ export function NoteModal({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
 function RecordingModal({ call, onClose }: { call: Interaction; onClose: () => void }) {
   return (
     <Modal title={call.title} subtitle={fmtDate(call.at, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} onClose={onClose}>
-      <audio controls autoPlay className="w-full" src={`/api/dialer/recording?u=${encodeURIComponent(call.recording)}`} />
+      <audio controls autoPlay className="w-full" src={withBase(`/api/dialer/recording?u=${encodeURIComponent(call.recording)}`)} />
       {call.notes && <p className="mt-3 text-[13px] text-slate-600 whitespace-pre-wrap">{call.notes}</p>}
     </Modal>
   );

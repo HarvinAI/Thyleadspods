@@ -1,9 +1,11 @@
 import type { NextConfig } from "next";
 import path from "path";
+import { BASE_PATH } from "./src/lib/base-path";
 
 const projectRoot = path.join(__dirname);
 
 const nextConfig: NextConfig = {
+  basePath: BASE_PATH,
   output: "standalone",
   outputFileTracingRoot: projectRoot,
   turbopack: { root: projectRoot },
@@ -14,6 +16,21 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/signatures/shine-animation": ["./fonts/**/*"],
     "/api/tech-scan": ["./src/lib/techscan/**/*"],
+  },
+  async redirects() {
+    return [
+      { source: "/", destination: BASE_PATH, basePath: false, permanent: false },
+      { source: "/:path((?!dashboard(?:/|$)|api/|_next/).*)", destination: `${BASE_PATH}/:path`, basePath: false, permanent: false },
+    ];
+  },
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/api/:path*", destination: `http://127.0.0.1:${process.env.PORT || "3000"}${BASE_PATH}/api/:path*`, basePath: false },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
   },
   async headers() {
     return [

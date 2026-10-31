@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2, Loader2, ArrowLeft, ShieldAlert, FileText, ClipboardCheck, Send, CheckCircle2, Mail, Clock, Download } from "lucide-react";
@@ -202,7 +203,7 @@ export default function IntakeV13Page() {
             </div>
           </div>
           <a
-            href={`/api/onboarding/intake/export?actor=${encodeURIComponent(user?.email || "")}`}
+            href={withBase(`/api/onboarding/intake/export?actor=${encodeURIComponent(user?.email || "")}`)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg shrink-0"
             title={`Download all ${intakes.length} onboarding form${intakes.length === 1 ? "" : "s"} with their answers as JSON`}
           >

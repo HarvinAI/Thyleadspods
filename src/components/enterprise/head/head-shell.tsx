@@ -16,6 +16,7 @@ import { DEFAULT_PRESET, resolveRange, type DateRange, type RangePreset } from "
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import { HeadCornerProvider } from "@/components/enterprise/head/head-corner";
+import { HARVIN_LOGO } from "@/lib/base-path";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
 export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[]; subs?: HeadNavSub[] };
@@ -87,7 +88,7 @@ function Sidebar() {
     <aside className={cx("print:hidden shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[250px]")}>
       <div className={cx("flex items-center h-[72px] shrink-0", collapsed ? "flex-col justify-center gap-1 px-2" : "justify-between pl-6 pr-3")}>
         <Link href="/" className="flex items-center gap-2.5 min-w-0" title="Harvin">
-          <img src="/harvin-logo.png" alt="" width={collapsed ? 28 : 32} height={collapsed ? 28 : 32} />
+          <img src={HARVIN_LOGO} alt="" width={collapsed ? 28 : 32} height={collapsed ? 28 : 32} />
           {!collapsed && <span className="text-[22px] font-bold text-white tracking-tight">Harvin</span>}
         </Link>
         {!collapsed && (
@@ -179,7 +180,7 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
   return (
     <aside className="print:hidden shrink-0 h-full w-[68px] bg-[#0B0D11] text-slate-300 flex flex-col items-center border-r border-white/5">
       <button type="button" onClick={() => onLeave("/")} title="Harvin · SDR Head" className="h-[68px] grid place-items-center shrink-0">
-        <img src="/harvin-logo.png" alt="" width={28} height={28} />
+        <img src={HARVIN_LOGO} alt="" width={28} height={28} />
       </button>
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-1 flex flex-col items-center gap-1 w-full px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {HEAD_NAV.filter((item) => navAllowed(modules, item.key)).map((item) => {

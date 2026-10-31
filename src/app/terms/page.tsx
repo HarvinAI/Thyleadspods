@@ -1,3 +1,4 @@
+import { withBase } from "@/lib/base-path";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -38,7 +39,7 @@ export default function TermsPage() {
 
           <section>
             <h2 className="text-xl font-semibold text-slate-900 mb-2">Google services</h2>
-            <p>Connecting Google Calendar is optional and read‑only. Your use of Google features is also subject to Google&apos;s terms. See our <a className="text-[#C94C1E] underline" href="/privacy">Privacy Policy</a> for how Google data is handled.</p>
+            <p>Connecting Google Calendar is optional and read‑only. Your use of Google features is also subject to Google&apos;s terms. See our <a className="text-[#C94C1E] underline" href={withBase("/privacy")}>Privacy Policy</a> for how Google data is handled.</p>
           </section>
 
           <section>

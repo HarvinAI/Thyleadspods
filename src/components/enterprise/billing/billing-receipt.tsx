@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, Printer } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { HARVIN_LOGO } from "@/lib/base-path";
 
 type Receipt = {
   number: string; companyName: string;
@@ -56,7 +57,7 @@ export default function BillingReceipt({ id }: { id: string }) {
         <article className="bg-white rounded-2xl border border-slate-200 p-10 print:border-0 print:rounded-none print:p-0">
           <header className="flex items-start justify-between gap-6">
             <div className="flex items-center gap-3">
-              <img src="/harvin-logo.png" alt="Harvin" width={40} height={40} />
+              <img src={HARVIN_LOGO} alt="Harvin" width={40} height={40} />
               <div><p className="text-[20px] font-bold text-slate-900">Harvin</p><p className="text-[12.5px] text-slate-500">harvin.ai</p></div>
             </div>
             <div className="text-right">

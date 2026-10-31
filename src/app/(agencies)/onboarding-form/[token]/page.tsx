@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { use as usePromise } from "react";
 import { Loader2, Check, AlertTriangle, Send, X, Plus } from "lucide-react";
 import type { OnboardingFieldDef } from "@/lib/onboarding/form-fields";
+import { HARVIN_LOGO } from "@/lib/base-path";
 
 interface FormState {
   status: "loading" | "pending" | "submitted" | "expired" | "not_found" | "error";
@@ -79,7 +80,7 @@ export default function OnboardingFormPage({ params }: { params: Promise<{ token
     <div className="min-h-screen bg-[#F8F8F7] font-sans text-slate-900 px-4 py-10 sm:py-16">
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-2.5 mb-8">
-          <img src="/harvin-logo.png" alt="Harvin" width={32} height={32} className="rounded-lg" />
+          <img src={HARVIN_LOGO} alt="Harvin" width={32} height={32} className="rounded-lg" />
           <span className="text-base font-bold text-slate-900">Harvin</span>
           <span className="text-slate-300">·</span>
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Client onboarding</span>
