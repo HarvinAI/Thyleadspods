@@ -398,12 +398,25 @@ function leadMatcher(sp: URLSearchParams, q: string, universe: Map<string, Unive
   };
 }
 
+const LEAD_ACCOUNT_ROWS = new Map<string, { at: number; rowBy: Map<string, FilterRow>; facets: ReturnType<typeof facetsExcludingSelf> }>();
+const LEAD_ACCOUNT_ROWS_MS = 30_000;
+
 async function leadAccountFilter(me: SdrIdentity, universe: Map<string, UniverseEntry>, sp: URLSearchParams, leads: LeadLike[], fitBy: Map<string, FitBucket | null>, fresh: boolean) {
   const af = parseFilters(sp.get("f"));
   const keys = Array.from(new Set(leads.map((l) => keyOf(l.projectId, l.accountDomain))));
-  const dv = await discoverValues(me.companyId, keys.map((k) => universe.get(k)).filter((u): u is UniverseEntry => !!u), fresh);
-  const rowBy = new Map<string, FilterRow>();
-  for (const k of keys) { const u = universe.get(k); if (u) rowBy.set(k, accountFilterRow(u, dv.get(k) || {}, fitBy.get(k) ?? null)); }
+  const fitSig = keys.reduce((n, k) => n + (fitBy.get(k) === "strong" ? 3 : fitBy.get(k) === "low" ? 1 : 2), 0);
+  const memoKey = `${me.companyId}|${me.email}|${me.projectIds.join(",")}|${keys.length}|${fitSig}`;
+  let memo = fresh ? undefined : LEAD_ACCOUNT_ROWS.get(memoKey);
+  if (!memo || Date.now() - memo.at > LEAD_ACCOUNT_ROWS_MS) {
+    const dv = await discoverValues(me.companyId, keys.map((k) => universe.get(k)).filter((u): u is UniverseEntry => !!u), fresh);
+    const built = new Map<string, FilterRow>();
+    for (const k of keys) { const u = universe.get(k); if (u) built.set(k, accountFilterRow(u, dv.get(k) || {}, fitBy.get(k) ?? null)); }
+    memo = { at: Date.now(), rowBy: built, facets: facetsExcludingSelf(Array.from(built.values()), {}) };
+    LEAD_ACCOUNT_ROWS.set(memoKey, memo);
+    if (LEAD_ACCOUNT_ROWS.size > 100) { const first = LEAD_ACCOUNT_ROWS.keys().next().value; if (first) LEAD_ACCOUNT_ROWS.delete(first); }
+  }
+  const rowBy = memo.rowBy;
+  const allFacets = memo.facets;
   const rowOf = (l: LeadLike) => rowBy.get(keyOf(l.projectId, l.accountDomain)) || {};
   const afFacets = onlyKeys(af, FACET_FILTER_KEYS);
   const afRest = withoutKeys(af, FACET_FILTER_KEYS);
@@ -411,7 +424,7 @@ async function leadAccountFilter(me: SdrIdentity, universe: Map<string, Universe
   const facetOk = (l: LeadLike) => !countActive(afFacets) || matchesFilters(rowOf(l), afFacets);
   return {
     apply: <T extends LeadLike>(rows: T[]) => {
-      if (!countActive(af)) return { rows, facets: facetsExcludingSelf(keys.map((k) => rowBy.get(k) || {}), {}) };
+      if (!countActive(af)) return { rows, facets: allFacets };
       const baseSet = rows.filter(restOk);
       const facetKeys = Array.from(new Set(baseSet.map((l) => keyOf(l.projectId, l.accountDomain))));
       return { rows: baseSet.filter(facetOk), facets: facetsExcludingSelf(facetKeys.map((k) => rowBy.get(k) || {}), afFacets) };
@@ -465,6 +478,19 @@ type CandidateBase = {
 const CANDIDATE_BASE = new Map<string, { at: number; fp: string; value: Promise<CandidateBase>; refreshing?: boolean }>();
 const CANDIDATE_FRESH_MS = 30_000;
 const CANDIDATE_STALE_MS = 10 * 60_000;
+
+const SUMMARY_CACHE = new Map<string, { at: number; fp: string; value: Awaited<ReturnType<typeof summary>> }>();
+
+async function cachedSummary(me: SdrIdentity, universe: Map<string, UniverseEntry>) {
+  const key = `${me.companyId}|${me.email}|${me.projectIds.join(",")}|${universe.size}`;
+  const fp = await talFingerprint(me);
+  const hit = SUMMARY_CACHE.get(key);
+  if (hit && hit.fp === fp && Date.now() - hit.at < CANDIDATE_FRESH_MS) return hit.value;
+  const value = await summary(me, universe);
+  SUMMARY_CACHE.set(key, { at: Date.now(), fp, value });
+  if (SUMMARY_CACHE.size > 100) { const first = SUMMARY_CACHE.keys().next().value; if (first) SUMMARY_CACHE.delete(first); }
+  return value;
+}
 
 async function talFingerprint(me: SdrIdentity): Promise<string> {
   const [n, last] = await Promise.all([
@@ -596,7 +622,7 @@ export async function GET(req: NextRequest) {
 
   if (view === "overview") {
     const [s, activity, tal, changes, recs] = await Promise.all([
-      summary(me, universe),
+      cachedSummary(me, universe),
       DataBuildingActivity.find({ companyId: me.companyId, ...(me.head ? {} : { projectIds: { $in: me.projectIds } }) }).sort({ createdAt: -1 }).limit(6).lean<Array<{ kind: string; title: string; detail?: string; actorName?: string; createdAt?: Date }>>(),
       buildTal(me, universe, profileName, fresh, true),
       monthlyChanges(me),
@@ -644,7 +670,7 @@ export async function GET(req: NextRequest) {
       : sortKey === "territory" || sortKey === "profile" || sortKey === "outreach" || sortKey === "hq"
         ? [...matched].sort((a, b) => cmpLoose(sortKey === "profile" ? a.profileName : sortKey === "hq" ? a.hq || a.location : a[sortKey], sortKey === "profile" ? b.profileName : sortKey === "hq" ? b.hq || b.location : b[sortKey], sortDir) || a.name.localeCompare(b.name))
         : sortTal(matched, sort);
-    const s = await summary(me, universe);
+    const s = await cachedSummary(me, universe);
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     return NextResponse.json({
       ...base, summary: s,
@@ -709,7 +735,7 @@ export async function GET(req: NextRequest) {
     const recs = await TalAccount.find({ companyId: me.companyId, state: "active" }).select("profileId").lean<Array<{ profileId?: string }>>();
     const activeBy = new Map<string, number>();
     for (const r of recs) if (r.profileId) activeBy.set(r.profileId, (activeBy.get(r.profileId) || 0) + 1);
-    return NextResponse.json({ ...base, summary: await summary(me, universe), profiles: profilesRaw.map((p) => toProfileDto(p, activeBy.get(p.id) || 0)) });
+    return NextResponse.json({ ...base, summary: await cachedSummary(me, universe), profiles: profilesRaw.map((p) => toProfileDto(p, activeBy.get(p.id) || 0)) });
   }
 
   if (view === "profile") {
