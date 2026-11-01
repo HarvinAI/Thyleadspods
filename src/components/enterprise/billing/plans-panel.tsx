@@ -244,8 +244,8 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {data.packs.map((p) => (
             <section key={p.id} className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col">
-              <p className="text-[13px] font-semibold text-slate-500">{p.name}</p>
-              <p className="mt-1 text-[24px] font-semibold text-slate-900 tabular-nums">{p.credits.toLocaleString()} <span className="text-[13px] font-medium text-slate-500">credits</span></p>
+              {p.name && !/^[\d,.\s]+credits?$/i.test(p.name.trim()) && <p className="mb-1 text-[13px] font-semibold text-slate-500">{p.name}</p>}
+              <p className="text-[24px] font-semibold text-slate-900 tabular-nums">{p.credits.toLocaleString()} <span className="text-[13px] font-medium text-slate-500">credits</span></p>
               <p className="text-[13.5px] text-slate-700 tabular-nums">{money(p.price)} <span className="text-slate-400">· {money(Math.round((p.price / p.credits) * 100) / 100)} per credit</span></p>
               <button type="button" disabled={!canPay || !!busy} onClick={() => void buyPack(p)}
                 className="mt-4 h-9 rounded-lg bg-slate-900 text-white text-[13px] font-semibold hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">

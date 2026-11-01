@@ -10,7 +10,7 @@ import {
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, fmtAgo, inputCls } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, ColResizer, ColumnsMenu, CompanyLinks, SortLabel, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, ColResizer, ColumnsMenu, CompanyLinks, PeopleStack, SortLabel, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
 import { FilterSelect, METRIC_COLS, MetricCell, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
 import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
 import { useSideOpen } from "@/components/enterprise/data-building/db-leads";
@@ -24,6 +24,7 @@ type Row = {
   stakeholders: number; contactable: number; people: string[]; signals: number; outreach: string;
   lastActivity: string | null; lastActivityText: string; addedAt: string | null;
   industry: string; category: string; location: string; country: string; hq: string; employees: string; revenue: string; tech: string[]; funding: string; missing: string[];
+  peoplePreview?: Array<{ name: string; photo?: string }>;
   metrics?: Partial<Record<"category" | "business_type" | "mau" | "store_count" | "funding_stage", string>>;
 };
 type Opt = { value: string; count: number };
@@ -332,17 +333,6 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
   );
 }
 
-function People({ names, total }: { names: string[]; total: number }) {
-  if (total === 0) return <span className="text-[12.5px] text-amber-700 bg-amber-50 rounded-full px-2.5 py-1 font-semibold whitespace-nowrap">None yet</span>;
-  const shownNames = names.slice(0, 3);
-  return (
-    <span className="inline-flex items-center">
-      {shownNames.map((n, i) => <span key={i} className={cx("rounded-full ring-2 ring-white", i > 0 && "-ml-2")}><Avatar name={n} size={26} /></span>)}
-      {total > shownNames.length && <span className="-ml-1 inline-flex items-center h-6 px-2 rounded-full bg-indigo-50 text-indigo-700 text-[11.5px] font-bold">+{total - shownNames.length}</span>}
-    </span>
-  );
-}
-
 export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const params = useSearchParams();
   const [q, setQ] = useState("");
@@ -448,7 +438,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       case "industry": return <MetricCell value={r.industry || r.category} />;
       case "employees": return <MetricCell value={r.employees} numeric />;
       case "revenue": return <MetricCell value={r.revenue} numeric />;
-      case "stakeholders": return <People names={r.people} total={r.stakeholders} />;
+      case "stakeholders": return <PeopleStack people={r.peoplePreview || r.people.map((name) => ({ name }))} total={r.stakeholders} onOpen={() => ctx.openAccount(r)} />;
       case "contactable": return <span className={cx("inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-full text-[12.5px] font-bold", r.contactable >= 3 ? "bg-emerald-50 text-emerald-700" : r.contactable > 0 ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-600")}>{r.contactable}</span>;
       case "signals": return (
         <span className="inline-flex items-center gap-1.5">

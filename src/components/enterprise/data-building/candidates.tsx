@@ -11,7 +11,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, downloadCsvOrError, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
-  Btn, Checkbox, ColResizer, ColumnsMenu, CompanyLinks, SortLabel, EnrichColumnsButton, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
+  Btn, Checkbox, ColResizer, ColumnsMenu, CompanyLinks, PeopleStack, SortLabel, EnrichColumnsButton, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -31,7 +31,7 @@ type Resp = Base & {
 };
 
 type Metrics = { category?: string; business_type?: string; mau?: string; store_count?: string; funding_stage?: string };
-type Row = AccountRow & { fields?: Record<string, string>; extra?: Record<string, string>; metrics?: Metrics; linkedin?: string; category?: string; hq?: string };
+type Row = AccountRow & { people?: Array<{ name: string; photo?: string }>; fields?: Record<string, string>; extra?: Record<string, string>; metrics?: Metrics; linkedin?: string; category?: string; hq?: string };
 
 const BASE_DUPES = new Set(["industry", "employee_count", "annual_revenue", "location", "country", "store_count", "mau", "funding_stage", "business_type", "category"]);
 
@@ -426,7 +426,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                         return <td key={c.key} className={cx(tdCls, "max-w-[260px]")} style={cw.colStyle(`x:${c.key}`)}>{v ? <span className="block truncate" title={v}>{v}</span> : dash}</td>;
                       })}
                       {show("leads") && (
-                      <td className={cx(tdCls, "tabular-nums")} style={cw.colStyle("leads")}>{r.leads ? r.leads.toLocaleString() : dash}</td>
+                      <td className={tdCls} style={cw.colStyle("leads")}><PeopleStack people={r.people} total={r.leads} onOpen={() => ctx.openAccount(r)} /></td>
                       )}
                       {show("signals") && (
                       <td className={tdCls} style={cw.colStyle("signals")} onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={r.domain} name={r.name} /></td>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, Coins, Columns3, Globe, Plus, Radar, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Columns3, Globe, Plus, Radar, Sparkles, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
 import { ENRICH_COLUMNS, ENRICH_COLUMN_MAX_ACCOUNTS } from "@/lib/enterprise/build-fields";
@@ -672,5 +672,29 @@ export function ColumnsMenu({ cols, hidden, onChange, extra, extraOn, onExtra }:
         </>
       )}
     </div>
+  );
+}
+
+export function PeopleStack({ people, total, onOpen, size = 34 }: { people?: Array<{ name: string; photo?: string }>; total: number; onOpen?: () => void; size?: number }) {
+  const shown = (people || []).slice(0, 3);
+  const count = Math.max(total, shown.length);
+  if (count === 0) return <span className="text-[12.5px] text-slate-400 whitespace-nowrap">None yet</span>;
+  const more = count - shown.length;
+  const circles = shown.length + (more > 0 ? 1 : 0);
+  const width = circles * size - (circles - 1) * 10 + 22;
+  return (
+    <button type="button" style={{ minWidth: width }} onClick={(e) => { if (!onOpen) return; e.stopPropagation(); onOpen(); }} title={`${count.toLocaleString()} ${count === 1 ? "person" : "people"}`}
+      aria-label={`${count.toLocaleString()} ${count === 1 ? "person" : "people"}`} className="group/ppl inline-flex items-center shrink-0 whitespace-nowrap">
+      {shown.map((p, i) => (
+        <span key={`${p.name}-${i}`} className={cx("relative shrink-0 rounded-full ring-2 ring-white bg-white", i > 0 && "-ml-2.5")} style={{ zIndex: 3 - i }}>
+          <PersonAvatar photo={p.photo} name={p.name} size={size} className="border-0" />
+        </span>
+      ))}
+      {more > 0 && (
+        <span className={cx("relative shrink-0 rounded-full ring-2 ring-white bg-slate-100 text-slate-700 font-bold grid place-items-center tabular-nums", shown.length > 0 && "-ml-2.5")}
+          style={{ width: size, height: size, fontSize: more > 99 ? 10.5 : 12.5 }}>+{more > 999 ? "999" : more}</span>
+      )}
+      <ChevronRight size={16} className="ml-1.5 shrink-0 text-slate-400 group-hover/ppl:text-slate-700 transition-colors" />
+    </button>
   );
 }

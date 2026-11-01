@@ -419,6 +419,10 @@ function sortLeads<T extends LeadLike>(rows: T[], sort: string) {
   rows.sort((a, b) => cmpLoose(get(a), get(b), dir) || a.name.localeCompare(b.name));
 }
 
+function peoplePreview(leads: Array<{ name: string; linkedin: string; email?: string; phone?: string }>): Array<{ name: string; linkedin: string }> {
+  return [...leads].sort((a, b) => Number(!!(b.email || b.phone)) - Number(!!(a.email || a.phone))).slice(0, 3).map((l) => ({ name: l.name, linkedin: l.linkedin }));
+}
+
 async function outcomesFor(companyId: string, rows: Item[]): Promise<Map<string, TalDoc["outcomes"]>> {
   if (rows.length === 0) return new Map();
   const docs = await TalAccount.find({ companyId, domain: { $in: Array.from(new Set(rows.map((r) => r.domain))) } }).select("projectId domain outcomes").lean<Array<Item & { outcomes?: TalDoc["outcomes"] }>>();
@@ -429,6 +433,7 @@ type CandidateBase = {
   pool: Array<{ u: UniverseEntry; r: TalDoc }>;
   talRows: ReturnType<typeof talRowOf>[];
   filterRows: Map<string, FilterRow>;
+  peopleBy: Map<string, Array<{ name: string; linkedin: string }>>;
   recsInUniverse: number;
   stats: Record<string, number>;
   options: Record<string, unknown>;
@@ -508,6 +513,7 @@ async function buildCandidateBase(me: SdrIdentity, universe: Map<string, Univers
   const leadsByKey = new Map<string, typeof leadBook.rows>();
   for (const l of leadBook.rows) { const k = keyOf(l.projectId, l.accountDomain); const list = leadsByKey.get(k); if (list) list.push(l); else leadsByKey.set(k, [l]); }
   const talRows = pool.map(({ u, r }) => talRowOf(u, r, leadsByKey.get(keyOf(r.projectId, r.domain)) || [], own.byProject, profileName));
+  const peopleBy = new Map(pool.map(({ r }) => { const k = keyOf(r.projectId, r.domain); return [k, peoplePreview(leadsByKey.get(k) || [])]; }));
   const dv = await discoverValues(me.companyId, pool.map((x) => x.u), fresh);
   const filterRows = new Map<string, FilterRow>(pool.map(({ u, r }) => {
     const k = keyOf(r.projectId, r.domain);
@@ -515,7 +521,7 @@ async function buildCandidateBase(me: SdrIdentity, universe: Map<string, Univers
   }));
   const t = talOptions(talRows);
   return {
-    pool, talRows, filterRows, recsInUniverse,
+    pool, talRows, filterRows, peopleBy, recsInUniverse,
     stats: { ...stat, all: everything, netNew },
     options: {
       industries: countBy(pool, (x) => x.u.row.industry).filter((o) => o.value).sort((a, b) => b.count - a.count).slice(0, 60),
@@ -627,11 +633,12 @@ export async function GET(req: NextRequest) {
       total: filtered.length, page: p, pages, per,
       items: await (async () => {
         const pageRows = filtered.slice(from, from + per);
-        const outcomes = await outcomesFor(me.companyId, pageRows);
-        return pageRows.map((r) => {
+        const previews = pageRows.map((r) => peoplePreview(tal.leadsByKey.get(keyOf(r.projectId, r.domain)) || []));
+        const [outcomes, photos] = await Promise.all([outcomesFor(me.companyId, pageRows), photosFor(previews.flat().map((p) => p.linkedin))]);
+        return pageRows.map((r, i) => {
           const u = universe.get(keyOf(r.projectId, r.domain));
           const reason = u ? fitReasonOf(u, { outcomes: outcomes.get(keyOf(r.projectId, r.domain)) || [] } as TalDoc) : r.reason;
-          return { ...r, reason, metrics: metricsOf(rowOf(r)) };
+          return { ...r, reason, metrics: metricsOf(rowOf(r)), peoplePreview: previews[i].map((p) => ({ name: p.name, photo: photoOf(photos, p.linkedin) })) };
         });
       })(),
     });
@@ -798,8 +805,9 @@ export async function GET(req: NextRequest) {
       items: await (async () => {
         const pageRows = filtered.slice(from, from + per);
         const cols = accountExtraCols(formatCols);
-        const [extras, outcomes] = await Promise.all([accountExtras(me.companyId, pageRows.map((x) => x.u), cols), outcomesFor(me.companyId, pageRows.map((x) => x.r))]);
-        return pageRows.map(({ u, r }) => ({ ...rowOut(u, { ...r, outcomes: outcomes.get(keyOf(r.projectId, r.domain)) || [] }, profileName), fields: fieldsOf(u.raw, formatCols), extra: extras.get(keyOf(u.row.projectId, u.row.domain)) || {}, metrics: metricsOf(rowOf(r)), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" }));
+        const previews = pageRows.map(({ r }) => cb.peopleBy.get(keyOf(r.projectId, r.domain)) || []);
+        const [extras, outcomes, photos] = await Promise.all([accountExtras(me.companyId, pageRows.map((x) => x.u), cols), outcomesFor(me.companyId, pageRows.map((x) => x.r)), photosFor(previews.flat().map((p) => p.linkedin))]);
+        return pageRows.map(({ u, r }, i) => ({ ...rowOut(u, { ...r, outcomes: outcomes.get(keyOf(r.projectId, r.domain)) || [] }, profileName), people: previews[i].map((p) => ({ name: p.name, photo: photoOf(photos, p.linkedin) })), fields: fieldsOf(u.raw, formatCols), extra: extras.get(keyOf(u.row.projectId, u.row.domain)) || {}, metrics: metricsOf(rowOf(r)), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" }));
       })(),
       unscored: Math.max(0, universe.size - recsInUniverse),
     });
