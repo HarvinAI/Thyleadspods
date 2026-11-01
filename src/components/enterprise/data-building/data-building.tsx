@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
 import { useToast } from "@/components/enterprise/sdr/accounts/ui";
-import { useDb } from "@/components/enterprise/data-building/shared";
+import { prefetchDb, useDb } from "@/components/enterprise/data-building/shared";
 import Overview, { type OverviewResp } from "@/components/enterprise/data-building/overview";
 import Candidates from "@/components/enterprise/data-building/candidates";
 import ActiveTal from "@/components/enterprise/data-building/active-tal";
@@ -44,6 +44,13 @@ const TITLE: Record<"building" | "tal", { title: string; sub: string }> = {
   tal: { title: "Target List", sub: "The companies your SDR team is actively targeting, and the people at each." },
 };
 
+const TAB_QUERIES = {
+  candidates: { view: "candidates", sort: "-score", page: 1, per: 25 },
+  dbleads: { view: "dbleads", segment: "all", page: 1, per: 25 },
+  tal: { view: "tal", sort: "-score", page: 1, per: 10 },
+  leads: { view: "leads", page: 1, per: 25 },
+};
+
 export type Ctx = {
   actor: string;
   version: number;
@@ -73,6 +80,15 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const [toast, say] = useToast();
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const ov = useDb<OverviewResp>(actor, { view: "overview" }, version);
+
+  useEffect(() => {
+    if (!actor) return;
+    const first = section === "tal" ? [TAB_QUERIES.tal, TAB_QUERIES.leads] : [TAB_QUERIES.candidates, TAB_QUERIES.dbleads];
+    const rest = section === "tal" ? [TAB_QUERIES.candidates, TAB_QUERIES.dbleads] : [TAB_QUERIES.tal, TAB_QUERIES.leads];
+    const t1 = window.setTimeout(() => first.forEach((q) => prefetchDb(actor, q)), 150);
+    const t2 = window.setTimeout(() => rest.forEach((q) => prefetchDb(actor, q)), 2500);
+    return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
+  }, [actor, section]);
 
   const refresh = useCallback((fresh?: boolean) => { if (fresh) ov.markFresh(); setVersion((v) => v + 1); }, [ov]);
   const push = useCallback((sp: URLSearchParams, path = "/data-building") => { const qs = sp.toString(); router.push(`${path}${qs ? `?${qs}` : ""}`); }, [router]);

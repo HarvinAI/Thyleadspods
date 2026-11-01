@@ -50,7 +50,7 @@ function CountBadge({ n }: { n: number }) {
   return <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#FEF3EE] text-[#C94C1E] text-[11px] font-bold grid place-items-center tabular-nums">{n}</span>;
 }
 
-function OptionRow({ label, count, on, onToggle }: { label: string; count?: number; on: boolean; onToggle: () => void }) {
+export function OptionRow({ label, count, on, onToggle }: { label: string; count?: number; on: boolean; onToggle: () => void }) {
   return (
     <button type="button" role="checkbox" aria-checked={on} onClick={onToggle}
       className="group w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50">
@@ -72,8 +72,8 @@ function SearchInput({ value, onChange, placeholder }: { value: string; onChange
   );
 }
 
-function FacetList({ options, selected, onChange, searchable, placeholder, empty }: {
-  options: FacetValue[]; selected: string[]; onChange: (next: string[]) => void; searchable?: boolean; placeholder?: string; empty?: string;
+export function FacetList({ options, selected, onChange, searchable, placeholder, empty, loading }: {
+  options: FacetValue[]; selected: string[]; onChange: (next: string[]) => void; searchable?: boolean; placeholder?: string; empty?: string; loading?: boolean;
 }) {
   const [term, setTerm] = useState("");
   const [more, setMore] = useState(false);
@@ -92,7 +92,9 @@ function FacetList({ options, selected, onChange, searchable, placeholder, empty
   return (
     <div className="space-y-2">
       {searchable && <SearchInput value={term} onChange={setTerm} placeholder={placeholder || "Search"} />}
-      {rows.length === 0 ? (
+      {rows.length === 0 && loading && !term ? (
+        <div className="space-y-2 px-1 py-1" aria-busy="true">{[70, 55, 80, 45].map((w) => <div key={w} className="h-5 rounded-md bg-slate-100 animate-pulse" style={{ width: `${w}%` }} />)}</div>
+      ) : rows.length === 0 ? (
         <p className="px-2 py-1.5 text-[12.5px] text-slate-400">{term ? "No matches" : empty || "No values yet"}</p>
       ) : (
         <div className="max-h-64 overflow-y-auto -mx-1 px-1">
@@ -166,7 +168,7 @@ function RangeInputs({ value, kind, onChange, hint }: { value?: NumRange; kind: 
   );
 }
 
-function TextContains({ value, onChange, placeholder }: { value?: string; onChange: (v?: string) => void; placeholder: string }) {
+export function TextContains({ value, onChange, placeholder }: { value?: string; onChange: (v?: string) => void; placeholder: string }) {
   return (
     <label className="flex items-center gap-2 h-9 px-2.5 rounded-lg border border-slate-200 bg-white focus-within:border-[#C94C1E]">
       <Search size={13} className="text-slate-400 shrink-0" />
@@ -177,7 +179,7 @@ function TextContains({ value, onChange, placeholder }: { value?: string; onChan
   );
 }
 
-function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
     <div className="grid grid-cols-3 p-0.5 rounded-lg bg-slate-100">
       {options.map(([k, l]) => (
@@ -190,7 +192,7 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
   );
 }
 
-function Section({ title, count, open, onToggle, onClear, children }: {
+export function Section({ title, count, open, onToggle, onClear, children }: {
   title: string; count: number; open: boolean; onToggle: () => void; onClear: () => void; children: ReactNode;
 }) {
   return (
@@ -225,9 +227,47 @@ const CLEAR_KEYS: Record<FilterSection, (keyof AccountFilters)[]> = {
   tech: ["tech"], fit: ["fit"], leads: ["hasLeads"],
 };
 
-export function FilterSidebar({ value, onChange, facets, loading, sections, className, onClose, defaultOpen }: {
+export type ExtraSection = { id: string; title: string; count: number; body: ReactNode; onClear: () => void };
+
+function SidebarShell({ total, loading, onReset, onClose, className, children }: {
+  total: number; loading?: boolean; onReset: () => void; onClose?: () => void; className?: string; children: ReactNode;
+}) {
+  return (
+    <aside className={cx("w-full lg:w-[280px] shrink-0 flex flex-col bg-white border border-slate-200 rounded-2xl overflow-hidden max-h-[70vh] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]", className)} aria-label="Filters">
+      <div className="flex items-center gap-2 h-14 px-3.5 border-b border-slate-100 shrink-0">
+        <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Filter size={15} /></span>
+        <span className="text-[14px] font-bold text-slate-900">Filters</span>
+        <span className={cx("h-6 px-2 rounded-full text-[11.5px] font-bold inline-flex items-center tabular-nums whitespace-nowrap", total ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-500")}>
+          {total} {total === 1 ? "filter" : "filters"}
+        </span>
+        {loading && <Loader2 size={14} className="animate-spin text-[#C94C1E] shrink-0" />}
+        <span className="flex-1" />
+        <button type="button" onClick={onReset} disabled={!total}
+          className={cx("inline-flex items-center gap-1 h-8 px-2 rounded-lg text-[12.5px] font-semibold", total ? "text-[#C94C1E] hover:bg-[#FEF3EE]" : "text-slate-300 cursor-default")}>
+          <RotateCcw size={13} />Reset
+        </button>
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label="Close filters" className="lg:hidden w-8 h-8 rounded-lg grid place-items-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={15} /></button>
+        )}
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2">{children}</div>
+    </aside>
+  );
+}
+
+function useOpenSet(initial?: string[]) {
+  const [open, setOpen] = useState<Set<string>>(() => new Set(initial || []));
+  const toggle = (id: string) => setOpen((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+  return [open, toggle] as const;
+}
+
+export function FilterSidebar({ value, onChange, facets, loading, sections, className, onClose, defaultOpen, extra }: {
   value: AccountFilters; onChange: (next: AccountFilters) => void; facets?: FacetCounts; loading?: boolean;
-  sections?: string[]; className?: string; onClose?: () => void; defaultOpen?: string[];
+  sections?: string[]; className?: string; onClose?: () => void; defaultOpen?: string[]; extra?: ExtraSection[];
 }) {
   const key = serializeFilters(value);
   const [state, setState] = useState({ key, draft: value, sent: key, epoch: 0 });
@@ -244,7 +284,7 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
   }, [state.epoch]);
 
-  const [open, setOpen] = useState<Set<string>>(() => new Set(defaultOpen || []));
+  const [open, toggle] = useOpenSet(defaultOpen);
   const shown = useMemo(() => {
     const allow = sections?.length ? new Set(sections) : null;
     return FILTER_SECTIONS.filter((s) => !allow || allow.has(s));
@@ -276,13 +316,8 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
     commit(next as AccountFilters, true);
   };
 
-  const toggle = (id: string) => setOpen((s) => {
-    const n = new Set(s);
-    if (n.has(id)) n.delete(id); else n.add(id);
-    return n;
-  });
-
-  const total = countActive(draft);
+  const total = countActive(draft) + (extra || []).reduce((n, e) => n + e.count, 0);
+  const facetsLoading = !!loading && !facets;
   const list = (k: ListKey) => (draft[k] as string[] | undefined) || [];
   const setList = (k: ListKey) => (next: string[]) => patch({ [k]: next } as Partial<AccountFilters>);
   const setRange = (k: RangeKey) => (next?: NumRange) => patch({ [k]: next } as Partial<AccountFilters>);
@@ -297,11 +332,11 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
       case "name":
         return <TextContains value={draft.q} onChange={(v) => patch({ q: v })} placeholder="Name or domain contains" />;
       case "industry":
-        return <FacetList options={facet("industry")} selected={list("industry")} onChange={setList("industry")} searchable placeholder="Search industries" />;
+        return <FacetList options={facet("industry")} loading={facetsLoading} selected={list("industry")} onChange={setList("industry")} searchable placeholder="Search industries" />;
       case "location":
         return (
           <>
-            <FacetList options={facet("country")} selected={list("country")} onChange={setList("country")} searchable placeholder="Search countries" />
+            <FacetList options={facet("country")} loading={facetsLoading} selected={list("country")} onChange={setList("country")} searchable placeholder="Search countries" />
             <div className="pt-2 mt-1 border-t border-slate-100">
               <p className="px-0.5 mb-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">City / state</p>
               <TextContains value={draft.location} onChange={(v) => patch({ location: v })} placeholder="e.g. Bengaluru, California" />
@@ -319,11 +354,11 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
       case "stores":
         return <>{buckets(STORE_BUCKETS, "stores", "stores")}<RangeInputs kind="stores" value={draft.storesRange} onChange={setRange("storesRange")} hint="Physical stores or outlets" /></>;
       case "category":
-        return <FacetList options={facet("category")} selected={list("category")} onChange={setList("category")} searchable={facet("category").length > 8} placeholder="Search categories" />;
+        return <FacetList options={facet("category")} loading={facetsLoading} selected={list("category")} onChange={setList("category")} searchable={facet("category").length > 8} placeholder="Search categories" />;
       case "businessModel":
-        return <FacetList options={facet("businessModel")} selected={list("businessModel")} onChange={setList("businessModel")} searchable={facet("businessModel").length > 8} placeholder="Search models" />;
+        return <FacetList options={facet("businessModel")} loading={facetsLoading} selected={list("businessModel")} onChange={setList("businessModel")} searchable={facet("businessModel").length > 8} placeholder="Search models" />;
       case "tech":
-        return <FacetList options={facet("tech")} selected={list("tech")} onChange={setList("tech")} searchable placeholder="Search technologies" />;
+        return <FacetList options={facet("tech")} loading={facetsLoading} selected={list("tech")} onChange={setList("tech")} searchable placeholder="Search technologies" />;
       case "fit":
         return (
           <>
@@ -340,31 +375,17 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
   };
 
   return (
-    <aside className={cx("w-full lg:w-[280px] shrink-0 flex flex-col bg-white border border-slate-200 rounded-2xl overflow-hidden max-h-[70vh] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]", className)} aria-label="Filters">
-      <div className="flex items-center gap-2 h-14 px-3.5 border-b border-slate-100 shrink-0">
-        <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Filter size={15} /></span>
-        <span className="text-[14px] font-bold text-slate-900">Filters</span>
-        <span className={cx("h-6 px-2 rounded-full text-[11.5px] font-bold inline-flex items-center tabular-nums", total ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-500")}>
-          {total} {total === 1 ? "filter" : "filters"}
-        </span>
-        {loading && <Loader2 size={14} className="animate-spin text-[#C94C1E] shrink-0" />}
-        <span className="flex-1" />
-        <button type="button" onClick={() => commit({}, true)} disabled={!total}
-          className={cx("inline-flex items-center gap-1 h-8 px-2 rounded-lg text-[12.5px] font-semibold", total ? "text-[#C94C1E] hover:bg-[#FEF3EE]" : "text-slate-300 cursor-default")}>
-          <RotateCcw size={13} />Reset
-        </button>
-        {onClose && (
-          <button type="button" onClick={onClose} aria-label="Close filters" className="lg:hidden w-8 h-8 rounded-lg grid place-items-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={15} /></button>
-        )}
-      </div>
-      <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2">
-        {shown.map((id) => (
-          <Section key={id} title={SECTION_TITLE[id]} count={sectionCount(draft, id)} open={open.has(id)} onToggle={() => toggle(id)} onClear={() => clearSection(id)}>
-            {body(id)}
-          </Section>
-        ))}
-      </div>
-    </aside>
+    <SidebarShell total={total} loading={loading} onClose={onClose} className={className}
+      onReset={() => { commit({}, true); for (const e of extra || []) if (e.count) e.onClear(); }}>
+      {(extra || []).map((e) => (
+        <Section key={e.id} title={e.title} count={e.count} open={open.has(e.id)} onToggle={() => toggle(e.id)} onClear={e.onClear}>{e.body}</Section>
+      ))}
+      {shown.map((id) => (
+        <Section key={id} title={SECTION_TITLE[id]} count={sectionCount(draft, id)} open={open.has(id)} onToggle={() => toggle(id)} onClear={() => clearSection(id)}>
+          {body(id)}
+        </Section>
+      ))}
+    </SidebarShell>
   );
 }
 
@@ -373,11 +394,85 @@ export function FilterToggleButton({ value, count, open, onClick, className }: {
 }) {
   const n = count ?? (value ? countActive(value) : 0);
   return (
-    <button type="button" onClick={onClick} aria-pressed={!!open}
-      className={cx("h-11 px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5",
-        n ? "border-[#E9B8A3] bg-[#FFFAF7] text-[#C94C1E]" : open ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50", className)}>
-      <SlidersHorizontal size={14} />Filters
-      {n > 0 && <span className="ml-0.5 h-5 min-w-5 px-1.5 rounded-full bg-[#C94C1E] text-white text-[11px] font-bold grid place-items-center tabular-nums">{n}</span>}
+    <button type="button" onClick={onClick} aria-pressed={!!open} aria-label={open ? "Hide filters" : "Show filters"}
+      className={cx("h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-800 inline-flex items-center gap-2 whitespace-nowrap shrink-0 hover:bg-slate-50 transition-colors", className)}>
+      <SlidersHorizontal size={15} className="text-slate-600" />{open ? "Hide Filters" : "Show Filters"}
+      {n > 0 && <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#FEF3EE] text-[#C94C1E] text-[11px] font-bold grid place-items-center tabular-nums">{n}</span>}
     </button>
+  );
+}
+
+export type LeadFilters = Record<string, string>;
+export const LEAD_FILTER_KEYS = ["title", "company", "seniority", "country", "leadStatus", "has", "acctIndustry", "sizeMin", "sizeMax", "fitMin", "owner"];
+
+const splitPipe = (v?: string) => String(v || "").split("|").filter(Boolean);
+
+function DebouncedText({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  const [state, setState] = useState({ outer: value, text: value });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const changeRef = useRef(onChange);
+  useEffect(() => { changeRef.current = onChange; }, [onChange]);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  if (state.outer !== value && state.text === state.outer) setState({ outer: value, text: value });
+  const set = (v?: string) => {
+    const t = v || "";
+    setState((s) => ({ ...s, text: t }));
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => { setState({ outer: t, text: t }); changeRef.current(t); }, DEBOUNCE_MS);
+  };
+  return <TextContains value={state.text} onChange={set} placeholder={placeholder} />;
+}
+
+const CONTACT_OPTS: Array<{ id: string; label: string; not?: string }> = [
+  { id: "email", label: "Has an email", not: "noemail" }, { id: "noemail", label: "Missing an email", not: "email" },
+  { id: "phone", label: "Has a phone number", not: "nophone" }, { id: "nophone", label: "Missing a phone number", not: "phone" },
+  { id: "linkedin", label: "Has a LinkedIn profile" },
+];
+
+export function LeadFilterSidebar({ value, onChange, options, owners, loading, className, onClose, defaultOpen }: {
+  value: LeadFilters; onChange: (next: LeadFilters) => void;
+  options?: { seniority?: FacetValue[]; countries?: FacetValue[]; industries?: FacetValue[]; statuses?: FacetValue[] };
+  owners?: Array<{ value: string; label: string }>; loading?: boolean; className?: string; onClose?: () => void; defaultOpen?: string[];
+}) {
+  const [open, toggle] = useOpenSet(defaultOpen || ["title"]);
+  const set = (patch: LeadFilters) => {
+    const next = { ...value, ...patch };
+    for (const [k, v] of Object.entries(next)) if (!v) delete next[k];
+    onChange(next);
+  };
+  const clear = (...keys: string[]) => { const next = { ...value }; for (const k of keys) delete next[k]; onChange(next); };
+  const listOf = (k: string) => splitPipe(value[k]);
+  const setList = (k: string) => (next: string[]) => set({ [k]: next.join("|") });
+  const has = listOf("has");
+  const toggleHas = (o: (typeof CONTACT_OPTS)[number]) => set({ has: (has.includes(o.id) ? has.filter((x) => x !== o.id) : [...has.filter((x) => x !== o.not), o.id]).join("|") });
+  const facetsLoading = !!loading && !options;
+  const sizeOpts: Array<[string, string, string]> = [["", "", "Any"], ["1", "50", "1 – 50"], ["51", "200", "51 – 200"], ["201", "1000", "201 – 1,000"], ["1001", "5000", "1,001 – 5,000"], ["5001", "", "5,000+"]];
+  const sizeKey = `${value.sizeMin || ""}-${value.sizeMax || ""}`;
+
+  const sections: Array<{ id: string; title: string; count: number; keys: string[]; body: ReactNode }> = [
+    { id: "title", title: "Job title", count: value.title ? 1 : 0, keys: ["title"], body: <DebouncedText value={value.title || ""} onChange={(v) => set({ title: v })} placeholder="e.g. Marketing, Founder" /> },
+    { id: "seniority", title: "Seniority", count: listOf("seniority").length, keys: ["seniority"], body: <FacetList options={options?.seniority || []} selected={listOf("seniority")} onChange={setList("seniority")} loading={facetsLoading} /> },
+    { id: "company", title: "Company name / domain", count: value.company ? 1 : 0, keys: ["company"], body: <DebouncedText value={value.company || ""} onChange={(v) => set({ company: v })} placeholder="Company contains" /> },
+    { id: "location", title: "Location", count: listOf("country").length, keys: ["country"], body: <FacetList options={options?.countries || []} selected={listOf("country")} onChange={setList("country")} searchable placeholder="Search locations" loading={facetsLoading} /> },
+    { id: "contact", title: "Contact details", count: has.length, keys: ["has"], body: <div className="-mx-1 px-1">{CONTACT_OPTS.map((o) => <OptionRow key={o.id} label={o.label} on={has.includes(o.id)} onToggle={() => toggleHas(o)} />)}</div> },
+    { id: "status", title: "Lead status", count: listOf("leadStatus").length, keys: ["leadStatus"], body: <FacetList options={options?.statuses || []} selected={listOf("leadStatus")} onChange={setList("leadStatus")} loading={facetsLoading} /> },
+    { id: "industry", title: "Company industry", count: listOf("acctIndustry").length, keys: ["acctIndustry"], body: <FacetList options={options?.industries || []} selected={listOf("acctIndustry")} onChange={setList("acctIndustry")} searchable placeholder="Search industries" loading={facetsLoading} /> },
+    {
+      id: "size", title: "Company size", count: value.sizeMin || value.sizeMax ? 1 : 0, keys: ["sizeMin", "sizeMax"],
+      body: <div className="-mx-1 px-1">{sizeOpts.slice(1).map(([a, b, label]) => <OptionRow key={label} label={label} on={sizeKey === `${a}-${b}`} onToggle={() => set(sizeKey === `${a}-${b}` ? { sizeMin: "", sizeMax: "" } : { sizeMin: a, sizeMax: b })} />)}</div>,
+    },
+    {
+      id: "fit", title: "Company fit", count: value.fitMin ? 1 : 0, keys: ["fitMin"],
+      body: <div className="-mx-1 px-1">{["80", "60", "40"].map((n) => <OptionRow key={n} label={`${n}+ fit score`} on={value.fitMin === n} onToggle={() => set({ fitMin: value.fitMin === n ? "" : n })} />)}</div>,
+    },
+    ...(owners?.length ? [{ id: "owner", title: "SDR", count: value.owner ? 1 : 0, keys: ["owner"], body: <div className="-mx-1 px-1">{owners.map((o) => <OptionRow key={o.value} label={o.label} on={value.owner === o.value} onToggle={() => set({ owner: value.owner === o.value ? "" : o.value })} />)}</div> }] : []),
+  ];
+
+  return (
+    <SidebarShell total={sections.reduce((n, s) => n + s.count, 0)} loading={loading} onClose={onClose} className={className} onReset={() => onChange({})}>
+      {sections.map((s) => (
+        <Section key={s.id} title={s.title} count={s.count} open={open.has(s.id)} onToggle={() => toggle(s.id)} onClear={() => clear(...s.keys)}>{s.body}</Section>
+      ))}
+    </SidebarShell>
   );
 }

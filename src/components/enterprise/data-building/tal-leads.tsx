@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { ExternalLink, Search, Users, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Pager, type Option } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, ColResizer, EmptyState, LinkedInLink, PersonAvatar, TableShell, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, ColResizer, EmptyState, LinkedInLink, PersonAvatar, SortLabel, TableShell, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { FilterToggleButton, LeadFilterSidebar, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
+import { useSideOpen } from "@/components/enterprise/data-building/db-leads";
 import { FilterSelect } from "@/components/enterprise/data-building/candidates";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -15,6 +17,7 @@ type Lead = { id: string; projectId: string; name: string; title: string; email:
 type Resp = Base & {
   stats: { leads: number; accounts: number; accountsWithLeads: number; withEmail: number; withPhone: number };
   statuses: Option[];
+  options?: { seniority: Array<{ value: string; count: number }>; countries: Array<{ value: string; count: number }>; industries: Array<{ value: string; count: number }>; statuses: Array<{ value: string; count: number }> };
   total: number; page: number; pages: number; per: number; items: Lead[];
 };
 
@@ -29,17 +32,24 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
   const [status, setStatus] = useState("");
+  const [lf, setLf] = useState<LeadFilters>({});
+  const [sort, setSort] = useState("");
+  const [sideOpen, setSideOpen] = useSideOpen();
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
   const [picked, setPicked] = useState<Map<string, Lead>>(new Map());
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "leads", q: debQ, status, page, per }, ctx.version);
+  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "leads", q: debQ, status, sort, page, per, ...lf }, ctx.version);
   const s = data?.stats;
   const gap = s ? s.accounts - s.accountsWithLeads : 0;
   const rows = data?.items || [];
   const rk = (l: Lead) => `${l.projectId}:${l.id}`;
   const allOn = rows.length > 0 && rows.every((l) => picked.has(rk(l)));
   const toEnrich: EnrichLead[] = Array.from(picked.values()).map((l) => ({ id: rk(l), name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees, projectId: l.projectId, email: l.email, phone: l.phone }));
+
+  const lfCount = Object.values(lf).reduce((n, v) => n + String(v).split("|").filter(Boolean).length, 0);
+  const sortBy = (next: string) => { setSort(next); setPage(1); };
+  const head = (label: string, key: string) => <SortLabel label={label} sortKey={key} sort={sort} onSort={sortBy} />;
 
   const card = (label: string, value: number | undefined, sub: string) => (
     <div className="bg-white rounded-2xl border border-slate-200/80 px-5 py-4 min-w-0">
@@ -67,14 +77,21 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
         </div>
       )}
 
-      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
-          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[280px] max-w-full focus-within:border-[#C94C1E]">
+      <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+      {sideOpen && (
+        <LeadFilterSidebar value={lf} onChange={(next) => { setLf(next); setPage(1); }} options={data?.options} loading={loading} onClose={() => setSideOpen(false)}
+          owners={data?.head ? (data.projects || []).map((p) => ({ value: p.id, label: p.clientName })) : undefined} />
+      )}
+      <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100 min-h-[65px]">
+          <FilterToggleButton count={lfCount} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
+          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[260px] max-w-full focus-within:border-[#C94C1E]">
             <Search size={15} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, title, email or company" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
           <FilterSelect label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} allLabel="All" options={data?.statuses || []} />
+          {(debQ || status || lfCount > 0) && <button type="button" onClick={() => { setQ(""); setDebQ(""); setStatus(""); setLf({}); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
           <Link href="/leads" className="ml-auto inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Open all people<ExternalLink size={14} /></Link>
         </div>
         {picked.size > 0 && (
@@ -94,12 +111,12 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
               <thead><tr>
                 <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
                   onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-                <th className={stickyTh(1)} style={cw.colStyle("name")}>Name<ColResizer {...cw.handle("name")} /></th><th className={thCls} style={cw.colStyle("title")}>Title<ColResizer {...cw.handle("title")} /></th><th className={thCls} style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th><th className={thCls} style={cw.colStyle("profile")}>Target Profile<ColResizer {...cw.handle("profile")} /></th>
-                <th className={thCls} style={cw.colStyle("status")}>Status<ColResizer {...cw.handle("status")} /></th>{data?.head && <th className={thCls} style={cw.colStyle("owner")}>Owner<ColResizer {...cw.handle("owner")} /></th>}<th className={thCls} style={cw.colStyle("email")}>Email<ColResizer {...cw.handle("email")} /></th><th className={thCls} style={cw.colStyle("phone")}>Phone<ColResizer {...cw.handle("phone")} /></th>
+                <th className={stickyTh(1)} style={cw.colStyle("name")}>{head("Name", "name")}<ColResizer {...cw.handle("name")} /></th><th className={thCls} style={cw.colStyle("title")}>{head("Title", "title")}<ColResizer {...cw.handle("title")} /></th><th className={thCls} style={cw.colStyle("company")}>{head("Company", "company")}<ColResizer {...cw.handle("company")} /></th><th className={thCls} style={cw.colStyle("profile")}>Target Profile<ColResizer {...cw.handle("profile")} /></th>
+                <th className={thCls} style={cw.colStyle("status")}>{head("Status", "status")}<ColResizer {...cw.handle("status")} /></th>{data?.head && <th className={thCls} style={cw.colStyle("owner")}>{head("Owner", "owner")}<ColResizer {...cw.handle("owner")} /></th>}<th className={thCls} style={cw.colStyle("email")}>{head("Email", "email")}<ColResizer {...cw.handle("email")} /></th><th className={thCls} style={cw.colStyle("phone")}>{head("Phone", "phone")}<ColResizer {...cw.handle("phone")} /></th>
               </tr></thead>
               <tbody>
                 {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={10} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-                {data && data.items.length === 0 && <tr><td colSpan={10} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{debQ || status ? "No leads match these filters." : "None of your Target List companies have people yet. Upload people with these companies' domains."}</td></tr>}
+                {data && data.items.length === 0 && <tr><td colSpan={10} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{debQ || status || lfCount ? "No leads match these filters." : "None of your Target List companies have people yet. Upload people with these companies' domains."}</td></tr>}
                 {rows.map((l) => (
                   <tr key={l.id} className={cx("group", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
                     <td className={stickyTd(0, picked.has(rk(l)))}><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
@@ -122,6 +139,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
             summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} people`} />
         )}
       </section>
+      </div>
     </div>
   );
 }

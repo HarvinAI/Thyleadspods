@@ -78,10 +78,10 @@ export function talRowOf(
   };
 }
 
-export async function buildTal(me: SdrIdentity, universe: Map<string, UniverseEntry>, profileName: Map<string, string>, fresh = false): Promise<TalContext> {
+export async function buildTal(me: SdrIdentity, universe: Map<string, UniverseEntry>, profileName: Map<string, string>, fresh = false, stale = false): Promise<TalContext> {
   const [recs, book, own] = await Promise.all([
-    TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).lean<Array<TalDoc & { ownerEmail?: string; ownerName?: string; stakeholdersFollow?: boolean; ownerCleared?: boolean }>>(),
-    loadLeadBook(me, fresh),
+    TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).select("-outcomes").lean<Array<TalDoc & { ownerEmail?: string; ownerName?: string; stakeholdersFollow?: boolean; ownerCleared?: boolean }>>(),
+    loadLeadBook(me, fresh, stale),
     companyOwners(me),
   ]);
   const leadsByKey = new Map<string, SdrLeadRow[]>();

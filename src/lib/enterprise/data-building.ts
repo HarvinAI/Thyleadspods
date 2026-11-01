@@ -4,7 +4,7 @@ import IcpProfile from "@/lib/models/icp-profile";
 import TalAccount from "@/lib/models/tal-account";
 import DataBuildingActivity from "@/lib/models/data-building-activity";
 import { normalizeDomain } from "@/lib/accounts-domain";
-import { loadAccountBook, type SdrAccountRow } from "@/lib/enterprise/sdr-book";
+import { cachedBook, loadAccountBook, type SdrAccountRow } from "@/lib/enterprise/sdr-book";
 import type { SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import {
   normalizeBusinessModel, parseAmount, priorityFor, scoreAccount,
@@ -60,12 +60,20 @@ function employeesOf(raw: string): number | null {
   return parseAmount(raw, false);
 }
 
-export async function loadUniverse(me: SdrIdentity, fresh = false, opts: { only?: (projectId: string, domain: string) => boolean } = {}): Promise<Map<string, UniverseEntry>> {
+export async function loadUniverse(me: SdrIdentity, fresh = false, opts: { only?: (projectId: string, domain: string) => boolean; stale?: boolean } = {}): Promise<Map<string, UniverseEntry>> {
+  if (me.projectIds.length === 0) return new Map();
+  const all = await cachedBook(`uni:${me.projectIds.join(",")}:${me.email}`, fresh, () => buildUniverse(me, fresh, !!opts.stale), !!opts.stale);
+  if (!opts.only) return all;
   const out = new Map<string, UniverseEntry>();
-  if (me.projectIds.length === 0) return out;
+  for (const [k, u] of all) if (opts.only(u.row.projectId, normalizeDomain(u.row.domain))) out.set(k, u);
+  return out;
+}
+
+async function buildUniverse(me: SdrIdentity, fresh: boolean, stale: boolean): Promise<Map<string, UniverseEntry>> {
+  const out = new Map<string, UniverseEntry>();
   await connectDB();
   const [book, docs] = await Promise.all([
-    loadAccountBook(me, fresh),
+    loadAccountBook(me, fresh, stale),
     ProjectAccount.find({ projectId: { $in: me.projectIds }, dnc: { $ne: true }, junk: { $ne: true } })
       .select("projectId domain extras score signals signalScore")
       .lean<Array<{ projectId: string; domain: string; extras?: Record<string, unknown>; score?: number | null; signals?: Record<string, { detected?: boolean }> | null; signalScore?: number | null }>>(),
@@ -77,7 +85,6 @@ export async function loadUniverse(me: SdrIdentity, fresh = false, opts: { only?
   }
   for (const row of book.rows) {
     const key = keyOf(row.projectId, row.domain);
-    if (opts.only && !opts.only(row.projectId, normalizeDomain(row.domain))) continue;
     const ex = extrasByKey.get(key)?.extras || {};
     const bm = pick(ex, [/business.?model/i, /^model$/i, /b2b|b2c/i, /^type$/i, /customer.?type/i]);
     const mauRaw = pick(ex, [/^mau$/i, /monthly.?active/i, /\bmau\b/i, /active.?users/i]);

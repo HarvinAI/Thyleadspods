@@ -8,7 +8,7 @@ import {
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { LinkedInGlyph, Pager, downloadCsvOrError } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, ColResizer, EnrichColumnsButton, EnrichCompanies, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, ColResizer, EnrichColumnsButton, SortLabel, EnrichCompanies, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
@@ -42,6 +42,8 @@ type Results = {
 };
 
 const live = (s: string) => s === "queued" || s === "running";
+
+const NUMERIC_FIELDS = new Set(["employee_count", "annual_revenue", "mau", "store_count"]);
 
 function fmtDur(ms: number) {
   const m = Math.max(0, Math.round(ms / 60000));
@@ -173,6 +175,8 @@ function PeopleStack({ leads }: { leads: Lead[] }) {
 
 function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx; id: string; run: Run; onReopened: () => void; finding?: Set<string> | null; refresh?: number }) {
   const cw = useColumnWidths("list-companies");
+  const [sort, setSort] = useState("");
+  const sortBy = (next: string) => { setSort(next); setPage(1); };
   const [leadForm, setLeadForm] = useState(false);
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
@@ -218,11 +222,11 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   }
   useEffect(() => {
     let off = false;
-    const sp = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per), ...(fParam ? { f: fParam } : {}) });
+    const sp = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per), ...(fParam ? { f: fParam } : {}), ...(sort ? { sort } : {}) });
     const k = sp.toString();
     fetch(`/api/data-building/builds?${k}`, { cache: "no-store" }).then((r) => r.json()).then((j: Results) => { if (!off && j.items) setData(j); }).catch(() => null).finally(() => { if (!off) setLoadedKey(k); });
     return () => { off = true; };
-  }, [ctx.actor, id, debQ, filter, page, per, fParam, refresh]);
+  }, [ctx.actor, id, debQ, filter, page, per, fParam, sort, refresh]);
 
   const items = data?.items || [];
   const selectable = items.filter((i) => !i.inTal && !i.excluded);
@@ -233,7 +237,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     const base = DEFAULT_ACCT.map((k) => on.find((f) => f.key === k)).filter((f): f is (typeof on)[number] => !!f);
     return [...base, ...on.filter((f) => !DEFAULT_ACCT.includes(f.key))];
   }, [allCols, colPrefs]);
-  const loadingKey = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per), ...(fParam ? { f: fParam } : {}) }).toString();
+  const loadingKey = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per), ...(fParam ? { f: fParam } : {}), ...(sort ? { sort } : {}) }).toString();
   const c = data?.counts;
   const leadsFound = run.counts.leadsFound || 0;
 
@@ -294,7 +298,8 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
       )}
       <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
-          <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[360px] focus-within:border-[#C94C1E]">
+          {filter !== "leads" && <FilterToggleButton value={filters} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />}
+          <label className="flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[200px] max-w-[300px] focus-within:border-[#C94C1E]">
             <Search size={16} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={filter === "leads" ? "Search leads, titles or accounts…" : "Search accounts or domains…"} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
           </label>
@@ -302,7 +307,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             const fitVal = FIT_OPTIONS.some(([k]) => k === filter) ? filter : "all";
             const count: Record<string, number | undefined> = { all: c?.all, strong: c?.fit, medium: c?.medium, low: c?.low };
             return (
-              <label className={cx("relative inline-flex items-center h-11 rounded-xl border bg-white text-[13px] w-[210px]", fitVal !== "all" ? "border-[#E9B8A3] bg-[#FFFAF7]" : "border-slate-200 hover:border-slate-300")}>
+              <label className={cx("relative inline-flex items-center h-10 rounded-xl border bg-white text-[13px] w-[200px]", fitVal !== "all" ? "border-[#E9B8A3] bg-[#FFFAF7]" : "border-slate-200 hover:border-slate-300")}>
                 <span className="pl-3 pr-1 text-slate-500 whitespace-nowrap">Fit:</span>
                 <select value={fitVal} onChange={(e) => pick(e.target.value)} aria-label="Fit"
                   className={cx("appearance-none bg-transparent pr-8 pl-0.5 h-full min-w-0 w-full flex-1 truncate font-semibold focus:outline-none cursor-pointer", fitVal !== "all" ? "text-[#C94C1E]" : "text-slate-800")}>
@@ -312,20 +317,19 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               </label>
             );
           })()}
-          {filter !== "leads" && <FilterToggleButton value={filters} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />}
-          {filter !== "leads" && (
-            <EnrichColumnsButton className="h-11" added={allCols.filter((f) => f.inRun).map((f) => f.key)} accounts={c?.all || 0} scope="every account in this list, strong fits first"
-              disabled={live(run.status)} disabledNote="This list is still being built. Add columns when it finishes." onEnrich={addColumns} />
-          )}
           {filledLabel && (
             <button type="button" onClick={() => pick("all")} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-slate-300 bg-slate-50 text-[13px] font-semibold text-slate-700 hover:bg-slate-100">
               Harvin filled {filledLabel}<X size={13} className="text-slate-400" />
             </button>
           )}
-          <div className="ml-auto flex items-center gap-3 text-[12px] text-slate-500">
-            <span className="inline-flex items-center gap-1.5"><span className="w-0.5 h-3.5 bg-[#C94C1E]" />Filled by Harvin</span>
+          <div className="ml-auto flex items-center gap-2 text-[12px] text-slate-500">
+            <span className="inline-flex items-center gap-1.5 mr-1"><span className="w-0.5 h-3.5 bg-[#C94C1E]" />Filled by Harvin</span>
+            {filter !== "leads" && (
+              <EnrichColumnsButton align="right" added={allCols.filter((f) => f.inRun).map((f) => f.key)} accounts={c?.all || 0} scope="every account in this list, strong fits first"
+                disabled={live(run.status)} disabledNote="This list is still being built. Add columns when it finishes." onEnrich={addColumns} />
+            )}
             <div className="relative">
-              <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={15} />} className="h-9">Export</Btn>
+              <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={15} />} className="h-10">Export</Btn>
               {exportOpen && (
                 <>
                   <div className="fixed inset-0 z-20" onClick={() => setExportOpen(false)} />
@@ -363,9 +367,9 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_#e2e8f0]">
               <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && selectable.some((i) => picked.has(i.domain))}
                 onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) selectable.forEach((i) => n.delete(i.domain)); else selectable.forEach((i) => n.set(i.domain, i.leads.length)); return n; })} /></th>
-              <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th>
-              <th className="px-4 py-3" style={cw.colStyle("fit")}>Fit<ColResizer {...cw.handle("fit")} /></th>
-              {fields.map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap" style={cw.colStyle(f.key)}>{f.label}<ColResizer {...cw.handle(f.key)} /></th>)}
+              <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]" style={cw.colStyle("company")}><SortLabel label="Company" sortKey="name" sort={sort} onSort={sortBy} /><ColResizer {...cw.handle("company")} /></th>
+              <th className="px-4 py-3" style={cw.colStyle("fit")}><SortLabel label="Fit" sortKey="score" sort={sort || "-score"} onSort={sortBy} numeric /><ColResizer {...cw.handle("fit")} /></th>
+              {fields.map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap" style={cw.colStyle(f.key)}><SortLabel label={f.label} sortKey={f.key} sort={sort} onSort={sortBy} numeric={NUMERIC_FIELDS.has(f.key)} /><ColResizer {...cw.handle(f.key)} /></th>)}
               <th className="px-4 py-3" style={cw.colStyle("people")}>People<ColResizer {...cw.handle("people")} /></th>
               <th className="px-4 py-3" style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>
             </tr></thead>

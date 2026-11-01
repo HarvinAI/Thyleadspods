@@ -101,8 +101,8 @@ const keyOpen = (onOpen: () => void) => (e: React.KeyboardEvent) => { if (e.key 
 function EditButton({ onEdit }: { onEdit: () => void }) {
   return (
     <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit Target Profile" aria-label="Edit Target Profile"
-      className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-slate-600 hover:text-[#C94C1E] hover:border-[#F0C9B5] hover:bg-[#FDF1EB] transition-colors">
-      <Pencil size={13} />Edit Target Profile
+      className="w-8 h-8 grid place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-[#C94C1E] hover:border-[#F0C9B5] hover:bg-[#FDF1EB] transition-colors">
+      <Pencil size={14} />
     </button>
   );
 }
@@ -115,18 +115,21 @@ export function RunCard({ run, onOpen, onEdit }: { run: Run; onOpen: () => void;
       <div className="flex items-center gap-2 min-w-0">
         <h3 className="text-[14.5px] font-semibold text-slate-900 truncate">{run.name}</h3>
         <StatusPill run={run} />
+        {onEdit && <span className="ml-auto shrink-0"><EditButton onEdit={onEdit} /></span>}
       </div>
       <p className="text-[12px] text-slate-500 truncate -mt-1.5">{s.meta}</p>
       <p className="text-[12.5px] text-slate-700 truncate" title={s.criteria}>{s.criteria}</p>
       <TitleChips titles={s.titles} />
       <div className="mt-auto pt-2.5 border-t border-slate-100">
         {s.live ? <Progress pct={s.pct} step={s.step} /> : (
-          <div className="flex items-end justify-between gap-3">
-            <dl className="flex gap-4">
-              {s.stats.map((x) => <div key={x.label}><dt className="text-[10.5px] uppercase tracking-wide text-slate-400">{x.label}</dt><dd className={cx("text-[14px] font-semibold tabular-nums", x.accent ? "text-[#C94C1E]" : "text-slate-900")}>{x.value.toLocaleString()}</dd></div>)}
-            </dl>
-            {onEdit && <span className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"><EditButton onEdit={onEdit} /></span>}
-          </div>
+          <dl className="grid grid-cols-3 gap-3">
+            {s.stats.map((x) => (
+              <div key={x.label} className="min-w-0">
+                <dt className="text-[10.5px] uppercase tracking-wide text-slate-400 whitespace-nowrap truncate" title={x.label}>{x.label}</dt>
+                <dd className={cx("text-[14px] font-semibold tabular-nums leading-tight mt-0.5", x.accent ? "text-[#C94C1E]" : "text-slate-900")}>{x.value.toLocaleString()}</dd>
+              </div>
+            ))}
+          </dl>
         )}
       </div>
     </article>

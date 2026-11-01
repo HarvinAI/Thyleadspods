@@ -2,23 +2,21 @@
 
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
-  Archive, Ban, ChevronDown, SlidersHorizontal, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Shuffle, Target, X,
+  Archive, Ban, ChevronDown, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Shuffle, Target, X,
 } from "lucide-react";
 import DbLeads from "@/components/enterprise/data-building/db-leads";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, downloadCsvOrError, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
-  Btn, Checkbox, ColResizer, CompanyLinks, EnrichColumnsButton, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
+  Btn, Checkbox, ColResizer, ColumnsMenu, CompanyLinks, SortLabel, EnrichColumnsButton, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import { FiltersPanel } from "@/components/enterprise/data-building/active-tal";
 import { ENRICH_COLUMN_MAX_ACCOUNTS } from "@/lib/enterprise/build-fields";
-import { FilterSidebar, FilterToggleButton, chipsFor, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
+import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
 
 type Resp = Base & {
   summary: Summary;
@@ -32,9 +30,10 @@ type Resp = Base & {
   facets?: FacetCounts;
 };
 
-type Row = AccountRow & { fields?: Record<string, string>; extra?: Record<string, string>; linkedin?: string; category?: string; hq?: string };
+type Metrics = { category?: string; business_type?: string; mau?: string; store_count?: string; funding_stage?: string };
+type Row = AccountRow & { fields?: Record<string, string>; extra?: Record<string, string>; metrics?: Metrics; linkedin?: string; category?: string; hq?: string };
 
-const BASE_DUPES = new Set(["industry", "employee_count", "annual_revenue", "location", "country"]);
+const BASE_DUPES = new Set(["industry", "employee_count", "annual_revenue", "location", "country", "store_count", "mau", "funding_stage", "business_type", "category"]);
 
 type View = { status: string; industry: string; country: string; missing: string; owner: string; state: string };
 const NO_VIEW: View = { status: "", industry: "", country: "", missing: "", owner: "", state: "" };
@@ -106,15 +105,28 @@ export function DbStat({ label, value, active, onClick, tone = "text-slate-900" 
 
 const dash = <span className="text-[12.5px] text-slate-400">Not available</span>;
 
+export const METRIC_COLS: Array<{ key: string; label: string; field: keyof Metrics; numeric?: boolean }> = [
+  { key: "stores", label: "Store count", field: "store_count", numeric: true },
+  { key: "mau", label: "MAU", field: "mau", numeric: true },
+  { key: "funding", label: "Funding stage", field: "funding_stage" },
+  { key: "business_model", label: "Business model", field: "business_type" },
+  { key: "category", label: "Category", field: "category" },
+];
+
 const OPT_COLS = [
   { key: "industry", label: "Industry" }, { key: "employees", label: "Employees" }, { key: "revenue", label: "Revenue" },
+  ...METRIC_COLS.map((c) => ({ key: c.key, label: c.label })),
   { key: "hq", label: "Headquarters" }, { key: "country", label: "Country" }, { key: "leads", label: "People" }, { key: "signals", label: "Signals" }, { key: "owner", label: "SDR" },
 ];
+
+export function MetricCell({ value, numeric }: { value?: string; numeric?: boolean }) {
+  if (!value) return <span className="text-[12.5px] text-slate-400">Not available</span>;
+  return <span className={cx("block truncate max-w-[180px]", numeric && "tabular-nums")} title={value}>{value}</span>;
+}
 
 export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string }) {
   const params = useSearchParams();
   const [kind, setKind] = useState<"accounts" | "leads">(params.get("kind") === "leads" ? "leads" : "accounts");
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -124,17 +136,15 @@ export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string })
               className={cx("h-9 px-5 rounded-lg text-[13.5px] font-semibold capitalize transition-colors", kind === k ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900")}>{k}</button>
           ))}
         </div>
-        <div ref={setSlot} className="flex flex-wrap items-center gap-2.5 empty:hidden" />
       </div>
-      {kind === "accounts" ? <Accounts ctx={ctx} slot={slot} /> : <DbLeads ctx={ctx} />}
+      {kind === "accounts" ? <Accounts ctx={ctx} /> : <DbLeads ctx={ctx} />}
     </div>
   );
 }
 
-function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
+function Accounts({ ctx }: { ctx: Ctx }) {
   const params = useSearchParams();
   const [panel, setPanel] = useState<Record<string, string>>(() => { const out: Record<string, string> = {}; const pr = params.get("profile"); if (pr) out.profile = pr; return out; });
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<AccountFilters>({});
   const [sideOpen, setSideOpen] = useState(true);
   const profile = panel.profile && !panel.profile.includes("|") ? panel.profile : "";
@@ -175,6 +185,8 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   const fParam = serializeFilters(filters);
   const chips = chipsFor(filters);
   const applyFilters = (next: AccountFilters) => { setFilters(next); setPage(1); };
+  const sortBy = (next: string) => { setSort(next); setPage(1); };
+  const setPanelKey = (k: string, v: string) => { setPanel((p) => { const n = { ...p }; if (v) n[k] = v; else delete n[k]; return n; }); setPage(1); };
 
   const query = { view: "candidates", q: debQ, sort, page, per, status: view.status, state: view.state, build, ...panel, f: fParam };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
@@ -268,19 +280,6 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
   return (
     <div>
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
-      {slot && createPortal(<>
-          <div className="relative order-1">
-            <Btn onClick={() => setExportOpen((o) => !o)} busy={busy === "export"} icon={<Download size={16} />} className="h-11" title="Exporting accounts is free">Export<ChevronDown size={14} /></Btn>
-            {exportOpen && (
-              <div className="absolute right-0 mt-1.5 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
-                <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-emerald-700">Exporting accounts is free</p>
-                <button type="button" onClick={() => exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
-                <button type="button" onClick={() => exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected only ({selected.length})</button>
-              </div>
-            )}
-          </div>
-      </>, slot)}
-
       <div className="flex flex-wrap items-stretch gap-3 mb-4">
         <DbStat label="Total companies discovered" value={st?.all} active={view.state === "all"} onClick={() => setV("state", "all")} />
         <DbStat label="Net New" value={st?.netNew} active={view.state === ""} onClick={() => setV("state", "")} tone="text-[#C94C1E]" />
@@ -289,7 +288,13 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
       {sideOpen && (
         <FilterSidebar value={filters} onChange={applyFilters} facets={data?.facets} loading={loading} onClose={() => setSideOpen(false)} defaultOpen={["industry"]}
-          sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "leads"]} />
+          sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "leads"]}
+          extra={[
+            ...(profiles.length ? [{ id: "profile", title: "Target Profile", count: profile ? 1 : 0, onClear: () => setPanelKey("profile", ""),
+              body: <div className="-mx-1 px-1">{profiles.map((p) => <OptionRow key={p.id} label={p.name} on={profile === p.id} onToggle={() => setPanelKey("profile", profile === p.id ? "" : p.id)} />)}</div> }] : []),
+            ...(data?.head && (data.options.owners || []).length ? [{ id: "owner", title: "SDR", count: panel.owner ? 1 : 0, onClear: () => setPanelKey("owner", ""),
+              body: <div className="-mx-1 px-1">{(data.options.owners || []).map((o) => <OptionRow key={o.email} label={o.name} on={panel.owner === o.email} onToggle={() => setPanelKey("owner", panel.owner === o.email ? "" : o.email)} />)}</div> }] : []),
+          ]} />
       )}
       <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         {selected.length > 0 ? (
@@ -305,25 +310,35 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
             <button type="button" onClick={() => setChecked(new Map())} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800"><X size={14} />Clear selection</button>
           </div>
         ) : (
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100 min-h-[65px]">
-          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[240px] max-w-full focus-within:border-[#C94C1E]">
+        <div className="flex flex-wrap items-center gap-1.5 px-4 py-3 border-b border-slate-100 min-h-[65px]">
+          <FilterToggleButton count={countActive(filters) + moreCount} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
+          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white flex-1 min-w-[140px] max-w-[240px] focus-within:border-[#C94C1E]">
             <Search size={15} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
-          <FilterToggleButton value={filters} open={sideOpen} onClick={() => setSideOpen((o) => !o)} className="h-10" />
-          <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} width={190} />
-          <FilterSelect label="Fit" value={view.status} onChange={(v) => setV("status", v)} allLabel="All" width={170}
+          <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} width={150} />
+          <FilterSelect label="Fit" value={view.status} onChange={(v) => setV("status", v)} allLabel="All" width={112}
             options={[{ value: "strong", label: "Strong fit", count: st?.strong }, { value: "medium", label: "Medium fit", count: st?.medium }, { value: "low", label: "Low fit", count: st?.low }]} />
-          <FilterSelect label="Show" value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All" : "Net new"} width={160}
+          <FilterSelect label="Show" value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All" : "Net new"} width={140}
             options={[{ value: "all", label: "All companies" }, { value: "active", label: "In Target List" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
-          <button type="button" onClick={() => setFiltersOpen(true)}
-            className={cx("h-10 px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", moreCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
-            <SlidersHorizontal size={14} />More filters{moreCount ? <span className="ml-0.5 inline-grid place-items-center min-w-5 h-5 px-1 rounded-full bg-[#C94C1E] text-white text-[11px]">{moreCount}</span> : null}
-          </button>
+          {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setFilters({}); setBuild(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
           <div className="ml-auto flex items-center gap-1.5">
-            {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setFilters({}); setBuild(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
             <EnrichColumnsButton align="right" added={[]} accounts={data?.total || 0} scope="every account matching your filters" onEnrich={enrichColumns} />
+            <ColumnsMenu cols={OPT_COLS} hidden={hidden} onChange={persistCols} extra={extraCols} extraOn={extraOn} onExtra={persistExtra} />
+            <div className="relative">
+              <Btn onClick={() => setExportOpen((o) => !o)} busy={busy === "export"} icon={<Download size={15} />} className="h-10 px-3" title="Exporting accounts is free">Export</Btn>
+              {exportOpen && (
+                <>
+                  <div className="fixed inset-0 z-20" onClick={() => setExportOpen(false)} />
+                  <div className="absolute right-0 mt-1.5 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
+                    <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-emerald-700">Exporting accounts is free</p>
+                    <button type="button" onClick={() => exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
+                    <button type="button" onClick={() => exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected only ({selected.length})</button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -349,22 +364,23 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
               : <Btn variant="primary" onClick={regenerate} busy={busy === "rescore"}>Score now</Btn>} />
         ) : (
           <TableShell>
-            <table className="w-full min-w-[1340px]">
+            <table className="w-full min-w-[1900px]">
               <thead>
                 <tr>
                   <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((r) => checked.has(key(r)))}
                     onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) rows.forEach((r) => n.delete(key(r))); else rows.forEach((r) => n.set(key(r), r)); return n; })} /></th>
-                  <th className={stickyTh(1)} style={cw.colStyle("name")}><button type="button" onClick={() => setSort(sort === "name" ? "-name" : "name")} className="hover:text-slate-800">Company</button><ColResizer {...cw.handle("name")} /></th>
-                  <th className={thCls} style={cw.colStyle("fit")}><button type="button" onClick={() => setSort(sort === "-score" ? "score" : "-score")} className="hover:text-slate-800">Fit {sort.endsWith("score") ? (sort.startsWith("-") ? "↓" : "↑") : ""}</button><ColResizer {...cw.handle("fit")} /></th>
-                  {show("industry") && <th className={thCls} style={cw.colStyle("industry")}>Industry<ColResizer {...cw.handle("industry")} /></th>}
-                  {show("employees") && <th className={thCls} style={cw.colStyle("employees")}>Employees<ColResizer {...cw.handle("employees")} /></th>}
-                  {show("revenue") && <th className={thCls} style={cw.colStyle("revenue")}>Revenue<ColResizer {...cw.handle("revenue")} /></th>}
-                  {show("hq") && <th className={thCls} style={cw.colStyle("hq")}>Headquarters<ColResizer {...cw.handle("hq")} /></th>}
-                  {show("country") && <th className={thCls} style={cw.colStyle("country")}>Country<ColResizer {...cw.handle("country")} /></th>}
+                  <th className={stickyTh(1)} style={cw.colStyle("name")}><SortLabel label="Company" sortKey="name" sort={sort} onSort={sortBy} /><ColResizer {...cw.handle("name")} /></th>
+                  <th className={thCls} style={cw.colStyle("fit")}><SortLabel label="Fit" sortKey="score" sort={sort} onSort={sortBy} numeric /><ColResizer {...cw.handle("fit")} /></th>
+                  {show("industry") && <th className={thCls} style={cw.colStyle("industry")}><SortLabel label="Industry" sortKey="industry" sort={sort} onSort={sortBy} /><ColResizer {...cw.handle("industry")} /></th>}
+                  {show("employees") && <th className={thCls} style={cw.colStyle("employees")}><SortLabel label="Employees" sortKey="employees" sort={sort} onSort={sortBy} numeric /><ColResizer {...cw.handle("employees")} /></th>}
+                  {show("revenue") && <th className={thCls} style={cw.colStyle("revenue")}><SortLabel label="Revenue" sortKey="revenue" sort={sort} onSort={sortBy} numeric /><ColResizer {...cw.handle("revenue")} /></th>}
+                  {METRIC_COLS.filter((c) => show(c.key)).map((c) => <th key={c.key} className={thCls} style={cw.colStyle(c.key)}><SortLabel label={c.label} sortKey={c.key} sort={sort} onSort={sortBy} numeric={c.numeric} /><ColResizer {...cw.handle(c.key)} /></th>)}
+                  {show("hq") && <th className={thCls} style={cw.colStyle("hq")}><SortLabel label="Headquarters" sortKey="hq" sort={sort} onSort={sortBy} /><ColResizer {...cw.handle("hq")} /></th>}
+                  {show("country") && <th className={thCls} style={cw.colStyle("country")}><SortLabel label="Country" sortKey="country" sort={sort} onSort={sortBy} /><ColResizer {...cw.handle("country")} /></th>}
                   {extraShown.map((c) => <th key={c.key} className={thCls} style={cw.colStyle(`x:${c.key}`)}>{c.label}<ColResizer {...cw.handle(`x:${c.key}`)} /></th>)}
-                  {show("leads") && <th className={thCls} style={cw.colStyle("leads")}><button type="button" onClick={() => setSort(sort === "-leads" ? "leads" : "-leads")} className="hover:text-slate-800">People</button><ColResizer {...cw.handle("leads")} /></th>}
+                  {show("leads") && <th className={thCls} style={cw.colStyle("leads")}><SortLabel label="People" sortKey="leads" sort={sort} onSort={sortBy} numeric /><ColResizer {...cw.handle("leads")} /></th>}
                   {show("signals") && <th className={thCls} style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>}
-                  {show("owner") && <th className={thCls} style={cw.colStyle("owner")}>{data?.head ? "SDR" : "Stage"}<ColResizer {...cw.handle("owner")} /></th>}
+                  {show("owner") && <th className={thCls} style={cw.colStyle("owner")}>{data?.head ? <SortLabel label="SDR" sortKey="owner" sort={sort} onSort={sortBy} /> : "Stage"}<ColResizer {...cw.handle("owner")} /></th>}
                   <th className={cx(thCls, "w-12")} />
                 </tr>
               </thead>
@@ -398,6 +414,7 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
                       {show("revenue") && (
                       <td className={cx(tdCls, "tabular-nums")} style={cw.colStyle("revenue")}>{r.revenue || dash}</td>
                       )}
+                      {METRIC_COLS.filter((c) => show(c.key)).map((c) => <td key={c.key} className={tdCls} style={cw.colStyle(c.key)}><MetricCell value={r.metrics?.[c.field]} numeric={c.numeric} /></td>)}
                       {show("hq") && (
                       <td className={cx(tdCls, "max-w-[220px]")} style={cw.colStyle("hq")}><span className="block truncate" title={hq}>{hq || dash}</span></td>
                       )}
@@ -443,20 +460,6 @@ function Accounts({ ctx, slot }: { ctx: Ctx; slot: HTMLElement | null }) {
       </section>
       </div>
 
-      {filtersOpen && (
-        <FiltersPanel value={panel} onClose={() => setFiltersOpen(false)} onApply={(f) => { setPanel(Object.fromEntries(Object.entries(f).filter(([, v]) => v))); setPage(1); setFiltersOpen(false); }}
-          include={["profile", "intel", "owner", "stake", "engage", "data"]} subtitle="Find the right companies in Discover"
-          profiles={profiles} options={{
-            industries: (data?.options.industries || []).map((x) => ({ value: x.value, count: x.count || 0 })),
-            categories: (data?.options.categories || []).map((x) => ({ value: x.value, count: x.count || 0 })),
-            countries: (data?.options.locations || data?.options.countries || []).map((x) => ({ value: x.value, count: x.count || 0 })),
-            tech: (data?.options.tech || []).map((x) => ({ value: x.value, count: x.count || 0 })),
-            funding: (data?.options.funding || []).map((x) => ({ value: x.value, count: x.count || 0 })),
-            territories: (data?.options.territories || []).map((x) => ({ value: x.value, count: x.count || 0 })),
-            owners: data?.options.owners || [],
-            missing: data?.options.missing || [],
-          }} />
-      )}
       {move && <MoveModal ctx={ctx} profiles={profiles} rows={move} onClose={() => setMove(null)} onDone={() => { setMove(null); setChecked(new Map()); ctx.refresh(); }} />}
     </div>
   );

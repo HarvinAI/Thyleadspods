@@ -2,17 +2,18 @@
 
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
-  Building2, Columns3, Download, Eye, Flag, MoreHorizontal, MoreVertical, Plus, Radio, Repeat, Search, ShieldBan, Shuffle,
-  ShieldCheck, SlidersHorizontal, Sparkles, Target, UserCog, UserMinus, Users, X,
+  Building2, Download, Eye, Flag, MoreHorizontal, MoreVertical, Plus, Radio, Repeat, Search, ShieldBan, Shuffle,
+  ShieldCheck, Sparkles, Target, UserCog, UserMinus, Users, X,
 } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, fmtAgo, inputCls } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, ColResizer, CompanyLinks, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
-import { FilterSelect, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
+import { Btn, Checkbox, ColResizer, ColumnsMenu, CompanyLinks, SortLabel, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
+import { FilterSelect, METRIC_COLS, MetricCell, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
+import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
+import { useSideOpen } from "@/components/enterprise/data-building/db-leads";
 import { AddAccountsModal, ReplaceModal } from "@/components/enterprise/data-building/tal-modals";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import type { TalPriority } from "@/lib/enterprise/data-building-rules";
@@ -23,6 +24,7 @@ type Row = {
   stakeholders: number; contactable: number; people: string[]; signals: number; outreach: string;
   lastActivity: string | null; lastActivityText: string; addedAt: string | null;
   industry: string; category: string; location: string; country: string; hq: string; employees: string; revenue: string; tech: string[]; funding: string; missing: string[];
+  metrics?: Partial<Record<"category" | "business_type" | "mau" | "store_count" | "funding_stage", string>>;
 };
 type Opt = { value: string; count: number };
 type Resp = Base & {
@@ -30,21 +32,26 @@ type Resp = Base & {
   kpis: { all: number; unassigned: number; noStakeholders: number; high: number; outreach: number; review: number };
   options: { industries: Opt[]; categories: Opt[]; countries: Opt[]; tech: Opt[]; funding: Opt[]; territories: Opt[]; owners: Array<{ email: string; name: string }> };
   total: number; page: number; pages: number; per: number; items: Row[];
+  facets?: FacetCounts;
 };
 type Filters = Record<string, string>;
 
-const COLS: Array<{ key: string; label: string; sort?: string; always?: boolean }> = [
+const COLS: Array<{ key: string; label: string; sort?: string; always?: boolean; numeric?: boolean }> = [
   { key: "company", label: "Company", sort: "name", always: true },
-  { key: "profile", label: "Target Profile" },
-  { key: "fit", label: "Fit Score", sort: "score" },
-  { key: "priority", label: "Priority", sort: "priority" },
+  { key: "profile", label: "Target Profile", sort: "profile" },
+  { key: "fit", label: "Fit Score", sort: "score", numeric: true },
+  { key: "priority", label: "Priority", sort: "priority", numeric: true },
   { key: "owner", label: "Owner", sort: "owner" },
-  { key: "territory", label: "Territory" },
-  { key: "stakeholders", label: "People", sort: "stakeholders" },
-  { key: "contactable", label: "Contactable", sort: "contactable" },
-  { key: "signals", label: "Signals", sort: "signals" },
-  { key: "outreach", label: "Outreach" },
-  { key: "activity", label: "Last Activity", sort: "activity" },
+  { key: "industry", label: "Industry", sort: "industry" },
+  { key: "employees", label: "Employees", sort: "employees", numeric: true },
+  { key: "revenue", label: "Revenue", sort: "revenue", numeric: true },
+  ...METRIC_COLS.map((c) => ({ key: c.key, label: c.label, sort: c.key, numeric: c.numeric })),
+  { key: "territory", label: "Territory", sort: "territory" },
+  { key: "stakeholders", label: "People", sort: "stakeholders", numeric: true },
+  { key: "contactable", label: "Contactable", sort: "contactable", numeric: true },
+  { key: "signals", label: "Signals", sort: "signals", numeric: true },
+  { key: "outreach", label: "Outreach", sort: "outreach" },
+  { key: "activity", label: "Last Activity", sort: "activity", numeric: true },
 ];
 
 const OUTREACH_CLS: Record<string, string> = {
@@ -52,7 +59,6 @@ const OUTREACH_CLS: Record<string, string> = {
 };
 
 const PANEL_KEYS = ["missing", "industry", "category", "sizeMin", "sizeMax", "revMin", "revMax", "location", "hq", "tech", "funding", "fitMin", "fitMax", "confidence", "signalsMin", "owner", "territory", "stakeMin", "contactableMin", "outreach", "activityDays", "profile", "priority", "addedDays", "card"];
-const QUICK_KEYS = ["profile", "owner", "territory", "priority", "card", "fitMin", "fitMax"];
 
 const split = (v?: string) => String(v || "").split("|").filter(Boolean);
 const join = (v: string[]) => v.join("|");
@@ -348,8 +354,9 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const [checked, setChecked] = useState<Map<string, Row>>(new Map());
   const [modal, setModal] = useState<"" | "add" | "replace" | "move" | "filters" | "assign" | "export">("");
   const [target, setTarget] = useState<Row[]>([]);
-  const [colsOpen, setColsOpen] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [af, setAf] = useState<AccountFilters>({});
+  const [sideOpen, setSideOpen] = useSideOpen();
   const colKey = `tal.cols.${ctx.actor}`;
 
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
@@ -360,7 +367,9 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
     return () => window.clearTimeout(t);
   }, [colKey]);
 
-  const query = { view: "tal", q: debQ, sort, page, per, ...filters };
+  const fParam = serializeFilters(af);
+  const chips = chipsFor(af);
+  const query = { view: "tal", q: debQ, sort, page, per, ...filters, f: fParam };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
   const rows = data?.items || [];
   const k = data?.kpis;
@@ -370,10 +379,25 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const head = !!data?.head;
   const shown = COLS.filter((c) => c.always || !hidden.includes(c.key));
   const cw = useColumnWidths("tal-companies");
-  const panelCount = PANEL_KEYS.filter((x) => filters[x] && !QUICK_KEYS.includes(x)).length;
-  const anyFilter = !!(debQ || Object.values(filters).some(Boolean));
-
+  const anyFilter = !!(debQ || fParam || Object.values(filters).some(Boolean));
+  const sortBy = (next: string) => { setSort(next); setPage(1); };
   const setF = (k2: string, v: string) => { setFilters((f) => { const n = { ...f }; if (v) n[k2] = v; else delete n[k2]; return n; }); setPage(1); };
+  const pick = (k2: string, v: string, label = v) => <OptionRow key={v} label={label} on={split(filters[k2]).includes(v)} onToggle={() => { const cur = split(filters[k2]); setF(k2, join(cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v])); }} />;
+  const multi = (id: string, title: string, k2: string, opts: Array<{ value: string; label?: string }>) => ({
+    id, title, count: split(filters[k2]).length, onClear: () => setF(k2, ""),
+    body: <div className="-mx-1 px-1 max-h-64 overflow-y-auto">{opts.length ? opts.map((o) => pick(k2, o.value, o.label)) : <p className="px-2 py-1.5 text-[12.5px] text-slate-400">No values yet</p>}</div>,
+  });
+  const extraSections = [
+    multi("profile", "Target Profile", "profile", (data?.profileOptions || []).map((p) => ({ value: p.id, label: p.name }))),
+    multi("territory", "Territory", "territory", (data?.options.territories || []).map((t) => ({ value: t.value }))),
+    multi("priority", "Priority", "priority", [{ value: "high", label: "High" }, { value: "medium", label: "Medium" }, { value: "low", label: "Low" }]),
+    { id: "outreach", title: "Outreach", count: split(filters.outreach).length, onClear: () => setF("outreach", ""), body: <div className="-mx-1 px-1">{["Active", "Meeting Booked", "Paused", "Not Started"].map((v) => pick("outreach", v))}</div> },
+    { id: "stake", title: "People at company", count: filters.stakeMin ? 1 : 0, onClear: () => setF("stakeMin", ""), body: <div className="-mx-1 px-1">{["1", "3", "5"].map((n) => <OptionRow key={n} label={`${n}+ people`} on={filters.stakeMin === n} onToggle={() => setF("stakeMin", filters.stakeMin === n ? "" : n)} />)}</div> },
+    { id: "contactable", title: "Contactable people", count: filters.contactableMin ? 1 : 0, onClear: () => setF("contactableMin", ""), body: <div className="-mx-1 px-1">{["1", "3", "5"].map((n) => <OptionRow key={n} label={`${n}+ with email or phone`} on={filters.contactableMin === n} onToggle={() => setF("contactableMin", filters.contactableMin === n ? "" : n)} />)}</div> },
+    { id: "signals", title: "Signals", count: filters.signalsMin ? 1 : 0, onClear: () => setF("signalsMin", ""), body: <div className="-mx-1 px-1"><OptionRow label="Has intent signals" on={filters.signalsMin === "1"} onToggle={() => setF("signalsMin", filters.signalsMin === "1" ? "" : "1")} /></div> },
+  ];
+  const sideCount = countActive(af) + extraSections.reduce((n, e) => n + e.count, 0);
+
   const persistCols = (next: string[]) => { setHidden(next); try { localStorage.setItem(colKey, JSON.stringify(next)); } catch {} };
 
   async function setPrio(list: Row[], p: TalPriority) {
@@ -397,8 +421,8 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
   const headerActions = (
     <>
-      <Btn onClick={() => setModal("export")} icon={<Download size={16} />} className="h-11" title="Accounts export free; a lead with no email or phone costs 1 credit, once">Export</Btn>
-      <KebabMenu width={230} trigger={<span className="grid place-items-center w-11 h-11 rounded-xl border border-slate-200 bg-white"><MoreHorizontal size={18} /></span>} items={[
+      <Btn onClick={() => setModal("export")} icon={<Download size={15} />} className="h-10" title="Accounts export free; a lead with no email or phone costs 1 credit, once">Export</Btn>
+      <KebabMenu width={230} trigger={<span className="grid place-items-center w-10 h-10 rounded-xl border border-slate-200 bg-white"><MoreHorizontal size={18} /></span>} items={[
         { label: "Add companies", icon: Plus, onClick: () => setModal("add") },
         { label: "Assign companies", icon: UserCog, hidden: !head, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts to assign."); return; } setTarget(selected); setModal("assign"); } },
         { label: "Replace companies", icon: Repeat, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts you want to replace."); return; } setTarget(selected); setModal("replace"); } },
@@ -421,6 +445,9 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       case "owner": return r.ownerName ? <span className="flex items-center gap-2 min-w-0"><Avatar name={r.ownerName} size={26} /><span className="truncate max-w-[120px]">{r.ownerName}</span></span>
         : <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-slate-100 text-slate-500 text-[12.5px] font-semibold">Unassigned</span>;
       case "territory": return <span className="whitespace-nowrap text-slate-600">{r.territory || "Not available"}</span>;
+      case "industry": return <MetricCell value={r.industry || r.category} />;
+      case "employees": return <MetricCell value={r.employees} numeric />;
+      case "revenue": return <MetricCell value={r.revenue} numeric />;
       case "stakeholders": return <People names={r.people} total={r.stakeholders} />;
       case "contactable": return <span className={cx("inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-full text-[12.5px] font-bold", r.contactable >= 3 ? "bg-emerald-50 text-emerald-700" : r.contactable > 0 ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-600")}>{r.contactable}</span>;
       case "signals": return (
@@ -432,12 +459,13 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       case "outreach": return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap", OUTREACH_CLS[r.outreach] || "bg-slate-100 text-slate-600")}>{r.outreach}</span>;
       case "activity": return <span className="whitespace-nowrap text-slate-500" title={r.lastActivityText}>{r.lastActivity ? fmtAgo(r.lastActivity) : "Not available"}</span>;
     }
+    const metric = METRIC_COLS.find((m) => m.key === c);
+    if (metric) return <MetricCell value={r.metrics?.[metric.field]} numeric={metric.numeric} />;
     return null;
   };
 
   return (
     <div>
-      {ctx.headerSlot && createPortal(headerActions, ctx.headerSlot)}
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
 
       <div className="grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1050px]:grid-cols-5 gap-4 mb-5">
@@ -455,41 +483,40 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
         </div>
       )}
 
-      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
-          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[250px] max-w-full focus-within:border-[#C94C1E]">
+      <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+      {sideOpen && (
+        <FilterSidebar value={af} onChange={(next) => { setAf(next); setPage(1); }} facets={data?.facets} loading={loading} onClose={() => setSideOpen(false)} defaultOpen={["industry"]}
+          sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech"]} extra={extraSections} />
+      )}
+      <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100 min-h-[65px]">
+          <FilterToggleButton count={sideCount} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
+          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white flex-1 min-w-[140px] max-w-[260px] focus-within:border-[#C94C1E]">
             <Search size={15} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
-          <FilterSelect label="Target Profile" value={split(filters.profile).length === 1 ? filters.profile : ""} onChange={(v) => setF("profile", v)} allLabel="All" options={(data?.profileOptions || []).map((p) => ({ value: p.id, label: p.name }))} />
-          <FilterSelect label="Owner" value={split(filters.owner).length === 1 ? filters.owner : ""} onChange={(v) => setF("owner", v)} allLabel="Anyone" options={ownerOpts} />
-          <FilterSelect label="Territory" value={split(filters.territory).length === 1 ? filters.territory : ""} onChange={(v) => setF("territory", v)} allLabel="All" options={(data?.options.territories || []).map((t) => ({ value: t.value, label: t.value, count: t.count }))} />
-          <FilterSelect label="Fit" value={fitOpts.some((o) => o.value === fitVal) ? fitVal : ""} allLabel="Any"
+          <FilterSelect label="Owner" value={split(filters.owner).length === 1 ? filters.owner : ""} onChange={(v) => setF("owner", v)} allLabel="Anyone" options={ownerOpts} width={170} />
+          <FilterSelect label="Fit" value={fitOpts.some((o) => o.value === fitVal) ? fitVal : ""} allLabel="Any" width={130}
             onChange={(v) => { const [a, b] = v ? v.split("-") : ["", ""]; setFilters((f) => { const n = { ...f }; if (a) { n.fitMin = a; n.fitMax = b; } else { delete n.fitMin; delete n.fitMax; } return n; }); setPage(1); }}
             options={fitOpts} />
-          <FilterSelect label="Priority" value={split(filters.priority).length === 1 ? filters.priority : ""} onChange={(v) => setF("priority", v)} allLabel="Any" options={[{ value: "high", label: "High" }, { value: "medium", label: "Medium" }, { value: "low", label: "Low" }]} />
-          <button type="button" onClick={() => setModal("filters")}
-            className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", panelCount ? "border-[#E9B8A3] text-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
-            <SlidersHorizontal size={14} />More filters{panelCount ? ` (${panelCount})` : ""}
-          </button>
-          <div className="ml-auto flex items-center gap-1.5">
-            {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setFilters({}); setPage(1); }} className="h-10 px-2.5 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
-            <div className="relative">
-              <button type="button" onClick={() => setColsOpen((o) => !o)} title="Choose columns" className={cx("h-10 px-3 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5", colsOpen ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}><Columns3 size={14} />Columns</button>
-              {colsOpen && (
-                <div className="absolute right-0 mt-1.5 z-30 w-56 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-2">
-                  {COLS.filter((c) => !c.always).map((c) => (
-                    <label key={c.key} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] text-slate-700 cursor-pointer hover:bg-slate-50">
-                      <Checkbox label={c.label} checked={!hidden.includes(c.key)} onChange={() => persistCols(hidden.includes(c.key) ? hidden.filter((x) => x !== c.key) : [...hidden, c.key])} />{c.label}
-                    </label>
-                  ))}
-                  <button type="button" onClick={() => persistCols([])} className="w-full text-left px-3.5 pt-2 mt-1 border-t border-slate-100 text-[12.5px] font-semibold text-[#C94C1E]">Show all columns</button>
-                </div>
-              )}
-            </div>
+          {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setFilters({}); setAf({}); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+          <div className="ml-auto flex items-center gap-2">
+            <ColumnsMenu cols={COLS.filter((c) => !c.always)} hidden={hidden} onChange={persistCols} />
+            {headerActions}
           </div>
         </div>
+        {chips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50/50">
+            {chips.map((ch) => (
+              <span key={ch.id} className="inline-flex items-center gap-1.5 h-8 pl-3 pr-1.5 rounded-full border border-[#F0C9B5] bg-[#FFFAF7] text-[12.5px] font-medium text-slate-800">
+                {ch.label}
+                <button type="button" onClick={() => { setAf(ch.remove()); setPage(1); }} aria-label={`Remove ${ch.label}`} className="w-5 h-5 grid place-items-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700"><X size={12} /></button>
+              </span>
+            ))}
+            <button type="button" onClick={() => { setAf({}); setPage(1); }} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
+          </div>
+        )}
 
         {selected.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
@@ -517,8 +544,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
                     onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) rows.forEach((r) => n.delete(key(r))); else rows.forEach((r) => n.set(key(r), r)); return n; })} /></th>
                   {shown.map((c) => (
                     <th key={c.key} className={c.key === "company" ? stickyTh(1) : thCls} style={cw.colStyle(c.key)}>
-                      {c.sort ? <button type="button" onClick={() => setSort(sort === `-${c.sort}` ? c.sort! : `-${c.sort}`)} className="hover:text-slate-800 inline-flex items-center gap-1">
-                        {c.label}{sort.replace(/^-/, "") === c.sort ? (sort.startsWith("-") ? " ↓" : " ↑") : ""}</button> : c.label}
+                      {c.sort ? <SortLabel label={c.label} sortKey={c.sort} sort={sort} onSort={sortBy} numeric={c.numeric} /> : c.label}
                       <ColResizer {...cw.handle(c.key)} />
                     </th>
                   ))}
@@ -556,8 +582,8 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
             summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />
         )}
       </section>
+      </div>
 
-      {modal === "filters" && <FiltersPanel options={data?.options} profiles={data?.profileOptions} value={filters} onClose={() => setModal("")} onApply={(f) => { setFilters(Object.fromEntries(Object.entries(f).filter(([, v]) => v))); setPage(1); setModal(""); }} />}
       {modal === "assign" && <AssignModal ctx={ctx} rows={target} owners={data?.options.owners || []} onClose={() => setModal("")} onDone={() => { setModal(""); setChecked(new Map()); ctx.refresh(); }} />}
       {modal === "export" && <ExportModal ctx={ctx} total={k?.all || 0} filtered={data?.total || 0} selected={selected} filters={{ ...filters, q: debQ, sort }} onClose={() => setModal("")} />}
       {modal === "add" && <AddAccountsModal ctx={ctx} base={data} onClose={() => setModal("")} />}

@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Globe, Plus, Radar, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, Coins, Columns3, Globe, Plus, Radar, Sparkles, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
 import { ENRICH_COLUMNS, ENRICH_COLUMN_MAX_ACCOUNTS } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES } from "@/lib/enterprise/pricing";
+import { withBase } from "@/lib/base-path";
+import { useCredits } from "@/components/enterprise/reveal-contact";
 
 export type Project = { id: string; clientName: string };
 export type ProfileOption = { id: string; name: string; status: string };
@@ -27,33 +29,87 @@ export type AccountRow = {
 
 export const ORANGE = "#C94C1E";
 
-export function useDb<T>(actor: string, params: Record<string, string | number | undefined>, version: number) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState("");
-  const [loadedKey, setLoadedKey] = useState("");
+type DbParams = Record<string, string | number | undefined>;
+type DbResult = { ok: boolean; data: unknown; error: string };
+
+const DB_CACHE = new Map<string, { at: number; data: unknown }>();
+const DB_INFLIGHT = new Map<string, Promise<DbResult>>();
+const DB_CACHE_MAX = 80;
+const PREFETCH_FRESH_MS = 30_000;
+
+export function dbQuery(actor: string, params: DbParams): string {
   const sp = new URLSearchParams({ actor });
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") sp.set(k, String(v));
-  const key = `${sp.toString()}#${version}`;
+  return sp.toString();
+}
+
+function remember(query: string, data: unknown) {
+  DB_CACHE.delete(query);
+  DB_CACHE.set(query, { at: Date.now(), data });
+  if (DB_CACHE.size > DB_CACHE_MAX) { const first = DB_CACHE.keys().next().value; if (first) DB_CACHE.delete(first); }
+}
+
+function loadDb(query: string, fresh: boolean): Promise<DbResult> {
+  const id = `${query}#${fresh ? 1 : 0}`;
+  const running = DB_INFLIGHT.get(id);
+  if (running) return running;
+  const url = new URLSearchParams(query);
+  if (fresh) url.set("fresh", "1");
+  const p = fetch(`/api/data-building?${url.toString()}`, { cache: "no-store" })
+    .then(async (r) => {
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) return { ok: false, data: null, error: String(j?.error || "Could not load data.") };
+      remember(query, j);
+      return { ok: true, data: j, error: "" };
+    })
+    .catch(() => ({ ok: false, data: null, error: "Could not load data." }))
+    .finally(() => { DB_INFLIGHT.delete(id); });
+  DB_INFLIGHT.set(id, p);
+  return p;
+}
+
+export function prefetchDb(actor: string, params: DbParams) {
+  if (!actor) return;
+  const query = dbQuery(actor, params);
+  const hit = DB_CACHE.get(query);
+  if (hit && Date.now() - hit.at < PREFETCH_FRESH_MS) return;
+  void loadDb(query, false);
+}
+
+export function useDb<T>(actor: string, params: DbParams, version: number) {
+  const query = dbQuery(actor, params);
+  const key = `${query}#${version}`;
+  const [state, setState] = useState<{ query: string; data: T | null; error: string; loadedKey: string }>(() => ({
+    query, data: (DB_CACHE.get(query)?.data as T | undefined) ?? null, error: "", loadedKey: "",
+  }));
   const fresh = useRef(false);
   useEffect(() => {
     if (!actor) return;
     let cancelled = false;
-    const url = new URLSearchParams(key.split("#")[0]);
-    if (fresh.current) { url.set("fresh", "1"); fresh.current = false; }
-    fetch(`/api/data-building?${url.toString()}`, { cache: "no-store" })
-      .then(async (r) => {
-        const j = await r.json().catch(() => null);
-        if (cancelled) return;
-        if (!r.ok || !j) { setError(j?.error || "Could not load data."); return; }
-        setError("");
-        setData(j as T);
-      })
-      .catch(() => { if (!cancelled) setError("Could not load data."); })
-      .finally(() => { if (!cancelled) setLoadedKey(key); });
+    const wantFresh = fresh.current;
+    fresh.current = false;
+    loadDb(query, wantFresh).then((r) => {
+      if (cancelled) return;
+      setState((s) => (r.ok ? { query, data: r.data as T, error: "", loadedKey: key } : { ...s, error: r.error, loadedKey: key }));
+    });
     return () => { cancelled = true; };
-  }, [actor, key]);
+  }, [actor, key, query]);
   const markFresh = useCallback(() => { fresh.current = true; }, []);
-  return { data, error, loading: loadedKey !== key, markFresh };
+  const cached = state.query === query ? null : (DB_CACHE.get(query)?.data as T | undefined) ?? null;
+  return { data: cached ?? state.data, error: state.error, loading: state.loadedKey !== key, markFresh };
+}
+
+export function SortLabel({ label, sortKey, sort, onSort, numeric }: { label: ReactNode; sortKey: string; sort: string; onSort: (next: string) => void; numeric?: boolean }) {
+  const active = sort.replace(/^-/, "") === sortKey;
+  const desc = sort.startsWith("-");
+  const Icon = !active ? ArrowUpDown : desc ? ArrowDown : ArrowUp;
+  const next = active ? (desc ? sortKey : `-${sortKey}`) : numeric ? `-${sortKey}` : sortKey;
+  return (
+    <button type="button" onClick={() => onSort(next)} aria-label={`Sort by ${typeof label === "string" ? label : sortKey}`}
+      className={cx("group/sort inline-flex items-center gap-1.5 hover:text-slate-800", active && "text-slate-800")}>
+      {label}<Icon size={13} className={active ? "text-[#C94C1E]" : "text-slate-300 group-hover/sort:text-slate-500"} />
+    </button>
+  );
 }
 
 export async function dbPost(actor: string, body: Record<string, unknown>): Promise<{ ok: boolean; json: Record<string, unknown> }> {
@@ -507,9 +563,12 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   const count = Math.min(accounts, ENRICH_COLUMN_MAX_ACCOUNTS);
   const perAccount = ENRICH_COLUMNS.filter((c) => picked.includes(c.key)).reduce((n, c) => n + c.price, 0);
   const total = perAccount * count;
+  const wallet = useCredits();
+  const balance = wallet ? Math.floor(wallet.balance) : null;
+  const short = total > 0 && balance != null && balance < total;
   const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
   async function go() {
-    if (picked.length === 0 || busy) return;
+    if (picked.length === 0 || busy || short) return;
     setBusy(true);
     const ok = await onEnrich(picked);
     setBusy(false);
@@ -518,8 +577,10 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   return (
     <div className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-        className={cx("px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors", open ? "border-[#C94C1E] bg-[#FFFAF7] text-[#C94C1E]" : "border-[#F0C9B5] bg-white text-[#C94C1E] hover:bg-[#FFFAF7]", className || "h-10")}>
-        <Sparkles size={14} />Enrich more columns
+        className={cx("px-3.5 rounded-xl border text-[13.5px] font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors", open ? "border-[#C94C1E] bg-[#FFFAF7] text-[#C94C1E]" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", className || "h-10")}>
+        <Sparkles size={15} className="text-[#C94C1E]" />Enrichment
+        {added.length > 0 && <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#FEF3EE] text-[#C94C1E] text-[11px] font-bold grid place-items-center tabular-nums">{added.length}</span>}
+        <ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
         <>
@@ -557,11 +618,56 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
                       : `Free for ${count.toLocaleString()} account${count === 1 ? "" : "s"}`}
                 {accounts > ENRICH_COLUMN_MAX_ACCOUNTS && !disabled && picked.length > 0 && <span className="block text-slate-400 mt-0.5">Up to {ENRICH_COLUMN_MAX_ACCOUNTS.toLocaleString()} accounts per run.</span>}
               </p>
+              {short && !disabled && (
+                <div role="alert" className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">
+                  <p className="flex items-center gap-1.5 font-semibold"><Coins size={13} />Not enough credits</p>
+                  <p className="mt-0.5">This needs up to {total.toLocaleString()} credits and your team has {balance!.toLocaleString()}. Select fewer accounts or columns, or <a href={withBase("/profile?tab=billing")} className="font-semibold underline underline-offset-2">add credits</a>.</p>
+                </div>
+              )}
               <div className="flex items-center justify-end gap-2">
                 <Btn onClick={() => setOpen(false)} className="h-9 px-3 text-[13px]">Cancel</Btn>
-                <Btn variant="primary" onClick={() => void go()} busy={busy} disabled={disabled || picked.length === 0 || count === 0} icon={<Sparkles size={14} />} className="h-9 px-3.5 text-[13px]">Enrich</Btn>
+                <Btn variant="primary" onClick={() => void go()} busy={busy} disabled={disabled || short || picked.length === 0 || count === 0} icon={<Sparkles size={14} />} className="h-9 px-3.5 text-[13px]">Enrich</Btn>
               </div>
             </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function ColumnsMenu({ cols, hidden, onChange, extra, extraOn, onExtra }: {
+  cols: Array<{ key: string; label: string }>; hidden: string[]; onChange: (next: string[]) => void;
+  extra?: Array<{ key: string; label: string }>; extraOn?: string[]; onExtra?: (next: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const shownCount = cols.filter((c) => !hidden.includes(c.key)).length + (extraOn?.length || 0);
+  return (
+    <div className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Choose columns" aria-label="Choose columns"
+        className={cx("h-10 px-3 rounded-xl border text-[13.5px] font-semibold inline-flex items-center gap-2 whitespace-nowrap", open ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50")}>
+        <Columns3 size={15} className="text-slate-600" /><span className="text-[11.5px] font-bold text-slate-500 tabular-nums">{shownCount}</span>
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 mt-1.5 z-30 w-64 max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-2">
+            {cols.map((c) => (
+              <label key={c.key} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] text-slate-700 cursor-pointer hover:bg-slate-50">
+                <Checkbox label={c.label} checked={!hidden.includes(c.key)} onChange={() => onChange(hidden.includes(c.key) ? hidden.filter((x) => x !== c.key) : [...hidden, c.key])} />{c.label}
+              </label>
+            ))}
+            {extra && extra.length > 0 && onExtra && (
+              <>
+                <p className="px-3.5 pt-2.5 pb-1 mt-1 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Enriched columns</p>
+                {extra.map((c) => (
+                  <label key={c.key} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] text-slate-700 cursor-pointer hover:bg-slate-50">
+                    <Checkbox label={c.label} checked={!!extraOn?.includes(c.key)} onChange={() => onExtra(extraOn?.includes(c.key) ? extraOn.filter((x) => x !== c.key) : [...(extraOn || []), c.key])} />{c.label}
+                  </label>
+                ))}
+              </>
+            )}
+            <button type="button" onClick={() => { onChange([]); if (extra && onExtra) onExtra(extra.map((c) => c.key)); }} className="w-full text-left px-3.5 pt-2 mt-1 border-t border-slate-100 text-[12.5px] font-semibold text-[#C94C1E]">Show all columns</button>
           </div>
         </>
       )}

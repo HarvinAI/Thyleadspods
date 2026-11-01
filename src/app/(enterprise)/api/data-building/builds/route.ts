@@ -20,7 +20,7 @@ import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { chargeLeadExport, fromBuildLead } from "@/lib/enterprise/export-credits";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
-import { FACET_FILTER_KEYS, accountFilterQuery, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey } from "@/lib/enterprise/account-filters";
+import { FACET_FILTER_KEYS, accountFilterQuery, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type NumKind } from "@/lib/enterprise/account-filters";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -36,6 +36,15 @@ const num = (v: unknown) => (v === null || v === undefined || v === "" || !Numbe
 async function me(actor: string) {
   const m = await sdrIdentity(actor, { allowHead: true });
   return m && m.companyId ? m : null;
+}
+
+async function columnCreditGate(companyId: string, columns: string[], accounts: number): Promise<NextResponse | null> {
+  const per = columns.reduce((n, k) => n + (ENRICH_COLUMNS.find((c) => c.key === k)?.price || 0), 0);
+  if (per === 0) return null;
+  const need = per * Math.min(accounts, ENRICH_COLUMN_MAX_ACCOUNTS);
+  const balance = Math.floor((await walletOf(companyId)).balance);
+  if (balance >= need) return null;
+  return NextResponse.json({ error: `This needs up to ${need.toLocaleString()} credits and your team has ${balance.toLocaleString()}. Select fewer accounts or columns, or add credits from Account & Billing.`, code: "insufficient_credits", need, balance }, { status: 402 });
 }
 
 function canSee(m: SdrIdentity, run: { companyId: string; projectId: string }) {
@@ -240,10 +249,32 @@ export async function GET(req: NextRequest) {
     const total = await BuildAccount.countDocuments(base);
     const pages = Math.max(1, Math.ceil(total / per));
     const p = Math.min(page, pages);
-    const accts = await BuildAccount.find(base).sort({ score: -1, name: 1 }).skip((p - 1) * per).limit(per).lean<Array<{
+    type AcctDoc = {
       domain: string; name: string; source: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>;
       score: number | null; confidence: string; reason: string; passed: boolean | null; contactStatus: string; excluded: string; addedToTal: boolean;
-    }>>();
+    };
+    const sortParam = sp.get("sort") || "";
+    const sortKey = sortParam.replace(/^-/, "");
+    const sortDir = sortParam.startsWith("-") ? -1 : 1;
+    let accts: AcctDoc[];
+    if (sortKey && sortKey !== "score") {
+      const numKind: Record<string, NumKind> = { employee_count: "employees", annual_revenue: "revenue", mau: "mau", store_count: "stores" };
+      const lite = await BuildAccount.find(base).select("domain name input enriched estimated").limit(20000).lean<Array<{ domain: string; name?: string; input?: Record<string, string>; enriched?: Record<string, string>; estimated?: Record<string, string> }>>();
+      const raw = (r: (typeof lite)[number]) => sortKey === "name" ? String(r.name || r.input?.company_name || r.domain) : String(r.input?.[sortKey] || r.enriched?.[sortKey] || r.estimated?.[sortKey] || "").trim();
+      const keyed = lite.map((r) => { const v = raw(r); return { domain: r.domain, name: String(r.name || r.domain), v: numKind[sortKey] ? numericOf(v, numKind[sortKey]) : v || null }; });
+      keyed.sort((a, b) => {
+        const ea = a.v === null || a.v === "", eb = b.v === null || b.v === "";
+        if (ea || eb) return ea === eb ? a.name.localeCompare(b.name) : ea ? 1 : -1;
+        const d = typeof a.v === "number" && typeof b.v === "number" ? a.v - b.v : String(a.v).localeCompare(String(b.v), undefined, { numeric: true, sensitivity: "base" });
+        return sortDir * d || a.name.localeCompare(b.name);
+      });
+      const pageDomains = keyed.slice((p - 1) * per, p * per).map((k) => k.domain);
+      const docs = await BuildAccount.find({ runId: id, domain: { $in: pageDomains } }).lean<AcctDoc[]>();
+      const byDomain = new Map(docs.map((d) => [d.domain, d]));
+      accts = pageDomains.map((d) => byDomain.get(d)).filter((d): d is AcctDoc => !!d);
+    } else {
+      accts = await BuildAccount.find(base).sort({ score: sortKey === "score" ? sortDir : -1, name: 1 }).skip((p - 1) * per).limit(per).lean<AcctDoc[]>();
+    }
     const leads = await BuildLead.find({ runId: id, accountDomain: { $in: accts.map((a) => a.domain) } }).lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>();
     const leadPhotos = await photosFor(leads.map((l) => String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")));
     const tal = await TalAccount.find({ companyId: m.companyId, projectId: run.projectId, domain: { $in: accts.map((a) => a.domain) } }).select("domain state").lean<Array<{ domain: string; state?: string }>>();
@@ -489,8 +520,7 @@ export async function POST(req: NextRequest) {
   if (action === "enrichAccounts") {
     const columns = list(body.columns, 20).filter((k) => ENRICH_COLUMN_KEYS.includes(k));
     if (columns.length === 0) return bad("Pick at least one column to enrich.");
-    if (columns.some((k) => (ENRICH_COLUMNS.find((c) => c.key === k)?.price || 0) > 0) && (await walletOf(m.companyId)).balance < 1) return NextResponse.json({ error: "Your team is out of credits. Add credits from Account & Billing, then try again.", code: "insufficient_credits" }, { status: 402 });
-    const raw = Array.isArray(body.items) ? (body.items as Array<Record<string, unknown>>).slice(0, ENRICH_COLUMN_MAX_ACCOUNTS) : [];
+    const raw =Array.isArray(body.items) ? (body.items as Array<Record<string, unknown>>).slice(0, ENRICH_COLUMN_MAX_ACCOUNTS) : [];
     const byProject = new Map<string, Map<string, Record<string, string>>>();
     for (const it of raw) {
       const projectId = m.head && !str(it?.projectId, 120) ? m.projectIds[0] || "" : str(it?.projectId, 120);
@@ -504,6 +534,8 @@ export async function POST(req: NextRequest) {
     }
     const total = Array.from(byProject.values()).reduce((n, g) => n + g.size, 0);
     if (total === 0) return bad("Select the accounts to enrich.");
+    const gate = await columnCreditGate(m.companyId, columns, total);
+    if (gate) return gate;
     const labels = columns.map((k) => ENRICH_COLUMNS.find((c) => c.key === k)?.label || k);
     const name = `Enrich ${labels.join(", ")}`.slice(0, 120);
     const ids: string[] = [];
@@ -559,7 +591,8 @@ export async function POST(req: NextRequest) {
   if (action === "addColumns") {
     const columns = list(body.columns, 20).filter((k) => ENRICH_COLUMN_KEYS.includes(k));
     if (columns.length === 0) return bad("Pick at least one column to enrich.");
-    if (columns.some((k) => (ENRICH_COLUMNS.find((c) => c.key === k)?.price || 0) > 0) && (await walletOf(m.companyId)).balance < 1) return NextResponse.json({ error: "Your team is out of credits. Add credits from Account & Billing, then try again.", code: "insufficient_credits" }, { status: 402 });
+    const gate = await columnCreditGate(m.companyId, columns, await BuildAccount.countDocuments({ runId: id, excluded: "" }));
+    if (gate) return gate;
     const r = await requestColumns(id, columns);
     if (!r.ok) return bad(r.error || "Could not add those columns.");
     runOnce(`build:${id}`, 1000, () => advance(id));

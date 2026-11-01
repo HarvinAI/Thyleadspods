@@ -156,19 +156,35 @@ function emailDomain(email: string): string {
 }
 
 const TTL_MS = 20_000;
+const STALE_MS = 15 * 60_000;
 const CACHE = new Map<string, { at: number; value: unknown }>();
+const LOADING = new Map<string, Promise<unknown>>();
 
-async function cached<T>(key: string, fresh: boolean, load: () => Promise<T>): Promise<T> {
-  const hit = CACHE.get(key);
-  if (!fresh && hit && Date.now() - hit.at < TTL_MS) return hit.value as T;
-  const value = await load();
-  CACHE.set(key, { at: Date.now(), value });
-  if (CACHE.size > 200) {
-    const oldest = Array.from(CACHE.entries()).sort((a, b) => a[1].at - b[1].at)[0];
-    if (oldest) CACHE.delete(oldest[0]);
-  }
-  return value;
+function reload<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const running = LOADING.get(key);
+  if (running) return running as Promise<T>;
+  const p = load().then((value) => {
+    CACHE.set(key, { at: Date.now(), value });
+    if (CACHE.size > 200) {
+      const oldest = Array.from(CACHE.entries()).sort((a, b) => a[1].at - b[1].at)[0];
+      if (oldest) CACHE.delete(oldest[0]);
+    }
+    return value;
+  }).finally(() => { LOADING.delete(key); });
+  LOADING.set(key, p);
+  return p;
 }
+
+export async function cachedBook<T>(key: string, fresh: boolean, load: () => Promise<T>, stale = false): Promise<T> {
+  const hit = CACHE.get(key);
+  if (!fresh && hit) {
+    const age = Date.now() - hit.at;
+    if (age < TTL_MS) return hit.value as T;
+    if (stale && age < STALE_MS) { reload(key, load).catch(() => undefined); return hit.value as T; }
+  }
+  return reload(key, load);
+}
+
 
 export function invalidateSdrBook(identity: SdrIdentity) {
   const pids = new Set(identity.projectIds);
@@ -224,8 +240,8 @@ function classifyReply(category: string): { lead: LeadStatus | null; positive: b
 
 export type AccountBook = { rows: SdrAccountRow[]; targets: CampaignTarget[] };
 
-export function loadAccountBook(identity: SdrIdentity, fresh = false): Promise<AccountBook> {
-  return cached(`acct:${identity.projectIds.join(",")}:${identity.email}`, fresh, async () => {
+export function loadAccountBook(identity: SdrIdentity, fresh = false, stale = false): Promise<AccountBook> {
+  return cachedBook(`acct:${identity.projectIds.join(",")}:${identity.email}`, fresh, async () => {
     if (identity.projectIds.length === 0) return { rows: [], targets: [] };
     await connectDB();
     const pids = identity.projectIds;
@@ -339,15 +355,15 @@ export function loadAccountBook(identity: SdrIdentity, fresh = false): Promise<A
       };
     });
     return { rows, targets: eng.targets };
-  });
+  }, stale);
 }
 
 export type LeadBook = { rows: SdrLeadRow[]; targets: CampaignTarget[] };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function loadLeadBook(identity: SdrIdentity, fresh = false): Promise<LeadBook> {
-  return cached(`lead:${identity.projectIds.join(",")}:${identity.email}`, fresh, async () => {
+export function loadLeadBook(identity: SdrIdentity, fresh = false, stale = false): Promise<LeadBook> {
+  return cachedBook(`lead:${identity.projectIds.join(",")}:${identity.email}`, fresh, async () => {
     if (identity.projectIds.length === 0) return { rows: [], targets: [] };
     await connectDB();
     const pids = identity.projectIds;
@@ -453,7 +469,7 @@ export function loadLeadBook(identity: SdrIdentity, fresh = false): Promise<Lead
       }
     }
     return { rows, targets: eng.targets };
-  });
+  }, stale);
 }
 
 export function csvOf(head: string[], rows: Array<Array<string | number | null | undefined>>): string {
