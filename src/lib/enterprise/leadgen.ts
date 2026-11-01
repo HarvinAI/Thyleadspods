@@ -38,7 +38,10 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 25_000)
 
 export async function startFlow(flow: "fresh-search" | "score-and-leads" | "leads" | "discover" | "mau", body: Record<string, unknown>) {
   const r = await call<{ job_id?: string; input?: Record<string, unknown> }>(`/flows/${flow}`, { method: "POST", body: JSON.stringify(body) });
-  if (r.status !== 202 || !r.json?.job_id) return { jobId: "", error: r.error || "Could not start the job.", busy: r.status === 409 };
+  if (r.status !== 202 || !r.json?.job_id) {
+    const code = (r.json as { error?: { code?: string } } | null)?.error?.code;
+    return { jobId: "", error: r.error || "Could not start the job.", busy: r.status === 409 || r.status === 429 || (r.status === 503 && code === "job_start_failed") };
+  }
   return { jobId: r.json.job_id, error: "", busy: false };
 }
 
