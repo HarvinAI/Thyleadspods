@@ -1,6 +1,7 @@
 "use client";
 
 import { withBase } from "@/lib/base-path";
+import { money } from "@/lib/billing/currency";
 import { useEffect, useState } from "react";
 import { BarChart3, CheckCircle2, CreditCard, FileText, Loader2, MapPin, Receipt, Settings, Smartphone, Wallet, Landmark } from "lucide-react";
 import { Button, Card, cx } from "@/components/enterprise/head/kit";
@@ -8,7 +9,7 @@ import PlansPanel from "@/components/enterprise/billing/plans-panel";
 
 type Instrument = { method: string; last4: string; network: string; type: string; issuer: string; vpa: string; bank: string; wallet: string; usedFor?: string };
 type Address = { name: string; company: string; email: string; gstin: string; line1: string; line2: string; city: string; state: string; pincode: string; country: string };
-type Payment = { id: string; status: string; amount: number; label: string; at: string; mode: string; error: string };
+type Payment = { id: string; status: string; amount: number; currency?: string; label: string; at: string; mode: string; error: string };
 type Summary = {
   configured: boolean; mode: string; seats: number; companyName: string;
   wallet: { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number };
@@ -18,7 +19,6 @@ type Summary = {
 };
 type Usage = { loading: boolean; error: string; total: number; active: number; extra: Array<[string, string]> };
 
-const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
 const nextReset = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 1).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
 const EMPTY_ADDRESS: Address = { name: "", company: "", email: "", gstin: "", line1: "", line2: "", city: "", state: "", pincode: "", country: "India" };
@@ -201,7 +201,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                 <p className="text-[12px] font-medium uppercase tracking-wide text-slate-500">Current plan</p>
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h4 className="text-[26px] leading-tight font-bold text-slate-900">{planName}</h4>
-                  <p className="whitespace-nowrap text-[18px] font-semibold text-slate-900 tabular-nums">{sub ? inr(sub.plan.price) : "₹0"}<span className="text-[13px] font-medium text-slate-500"> / {per}</span></p>
+                  <p className="whitespace-nowrap text-[18px] font-semibold text-slate-900 tabular-nums">{money(sub ? sub.plan.price : 0)}<span className="text-[13px] font-medium text-slate-500"> / {per}</span></p>
                 </div>
                 {blurb && <p className="mt-1 text-[13.5px] text-slate-500">{blurb}</p>}
               </div>
@@ -298,7 +298,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                       <tr key={p.id} className={cx("border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors", i % 2 === 1 && "bg-slate-50/40")}>
                         <td className="px-4 py-3 whitespace-nowrap text-slate-600">{day(p.at)}</td>
                         <td className="px-4 py-3 text-slate-900">{p.label}{p.mode === "test" && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">TEST</span>}</td>
-                        <td className="px-4 py-3 text-right tabular-nums font-medium text-slate-900 whitespace-nowrap">{inr(p.amount)}</td>
+                        <td className="px-4 py-3 text-right tabular-nums font-medium text-slate-900 whitespace-nowrap">{money(p.amount, p.currency)}</td>
                         <td className="px-4 py-3">{p.status === "paid" ? pill("green", "Paid") : <span title={p.error}>{pill("red", "Failed")}</span>}</td>
                         <td className="px-4 py-3 text-right">{p.status === "paid" ? <a href={withBase(`/billing/receipt/${p.id}`)} target="_blank" rel="noreferrer" className="font-semibold text-[#C94C1E] hover:underline">View</a> : <span className="text-slate-400">Not available</span>}</td>
                       </tr>

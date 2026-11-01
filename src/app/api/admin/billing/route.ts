@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     const name = str(p.name, 60);
     const price = money(p.price);
     if (!name) return NextResponse.json({ error: "Give the plan a name." }, { status: 400 });
-    if (price < 1) return NextResponse.json({ error: "Price must be at least ₹1." }, { status: 400 });
+    if (price < 1) return NextResponse.json({ error: "Price must be at least 1." }, { status: 400 });
     const doc = {
       name, description: str(p.description, 300), interval: p.interval === "yearly" ? "yearly" : "monthly", price,
       credits: int(p.credits), seats: int(p.seats, 0, 10_000),
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     const price = money(p.price);
     const credits = int(p.credits);
     if (!name) return NextResponse.json({ error: "Give the pack a name." }, { status: 400 });
-    if (price < 1) return NextResponse.json({ error: "Price must be at least ₹1." }, { status: 400 });
+    if (price < 1) return NextResponse.json({ error: "Price must be at least 1." }, { status: 400 });
     if (credits < 1) return NextResponse.json({ error: "A pack needs at least 1 credit." }, { status: 400 });
     const packId = id || newBillingId("pack");
     await CreditPack.updateOne({ id: packId }, { $set: { name, price, credits, active: p.active !== false, sort: int(p.sort, 0, 1000) }, $setOnInsert: { id: packId } }, { upsert: true });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { money } from "@/lib/billing/currency";
 import { Loader2, Printer } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { HARVIN_LOGO } from "@/lib/base-path";
@@ -11,7 +12,6 @@ type Receipt = {
   billedTo: { name: string; company: string; email: string; gstin: string; line1: string; line2: string; city: string; state: string; pincode: string; country: string } | null;
 };
 
-const inr = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function methodText(p: Receipt["payment"]) {
   const i = p.instrument || {};
@@ -98,10 +98,10 @@ export default function BillingReceipt({ id }: { id: string }) {
           <table className="mt-10 w-full text-[13.5px]">
             <thead><tr className="border-b border-slate-200 text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-400"><th className="py-2.5">Description</th><th className="py-2.5 text-right">Amount</th></tr></thead>
             <tbody>
-              <tr className="border-b border-slate-100"><td className="py-3 text-slate-900">{p.label}</td><td className="py-3 text-right tabular-nums">{inr(p.amount)}</td></tr>
+              <tr className="border-b border-slate-100"><td className="py-3 text-slate-900">{p.label}</td><td className="py-3 text-right tabular-nums">{money(p.amount, p.currency, true)}</td></tr>
             </tbody>
             <tfoot>
-              <tr><td className="pt-4 text-right font-semibold text-slate-900">Total paid</td><td className="pt-4 text-right text-[16px] font-bold text-slate-900 tabular-nums">{inr(p.amount)}</td></tr>
+              <tr><td className="pt-4 text-right font-semibold text-slate-900">Total paid</td><td className="pt-4 text-right text-[16px] font-bold text-slate-900 tabular-nums">{money(p.amount, p.currency, true)}</td></tr>
               <tr><td colSpan={2} className="pt-1 text-right text-[12px] text-slate-500">Inclusive of applicable taxes</td></tr>
             </tfoot>
           </table>

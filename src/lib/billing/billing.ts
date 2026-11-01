@@ -4,6 +4,7 @@ import { BillingEvent, BillingPayment, BillingPlan, BillingProfile, BillingSubsc
 import { CreditGrant, CreditWallet } from "@/lib/models/reveal-credits";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { DEFAULT_ALLOWANCE, walletOf } from "@/lib/enterprise/reveal";
+import { BILLING_CURRENCY } from "@/lib/billing/currency";
 import { RazorpayError, rzp, rzpKeys, validOrderSignature, validSubscriptionSignature, type RzpPayment, type RzpSubscription } from "@/lib/billing/razorpay";
 
 export const newBillingId = (p: string) => `${p}_${crypto.randomBytes(8).toString("hex")}`;
@@ -11,7 +12,7 @@ export const paise = (rupees: number) => Math.round(Number(rupees || 0) * 100);
 
 export type PlanDoc = {
   id: string; name: string; description: string; interval: "monthly" | "yearly"; price: number; credits: number; seats: number;
-  features: string[]; highlight: boolean; active: boolean; sort: number; rzpPlans: Array<{ mode: string; price: number; planId: string }>;
+  features: string[]; highlight: boolean; active: boolean; sort: number; rzpPlans: Array<{ mode: string; price: number; planId: string; currency?: string }>;
 };
 export type PackDoc = { id: string; name: string; credits: number; price: number; active: boolean; sort: number };
 export type PlanSnapshot = { name: string; interval: "monthly" | "yearly"; price: number; credits: number; seats: number };
@@ -97,7 +98,7 @@ export async function summaryFor(companyId: string) {
   const current = sub ? await BillingPlan.findOne({ id: sub.planId }).lean<PlanDoc | null>() : null;
   const k = rzpKeys();
   return {
-    configured: k.configured, mode: k.mode, keyId: k.configured ? k.keyId : "",
+    configured: k.configured, mode: k.mode, keyId: k.configured ? k.keyId : "", currency: BILLING_CURRENCY,
     wallet, seats: company?.seats ?? 0, companyName: company?.name || "",
     subscription: subOut(sub), payments: payments.map(paymentOut), ...cat,
     currentPlan: current ? planOut(current) : null,
@@ -108,10 +109,14 @@ export async function summaryFor(companyId: string) {
 
 async function rzpPlanIdFor(plan: PlanDoc): Promise<string> {
   const mode = rzpKeys().mode;
-  const hit = (plan.rzpPlans || []).find((r) => r.mode === mode && r.price === plan.price && r.planId);
+  const hit = (plan.rzpPlans || []).find((r) => r.mode === mode && r.price === plan.price && (r.currency || "INR") === BILLING_CURRENCY && r.planId);
   if (hit) return hit.planId;
-  const created = await rzp.createPlan(plan.interval, `Harvin ${plan.name}`, paise(plan.price), plan.description || `${plan.credits.toLocaleString()} credits per month`);
-  await BillingPlan.updateOne({ id: plan.id }, { $push: { rzpPlans: { mode, price: plan.price, planId: created.id } } });
+  const created = await rzp.createPlan(plan.interval, `Harvin ${plan.name}`, paise(plan.price), plan.description || `${plan.credits.toLocaleString()} credits per month`)
+    .catch((e: unknown) => {
+      if (e instanceof RazorpayError && /currency/i.test(e.message)) throw new BillingError(`Monthly plans can't be paid in ${BILLING_CURRENCY} yet. You can still buy credit packs, or contact Harvin to start this plan.`, 409);
+      throw e;
+    });
+  await BillingPlan.updateOne({ id: plan.id }, { $push: { rzpPlans: { mode, price: plan.price, planId: created.id, currency: BILLING_CURRENCY } } });
   return created.id;
 }
 
@@ -124,10 +129,10 @@ export async function createPackOrder(companyId: string, actor: string, packId: 
   if (amount < 100) throw new BillingError("This pack's price is too low to charge.");
   const order = await rzp.createOrder(amount, id, { companyId, packId: pack.id, billingId: id, kind: "pack" });
   await BillingPayment.create({
-    id, companyId, mode: rzpKeys().mode, kind: "pack", status: "created", amount, credits: pack.credits, packId: pack.id,
+    id, companyId, mode: rzpKeys().mode, kind: "pack", status: "created", amount, currency: BILLING_CURRENCY, credits: pack.credits, packId: pack.id,
     label: `${pack.name} · ${pack.credits.toLocaleString()} credits`, rzpOrderId: order.id, by: actor,
   });
-  return { orderId: order.id, amount, currency: "INR", label: `${pack.credits.toLocaleString()} credits` };
+  return { orderId: order.id, amount, currency: order.currency || BILLING_CURRENCY, label: `${pack.credits.toLocaleString()} credits` };
 }
 
 async function addTopup(companyId: string, credits: number, note: string, by: string) {
@@ -222,7 +227,7 @@ async function recordCharge(sub: SubDoc, payment: RzpPayment): Promise<boolean> 
       {
         $setOnInsert: {
           id: newBillingId("pay"), companyId: sub.companyId, mode: sub.mode, kind: "subscription", status: "paid", amount: payment.amount,
-          currency: payment.currency || "INR", credits: sub.plan.credits, planId: sub.planId, label: `${sub.plan.name} plan · ${sub.plan.interval}`,
+          currency: payment.currency || BILLING_CURRENCY, credits: sub.plan.credits, planId: sub.planId, label: `${sub.plan.name} plan · ${sub.plan.interval}`,
           rzpSubscriptionId: sub.rzpSubscriptionId, method: payment.method || "", instrument: instrumentOf(payment), by: sub.createdBy, paidAt: new Date(),
         },
       },

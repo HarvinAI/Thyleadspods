@@ -1,18 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { money } from "@/lib/billing/currency";
 import { AlertTriangle, CheckCircle2, Copy, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
 
 type Plan = { id: string; name: string; description: string; interval: "monthly" | "yearly"; price: number; credits: number; seats: number; features: string[]; highlight: boolean; active: boolean; sort: number };
 type Pack = { id: string; name: string; credits: number; price: number; active: boolean; sort: number };
-type Payment = { id: string; kind: string; status: string; amount: number; credits: number; label: string; method: string; paymentId: string; error: string; at: string; company: string; mode: string; by: string };
+type Payment = { id: string; kind: string; status: string; amount: number; currency?: string; credits: number; label: string; method: string; paymentId: string; error: string; at: string; company: string; mode: string; by: string };
 type Sub = { id: string; company: string; plan: { name: string; interval: string; price: number }; status: string; cancelAtEnd: boolean; currentEnd: string | null; mode: string };
 type Data = { config: { configured: boolean; mode: string; webhook: boolean; webhookUrl: string }; plans: Plan[]; packs: Pack[]; payments: Payment[]; subscriptions: Sub[] };
 type Tab = "plans" | "packs" | "payments" | "subscriptions" | "setup";
 
-const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 const input = "h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 focus:outline-none focus:border-slate-500";
 const EMPTY_PLAN = { name: "", description: "", interval: "monthly" as const, price: "", credits: "", seats: "", features: "", highlight: false, active: true, sort: "0" };
@@ -119,7 +119,7 @@ export default function BillingAdmin() {
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field label="Name"><input className={input} value={plan.v.name} onChange={(e) => setPlan({ ...plan, v: { ...plan.v, name: e.target.value } })} placeholder="e.g. Growth" /></Field>
                 <Field label="Billing"><select className={input} value={plan.v.interval} onChange={(e) => setPlan({ ...plan, v: { ...plan.v, interval: e.target.value as "monthly" } })}><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></Field>
-                <Field label="Price (₹, incl. GST)" hint="Changing the price only affects new subscribers."><input className={input} inputMode="decimal" value={plan.v.price} onChange={(e) => setPlan({ ...plan, v: { ...plan.v, price: e.target.value.replace(/[^\d.]/g, "") } })} placeholder="e.g. 24999" /></Field>
+                <Field label="Price (USD)" hint="Changing the price only affects new subscribers."><input className={input} inputMode="decimal" value={plan.v.price} onChange={(e) => setPlan({ ...plan, v: { ...plan.v, price: e.target.value.replace(/[^\d.]/g, "") } })} placeholder="e.g. 249" /></Field>
                 <Field label="Credits every month"><input className={input} inputMode="numeric" value={plan.v.credits} onChange={(e) => setPlan({ ...plan, v: { ...plan.v, credits: e.target.value.replace(/\D/g, "") } })} placeholder="e.g. 5000" /></Field>
                 <Field label="Seats" hint="Sets the workspace seat count while subscribed. 0 leaves seats unchanged."><input className={input} inputMode="numeric" value={plan.v.seats} onChange={(e) => setPlan({ ...plan, v: { ...plan.v, seats: e.target.value.replace(/\D/g, "") } })} placeholder="e.g. 10" /></Field>
                 <Field label="Order"><input className={input} inputMode="numeric" value={plan.v.sort} onChange={(e) => setPlan({ ...plan, v: { ...plan.v, sort: e.target.value.replace(/\D/g, "") } })} /></Field>
@@ -145,7 +145,7 @@ export default function BillingAdmin() {
                   <tr key={p.id} className="border-b border-slate-100 last:border-0">
                     <td className="px-4 py-3 font-semibold text-slate-900">{p.name}{p.highlight && <span className="ml-2 text-[11px] font-semibold text-slate-400">POPULAR</span>}</td>
                     <td className="px-4 py-3 capitalize text-slate-600">{p.interval}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{inr(p.price)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{money(p.price)}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{p.credits.toLocaleString()}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{p.seats || "Unchanged"}</td>
                     <td className="px-4 py-3">{p.active ? "Yes" : "Hidden"}</td>
@@ -169,7 +169,7 @@ export default function BillingAdmin() {
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field label="Name"><input className={input} value={pack.v.name} onChange={(e) => setPack({ ...pack, v: { ...pack.v, name: e.target.value } })} placeholder="e.g. Starter pack" /></Field>
                 <Field label="Credits"><input className={input} inputMode="numeric" value={pack.v.credits} onChange={(e) => setPack({ ...pack, v: { ...pack.v, credits: e.target.value.replace(/\D/g, "") } })} placeholder="e.g. 1000" /></Field>
-                <Field label="Price (₹, incl. GST)"><input className={input} inputMode="decimal" value={pack.v.price} onChange={(e) => setPack({ ...pack, v: { ...pack.v, price: e.target.value.replace(/[^\d.]/g, "") } })} placeholder="e.g. 4999" /></Field>
+                <Field label="Price (USD)"><input className={input} inputMode="decimal" value={pack.v.price} onChange={(e) => setPack({ ...pack, v: { ...pack.v, price: e.target.value.replace(/[^\d.]/g, "") } })} placeholder="e.g. 40" /></Field>
                 <Field label="Order"><input className={input} inputMode="numeric" value={pack.v.sort} onChange={(e) => setPack({ ...pack, v: { ...pack.v, sort: e.target.value.replace(/\D/g, "") } })} /></Field>
                 <label className="flex items-center gap-2 text-[13.5px] text-slate-700"><input type="checkbox" checked={pack.v.active} onChange={(e) => setPack({ ...pack, v: { ...pack.v, active: e.target.checked } })} />Show to customers</label>
               </div>
@@ -190,8 +190,8 @@ export default function BillingAdmin() {
                   <tr key={p.id} className="border-b border-slate-100 last:border-0">
                     <td className="px-4 py-3 font-semibold text-slate-900">{p.name}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{p.credits.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{inr(p.price)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-500">{inr(Math.round((p.price / p.credits) * 100) / 100)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{money(p.price)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-500">{money(Math.round((p.price / p.credits) * 100) / 100)}</td>
                     <td className="px-4 py-3">{p.active ? "Yes" : "Hidden"}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <button type="button" aria-label="Edit" onClick={() => setPack({ id: p.id, v: { name: p.name, credits: String(p.credits), price: String(p.price), active: p.active, sort: String(p.sort) } })} className="w-8 h-8 inline-grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><Pencil size={14} /></button>
@@ -216,7 +216,7 @@ export default function BillingAdmin() {
                   <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{day(p.at)}</td>
                   <td className="px-4 py-3 text-slate-900">{p.company}</td>
                   <td className="px-4 py-3 text-slate-700">{p.label}{p.mode === "test" && <span className="ml-2 text-[11px] font-semibold text-slate-400">TEST</span>}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{inr(p.amount)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{money(p.amount, p.currency)}</td>
                   <td className="px-4 py-3 capitalize text-slate-600">{p.method || "Not available"}</td>
                   <td className="px-4 py-3">{p.status === "paid" ? <span className="text-emerald-700 font-semibold">Paid</span> : <span title={p.error} className="text-rose-600 font-semibold">Failed</span>}</td>
                   <td className="px-4 py-3 font-mono text-[12px] text-slate-500">{p.paymentId || "Not available"}</td>
@@ -237,7 +237,7 @@ export default function BillingAdmin() {
                 <tr key={s.id} className="border-b border-slate-100 last:border-0">
                   <td className="px-4 py-3 text-slate-900">{s.company}</td>
                   <td className="px-4 py-3 text-slate-700">{s.plan?.name} <span className="text-slate-400 capitalize">· {s.plan?.interval}</span>{s.mode === "test" && <span className="ml-2 text-[11px] font-semibold text-slate-400">TEST</span>}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{inr(s.plan?.price || 0)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{money(s.plan?.price || 0)}</td>
                   <td className="px-4 py-3 capitalize">{s.cancelAtEnd && s.status === "active" ? "Cancels at period end" : s.status}</td>
                   <td className="px-4 py-3 text-slate-600">{day(s.currentEnd) || "Not available"}</td>
                 </tr>

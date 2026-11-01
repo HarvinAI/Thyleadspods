@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { money } from "@/lib/billing/currency";
 import { AlertTriangle, ArrowLeft, Check, Coins, CreditCard, Loader2, Sparkles, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
@@ -17,7 +18,6 @@ type Summary = {
   subscription: Sub | null; payments: Payment[]; plans: Plan[]; packs: Pack[]; payer: { name: string; email: string };
 };
 
-const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 const nextReset = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 1).toLocaleDateString("en-IN", { day: "numeric", month: "short" }); };
 
@@ -71,7 +71,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
     const o = await post({ action: "order", packId: pack.id });
     if (!o.ok) { setBusy(""); say(false, String(o.j.error || "Could not start the payment.")); return; }
     const res = await openCheckout({
-      key: data.keyId, order_id: String(o.j.orderId), amount: Number(o.j.amount), currency: "INR",
+      key: data.keyId, order_id: String(o.j.orderId), amount: Number(o.j.amount), currency: String(o.j.currency || "USD"),
       description: `${pack.credits.toLocaleString()} credits`, prefill: { name: data.payer.name, email: data.payer.email },
     }).catch((e: Error) => ({ status: "failed" as const, message: e.message }));
     if (res.status === "paid") {
@@ -147,7 +147,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
           <p className="mt-2 text-[22px] font-semibold text-slate-900">{sub ? sub.plan.name : "Free"}</p>
           {sub ? (
             <>
-              <p className="text-[13.5px] text-slate-500">{inr(sub.plan.price)} / {sub.plan.interval === "yearly" ? "year" : "month"}</p>
+              <p className="text-[13.5px] text-slate-500">{money(sub.plan.price)} / {sub.plan.interval === "yearly" ? "year" : "month"}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {st && <span className={cx("inline-flex h-6 items-center rounded-full border px-2.5 text-[11.5px] font-semibold", st.tone)}>{sub.cancelAtEnd ? "Cancels at period end" : st.label}</span>}
                 {sub.currentEnd && <span className="text-[12.5px] text-slate-500">{sub.cancelAtEnd ? "Ends" : "Renews"} {day(sub.currentEnd)}</span>}
@@ -214,7 +214,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
                 {p.highlight && <span className="absolute -top-2.5 left-5 rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">Most popular</span>}
                 <p className="text-[16px] font-semibold text-slate-900">{p.name}</p>
                 {p.description && <p className="mt-1 text-[13px] text-slate-500">{p.description}</p>}
-                <p className="mt-3 text-[28px] font-semibold text-slate-900 tabular-nums">{inr(p.price)}<span className="text-[13.5px] font-medium text-slate-500"> / {p.interval === "yearly" ? "year" : "month"}</span></p>
+                <p className="mt-3 text-[28px] font-semibold text-slate-900 tabular-nums">{money(p.price)}<span className="text-[13.5px] font-medium text-slate-500"> / {p.interval === "yearly" ? "year" : "month"}</span></p>
                 <ul className="mt-4 space-y-2 text-[13.5px] text-slate-700 flex-1">
                   <li className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-slate-900" />{p.credits.toLocaleString()} credits every month</li>
                   {p.seats > 0 && <li className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-slate-900" />{p.seats.toLocaleString()} seats</li>}
@@ -246,7 +246,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
             <section key={p.id} className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col">
               <p className="text-[13px] font-semibold text-slate-500">{p.name}</p>
               <p className="mt-1 text-[24px] font-semibold text-slate-900 tabular-nums">{p.credits.toLocaleString()} <span className="text-[13px] font-medium text-slate-500">credits</span></p>
-              <p className="text-[13.5px] text-slate-700 tabular-nums">{inr(p.price)} <span className="text-slate-400">· {inr(Math.round((p.price / p.credits) * 100) / 100)} per credit</span></p>
+              <p className="text-[13.5px] text-slate-700 tabular-nums">{money(p.price)} <span className="text-slate-400">· {money(Math.round((p.price / p.credits) * 100) / 100)} per credit</span></p>
               <button type="button" disabled={!canPay || !!busy} onClick={() => void buyPack(p)}
                 className="mt-4 h-9 rounded-lg bg-slate-900 text-white text-[13px] font-semibold hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
                 {busy === `pack:${p.id}` && <Loader2 size={14} className="animate-spin" />}Buy

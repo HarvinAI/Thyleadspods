@@ -896,6 +896,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     const spec = await taskBody(run, t, companyName);
     if (!spec) { t.status = "done"; t.endedAt = new Date(); return; }
     const r = await startFlow(spec.flow, spec.body);
+    if (!r.jobId && r.busy) { t.progress = "Waiting for the data service to free up"; return; }
     t.attempts += 1;
     if (!r.jobId) {
       t.error = r.error;
@@ -903,6 +904,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
       return;
     }
     t.jobId = r.jobId; t.status = "running"; t.startedAt = new Date(); t.progress = "Queued";
+    await BuildRun.updateOne({ id: run.id }, { $set: { lastBackendAt: new Date() } });
     return;
   }
   const st = await jobStatus(t.jobId);
@@ -941,7 +943,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
 function taskDetail(run: Run, kind: Task["kind"]) {
   const list = run.tasks.filter((t) => t.kind === kind);
   const done = list.filter((t) => t.status === "done" || t.status === "error").length;
-  const cur = list.find((t) => t.status === "running");
+  const cur = list.find((t) => t.status === "running") || list.find((t) => t.status === "pending" && t.progress);
   const total = list.reduce((n, t) => n + t.domains.length, 0);
   const base = kind === "fresh" ? `Searching every company that matches your Target Profile${run.counts.discovered ? ` · ${run.counts.discovered.toLocaleString()} found so far` : ""}` : `${total.toLocaleString()} accounts in ${list.length} batch${list.length === 1 ? "" : "es"} (${done}/${list.length} done)`;
   return cur?.progress ? `${base} · ${cur.progress}` : base;
@@ -1160,6 +1162,19 @@ export async function requestColumns(runId: string, keys: string[]): Promise<{ o
 }
 
 let started = false;
+const MAX_RUNS_PER_TICK = 8;
+
+export function fairOrder<T extends { companyId: string; lastBackendAt?: Date | null }>(runs: T[]): T[] {
+  const turn = new Map<string, number>();
+  return runs
+    .map((r, i) => {
+      const n = turn.get(r.companyId) ?? 0;
+      turn.set(r.companyId, n + 1);
+      return { r, i, n, last: r.lastBackendAt ? new Date(r.lastBackendAt).getTime() : 0 };
+    })
+    .sort((a, b) => a.n - b.n || a.last - b.last || a.i - b.i)
+    .map((x) => x.r);
+}
 
 export function startBuildWorker() {
   if (started) return;
@@ -1171,8 +1186,9 @@ export function startBuildWorker() {
     try {
       await connectDB();
       await reopenPausedLeadSearches();
-      const runs = await BuildRun.find({ status: { $in: ["queued", "running"] } }).sort({ createdAt: 1 }).limit(5).select("id").lean<Array<{ id: string }>>();
-      for (const r of runs) await advance(r.id);
+      const active = await BuildRun.find({ status: { $in: ["queued", "running"] } }).sort({ createdAt: 1 }).limit(100)
+        .select("id companyId lastBackendAt").lean<Array<{ id: string; companyId: string; lastBackendAt?: Date | null }>>();
+      for (const r of fairOrder(active).slice(0, MAX_RUNS_PER_TICK)) await advance(r.id);
     } catch {} finally { busy = false; }
   };
   setInterval(() => { void tick(); }, 5000);

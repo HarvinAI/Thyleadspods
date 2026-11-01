@@ -52,6 +52,7 @@ const BuildRunSchema = new Schema({
   startedAt: { type: Date, default: null },
   finishedAt: { type: Date, default: null },
   leaseUntil: { type: Date, default: null },
+  lastBackendAt: { type: Date, default: null },
   addedToTal: { type: Number, default: 0 },
   leadsBlocked: { type: Boolean, default: false },
   leadRetryAt: { type: Date, default: null, index: true },

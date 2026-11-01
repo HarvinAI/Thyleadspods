@@ -12,7 +12,7 @@ const PlanSchema = new Schema({
   highlight: { type: Boolean, default: false },
   active: { type: Boolean, default: true },
   sort: { type: Number, default: 0 },
-  rzpPlans: { type: [{ mode: String, price: Number, planId: String }], default: [] },
+  rzpPlans: { type: [{ mode: String, price: Number, planId: String, currency: String }], default: [] },
 }, { timestamps: true });
 
 const PackSchema = new Schema({

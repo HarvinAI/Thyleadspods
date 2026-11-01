@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { BILLING_CURRENCY } from "@/lib/billing/currency";
 
 const BASE = "https://api.razorpay.com/v1";
 
@@ -56,11 +57,11 @@ export type RzpPlan = { id: string };
 
 export const rzp = {
   createOrder: (amount: number, receipt: string, notes: Record<string, string>) =>
-    call<RzpOrder>("POST", "/orders", { amount, currency: "INR", receipt: receipt.slice(0, 40), notes }),
+    call<RzpOrder>("POST", "/orders", { amount, currency: BILLING_CURRENCY, receipt: receipt.slice(0, 40), notes }),
   payment: (id: string) => call<RzpPayment>("GET", `/payments/${encodeURIComponent(id)}?expand[]=card`),
-  capture: (id: string, amount: number) => call<RzpPayment>("POST", `/payments/${encodeURIComponent(id)}/capture`, { amount, currency: "INR" }),
+  capture: (id: string, amount: number) => call<RzpPayment>("POST", `/payments/${encodeURIComponent(id)}/capture`, { amount, currency: BILLING_CURRENCY }),
   createPlan: (period: "monthly" | "yearly", name: string, amount: number, description: string) =>
-    call<RzpPlan>("POST", "/plans", { period, interval: 1, item: { name: name.slice(0, 80), amount, currency: "INR", description: description.slice(0, 200) } }),
+    call<RzpPlan>("POST", "/plans", { period, interval: 1, item: { name: name.slice(0, 80), amount, currency: BILLING_CURRENCY, description: description.slice(0, 200) } }),
   createSubscription: (planId: string, totalCount: number, notes: Record<string, string>) =>
     call<RzpSubscription>("POST", "/subscriptions", { plan_id: planId, total_count: totalCount, quantity: 1, customer_notify: 1, notes }),
   subscription: (id: string) => call<RzpSubscription>("GET", `/subscriptions/${encodeURIComponent(id)}`),
