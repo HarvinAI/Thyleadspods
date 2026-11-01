@@ -31,6 +31,7 @@ TalAccountSchema.index({ companyId: 1, projectId: 1, domain: 1 }, { unique: true
 TalAccountSchema.index({ companyId: 1, state: 1, score: -1 });
 TalAccountSchema.index({ projectId: 1, state: 1 });
 TalAccountSchema.index({ companyId: 1, ownerEmail: 1, state: 1 });
+TalAccountSchema.index({ companyId: 1, updatedAt: -1 });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];
 const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };
