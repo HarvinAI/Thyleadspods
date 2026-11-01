@@ -255,6 +255,10 @@ function SidebarShell({ total, loading, onReset, onClose, className, children }:
   );
 }
 
+function GroupLabel({ text }: { text: string }) {
+  return <p className="px-1.5 pt-2 pb-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 first:pt-0.5">{text}</p>;
+}
+
 function useOpenSet(initial?: string[]) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(initial || []));
   const toggle = (id: string) => setOpen((s) => {
@@ -265,9 +269,10 @@ function useOpenSet(initial?: string[]) {
   return [open, toggle] as const;
 }
 
-export function FilterSidebar({ value, onChange, facets, loading, sections, className, onClose, defaultOpen, extra }: {
+export function FilterSidebar({ value, onChange, facets, loading, sections, className, onClose, defaultOpen, extra, titles, groups, onResetAll }: {
   value: AccountFilters; onChange: (next: AccountFilters) => void; facets?: FacetCounts; loading?: boolean;
   sections?: string[]; className?: string; onClose?: () => void; defaultOpen?: string[]; extra?: ExtraSection[];
+  titles?: Partial<Record<FilterSection, string>>; groups?: [string, string]; onResetAll?: () => void;
 }) {
   const key = serializeFilters(value);
   const [state, setState] = useState({ key, draft: value, sent: key, epoch: 0 });
@@ -376,12 +381,14 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
 
   return (
     <SidebarShell total={total} loading={loading} onClose={onClose} className={className}
-      onReset={() => { commit({}, true); for (const e of extra || []) if (e.count) e.onClear(); }}>
+      onReset={() => { commit({}, true); if (onResetAll) onResetAll(); else for (const e of extra || []) if (e.count) e.onClear(); }}>
+      {groups && <GroupLabel text={groups[0]} />}
       {(extra || []).map((e) => (
         <Section key={e.id} title={e.title} count={e.count} open={open.has(e.id)} onToggle={() => toggle(e.id)} onClear={e.onClear}>{e.body}</Section>
       ))}
+      {groups && <GroupLabel text={groups[1]} />}
       {shown.map((id) => (
-        <Section key={id} title={SECTION_TITLE[id]} count={sectionCount(draft, id)} open={open.has(id)} onToggle={() => toggle(id)} onClear={() => clearSection(id)}>
+        <Section key={id} title={titles?.[id] || SECTION_TITLE[id]} count={sectionCount(draft, id)} open={open.has(id)} onToggle={() => toggle(id)} onClear={() => clearSection(id)}>
           {body(id)}
         </Section>
       ))}
@@ -403,7 +410,6 @@ export function FilterToggleButton({ value, count, open, onClick, className }: {
 }
 
 export type LeadFilters = Record<string, string>;
-export const LEAD_FILTER_KEYS = ["title", "company", "seniority", "country", "leadStatus", "has", "acctIndustry", "sizeMin", "sizeMax", "fitMin", "owner"];
 
 const splitPipe = (v?: string) => String(v || "").split("|").filter(Boolean);
 
@@ -429,12 +435,11 @@ const CONTACT_OPTS: Array<{ id: string; label: string; not?: string }> = [
   { id: "linkedin", label: "Has a LinkedIn profile" },
 ];
 
-export function LeadFilterSidebar({ value, onChange, options, owners, loading, className, onClose, defaultOpen }: {
-  value: LeadFilters; onChange: (next: LeadFilters) => void;
-  options?: { seniority?: FacetValue[]; countries?: FacetValue[]; industries?: FacetValue[]; statuses?: FacetValue[] };
-  owners?: Array<{ value: string; label: string }>; loading?: boolean; className?: string; onClose?: () => void; defaultOpen?: string[];
+export function LeadFilterSidebar({ value, onChange, account, onAccountChange, facets, options, owners, loading, className, onClose }: {
+  value: LeadFilters; onChange: (next: LeadFilters) => void; account: AccountFilters; onAccountChange: (next: AccountFilters) => void; facets?: FacetCounts;
+  options?: { seniority?: FacetValue[]; countries?: FacetValue[]; statuses?: FacetValue[] };
+  owners?: Array<{ value: string; label: string }>; loading?: boolean; className?: string; onClose?: () => void;
 }) {
-  const [open, toggle] = useOpenSet(defaultOpen || ["title"]);
   const set = (patch: LeadFilters) => {
     const next = { ...value, ...patch };
     for (const [k, v] of Object.entries(next)) if (!v) delete next[k];
@@ -446,33 +451,18 @@ export function LeadFilterSidebar({ value, onChange, options, owners, loading, c
   const has = listOf("has");
   const toggleHas = (o: (typeof CONTACT_OPTS)[number]) => set({ has: (has.includes(o.id) ? has.filter((x) => x !== o.id) : [...has.filter((x) => x !== o.not), o.id]).join("|") });
   const facetsLoading = !!loading && !options;
-  const sizeOpts: Array<[string, string, string]> = [["", "", "Any"], ["1", "50", "1 – 50"], ["51", "200", "51 – 200"], ["201", "1000", "201 – 1,000"], ["1001", "5000", "1,001 – 5,000"], ["5001", "", "5,000+"]];
-  const sizeKey = `${value.sizeMin || ""}-${value.sizeMax || ""}`;
-
-  const sections: Array<{ id: string; title: string; count: number; keys: string[]; body: ReactNode }> = [
-    { id: "title", title: "Job title", count: value.title ? 1 : 0, keys: ["title"], body: <DebouncedText value={value.title || ""} onChange={(v) => set({ title: v })} placeholder="e.g. Marketing, Founder" /> },
-    { id: "seniority", title: "Seniority", count: listOf("seniority").length, keys: ["seniority"], body: <FacetList options={options?.seniority || []} selected={listOf("seniority")} onChange={setList("seniority")} loading={facetsLoading} /> },
-    { id: "company", title: "Company name / domain", count: value.company ? 1 : 0, keys: ["company"], body: <DebouncedText value={value.company || ""} onChange={(v) => set({ company: v })} placeholder="Company contains" /> },
-    { id: "location", title: "Location", count: listOf("country").length, keys: ["country"], body: <FacetList options={options?.countries || []} selected={listOf("country")} onChange={setList("country")} searchable placeholder="Search locations" loading={facetsLoading} /> },
-    { id: "contact", title: "Contact details", count: has.length, keys: ["has"], body: <div className="-mx-1 px-1">{CONTACT_OPTS.map((o) => <OptionRow key={o.id} label={o.label} on={has.includes(o.id)} onToggle={() => toggleHas(o)} />)}</div> },
-    { id: "status", title: "Lead status", count: listOf("leadStatus").length, keys: ["leadStatus"], body: <FacetList options={options?.statuses || []} selected={listOf("leadStatus")} onChange={setList("leadStatus")} loading={facetsLoading} /> },
-    { id: "industry", title: "Company industry", count: listOf("acctIndustry").length, keys: ["acctIndustry"], body: <FacetList options={options?.industries || []} selected={listOf("acctIndustry")} onChange={setList("acctIndustry")} searchable placeholder="Search industries" loading={facetsLoading} /> },
-    {
-      id: "size", title: "Company size", count: value.sizeMin || value.sizeMax ? 1 : 0, keys: ["sizeMin", "sizeMax"],
-      body: <div className="-mx-1 px-1">{sizeOpts.slice(1).map(([a, b, label]) => <OptionRow key={label} label={label} on={sizeKey === `${a}-${b}`} onToggle={() => set(sizeKey === `${a}-${b}` ? { sizeMin: "", sizeMax: "" } : { sizeMin: a, sizeMax: b })} />)}</div>,
-    },
-    {
-      id: "fit", title: "Company fit", count: value.fitMin ? 1 : 0, keys: ["fitMin"],
-      body: <div className="-mx-1 px-1">{["80", "60", "40"].map((n) => <OptionRow key={n} label={`${n}+ fit score`} on={value.fitMin === n} onToggle={() => set({ fitMin: value.fitMin === n ? "" : n })} />)}</div>,
-    },
-    ...(owners?.length ? [{ id: "owner", title: "SDR", count: value.owner ? 1 : 0, keys: ["owner"], body: <div className="-mx-1 px-1">{owners.map((o) => <OptionRow key={o.value} label={o.label} on={value.owner === o.value} onToggle={() => set({ owner: value.owner === o.value ? "" : o.value })} />)}</div> }] : []),
+  const extra: ExtraSection[] = [
+    { id: "title", title: "Job title", count: value.title ? 1 : 0, onClear: () => clear("title"), body: <DebouncedText value={value.title || ""} onChange={(v) => set({ title: v })} placeholder="e.g. Marketing, Founder" /> },
+    { id: "seniority", title: "Seniority", count: listOf("seniority").length, onClear: () => clear("seniority"), body: <FacetList options={options?.seniority || []} selected={listOf("seniority")} onChange={setList("seniority")} loading={facetsLoading} /> },
+    { id: "personLocation", title: "Person location", count: listOf("country").length, onClear: () => clear("country"), body: <FacetList options={options?.countries || []} selected={listOf("country")} onChange={setList("country")} searchable placeholder="Search locations" loading={facetsLoading} /> },
+    { id: "contact", title: "Contact details", count: has.length, onClear: () => clear("has"), body: <div className="-mx-1 px-1">{CONTACT_OPTS.map((o) => <OptionRow key={o.id} label={o.label} on={has.includes(o.id)} onToggle={() => toggleHas(o)} />)}</div> },
+    ...(options?.statuses?.length ? [{ id: "status", title: "Lead status", count: listOf("leadStatus").length, onClear: () => clear("leadStatus"), body: <FacetList options={options.statuses} selected={listOf("leadStatus")} onChange={setList("leadStatus")} loading={facetsLoading} /> }] : []),
+    ...(owners?.length ? [{ id: "owner", title: "SDR", count: value.owner ? 1 : 0, onClear: () => clear("owner"), body: <div className="-mx-1 px-1">{owners.map((o) => <OptionRow key={o.value} label={o.label} on={value.owner === o.value} onToggle={() => set({ owner: value.owner === o.value ? "" : o.value })} />)}</div> }] : []),
   ];
-
   return (
-    <SidebarShell total={sections.reduce((n, s) => n + s.count, 0)} loading={loading} onClose={onClose} className={className} onReset={() => onChange({})}>
-      {sections.map((s) => (
-        <Section key={s.id} title={s.title} count={s.count} open={open.has(s.id)} onToggle={() => toggle(s.id)} onClear={() => clear(...s.keys)}>{s.body}</Section>
-      ))}
-    </SidebarShell>
+    <FilterSidebar value={account} onChange={onAccountChange} facets={facets} loading={loading} className={className} onClose={onClose} defaultOpen={["title"]}
+      sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "fit"]}
+      titles={{ name: "Company name / domain", industry: "Company industry", location: "Company location", size: "Company size" }}
+      groups={["Person", "Company"]} extra={extra} onResetAll={() => onChange({})} />
   );
 }

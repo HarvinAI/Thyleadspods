@@ -10,7 +10,7 @@ import {
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, fmtAgo, inputCls } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, ColResizer, ColumnsMenu, CompanyLinks, PeopleStack, SortLabel, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, ColResizer, CompanyLinks, PeopleStack, SortLabel, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
 import { FilterSelect, METRIC_COLS, MetricCell, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
 import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
 import { useSideOpen } from "@/components/enterprise/data-building/db-leads";
@@ -344,18 +344,10 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const [checked, setChecked] = useState<Map<string, Row>>(new Map());
   const [modal, setModal] = useState<"" | "add" | "replace" | "move" | "filters" | "assign" | "export">("");
   const [target, setTarget] = useState<Row[]>([]);
-  const [hidden, setHidden] = useState<string[]>([]);
   const [af, setAf] = useState<AccountFilters>({});
   const [sideOpen, setSideOpen] = useSideOpen();
-  const colKey = `tal.cols.${ctx.actor}`;
 
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      try { setHidden(JSON.parse(localStorage.getItem(colKey) || "[]")); } catch {}
-    }, 0);
-    return () => window.clearTimeout(t);
-  }, [colKey]);
 
   const fParam = serializeFilters(af);
   const chips = chipsFor(af);
@@ -367,7 +359,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
   const selected = Array.from(checked.values());
   const head = !!data?.head;
-  const shown = COLS.filter((c) => c.always || !hidden.includes(c.key));
+  const shown = COLS;
   const cw = useColumnWidths("tal-companies");
   const anyFilter = !!(debQ || fParam || Object.values(filters).some(Boolean));
   const sortBy = (next: string) => { setSort(next); setPage(1); };
@@ -388,7 +380,6 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   ];
   const sideCount = countActive(af) + extraSections.reduce((n, e) => n + e.count, 0);
 
-  const persistCols = (next: string[]) => { setHidden(next); try { localStorage.setItem(colKey, JSON.stringify(next)); } catch {} };
 
   async function setPrio(list: Row[], p: TalPriority) {
     const r = await dbPost(ctx.actor, { action: "priority", priority: p, items: list.map(itemOf) });
@@ -492,7 +483,6 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
             options={fitOpts} />
           {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setFilters({}); setAf({}); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
           <div className="ml-auto flex items-center gap-2">
-            <ColumnsMenu cols={COLS.filter((c) => !c.always)} hidden={hidden} onChange={persistCols} />
             {headerActions}
           </div>
         </div>

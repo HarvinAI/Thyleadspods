@@ -5,8 +5,8 @@ import { ChevronDown, Download, Search, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Pager, downloadCsvOrError } from "@/components/enterprise/sdr/accounts/ui";
-import { Btn, Checkbox, ColResizer, ColumnsMenu, LinkedInLink, PersonAvatar, SelectAllBar, SortLabel, TableShell, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
-import { FilterToggleButton, LeadFilterSidebar, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
+import { Btn, Checkbox, ColResizer, LinkedInLink, PersonAvatar, SelectAllBar, SortLabel, TableShell, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { FilterToggleButton, LeadFilterSidebar, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { DbStat, FilterSelect } from "@/components/enterprise/data-building/candidates";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
@@ -14,7 +14,7 @@ import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
 type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string; extra?: Record<string, string> };
 type Opt = { value: string; label?: string; count: number };
-type Resp = Base & { latest?: { id: string; name: string; at: string | null } | null; builds?: Array<{ value: string; label: string; count: number }>; stats: { all: number; netNew: number }; extraColumns?: Array<{ key: string; label: string }>; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[] }; total: number; page: number; pages: number; per: number; items: Lead[] };
+type Resp = Base & { latest?: { id: string; name: string; at: string | null } | null; builds?: Array<{ value: string; label: string; count: number }>; stats: { all: number; netNew: number }; extraColumns?: Array<{ key: string; label: string }>; facets?: FacetCounts; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[] }; total: number; page: number; pages: number; per: number; items: Lead[] };
 const dash = <span className="text-[12.5px] text-slate-400">Not available</span>;
 
 
@@ -29,17 +29,12 @@ export function useSideOpen() {
 
 export default function DbLeads({ ctx }: { ctx: Ctx }) {
   const cw = useColumnWidths("discover-people");
-  const [extraOn, setExtraOn] = useState<string[]>([]);
-  const extraKey = `db.people.extra.${ctx.actor}`;
-  useEffect(() => {
-    const t = window.setTimeout(() => { try { setExtraOn(JSON.parse(localStorage.getItem(extraKey) || "[]")); } catch {} }, 0);
-    return () => window.clearTimeout(t);
-  }, [extraKey]);
-  const persistExtra = (next: string[]) => { setExtraOn(next); try { localStorage.setItem(extraKey, JSON.stringify(next)); } catch {} };
   const [segment, setSegment] = useState<"all" | "new">("all");
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
   const [lf, setLf] = useState<LeadFilters>({});
+  const [af, setAf] = useState<AccountFilters>({});
+  const fParam = serializeFilters(af);
   const [sideOpen, setSideOpen] = useSideOpen();
   const [contact, setContact] = useState("");
   const [sort, setSort] = useState("");
@@ -50,10 +45,10 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   const [allBusy, setAllBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  const query: Record<string, string | number> = { view: "dbleads", segment, q: debQ, contact, sort, page, per, build, ...lf };
+  const query: Record<string, string | number> = { view: "dbleads", segment, q: debQ, contact, sort, page, per, build, ...lf, f: fParam };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
   const extraCols = data?.extraColumns || [];
-  const extraShown = extraCols.filter((c) => extraOn.includes(c.key));
+  const extraShown = extraCols;
   const urlFor = (extra: Record<string, string>) => {
     const sp = new URLSearchParams({ actor: ctx.actor, ...extra });
     for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
@@ -86,8 +81,8 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   }
   const rows = data?.items || [];
   const st = data?.stats;
-  const any = !!(debQ || contact || build || Object.keys(lf).length);
-  const lfCount = Object.values(lf).reduce((n, v) => n + String(v).split("|").filter(Boolean).length, 0);
+  const any = !!(debQ || contact || build || Object.keys(lf).length || fParam);
+  const lfCount = Object.values(lf).reduce((n, v) => n + String(v).split("|").filter(Boolean).length, 0) + countActive(af);
   const rk = (l: Lead) => `${l.projectId}:${l.id}`;
   const allOn = rows.length > 0 && rows.every((l) => picked.has(rk(l)));
   const toEnrich: EnrichLead[] = Array.from(picked.values()).map((l) => ({ id: rk(l), name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees, projectId: l.projectId, email: l.email, phone: l.phone }));
@@ -105,7 +100,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
 
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
         {sideOpen && (
-          <LeadFilterSidebar value={lf} onChange={(next) => { setLf(next); setPage(1); }} options={data?.options} loading={loading} onClose={() => setSideOpen(false)}
+          <LeadFilterSidebar value={lf} onChange={(next) => { setLf(next); setPage(1); }} account={af} onAccountChange={(next) => { setAf(next); setPage(1); }} facets={data?.facets} options={data?.options} loading={loading} onClose={() => setSideOpen(false)}
             owners={data?.head ? (data.projects || []).map((p) => ({ value: p.id, label: p.clientName })) : undefined} />
         )}
         <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -127,9 +122,8 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
               <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} width={180} />
               <FilterSelect label="Contact" value={contact} onChange={(v) => { setContact(v); setPage(1); }} allLabel="Any" width={160}
                 options={[{ value: "email", label: "Has email" }, { value: "phone", label: "Has phone" }, { value: "linkedin", label: "Has LinkedIn" }, { value: "none", label: "No email or phone" }]} />
-              {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setContact(""); setBuild(""); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+              {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setAf({}); setContact(""); setBuild(""); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
               <div className="ml-auto flex items-center gap-2">
-                <ColumnsMenu cols={[]} hidden={[]} onChange={() => undefined} extra={extraCols} extraOn={extraOn} onExtra={persistExtra} />
                 <div className="relative">
                   <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={15} />} className="h-10" title="Only leads with a revealed email or phone">Export<ChevronDown size={14} /></Btn>
                   {exportOpen && (

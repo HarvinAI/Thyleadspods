@@ -398,6 +398,27 @@ function leadMatcher(sp: URLSearchParams, q: string, universe: Map<string, Unive
   };
 }
 
+async function leadAccountFilter(me: SdrIdentity, universe: Map<string, UniverseEntry>, sp: URLSearchParams, leads: LeadLike[], fitBy: Map<string, FitBucket | null>, fresh: boolean) {
+  const af = parseFilters(sp.get("f"));
+  const keys = Array.from(new Set(leads.map((l) => keyOf(l.projectId, l.accountDomain))));
+  const dv = await discoverValues(me.companyId, keys.map((k) => universe.get(k)).filter((u): u is UniverseEntry => !!u), fresh);
+  const rowBy = new Map<string, FilterRow>();
+  for (const k of keys) { const u = universe.get(k); if (u) rowBy.set(k, accountFilterRow(u, dv.get(k) || {}, fitBy.get(k) ?? null)); }
+  const rowOf = (l: LeadLike) => rowBy.get(keyOf(l.projectId, l.accountDomain)) || {};
+  const afFacets = onlyKeys(af, FACET_FILTER_KEYS);
+  const afRest = withoutKeys(af, FACET_FILTER_KEYS);
+  const restOk = (l: LeadLike) => !countActive(afRest) || matchesFilters(rowOf(l), afRest);
+  const facetOk = (l: LeadLike) => !countActive(afFacets) || matchesFilters(rowOf(l), afFacets);
+  return {
+    apply: <T extends LeadLike>(rows: T[]) => {
+      if (!countActive(af)) return { rows, facets: facetsExcludingSelf(keys.map((k) => rowBy.get(k) || {}), {}) };
+      const baseSet = rows.filter(restOk);
+      const facetKeys = Array.from(new Set(baseSet.map((l) => keyOf(l.projectId, l.accountDomain))));
+      return { rows: baseSet.filter(facetOk), facets: facetsExcludingSelf(facetKeys.map((k) => rowBy.get(k) || {}), afFacets) };
+    },
+  };
+}
+
 function leadOptions<T extends LeadLike>(rows: T[], universe: Map<string, UniverseEntry>) {
   return {
     seniority: countBy(rows, (l) => seniorityOf(l.title || "")).filter((o) => o.value).sort((a, b) => b.count - a.count),
@@ -849,7 +870,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (view === "dbleads") {
-    const recs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds } }).select("projectId domain state score").lean<Array<Item & { state?: string; score?: number }>>();
+    const recs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds } }).select("projectId domain state score status").lean<Array<Item & { state?: string; score?: number; status?: string }>>();
     const stateBy = new Map(recs.map((r) => [keyOf(r.projectId, r.domain), r.state || "candidate"]));
     const book = await loadLeadBook(me, fresh, true);
     const seg = sp.get("segment") || "all";
@@ -867,6 +888,9 @@ export async function GET(req: NextRequest) {
       if (contact && !(contact === "email" ? !!l.email : contact === "phone" ? !!l.phone : contact === "linkedin" ? !!l.linkedin : contact === "none" ? !l.email && !l.phone : true)) return false;
       return matches(l);
     });
+    const acctFilter = await leadAccountFilter(me, universe, sp, live, new Map(recs.map((r) => [keyOf(r.projectId, r.domain), fitBucketOf(r as TalDoc)])), fresh);
+    const narrowed = acctFilter.apply(filtered);
+    if (narrowed.rows !== filtered) filtered.splice(0, filtered.length, ...narrowed.rows);
     sortLeads(filtered, sp.get("sort") || "");
     const leadOut = (l: (typeof filtered)[number]) => ({
       id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
@@ -887,6 +911,7 @@ export async function GET(req: NextRequest) {
       ...base,
       stats: { all: live.length, netNew: live.filter(isNew).length }, latest: lists!.latest, builds: lists!.builds,
       options: leadOptions(live, universe),
+      facets: narrowed.facets,
       total: filtered.length, page: p, pages, per,
       extraColumns: LEAD_EXTRA.map((f) => ({ key: f.key, label: f.label })),
       items: await (async () => {
@@ -898,7 +923,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (view === "leads") {
-    const actives = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).select("projectId domain profileId score").lean<Array<Item & { profileId?: string; score?: number }>>();
+    const actives = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).select("projectId domain profileId score status").lean<Array<Item & { profileId?: string; score?: number; status?: string }>>();
     const activeKeys = new Map(actives.map((a) => [keyOf(a.projectId, a.domain), a.profileId || ""]));
     const book = await loadLeadBook(me, fresh, true);
     const ownerRecs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active", ownerEmail: { $ne: "" }, stakeholdersFollow: { $ne: false } }).select("projectId domain ownerName ownerEmail").lean<Array<Item & { ownerName?: string; ownerEmail?: string }>>();
@@ -907,16 +932,29 @@ export async function GET(req: NextRequest) {
     const rows = book.rows.filter((l) => activeKeys.has(keyOf(l.projectId, l.accountDomain)));
     const matches = leadMatcher(sp, q, universe, new Map(actives.map((r) => [keyOf(r.projectId, r.domain), r.score ?? 0])));
     const owned = rows.map((l) => ({ ...l, owner: ownerByKey.get(keyOf(l.projectId, l.accountDomain)) || l.owner }));
-    const filtered = owned.filter((l) => (!status || l.status === status) && (!sp.get("owner") || l.projectId === sp.get("owner")) && matches(l));
+    const leadFiltered = owned.filter((l) => (!status || l.status === status) && (!sp.get("owner") || l.projectId === sp.get("owner")) && matches(l));
+    const narrowed = (await leadAccountFilter(me, universe, sp, owned, new Map(actives.map((r) => [keyOf(r.projectId, r.domain), fitBucketOf(r as TalDoc)])), fresh)).apply(leadFiltered);
+    const filtered = narrowed.rows;
     if (sp.get("sort")) sortLeads(filtered, sp.get("sort") || "");
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     const accountsWithLeads = new Set(rows.map((l) => keyOf(l.projectId, l.accountDomain))).size;
     const photos = await photosFor(filtered.slice(from, from + per).map((l) => l.linkedin));
+    const DAY = 86_400_000;
+    const end = Date.now();
+    const at = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : NaN);
+    const statusKpi = (st: string) => {
+      const set = rows.filter((l) => l.status === st);
+      const cur = set.filter((l) => at(l.statusAt) >= end - 30 * DAY).length;
+      const prev = set.filter((l) => { const t = at(l.statusAt); return t >= end - 60 * DAY && t < end - 30 * DAY; }).length;
+      return { value: set.length, delta: prev > 0 ? Math.round(((cur - prev) / prev) * 100) : cur > 0 ? 100 : 0 };
+    };
     return NextResponse.json({
       ...base,
       stats: { leads: rows.length, accounts: activeKeys.size, accountsWithLeads, withEmail: rows.filter((l) => l.email).length, withPhone: rows.filter((l) => l.phone).length },
+      kpis: { engaged: statusKpi("Engaged"), interested: statusKpi("Interested"), notInterested: statusKpi("Not Interested"), meetings: statusKpi("Meeting Booked") },
       statuses: countBy(rows, (l) => l.status),
       options: leadOptions(rows, universe),
+      facets: narrowed.facets,
       total: filtered.length, page: p, pages, per,
       items: filtered.slice(from, from + per).map((l) => ({
         id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Columns3, Globe, Plus, Radar, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Globe, Plus, Radar, Sparkles, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
 import { ENRICH_COLUMNS, ENRICH_COLUMN_MAX_ACCOUNTS } from "@/lib/enterprise/build-fields";
@@ -636,44 +636,6 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   );
 }
 
-export function ColumnsMenu({ cols, hidden, onChange, extra, extraOn, onExtra }: {
-  cols: Array<{ key: string; label: string }>; hidden: string[]; onChange: (next: string[]) => void;
-  extra?: Array<{ key: string; label: string }>; extraOn?: string[]; onExtra?: (next: string[]) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const shownCount = cols.filter((c) => !hidden.includes(c.key)).length + (extraOn?.length || 0);
-  return (
-    <div className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Choose columns" aria-label="Choose columns"
-        className={cx("h-10 px-3 rounded-xl border text-[13.5px] font-semibold inline-flex items-center gap-2 whitespace-nowrap", open ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50")}>
-        <Columns3 size={15} className="text-slate-600" /><span className="text-[11.5px] font-bold text-slate-500 tabular-nums">{shownCount}</span>
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 mt-1.5 z-30 w-64 max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-2">
-            {cols.map((c) => (
-              <label key={c.key} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] text-slate-700 cursor-pointer hover:bg-slate-50">
-                <Checkbox label={c.label} checked={!hidden.includes(c.key)} onChange={() => onChange(hidden.includes(c.key) ? hidden.filter((x) => x !== c.key) : [...hidden, c.key])} />{c.label}
-              </label>
-            ))}
-            {extra && extra.length > 0 && onExtra && (
-              <>
-                <p className="px-3.5 pt-2.5 pb-1 mt-1 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Enriched columns</p>
-                {extra.map((c) => (
-                  <label key={c.key} className="flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] text-slate-700 cursor-pointer hover:bg-slate-50">
-                    <Checkbox label={c.label} checked={!!extraOn?.includes(c.key)} onChange={() => onExtra(extraOn?.includes(c.key) ? extraOn.filter((x) => x !== c.key) : [...(extraOn || []), c.key])} />{c.label}
-                  </label>
-                ))}
-              </>
-            )}
-            <button type="button" onClick={() => { onChange([]); if (extra && onExtra) onExtra(extra.map((c) => c.key)); }} className="w-full text-left px-3.5 pt-2 mt-1 border-t border-slate-100 text-[12.5px] font-semibold text-[#C94C1E]">Show all columns</button>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
 
 export function PeopleStack({ people, total, onOpen, size = 34 }: { people?: Array<{ name: string; photo?: string }>; total: number; onOpen?: () => void; size?: number }) {
   const shown = (people || []).slice(0, 3);

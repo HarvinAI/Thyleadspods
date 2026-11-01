@@ -17,10 +17,11 @@ import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { csvOf } from "@/lib/enterprise/sdr-book";
 import { walletOf } from "@/lib/enterprise/reveal";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
+import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import { chargeLeadExport, fromBuildLead } from "@/lib/enterprise/export-credits";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
-import { FACET_FILTER_KEYS, accountFilterQuery, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type NumKind } from "@/lib/enterprise/account-filters";
+import { FACET_FILTER_KEYS, accountFilterQuery, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -45,6 +46,54 @@ async function columnCreditGate(companyId: string, columns: string[], accounts: 
   const balance = Math.floor((await walletOf(companyId)).balance);
   if (balance >= need) return null;
   return NextResponse.json({ error: `This needs up to ${need.toLocaleString()} credits and your team has ${balance.toLocaleString()}. Select fewer accounts or columns, or add credits from Account & Billing.`, code: "insufficient_credits", need, balance }, { status: 402 });
+}
+
+type LiteLead = { key: string; accountDomain: string; input?: Record<string, string>; enriched?: Record<string, string> };
+
+async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<string, unknown>) {
+  const lst = (k: string) => (sp.get(k) || "").split("|").map((x) => x.trim()).filter(Boolean);
+  const titleQ = (sp.get("title") || "").toLowerCase().split(",").map((t) => t.trim()).filter(Boolean);
+  const companyQ = (sp.get("company") || "").toLowerCase().trim();
+  const seniors = lst("seniority"), countries = lst("country"), has = lst("has");
+  const af = parseFilters(sp.get("f"));
+  const [leads, accts] = await Promise.all([
+    BuildLead.find(base).select("key accountDomain input enriched").limit(20000).lean<LiteLead[]>(),
+    BuildAccount.find({ runId, excluded: "" }).select(projectionFor(buildValuePaths, undefined, ["domain", "name", "passed", "score"])).limit(20000).lean<Array<Record<string, unknown>>>(),
+  ]);
+  const rowBy = new Map<string, FilterRow>();
+  for (const a of accts) {
+    const score = typeof a.score === "number" ? a.score : null;
+    const fit = a.passed === true ? "strong" : score != null && score < 40 ? "low" : "medium";
+    rowBy.set(String(a.domain || ""), { ...effectiveRow(a, buildValuePaths), name: String(a.name || ""), domain: String(a.domain || ""), fit });
+  }
+  const v = (l: LiteLead, k: string) => String(l.input?.[k] || l.enriched?.[k] || "").trim();
+  const where = (l: LiteLead) => v(l, "person_country") || v(l, "person_location") || v(l, "person_city");
+  const leadOk = (l: LiteLead) => {
+    if (titleQ.length && !titleQ.some((t) => v(l, "job_title").toLowerCase().includes(t))) return false;
+    if (companyQ) { const r = rowBy.get(l.accountDomain); if (![r?.name, l.accountDomain, v(l, "company_name")].some((x) => String(x || "").toLowerCase().includes(companyQ))) return false; }
+    if (seniors.length && !seniors.includes(seniorityOf(v(l, "job_title")))) return false;
+    if (countries.length && !countries.includes(where(l))) return false;
+    if (has.length && !has.every((c) => (c === "email" ? !!v(l, "email") : c === "phone" ? !!v(l, "phone") : c === "linkedin" ? !!v(l, "linkedin_url") : c === "noemail" ? !v(l, "email") : c === "nophone" ? !v(l, "phone") : true))) return false;
+    return true;
+  };
+  const afFacets = onlyKeys(af, FACET_FILTER_KEYS);
+  const afRest = withoutKeys(af, FACET_FILTER_KEYS);
+  const byLead = leads.filter(leadOk);
+  const restOk = (l: LiteLead) => !countActive(afRest) || matchesFilters(rowBy.get(l.accountDomain) || {}, afRest);
+  const baseSet = byLead.filter(restOk);
+  const passing = countActive(afFacets) ? baseSet.filter((l) => matchesFilters(rowBy.get(l.accountDomain) || {}, afFacets)) : baseSet;
+  const domains = Array.from(new Set(baseSet.map((l) => l.accountDomain)));
+  const active = titleQ.length || companyQ || seniors.length || countries.length || has.length || countActive(af);
+  const count = (vals: string[]) => Array.from(vals.reduce((m, x) => (x ? m.set(x, (m.get(x) || 0) + 1) : m), new Map<string, number>())).map(([value, n]) => ({ value, count: n })).sort((a, b) => b.count - a.count);
+  return {
+    keys: active ? passing.map((l) => l.key) : null,
+    facets: facetsExcludingSelf(domains.map((d) => rowBy.get(d) || {}), afFacets),
+    options: {
+      seniority: count(leads.map((l) => seniorityOf(v(l, "job_title")))),
+      countries: count(leads.map(where)).slice(0, 200),
+      statuses: [],
+    },
+  };
 }
 
 function canSee(m: SdrIdentity, run: { companyId: string; projectId: string }) {
@@ -145,6 +194,8 @@ export async function GET(req: NextRequest) {
       const acctHits = await BuildAccount.find({ runId: id, $or: [{ name: rx }, { domain: rx }] }).distinct("domain");
       base.$or = [{ "input.full_name": rx }, { "input.first_name": rx }, { "input.last_name": rx }, { "input.job_title": rx }, { "input.email": rx }, { accountDomain: { $in: acctHits } }];
     }
+    const lf = await listLeadFilter(id, sp, base);
+    if (lf.keys) base.key = { $in: lf.keys };
     if (sp.get("all") === "1" || sp.get("format") === "csv") {
       const allRows = await BuildLead.find(base).sort({ accountDomain: 1, key: 1 }).limit(20000).lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> }>>();
       const names = new Map((await BuildAccount.find({ runId: id }).select("domain name").lean<Array<{ domain: string; name?: string }>>()).map((a) => [a.domain, a.name || a.domain]));
@@ -182,7 +233,7 @@ export async function GET(req: NextRequest) {
       return en ? { value: en, state: "enriched" } : { value: "", state: "missing" };
     };
     return NextResponse.json({
-      total, page: p, pages, per,
+      total, page: p, pages, per, options: lf.options, facets: lf.facets,
       profileFields: LEAD_FIELDS.filter((f) => f.profile && run.profileFields?.leads?.includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
       items: (await (async () => {
         const photos = await photosFor(rows.map((l) => String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")));

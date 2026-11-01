@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ExternalLink, Search, Users, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Pager, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, ColResizer, EmptyState, LinkedInLink, PersonAvatar, SortLabel, TableShell, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
-import { FilterToggleButton, LeadFilterSidebar, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
+import { FilterToggleButton, LeadFilterSidebar, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 import { useSideOpen } from "@/components/enterprise/data-building/db-leads";
 import { FilterSelect } from "@/components/enterprise/data-building/candidates";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
@@ -14,9 +13,12 @@ import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 
 type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; status: string; owner: string; profileName: string; employees?: string };
+type Kpi = { value: number; delta: number };
 type Resp = Base & {
   stats: { leads: number; accounts: number; accountsWithLeads: number; withEmail: number; withPhone: number };
   statuses: Option[];
+  facets?: FacetCounts;
+  kpis?: { engaged: Kpi; interested: Kpi; notInterested: Kpi; meetings: Kpi };
   options?: { seniority: Array<{ value: string; count: number }>; countries: Array<{ value: string; count: number }>; industries: Array<{ value: string; count: number }>; statuses: Array<{ value: string; count: number }> };
   total: number; page: number; pages: number; per: number; items: Lead[];
 };
@@ -33,13 +35,15 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
   const [debQ, setDebQ] = useState("");
   const [status, setStatus] = useState("");
   const [lf, setLf] = useState<LeadFilters>({});
+  const [af, setAf] = useState<AccountFilters>({});
+  const fParam = serializeFilters(af);
   const [sort, setSort] = useState("");
   const [sideOpen, setSideOpen] = useSideOpen();
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
   const [picked, setPicked] = useState<Map<string, Lead>>(new Map());
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "leads", q: debQ, status, sort, page, per, ...lf }, ctx.version);
+  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "leads", q: debQ, status, sort, page, per, ...lf, f: fParam }, ctx.version);
   const s = data?.stats;
   const gap = s ? s.accounts - s.accountsWithLeads : 0;
   const rows = data?.items || [];
@@ -47,26 +51,35 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
   const allOn = rows.length > 0 && rows.every((l) => picked.has(rk(l)));
   const toEnrich: EnrichLead[] = Array.from(picked.values()).map((l) => ({ id: rk(l), name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees, projectId: l.projectId, email: l.email, phone: l.phone }));
 
-  const lfCount = Object.values(lf).reduce((n, v) => n + String(v).split("|").filter(Boolean).length, 0);
+  const lfCount = Object.values(lf).reduce((n, v) => n + String(v).split("|").filter(Boolean).length, 0) + countActive(af);
   const sortBy = (next: string) => { setSort(next); setPage(1); };
   const head = (label: string, key: string) => <SortLabel label={label} sortKey={key} sort={sort} onSort={sortBy} />;
 
-  const card = (label: string, value: number | undefined, sub: string) => (
-    <div className="bg-white rounded-2xl border border-slate-200/80 px-5 py-4 min-w-0">
-      <p className="text-[24px] font-bold text-slate-900 leading-none tabular-nums">{loading && !data ? "…" : (value || 0).toLocaleString()}</p>
-      <p className="text-[13px] text-slate-600 mt-2">{label}</p>
-      <p className="text-[12px] text-slate-400 mt-0.5">{sub}</p>
-    </div>
-  );
+  const card = (label: string, k: Kpi | undefined, st: string, invert?: boolean) => {
+    const on = status === st;
+    const d = k?.delta || 0;
+    const good = invert ? d <= 0 : d >= 0;
+    return (
+      <button type="button" onClick={() => { setStatus(on ? "" : st); setPage(1); }} aria-pressed={on}
+        className={cx("text-left bg-white rounded-2xl border px-5 py-4 min-w-0 transition-all", on ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15 bg-[#FFFAF7]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm")}>
+        <p className="text-[26px] font-bold text-slate-900 leading-none tabular-nums">{loading && !data ? "…" : (k?.value || 0).toLocaleString()}</p>
+        <p className="text-[14px] text-slate-600 mt-2.5 truncate">{label}</p>
+        <p className="mt-1.5 text-[12.5px]">
+          <span className={cx("font-semibold whitespace-nowrap", good ? "text-emerald-600" : "text-rose-600")}>{d >= 0 ? "↑" : "↓"} {Math.abs(d)}%</span>
+          <span className="text-slate-500"> vs previous period</span>
+        </p>
+      </button>
+    );
+  };
 
   return (
     <div>
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
       <div className="grid grid-cols-2 @min-[1000px]:grid-cols-4 gap-4 mb-5">
-        {card("Leads", s?.leads, "At Target List accounts")}
-        {card("Accounts covered", s?.accountsWithLeads, `of ${(s?.accounts || 0).toLocaleString()} in your TAL`)}
-        {card("With email", s?.withEmail, s?.leads ? `${Math.round(((s.withEmail || 0) / s.leads) * 100)}% reachable by email` : "")}
-        {card("With phone", s?.withPhone, s?.leads ? `${Math.round(((s.withPhone || 0) / s.leads) * 100)}% reachable by phone` : "")}
+        {card("Engaged Leads", data?.kpis?.engaged, "Engaged")}
+        {card("Interested Leads", data?.kpis?.interested, "Interested")}
+        {card("Not Interested", data?.kpis?.notInterested, "Not Interested", true)}
+        {card("Converted to Meetings", data?.kpis?.meetings, "Meeting Booked")}
       </div>
 
       {gap > 0 && (
@@ -79,7 +92,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
 
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
       {sideOpen && (
-        <LeadFilterSidebar value={lf} onChange={(next) => { setLf(next); setPage(1); }} options={data?.options} loading={loading} onClose={() => setSideOpen(false)}
+        <LeadFilterSidebar value={lf} onChange={(next) => { setLf(next); setPage(1); }} account={af} onAccountChange={(next) => { setAf(next); setPage(1); }} facets={data?.facets} options={data?.options} loading={loading} onClose={() => setSideOpen(false)}
           owners={data?.head ? (data.projects || []).map((p) => ({ value: p.id, label: p.clientName })) : undefined} />
       )}
       <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -91,8 +104,8 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
           <FilterSelect label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} allLabel="All" options={data?.statuses || []} />
-          {(debQ || status || lfCount > 0) && <button type="button" onClick={() => { setQ(""); setDebQ(""); setStatus(""); setLf({}); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
-          <Link href="/leads" className="ml-auto inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Open all people<ExternalLink size={14} /></Link>
+          {(debQ || status || lfCount > 0) && <button type="button" onClick={() => { setQ(""); setDebQ(""); setStatus(""); setLf({}); setAf({}); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+          <button type="button" onClick={() => ctx.go("candidates", { kind: "leads" })} className="ml-auto inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Open all people<ExternalLink size={14} /></button>
         </div>
         {picked.size > 0 && (
           <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">

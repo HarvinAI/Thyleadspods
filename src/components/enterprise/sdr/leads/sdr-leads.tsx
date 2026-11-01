@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth-context";
 import { isHeadUser } from "@/components/enterprise/head/head-shell";
 import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { RangePicker } from "@/components/enterprise/command-center/command-center-topbar";
 import { resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise/command-center";
@@ -319,6 +320,7 @@ export default function SdrLeads() {
               { label: "Import CSV / Excel", icon: Upload, onClick: () => setModal("import") },
               { label: "Find leads in My Accounts", icon: Building2, onClick: () => router.push("/accounts") },
             ]} />
+          <HeadCorner />
         </div>
       </div>
 

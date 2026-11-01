@@ -18,7 +18,7 @@ import { TitlesField } from "@/components/enterprise/data-building/icp-form";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
 import { DEFAULT_TITLES, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
-import { FilterSidebar, FilterToggleButton, chipsFor, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
+import { FilterSidebar, FilterToggleButton, LeadFilterSidebar, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 
 type Stage = { key: string; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: string | null; endedAt: string | null };
 export type Run = {
@@ -177,6 +177,11 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const cw = useColumnWidths("list-companies");
   const [sort, setSort] = useState("");
   const sortBy = (next: string) => { setSort(next); setPage(1); };
+  const [leadF, setLeadF] = useState<LeadFilters>({});
+  const [leadAf, setLeadAf] = useState<AccountFilters>({});
+  const [leadMeta, setLeadMeta] = useState<LeadMeta>({});
+  const leadAfParam = serializeFilters(leadAf);
+  const leadParams = useMemo(() => ({ ...leadF, ...(leadAfParam ? { f: leadAfParam } : {}) }), [leadF, leadAfParam]);
   const [leadForm, setLeadForm] = useState(false);
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
@@ -292,13 +297,16 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
       {run.message && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 flex items-center gap-2"><CircleAlert size={15} />{run.message}</p>}
 
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+      {filter === "leads" && sideOpen && (
+        <LeadFilterSidebar value={leadF} onChange={setLeadF} account={leadAf} onAccountChange={setLeadAf} facets={leadMeta.facets} options={leadMeta.options} loading={!leadMeta.options} onClose={() => setSideOpen(false)} />
+      )}
       {filter !== "leads" && sideOpen && (
         <FilterSidebar value={filters} onChange={applyFilters} facets={data?.facets} loading={loadedKey !== loadingKey} onClose={() => setSideOpen(false)} defaultOpen={["industry"]}
           sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "leads"]} />
       )}
       <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
-          {filter !== "leads" && <FilterToggleButton value={filters} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />}
+          <FilterToggleButton count={filter === "leads" ? Object.values(leadF).reduce((n, v) => n + String(v).split("|").filter(Boolean).length, 0) + countActive(leadAf) : countActive(filters)} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
           <label className="flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[200px] max-w-[300px] focus-within:border-[#C94C1E]">
             <Search size={16} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={filter === "leads" ? "Search leads, titles or accounts…" : "Search accounts or domains…"} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
@@ -359,7 +367,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             <button type="button" onClick={() => applyFilters({})} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
           </div>
         )}
-        {filter === "leads" ? <LeadsTable ctx={ctx} id={id} q={debQ} run={run} /> : (<>
+        {filter === "leads" ? <LeadsTable ctx={ctx} id={id} q={debQ} run={run} params={leadParams} onMeta={setLeadMeta} /> : (<>
         <SelectAllBar pageCount={selectable.length} total={c ? (filter === "excluded" ? 0 : data?.total || 0) : 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
           busy={allBusy} onSelectAll={() => void selectAllAccounts()} onClear={() => setPicked(new Map())} />
         <div className="overflow-auto max-h-[calc(100vh-200px)]">
@@ -462,18 +470,21 @@ function SourceChip({ source, tier }: { source: string; tier: string }) {
 
 type LeadRow = { key: string; source: string; tier: string; name: string; photo?: string; accountDomain: string; accountName: string; accountEmployees: string; fields: Record<string, Cell> };
 
-function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run: Run }) {
+type LeadMeta = { options?: { seniority?: Array<{ value: string; count: number }>; countries?: Array<{ value: string; count: number }>; statuses?: Array<{ value: string; count: number }> }; facets?: FacetCounts };
+
+function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string; q: string; run: Run; params: Record<string, string>; onMeta: (m: LeadMeta) => void }) {
   const cw = useColumnWidths("list-people");
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
-  const [shownQ, setShownQ] = useState(q);
+  const [shownQ, setShownQ] = useState(`${q}|${JSON.stringify(params)}`);
   const [data, setData] = useState<{ total: number; page: number; pages: number; per: number; items: LeadRow[]; profileFields?: Array<{ key: string; label: string }> } | null>(null);
   const [picked, setPicked] = useState<Map<string, LeadRow>>(new Map());
   const [allBusy, setAllBusy] = useState(false);
-  if (shownQ !== q) { setShownQ(q); setPage(1); }
+  const pKey = JSON.stringify(params);
+  if (shownQ !== `${q}|${pKey}`) { setShownQ(`${q}|${pKey}`); setPage(1); }
   async function selectAll() {
     setAllBusy(true);
-    const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, all: "1" });
+    const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, all: "1", ...params });
     const j = await fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: LeadRow[] } | null;
     setAllBusy(false);
     if (!j?.items) { ctx.say(false, "Could not select every lead."); return; }
@@ -481,10 +492,10 @@ function LeadsTable({ ctx, id, q, run }: { ctx: Ctx; id: string; q: string; run:
   }
   useEffect(() => {
     let off = false;
-    const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, page: String(page), per: String(per) });
-    fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).then((j) => { if (!off && j.items) setData(j); }).catch(() => null);
+    const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, page: String(page), per: String(per), ...JSON.parse(pKey) });
+    fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).then((j) => { if (!off && j.items) { setData(j); onMeta({ options: j.options, facets: j.facets }); } }).catch(() => null);
     return () => { off = true; };
-  }, [ctx.actor, id, q, page, per]);
+  }, [ctx.actor, id, q, page, per, pKey, onMeta]);
   const items = data?.items || [];
   const rk = (l: LeadRow) => `${l.accountDomain}:${l.key}`;
   const allOn = items.length > 0 && items.every((l) => picked.has(rk(l)));

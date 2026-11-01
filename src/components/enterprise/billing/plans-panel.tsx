@@ -218,7 +218,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
                 <ul className="mt-4 space-y-2 text-[13.5px] text-slate-700 flex-1">
                   <li className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-slate-900" />{p.credits.toLocaleString()} credits every month</li>
                   {p.seats > 0 && <li className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-slate-900" />{p.seats.toLocaleString()} seats</li>}
-                  {p.features.map((f) => <li key={f} className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-slate-900" />{f}</li>)}
+                  {p.features.filter((f) => !/credits?\s+(every|per|a)\s+month|email sends/i.test(f)).map((f) => <li key={f} className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-slate-900" />{f}</li>)}
                 </ul>
                 <button type="button" disabled={!canPay || current || blocked || !!busy} onClick={() => void subscribe(p)}
                   title={blocked ? "Cancel your current plan to switch" : undefined}

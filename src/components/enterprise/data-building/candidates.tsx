@@ -11,7 +11,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, downloadCsvOrError, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
-  Btn, Checkbox, ColResizer, ColumnsMenu, CompanyLinks, PeopleStack, SortLabel, EnrichColumnsButton, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
+  Btn, Checkbox, ColResizer, CompanyLinks, PeopleStack, SortLabel, EnrichColumnsButton, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -160,22 +160,8 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [build, setBuild] = useState(params.get("build") || "");
   const [allBusy, setAllBusy] = useState(false);
-  const [hidden, setHidden] = useState<string[]>([]);
-  const colKey = `db.discovery.cols.${ctx.actor}`;
-  useEffect(() => {
-    const t = window.setTimeout(() => { try { setHidden(JSON.parse(localStorage.getItem(colKey) || "[]")); } catch {} }, 0);
-    return () => window.clearTimeout(t);
-  }, [colKey]);
-  const persistCols = (next: string[]) => { setHidden(next); try { localStorage.setItem(colKey, JSON.stringify(next)); } catch {} };
   const cw = useColumnWidths("discover-companies");
-  const show = (k: string) => !hidden.includes(k);
-  const [extraOn, setExtraOn] = useState<string[]>([]);
-  const extraKey = `db.discovery.extra.${ctx.actor}`;
-  useEffect(() => {
-    const t = window.setTimeout(() => { try { setExtraOn(JSON.parse(localStorage.getItem(extraKey) || "[]")); } catch {} }, 0);
-    return () => window.clearTimeout(t);
-  }, [extraKey]);
-  const persistExtra = (next: string[]) => { setExtraOn(next); try { localStorage.setItem(extraKey, JSON.stringify(next)); } catch {} };
+  const show = (k: string) => !!k;
 
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
   useEffect(() => {
@@ -191,7 +177,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   const query = { view: "candidates", q: debQ, sort, page, per, status: view.status, state: view.state, build, ...panel, f: fParam };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
   const extraCols = (data?.extraColumns || []).filter((c) => !BASE_DUPES.has(c.key));
-  const extraShown = extraCols.filter((c) => extraOn.includes(c.key));
+  const extraShown = extraCols;
   const rows = data?.items || [];
   const key = (r: AccountRow) => `${r.projectId}|${r.domain}`;
   const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
@@ -224,8 +210,6 @@ function Accounts({ ctx }: { ctx: Ctx }) {
     const j = r ? await r.json().catch(() => ({})) as { message?: string; error?: string } : {};
     ctx.say(!!r?.ok, j.message || j.error || "Could not start the enrichment.");
     if (!r?.ok) return false;
-    persistExtra(Array.from(new Set([...extraOn, ...keys.filter((k) => !BASE_DUPES.has(k))])));
-    if (keys.includes("annual_revenue") && hidden.includes("revenue")) persistCols(hidden.filter((x) => x !== "revenue"));
     ctx.refresh();
     return true;
   }
@@ -325,7 +309,6 @@ function Accounts({ ctx }: { ctx: Ctx }) {
           {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setFilters({}); setBuild(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
           <div className="ml-auto flex items-center gap-1.5">
             <EnrichColumnsButton align="right" added={[]} accounts={data?.total || 0} scope="every account matching your filters" onEnrich={enrichColumns} />
-            <ColumnsMenu cols={OPT_COLS} hidden={hidden} onChange={persistCols} extra={extraCols} extraOn={extraOn} onExtra={persistExtra} />
             <div className="relative">
               <Btn onClick={() => setExportOpen((o) => !o)} busy={busy === "export"} icon={<Download size={15} />} className="h-10 px-3" title="Exporting accounts is free">Export</Btn>
               {exportOpen && (
