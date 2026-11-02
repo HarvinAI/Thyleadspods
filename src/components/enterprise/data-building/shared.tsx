@@ -49,6 +49,27 @@ function remember(query: string, data: unknown) {
   if (DB_CACHE.size > DB_CACHE_MAX) { const first = DB_CACHE.keys().next().value; if (first) DB_CACHE.delete(first); }
 }
 
+const DB_LISTENERS = new Map<string, Set<(data: unknown) => void>>();
+const DB_REFRESHING = new Set<string>();
+
+function refreshStale(query: string, attempt = 0) {
+  if (attempt === 0 && DB_REFRESHING.has(query)) return;
+  DB_REFRESHING.add(query);
+  window.setTimeout(() => {
+    fetch(`/api/data-building?${query}`, { cache: "no-store" })
+      .then(async (r) => {
+        const j = await r.json().catch(() => null);
+        if (r.ok && j) {
+          remember(query, j);
+          DB_LISTENERS.get(query)?.forEach((fn) => fn(j));
+        }
+        if (r.ok && r.headers.get("X-Stale") === "1" && attempt < 2) refreshStale(query, attempt + 1);
+        else DB_REFRESHING.delete(query);
+      })
+      .catch(() => { DB_REFRESHING.delete(query); });
+  }, attempt === 0 ? 2500 : 6000);
+}
+
 function loadDb(query: string, fresh: boolean): Promise<DbResult> {
   const id = `${query}#${fresh ? 1 : 0}`;
   const running = DB_INFLIGHT.get(id);
@@ -60,6 +81,7 @@ function loadDb(query: string, fresh: boolean): Promise<DbResult> {
       const j = await r.json().catch(() => null);
       if (!r.ok || !j) return { ok: false, data: null, error: String(j?.error || "Could not load data.") };
       remember(query, j);
+      if (r.headers.get("X-Stale") === "1") refreshStale(query);
       return { ok: true, data: j, error: "" };
     })
     .catch(() => ({ ok: false, data: null, error: "Could not load data." }))
@@ -94,6 +116,13 @@ export function useDb<T>(actor: string, params: DbParams, version: number) {
     });
     return () => { cancelled = true; };
   }, [actor, key, query]);
+  useEffect(() => {
+    const fn = (data: unknown) => setState((s) => (s.query === query ? { ...s, data: data as T } : s));
+    let set = DB_LISTENERS.get(query);
+    if (!set) { set = new Set(); DB_LISTENERS.set(query, set); }
+    set.add(fn);
+    return () => { set.delete(fn); if (set.size === 0) DB_LISTENERS.delete(query); };
+  }, [query]);
   const markFresh = useCallback(() => { fresh.current = true; }, []);
   const cached = state.query === query ? null : (DB_CACHE.get(query)?.data as T | undefined) ?? null;
   return { data: cached ?? state.data, error: state.error, loading: state.loadedKey !== key, markFresh };

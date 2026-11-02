@@ -84,17 +84,19 @@ export async function GET(req: NextRequest) {
 
   if (sp.get("format") === "csv") {
     const pick = new Set((sp.get("ids") || "").split(",").map((d) => d.trim()).filter(Boolean));
-    const out = pick.size > 0 ? rows.filter((l) => pick.has(l.id)) : filtered;
+    let out = pick.size > 0 ? rows.filter((l) => pick.has(l.id)) : filtered;
+    const total = out.length;
     if (live && me.companyId) {
-      const denied = await chargeLeadExport(me.companyId, me.email, out.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })));
-      if (denied) return denied;
+      const paid = await chargeLeadExport(me.companyId, me.email, out.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })), { partial: sp.get("partial") === "1" });
+      if (paid.denied) return paid.denied;
+      if (paid.skipped) out = out.filter((_, i) => paid.keep[i]);
     }
     const csv = csvOf(
       ["Lead Name", "Email", "Title", "Account", "Domain", "Industry", "Location", "LinkedIn", "Phone", "Status", "Owner", "Source"],
       out.map((l) => [l.name, l.email, l.title, l.accountName, l.accountDomain, l.industry, l.location, l.linkedin, l.phone, l.status, l.owner, l.source]),
     );
     return new NextResponse(csv, {
-      headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="leads.csv"` },
+      headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="leads.csv"`, "X-Export-Count": String(out.length), "X-Export-Total": String(total) },
     });
   }
 

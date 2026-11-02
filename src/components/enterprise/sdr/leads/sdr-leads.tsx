@@ -20,8 +20,9 @@ import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { EnrichButton } from "@/components/enterprise/enrich-leads";
 import {
   CampaignModal, Field, GhostBtn, KebabMenu, LabeledSelect, LinkedInGlyph, LocationCell, Modal, Pager, PrimaryBtn, ProjectSelect, SplitButton,
-  downloadCsvOrError, inputCls, useToast, type CampaignTarget, type Option,
+  inputCls, useToast, type CampaignTarget, type Option,
 } from "@/components/enterprise/sdr/accounts/ui";
+import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 
 type Status = "New" | "Contacted" | "Engaged" | "Interested" | "Not Interested" | "Meeting Booked";
 
@@ -153,6 +154,7 @@ export default function SdrLeads() {
   const router = useRouter();
   const actor = user?.email || "";
   const [toastNode, say] = useToast();
+  const creditExport = useCreditExport(actor, say);
 
   const [preset, setPreset] = useState<RangePreset>("this-month");
   const [range, setRange] = useState<DateRange>(() => resolveRange("this-month"));
@@ -281,8 +283,7 @@ export default function SdrLeads() {
     sp.set("format", "csv");
     sp.delete("page"); sp.delete("per");
     if (list && list.length) sp.set("ids", list.map((l) => l.id).join(","));
-    const err = await downloadCsvOrError(`/api/sdr/leads?${sp.toString()}`, "leads.csv");
-    if (err) say(false, err);
+    await creditExport.run((partial) => { if (partial) sp.set("partial", "1"); return fetch(`/api/sdr/leads?${sp.toString()}`, { cache: "no-store" }); }, "leads.csv");
   }
 
   const campaignTargets = useMemo(() => {
@@ -495,6 +496,7 @@ export default function SdrLeads() {
       {modal === "single" && <AddLeadModal actor={actor} projects={data.projects} head={!!data.head} onClose={() => setModal("")} onDone={(m) => { setModal(""); say(true, m); reload(); }} />}
       {modal === "campaign" && <CampaignModal targets={campaignTargets} count={campaignLeads.length} noun="lead" onClose={() => setModal("")} onPick={pushToCampaign} />}
       {toastNode}
+      {creditExport.modal}
     </div>
   );
 }

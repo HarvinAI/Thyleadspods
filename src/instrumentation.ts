@@ -1,6 +1,12 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const role = (process.env.APP_ROLE || "worker").toLowerCase();
+  if (role === "web") {
+    const { BASE_PATH } = await import("@/lib/base-path");
+    const prime = () => { fetch(`http://127.0.0.1:${process.env.PORT || 3000}${BASE_PATH}/api/data-building?view=warm`, { cache: "no-store" }).catch(() => undefined); };
+    setTimeout(() => { for (let i = 0; i < 3; i++) prime(); }, 15_000).unref?.();
+    return;
+  }
   if (role !== "worker") return;
   const { startInboxBackgroundSync } = await import("@/lib/inbox-background-sync");
   startInboxBackgroundSync();

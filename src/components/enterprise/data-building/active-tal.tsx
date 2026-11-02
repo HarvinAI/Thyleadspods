@@ -16,6 +16,7 @@ import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, se
 import { useSideOpen } from "@/components/enterprise/data-building/db-leads";
 import { AddAccountsModal, ReplaceModal } from "@/components/enterprise/data-building/tal-modals";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
+import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import type { TalPriority } from "@/lib/enterprise/data-building-rules";
 
 type Row = {
@@ -267,6 +268,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
   const [inc, setInc] = useState({ account: true, icp: true, scores: true, signals: false, owner: false, fields: false, stakeholders: true, emails: true, phones: false, engagement: false });
   const [format, setFormat] = useState<"csv" | "xlsx">("xlsx");
   const [busy, setBusy] = useState(false);
+  const creditExport = useCreditExport(ctx.actor, ctx.say);
   const box = (k: keyof typeof inc, label: string) => (
     <label key={k} className="flex items-center gap-2.5 text-[13.5px] text-slate-700 cursor-pointer">
       <Checkbox label={label} checked={inc[k]} onChange={() => setInc((x) => ({ ...x, [k]: !x[k] }))} />{label}
@@ -274,29 +276,25 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
   );
   async function go() {
     setBusy(true);
-    const r = await fetch("/api/data-building", {
+    const ok = await creditExport.run((partial) => fetch("/api/data-building", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor: ctx.actor, action: "export", scope, filters, include: inc, format, items: selected.map(itemOf) }),
-    }).catch(() => null);
+      body: JSON.stringify({ actor: ctx.actor, action: "export", scope, filters, include: inc, format, items: selected.map(itemOf), partial }),
+    }), format === "xlsx" ? "active-tal.xlsx" : "active-tal.csv");
     setBusy(false);
-    if (!r?.ok) { const j = r ? await r.json().catch(() => ({})) : {}; ctx.say(false, j.error || "Export failed."); return; }
-    const blob = await r.blob();
-    const href = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = href; a.download = format === "xlsx" ? "active-tal.xlsx" : "active-tal.csv";
-    document.body.appendChild(a); a.click(); a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
-    ctx.say(true, "Export downloaded.");
-    onClose();
+    if (ok) onClose();
   }
   const cost = scope === "all" ? total : scope === "filtered" ? filtered : selected.length;
+  const withPeople = inc.stakeholders || inc.emails || inc.phones;
   const radio = (v: typeof scope, label: string, disabled = false) => (
     <label className={cx("flex items-center gap-3 text-[14px] cursor-pointer", disabled ? "text-slate-300" : "text-slate-700")}>
       <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[#C94C1E]" />{label}
     </label>
   );
   return (
+    <>
+    {creditExport.modal}
     <Modal title="Export Companies" onClose={onClose} width={760}
-      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#C94C1E]">{cost.toLocaleString()} credit{cost === 1 ? "" : "s"} · 1 per account</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Export</PrimaryBtn></>}>
+      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#C94C1E]">{withPeople ? "1 credit per lead without a revealed email or phone, once" : `${cost.toLocaleString()} compan${cost === 1 ? "y" : "ies"} · free`}</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Export</PrimaryBtn></>}>
       <div className="grid grid-cols-1 @min-[600px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-6">
         <div className="space-y-5">
           <div className="space-y-2.5">
@@ -317,7 +315,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
           <div className="space-y-2.5">
             <p className="text-[14px] font-bold text-slate-900">Export structure</p>
             {box("stakeholders", "Leads (basic info)")}{box("emails", "Email addresses")}{box("phones", "Phone numbers")}{box("engagement", "Engagement activity")}
-            <p className="text-[12px] text-slate-500">With people, emails or phones ticked you get one row per person. Only leads with a revealed email or phone are included.</p>
+            <p className="text-[12px] text-slate-500">With people, emails or phones ticked you get one row per person. Leads with a revealed email or phone, and leads you exported before, are free.</p>
           </div>
           <div>
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Format</p>
@@ -330,6 +328,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
         </div>
       </div>
     </Modal>
+    </>
   );
 }
 

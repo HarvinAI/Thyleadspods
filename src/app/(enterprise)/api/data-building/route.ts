@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { chargeLeadExport } from "@/lib/enterprise/export-credits";
+import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
+import { activeActors, markStale, noteActive, trackStale } from "@/lib/enterprise/db-warm";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
 import { ACCOUNT_FIELDS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, countActive, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, withoutKeys, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
@@ -10,7 +12,7 @@ import TalAccount from "@/lib/models/tal-account";
 import DataBuildingActivity from "@/lib/models/data-building-activity";
 import ProjectAccount from "@/lib/models/project-account";
 import { sdrIdentity, narrowToWorkspace, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
-import { cachedBook, csvOf, countBy, invalidateSdrBook, loadLeadBook } from "@/lib/enterprise/sdr-book";
+import { cachedBook, csvOf, countBy, invalidateSdrBook, loadLeadBook, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { addDomainsToDnc } from "@/lib/account-dnc";
 import { requiredFormatColumns } from "@/lib/lead-format-columns";
@@ -377,7 +379,7 @@ function leadMatcher(sp: URLSearchParams, q: string, universe: Map<string, Unive
   const ql = q.toLowerCase();
   const lst = (k: string) => (sp.get(k) || "").split("|").map((x) => x.trim()).filter(Boolean);
   const nm = (k: string) => { const v = sp.get(k); return v && Number.isFinite(Number(v)) ? Number(v) : null; };
-  const titleQ = (sp.get("title") || "").toLowerCase().trim();
+  const titleOk = titleMatcher(splitTitles(sp.get("title")));
   const companyQ = (sp.get("company") || "").toLowerCase().trim();
   const seniors = lst("seniority"), countries = lst("country"), industries = lst("acctIndustry"), statuses = lst("leadStatus"), contacts = lst("has");
   const sizeMin = nm("sizeMin"), sizeMax = nm("sizeMax"), fitMin = nm("fitMin");
@@ -385,7 +387,7 @@ function leadMatcher(sp: URLSearchParams, q: string, universe: Map<string, Unive
   return (l: LeadLike) => {
     if (contacts.length && !contacts.every((c) => (c === "email" ? !!l.email : c === "phone" ? !!l.phone : c === "linkedin" ? !!l.linkedin : c === "noemail" ? !l.email : c === "nophone" ? !l.phone : true))) return false;
     if (ql && ![l.name, l.email, l.title, l.accountName, l.accountDomain].some((v) => (v || "").toLowerCase().includes(ql))) return false;
-    if (titleQ && !titleQ.split(",").map((t) => t.trim()).filter(Boolean).some((t) => (l.title || "").toLowerCase().includes(t))) return false;
+    if (!titleOk(l.title || "")) return false;
     if (companyQ && ![l.accountName, l.accountDomain].some((v) => (v || "").toLowerCase().includes(companyQ))) return false;
     if (seniors.length && !seniors.includes(seniorityOf(l.title || ""))) return false;
     if (countries.length && !countries.includes(l.country || l.location || "")) return false;
@@ -477,19 +479,26 @@ type CandidateBase = {
 
 const CANDIDATE_BASE = new Map<string, { at: number; fp: string; value: Promise<CandidateBase>; refreshing?: boolean }>();
 const CANDIDATE_FRESH_MS = 30_000;
-const CANDIDATE_STALE_MS = 10 * 60_000;
+const CANDIDATE_STALE_MS = 24 * 60 * 60_000;
 
-const SUMMARY_CACHE = new Map<string, { at: number; fp: string; value: Awaited<ReturnType<typeof summary>> }>();
+const SUMMARY_CACHE = new Map<string, { at: number; fp: string; value: Awaited<ReturnType<typeof summary>>; refreshing?: boolean }>();
 
 async function cachedSummary(me: SdrIdentity, universe: Map<string, UniverseEntry>) {
-  const key = `${me.companyId}|${me.email}|${me.projectIds.join(",")}|${universe.size}`;
-  const fp = await talFingerprint(me);
+  const key = `${me.companyId}|${me.email}|${me.projectIds.join(",")}`;
+  const fp = `${await talFingerprint(me)}|${universe.size}`;
   const hit = SUMMARY_CACHE.get(key);
-  if (hit && hit.fp === fp && Date.now() - hit.at < CANDIDATE_FRESH_MS) return hit.value;
-  const value = await summary(me, universe);
-  SUMMARY_CACHE.set(key, { at: Date.now(), fp, value });
-  if (SUMMARY_CACHE.size > 100) { const first = SUMMARY_CACHE.keys().next().value; if (first) SUMMARY_CACHE.delete(first); }
-  return value;
+  const store = (value: Awaited<ReturnType<typeof summary>>) => {
+    SUMMARY_CACHE.set(key, { at: Date.now(), fp, value });
+    if (SUMMARY_CACHE.size > 100) { const first = SUMMARY_CACHE.keys().next().value; if (first) SUMMARY_CACHE.delete(first); }
+    return value;
+  };
+  if (hit && hit.fp === fp) {
+    if (Date.now() - hit.at < CANDIDATE_FRESH_MS) return hit.value;
+    markStale();
+    if (!hit.refreshing) { hit.refreshing = true; summary(me, universe).then(store).catch(() => { hit.refreshing = false; }); }
+    return hit.value;
+  }
+  return store(await summary(me, universe));
 }
 
 async function talFingerprint(me: SdrIdentity): Promise<string> {
@@ -504,6 +513,7 @@ function candidateBase(key: string, fp: string, fresh: boolean, build: () => Pro
   const hit = CANDIDATE_BASE.get(key);
   const now = Date.now();
   if (!fresh && hit && hit.fp === fp && now - hit.at < CANDIDATE_STALE_MS) {
+    if (now - hit.at > CANDIDATE_FRESH_MS) markStale();
     if (now - hit.at > CANDIDATE_FRESH_MS && !hit.refreshing) {
       hit.refreshing = true;
       build().then((v) => { CANDIDATE_BASE.set(key, { at: Date.now(), fp, value: Promise.resolve(v) }); }).catch(() => { hit.refreshing = false; });
@@ -584,6 +594,16 @@ async function buildCandidateBase(me: SdrIdentity, universe: Map<string, Univers
 
 const NO_LEADS_TO_EXPORT = "There are no leads to export.";
 
+async function leadsExportCsv(me: SdrIdentity, rows: SdrLeadRow[], inTal: (l: SdrLeadRow) => boolean, partial: boolean, fileName: string) {
+  if (rows.length === 0) return bad(NO_LEADS_TO_EXPORT);
+  const paid = await chargeLeadExport(me.companyId, me.email, rows.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })), { partial });
+  if (paid.denied) return paid.denied;
+  const out = paid.skipped ? rows.filter((_, i) => paid.keep[i]) : rows;
+  const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Location", "Owner", "In Target List"],
+    out.map((l) => [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, l.location || l.country, l.owner, inTal(l) ? "Yes" : "No"]));
+  return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "X-Export-Count": String(out.length), "X-Export-Total": String(rows.length) } });
+}
+
 function candidatesCsv(rows: Array<{ u: UniverseEntry; r: TalDoc }>, profileName: Map<string, string>, formatCols: FormatCol[]): NextResponse {
   const body = csvOf(
     ["Company", "Domain", "Target Profile", "Fit Score", "Confidence", ...formatCols.map((c) => c.label), "SDR", "Status", "Missing Info"],
@@ -602,10 +622,49 @@ function matchesQ(u: UniverseEntry, q: string): boolean {
     || u.row.location.toLowerCase().includes(s) || u.row.tech.some((t) => t.toLowerCase().includes(s));
 }
 
+const WARM_VIEWS: Array<Record<string, string>> = [
+  { view: "overview" }, { view: "candidates" }, { view: "candidates", state: "all" }, { view: "dbleads" }, { view: "tal" }, { view: "leads" },
+];
+const WARM_EVERY_MS = 4 * 60_000;
+let warmTimer: ReturnType<typeof setInterval> | null = null;
+let warming = false;
+
+async function warmOnce() {
+  if (warming) return;
+  warming = true;
+  try {
+    for (const { actor, workspace } of await activeActors()) {
+      for (const params of WARM_VIEWS) {
+        const sp = new URLSearchParams({ actor, ...(workspace ? { workspace } : {}), ...params });
+        await handleGet(new NextRequest(`http://localhost/api/data-building?${sp.toString()}`, { headers: { "x-db-warm": "1" } })).catch(() => null);
+      }
+    }
+  } finally {
+    warming = false;
+  }
+}
+
+function startWarm() {
+  if (warmTimer || process.env.APP_ROLE !== "web") return;
+  warmTimer = setInterval(() => { void warmOnce(); }, WARM_EVERY_MS);
+  warmTimer.unref?.();
+  setTimeout(() => { void warmOnce(); }, 1000).unref?.();
+}
+
 export async function GET(req: NextRequest) {
+  const sp = req.nextUrl.searchParams;
+  if (sp.get("view") === "warm") { startWarm(); return NextResponse.json({ ok: true }); }
+  startWarm();
+  const { value, stale } = await trackStale(() => handleGet(req));
+  if (stale) value.headers.set("X-Stale", "1");
+  return value;
+}
+
+async function handleGet(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const me0 = await identity(sp.get("actor") || "", sp.get("workspace") || "");
   if (!me0) return bad("Unauthorized", 403);
+  if (!req.headers.get("x-db-warm")) noteActive(sp.get("actor") || "", sp.get("workspace") || "");
   await connectDB();
   const scope = await talScope(me0);
   const me = scope.me;
@@ -614,6 +673,11 @@ export async function GET(req: NextRequest) {
   const q = (sp.get("q") || "").trim();
   const per = Math.min(100, Math.max(5, Number(sp.get("per")) || 10));
   const page = Math.max(1, Number(sp.get("page")) || 1);
+
+  if (view === "titles") {
+    const book = await loadLeadBook(me, false, true);
+    return NextResponse.json({ items: titleSuggestions(book.rows.map((l) => l.title), q) });
+  }
 
   const universe = await loadUniverse(me, fresh, { only: (p, d) => inScope(scope, p, d), stale: true });
   const profilesRaw = await IcpProfile.find({ companyId: me.companyId }).sort({ createdAt: -1 }).lean<ProfileDoc[]>();
@@ -674,7 +738,7 @@ export async function GET(req: NextRequest) {
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     return NextResponse.json({
       ...base, summary: s,
-      kpis: talKpis(tal.rows),
+      kpis: talKpis(f.card ? filterTal(tal.rows, { ...f, card: "" }).filter((r) => !countActive(af) || matchesFilters(rowOf(r), af)) : matched),
       options: { ...talOptions(tal.rows), owners: tal.owners },
       facets: facetsExcludingSelf(baseSet.map((r) => rowOf(r)), afFacets),
       total: filtered.length, page: p, pages, per,
@@ -802,25 +866,36 @@ export async function GET(req: NextRequest) {
     const missing = sp.get("missing") || "";
     const state = sp.get("state") || "";
     const fp = await talFingerprint(me);
-    const cb = await candidateBase(`${me.companyId}|${me.email}|${me.projectIds.join(",")}|${state}|${sp.get("build") || ""}`, fp, fresh, () => buildCandidateBase(me, universe, lists!, profileName, state, fresh));
-    const { pool, talRows, filterRows, recsInUniverse } = cb;
+    const baseFor = (st: string) => candidateBase(`${me.companyId}|${me.email}|${me.projectIds.join(",")}|${st}|${sp.get("build") || ""}`, fp, fresh, () => buildCandidateBase(me, universe, lists!, profileName, st, fresh));
+    const cb = await baseFor(state);
+    const { pool, filterRows, recsInUniverse } = cb;
     const panel: TalFilters = {};
     for (const k of ["industry", "category", "location", "hq", "tech", "funding", "fitMin", "fitMax", "confidence", "signalsMin", "owner", "territory", "stakeMin", "contactableMin", "outreach", "activityDays", "profile", "priority"]) { const v = sp.get(k); if (v) panel[k] = v; }
     if (!panel.location && country) panel.location = country;
     if (sp.get("card") === "nostake") panel.card = "nostake";
     const panelOn = Object.keys(panel).length > 0;
-    const passing = panelOn ? new Set(filterTal(talRows, panel).map((t) => keyOf(t.projectId, t.domain))) : null;
     const af = parseFilters(sp.get("f"));
     const afRest = withoutKeys(af, FACET_FILTER_KEYS);
     const afFacets = onlyKeys(af, FACET_FILTER_KEYS);
     const rowOf = (r: { projectId: string; domain: string }) => filterRows.get(keyOf(r.projectId, r.domain)) || {};
-    const baseSet = pool.filter(({ u, r }) =>
-      matchesQ(u, q)
-      && (!passing || passing.has(keyOf(r.projectId, r.domain)))
-      && (!countActive(afRest) || matchesFilters(rowOf(r), afRest))
-      && (!status || fitBucketOf(r) === status)
-      && (!missing || (missing === "any" ? (r.missing || []).length > 0 : missing === "none" ? (r.missing || []).length === 0 : (r.missing || []).includes(missing))));
-    const filtered = countActive(afFacets) ? baseSet.filter(({ r }) => matchesFilters(rowOf(r), afFacets)) : baseSet.slice();
+    const selectFrom = (b: CandidateBase) => {
+      const passing = panelOn ? new Set(filterTal(b.talRows, panel).map((t) => keyOf(t.projectId, t.domain))) : null;
+      const rowIn = (r: { projectId: string; domain: string }) => b.filterRows.get(keyOf(r.projectId, r.domain)) || {};
+      const set = b.pool.filter(({ u, r }) =>
+        matchesQ(u, q)
+        && (!passing || passing.has(keyOf(r.projectId, r.domain)))
+        && (!countActive(afRest) || matchesFilters(rowIn(r), afRest))
+        && (!status || fitBucketOf(r) === status)
+        && (!missing || (missing === "any" ? (r.missing || []).length > 0 : missing === "none" ? (r.missing || []).length === 0 : (r.missing || []).includes(missing))));
+      return { baseSet: set, filtered: countActive(afFacets) ? set.filter(({ r }) => matchesFilters(rowIn(r), afFacets)) : set.slice() };
+    };
+    const { baseSet, filtered } = selectFrom(cb);
+    let stats = cb.stats;
+    if (q || panelOn || countActive(af) || status || missing) {
+      const hits = state === "all" ? filtered : selectFrom(await baseFor("all")).filtered;
+      const since = lists!.since;
+      stats = { ...cb.stats, all: hits.length, netNew: since ? hits.filter(({ r }) => !!r.createdAt && new Date(r.createdAt) >= since).length : 0 };
+    }
     const sort = sp.get("sort") || "-score";
     const dir = sort.startsWith("-") ? -1 : 1;
     const key = sort.replace(/^-/, "");
@@ -843,7 +918,7 @@ export async function GET(req: NextRequest) {
     }
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     return NextResponse.json({
-      ...base, summary: cb.summary, stats: cb.stats, latest: lists!.latest, builds: lists!.builds,
+      ...base, summary: cb.summary, stats, latest: lists!.latest, builds: lists!.builds,
       options: cb.options,
       facets: baseSet.length === pool.length && !countActive(afFacets) ? cb.facets : facetsExcludingSelf(baseSet.map(({ r }) => rowOf(r)), afFacets),
       total: filtered.length, page: p, pages, per,
@@ -908,15 +983,14 @@ export async function GET(req: NextRequest) {
     const live = book.rows.filter((l) => { const st = stateBy.get(keyOf(l.projectId, l.accountDomain)); return st !== "rejected" && st !== "archived" && (!lists!.keys || lists!.keys.has(keyOf(l.projectId, l.accountDomain))); });
     const scoreBy = new Map(recs.map((r) => [keyOf(r.projectId, r.domain), r.score ?? 0]));
     const matches = leadMatcher(sp, q, universe, scoreBy);
-    const filtered = live.filter((l) => {
-      if (seg === "new" && !isNew(l)) return false;
+    const unsegmented = live.filter((l) => {
       if (owner && l.projectId !== owner) return false;
       if (contact && !(contact === "email" ? !!l.email : contact === "phone" ? !!l.phone : contact === "linkedin" ? !!l.linkedin : contact === "none" ? !l.email && !l.phone : true)) return false;
       return matches(l);
     });
     const acctFilter = await leadAccountFilter(me, universe, sp, live, new Map(recs.map((r) => [keyOf(r.projectId, r.domain), fitBucketOf(r as TalDoc)])), fresh);
-    const narrowed = acctFilter.apply(filtered);
-    if (narrowed.rows !== filtered) filtered.splice(0, filtered.length, ...narrowed.rows);
+    const narrowed = acctFilter.apply(unsegmented);
+    const filtered = seg === "new" ? narrowed.rows.filter(isNew) : narrowed.rows.slice();
     sortLeads(filtered, sp.get("sort") || "");
     const leadOut = (l: (typeof filtered)[number]) => ({
       id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
@@ -925,17 +999,12 @@ export async function GET(req: NextRequest) {
     });
     if (sp.get("all") === "1") return NextResponse.json({ items: filtered.slice(0, 10000).map(leadOut), total: filtered.length });
     if (sp.get("format") === "csv") {
-      if (filtered.length === 0) return bad(NO_LEADS_TO_EXPORT);
-      const denied = await chargeLeadExport(me.companyId, me.email, filtered.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })));
-      if (denied) return denied;
-      const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Location", "Owner", "In Target List"],
-        filtered.map((l) => [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, l.location || l.country, l.owner, inTal(l) ? "Yes" : "No"]));
-      return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="leads.csv"' } });
+      return leadsExportCsv(me, filtered, inTal, sp.get("partial") === "1", "leads.csv");
     }
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     return NextResponse.json({
       ...base,
-      stats: { all: live.length, netNew: live.filter(isNew).length }, latest: lists!.latest, builds: lists!.builds,
+      stats: { all: narrowed.rows.length, netNew: narrowed.rows.filter(isNew).length }, latest: lists!.latest, builds: lists!.builds,
       options: leadOptions(live, universe),
       facets: narrowed.facets,
       total: filtered.length, page: p, pages, per,
@@ -958,9 +1027,9 @@ export async function GET(req: NextRequest) {
     const rows = book.rows.filter((l) => activeKeys.has(keyOf(l.projectId, l.accountDomain)));
     const matches = leadMatcher(sp, q, universe, new Map(actives.map((r) => [keyOf(r.projectId, r.domain), r.score ?? 0])));
     const owned = rows.map((l) => ({ ...l, owner: ownerByKey.get(keyOf(l.projectId, l.accountDomain)) || l.owner }));
-    const leadFiltered = owned.filter((l) => (!status || l.status === status) && (!sp.get("owner") || l.projectId === sp.get("owner")) && matches(l));
-    const narrowed = (await leadAccountFilter(me, universe, sp, owned, new Map(actives.map((r) => [keyOf(r.projectId, r.domain), fitBucketOf(r as TalDoc)])), fresh)).apply(leadFiltered);
-    const filtered = narrowed.rows;
+    const anyStatus = owned.filter((l) => (!sp.get("owner") || l.projectId === sp.get("owner")) && matches(l));
+    const narrowed = (await leadAccountFilter(me, universe, sp, owned, new Map(actives.map((r) => [keyOf(r.projectId, r.domain), fitBucketOf(r as TalDoc)])), fresh)).apply(anyStatus);
+    const filtered = status ? narrowed.rows.filter((l) => l.status === status) : narrowed.rows.slice();
     if (sp.get("sort")) sortLeads(filtered, sp.get("sort") || "");
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     const accountsWithLeads = new Set(rows.map((l) => keyOf(l.projectId, l.accountDomain))).size;
@@ -969,7 +1038,7 @@ export async function GET(req: NextRequest) {
     const end = Date.now();
     const at = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : NaN);
     const statusKpi = (st: string) => {
-      const set = rows.filter((l) => l.status === st);
+      const set = narrowed.rows.filter((l) => l.status === st);
       const cur = set.filter((l) => at(l.statusAt) >= end - 30 * DAY).length;
       const prev = set.filter((l) => { const t = at(l.statusAt); return t >= end - 60 * DAY && t < end - 30 * DAY; }).length;
       return { value: set.length, delta: prev > 0 ? Math.round(((cur - prev) / prev) * 100) : cur > 0 ? 100 : 0 };
@@ -1319,14 +1388,29 @@ export async function POST(req: NextRequest) {
     if (mode === "selected") { const keys = new Set(items.map((i) => keyOf(i.projectId, i.domain))); rows = rows.filter((r) => keys.has(keyOf(r.projectId, r.domain))); }
     if (rows.length === 0) return bad("There are no accounts to export.");
     const include = (body.include || {}) as Record<string, boolean>;
+    let leadsByKey = tal.leadsByKey;
     if (include.stakeholders || include.emails || include.phones) {
       const people = rows.flatMap((r) => tal.leadsByKey.get(keyOf(r.projectId, r.domain)) || []);
-      const denied = await chargeLeadExport(me.companyId, me.email, people.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })));
-      if (denied) return denied;
+      const paid = await chargeLeadExport(me.companyId, me.email, people.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })), { partial: body.partial === true });
+      if (paid.denied) return paid.denied;
+      if (paid.skipped) {
+        const kept = new Set(people.filter((_, i) => paid.keep[i]));
+        leadsByKey = new Map(Array.from(tal.leadsByKey.entries()).map(([k, list]) => [k, list.filter((l) => kept.has(l))]));
+      }
     }
     const raw = new Map(Array.from(universe.values()).map((u) => [u.key, u.raw]));
-    const file = exportTal(rows, tal.leadsByKey, { include, format: body.format === "xlsx" ? "xlsx" : "csv" }, raw);
+    const file = exportTal(rows, leadsByKey, { include, format: body.format === "xlsx" ? "xlsx" : "csv" }, raw);
     return new NextResponse(file.body as BodyInit, { headers: { "Content-Type": file.type, "Content-Disposition": `attachment; filename="${file.name}"` } });
+  }
+
+  if (action === "exportLeads") {
+    const ids = new Set((Array.isArray(body.ids) ? body.ids : []).map((x) => String(x || "")).filter(Boolean).slice(0, 20000));
+    if (ids.size === 0) return bad("Select leads to export.");
+    const book = await loadLeadBook(me, false, true);
+    const rows = book.rows.filter((l) => ids.has(`${l.projectId}:${l.id}`));
+    const actives = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).select("projectId domain").lean<Item[]>();
+    const activeKeys = new Set(actives.map((a) => keyOf(a.projectId, a.domain)));
+    return leadsExportCsv(me, rows, (l) => activeKeys.has(keyOf(l.projectId, l.accountDomain)), body.partial === true, "leads-selected.csv");
   }
 
   if (action === "exportAccounts") {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, Filter, Loader2, Minus, Plus, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronDown, Filter, Loader2, Minus, Plus, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import {
   FIT_BUCKETS, FUNDING_STAGES, MAU_BUCKETS, REVENUE_BUCKETS, SIZE_BUCKETS, STORE_BUCKETS,
@@ -413,20 +413,101 @@ export type LeadFilters = Record<string, string>;
 
 const splitPipe = (v?: string) => String(v || "").split("|").filter(Boolean);
 
-function DebouncedText({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
-  const [state, setState] = useState({ outer: value, text: value });
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const changeRef = useRef(onChange);
-  useEffect(() => { changeRef.current = onChange; }, [onChange]);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  if (state.outer !== value && state.text === state.outer) setState({ outer: value, text: value });
-  const set = (v?: string) => {
-    const t = v || "";
-    setState((s) => ({ ...s, text: t }));
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { setState({ outer: t, text: t }); changeRef.current(t); }, DEBOUNCE_MS);
+const TITLE_CACHE = new Map<string, Array<{ value: string; count: number }>>();
+
+export function TitlePicker({ value, onChange, source }: { value: string; onChange: (v: string) => void; source?: (q: string) => string }) {
+  const selected = splitPipe(value);
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState<{ key: string; items: Array<{ value: string; count: number }> } | null>(null);
+  const [active, setActive] = useState(0);
+  const box = useRef<HTMLDivElement | null>(null);
+  const input = useRef<HTMLInputElement | null>(null);
+  const listId = useId();
+  const typed = text.trim().toLowerCase();
+  const url = open && source ? source(typed) : "";
+  useEffect(() => {
+    if (!url) return;
+    const hit = TITLE_CACHE.get(url);
+    if (hit) { const t = window.setTimeout(() => setLoaded({ key: url, items: hit }), 0); return () => window.clearTimeout(t); }
+    let off = false;
+    const t = window.setTimeout(() => {
+      fetch(url, { cache: "no-store" }).then((r) => r.json()).then((j: { items?: Array<{ value: string; count: number }> }) => {
+        const items = j.items || [];
+        TITLE_CACHE.set(url, items);
+        if (TITLE_CACHE.size > 200) { const first = TITLE_CACHE.keys().next().value; if (first) TITLE_CACHE.delete(first); }
+        if (!off) setLoaded({ key: url, items });
+      }).catch(() => { if (!off) setLoaded({ key: url, items: [] }); });
+    }, 150);
+    return () => { off = true; window.clearTimeout(t); };
+  }, [url]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+  const loading = !!url && loaded?.key !== url;
+  const suggestions = loaded?.key === url ? loaded.items : (loaded?.items || []).filter((o) => o.value.includes(typed));
+  const rows: Array<{ value: string; count?: number; typedRow?: boolean }> = [
+    ...(typed && !suggestions.some((o) => o.value === typed) ? [{ value: typed, typedRow: true }] : []),
+    ...suggestions,
+  ];
+  const toggle = (v: string) => {
+    const next = selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v];
+    onChange(next.join("|"));
+    setText("");
+    setActive(0);
+    input.current?.focus();
   };
-  return <TextContains value={state.text} onChange={set} placeholder={placeholder} />;
+  return (
+    <div ref={box} className="space-y-2">
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {selected.map((t) => (
+            <span key={t} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1.5 rounded-md bg-[#FEF3EE] text-[12.5px] font-semibold text-[#A93D18]">
+              <span className="truncate">{t}</span>
+              <button type="button" onClick={() => toggle(t)} aria-label={`Remove ${t}`} className="grid place-items-center w-4 h-4 rounded text-[#C94C1E] hover:bg-[#C94C1E]/10"><X size={12} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className={cx("flex items-center gap-2 h-9 px-2.5 rounded-lg border bg-white", open ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : "border-slate-200")}>
+        <Search size={13} className="text-slate-400 shrink-0" />
+        <input ref={input} value={text} placeholder="Search for a job title" role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
+          onFocus={() => setOpen(true)}
+          onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(rows.length - 1, a + 1)); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
+            else if (e.key === "Enter") { e.preventDefault(); const row = rows[active]; if (row) toggle(row.value); }
+            else if (e.key === "Escape") setOpen(false);
+            else if (e.key === "Backspace" && !text && selected.length) onChange(selected.slice(0, -1).join("|"));
+          }}
+          className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
+        <button type="button" onClick={() => { setOpen((o) => !o); input.current?.focus(); }} aria-label={open ? "Close job titles" : "Open job titles"} className="text-slate-400 hover:text-slate-600">
+          <ChevronDown size={14} className={cx("transition-transform", open && "rotate-180")} />
+        </button>
+      </div>
+      {open && (
+        <div id={listId} role="listbox" className="max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-sm">
+          {rows.map((o, i) => {
+            const on = selected.includes(o.value);
+            return (
+              <button key={`${o.typedRow ? "t:" : ""}${o.value}`} type="button" role="option" aria-selected={on}
+                onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => toggle(o.value)}
+                className={cx("w-full flex items-center gap-2 px-3 py-2 text-left text-[13px]", i === active ? "bg-slate-50" : "", on ? "text-[#C94C1E] font-semibold" : "text-slate-700")}>
+                <span className="flex-1 min-w-0 truncate">{o.typedRow ? <>Any title containing <b className="text-slate-900">&ldquo;{o.value}&rdquo;</b></> : o.value}</span>
+                {on ? <Check size={13} className="shrink-0" /> : typeof o.count === "number" ? <span className="shrink-0 text-[11.5px] tabular-nums text-slate-400">{o.count.toLocaleString()}</span> : null}
+              </button>
+            );
+          })}
+          {loading && rows.length === 0 && <p className="flex items-center gap-2 px-3 py-2 text-[12.5px] text-slate-400"><Loader2 size={13} className="animate-spin" />Loading titles…</p>}
+          {!loading && rows.length === 0 && <p className="px-3 py-2 text-[12.5px] text-slate-400">Type a job title, like founder or marketing.</p>}
+        </div>
+      )}
+    </div>
+  );
 }
 
 const CONTACT_OPTS: Array<{ id: string; label: string; not?: string }> = [
@@ -435,10 +516,10 @@ const CONTACT_OPTS: Array<{ id: string; label: string; not?: string }> = [
   { id: "linkedin", label: "Has a LinkedIn profile" },
 ];
 
-export function LeadFilterSidebar({ value, onChange, account, onAccountChange, facets, options, owners, loading, className, onClose }: {
+export function LeadFilterSidebar({ value, onChange, account, onAccountChange, facets, options, owners, loading, className, onClose, titleSource }: {
   value: LeadFilters; onChange: (next: LeadFilters) => void; account: AccountFilters; onAccountChange: (next: AccountFilters) => void; facets?: FacetCounts;
   options?: { seniority?: FacetValue[]; countries?: FacetValue[]; statuses?: FacetValue[] };
-  owners?: Array<{ value: string; label: string }>; loading?: boolean; className?: string; onClose?: () => void;
+  owners?: Array<{ value: string; label: string }>; loading?: boolean; className?: string; onClose?: () => void; titleSource?: (q: string) => string;
 }) {
   const set = (patch: LeadFilters) => {
     const next = { ...value, ...patch };
@@ -452,7 +533,7 @@ export function LeadFilterSidebar({ value, onChange, account, onAccountChange, f
   const toggleHas = (o: (typeof CONTACT_OPTS)[number]) => set({ has: (has.includes(o.id) ? has.filter((x) => x !== o.id) : [...has.filter((x) => x !== o.not), o.id]).join("|") });
   const facetsLoading = !!loading && !options;
   const extra: ExtraSection[] = [
-    { id: "title", title: "Job title", count: value.title ? 1 : 0, onClear: () => clear("title"), body: <DebouncedText value={value.title || ""} onChange={(v) => set({ title: v })} placeholder="e.g. Marketing, Founder" /> },
+    { id: "title", title: "Job title", count: listOf("title").length, onClear: () => clear("title"), body: <TitlePicker value={value.title || ""} onChange={(v) => set({ title: v })} source={titleSource} /> },
     { id: "seniority", title: "Seniority", count: listOf("seniority").length, onClear: () => clear("seniority"), body: <FacetList options={options?.seniority || []} selected={listOf("seniority")} onChange={setList("seniority")} loading={facetsLoading} /> },
     { id: "personLocation", title: "Person location", count: listOf("country").length, onClear: () => clear("country"), body: <FacetList options={options?.countries || []} selected={listOf("country")} onChange={setList("country")} searchable placeholder="Search locations" loading={facetsLoading} /> },
     { id: "contact", title: "Contact details", count: has.length, onClear: () => clear("has"), body: <div className="-mx-1 px-1">{CONTACT_OPTS.map((o) => <OptionRow key={o.id} label={o.label} on={has.includes(o.id)} onToggle={() => toggleHas(o)} />)}</div> },

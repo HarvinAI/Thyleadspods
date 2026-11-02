@@ -19,6 +19,7 @@ import { walletOf } from "@/lib/enterprise/reveal";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import { chargeLeadExport, fromBuildLead } from "@/lib/enterprise/export-credits";
+import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, accountFilterQuery, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
@@ -52,7 +53,8 @@ type LiteLead = { key: string; accountDomain: string; input?: Record<string, str
 
 async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<string, unknown>) {
   const lst = (k: string) => (sp.get(k) || "").split("|").map((x) => x.trim()).filter(Boolean);
-  const titleQ = (sp.get("title") || "").toLowerCase().split(",").map((t) => t.trim()).filter(Boolean);
+  const titleQ = splitTitles(sp.get("title"));
+  const titleOk = titleMatcher(titleQ);
   const companyQ = (sp.get("company") || "").toLowerCase().trim();
   const seniors = lst("seniority"), countries = lst("country"), has = lst("has");
   const af = parseFilters(sp.get("f"));
@@ -69,7 +71,7 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
   const v = (l: LiteLead, k: string) => String(l.input?.[k] || l.enriched?.[k] || "").trim();
   const where = (l: LiteLead) => v(l, "person_country") || v(l, "person_location") || v(l, "person_city");
   const leadOk = (l: LiteLead) => {
-    if (titleQ.length && !titleQ.some((t) => v(l, "job_title").toLowerCase().includes(t))) return false;
+    if (!titleOk(v(l, "job_title"))) return false;
     if (companyQ) { const r = rowBy.get(l.accountDomain); if (![r?.name, l.accountDomain, v(l, "company_name")].some((x) => String(x || "").toLowerCase().includes(companyQ))) return false; }
     if (seniors.length && !seniors.includes(seniorityOf(v(l, "job_title")))) return false;
     if (countries.length && !countries.includes(where(l))) return false;
@@ -166,6 +168,11 @@ export async function GET(req: NextRequest) {
   const run = await BuildRun.findOne({ id }).lean<RunDoc | null>();
   if (!run || !canSee(m, run)) return bad("Build not found", 404);
 
+  if (view === "titles") {
+    const rows = await BuildLead.find({ runId: id }).select("input.job_title enriched.job_title").limit(20000).lean<Array<{ input?: Record<string, string>; enriched?: Record<string, string> }>>();
+    return NextResponse.json({ items: titleSuggestions(rows.map((l) => String(l.input?.job_title || l.enriched?.job_title || "")), sp.get("q") || "") });
+  }
+
   if (view === "run") {
     if (run.status === "queued" || run.status === "running") runOnce(`build:${id}`, 3000, () => advance(id));
     return NextResponse.json({ run: runOut(run, ws.get(run.projectId) || "") });
@@ -208,10 +215,10 @@ export async function GET(req: NextRequest) {
           fields: { job_title: cellOf(v(l, "job_title")), linkedin_url: cellOf(v(l, "linkedin_url")), email: cellOf(v(l, "email")), phone: cellOf(v(l, "phone")) },
         })) });
       }
-      const exportable = allRows;
-      if (exportable.length === 0) return bad("There are no leads to export.");
-      const denied = await chargeLeadExport(run.companyId, m.email, exportable.map(fromBuildLead));
-      if (denied) return denied;
+      if (allRows.length === 0) return bad("There are no leads to export.");
+      const paid = await chargeLeadExport(run.companyId, m.email, allRows.map(fromBuildLead), { partial: sp.get("partial") === "1" });
+      if (paid.denied) return paid.denied;
+      const exportable = paid.skipped ? allRows.filter((_, i) => paid.keep[i]) : allRows;
       const prof = LEAD_FIELDS.filter((f) => f.profile && run.profileFields?.leads?.includes(f.key));
       const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", ...prof.map((f) => f.label), "Source"],
         exportable.map((l) => [cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "job_title"), v(l, "email"), v(l, "phone"), v(l, "linkedin_url"), cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")), l.accountDomain, ...prof.map((f) => v(l, f.key)), l.source === "found" ? "Found by Harvin" : "Your sheet"]));
@@ -285,8 +292,10 @@ export async function GET(req: NextRequest) {
       const none = (path: string) => ({ $or: [{ [path]: { $exists: false } }, { [path]: { $in: ["", null] } }] });
       and.push({ $or: [{ source: "discovered", ...has(`input.${k}`) }, { source: "discovered", ...has(`enriched.${k}`) }, { source: { $ne: "discovered" }, ...has(`enriched.${k}`), ...none(`input.${k}`) }] });
     }
-    if (q) and.push({ $or: [{ domain: { $regex: escRx(q), $options: "i" } }, { name: { $regex: escRx(q), $options: "i" } }] });
+    const qClause = q ? { $or: [{ domain: { $regex: escRx(q), $options: "i" } }, { name: { $regex: escRx(q), $options: "i" } }] } : null;
+    if (qClause) and.push(qClause);
     if (and.length) base.$and = and;
+    const countClauses = qClause ? [...colClauses, qClause] : colClauses;
     if (sp.get("all") === "1" || sp.get("format") === "csv") {
       const allAccts = await BuildAccount.find(base).sort({ score: -1, name: 1 }).limit(20000).lean<Array<{ domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; excluded: string }>>();
       const leadCounts = new Map((await BuildLead.aggregate<{ _id: string; n: number }>([{ $match: { runId: id } }, { $group: { _id: "$accountDomain", n: { $sum: 1 } } }])).map((x) => [x._id, x.n]));
@@ -337,9 +346,9 @@ export async function GET(req: NextRequest) {
       if (en) return { value: en, state: "enriched" };
       return { value: "", state: "missing" };
     };
-    const [counts] = await Promise.all([
+    const [counts, filteredLeads] = await Promise.all([
       BuildAccount.aggregate<{ _id: null; all: number; fit: number; medium: number; low: number; notRelevant: number; review: number; excluded: number; added: number }>([
-        { $match: colClauses.length ? { runId: id, $and: colClauses } : { runId: id } },
+        { $match: countClauses.length ? { runId: id, $and: countClauses } : { runId: id } },
         { $addFields: { inList: { $eq: ["$excluded", ""] }, isPassed: { $eq: ["$passed", true] }, scored: { $ne: [{ $ifNull: ["$score", null] }, null] } } },
         { $group: {
           _id: null,
@@ -353,6 +362,9 @@ export async function GET(req: NextRequest) {
           added: { $sum: { $cond: ["$addedToTal", 1, 0] } },
         } },
       ]),
+      countClauses.length
+        ? BuildAccount.distinct("domain", { runId: id, excluded: "", $and: countClauses }).then((domains) => BuildLead.countDocuments({ runId: id, accountDomain: { $in: domains.map(String) } }))
+        : Promise.resolve(null),
     ]);
     const allAccts = await BuildAccount.find({ runId: id, excluded: "" }).select("source input enriched").lean<Array<{ source: string; input?: Record<string, string>; enriched?: Record<string, string> }>>();
     const allLeads = await BuildLead.find({ runId: id }).select("source input enriched").lean<Array<{ source: string; input?: Record<string, string>; enriched?: Record<string, string> }>>();
@@ -378,6 +390,7 @@ export async function GET(req: NextRequest) {
       accountFields: listAccountFields(run).map((f) => ({ key: f.key, label: f.label, extra: !!f.extra, inRun: f.inRun })),
       leadFields: LEAD_FIELDS.filter((f) => !["first_name", "last_name", "company_name", "company_domain"].includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
       counts: counts[0] || { all: 0, fit: 0, medium: 0, low: 0, notRelevant: 0, review: 0, excluded: 0, added: 0 },
+      filteredLeads,
       facets,
       total, page: p, pages, per,
       items: accts.map((a) => ({

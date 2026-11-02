@@ -9,8 +9,25 @@ type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: numb
 type Row = { _id: string; kind: "email" | "phone"; status: string; value: string; credits: number; source: string; actor: string; name: string; title: string; company: string; updatedAt: string };
 type Used = { _id: { kind: string; actor: string }; credits: number; count: number };
 
+const PREVIEW = 8;
+const credits = (n: number) => `${n.toLocaleString()} credit${n === 1 ? "" : "s"}`;
+
+function ago(iso: string): string {
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return "";
+  const mins = Math.round((Date.now() - t) / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
 export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
   const [data, setData] = useState<{ wallet: Wallet; recent: Row[]; used: Used[] } | null>(null);
+  const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     let off = false;
     fetch(`/api/enterprise/credits?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
@@ -34,20 +51,27 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><Coins size={17} className="text-[#C94C1E]" /> Credits &amp; reveals</h3>
-          <p className="text-[12.5px] text-slate-500 mt-0.5">{CREDIT_RULES_TEXT.join(" ")}</p>
+          <p className="text-[12.5px] leading-relaxed text-slate-500 mt-1 max-w-3xl">{CREDIT_RULES_TEXT.join(" ")}</p>
         </div>
         <div className="text-right">
           <p className="text-[26px] leading-none font-bold text-slate-900 tabular-nums">{w.balance.toLocaleString()}</p>
           <p className="text-[12px] text-slate-500 mt-1">credits left</p>
         </div>
       </div>
-      <div className="mt-4">
-        <div className="flex items-center justify-between text-[12.5px] text-slate-600">
-          <span>{month} allowance</span>
-          <span className="tabular-nums">{usedAllowance.toLocaleString()} of {w.monthlyAllowance.toLocaleString()} used{w.topupLeft ? ` · ${w.topupLeft.toLocaleString()} top-up credits` : ""}</span>
+      {w.monthlyAllowance > 0 ? (
+        <div className="mt-4">
+          <div className="flex items-center justify-between text-[12.5px] text-slate-600">
+            <span>{month} allowance</span>
+            <span className="tabular-nums">{usedAllowance.toLocaleString()} of {w.monthlyAllowance.toLocaleString()} used{w.topupLeft ? ` · ${credits(w.topupLeft)} from top-ups` : ""}</span>
+          </div>
+          <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${pct}%` }} /></div>
         </div>
-        <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${pct}%` }} /></div>
-      </div>
+      ) : (
+        <div className="mt-4 flex flex-wrap gap-2 text-[12.5px]">
+          <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-slate-100 text-slate-600">{month}</span>
+          <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[#FEF3EE] font-semibold text-[#A93D18] tabular-nums">{credits(w.topupLeft)} from top-ups</span>
+        </div>
+      )}
       {byActor.size > 0 && (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-[13px] min-w-[480px]">
@@ -63,18 +87,32 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
         </div>
       )}
       {data.recent.length > 0 && (
-        <details className="mt-4">
-          <summary className="cursor-pointer text-[13px] font-semibold text-slate-700">Recent reveals ({data.recent.length})</summary>
-          <ul className="mt-2 divide-y divide-slate-100 text-[13px]">
-            {data.recent.slice(0, 50).map((r) => (
-              <li key={r._id} className="py-2 flex items-center gap-3">
-                {r.kind === "email" ? <Mail size={14} className="text-slate-400 shrink-0" /> : <Phone size={14} className="text-slate-400 shrink-0" />}
-                <span className="min-w-0 flex-1 truncate"><b className="font-semibold text-slate-800">{r.name || "Contact"}</b>{r.company ? ` · ${r.company}` : ""} <span className="text-slate-400">by {r.actor}</span></span>
-                <span className="text-slate-500 tabular-nums shrink-0">{r.status === "pending" ? "finding…" : `${r.credits} cr`}</span>
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <p className="text-[13.5px] font-bold text-slate-900">Recent reveals <span className="ml-1 font-semibold text-slate-400 tabular-nums">{data.recent.length}</span></p>
+            {data.recent.length > PREVIEW && (
+              <button type="button" onClick={() => setShowAll((v) => !v)} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline underline-offset-2">
+                {showAll ? "Show less" : `Show all ${data.recent.length}`}
+              </button>
+            )}
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {data.recent.slice(0, showAll ? 100 : PREVIEW).map((r) => (
+              <li key={r._id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 py-2.5">
+                <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-md text-[11.5px] font-semibold ${r.kind === "email" ? "bg-sky-50 text-sky-700" : "bg-violet-50 text-violet-700"}`}>
+                  {r.kind === "email" ? <Mail size={12} /> : <Phone size={12} />}{r.kind === "email" ? "Email" : "Phone"}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] text-slate-800"><span className="font-semibold">{r.name || "Contact"}</span>{r.company ? <span className="text-slate-500"> · {r.company}</span> : null}</p>
+                  <p className="truncate text-[11.5px] text-slate-400">{[r.title, r.actor ? `by ${r.actor}` : "", ago(r.updatedAt)].filter(Boolean).join(" · ")}</p>
+                </div>
+                {r.status === "pending"
+                  ? <span className="inline-flex items-center h-6 px-2 rounded-full bg-amber-50 text-[11.5px] font-semibold text-amber-700">Finding…</span>
+                  : <span className="inline-flex items-center h-6 px-2 rounded-full bg-slate-100 text-[11.5px] font-semibold text-slate-700 tabular-nums">{credits(r.credits)}</span>}
               </li>
             ))}
           </ul>
-        </details>
+        </div>
       )}
     </Card>
   );

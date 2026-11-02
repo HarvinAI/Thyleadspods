@@ -8,6 +8,7 @@ import {
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { LinkedInGlyph, Pager, downloadCsvOrError } from "@/components/enterprise/sdr/accounts/ui";
+import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import { Btn, Checkbox, ColResizer, EnrichColumnsButton, SortLabel, EnrichCompanies, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
@@ -37,7 +38,7 @@ type Cover = { key: string; label: string; before: number; harvin: number; total
 type Results = {
   coverage?: { accounts: Cover[]; leads: Cover[]; accountTotal: number; leadTotal: number };
   run: Run; accountFields: Array<{ key: string; label: string; extra?: boolean; inRun?: boolean }>; leadFields: Array<{ key: string; label: string }>;
-  counts: { all: number; fit: number; medium?: number; low?: number; notRelevant?: number; review?: number; excluded: number; added: number }; total: number; page: number; pages: number; per: number; items: Item[];
+  counts: { all: number; fit: number; medium?: number; low?: number; notRelevant?: number; review?: number; excluded: number; added: number }; filteredLeads?: number | null; total: number; page: number; pages: number; per: number; items: Item[];
   facets?: FacetCounts;
 };
 
@@ -197,6 +198,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const [busy, setBusy] = useState(false);
   const [allBusy, setAllBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const creditExport = useCreditExport(ctx.actor, ctx.say);
   const [colPrefs, setColPrefs] = useState<{ on: string[]; off: string[] }>({ on: [], off: [] });
   const colPrefKey = `db.list.cols.${ctx.actor}`;
   useEffect(() => {
@@ -222,7 +224,9 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   }
   async function exportBuild(kind: "results" | "leads") {
     setExportOpen(false);
-    const err = await downloadCsvOrError(resultsUrl(kind, { format: "csv" }), `${run.name || "build"}-${kind === "results" ? "accounts" : "leads"}.csv`);
+    const fileName = `${run.name || "build"}-${kind === "results" ? "accounts" : "leads"}.csv`;
+    if (kind === "leads") { await creditExport.run((partial) => fetch(resultsUrl(kind, { ...leadParams, format: "csv", ...(partial ? { partial: "1" } : {}) }), { cache: "no-store" }), fileName); return; }
+    const err = await downloadCsvOrError(resultsUrl(kind, { format: "csv" }), fileName);
     if (err) ctx.say(false, err);
   }
   useEffect(() => {
@@ -245,6 +249,10 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const loadingKey = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per), ...(fParam ? { f: fParam } : {}), ...(sort ? { sort } : {}) }).toString();
   const c = data?.counts;
   const leadsFound = run.counts.leadsFound || 0;
+  const acctFiltered = !!debQ || !!fParam;
+  const leadFiltered = Object.values(leadF).some(Boolean) || !!leadAfParam;
+  const shownLeads = filter === "leads" && (leadFiltered || !!debQ) && typeof leadMeta.total === "number" ? leadMeta.total
+    : acctFiltered && typeof data?.filteredLeads === "number" ? data.filteredLeads : leadsFound;
 
   async function addColumns(keys: string[]): Promise<boolean> {
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "addColumns", id, columns: keys }) }).catch(() => null);
@@ -282,10 +290,10 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   return (
     <div>
       <div className="grid grid-cols-3 gap-4 mb-4">
-        {run.discover && run.discover.totalMatches > (c?.all ?? 0) && !run.discover.exhausted
+        {!acctFiltered && run.discover && run.discover.totalMatches > (c?.all ?? 0) && !run.discover.exhausted
           ? kpi("Matching companies", run.discover.totalMatches, "all")
           : kpi("Accounts", c?.all ?? "…", "all")}
-        {kpi("Leads found", leadsFound, "leads")}
+        {kpi("Leads found", shownLeads, "leads")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded")}
       </div>
       {run.leadMode === "selected" && !run.counts.leadsFound && (
@@ -298,7 +306,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
 
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
       {filter === "leads" && sideOpen && (
-        <LeadFilterSidebar value={leadF} onChange={setLeadF} account={leadAf} onAccountChange={setLeadAf} facets={leadMeta.facets} options={leadMeta.options} loading={!leadMeta.options} onClose={() => setSideOpen(false)} />
+        <LeadFilterSidebar value={leadF} onChange={setLeadF} account={leadAf} onAccountChange={setLeadAf} facets={leadMeta.facets} options={leadMeta.options} loading={!leadMeta.options} onClose={() => setSideOpen(false)} titleSource={(t) => `/api/data-building/builds?${new URLSearchParams({ actor: ctx.actor, view: "titles", id, q: t }).toString()}`} />
       )}
       {filter !== "leads" && sideOpen && (
         <FilterSidebar value={filters} onChange={applyFilters} facets={data?.facets} loading={loadedKey !== loadingKey} onClose={() => setSideOpen(false)} defaultOpen={["industry"]}
@@ -442,6 +450,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
       </section>
       </div>
 
+      {creditExport.modal}
       {leadForm && <LeadDetailsModal run={run} count={picked.size} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
       {filter !== "leads" && picked.size > 0 && (
         <div className="sticky bottom-4 z-30 mt-5 flex justify-center" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
@@ -470,7 +479,7 @@ function SourceChip({ source, tier }: { source: string; tier: string }) {
 
 type LeadRow = { key: string; source: string; tier: string; name: string; photo?: string; accountDomain: string; accountName: string; accountEmployees: string; fields: Record<string, Cell> };
 
-type LeadMeta = { options?: { seniority?: Array<{ value: string; count: number }>; countries?: Array<{ value: string; count: number }>; statuses?: Array<{ value: string; count: number }> }; facets?: FacetCounts };
+type LeadMeta = { total?: number; options?: { seniority?: Array<{ value: string; count: number }>; countries?: Array<{ value: string; count: number }>; statuses?: Array<{ value: string; count: number }> }; facets?: FacetCounts };
 
 function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string; q: string; run: Run; params: Record<string, string>; onMeta: (m: LeadMeta) => void }) {
   const cw = useColumnWidths("list-people");
@@ -493,7 +502,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
   useEffect(() => {
     let off = false;
     const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, page: String(page), per: String(per), ...JSON.parse(pKey) });
-    fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).then((j) => { if (!off && j.items) { setData(j); onMeta({ options: j.options, facets: j.facets }); } }).catch(() => null);
+    fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).then((j) => { if (!off && j.items) { setData(j); onMeta({ total: j.total, options: j.options, facets: j.facets }); } }).catch(() => null);
     return () => { off = true; };
   }, [ctx.actor, id, q, page, per, pKey, onMeta]);
   const items = data?.items || [];

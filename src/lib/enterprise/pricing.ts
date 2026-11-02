@@ -18,9 +18,7 @@ export const PLAN_TIERS: PlanTier[] = [
 ];
 
 export const CREDIT_RULES_TEXT = [
-  "Finding companies and leads is free.",
-  `A verified email costs ${CREDIT_RATES.verifiedEmail} credits and a direct or mobile phone ${CREDIT_RATES.phone}, only when one is found.`,
-  `Premium company data costs ${CREDIT_RATES.premiumField} credit per field per company, only for fields that come back.`,
-  `Exporting a lead with no purchased email or phone costs ${CREDIT_RATES.leadExport} credit, once per lead. Re-exports and company-only exports are free.`,
-  `Signal monitoring costs ${CREDIT_RATES.signalMonitorMonth} credits per company per month while it is on.`,
+  "Finding companies and leads is included.",
+  `Credits are used only when Harvin returns paid data or monitoring: ${CREDIT_RATES.verifiedEmail} for a verified email, ${CREDIT_RATES.phone} for a direct/mobile phone, ${CREDIT_RATES.premiumField} per premium company field, ${CREDIT_RATES.leadExport} per exported lead without purchased contact data, and ${CREDIT_RATES.signalMonitorMonth} per company/month for signal monitoring.`,
+  "Failed lookups and re-exports are not charged.",
 ];

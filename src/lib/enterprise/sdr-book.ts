@@ -13,6 +13,7 @@ import { normalizeDomain, normalizeCompanyName } from "@/lib/accounts-domain";
 import { normalizeCategory } from "@/lib/lead-status";
 import type { SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
+import { markStale } from "@/lib/enterprise/db-warm";
 
 export type AccountStage = "Not Started" | "In Sequence" | "In Campaign" | "Engaged" | "Meeting Booked";
 export const ACCOUNT_STAGES: AccountStage[] = ["Not Started", "In Sequence", "In Campaign", "Engaged", "Meeting Booked"];
@@ -156,7 +157,7 @@ function emailDomain(email: string): string {
 }
 
 const TTL_MS = 20_000;
-const STALE_MS = 15 * 60_000;
+const STALE_MS = 24 * 60 * 60_000;
 const CACHE = new Map<string, { at: number; value: unknown }>();
 const LOADING = new Map<string, Promise<unknown>>();
 
@@ -180,7 +181,7 @@ export async function cachedBook<T>(key: string, fresh: boolean, load: () => Pro
   if (!fresh && hit) {
     const age = Date.now() - hit.at;
     if (age < TTL_MS) return hit.value as T;
-    if (stale && age < STALE_MS) { reload(key, load).catch(() => undefined); return hit.value as T; }
+    if (stale && age < STALE_MS) { reload(key, load).catch(() => undefined); markStale(); return hit.value as T; }
   }
   return reload(key, load);
 }

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Download, Search, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { Pager, downloadCsvOrError } from "@/components/enterprise/sdr/accounts/ui";
+import { Pager } from "@/components/enterprise/sdr/accounts/ui";
+import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import { Btn, Checkbox, ColResizer, LinkedInLink, PersonAvatar, SelectAllBar, SortLabel, TableShell, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import { FilterToggleButton, LeadFilterSidebar, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
@@ -44,6 +45,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   const [build, setBuild] = useState("");
   const [allBusy, setAllBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const creditExport = useCreditExport(ctx.actor, ctx.say);
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
   const query: Record<string, string | number> = { view: "dbleads", segment, q: debQ, contact, sort, page, per, build, ...lf, f: fParam };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
@@ -64,20 +66,15 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   async function exportCsv(onlySelected: boolean) {
     setExportOpen(false);
     if (onlySelected) {
-      const chosen = Array.from(picked.values());
-      if (chosen.length === 0) { ctx.say(false, "Select leads to export."); return; }
-      const list = chosen.filter((l) => !!(String(l.email || "").trim() || String(l.phone || "").trim()));
-      if (list.length === 0) { ctx.say(false, "No leads to export yet. Reveal a lead's email or phone first, then export it."); return; }
-      const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-      const csv = [["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Location", "Owner"], ...list.map((l) => [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, l.location, l.owner])].map((r) => r.map((x) => esc(String(x || ""))).join(",")).join("\n");
-      const href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-      const a = document.createElement("a"); a.href = href; a.download = "leads-selected.csv"; document.body.appendChild(a); a.click(); a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
-      if (list.length < chosen.length) ctx.say(true, `Exported ${list.length.toLocaleString()} of ${chosen.length.toLocaleString()} leads. The rest have no revealed email or phone yet.`);
+      const ids = Array.from(picked.keys());
+      if (ids.length === 0) { ctx.say(false, "Select leads to export."); return; }
+      await creditExport.run((partial) => fetch("/api/data-building", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: ctx.actor, action: "exportLeads", ids, partial }),
+      }), "leads-selected.csv");
       return;
     }
-    const err = await downloadCsvOrError(urlFor({ format: "csv" }), "leads.csv");
-    if (err) ctx.say(false, err);
+    await creditExport.run((partial) => fetch(urlFor({ format: "csv", ...(partial ? { partial: "1" } : {}) }), { cache: "no-store" }), "leads.csv");
   }
   const rows = data?.items || [];
   const st = data?.stats;
@@ -92,6 +89,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
 
   return (
     <div>
+      {creditExport.modal}
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
       <div className="flex flex-wrap items-stretch gap-3 mb-4">
         <DbStat label="Total people discovered" value={st?.all} active={segment === "all"} onClick={() => { setSegment("all"); setPage(1); }} />
@@ -100,7 +98,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
 
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
         {sideOpen && (
-          <LeadFilterSidebar value={lf} onChange={(next) => { setLf(next); setPage(1); }} account={af} onAccountChange={(next) => { setAf(next); setPage(1); }} facets={data?.facets} options={data?.options} loading={loading} onClose={() => setSideOpen(false)}
+          <LeadFilterSidebar value={lf} onChange={(next) => { setLf(next); setPage(1); }} account={af} onAccountChange={(next) => { setAf(next); setPage(1); }} facets={data?.facets} options={data?.options} loading={loading} onClose={() => setSideOpen(false)} titleSource={(t) => `/api/data-building?${new URLSearchParams({ actor: ctx.actor, view: "titles", q: t }).toString()}`}
             owners={data?.head ? (data.projects || []).map((p) => ({ value: p.id, label: p.clientName })) : undefined} />
         )}
         <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -130,7 +128,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                     <>
                       <div className="fixed inset-0 z-20" onClick={() => setExportOpen(false)} />
                       <div className="absolute right-0 mt-1.5 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
-                        <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-slate-500">Free · only leads with a revealed email or phone</p>
+                        <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-slate-500">Revealed contacts are free · others use 1 credit, once</p>
                         <button type="button" onClick={() => void exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
                         <button type="button" onClick={() => void exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected only ({picked.size})</button>
                       </div>
