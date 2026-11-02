@@ -1074,7 +1074,11 @@ async function handleGet(req: NextRequest) {
     return NextResponse.json({
       ...base,
       stats: { leads: rows.length, accounts: activeKeys.size, accountsWithLeads, withEmail: rows.filter((l) => l.email).length, withPhone: rows.filter((l) => l.phone).length },
-      kpis: { engaged: statusKpi("Engaged"), interested: statusKpi("Interested"), notInterested: statusKpi("Not Interested"), meetings: statusKpi("Meeting Booked") },
+      kpis: { total: (() => {
+        const cur = narrowed.rows.filter((l) => at(l.addedAt) >= end - 30 * DAY).length;
+        const prev = narrowed.rows.filter((l) => { const t = at(l.addedAt); return t >= end - 60 * DAY && t < end - 30 * DAY; }).length;
+        return { value: narrowed.rows.length, delta: prev > 0 ? Math.round(((cur - prev) / prev) * 100) : cur > 0 ? 100 : 0 };
+      })(), engaged: statusKpi("Engaged"), interested: statusKpi("Interested"), notInterested: statusKpi("Not Interested"), meetings: statusKpi("Meeting Booked") },
       statuses: countBy(rows, (l) => l.status),
       options: leadOptions(rows, universe),
       facets: narrowed.facets,

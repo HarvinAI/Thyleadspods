@@ -18,7 +18,7 @@ type Resp = Base & {
   stats: { leads: number; accounts: number; accountsWithLeads: number; withEmail: number; withPhone: number };
   statuses: Option[];
   facets?: FacetCounts;
-  kpis?: { engaged: Kpi; interested: Kpi; notInterested: Kpi; meetings: Kpi };
+  kpis?: { total?: Kpi; engaged: Kpi; interested: Kpi; notInterested: Kpi; meetings: Kpi };
   options?: { seniority: Array<{ value: string; count: number }>; countries: Array<{ value: string; count: number }>; industries: Array<{ value: string; count: number }>; statuses: Array<{ value: string; count: number }> };
   total: number; page: number; pages: number; per: number; items: Lead[];
 };
@@ -75,7 +75,8 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
   return (
     <div>
       {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
-      <div className="grid grid-cols-2 @min-[1000px]:grid-cols-4 gap-4 mb-5">
+      <div className="grid grid-cols-2 @min-[700px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
+        {card("Total Leads", data?.kpis?.total, "")}
         {card("Engaged Leads", data?.kpis?.engaged, "Engaged")}
         {card("Interested Leads", data?.kpis?.interested, "Interested")}
         {card("Not Interested", data?.kpis?.notInterested, "Not Interested", true)}
