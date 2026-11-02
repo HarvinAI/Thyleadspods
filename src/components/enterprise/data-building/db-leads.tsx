@@ -148,7 +148,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                 <tr>
                   <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
                     onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-                  <th className={stickyTh(1)} style={cw.colStyle("person")}>{head("Person", "name")}<ColResizer {...cw.handle("person")} /></th>
+                  <th className={stickyTh(1)} style={cw.colStyle("person")}>{head("Full Name", "name")}<ColResizer {...cw.handle("person")} /></th>
                   <th className={thCls} style={cw.colStyle("first")}>First Name<ColResizer {...cw.handle("first")} /></th>
                   <th className={thCls} style={cw.colStyle("last")}>Last Name<ColResizer {...cw.handle("last")} /></th>
                   <th className={thCls} style={cw.colStyle("company")}>{head("Company", "company")}<ColResizer {...cw.handle("company")} /></th>
