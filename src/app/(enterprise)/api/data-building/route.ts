@@ -402,20 +402,27 @@ function leadMatcher(sp: URLSearchParams, q: string, universe: Map<string, Unive
 
 const LEAD_ACCOUNT_ROWS = new Map<string, { at: number; rowBy: Map<string, FilterRow>; facets: ReturnType<typeof facetsExcludingSelf> }>();
 const LEAD_ACCOUNT_ROWS_MS = 30_000;
+const LEAD_ROWS_REFRESHING = new Set<string>();
 
 async function leadAccountFilter(me: SdrIdentity, universe: Map<string, UniverseEntry>, sp: URLSearchParams, leads: LeadLike[], fitBy: Map<string, FitBucket | null>, fresh: boolean) {
   const af = parseFilters(sp.get("f"));
   const keys = Array.from(new Set(leads.map((l) => keyOf(l.projectId, l.accountDomain))));
   const fitSig = keys.reduce((n, k) => n + (fitBy.get(k) === "strong" ? 3 : fitBy.get(k) === "low" ? 1 : 2), 0);
   const memoKey = `${me.companyId}|${me.email}|${me.projectIds.join(",")}|${keys.length}|${fitSig}`;
-  let memo = fresh ? undefined : LEAD_ACCOUNT_ROWS.get(memoKey);
-  if (!memo || Date.now() - memo.at > LEAD_ACCOUNT_ROWS_MS) {
+  const rebuild = async () => {
     const dv = await discoverValues(me.companyId, keys.map((k) => universe.get(k)).filter((u): u is UniverseEntry => !!u), fresh);
     const built = new Map<string, FilterRow>();
     for (const k of keys) { const u = universe.get(k); if (u) built.set(k, accountFilterRow(u, dv.get(k) || {}, fitBy.get(k) ?? null)); }
-    memo = { at: Date.now(), rowBy: built, facets: facetsExcludingSelf(Array.from(built.values()), {}) };
-    LEAD_ACCOUNT_ROWS.set(memoKey, memo);
+    const next = { at: Date.now(), rowBy: built, facets: facetsExcludingSelf(Array.from(built.values()), {}) };
+    LEAD_ACCOUNT_ROWS.set(memoKey, next);
     if (LEAD_ACCOUNT_ROWS.size > 100) { const first = LEAD_ACCOUNT_ROWS.keys().next().value; if (first) LEAD_ACCOUNT_ROWS.delete(first); }
+    return next;
+  };
+  let memo = fresh ? undefined : LEAD_ACCOUNT_ROWS.get(memoKey);
+  if (!memo) memo = await rebuild();
+  else if (Date.now() - memo.at > LEAD_ACCOUNT_ROWS_MS && !LEAD_ROWS_REFRESHING.has(memoKey)) {
+    LEAD_ROWS_REFRESHING.add(memoKey);
+    rebuild().catch(() => undefined).finally(() => LEAD_ROWS_REFRESHING.delete(memoKey));
   }
   const rowBy = memo.rowBy;
   const allFacets = memo.facets;
@@ -481,6 +488,21 @@ const CANDIDATE_BASE = new Map<string, { at: number; fp: string; value: Promise<
 const CANDIDATE_FRESH_MS = 30_000;
 const CANDIDATE_STALE_MS = 24 * 60 * 60_000;
 
+type LeadRec = Item & { state?: string; score?: number; status?: string };
+const LEAD_RECS = new Map<string, { fp: string; value: Promise<LeadRec[]> }>();
+
+async function leadRecs(me: SdrIdentity, fresh: boolean): Promise<LeadRec[]> {
+  const key = `${me.companyId}|${me.projectIds.join(",")}`;
+  const fp = await talFingerprint(me);
+  const hit = LEAD_RECS.get(key);
+  if (!fresh && hit && hit.fp === fp) return hit.value;
+  const value = TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds } }).select("projectId domain state score status").lean<LeadRec[]>().exec();
+  LEAD_RECS.set(key, { fp, value });
+  value.catch(() => { if (LEAD_RECS.get(key)?.value === value) LEAD_RECS.delete(key); });
+  if (LEAD_RECS.size > 60) { const first = LEAD_RECS.keys().next().value; if (first) LEAD_RECS.delete(first); }
+  return value;
+}
+
 const SUMMARY_CACHE = new Map<string, { at: number; fp: string; value: Awaited<ReturnType<typeof summary>>; refreshing?: boolean }>();
 
 async function cachedSummary(me: SdrIdentity, universe: Map<string, UniverseEntry>) {
@@ -512,9 +534,10 @@ async function talFingerprint(me: SdrIdentity): Promise<string> {
 function candidateBase(key: string, fp: string, fresh: boolean, build: () => Promise<CandidateBase>): Promise<CandidateBase> {
   const hit = CANDIDATE_BASE.get(key);
   const now = Date.now();
-  if (!fresh && hit && hit.fp === fp && now - hit.at < CANDIDATE_STALE_MS) {
-    if (now - hit.at > CANDIDATE_FRESH_MS) markStale();
-    if (now - hit.at > CANDIDATE_FRESH_MS && !hit.refreshing) {
+  if (!fresh && hit && now - hit.at < CANDIDATE_STALE_MS) {
+    const old = hit.fp !== fp || now - hit.at > CANDIDATE_FRESH_MS;
+    if (old) markStale();
+    if (old && !hit.refreshing) {
       hit.refreshing = true;
       build().then((v) => { CANDIDATE_BASE.set(key, { at: Date.now(), fp, value: Promise.resolve(v) }); }).catch(() => { hit.refreshing = false; });
     }
@@ -971,7 +994,7 @@ async function handleGet(req: NextRequest) {
   }
 
   if (view === "dbleads") {
-    const recs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds } }).select("projectId domain state score status").lean<Array<Item & { state?: string; score?: number; status?: string }>>();
+    const recs = await leadRecs(me, fresh);
     const stateBy = new Map(recs.map((r) => [keyOf(r.projectId, r.domain), r.state || "candidate"]));
     const book = await loadLeadBook(me, fresh, true);
     const seg = sp.get("segment") || "all";
