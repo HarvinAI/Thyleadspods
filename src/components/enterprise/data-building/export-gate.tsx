@@ -75,8 +75,7 @@ export function useCreditExport(actor: string, say: Say) {
       <div className="space-y-3 text-[14px] leading-relaxed text-slate-700">
         <p>{short.message || `You have insufficient credits. Only ${contacts(short.exportable)} of ${short.total.toLocaleString()} will be exported. Please add more credits to export the entire list.`}</p>
         <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-500">
-          Each exported company uses 1 credit and each lead without a revealed email or phone uses 1 credit, once. Anything you exported before is free.
-          This list needs {short.need.toLocaleString()} credit{short.need === 1 ? "" : "s"} and your team has {short.balance.toLocaleString()}.
+          1 credit per account · 1 credit per lead without an email or phone. This list needs {short.need.toLocaleString()} credit{short.need === 1 ? "" : "s"} and your team has {short.balance.toLocaleString()}.
         </p>
       </div>
     </Modal>

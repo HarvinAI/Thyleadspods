@@ -8,6 +8,7 @@ import {
   countActive, formatCompact, numericOf, serializeFilters,
   type AccountFilters, type Bucket, type FacetCounts, type FacetKey, type FacetValue, type NumKind, type NumRange,
 } from "@/lib/enterprise/account-filters";
+import { LEAD_MORE_FIELDS, moreParam } from "@/lib/enterprise/lead-more-filters";
 
 export { chipsFor, countActive, parseFilters, serializeFilters } from "@/lib/enterprise/account-filters";
 export type { AccountFilters, FacetCounts, FilterChip } from "@/lib/enterprise/account-filters";
@@ -269,9 +270,9 @@ function useOpenSet(initial?: string[]) {
   return [open, toggle] as const;
 }
 
-export function FilterSidebar({ value, onChange, facets, loading, sections, className, onClose, defaultOpen, extra, titles, groups, onResetAll }: {
+export function FilterSidebar({ value, onChange, facets, loading, sections, className, onClose, defaultOpen, extra, extraFooter, titles, groups, onResetAll }: {
   value: AccountFilters; onChange: (next: AccountFilters) => void; facets?: FacetCounts; loading?: boolean;
-  sections?: string[]; className?: string; onClose?: () => void; defaultOpen?: string[]; extra?: ExtraSection[];
+  sections?: string[]; className?: string; onClose?: () => void; defaultOpen?: string[]; extra?: ExtraSection[]; extraFooter?: ReactNode;
   titles?: Partial<Record<FilterSection, string>>; groups?: [string, string]; onResetAll?: () => void;
 }) {
   const key = serializeFilters(value);
@@ -386,6 +387,7 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
       {(extra || []).map((e) => (
         <Section key={e.id} title={e.title} count={e.count} open={open.has(e.id)} onToggle={() => toggle(e.id)} onClear={e.onClear}>{e.body}</Section>
       ))}
+      {extraFooter}
       {groups && <GroupLabel text={groups[1]} />}
       {shown.map((id) => (
         <Section key={id} title={titles?.[id] || SECTION_TITLE[id]} count={sectionCount(draft, id)} open={open.has(id)} onToggle={() => toggle(id)} onClear={() => clearSection(id)}>
@@ -415,7 +417,9 @@ const splitPipe = (v?: string) => String(v || "").split("|").filter(Boolean);
 
 const TITLE_CACHE = new Map<string, Array<{ value: string; count: number }>>();
 
-export function TitlePicker({ value, onChange, source }: { value: string; onChange: (v: string) => void; source?: (q: string) => string }) {
+export function TitlePicker({ value, onChange, source, options, placeholder = "Search for a job title", anyLabel = "Any title containing", emptyText = "Type a job title, like founder or marketing." }: {
+  value: string; onChange: (v: string) => void; source?: (q: string) => string; options?: FacetValue[]; placeholder?: string; anyLabel?: string; emptyText?: string;
+}) {
   const selected = splitPipe(value);
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
@@ -447,10 +451,11 @@ export function TitlePicker({ value, onChange, source }: { value: string; onChan
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
-  const loading = !!url && loaded?.key !== url;
-  const suggestions = loaded?.key === url ? loaded.items : (loaded?.items || []).filter((o) => o.value.includes(typed));
+  const local = options ? options.filter((o) => o.value.toLowerCase().includes(typed)).slice(0, 100) : null;
+  const loading = !local && !!url && loaded?.key !== url;
+  const suggestions = local || (loaded?.key === url ? loaded.items : (loaded?.items || []).filter((o) => o.value.includes(typed)));
   const rows: Array<{ value: string; count?: number; typedRow?: boolean }> = [
-    ...(typed && !suggestions.some((o) => o.value === typed) ? [{ value: typed, typedRow: true }] : []),
+    ...(typed && !suggestions.some((o) => o.value.toLowerCase() === typed) ? [{ value: typed, typedRow: true }] : []),
     ...suggestions,
   ];
   const toggle = (v: string) => {
@@ -474,7 +479,7 @@ export function TitlePicker({ value, onChange, source }: { value: string; onChan
       )}
       <div className={cx("flex items-center gap-2 h-9 px-2.5 rounded-lg border bg-white", open ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : "border-slate-200")}>
         <Search size={13} className="text-slate-400 shrink-0" />
-        <input ref={input} value={text} placeholder="Search for a job title" role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
+        <input ref={input} value={text} placeholder={placeholder} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
           onFocus={() => setOpen(true)}
           onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); }}
           onKeyDown={(e) => {
@@ -485,7 +490,7 @@ export function TitlePicker({ value, onChange, source }: { value: string; onChan
             else if (e.key === "Backspace" && !text && selected.length) onChange(selected.slice(0, -1).join("|"));
           }}
           className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
-        <button type="button" onClick={() => { setOpen((o) => !o); input.current?.focus(); }} aria-label={open ? "Close job titles" : "Open job titles"} className="text-slate-400 hover:text-slate-600">
+        <button type="button" onClick={() => { setOpen((o) => !o); input.current?.focus(); }} aria-label={open ? "Close suggestions" : "Open suggestions"} className="text-slate-400 hover:text-slate-600">
           <ChevronDown size={14} className={cx("transition-transform", open && "rotate-180")} />
         </button>
       </div>
@@ -497,13 +502,13 @@ export function TitlePicker({ value, onChange, source }: { value: string; onChan
               <button key={`${o.typedRow ? "t:" : ""}${o.value}`} type="button" role="option" aria-selected={on}
                 onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => toggle(o.value)}
                 className={cx("w-full flex items-center gap-2 px-3 py-2 text-left text-[13px]", i === active ? "bg-slate-50" : "", on ? "text-[#C94C1E] font-semibold" : "text-slate-700")}>
-                <span className="flex-1 min-w-0 truncate">{o.typedRow ? <>Any title containing <b className="text-slate-900">&ldquo;{o.value}&rdquo;</b></> : o.value}</span>
+                <span className="flex-1 min-w-0 truncate">{o.typedRow ? <>{anyLabel} <b className="text-slate-900">&ldquo;{o.value}&rdquo;</b></> : o.value}</span>
                 {on ? <Check size={13} className="shrink-0" /> : typeof o.count === "number" ? <span className="shrink-0 text-[11.5px] tabular-nums text-slate-400">{o.count.toLocaleString()}</span> : null}
               </button>
             );
           })}
-          {loading && rows.length === 0 && <p className="flex items-center gap-2 px-3 py-2 text-[12.5px] text-slate-400"><Loader2 size={13} className="animate-spin" />Loading titles…</p>}
-          {!loading && rows.length === 0 && <p className="px-3 py-2 text-[12.5px] text-slate-400">Type a job title, like founder or marketing.</p>}
+          {loading && rows.length === 0 && <p className="flex items-center gap-2 px-3 py-2 text-[12.5px] text-slate-400"><Loader2 size={13} className="animate-spin" />Loading…</p>}
+          {!loading && rows.length === 0 && <p className="px-3 py-2 text-[12.5px] text-slate-400">{emptyText}</p>}
         </div>
       )}
     </div>
@@ -518,7 +523,7 @@ const CONTACT_OPTS: Array<{ id: string; label: string; not?: string }> = [
 
 export function LeadFilterSidebar({ value, onChange, account, onAccountChange, facets, options, owners, loading, className, onClose, titleSource }: {
   value: LeadFilters; onChange: (next: LeadFilters) => void; account: AccountFilters; onAccountChange: (next: AccountFilters) => void; facets?: FacetCounts;
-  options?: { seniority?: FacetValue[]; countries?: FacetValue[]; statuses?: FacetValue[] };
+  options?: { seniority?: FacetValue[]; countries?: FacetValue[]; statuses?: FacetValue[]; more?: Record<string, FacetValue[]> };
   owners?: Array<{ value: string; label: string }>; loading?: boolean; className?: string; onClose?: () => void; titleSource?: (q: string) => string;
 }) {
   const set = (patch: LeadFilters) => {
@@ -544,8 +549,47 @@ export function LeadFilterSidebar({ value, onChange, account, onAccountChange, f
     <FilterSidebar value={account} onChange={onAccountChange} facets={facets} loading={loading} className={className} onClose={onClose} defaultOpen={["title"]}
       sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "fit"]}
       titles={{ name: "Company name / domain", industry: "Company industry", location: "Company location", size: "Company size" }}
-      groups={["Person", "Company"]} extra={extra} onResetAll={() => onChange({})} />
+      groups={["Person", "Company"]} extra={extra} onResetAll={() => onChange({})}
+      extraFooter={<MoreLeadFilters value={value} set={set} clear={clear} options={options?.more} loading={facetsLoading} />} />
   );
+}
+
+function MoreLeadFilters({ value, set, clear, options, loading }: {
+  value: LeadFilters; set: (patch: LeadFilters) => void; clear: (...keys: string[]) => void; options?: Record<string, FacetValue[]>; loading?: boolean;
+}) {
+  const active = LEAD_MORE_FIELDS.filter((f) => splitPipe(value[moreParam(f.key)]).length);
+  const [shown, setShown] = useState(active.length > 0);
+  const [open, setOpen] = useState<Set<string>>(() => new Set(active.map((f) => f.key)));
+  const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const n = active.reduce((sum, f) => sum + splitPipe(value[moreParam(f.key)]).length, 0);
+  return (
+    <div className="pt-0.5">
+      <button type="button" onClick={() => setShown((s) => !s)} aria-expanded={shown}
+        className="w-full flex items-center gap-1.5 px-1.5 py-1.5 rounded-lg text-[13px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE]">
+        <ChevronDown size={14} className={cx("transition-transform", !shown && "-rotate-90")} />
+        {shown ? "Fewer filters" : "More filters"}
+        {n > 0 && <span className="ml-auto"><CountBadge n={n} /></span>}
+      </button>
+      {shown && (
+        <div className="mt-1.5 space-y-2">
+          {LEAD_MORE_FIELDS.map((f) => {
+            const param = moreParam(f.key);
+            return (
+              <Section key={f.key} title={f.label} count={splitPipe(value[param]).length} open={open.has(f.key)} onToggle={() => toggle(f.key)} onClear={() => clear(param)}>
+                <TitlePicker value={value[param] || ""} onChange={(v) => set({ [param]: v })} options={options?.[f.key] || []}
+                  placeholder={`Search ${f.label.toLowerCase()}`} anyLabel="Any value containing"
+                  emptyText={loading ? "Loading…" : `No ${f.label.toLowerCase()} values yet. Type one to filter.`} />
+              </Section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function moreFilterCols(lf: LeadFilters, skip: string[] = []): Array<{ key: string; label: string }> {
+  return LEAD_MORE_FIELDS.filter((f) => splitPipe(lf[moreParam(f.key)]).length && !skip.includes(f.key)).map(({ key, label }) => ({ key, label }));
 }
 
 const COMPANY_FILTER_COLS: Array<{ key: string; label: string; on: (f: AccountFilters) => boolean }> = [

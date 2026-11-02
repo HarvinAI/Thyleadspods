@@ -19,7 +19,8 @@ import { TitlesField } from "@/components/enterprise/data-building/icp-form";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
 import { DEFAULT_TITLES, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
-import { FilterSidebar, FilterToggleButton, LeadFilterSidebar, chipsFor, companyFilterCols, parseFilters, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
+import { nameParts } from "@/lib/enterprise/person-name";
+import { FilterSidebar, FilterToggleButton, LeadFilterSidebar, chipsFor, companyFilterCols, moreFilterCols, parseFilters, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 
 type Stage = { key: string; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: string | null; endedAt: string | null };
 export type Run = {
@@ -351,7 +352,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                   <div className="absolute right-0 mt-1.5 z-30 w-72 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
                     <button type="button" onClick={() => void exportBuild("results")} className="w-full px-3.5 py-2 text-left hover:bg-slate-50">
                       <span className="block text-[13px] font-semibold text-slate-800">Accounts (CSV)</span>
-                      <span className="block text-[12px] text-slate-500 mt-0.5">{data?.total ? `${data.total.toLocaleString()} account${data.total === 1 ? "" : "s"} · ` : ""}1 credit per account, once</span>
+                      <span className="block text-[12px] text-slate-500 mt-0.5">{data?.total ? `${data.total.toLocaleString()} account${data.total === 1 ? "" : "s"} · ` : ""}1 credit per account</span>
                     </button>
                     {picked.size > 0 && (
                       <button type="button" onClick={() => void exportBuild("results", true)} className="w-full px-3.5 py-2 text-left hover:bg-slate-50">
@@ -361,7 +362,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                     )}
                     <button type="button" onClick={() => void exportBuild("leads")} className="w-full px-3.5 py-2 text-left hover:bg-slate-50">
                       <span className="block text-[13px] font-semibold text-slate-800">Leads (CSV)</span>
-                      <span className="block text-[12px] text-slate-500 mt-0.5">Free for leads with an email or phone; otherwise 1 credit per lead, once</span>
+                      <span className="block text-[12px] text-slate-500 mt-0.5">1 credit per lead without an email or phone</span>
                     </button>
                   </div>
                 </>
@@ -484,7 +485,7 @@ function SourceChip({ source, tier }: { source: string; tier: string }) {
 
 type LeadRow = { company?: Record<string, string>; key: string; source: string; tier: string; name: string; photo?: string; accountDomain: string; accountName: string; accountEmployees: string; fields: Record<string, Cell> };
 
-type LeadMeta = { total?: number; options?: { seniority?: Array<{ value: string; count: number }>; countries?: Array<{ value: string; count: number }>; statuses?: Array<{ value: string; count: number }> }; facets?: FacetCounts };
+type LeadMeta = { total?: number; options?: { seniority?: Array<{ value: string; count: number }>; countries?: Array<{ value: string; count: number }>; statuses?: Array<{ value: string; count: number }>; more?: Record<string, Array<{ value: string; count: number }>> }; facets?: FacetCounts };
 
 function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string; q: string; run: Run; params: Record<string, string>; onMeta: (m: LeadMeta) => void }) {
   const cw = useColumnWidths("list-people");
@@ -497,6 +498,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
   const creditExport = useCreditExport(ctx.actor, ctx.say);
   const pKey = JSON.stringify(params);
   const fcols = companyFilterCols(parseFilters(params.f || ""));
+  const mcols = moreFilterCols(params, (data?.profileFields || []).map((f) => f.key));
   if (shownQ !== `${q}|${pKey}`) { setShownQ(`${q}|${pKey}`); setPage(1); }
   async function selectAll() {
     setAllBusy(true);
@@ -538,24 +540,31 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
             <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && items.some((l) => picked.has(rk(l)))}
               onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) items.forEach((l) => n.delete(rk(l))); else items.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
             <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]" style={cw.colStyle("person")}>Person<ColResizer {...cw.handle("person")} /></th>
+            <th className="px-4 py-3 whitespace-nowrap" style={cw.colStyle("first")}>First Name<ColResizer {...cw.handle("first")} /></th>
+            <th className="px-4 py-3 whitespace-nowrap" style={cw.colStyle("last")}>Last Name<ColResizer {...cw.handle("last")} /></th>
             <th className="px-4 py-3" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th>
             {fcols.map((c) => <th key={`fc:${c.key}`} className="px-4 py-3 whitespace-nowrap">{c.label}</th>)}
+            {mcols.map((c) => <th key={`mc:${c.key}`} className="px-4 py-3 whitespace-nowrap">{c.label}</th>)}
             <th className="px-4 py-3" style={cw.colStyle("title")}>Title<ColResizer {...cw.handle("title")} /></th>
             <th className="px-4 py-3" style={cw.colStyle("email")}>Email<ColResizer {...cw.handle("email")} /></th>
             <th className="px-4 py-3" style={cw.colStyle("phone")}>Phone<ColResizer {...cw.handle("phone")} /></th>
             {(data?.profileFields || []).map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap" style={cw.colStyle(f.key)}>{f.label}<ColResizer {...cw.handle(f.key)} /></th>)}<th className="px-4 py-3">Source</th>
           </tr></thead>
           <tbody>
-            {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={9} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-            {data && items.length === 0 && <tr><td colSpan={8} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{q ? "No leads match your search." : "No leads in this build."}</td></tr>}
+            {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={11} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+            {data && items.length === 0 && <tr><td colSpan={11 + fcols.length + mcols.length} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{q ? "No leads match your search." : "No leads in this build."}</td></tr>}
             {items.map((l) => {
+              const np = nameParts(l.name, l.fields.first_name?.value, l.fields.last_name?.value);
               const contact = { name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: l.accountName, domain: l.accountDomain, employeeCount: l.accountEmployees };
               return (
                 <tr key={rk(l)} className={cx("group border-b border-slate-100 text-[13px] align-middle", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
                   <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-2.5", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
                   <td className={cx("sticky left-12 z-[5] px-4 py-2.5 shadow-[inset_-1px_0_0_#e2e8f0]", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} seed={l.name || l.key} size={30} /><span className="font-semibold text-slate-800 truncate max-w-[200px]">{l.name || "—"}</span><LinkedInLink url={l.fields.linkedin_url?.value} label={`${l.name} on LinkedIn`} /></span></td>
+                  <td className="px-4 py-2.5 max-w-[160px]" style={cw.colStyle("first")}><span className="block truncate text-slate-700">{np.first || "—"}</span></td>
+                  <td className="px-4 py-2.5 max-w-[160px]" style={cw.colStyle("last")}><span className="block truncate text-slate-700">{np.last || "—"}</span></td>
                   <td className="px-4 py-2.5" style={cw.colStyle("company")}><span className="flex items-center gap-2.5 min-w-0"><Logo domain={l.accountDomain} name={l.accountName} size={24} rounded="rounded-md" /><span className="min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[200px]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{l.accountDomain}</span></span></span></td>
                   {fcols.map((c) => <td key={`fc:${c.key}`} className="px-4 py-2.5"><span className="block truncate max-w-[200px]" title={l.company?.[c.key] || ""}>{l.company?.[c.key] || <span className="text-slate-300">Not found</span>}</span></td>)}
+                  {mcols.map((c) => <td key={`mc:${c.key}`} className="px-4 py-2.5 max-w-[240px]"><CellView c={l.fields[c.key]} /></td>)}
                   <td className="px-4 py-2.5" style={cw.colStyle("title")}><CellView c={l.fields.job_title} /></td>
                   <td className="px-4 py-2.5" style={cw.colStyle("email")}>{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={contact} />}</td>
                   <td className="px-4 py-2.5" style={cw.colStyle("phone")}>{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={contact} />}</td>

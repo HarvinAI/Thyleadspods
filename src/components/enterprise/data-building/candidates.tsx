@@ -149,7 +149,7 @@ function ExportAccountsModal({ total, selected, onExport, onClose }: { total: nu
           {radio("filtered", `All matching filters (${total.toLocaleString()})`)}
           {radio("selected", `Selected accounts (${selected.toLocaleString()})`, selected === 0)}
         </div>
-        <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-500">Every column in the table is included. Accounts with leads export one row per lead; accounts without leads export one row. Each account costs 1 credit and each lead without a revealed email or phone costs 1 credit, once. Anything exported before is free.</p>
+        <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-500">1 credit per account · 1 credit per lead without an email or phone</p>
       </div>
     </Modal>
   );

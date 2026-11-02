@@ -18,6 +18,7 @@ import { csvOf } from "@/lib/enterprise/sdr-book";
 import { walletOf } from "@/lib/enterprise/reveal";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
+import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
 import { chargeExport, chargeLeadExport, fromBuildLead } from "@/lib/enterprise/export-credits";
 import { nameParts } from "@/lib/enterprise/person-name";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
@@ -58,6 +59,7 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
   const titleOk = titleMatcher(titleQ);
   const companyQ = (sp.get("company") || "").toLowerCase().trim();
   const seniors = lst("seniority"), countries = lst("country"), has = lst("has");
+  const more = moreMatcher((k) => sp.get(k));
   const af = parseFilters(sp.get("f"));
   const [leads, accts] = await Promise.all([
     BuildLead.find(base).select("key accountDomain input enriched").limit(20000).lean<LiteLead[]>(),
@@ -76,6 +78,7 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
     if (companyQ) { const r = rowBy.get(l.accountDomain); if (![r?.name, l.accountDomain, v(l, "company_name")].some((x) => String(x || "").toLowerCase().includes(companyQ))) return false; }
     if (seniors.length && !seniors.includes(seniorityOf(v(l, "job_title")))) return false;
     if (countries.length && !countries.includes(where(l))) return false;
+    if (more && !more((k) => v(l, k))) return false;
     if (has.length && !has.every((c) => (c === "email" ? !!v(l, "email") : c === "phone" ? !!v(l, "phone") : c === "linkedin" ? !!v(l, "linkedin_url") : c === "noemail" ? !v(l, "email") : c === "nophone" ? !v(l, "phone") : true))) return false;
     return true;
   };
@@ -86,7 +89,7 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
   const baseSet = byLead.filter(restOk);
   const passing = countActive(afFacets) ? baseSet.filter((l) => matchesFilters(rowBy.get(l.accountDomain) || {}, afFacets)) : baseSet;
   const domains = Array.from(new Set(baseSet.map((l) => l.accountDomain)));
-  const active = titleQ.length || companyQ || seniors.length || countries.length || has.length || countActive(af);
+  const active = more || titleQ.length || companyQ || seniors.length || countries.length || has.length || countActive(af);
   const count = (vals: string[]) => Array.from(vals.reduce((m, x) => (x ? m.set(x, (m.get(x) || 0) + 1) : m), new Map<string, number>())).map(([value, n]) => ({ value, count: n })).sort((a, b) => b.count - a.count);
   const t = (x: unknown) => (Array.isArray(x) ? x.join(", ") : String(x ?? "")).trim();
   return {
@@ -97,6 +100,7 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
       seniority: count(leads.map((l) => seniorityOf(v(l, "job_title")))),
       countries: count(leads.map(where)).slice(0, 200),
       statuses: [],
+      more: moreOptions(leads, v),
     },
   };
 }

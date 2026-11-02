@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { chargeExport, chargeLeadExport } from "@/lib/enterprise/export-credits";
 import { nameParts } from "@/lib/enterprise/person-name";
+import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { activeActors, markStale, noteActive, trackStale } from "@/lib/enterprise/db-warm";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
@@ -296,29 +297,56 @@ async function discoverValues(companyId: string, items: UniverseEntry[], fresh =
   return out;
 }
 
-async function leadExtras(companyId: string, leads: Array<{ id: string; name: string; linkedin: string; accountDomain: string }>): Promise<Map<string, Record<string, string>>> {
-  const out = new Map<string, Record<string, string>>();
+type ExtraIndex = { byLi: Map<string, Record<string, string>>; byName: Map<string, Record<string, string>> };
+const EXTRA_INDEX = new Map<string, { at: number; value: Promise<ExtraIndex>; refreshing?: boolean }>();
+const EXTRA_INDEX_MS = 5 * 60_000;
+const EXTRA_KEYS = ["linkedin_url", "full_name", "first_name", "last_name", ...LEAD_EXTRA.map((f) => f.key)];
+const liKey = (s: string) => String(s || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
+const personKey = (s: string) => String(s || "").toLowerCase().replace(/[^a-z]+/g, "");
+const NO_EXTRA: Record<string, string> = {};
+
+async function loadExtraIndex(companyId: string): Promise<ExtraIndex> {
   const runIds = await companyRunIds(companyId);
-  const domains = Array.from(new Set(leads.map((l) => l.accountDomain).filter(Boolean)));
-  if (!runIds.length || !domains.length) return out;
-  const docs = await BuildLead.find({ runId: { $in: runIds }, accountDomain: { $in: domains } }).sort({ updatedAt: 1 }).select("accountDomain input enriched")
-    .lean<Array<{ accountDomain: string; input?: Record<string, unknown>; enriched?: Record<string, unknown> }>>();
-  const nk = (s: string) => String(s || "").toLowerCase().replace(/[^a-z]+/g, "");
-  const li = (s: string) => String(s || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
   const byLi = new Map<string, Record<string, string>>();
   const byName = new Map<string, Record<string, string>>();
+  if (!runIds.length) return { byLi, byName };
+  const sel: Record<string, 1> = { accountDomain: 1 };
+  for (const k of EXTRA_KEYS) { sel[`input.${k}`] = 1; sel[`enriched.${k}`] = 1; }
+  const docs = await BuildLead.find({ runId: { $in: runIds } }).sort({ updatedAt: 1 }).select(sel)
+    .lean<Array<{ accountDomain: string; input?: Record<string, unknown>; enriched?: Record<string, unknown> }>>();
   for (const d of docs) {
     const v = docValues(d);
-    const l = li(v.linkedin_url || "");
+    const l = liKey(v.linkedin_url || "");
     if (l) byLi.set(l, { ...(byLi.get(l) || {}), ...v });
-    const n = nk(v.full_name || `${v.first_name || ""}${v.last_name || ""}`);
+    const n = personKey(v.full_name || `${v.first_name || ""}${v.last_name || ""}`);
     if (n) byName.set(`${d.accountDomain}|${n}`, { ...(byName.get(`${d.accountDomain}|${n}`) || {}), ...v });
   }
-  for (const l of leads) {
-    const v = (l.linkedin && byLi.get(li(l.linkedin))) || byName.get(`${l.accountDomain}|${nk(l.name)}`) || {};
-    out.set(l.id, Object.fromEntries(LEAD_EXTRA.map((f) => [f.key, v[f.key] || ""])));
+  return { byLi, byName };
+}
+
+function extraIndex(companyId: string, fresh = false): Promise<ExtraIndex> {
+  const hit = EXTRA_INDEX.get(companyId);
+  if (hit && !fresh) {
+    if (Date.now() - hit.at > EXTRA_INDEX_MS && !hit.refreshing) {
+      hit.refreshing = true;
+      const next = loadExtraIndex(companyId);
+      next.then(() => EXTRA_INDEX.set(companyId, { at: Date.now(), value: next })).catch(() => { hit.refreshing = false; });
+    }
+    return hit.value;
   }
-  return out;
+  const value = loadExtraIndex(companyId);
+  EXTRA_INDEX.set(companyId, { at: Date.now(), value });
+  value.catch(() => { if (EXTRA_INDEX.get(companyId)?.value === value) EXTRA_INDEX.delete(companyId); });
+  return value;
+}
+
+function extraOf(idx: ExtraIndex, l: { name: string; linkedin: string; accountDomain: string }): Record<string, string> {
+  return (l.linkedin && idx.byLi.get(liKey(l.linkedin))) || idx.byName.get(`${l.accountDomain}|${personKey(l.name)}`) || NO_EXTRA;
+}
+
+async function leadExtras(companyId: string, leads: Array<{ id: string; name: string; linkedin: string; accountDomain: string }>): Promise<Map<string, Record<string, string>>> {
+  const idx = await extraIndex(companyId);
+  return new Map(leads.map((l) => { const v = extraOf(idx, l); return [l.id, Object.fromEntries(LEAD_EXTRA.map((f) => [f.key, v[f.key] || ""]))]; }));
 }
 
 type FitBucket = "strong" | "medium" | "low";
@@ -1052,7 +1080,10 @@ async function handleGet(req: NextRequest) {
     const live = book.rows.filter((l) => { const st = stateBy.get(keyOf(l.projectId, l.accountDomain)); return st !== "rejected" && st !== "archived" && (!lists!.keys || lists!.keys.has(keyOf(l.projectId, l.accountDomain))); });
     const scoreBy = new Map(recs.map((r) => [keyOf(r.projectId, r.domain), r.score ?? 0]));
     const matches = leadMatcher(sp, q, universe, scoreBy);
+    const idx = await extraIndex(me.companyId, fresh);
+    const more = moreMatcher((k) => sp.get(k));
     const unsegmented = live.filter((l) => {
+      if (more && !more((k) => extraOf(idx, l)[k] || "")) return false;
       if (owner && l.projectId !== owner) return false;
       if (contact && !(contact === "email" ? !!l.email : contact === "phone" ? !!l.phone : contact === "linkedin" ? !!l.linkedin : contact === "none" ? !l.email && !l.phone : true)) return false;
       return matches(l);
@@ -1074,7 +1105,7 @@ async function handleGet(req: NextRequest) {
     return NextResponse.json({
       ...base,
       stats: { all: narrowed.rows.length, netNew: narrowed.rows.filter(isNew).length }, latest: lists!.latest, builds: lists!.builds,
-      options: leadOptions(live, universe),
+      options: { ...leadOptions(live, universe), more: moreOptions(live, (l, k) => extraOf(idx, l)[k] || "") },
       facets: narrowed.facets,
       total: filtered.length, page: p, pages, per,
       extraColumns: LEAD_EXTRA.map((f) => ({ key: f.key, label: f.label })),
@@ -1096,7 +1127,9 @@ async function handleGet(req: NextRequest) {
     const rows = book.rows.filter((l) => activeKeys.has(keyOf(l.projectId, l.accountDomain)));
     const matches = leadMatcher(sp, q, universe, new Map(actives.map((r) => [keyOf(r.projectId, r.domain), r.score ?? 0])));
     const owned = rows.map((l) => ({ ...l, owner: ownerByKey.get(keyOf(l.projectId, l.accountDomain)) || l.owner }));
-    const anyStatus = owned.filter((l) => (!sp.get("owner") || l.projectId === sp.get("owner")) && matches(l));
+    const idx = await extraIndex(me.companyId, fresh);
+    const more = moreMatcher((k) => sp.get(k));
+    const anyStatus = owned.filter((l) => (!sp.get("owner") || l.projectId === sp.get("owner")) && matches(l) && (!more || more((k) => extraOf(idx, l)[k] || "")));
     const talFilter = await leadAccountFilter(me, universe, sp, owned, new Map(actives.map((r) => [keyOf(r.projectId, r.domain), fitBucketOf(r as TalDoc)])), fresh);
     const narrowed = talFilter.apply(anyStatus);
     const filtered = status ? narrowed.rows.filter((l) => l.status === status) : narrowed.rows.slice();
@@ -1122,7 +1155,7 @@ async function handleGet(req: NextRequest) {
         return { value: narrowed.rows.length, delta: prev > 0 ? Math.round(((cur - prev) / prev) * 100) : cur > 0 ? 100 : 0 };
       })(), engaged: statusKpi("Engaged"), interested: statusKpi("Interested"), notInterested: statusKpi("Not Interested"), meetings: statusKpi("Meeting Booked") },
       statuses: countBy(rows, (l) => l.status),
-      options: leadOptions(rows, universe),
+      options: { ...leadOptions(rows, universe), more: moreOptions(rows, (l, k) => extraOf(idx, l)[k] || "") },
       facets: narrowed.facets,
       total: filtered.length, page: p, pages, per,
       items: filtered.slice(from, from + per).map((l) => ({
@@ -1132,6 +1165,7 @@ async function handleGet(req: NextRequest) {
         profileName: profileName.get(activeKeys.get(keyOf(l.projectId, l.accountDomain)) || "") || "",
         photo: photoOf(photos, l.linkedin),
         company: talFilter.companyOf(l),
+        extra: (() => { const v = extraOf(idx, l); return Object.fromEntries(LEAD_EXTRA.map((f) => [f.key, v[f.key] || ""])); })(),
       })),
     });
   }

@@ -11,11 +11,12 @@ import { FilterToggleButton, LeadFilterSidebar, companyFilterCols, countActive, 
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { DbStat, FilterSelect } from "@/components/enterprise/data-building/candidates";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
+import { nameParts } from "@/lib/enterprise/person-name";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
 type Lead = { company?: Record<string, string>; id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string; extra?: Record<string, string> };
 type Opt = { value: string; label?: string; count: number };
-type Resp = Base & { latest?: { id: string; name: string; at: string | null } | null; builds?: Array<{ value: string; label: string; count: number }>; stats: { all: number; netNew: number }; extraColumns?: Array<{ key: string; label: string }>; facets?: FacetCounts; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[] }; total: number; page: number; pages: number; per: number; items: Lead[] };
+type Resp = Base & { latest?: { id: string; name: string; at: string | null } | null; builds?: Array<{ value: string; label: string; count: number }>; stats: { all: number; netNew: number }; extraColumns?: Array<{ key: string; label: string }>; facets?: FacetCounts; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[]; more?: Record<string, Opt[]> }; total: number; page: number; pages: number; per: number; items: Lead[] };
 const dash = <span className="text-[12.5px] text-slate-400">Not available</span>;
 
 
@@ -86,7 +87,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   const toEnrich: EnrichLead[] = Array.from(picked.values()).map((l) => ({ id: rk(l), name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees, projectId: l.projectId, email: l.email, phone: l.phone }));
   const sortBy = (next: string) => { setSort(next); setPage(1); };
   const head = (label: string, key: string) => <SortLabel label={label} sortKey={key} sort={sort} onSort={sortBy} />;
-  const colCount = 8 + extraShown.length + fcols.length;
+  const colCount = 10 + extraShown.length + fcols.length;
 
   return (
     <div>
@@ -129,7 +130,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                     <>
                       <div className="fixed inset-0 z-20" onClick={() => setExportOpen(false)} />
                       <div className="absolute right-0 mt-1.5 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
-                        <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-slate-500">Revealed contacts are free · others use 1 credit, once</p>
+                        <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-slate-500">1 credit per lead without an email or phone</p>
                         <button type="button" onClick={() => void exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
                         <button type="button" onClick={() => void exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected only ({picked.size})</button>
                       </div>
@@ -148,6 +149,8 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                   <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
                     onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
                   <th className={stickyTh(1)} style={cw.colStyle("person")}>{head("Person", "name")}<ColResizer {...cw.handle("person")} /></th>
+                  <th className={thCls} style={cw.colStyle("first")}>First Name<ColResizer {...cw.handle("first")} /></th>
+                  <th className={thCls} style={cw.colStyle("last")}>Last Name<ColResizer {...cw.handle("last")} /></th>
                   <th className={thCls} style={cw.colStyle("company")}>{head("Company", "company")}<ColResizer {...cw.handle("company")} /></th>
                   {fcols.map((c) => <th key={`fc:${c.key}`} className={thCls}>{c.label}</th>)}
                   <th className={thCls} style={cw.colStyle("title")}>{head("Title", "title")}<ColResizer {...cw.handle("title")} /></th>
@@ -164,10 +167,13 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                 {rows.map((l) => {
                   const contactInfo = { name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees };
                   const on = picked.has(rk(l));
+                  const np = nameParts(l.name);
                   return (
                     <tr key={rk(l)} className={cx("group", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
                       <td className={stickyTd(0, on)}><Checkbox label={`Select ${l.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
                       <td className={stickyTd(1, on)} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={32} /><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span><LinkedInLink url={l.linkedin} label={`${l.name} on LinkedIn`} /></span></td>
+                      <td className={cx(tdCls, "max-w-[160px]")} style={cw.colStyle("first")}><span className="block truncate">{np.first || dash}</span></td>
+                      <td className={cx(tdCls, "max-w-[160px]")} style={cw.colStyle("last")}><span className="block truncate">{np.last || dash}</span></td>
                       <td className={tdCls} style={cw.colStyle("company")}>
                         <button type="button" onClick={() => ctx.openAccount({ projectId: l.projectId, domain: l.accountDomain })} className="flex items-center gap-2.5 min-w-0 text-left group/acct">
                           <Logo domain={l.accountDomain} name={l.accountName} size={26} rounded="rounded-md" />
