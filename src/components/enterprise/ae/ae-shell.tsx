@@ -29,7 +29,7 @@ export const AE_NAV: Item[] = [
   { key: "tasks", label: "Tasks", href: "/ae/tasks", icon: ClipboardList, match: (p) => starts(p, "/ae/tasks") },
   { key: "workspaces", label: "SDR Workspaces", href: "/ae/workspaces", icon: Users, match: (p) => starts(p, "/ae/workspaces") },
   { key: "dialer", label: "Dialer", href: "/ae/dialer", icon: Phone, match: (p) => starts(p, "/ae/dialer") },
-  { key: "performance", label: "Performance", href: "/ae/performance", icon: BarChart3, match: (p) => starts(p, "/ae/performance") },
+  { key: "aePerformance", label: "Performance", href: "/ae/performance", icon: BarChart3, match: (p) => starts(p, "/ae/performance") },
   { key: "feedback", label: "Feedback", href: "/ae/feedback", icon: MessageSquareText, match: (p) => starts(p, "/ae/feedback") },
 ];
 

@@ -64,6 +64,14 @@ const NAV_RULES: Record<string, (m: CompanyModules) => boolean> = {
   database: (m) => m.data_building,
   intelligence: (m) => m.data_building,
   dialer: (m) => m.dialer,
+  home: (m) => m.target_list,
+  tasks: (m) => m.target_list,
+  performance: (m) => m.target_list,
+  workspaces: (m) => m.target_list,
+  calendar: (m) => feature(m, "meetings"),
+  opportunities: (m) => feature(m, "meetings"),
+  feedback: (m) => feature(m, "meetings"),
+  aePerformance: (m) => feature(m, "meetings"),
 };
 
 export function navAllowed(m: CompanyModules | null | undefined, key: string): boolean {
@@ -72,7 +80,14 @@ export function navAllowed(m: CompanyModules | null | undefined, key: string): b
   return rule ? rule(m) : true;
 }
 
-const PATH_RULES: Array<{ prefixes: string[]; key: string }> = [
+const PATH_RULES: Array<{ prefixes: string[]; key: string; exact?: boolean }> = [
+  { prefixes: ["/ae/opportunities", "/ae/accounts", "/ae/signals"], key: "opportunities" },
+  { prefixes: ["/ae/feedback"], key: "feedback" },
+  { prefixes: ["/ae/performance"], key: "aePerformance" },
+  { prefixes: ["/ae/workspaces"], key: "workspaces" },
+  { prefixes: ["/ae/tasks", "/tasks"], key: "tasks" },
+  { prefixes: ["/performance"], key: "performance" },
+  { prefixes: ["/ae"], key: "calendar", exact: true },
   { prefixes: ["/command-center"], key: "command" },
   { prefixes: ["/team"], key: "team" },
   { prefixes: ["/meetings", "/ae/meetings"], key: "meetings" },
@@ -93,7 +108,7 @@ export function pathAllowed(m: CompanyModules | null | undefined, pathname: stri
   if (!m) return true;
   const path = (pathname || "/").split("?")[0];
   for (const rule of PATH_RULES) {
-    if (rule.prefixes.some((p) => under(path, p))) return navAllowed(m, rule.key);
+    if (rule.prefixes.some((p) => (rule.exact ? path === p : under(path, p)))) return navAllowed(m, rule.key);
   }
   return true;
 }

@@ -302,7 +302,7 @@ export default function SdrShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname() || "/";
-  const blocked = useModuleGate(pathname, SDR_NAV);
+  const blocked = useModuleGate(pathname, SDR_NAV, "home");
   const viewing = useSdrView(user?.email);
   const moved = useRef(false);
   const asAe = user?.entRole === "ae";
