@@ -127,7 +127,6 @@ export function MetricCell({ value, numeric }: { value?: string; numeric?: boole
 
 function ExportAccountsModal({ total, selected, onExport, onClose }: { total: number; selected: number; onExport: (onlySelected: boolean, withLeads: boolean) => Promise<boolean>; onClose: () => void }) {
   const [scope, setScope] = useState<"filtered" | "selected">(selected ? "selected" : "filtered");
-  const [withLeads, setWithLeads] = useState(false);
   const [busy, setBusy] = useState(false);
   const count = scope === "selected" ? selected : total;
   const radio = (v: typeof scope, label: string, disabled = false) => (
@@ -137,24 +136,20 @@ function ExportAccountsModal({ total, selected, onExport, onClose }: { total: nu
   );
   async function go() {
     setBusy(true);
-    const ok = await onExport(scope === "selected", withLeads);
+    const ok = await onExport(scope === "selected", true);
     setBusy(false);
     if (ok) onClose();
   }
   return (
     <Modal title="Export Accounts" onClose={onClose} width={520}
-      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#C94C1E]">Up to {count.toLocaleString()} credit{count === 1 ? "" : "s"}{withLeads ? " + leads" : ""}</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={() => void go()}>Export</PrimaryBtn></>}>
+      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#C94C1E]">Up to {count.toLocaleString()} credit{count === 1 ? "" : "s"} + leads</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={() => void go()}>Export</PrimaryBtn></>}>
       <div className="space-y-5">
         <div className="space-y-2.5">
           <p className="text-[14px] font-bold text-slate-900">Accounts</p>
           {radio("filtered", `All matching filters (${total.toLocaleString()})`)}
           {radio("selected", `Selected accounts (${selected.toLocaleString()})`, selected === 0)}
         </div>
-        <label className="flex items-start gap-3 cursor-pointer">
-          <Checkbox label="Include leads" checked={withLeads} onChange={() => setWithLeads((v) => !v)} />
-          <span className="text-[14px] text-slate-700">Include each account&apos;s leads<span className="block text-[12.5px] text-slate-500">One row per lead, with the account&apos;s columns repeated.</span></span>
-        </label>
-        <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-500">Every column in the table is included. Each account costs 1 credit and each lead without a revealed email or phone costs 1 credit, once. Anything exported before is free.</p>
+        <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-500">Every column in the table is included. Accounts with leads export one row per lead; accounts without leads export one row. Each account costs 1 credit and each lead without a revealed email or phone costs 1 credit, once. Anything exported before is free.</p>
       </div>
     </Modal>
   );

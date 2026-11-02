@@ -19,6 +19,7 @@ import { HeadRail } from "@/components/enterprise/head/head-shell";
 import { exitSdrView, useSdrView, type SdrView } from "@/lib/enterprise/sdr-view";
 import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
 import { HARVIN_LOGO } from "@/lib/base-path";
+import { LockedNavItem } from "@/components/enterprise/locked-nav";
 
 type Sub = { label: string; href: string; match: (path: string, q: URLSearchParams) => boolean };
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string) => boolean; subs?: Sub[] };
@@ -67,9 +68,10 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   const q = new URLSearchParams(params?.toString() || "");
   return (
     <nav className="flex-1 overflow-y-auto py-2 px-3 space-y-0.5">
-      {SDR_NAV.filter((item) => navAllowed(modules, item.key)).map((item) => {
+      {SDR_NAV.map((item) => {
         const on = item.match(pathname);
         const Icon = item.icon;
+        if (!navAllowed(modules, item.key)) return <LockedNavItem key={item.key} icon={Icon} label={item.label} collapsed={collapsed} className="h-11 rounded-xl text-[15px]" />;
         return (
           <div key={item.key}>
             <Link href={item.href} title={collapsed ? item.label : undefined}
@@ -257,9 +259,10 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
       )}
       {!collapsed && <div className="px-2 pb-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sections</div>}
       <nav className="space-y-0.5">
-        {SDR_NAV.filter((item) => navAllowed(modules, item.key)).map((item) => {
+        {SDR_NAV.map((item) => {
           const Icon = item.icon;
           const on = item.match(pathname);
+          if (!navAllowed(modules, item.key)) return <LockedNavItem key={item.key} icon={Icon} label={item.label} collapsed={collapsed} tone="light" iconSize={collapsed ? 16 : 14} className={collapsed ? "w-full p-2 rounded-lg" : "!gap-2 !px-2.5 py-2 rounded-lg text-[13px]"} />;
           if (collapsed) {
             return (
               <Link key={item.key} href={item.href} title={item.label}

@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { Check, ChevronDown, Filter, Loader2, Minus, Plus, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import {
-  FIT_BUCKETS, FUNDING_STAGES, MAU_BUCKETS, REVENUE_BUCKETS, SIZE_BUCKETS, STORE_BUCKETS,
+  FIT_BUCKETS, FUNDING_STAGES, REVENUE_BUCKETS, SIZE_BUCKETS, bucketChoices,
   countActive, formatCompact, numericOf, serializeFilters,
   type AccountFilters, type Bucket, type FacetCounts, type FacetKey, type FacetValue, type NumKind, type NumRange,
 } from "@/lib/enterprise/account-filters";
@@ -353,11 +353,11 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
       case "revenue":
         return <>{buckets(REVENUE_BUCKETS, "revenue", "revenue")}<RangeInputs kind="revenue" value={draft.revenueRange} onChange={setRange("revenueRange")} hint="USD, e.g. 5M to 250M" /></>;
       case "mau":
-        return <>{buckets(MAU_BUCKETS, "mau", "mau")}<RangeInputs kind="mau" value={draft.mauRange} onChange={setRange("mauRange")} hint="Monthly users or visits, e.g. 50K to 5M" /></>;
+        return <>{buckets(bucketChoices("mau"), "mau", "mau")}<RangeInputs kind="mau" value={draft.mauRange} onChange={setRange("mauRange")} hint="Monthly users or visits, e.g. 50K to 5M" /></>;
       case "funding":
         return buckets(FUNDING_STAGES, "funding", "funding");
       case "stores":
-        return <>{buckets(STORE_BUCKETS, "stores", "stores")}<RangeInputs kind="stores" value={draft.storesRange} onChange={setRange("storesRange")} hint="Physical stores or outlets" /></>;
+        return <>{buckets(bucketChoices("stores"), "stores", "stores")}<RangeInputs kind="stores" value={draft.storesRange} onChange={setRange("storesRange")} hint="Physical stores or outlets" /></>;
       case "category":
         return <FacetList options={facet("category")} loading={facetsLoading} selected={list("category")} onChange={setList("category")} searchable={facet("category").length > 8} placeholder="Search categories" />;
       case "businessModel":
@@ -546,4 +546,21 @@ export function LeadFilterSidebar({ value, onChange, account, onAccountChange, f
       titles={{ name: "Company name / domain", industry: "Company industry", location: "Company location", size: "Company size" }}
       groups={["Person", "Company"]} extra={extra} onResetAll={() => onChange({})} />
   );
+}
+
+const COMPANY_FILTER_COLS: Array<{ key: string; label: string; on: (f: AccountFilters) => boolean }> = [
+  { key: "store_count", label: "Store count", on: (f) => !!(f.stores?.length || f.storesRange) },
+  { key: "mau", label: "MAU", on: (f) => !!(f.mau?.length || f.mauRange) },
+  { key: "annual_revenue", label: "Annual revenue", on: (f) => !!(f.revenue?.length || f.revenueRange) },
+  { key: "employee_count", label: "Company size", on: (f) => !!(f.size?.length || f.sizeRange) },
+  { key: "funding_stage", label: "Funding stage", on: (f) => !!f.funding?.length },
+  { key: "business_type", label: "Business model", on: (f) => !!f.businessModel?.length },
+  { key: "category", label: "Category", on: (f) => !!f.category?.length },
+  { key: "industry", label: "Company industry", on: (f) => !!f.industry?.length },
+  { key: "location", label: "Company location", on: (f) => !!(f.country?.length || f.location) },
+  { key: "technologies", label: "Technologies", on: (f) => !!f.tech?.length },
+];
+
+export function companyFilterCols(f: AccountFilters, skip: string[] = []): Array<{ key: string; label: string }> {
+  return COMPANY_FILTER_COLS.filter((c) => c.on(f) && !skip.includes(c.key)).map(({ key, label }) => ({ key, label }));
 }

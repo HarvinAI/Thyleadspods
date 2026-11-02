@@ -19,7 +19,7 @@ import { TitlesField } from "@/components/enterprise/data-building/icp-form";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
 import { DEFAULT_TITLES, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
-import { FilterSidebar, FilterToggleButton, LeadFilterSidebar, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
+import { FilterSidebar, FilterToggleButton, LeadFilterSidebar, chipsFor, companyFilterCols, parseFilters, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 
 type Stage = { key: string; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: string | null; endedAt: string | null };
 export type Run = {
@@ -482,7 +482,7 @@ function SourceChip({ source, tier }: { source: string; tier: string }) {
   return <span className="inline-flex h-6 px-2 items-center rounded-md text-[11.5px] font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">{source === "found" ? `Found by Harvin${p ? ` · priority ${p}` : ""}` : "Your sheet"}</span>;
 }
 
-type LeadRow = { key: string; source: string; tier: string; name: string; photo?: string; accountDomain: string; accountName: string; accountEmployees: string; fields: Record<string, Cell> };
+type LeadRow = { company?: Record<string, string>; key: string; source: string; tier: string; name: string; photo?: string; accountDomain: string; accountName: string; accountEmployees: string; fields: Record<string, Cell> };
 
 type LeadMeta = { total?: number; options?: { seniority?: Array<{ value: string; count: number }>; countries?: Array<{ value: string; count: number }>; statuses?: Array<{ value: string; count: number }> }; facets?: FacetCounts };
 
@@ -494,7 +494,9 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
   const [data, setData] = useState<{ total: number; page: number; pages: number; per: number; items: LeadRow[]; profileFields?: Array<{ key: string; label: string }> } | null>(null);
   const [picked, setPicked] = useState<Map<string, LeadRow>>(new Map());
   const [allBusy, setAllBusy] = useState(false);
+  const creditExport = useCreditExport(ctx.actor, ctx.say);
   const pKey = JSON.stringify(params);
+  const fcols = companyFilterCols(parseFilters(params.f || ""));
   if (shownQ !== `${q}|${pKey}`) { setShownQ(`${q}|${pKey}`); setPage(1); }
   async function selectAll() {
     setAllBusy(true);
@@ -520,9 +522,14 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
         <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
           <span className="text-[13px] font-semibold text-slate-800 mr-2">{picked.size.toLocaleString()} selected</span>
           <EnrichButton leads={toEnrich} />
+          <Btn icon={<Download size={14} />} className="h-9 px-3 text-[12.5px]"
+            onClick={() => void creditExport.run((partial) => fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "exportLeads", id, keys: Array.from(picked.keys()), partial }) }), `${run.name || "build"}-leads-selected.csv`)}>
+            Export selected
+          </Btn>
           <button type="button" onClick={() => setPicked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
         </div>
       )}
+      {creditExport.modal}
       <SelectAllBar noun="people" pageCount={items.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
         busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setPicked(new Map())} />
       <div className="overflow-auto max-h-[calc(100vh-200px)]">
@@ -532,6 +539,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
               onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) items.forEach((l) => n.delete(rk(l))); else items.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
             <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]" style={cw.colStyle("person")}>Person<ColResizer {...cw.handle("person")} /></th>
             <th className="px-4 py-3" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th>
+            {fcols.map((c) => <th key={`fc:${c.key}`} className="px-4 py-3 whitespace-nowrap">{c.label}</th>)}
             <th className="px-4 py-3" style={cw.colStyle("title")}>Title<ColResizer {...cw.handle("title")} /></th>
             <th className="px-4 py-3" style={cw.colStyle("email")}>Email<ColResizer {...cw.handle("email")} /></th>
             <th className="px-4 py-3" style={cw.colStyle("phone")}>Phone<ColResizer {...cw.handle("phone")} /></th>
@@ -547,6 +555,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
                   <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-2.5", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
                   <td className={cx("sticky left-12 z-[5] px-4 py-2.5 shadow-[inset_-1px_0_0_#e2e8f0]", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} seed={l.name || l.key} size={30} /><span className="font-semibold text-slate-800 truncate max-w-[200px]">{l.name || "—"}</span><LinkedInLink url={l.fields.linkedin_url?.value} label={`${l.name} on LinkedIn`} /></span></td>
                   <td className="px-4 py-2.5" style={cw.colStyle("company")}><span className="flex items-center gap-2.5 min-w-0"><Logo domain={l.accountDomain} name={l.accountName} size={24} rounded="rounded-md" /><span className="min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[200px]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{l.accountDomain}</span></span></span></td>
+                  {fcols.map((c) => <td key={`fc:${c.key}`} className="px-4 py-2.5"><span className="block truncate max-w-[200px]" title={l.company?.[c.key] || ""}>{l.company?.[c.key] || <span className="text-slate-300">Not found</span>}</span></td>)}
                   <td className="px-4 py-2.5" style={cw.colStyle("title")}><CellView c={l.fields.job_title} /></td>
                   <td className="px-4 py-2.5" style={cw.colStyle("email")}>{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={contact} />}</td>
                   <td className="px-4 py-2.5" style={cw.colStyle("phone")}>{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={contact} />}</td>

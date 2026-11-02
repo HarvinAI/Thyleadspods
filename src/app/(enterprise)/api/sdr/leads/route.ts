@@ -4,6 +4,7 @@ import { narrowToWorkspace, sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { LEAD_STATUSES, countBy, csvOf, loadLeadBook, type LeadStatus, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
 import { DEMO_SDR_LEADS } from "@/lib/enterprise/sdr-demo-accounts";
 import { chargeLeadExport } from "@/lib/enterprise/export-credits";
+import { nameParts } from "@/lib/enterprise/person-name";
 
 export const dynamic = "force-dynamic";
 
@@ -92,8 +93,8 @@ export async function GET(req: NextRequest) {
       if (paid.skipped) out = out.filter((_, i) => paid.keep[i]);
     }
     const csv = csvOf(
-      ["Lead Name", "Email", "Title", "Account", "Domain", "Industry", "Location", "LinkedIn", "Phone", "Status", "Owner", "Source"],
-      out.map((l) => [l.name, l.email, l.title, l.accountName, l.accountDomain, l.industry, l.location, l.linkedin, l.phone, l.status, l.owner, l.source]),
+      ["Full Name", "First Name", "Last Name", "Email", "Title", "Account", "Domain", "Industry", "Location", "LinkedIn", "Phone", "Status", "Owner", "Source"],
+      out.map((l) => { const n = nameParts(l.name); return [n.full, n.first, n.last, l.email, l.title, l.accountName, l.accountDomain, l.industry, l.location, l.linkedin, l.phone, l.status, l.owner, l.source]; }),
     );
     return new NextResponse(csv, {
       headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="leads.csv"`, "X-Export-Count": String(out.length), "X-Export-Total": String(total) },

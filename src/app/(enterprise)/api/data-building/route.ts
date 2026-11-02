@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { chargeExport, chargeLeadExport } from "@/lib/enterprise/export-credits";
+import { nameParts } from "@/lib/enterprise/person-name";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { activeActors, markStale, noteActive, trackStale } from "@/lib/enterprise/db-warm";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
@@ -360,6 +361,11 @@ function rowSortValue(key: string, row: FilterRow): string | number | null {
   return Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : null;
 }
 
+function companyCols(row: FilterRow): Record<string, string> {
+  const t = (v: unknown) => (Array.isArray(v) ? v.join(", ") : String(v ?? "")).trim();
+  return { store_count: t(row.store_count), mau: t(row.mau), annual_revenue: t(row.annual_revenue), employee_count: t(row.employee_count), funding_stage: t(row.funding_stage), business_type: t(row.business_type), category: t(row.category), industry: t(row.industry), location: t(row.location), technologies: t(row.technologies) };
+}
+
 function metricsOf(row: FilterRow) {
   const t = (v: unknown) => (Array.isArray(v) ? v.join(", ") : String(v ?? "")).trim();
   return { category: t(row.category), business_type: t(row.business_type), mau: t(row.mau), store_count: t(row.store_count), funding_stage: t(row.funding_stage) };
@@ -432,6 +438,7 @@ async function leadAccountFilter(me: SdrIdentity, universe: Map<string, Universe
   const restOk = (l: LeadLike) => !countActive(afRest) || matchesFilters(rowOf(l), afRest);
   const facetOk = (l: LeadLike) => !countActive(afFacets) || matchesFilters(rowOf(l), afFacets);
   return {
+    companyOf: (l: LeadLike) => companyCols(rowOf(l)),
     apply: <T extends LeadLike>(rows: T[]) => {
       if (!countActive(af)) return { rows, facets: allFacets };
       const baseSet = rows.filter(restOk);
@@ -623,8 +630,8 @@ async function leadsExportCsv(me: SdrIdentity, rows: SdrLeadRow[], inTal: (l: Sd
   if (paid.denied) return paid.denied;
   const out = paid.skipped ? rows.filter((_, i) => paid.keep[i]) : rows;
   const extras = await leadExtras(me.companyId, out);
-  const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Employees", "Location", "Status", "Owner", "In Target List", ...LEAD_EXTRA.map((f) => f.label)],
-    out.map((l) => { const e = extras.get(l.id) || {}; return [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, employeesOf?.(l) || "", l.location || l.country, l.status, l.owner, inTal(l) ? "Yes" : "No", ...LEAD_EXTRA.map((f) => e[f.key] || "")]; }));
+  const body = csvOf(["Full Name", "First Name", "Last Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Employees", "Location", "Status", "Owner", "In Target List", ...LEAD_EXTRA.map((f) => f.label)],
+    out.map((l) => { const e = extras.get(l.id) || {}; const n = nameParts(l.name); return [n.full, n.first, n.last, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, employeesOf?.(l) || "", l.location || l.country, l.status, l.owner, inTal(l) ? "Yes" : "No", ...LEAD_EXTRA.map((f) => e[f.key] || "")]; }));
   return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "X-Export-Count": String(out.length), "X-Export-Total": String(rows.length) } });
 }
 
@@ -649,7 +656,7 @@ async function accountsExport(me: SdrIdentity, rows: Array<{ u: UniverseEntry; r
     opts.withLeads ? leadExtras(me.companyId, kept.flatMap((x) => x.leads)) : Promise.resolve(new Map<string, Record<string, string>>()),
   ]);
   const head = ["Company", "Domain", "Company LinkedIn", "Target Profile", "Fit Score", "Fit", "Confidence", "Industry", "Employees", "Revenue", ...METRIC_EXPORT.map((m) => m.label), "Headquarters", "Country", ...cols.map((c) => c.label), "People", "SDR", "Status", "Missing Info"];
-  const leadHead = opts.withLeads ? ["Lead Name", "Title", "Email", "Phone", "Lead LinkedIn", "Lead Location", "Lead Status", ...LEAD_EXTRA.map((f) => f.label)] : [];
+  const leadHead = opts.withLeads ? ["Lead Full Name", "Lead First Name", "Lead Last Name", "Title", "Email", "Phone", "Lead LinkedIn", "Lead Location", "Lead Status", ...LEAD_EXTRA.map((f) => f.label)] : [];
   const body: Array<Array<string | number>> = [];
   for (const { u, r, leads } of kept) {
     const m = metricsOf(accountFilterRow(u, dv.get(u.key) || {}, fitBucketOf(r)));
@@ -661,7 +668,8 @@ async function accountsExport(me: SdrIdentity, rows: Array<{ u: UniverseEntry; r
     if (leads.length === 0) { body.push([...acct, ...leadHead.map(() => "")]); continue; }
     for (const l of leads) {
       const e = lx.get(l.id) || {};
-      body.push([...acct, l.name, l.title, l.email, l.phone, l.linkedin, l.location || l.country, l.status, ...LEAD_EXTRA.map((f) => e[f.key] || "")]);
+      const n = nameParts(l.name);
+      body.push([...acct, n.full, n.first, n.last, l.title, l.email, l.phone, l.linkedin, l.location || l.country, l.status, ...LEAD_EXTRA.map((f) => e[f.key] || "")]);
     }
   }
   return new NextResponse(csvOf([...head, ...leadHead], body), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${opts.fileName}"`, "X-Export-Count": String(kept.length), "X-Export-Total": String(rows.length) } });
@@ -1073,7 +1081,7 @@ async function handleGet(req: NextRequest) {
       items: await (async () => {
         const pageRows = filtered.slice(from, from + per);
         const [photos, extras] = await Promise.all([photosFor(pageRows.map((l) => l.linkedin)), leadExtras(me.companyId, pageRows)]);
-        return pageRows.map((l) => ({ ...leadOut(l), photo: photoOf(photos, l.linkedin), extra: extras.get(l.id) || {} }));
+        return pageRows.map((l) => ({ ...leadOut(l), photo: photoOf(photos, l.linkedin), extra: extras.get(l.id) || {}, company: acctFilter.companyOf(l) }));
       })(),
     });
   }
@@ -1089,7 +1097,8 @@ async function handleGet(req: NextRequest) {
     const matches = leadMatcher(sp, q, universe, new Map(actives.map((r) => [keyOf(r.projectId, r.domain), r.score ?? 0])));
     const owned = rows.map((l) => ({ ...l, owner: ownerByKey.get(keyOf(l.projectId, l.accountDomain)) || l.owner }));
     const anyStatus = owned.filter((l) => (!sp.get("owner") || l.projectId === sp.get("owner")) && matches(l));
-    const narrowed = (await leadAccountFilter(me, universe, sp, owned, new Map(actives.map((r) => [keyOf(r.projectId, r.domain), fitBucketOf(r as TalDoc)])), fresh)).apply(anyStatus);
+    const talFilter = await leadAccountFilter(me, universe, sp, owned, new Map(actives.map((r) => [keyOf(r.projectId, r.domain), fitBucketOf(r as TalDoc)])), fresh);
+    const narrowed = talFilter.apply(anyStatus);
     const filtered = status ? narrowed.rows.filter((l) => l.status === status) : narrowed.rows.slice();
     if (sp.get("sort")) sortLeads(filtered, sp.get("sort") || "");
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
@@ -1122,6 +1131,7 @@ async function handleGet(req: NextRequest) {
         employees: universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "",
         profileName: profileName.get(activeKeys.get(keyOf(l.projectId, l.accountDomain)) || "") || "",
         photo: photoOf(photos, l.linkedin),
+        company: talFilter.companyOf(l),
       })),
     });
   }

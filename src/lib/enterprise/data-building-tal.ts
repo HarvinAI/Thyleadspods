@@ -5,6 +5,7 @@ import TalAccount from "@/lib/models/tal-account";
 import { csvOf, loadLeadBook, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
 import type { SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { keyOf, outreachOf, type TalDoc, type UniverseEntry } from "@/lib/enterprise/data-building";
+import { nameParts } from "@/lib/enterprise/person-name";
 
 export type TalOwner = { email: string; name: string };
 
@@ -251,7 +252,7 @@ export function exportTal(rows: TalRow[], leadsByKey: Map<string, SdrLeadRow[]>,
   const fields = (r: TalRow) => fieldKeys.map((k) => String((raw.get(keyOf(r.projectId, r.domain)) || {})[k] ?? ""));
   const withPeople = !!(inc.stakeholders || inc.emails || inc.phones);
   if (withPeople) {
-    if (inc.stakeholders) head.push("Stakeholder", "Title", "LinkedIn", "Status");
+    if (inc.stakeholders) head.push("Full Name", "First Name", "Last Name", "Title", "LinkedIn", "Status");
     if (inc.emails) head.push("Email");
     if (inc.phones) head.push("Phone");
   } else {
@@ -265,7 +266,7 @@ export function exportTal(rows: TalRow[], leadsByKey: Map<string, SdrLeadRow[]>,
     if (people.length === 0) { body.push([...base, ...new Array(head.length - base.length).fill("")]); continue; }
     for (const p of people) {
       const extra: Array<string | number> = [];
-      if (inc.stakeholders) extra.push(p.name, p.title, p.linkedin, p.status);
+      if (inc.stakeholders) { const n = nameParts(p.name); extra.push(n.full, n.first, n.last, p.title, p.linkedin, p.status); }
       if (inc.emails) extra.push(p.email);
       if (inc.phones) extra.push(p.phone);
       body.push([...base, ...extra]);

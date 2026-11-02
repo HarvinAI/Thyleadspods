@@ -7,13 +7,13 @@ import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Pager } from "@/components/enterprise/sdr/accounts/ui";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import { Btn, Checkbox, ColResizer, LinkedInLink, PersonAvatar, SelectAllBar, SortLabel, TableShell, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
-import { FilterToggleButton, LeadFilterSidebar, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
+import { FilterToggleButton, LeadFilterSidebar, companyFilterCols, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { DbStat, FilterSelect } from "@/components/enterprise/data-building/candidates";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
-type Lead = { id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string; extra?: Record<string, string> };
+type Lead = { company?: Record<string, string>; id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string; extra?: Record<string, string> };
 type Opt = { value: string; label?: string; count: number };
 type Resp = Base & { latest?: { id: string; name: string; at: string | null } | null; builds?: Array<{ value: string; label: string; count: number }>; stats: { all: number; netNew: number }; extraColumns?: Array<{ key: string; label: string }>; facets?: FacetCounts; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[] }; total: number; page: number; pages: number; per: number; items: Lead[] };
 const dash = <span className="text-[12.5px] text-slate-400">Not available</span>;
@@ -35,6 +35,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   const [debQ, setDebQ] = useState("");
   const [lf, setLf] = useState<LeadFilters>({});
   const [af, setAf] = useState<AccountFilters>({});
+  const fcols = companyFilterCols(af);
   const fParam = serializeFilters(af);
   const [sideOpen, setSideOpen] = useSideOpen();
   const [contact, setContact] = useState("");
@@ -85,7 +86,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   const toEnrich: EnrichLead[] = Array.from(picked.values()).map((l) => ({ id: rk(l), name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees, projectId: l.projectId, email: l.email, phone: l.phone }));
   const sortBy = (next: string) => { setSort(next); setPage(1); };
   const head = (label: string, key: string) => <SortLabel label={label} sortKey={key} sort={sort} onSort={sortBy} />;
-  const colCount = 8 + extraShown.length;
+  const colCount = 8 + extraShown.length + fcols.length;
 
   return (
     <div>
@@ -148,6 +149,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                     onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
                   <th className={stickyTh(1)} style={cw.colStyle("person")}>{head("Person", "name")}<ColResizer {...cw.handle("person")} /></th>
                   <th className={thCls} style={cw.colStyle("company")}>{head("Company", "company")}<ColResizer {...cw.handle("company")} /></th>
+                  {fcols.map((c) => <th key={`fc:${c.key}`} className={thCls}>{c.label}</th>)}
                   <th className={thCls} style={cw.colStyle("title")}>{head("Title", "title")}<ColResizer {...cw.handle("title")} /></th>
                   <th className={thCls} style={cw.colStyle("email")}>{head("Email", "email")}<ColResizer {...cw.handle("email")} /></th>
                   <th className={thCls} style={cw.colStyle("phone")}>{head("Phone", "phone")}<ColResizer {...cw.handle("phone")} /></th>
@@ -172,6 +174,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                           <span className="min-w-0"><span className="flex items-center gap-1.5"><span className="block font-medium text-slate-800 truncate max-w-[190px] group-hover/acct:underline">{l.accountName || l.accountDomain}</span>{l.inTal && <span className="shrink-0 h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center">Target</span>}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[190px]">{l.accountDomain}</span></span>
                         </button>
                       </td>
+                      {fcols.map((c) => <td key={`fc:${c.key}`} className={tdCls}><span className="block truncate max-w-[200px]" title={l.company?.[c.key] || ""}>{l.company?.[c.key] || <span className="text-slate-300">Not found</span>}</span></td>)}
                       <td className={cx(tdCls, "max-w-[220px]")} style={cw.colStyle("title")}><span className="block truncate" title={l.title}>{l.title || dash}</span></td>
                       <td className={tdCls} style={cw.colStyle("email")}>{l.email ? <span className="text-slate-800">{l.email}</span> : <RevealContact kind="email" projectId={l.projectId} contact={contactInfo} />}</td>
                       <td className={tdCls} style={cw.colStyle("phone")}>{l.phone ? <span className="text-slate-800 tabular-nums">{l.phone}</span> : <RevealContact kind="phone" projectId={l.projectId} contact={contactInfo} />}</td>

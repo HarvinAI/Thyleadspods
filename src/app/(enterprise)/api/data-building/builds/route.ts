@@ -19,6 +19,7 @@ import { walletOf } from "@/lib/enterprise/reveal";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import { chargeExport, chargeLeadExport, fromBuildLead } from "@/lib/enterprise/export-credits";
+import { nameParts } from "@/lib/enterprise/person-name";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
@@ -87,7 +88,9 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
   const domains = Array.from(new Set(baseSet.map((l) => l.accountDomain)));
   const active = titleQ.length || companyQ || seniors.length || countries.length || has.length || countActive(af);
   const count = (vals: string[]) => Array.from(vals.reduce((m, x) => (x ? m.set(x, (m.get(x) || 0) + 1) : m), new Map<string, number>())).map(([value, n]) => ({ value, count: n })).sort((a, b) => b.count - a.count);
+  const t = (x: unknown) => (Array.isArray(x) ? x.join(", ") : String(x ?? "")).trim();
   return {
+    companyOf: (domain: string) => { const row = rowBy.get(domain) || {}; return { store_count: t(row.store_count), mau: t(row.mau), annual_revenue: t(row.annual_revenue), employee_count: t(row.employee_count), funding_stage: t(row.funding_stage), business_type: t(row.business_type), category: t(row.category), industry: t(row.industry), location: t(row.location), technologies: t(row.technologies) }; },
     keys: active ? passing.map((l) => l.key) : null,
     facets: facetsExcludingSelf(domains.map((d) => rowBy.get(d) || {}), afFacets),
     options: {
@@ -136,6 +139,24 @@ function runOut(r: RunDoc, workspace: string) {
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
     discover: r.journey === "generate" ? { batch: r.batches || 1, exhausted: !!r.discoverExhausted, totalMatches: r.discoverTotal || 0, size: DISCOVER_BATCH } : null,
   };
+}
+
+type CsvLead = { key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> };
+const LEAD_CSV_SKIP = new Set(["full_name", "first_name", "last_name", "job_title", "email", "phone", "linkedin_url", "company_name", "company_domain"]);
+
+async function buildLeadsCsv(run: RunDoc, actor: string, rows: CsvLead[], names: Map<string, string>, partial: boolean, fileName: string): Promise<NextResponse> {
+  if (rows.length === 0) return bad("There are no leads to export.");
+  const paid = await chargeLeadExport(run.companyId, actor, rows.map(fromBuildLead), { partial });
+  if (paid.denied) return paid.denied;
+  const exportable = paid.skipped ? rows.filter((_, i) => paid.keep[i]) : rows;
+  const v = (l: CsvLead, k: string) => String(l.input?.[k] || l.enriched?.[k] || "").trim();
+  const extra = LEAD_FIELDS.filter((f) => !LEAD_CSV_SKIP.has(f.key) && exportable.some((l) => v(l, f.key)));
+  const body = csvOf(["Full Name", "First Name", "Last Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", ...extra.map((f) => f.label), "Source"],
+    exportable.map((l) => {
+      const n = nameParts(cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "first_name"), v(l, "last_name"));
+      return [n.full, n.first, n.last, v(l, "job_title"), v(l, "email"), v(l, "phone"), v(l, "linkedin_url"), cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")), l.accountDomain, ...extra.map((f) => v(l, f.key)), l.source === "found" ? "Found by Harvin" : "Your sheet"];
+    }));
+  return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "X-Export-Count": String(exportable.length), "X-Export-Total": String(rows.length) } });
 }
 
 export async function GET(req: NextRequest) {
@@ -215,14 +236,7 @@ export async function GET(req: NextRequest) {
           fields: { job_title: cellOf(v(l, "job_title")), linkedin_url: cellOf(v(l, "linkedin_url")), email: cellOf(v(l, "email")), phone: cellOf(v(l, "phone")) },
         })) });
       }
-      if (allRows.length === 0) return bad("There are no leads to export.");
-      const paid = await chargeLeadExport(run.companyId, m.email, allRows.map(fromBuildLead), { partial: sp.get("partial") === "1" });
-      if (paid.denied) return paid.denied;
-      const exportable = paid.skipped ? allRows.filter((_, i) => paid.keep[i]) : allRows;
-      const prof = LEAD_FIELDS.filter((f) => f.profile && run.profileFields?.leads?.includes(f.key));
-      const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", ...prof.map((f) => f.label), "Source"],
-        exportable.map((l) => [cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "job_title"), v(l, "email"), v(l, "phone"), v(l, "linkedin_url"), cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")), l.accountDomain, ...prof.map((f) => v(l, f.key)), l.source === "found" ? "Found by Harvin" : "Your sheet"]));
-      return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads.csv"` } });
+      return buildLeadsCsv(run, m.email, allRows, names, sp.get("partial") === "1", `${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads.csv`);
     }
     const total = await BuildLead.countDocuments(base);
     const pages = Math.max(1, Math.ceil(total / per));
@@ -252,6 +266,7 @@ export async function GET(req: NextRequest) {
           name: cleanPersonName(l.input?.full_name || `${l.input?.first_name || ""} ${l.input?.last_name || ""}`.trim()),
           accountDomain: l.accountDomain, accountName: cleanCompanyName(a?.name || a?.input?.company_name || l.input?.company_name || "") || l.accountDomain,
           accountEmployees: a?.input?.employee_count || a?.enriched?.employee_count || "",
+          company: lf.companyOf(l.accountDomain),
           fields: Object.fromEntries(LEAD_FIELDS.map((f) => [f.key, leadCell(l, f.key)])),
         };
       }),
@@ -436,6 +451,19 @@ export async function POST(req: NextRequest) {
   if (!m) return bad("Unauthorized", 403);
   await connectDB();
   const action = str(body.action, 40);
+
+  if (action === "exportLeads") {
+    const id = str(body.id, 80);
+    const run = await BuildRun.findOne({ id }).lean<RunDoc | null>();
+    if (!run || !canSee(m, run)) return bad("Build not found", 404);
+    const picks = (Array.isArray(body.keys) ? body.keys : []).map((k) => String(k || "")).filter(Boolean).slice(0, 20000);
+    if (picks.length === 0) return bad("Select leads to export.");
+    const want = new Set(picks);
+    const keys = Array.from(new Set(picks.map((k) => k.slice(k.indexOf(":") + 1))));
+    const rows = (await BuildLead.find({ runId: id, key: { $in: keys } }).sort({ accountDomain: 1, key: 1 }).lean<CsvLead[]>()).filter((l) => want.has(`${l.accountDomain}:${l.key}`));
+    const names = new Map((await BuildAccount.find({ runId: id, domain: { $in: Array.from(new Set(rows.map((l) => l.accountDomain))) } }).select("domain name").lean<Array<{ domain: string; name?: string }>>()).map((a) => [a.domain, a.name || a.domain]));
+    return buildLeadsCsv(run, m.email, rows, names, body.partial === true, `${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads-selected.csv`);
+  }
 
   if (action === "saveContext") {
     const c = (body.context || {}) as Record<string, unknown>;

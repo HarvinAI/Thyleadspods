@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, ChevronRight, Clock, Download, MoreHorizontal, Plus, RefreshCw, Trash2, User, UserCheck, Users, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock, Download, MoreHorizontal, Plus, RefreshCw, Trash2, User, UserCheck, Users, X } from "lucide-react";
 import { Avatar, Badge, Button, Card, Page, PageHeader, Pagination, SearchBox, SelectPill, cx, type Tone } from "@/components/enterprise/head/kit";
 import { StatTile } from "@/components/enterprise/head/dialer/stat-tile";
 import { useAuth } from "@/lib/auth-context";
@@ -81,6 +81,45 @@ function AePicker({ options, value, onChange }: { options: Member[]; value: stri
         {value.length === 0 ? "Pick at least one account executive." : `${value.length} selected`}
       </p>
     </div>
+  );
+}
+
+function CellDropdown({ label, disabled, title, children }: { label: ReactNode; disabled?: boolean; title?: string; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (disabled) return <>{label}</>;
+  return (
+    <span className="relative inline-block max-w-full">
+      <button type="button" onClick={() => setOpen((o) => !o)} title={title} aria-expanded={open}
+        className="group inline-flex max-w-full items-center gap-1 rounded-lg pr-1 text-left hover:bg-slate-100">
+        {label}<ChevronDown size={13} className="shrink-0 text-slate-400 group-hover:text-slate-600" />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+          <FloatingMenu onClose={() => setOpen(false)} className="z-40 min-w-[210px] max-w-[280px] bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-left">
+            {children(() => setOpen(false))}
+          </FloatingMenu>
+        </>
+      )}
+    </span>
+  );
+}
+
+function MenuOption({ on, onClick, children }: { on?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className={cx("flex w-full items-center gap-2 px-3.5 py-2 text-[13px] hover:bg-slate-50", on ? "font-semibold text-[#C94C1E]" : "text-slate-700")}>
+      <span className="flex-1 min-w-0 truncate">{children}</span>{on && <Check size={13} className="shrink-0" />}
+    </button>
+  );
+}
+
+function NewTerritory({ onAdd }: { onAdd: (v: string) => void }) {
+  const [v, setV] = useState("");
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (v.trim()) onAdd(v.trim()); }} className="flex items-center gap-1.5 border-t border-slate-100 px-2.5 pt-2 pb-1.5 mt-1">
+      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="New territory" className="h-8 flex-1 min-w-0 rounded-lg border border-slate-200 px-2.5 text-[12.5px] focus:outline-none focus:border-[#C94C1E]" />
+      <button type="submit" disabled={!v.trim()} className="h-8 px-2.5 rounded-lg bg-[#C94C1E] text-white text-[12px] font-semibold disabled:opacity-50">Add</button>
+    </form>
   );
 }
 
@@ -331,17 +370,48 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
                     <td className="px-3 py-3"><input type="checkbox" checked={selected.has(m.id)} onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })} /></td>
                     <td className="px-3 py-3"><span className="inline-flex items-center gap-3"><Avatar name={m.name || m.email} size={38} /><span className="text-[14px] font-medium text-slate-800">{m.name || m.email}</span></span></td>
                     <td className="px-3 py-3 text-slate-600">{m.email}</td>
-                    <td className="px-3 py-3"><Badge tone={ROLE_TONE[r] || "slate"}>{ROLE_LABEL[r] || "SDR"}</Badge></td>
-                    <td className="px-3 py-3"><span className="px-2.5 py-1 rounded-md bg-slate-100 text-[12.5px] text-slate-700">{m.region || "All"}</span></td>
+                    <td className="px-3 py-3">
+                      <CellDropdown disabled={!!m.demo || isMe} title="Change role" label={<Badge tone={ROLE_TONE[r] || "slate"}>{ROLE_LABEL[r] || "SDR"}</Badge>}>
+                        {(close) => (["ent_admin", "sdr", "ae"] as const).map((k) => (
+                          <MenuOption key={k} on={r === k} onClick={() => { close(); if (r !== k) void patch(m, { entRole: k }, `${m.name || m.email} is now ${k === "ae" ? "an Account Executive" : k === "sdr" ? "an SDR" : "Head of SDR"}`); }}>{ROLE_LABEL[k]}</MenuOption>
+                        ))}
+                      </CellDropdown>
+                    </td>
+                    <td className="px-3 py-3">
+                      <CellDropdown disabled={!!m.demo} title="Change territory" label={<span className="px-2.5 py-1 rounded-md bg-slate-100 text-[12.5px] text-slate-700">{m.region || "All"}</span>}>
+                        {(close) => (
+                          <>
+                            {Array.from(new Set(["All", ...territories])).map((t) => (
+                              <MenuOption key={t} on={(m.region || "All") === t} onClick={() => { close(); if ((m.region || "All") !== t) void patch(m, { region: t === "All" ? "" : t }, `${m.name || m.email} now covers ${t}`); }}>{t}</MenuOption>
+                            ))}
+                            <NewTerritory onAdd={(t) => { close(); void patch(m, { region: t }, `${m.name || m.email} now covers ${t}`); }} />
+                          </>
+                        )}
+                      </CellDropdown>
+                    </td>
                     <td className="px-3 py-3 text-slate-600 max-w-[280px]">
                       {!m.demo && r === "sdr" ? (
                         aesOf(m).length > 0 ? (
-                          <button type="button" onClick={() => setAeEdit({ member: m, aes: aesOf(m) })} title="Change reporting AEs" className="flex flex-wrap gap-1 text-left">
-                            {aesOf(m).slice(0, 2).map((e) => (
-                              <span key={e} className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[12px] text-emerald-800">{byEmail.get(e)?.name || e}</span>
-                            ))}
-                            {aesOf(m).length > 2 && <span className="px-1.5 py-0.5 text-[12px] text-slate-500">+{aesOf(m).length - 2}</span>}
-                          </button>
+                          <CellDropdown title="Change reporting AEs" label={
+                            <span className="flex flex-wrap gap-1">
+                              {aesOf(m).slice(0, 2).map((e) => (
+                                <span key={e} className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[12px] text-emerald-800">{byEmail.get(e)?.name || e}</span>
+                              ))}
+                              {aesOf(m).length > 2 && <span className="px-1.5 py-0.5 text-[12px] text-slate-500">+{aesOf(m).length - 2}</span>}
+                            </span>
+                          }>
+                            {() => aeOptions.map((a) => {
+                              const cur = aesOf(m);
+                              const on = cur.includes(a.email);
+                              return (
+                                <MenuOption key={a.email} on={on} onClick={() => {
+                                  const next = on ? cur.filter((x) => x !== a.email) : [...cur, a.email];
+                                  if (next.length === 0) { flash("err", "Every SDR needs at least one account executive"); return; }
+                                  void patch(m, { reportsToAes: next }, `${m.name || m.email} now reports to ${next.map((e) => byEmail.get(e)?.name || e).join(", ")}`);
+                                }}>{a.name || a.email}{a.region ? <span className="text-slate-400"> · {a.region}</span> : null}</MenuOption>
+                              );
+                            })}
+                          </CellDropdown>
                         ) : aeOptions.length > 0 ? (
                           <button type="button" onClick={() => setAeEdit({ member: m, aes: [] })} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-[12px] font-semibold text-amber-800 hover:bg-amber-100">
                             <AlertTriangle size={12} /> Assign AE

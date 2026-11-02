@@ -24,14 +24,15 @@ export const TARGET_FEATURES: Array<{ key: TargetFeature; label: string }> = [
 export function resolveModules(raw: unknown): CompanyModules {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const on = (v: unknown) => v !== false;
+  const unlocked = (v: unknown) => v === true;
   const tf = r.target_features && typeof r.target_features === "object" ? (r.target_features as Record<string, unknown>) : {};
   return {
     data_building: on(r.data_building),
-    inbox: on(r.inbox),
-    inbound: on(r.inbound),
+    inbox: unlocked(r.inbox),
+    inbound: unlocked(r.inbound),
     target_list: on(r.target_list),
-    dialer: on(r.dialer),
-    target_features: Object.fromEntries(TARGET_FEATURES.map((f) => [f.key, on(tf[f.key])])) as Record<TargetFeature, boolean>,
+    dialer: unlocked(r.dialer),
+    target_features: Object.fromEntries(TARGET_FEATURES.map((f) => [f.key, unlocked(tf[f.key])])) as Record<TargetFeature, boolean>,
   };
 }
 
@@ -44,7 +45,7 @@ export function cleanModules(raw: unknown): CompanyModules {
     inbound: r.inbound === true,
     target_list: r.target_list === true,
     dialer: r.dialer === true,
-    target_features: Object.fromEntries(TARGET_FEATURES.map((f) => [f.key, tf[f.key] !== false])) as Record<TargetFeature, boolean>,
+    target_features: Object.fromEntries(TARGET_FEATURES.map((f) => [f.key, tf[f.key] === true])) as Record<TargetFeature, boolean>,
   };
 }
 

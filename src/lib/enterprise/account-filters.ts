@@ -71,6 +71,10 @@ export const STORE_BUCKETS: Bucket[] = [
   { id: "200+", label: "200+", lo: 201, hi: Infinity },
 ];
 
+export const NOT_FOUND: Bucket = { id: "unknown", label: "Not found", lo: -1, hi: -1 };
+const WITH_NOT_FOUND = new Set<NumKind>(["stores", "mau"]);
+export const bucketChoices = (kind: NumKind): Bucket[] => (WITH_NOT_FOUND.has(kind) ? [...BUCKETS[kind], NOT_FOUND] : BUCKETS[kind]);
+
 export const BUCKETS: Record<NumKind, Bucket[]> = { employees: SIZE_BUCKETS, revenue: REVENUE_BUCKETS, mau: MAU_BUCKETS, stores: STORE_BUCKETS };
 const INCLUSIVE: Record<NumKind, boolean> = { employees: true, revenue: false, mau: false, stores: true };
 
@@ -154,8 +158,8 @@ export function sanitizeFilters(input: unknown): AccountFilters {
   if (loc) f.location = loc;
   const lists: [keyof AccountFilters, readonly string[] | undefined][] = [
     ["industry", undefined], ["country", undefined], ["category", undefined], ["businessModel", undefined], ["tech", undefined],
-    ["size", SIZE_BUCKETS.map((b) => b.id)], ["revenue", REVENUE_BUCKETS.map((b) => b.id)], ["mau", MAU_BUCKETS.map((b) => b.id)],
-    ["stores", STORE_BUCKETS.map((b) => b.id)], ["funding", FUNDING_STAGES.map((s) => s.id)], ["fit", FIT_BUCKETS.map((b) => b.id)],
+    ["size", SIZE_BUCKETS.map((b) => b.id)], ["revenue", REVENUE_BUCKETS.map((b) => b.id)], ["mau", bucketChoices("mau").map((b) => b.id)],
+    ["stores", bucketChoices("stores").map((b) => b.id)], ["funding", FUNDING_STAGES.map((s) => s.id)], ["fit", FIT_BUCKETS.map((b) => b.id)],
   ];
   for (const [k, allowed] of lists) {
     const l = cleanList(r[k], allowed);
@@ -245,7 +249,7 @@ export function numericOf(text: unknown, kind: NumKind): number | null {
 }
 
 export function bucketOf(n: number | null | undefined, kind: NumKind): string | null {
-  if (n == null || !Number.isFinite(n) || n < 0) return null;
+  if (n == null || !Number.isFinite(n) || n < 0) return WITH_NOT_FOUND.has(kind) ? NOT_FOUND.id : null;
   const list = BUCKETS[kind];
   if (INCLUSIVE[kind]) {
     const v = Math.round(n);
@@ -532,8 +536,8 @@ export function facetsFrom(rows: FacetRow[], keys: FacetKey[] = FACET_KEYS, limi
   for (const k of keys) {
     if (k === "size") out.size = ordered(maps.size, SIZE_BUCKETS.map((b) => b.id));
     else if (k === "revenue") out.revenue = ordered(maps.revenue, REVENUE_BUCKETS.map((b) => b.id));
-    else if (k === "mau") out.mau = ordered(maps.mau, MAU_BUCKETS.map((b) => b.id));
-    else if (k === "stores") out.stores = ordered(maps.stores, STORE_BUCKETS.map((b) => b.id));
+    else if (k === "mau") out.mau = ordered(maps.mau, bucketChoices("mau").map((b) => b.id));
+    else if (k === "stores") out.stores = ordered(maps.stores, bucketChoices("stores").map((b) => b.id));
     else if (k === "funding") out.funding = ordered(maps.funding, FUNDING_STAGES.map((s) => s.id));
     else out[k] = sorted(maps[k], limit);
   }
@@ -585,9 +589,9 @@ export function chipsFor(input: AccountFilters): FilterChip[] {
   if (f.location) chips.push({ id: "location", label: `Location: ${f.location}`, remove: without("location") });
   for (const v of f.size || []) chips.push({ id: `size:${v}`, label: `Employees: ${label(SIZE_BUCKETS, v)}`, remove: dropOne("size", v) });
   for (const v of f.revenue || []) chips.push({ id: `revenue:${v}`, label: `Revenue: ${label(REVENUE_BUCKETS, v)}`, remove: dropOne("revenue", v) });
-  for (const v of f.mau || []) chips.push({ id: `mau:${v}`, label: `MAU: ${label(MAU_BUCKETS, v)}`, remove: dropOne("mau", v) });
+  for (const v of f.mau || []) chips.push({ id: `mau:${v}`, label: `MAU: ${label(bucketChoices("mau"), v)}`, remove: dropOne("mau", v) });
   for (const v of f.funding || []) chips.push({ id: `funding:${v}`, label: `Funding: ${label(FUNDING_STAGES, v)}`, remove: dropOne("funding", v) });
-  for (const v of f.stores || []) chips.push({ id: `stores:${v}`, label: `Stores: ${label(STORE_BUCKETS, v)}`, remove: dropOne("stores", v) });
+  for (const v of f.stores || []) chips.push({ id: `stores:${v}`, label: `Stores: ${label(bucketChoices("stores"), v)}`, remove: dropOne("stores", v) });
   for (const k of ["sizeRange", "revenueRange", "mauRange", "storesRange"] as const) {
     const r = f[k];
     if (r) chips.push({ id: k, label: `${RANGE_KIND[k].name}: ${rangeLabel(r, RANGE_KIND[k].kind)}`, remove: without(k) });

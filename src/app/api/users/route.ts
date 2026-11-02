@@ -331,6 +331,14 @@ export async function PATCH(req: NextRequest) {
     update.reportsTo = to;
   }
 
+  if (typeof body.region === "string") {
+    if (!actorCompany && role !== "superadmin") {
+      return NextResponse.json({ error: "Only the head of sales can change territories" }, { status: 403 });
+    }
+    if (target.accountType !== "enterprise") return NextResponse.json({ error: "Territories are for team members" }, { status: 400 });
+    update.region = body.region.trim().slice(0, 60);
+  }
+
   if (Array.isArray(body.reportsToAes)) {
     if (!actorCompany && role !== "superadmin") {
       return NextResponse.json({ error: "Only the head of sales can choose which AEs an SDR reports to" }, { status: 403 });

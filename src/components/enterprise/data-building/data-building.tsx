@@ -41,7 +41,7 @@ const pathFor = (t: Tab) => (TAL_KEYS.includes(t) ? "/active-tal" : "/data-build
 
 const TITLE: Record<"building" | "tal", { title: string; sub: string }> = {
   building: { title: "Data Building", sub: "Configure Target Profiles, upload data, enrich companies and people, and review recommendations." },
-  tal: { title: "Target List", sub: "The companies your SDR team is actively targeting, and the people at each." },
+  tal: { title: "Target List", sub: "The companies your SDR team is actively targeting." },
 };
 
 const TAB_QUERIES = {
