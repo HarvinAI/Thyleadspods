@@ -18,7 +18,7 @@ import { csvOf } from "@/lib/enterprise/sdr-book";
 import { walletOf } from "@/lib/enterprise/reveal";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
-import { chargeLeadExport, fromBuildLead } from "@/lib/enterprise/export-credits";
+import { chargeExport, chargeLeadExport, fromBuildLead } from "@/lib/enterprise/export-credits";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { ensurePoolProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
@@ -302,9 +302,15 @@ export async function GET(req: NextRequest) {
       if (sp.get("all") === "1") return NextResponse.json({ items: allAccts.filter((a) => !a.excluded).map((a) => ({ domain: a.domain, leads: leadCounts.get(a.domain) || 0 })), total: allAccts.length });
       const fields = runAccountFields(run).filter((f) => f.key !== "company_name" && f.key !== "domain");
       const val = (a: (typeof allAccts)[number], k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
+      const pick = new Set((sp.get("domains") || "").split(",").map((d) => d.trim()).filter(Boolean));
+      const chosen = pick.size ? allAccts.filter((a) => pick.has(a.domain)) : allAccts;
+      if (chosen.length === 0) return bad("There are no accounts to export.");
+      const paid = await chargeExport(run.companyId, m.email, chosen.map((a) => ({ domain: a.domain, company: a.name, leads: [] })), { partial: sp.get("partial") === "1" });
+      if (paid.denied) return paid.denied;
+      const exported = chosen.filter((_, i) => paid.keepAccount[i]);
       const body = csvOf(["Company", "Domain", "Fit Score", ...fields.map((f) => f.label), "Leads", "Excluded"],
-        allAccts.map((a) => [cleanCompanyName(a.name || val(a, "company_name")) || a.domain, a.domain, a.score ?? "", ...fields.map((f) => val(a, f.key)), leadCounts.get(a.domain) || 0, a.excluded || ""]));
-      return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${(run.name || "build").replace(/[^\w.-]+/g, "_")}-accounts.csv"` } });
+        exported.map((a) => [cleanCompanyName(a.name || val(a, "company_name")) || a.domain, a.domain, a.score ?? "", ...fields.map((f) => val(a, f.key)), leadCounts.get(a.domain) || 0, a.excluded || ""]));
+      return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${(run.name || "build").replace(/[^\w.-]+/g, "_")}-accounts.csv"`, "X-Export-Count": String(exported.length), "X-Export-Total": String(chosen.length) } });
     }
     const total = await BuildAccount.countDocuments(base);
     const pages = Math.max(1, Math.ceil(total / per));

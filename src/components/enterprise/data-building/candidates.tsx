@@ -4,17 +4,18 @@ import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Archive, Ban, ChevronDown, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Shuffle, Target, X,
+  Archive, Ban, ChevronDown, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Target, X,
 } from "lucide-react";
 import DbLeads from "@/components/enterprise/data-building/db-leads";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, downloadCsvOrError, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
+import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
   Btn, Checkbox, ColResizer, CompanyLinks, PeopleStack, SortLabel, EnrichColumnsButton, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
+import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import { ENRICH_COLUMN_MAX_ACCOUNTS } from "@/lib/enterprise/build-fields";
 import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
 
@@ -124,6 +125,41 @@ export function MetricCell({ value, numeric }: { value?: string; numeric?: boole
   return <span className={cx("block truncate max-w-[180px]", numeric && "tabular-nums")} title={value}>{value}</span>;
 }
 
+function ExportAccountsModal({ total, selected, onExport, onClose }: { total: number; selected: number; onExport: (onlySelected: boolean, withLeads: boolean) => Promise<boolean>; onClose: () => void }) {
+  const [scope, setScope] = useState<"filtered" | "selected">(selected ? "selected" : "filtered");
+  const [withLeads, setWithLeads] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const count = scope === "selected" ? selected : total;
+  const radio = (v: typeof scope, label: string, disabled = false) => (
+    <label className={cx("flex items-center gap-3 text-[14px] cursor-pointer", disabled ? "text-slate-300 cursor-not-allowed" : "text-slate-700")}>
+      <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[#C94C1E]" />{label}
+    </label>
+  );
+  async function go() {
+    setBusy(true);
+    const ok = await onExport(scope === "selected", withLeads);
+    setBusy(false);
+    if (ok) onClose();
+  }
+  return (
+    <Modal title="Export Accounts" onClose={onClose} width={520}
+      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#C94C1E]">Up to {count.toLocaleString()} credit{count === 1 ? "" : "s"}{withLeads ? " + leads" : ""}</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={() => void go()}>Export</PrimaryBtn></>}>
+      <div className="space-y-5">
+        <div className="space-y-2.5">
+          <p className="text-[14px] font-bold text-slate-900">Accounts</p>
+          {radio("filtered", `All matching filters (${total.toLocaleString()})`)}
+          {radio("selected", `Selected accounts (${selected.toLocaleString()})`, selected === 0)}
+        </div>
+        <label className="flex items-start gap-3 cursor-pointer">
+          <Checkbox label="Include leads" checked={withLeads} onChange={() => setWithLeads((v) => !v)} />
+          <span className="text-[14px] text-slate-700">Include each account&apos;s leads<span className="block text-[12.5px] text-slate-500">One row per lead, with the account&apos;s columns repeated.</span></span>
+        </label>
+        <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-500">Every column in the table is included. Each account costs 1 credit and each lead without a revealed email or phone costs 1 credit, once. Anything exported before is free.</p>
+      </div>
+    </Modal>
+  );
+}
+
 export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string }) {
   const params = useSearchParams();
   const [kind, setKind] = useState<"accounts" | "leads">(params.get("kind") === "leads" ? "leads" : "accounts");
@@ -155,9 +191,9 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
   const [checked, setChecked] = useState<Map<string, Row>>(new Map());
-  const [move, setMove] = useState<AccountRow[] | null>(null);
   const [busy, setBusy] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+  const creditExport = useCreditExport(ctx.actor, ctx.say);
   const [build, setBuild] = useState(params.get("build") || "");
   const [allBusy, setAllBusy] = useState(false);
   const cw = useColumnWidths("discover-companies");
@@ -222,29 +258,19 @@ function Accounts({ ctx }: { ctx: Ctx }) {
     if (ok) setChecked(new Map());
   }
 
-  async function exportCsv(onlySelected: boolean) {
-    setExportOpen(false);
-    if (onlySelected && selected.length === 0) { ctx.say(false, "Select accounts to export."); return; }
-    setBusy("export");
+  async function exportAccounts(onlySelected: boolean, withLeads: boolean) {
+    if (onlySelected && selected.length === 0) { ctx.say(false, "Select accounts to export."); return false; }
+    const fileName = onlySelected ? "accounts-selected.csv" : "accounts.csv";
     if (onlySelected) {
-      const r = await fetch("/api/data-building", {
+      return creditExport.run((partial) => fetch("/api/data-building", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: ctx.actor, action: "exportAccounts", items: selected.map(itemOf) }),
-      }).catch(() => null);
-      setBusy("");
-      if (!r?.ok) { const j = r ? await r.json().catch(() => ({})) as { error?: string } : {}; ctx.say(false, j.error || "Export failed."); return; }
-      const href = URL.createObjectURL(await r.blob());
-      const a = document.createElement("a"); a.href = href; a.download = "accounts-selected.csv"; document.body.appendChild(a); a.click(); a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
-      ctx.say(true, `Exported ${selected.length.toLocaleString()} account${selected.length === 1 ? "" : "s"}.`);
-      return;
+        body: JSON.stringify({ actor: ctx.actor, action: "exportAccounts", items: selected.map(itemOf), withLeads, partial }),
+      }), fileName);
     }
     const sp = new URLSearchParams({ actor: ctx.actor, format: "csv" });
     for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
-    const err = await downloadCsvOrError(`/api/data-building?${sp.toString()}`, "accounts.csv");
-    setBusy("");
-    if (err) { ctx.say(false, err); return; }
-    ctx.say(true, "Export downloaded.");
+    if (withLeads) sp.set("leads", "1");
+    return creditExport.run((partial) => { if (partial) sp.set("partial", "1"); return fetch(`/api/data-building?${sp.toString()}`, { cache: "no-store" }); }, fileName);
   }
 
   async function regenerate() {
@@ -285,11 +311,11 @@ function Accounts({ ctx }: { ctx: Ctx }) {
           <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-[#F6D3C4] bg-[#FFFAF7] min-h-[65px]">
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length.toLocaleString()} selected</span>
             <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} className="h-9 px-3 text-[12.5px]">Add to Target List</Btn>
-            <EnrichCompanies actor={ctx.actor} companies={selected.map((r) => ({ domain: r.domain, name: r.name }))} />
+            <EnrichCompanies actor={ctx.actor} label="Enrich Signal" companies={selected.map((r) => ({ domain: r.domain, name: r.name }))} />
             <EnrichColumnsButton className="h-9" added={[]} accounts={selected.length} scope="the accounts you selected" onEnrich={enrichColumns} />
             <Btn onClick={() => bulk("rejected", selected)} busy={busy === "rejected"} icon={<Ban size={14} />} className="h-9 px-3 text-[12.5px]">Reject</Btn>
             <Btn onClick={() => bulk("archived", selected)} busy={busy === "archived"} icon={<Archive size={14} />} className="h-9 px-3 text-[12.5px]">Archive</Btn>
-            <Btn onClick={() => setMove(selected)} icon={<Shuffle size={14} />} className="h-9 px-3 text-[12.5px]">Move to Target Profile</Btn>
+            <Btn onClick={() => setExportOpen(true)} icon={<Download size={14} />} className="h-9 px-3 text-[12.5px]">Export</Btn>
             <Btn variant="danger" onClick={async () => { setBusy("dnc"); if (await addDnc(ctx, selected)) setChecked(new Map()); setBusy(""); }} busy={busy === "dnc"} icon={<ShieldBan size={14} />} className="h-9 px-3 text-[12.5px]">Add to DNC</Btn>
             <button type="button" onClick={() => setChecked(new Map())} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800"><X size={14} />Clear selection</button>
           </div>
@@ -310,17 +336,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
           <div className="ml-auto flex items-center gap-1.5">
             <EnrichColumnsButton align="right" added={[]} accounts={data?.total || 0} scope="every account matching your filters" onEnrich={enrichColumns} />
             <div className="relative">
-              <Btn onClick={() => setExportOpen((o) => !o)} busy={busy === "export"} icon={<Download size={15} />} className="h-10 px-3" title="Exporting accounts is free">Export</Btn>
-              {exportOpen && (
-                <>
-                  <div className="fixed inset-0 z-20" onClick={() => setExportOpen(false)} />
-                  <div className="absolute right-0 mt-1.5 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
-                    <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-emerald-700">Exporting accounts is free</p>
-                    <button type="button" onClick={() => exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
-                    <button type="button" onClick={() => exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected only ({selected.length})</button>
-                  </div>
-                </>
-              )}
+              <Btn onClick={() => setExportOpen(true)} icon={<Download size={15} />} className="h-10 px-3" title="1 credit per account, once">Export</Btn>
             </div>
           </div>
         </div>
@@ -424,7 +440,6 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                           { label: "Restore to Net New", icon: RefreshCw, onClick: () => changeState(ctx, [r], "candidate"), hidden: r.state !== "rejected" && r.state !== "archived" },
                           { label: "Reject", icon: Ban, onClick: () => changeState(ctx, [r], "rejected"), hidden: r.state === "rejected" },
                           { label: "Archive", icon: Archive, onClick: () => changeState(ctx, [r], "archived"), hidden: r.state === "archived" },
-                          { label: "Move to Target Profile", icon: Shuffle, onClick: () => setMove([r]) },
                           { label: "Add to DNC", icon: ShieldBan, danger: true, onClick: () => addDnc(ctx, [r]) },
                         ]} />
                       </td>
@@ -443,7 +458,8 @@ function Accounts({ ctx }: { ctx: Ctx }) {
       </section>
       </div>
 
-      {move && <MoveModal ctx={ctx} profiles={profiles} rows={move} onClose={() => setMove(null)} onDone={() => { setMove(null); setChecked(new Map()); ctx.refresh(); }} />}
+      {exportOpen && <ExportAccountsModal total={data?.total || 0} selected={selected.length} onExport={exportAccounts} onClose={() => setExportOpen(false)} />}
+      {creditExport.modal}
     </div>
   );
 }

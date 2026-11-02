@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { LinkedInGlyph, Pager, downloadCsvOrError } from "@/components/enterprise/sdr/accounts/ui";
+import { LinkedInGlyph, Pager } from "@/components/enterprise/sdr/accounts/ui";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import { Btn, Checkbox, ColResizer, EnrichColumnsButton, SortLabel, EnrichCompanies, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -222,12 +222,11 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     if (!j?.items) { ctx.say(false, "Could not select every account."); return; }
     setPicked(new Map(j.items.map((x) => [x.domain, x.leads])));
   }
-  async function exportBuild(kind: "results" | "leads") {
+  async function exportBuild(kind: "results" | "leads", selectedOnly = false) {
     setExportOpen(false);
-    const fileName = `${run.name || "build"}-${kind === "results" ? "accounts" : "leads"}.csv`;
-    if (kind === "leads") { await creditExport.run((partial) => fetch(resultsUrl(kind, { ...leadParams, format: "csv", ...(partial ? { partial: "1" } : {}) }), { cache: "no-store" }), fileName); return; }
-    const err = await downloadCsvOrError(resultsUrl(kind, { format: "csv" }), fileName);
-    if (err) ctx.say(false, err);
+    const fileName = `${run.name || "build"}-${kind === "results" ? (selectedOnly ? "accounts-selected" : "accounts") : "leads"}.csv`;
+    const extra = kind === "leads" ? leadParams : selectedOnly ? { domains: Array.from(picked.keys()).join(",") } : {};
+    await creditExport.run((partial) => fetch(resultsUrl(kind, { ...extra, format: "csv", ...(partial ? { partial: "1" } : {}) }), { cache: "no-store" }), fileName);
   }
   useEffect(() => {
     let off = false;
@@ -351,9 +350,15 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                   <div className="fixed inset-0 z-20" onClick={() => setExportOpen(false)} />
                   <div className="absolute right-0 mt-1.5 z-30 w-72 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
                     <button type="button" onClick={() => void exportBuild("results")} className="w-full px-3.5 py-2 text-left hover:bg-slate-50">
-                      <span className="flex items-center justify-between gap-2 text-[13px] font-semibold text-slate-800">Accounts (CSV)<span className="text-[11.5px] font-semibold text-emerald-700">Free</span></span>
-                      <span className="block text-[12px] text-slate-500 mt-0.5">{data?.total ? `${data.total.toLocaleString()} account${data.total === 1 ? "" : "s"}` : "Every account in this view"}</span>
+                      <span className="block text-[13px] font-semibold text-slate-800">Accounts (CSV)</span>
+                      <span className="block text-[12px] text-slate-500 mt-0.5">{data?.total ? `${data.total.toLocaleString()} account${data.total === 1 ? "" : "s"} · ` : ""}1 credit per account, once</span>
                     </button>
+                    {picked.size > 0 && (
+                      <button type="button" onClick={() => void exportBuild("results", true)} className="w-full px-3.5 py-2 text-left hover:bg-slate-50">
+                        <span className="block text-[13px] font-semibold text-slate-800">Selected accounts ({picked.size.toLocaleString()})</span>
+                        <span className="block text-[12px] text-slate-500 mt-0.5">Only the accounts you selected, every column</span>
+                      </button>
+                    )}
                     <button type="button" onClick={() => void exportBuild("leads")} className="w-full px-3.5 py-2 text-left hover:bg-slate-50">
                       <span className="block text-[13px] font-semibold text-slate-800">Leads (CSV)</span>
                       <span className="block text-[12px] text-slate-500 mt-0.5">Free for leads with an email or phone; otherwise 1 credit per lead, once</span>

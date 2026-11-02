@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, Clock, Download, MoreHorizontal, Plus, RefreshCw, Trash2, User, UserCheck, Users, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, Clock, Download, MoreHorizontal, Plus, RefreshCw, Trash2, User, UserCheck, Users, X } from "lucide-react";
 import { Avatar, Badge, Button, Card, Page, PageHeader, Pagination, SearchBox, SelectPill, cx, type Tone } from "@/components/enterprise/head/kit";
 import { StatTile } from "@/components/enterprise/head/dialer/stat-tile";
 import { useAuth } from "@/lib/auth-context";
@@ -90,6 +90,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
   const [pending, setPending] = useState<Pending[]>([]);
   const [q, setQ] = useState("");
   const [role, setRole] = useState("All Roles");
+  const [membersOpen, setMembersOpen] = useState(true);
   const [territory, setTerritory] = useState("All Territories");
   const [status, setStatus] = useState("All Statuses");
   const [page, setPage] = useState(1);
@@ -290,6 +291,14 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
       )}
 
       <Card>
+        <button type="button" onClick={() => setMembersOpen((o) => !o)} aria-expanded={membersOpen}
+          className={cx("flex w-full items-center gap-2.5 text-left", membersOpen && "mb-4")}>
+          <ChevronRight size={17} className={cx("text-slate-400 transition-transform", membersOpen && "rotate-90")} />
+          <Users size={17} className="text-slate-600" />
+          <h3 className="text-[15px] font-bold text-slate-900">Team members</h3>
+          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[12px] font-semibold text-slate-600">{rows.length}</span>
+        </button>
+        {membersOpen && (<>
         <div className="flex items-center gap-2.5 flex-wrap mb-3">
           <SearchBox placeholder="Search name, email, or role..." value={q} onChange={(v) => { setQ(v); setPage(1); }} className="w-[420px] max-w-full" />
           <SelectPill value={role} options={["All Roles", "Head of SDR", "SDR", "Account Executive", "RevOps"]} onChange={(v) => { setRole(v); setPage(1); }} width={170} />
@@ -378,6 +387,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
           </table>
         </div>
         <Pagination page={page} pages={pages} onChange={setPage} summary={`Showing ${filtered.length === 0 ? 0 : (page - 1) * PER_PAGE + 1}-${Math.min(page * PER_PAGE, filtered.length)} of ${filtered.length} members`} />
+        </>)}
       </Card>
 
       {invite && (

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import { chargeLeadExport } from "@/lib/enterprise/export-credits";
+import { chargeExport, chargeLeadExport } from "@/lib/enterprise/export-credits";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { activeActors, markStale, noteActive, trackStale } from "@/lib/enterprise/db-warm";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
@@ -617,26 +617,60 @@ async function buildCandidateBase(me: SdrIdentity, universe: Map<string, Univers
 
 const NO_LEADS_TO_EXPORT = "There are no leads to export.";
 
-async function leadsExportCsv(me: SdrIdentity, rows: SdrLeadRow[], inTal: (l: SdrLeadRow) => boolean, partial: boolean, fileName: string) {
+async function leadsExportCsv(me: SdrIdentity, rows: SdrLeadRow[], inTal: (l: SdrLeadRow) => boolean, partial: boolean, fileName: string, employeesOf?: (l: SdrLeadRow) => string) {
   if (rows.length === 0) return bad(NO_LEADS_TO_EXPORT);
   const paid = await chargeLeadExport(me.companyId, me.email, rows.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })), { partial });
   if (paid.denied) return paid.denied;
   const out = paid.skipped ? rows.filter((_, i) => paid.keep[i]) : rows;
-  const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Location", "Owner", "In Target List"],
-    out.map((l) => [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, l.location || l.country, l.owner, inTal(l) ? "Yes" : "No"]));
+  const extras = await leadExtras(me.companyId, out);
+  const body = csvOf(["Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Employees", "Location", "Status", "Owner", "In Target List", ...LEAD_EXTRA.map((f) => f.label)],
+    out.map((l) => { const e = extras.get(l.id) || {}; return [l.name, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, employeesOf?.(l) || "", l.location || l.country, l.status, l.owner, inTal(l) ? "Yes" : "No", ...LEAD_EXTRA.map((f) => e[f.key] || "")]; }));
   return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "X-Export-Count": String(out.length), "X-Export-Total": String(rows.length) } });
 }
 
-function candidatesCsv(rows: Array<{ u: UniverseEntry; r: TalDoc }>, profileName: Map<string, string>, formatCols: FormatCol[]): NextResponse {
-  const body = csvOf(
-    ["Company", "Domain", "Target Profile", "Fit Score", "Confidence", ...formatCols.map((c) => c.label), "SDR", "Status", "Missing Info"],
-    rows.map(({ u, r }) => {
-      const f = fieldsOf(u.raw, formatCols);
-      return [u.row.name, u.row.domain, r.profileId ? profileName.get(r.profileId) || "" : "", r.score ?? "", r.confidence || "", ...formatCols.map((c) => f[c.key]), u.row.clientName, r.status || "", (r.missing || []).join("; ")];
-    }),
-  );
-  return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="accounts.csv"' } });
+const EXPORT_BASE_DUPES = new Set(["industry", "employee_count", "annual_revenue", "location", "country", "store_count", "mau", "funding_stage", "business_type", "category"]);
+
+async function accountsExport(me: SdrIdentity, rows: Array<{ u: UniverseEntry; r: TalDoc }>, profileName: Map<string, string>, opts: { withLeads: boolean; partial: boolean; fileName: string }): Promise<NextResponse> {
+  if (rows.length === 0) return bad("There are no accounts to export.");
+  const leadsBy = new Map<string, SdrLeadRow[]>();
+  if (opts.withLeads) {
+    const book = await loadLeadBook(me, false, true);
+    for (const l of book.rows) { const k = keyOf(l.projectId, l.accountDomain); const list = leadsBy.get(k); if (list) list.push(l); else leadsBy.set(k, [l]); }
+  }
+  const groups = rows.map(({ u }) => ({ u, leads: opts.withLeads ? leadsBy.get(u.key) || [] : [] }));
+  const paid = await chargeExport(me.companyId, me.email, groups.map((g) => ({ domain: g.u.row.domain, company: g.u.row.name, leads: g.leads.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: opts.partial, withLeads: opts.withLeads });
+  if (paid.denied) return paid.denied;
+  const kept = rows.map((x, i) => ({ ...x, leads: groups[i].leads.filter((_, j) => paid.keepLead[i][j]) })).filter((_, i) => paid.keepAccount[i]);
+  const us = kept.map((x) => x.u);
+  const cols = accountExtraCols(await formatColumnsFor(me)).filter((c) => !EXPORT_BASE_DUPES.has(c.key));
+  const [extras, dv, lx] = await Promise.all([
+    accountExtras(me.companyId, us, cols),
+    discoverValues(me.companyId, us),
+    opts.withLeads ? leadExtras(me.companyId, kept.flatMap((x) => x.leads)) : Promise.resolve(new Map<string, Record<string, string>>()),
+  ]);
+  const head = ["Company", "Domain", "Company LinkedIn", "Target Profile", "Fit Score", "Fit", "Confidence", "Industry", "Employees", "Revenue", ...METRIC_EXPORT.map((m) => m.label), "Headquarters", "Country", ...cols.map((c) => c.label), "People", "SDR", "Status", "Missing Info"];
+  const leadHead = opts.withLeads ? ["Lead Name", "Title", "Email", "Phone", "Lead LinkedIn", "Lead Location", "Lead Status", ...LEAD_EXTRA.map((f) => f.label)] : [];
+  const body: Array<Array<string | number>> = [];
+  for (const { u, r, leads } of kept) {
+    const m = metricsOf(accountFilterRow(u, dv.get(u.key) || {}, fitBucketOf(r)));
+    const x = extras.get(u.key) || {};
+    const acct: Array<string | number> = [u.row.name, u.row.domain, u.extra.linkedin || "", r.profileId ? profileName.get(r.profileId) || "" : "", r.score ?? "", fitBucketOf(r), r.confidence || "",
+      u.row.industry, u.row.employees, u.row.revenue, ...METRIC_EXPORT.map((c) => m[c.field] || ""), u.hq || u.row.location, u.row.country, ...cols.map((c) => x[c.key] || ""),
+      u.row.leads, u.row.clientName, r.status || "", (r.missing || []).join("; ")];
+    if (!opts.withLeads) { body.push(acct); continue; }
+    if (leads.length === 0) { body.push([...acct, ...leadHead.map(() => "")]); continue; }
+    for (const l of leads) {
+      const e = lx.get(l.id) || {};
+      body.push([...acct, l.name, l.title, l.email, l.phone, l.linkedin, l.location || l.country, l.status, ...LEAD_EXTRA.map((f) => e[f.key] || "")]);
+    }
+  }
+  return new NextResponse(csvOf([...head, ...leadHead], body), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${opts.fileName}"`, "X-Export-Count": String(kept.length), "X-Export-Total": String(rows.length) } });
 }
+
+const METRIC_EXPORT: Array<{ label: string; field: keyof ReturnType<typeof metricsOf> }> = [
+  { label: "Store count", field: "store_count" }, { label: "MAU", field: "mau" }, { label: "Funding stage", field: "funding_stage" },
+  { label: "Business model", field: "business_type" }, { label: "Category", field: "category" },
+];
 
 function matchesQ(u: UniverseEntry, q: string): boolean {
   if (!q) return true;
@@ -938,8 +972,7 @@ async function handleGet(req: NextRequest) {
     });
     const formatCols = await formatColumnsFor(me);
     if (sp.get("format") === "csv") {
-      if (filtered.length === 0) return bad("There are no accounts to export.");
-      return candidatesCsv(filtered, profileName, formatCols);
+      return accountsExport(me, filtered, profileName, { withLeads: sp.get("leads") === "1", partial: sp.get("partial") === "1", fileName: "accounts.csv" });
     }
     if (sp.get("all") === "1") {
       return NextResponse.json({ items: filtered.slice(0, 5000).map(({ u, r }) => ({ ...rowOut(u, r, profileName), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" })), total: filtered.length });
@@ -1027,7 +1060,7 @@ async function handleGet(req: NextRequest) {
     });
     if (sp.get("all") === "1") return NextResponse.json({ items: filtered.slice(0, 10000).map(leadOut), total: filtered.length });
     if (sp.get("format") === "csv") {
-      return leadsExportCsv(me, filtered, inTal, sp.get("partial") === "1", "leads.csv");
+      return leadsExportCsv(me, filtered, inTal, sp.get("partial") === "1", "leads.csv", (l) => universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "");
     }
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     return NextResponse.json({
@@ -1420,19 +1453,16 @@ export async function POST(req: NextRequest) {
     if (mode === "selected") { const keys = new Set(items.map((i) => keyOf(i.projectId, i.domain))); rows = rows.filter((r) => keys.has(keyOf(r.projectId, r.domain))); }
     if (rows.length === 0) return bad("There are no accounts to export.");
     const include = (body.include || {}) as Record<string, boolean>;
-    let leadsByKey = tal.leadsByKey;
-    if (include.stakeholders || include.emails || include.phones) {
-      const people = rows.flatMap((r) => tal.leadsByKey.get(keyOf(r.projectId, r.domain)) || []);
-      const paid = await chargeLeadExport(me.companyId, me.email, people.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })), { partial: body.partial === true });
-      if (paid.denied) return paid.denied;
-      if (paid.skipped) {
-        const kept = new Set(people.filter((_, i) => paid.keep[i]));
-        leadsByKey = new Map(Array.from(tal.leadsByKey.entries()).map(([k, list]) => [k, list.filter((l) => kept.has(l))]));
-      }
-    }
+    const withPeople = !!(include.stakeholders || include.emails || include.phones);
+    const peopleOf = (r: { projectId: string; domain: string }) => (withPeople ? tal.leadsByKey.get(keyOf(r.projectId, r.domain)) || [] : []);
+    const paid = await chargeExport(me.companyId, me.email, rows.map((r) => ({ domain: r.domain, company: r.name, leads: peopleOf(r).map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: body.partial === true, withLeads: withPeople });
+    if (paid.denied) return paid.denied;
+    const leadsByKey = new Map(tal.leadsByKey);
+    if (withPeople) rows.forEach((r, i) => leadsByKey.set(keyOf(r.projectId, r.domain), peopleOf(r).filter((_, j) => paid.keepLead[i][j])));
+    rows = rows.filter((_, i) => paid.keepAccount[i]);
     const raw = new Map(Array.from(universe.values()).map((u) => [u.key, u.raw]));
     const file = exportTal(rows, leadsByKey, { include, format: body.format === "xlsx" ? "xlsx" : "csv" }, raw);
-    return new NextResponse(file.body as BodyInit, { headers: { "Content-Type": file.type, "Content-Disposition": `attachment; filename="${file.name}"` } });
+    return new NextResponse(file.body as BodyInit, { headers: { "Content-Type": file.type, "Content-Disposition": `attachment; filename="${file.name}"`, "X-Export-Count": String(rows.length), "X-Export-Total": String(paid.keepAccount.length) } });
   }
 
   if (action === "exportLeads") {
@@ -1442,7 +1472,9 @@ export async function POST(req: NextRequest) {
     const rows = book.rows.filter((l) => ids.has(`${l.projectId}:${l.id}`));
     const actives = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).select("projectId domain").lean<Item[]>();
     const activeKeys = new Set(actives.map((a) => keyOf(a.projectId, a.domain)));
-    return leadsExportCsv(me, rows, (l) => activeKeys.has(keyOf(l.projectId, l.accountDomain)), body.partial === true, "leads-selected.csv");
+    const scopeL = await talScope(me0);
+    const uni = await loadUniverse(me, false, { only: (p, d) => inScope(scopeL, p, d), stale: true });
+    return leadsExportCsv(me, rows, (l) => activeKeys.has(keyOf(l.projectId, l.accountDomain)), body.partial === true, "leads-selected.csv", (l) => uni.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "");
   }
 
   if (action === "exportAccounts") {
@@ -1452,9 +1484,10 @@ export async function POST(req: NextRequest) {
     const recs = await TalAccount.find({ companyId: me.companyId, $or: items.map((i) => ({ projectId: i.projectId, domain: i.domain })) }).lean<TalDoc[]>();
     const rows: Array<{ u: UniverseEntry; r: TalDoc }> = [];
     for (const r of recs) { const u = universe.get(keyOf(r.projectId, r.domain)); if (u) rows.push({ u, r }); }
-    if (rows.length === 0) return bad("There are no accounts to export.");
     const profiles = await IcpProfile.find({ companyId: me.companyId }).select("id name").lean<Array<{ id: string; name: string }>>();
-    return candidatesCsv(rows, new Map(profiles.map((p) => [p.id, p.name])), await formatColumnsFor(me));
+    const order = new Map(items.map((i, n) => [keyOf(i.projectId, i.domain), n]));
+    rows.sort((a, b) => (order.get(a.u.key) ?? 0) - (order.get(b.u.key) ?? 0));
+    return accountsExport(me, rows, new Map(profiles.map((p) => [p.id, p.name])), { withLeads: body.withLeads === true, partial: body.partial === true, fileName: "accounts-selected.csv" });
   }
 
   if (action === "logUpload") {
