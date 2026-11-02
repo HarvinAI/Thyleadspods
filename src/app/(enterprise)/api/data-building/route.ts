@@ -651,12 +651,17 @@ const WARM_VIEWS: Array<Record<string, string>> = [
 const WARM_EVERY_MS = 4 * 60_000;
 let warmTimer: ReturnType<typeof setInterval> | null = null;
 let warming = false;
+const WARMED = new Map<string, number>();
+const REWARM_MS = 6 * 60 * 60_000;
 
 async function warmOnce() {
   if (warming) return;
   warming = true;
   try {
     for (const { actor, workspace } of await activeActors()) {
+      const who = `${actor}\t${workspace}`;
+      if (Date.now() - (WARMED.get(who) || 0) < REWARM_MS) continue;
+      WARMED.set(who, Date.now());
       for (const params of WARM_VIEWS) {
         const sp = new URLSearchParams({ actor, ...(workspace ? { workspace } : {}), ...params });
         await handleGet(new NextRequest(`http://localhost/api/data-building?${sp.toString()}`, { headers: { "x-db-warm": "1" } })).catch(() => null);
