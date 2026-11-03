@@ -338,7 +338,7 @@ function customAsFields(run: Run) {
   return [...research, ...profile];
 }
 
-const TECH_SCAN_SLOTS = 3;
+const TECH_SCAN_SLOTS = 6;
 let techScansRunning = 0;
 const techScanQueue: Array<() => void> = [];
 
@@ -365,7 +365,7 @@ async function scanTech(run: Run, accts: AcctDoc[]) {
   if (!researchFields(run).some((f) => f.key === "technologies")) return 0;
   let n = 0;
   await Promise.all(accts.filter((a) => !a.excluded && !String(a.input.technologies || a.enriched.technologies || "").trim()).map(async (a) => {
-    const r = await withTechSlot(() => scanSingleUrl(a.domain), 45_000);
+    const r = await withTechSlot(() => scanSingleUrl(a.domain), 30_000);
     const names = Array.from(new Set((r?.technologies || []).map((x) => String(x.name || "").trim()).filter(Boolean))).slice(0, 40);
     if (names.length) { a.enriched.technologies = names.join(", "); n += 1; }
   }));
@@ -374,8 +374,11 @@ async function scanTech(run: Run, accts: AcctDoc[]) {
 
 async function research(run: Run, t: Task) {
   const accts = await loadAccts(run.id, t.domains);
-  const scanned = await scanTech(run, accts);
-  if (scanned) { await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + scanned; }
+  const scanning = scanTech(run, accts).catch(() => 0);
+  const settleScan = async () => {
+    const scanned = await scanning;
+    if (scanned) { await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + scanned; }
+  };
   if (wantAcct(run, "annual_revenue") && blitzReady()) {
     let got = 0;
     await pool(accts.filter((a) => !a.excluded && !String(a.input.annual_revenue || a.enriched.annual_revenue || "").trim()), 5, async (a) => {
@@ -386,10 +389,10 @@ async function research(run: Run, t: Task) {
     if (got) { await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + got; }
   }
   const fields = researchFields(run).filter((f) => f.key !== "technologies");
-  if (fields.length === 0) return;
+  if (fields.length === 0) { await settleScan(); return; }
   const todo = accts.filter((a) => !a.excluded && fields.some((f) => !String(a.input[f.key] || a.enriched[f.key] || a.estimated[f.key] || "").trim()));
-  if (todo.length === 0) return;
-  if (!isLlmLive()) { t.error = "Research isn't available on this server"; return; }
+  if (todo.length === 0) { await settleScan(); return; }
+  if (!isLlmLive()) { await settleScan(); t.error = "Research isn't available on this server"; return; }
   const byDomain = new Map(todo.map((a) => [a.domain, a]));
   const missing = (a: AcctDoc, k: string) => !String(a.input[k] || a.enriched[k] || a.estimated[k] || "").trim();
   const groups = [
@@ -427,6 +430,7 @@ async function research(run: Run, t: Task) {
   await chargePremium(run, Array.from(byDomain.values()));
   await saveAccts(run.id, Array.from(byDomain.values()));
   run.counts.researched = (run.counts.researched || 0) + n;
+  await settleScan();
   if (failed) throw failed.reason;
 }
 
