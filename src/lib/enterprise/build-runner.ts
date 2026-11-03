@@ -10,7 +10,7 @@ import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-imp
 import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { businessModels, priorityFor, withoutAny } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
-import { reveal, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
+import { contactKeyOf, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { titleMatches } from "@/lib/enterprise/title-match";
 import { loadExclusions } from "@/lib/enterprise/exclusions";
@@ -469,7 +469,7 @@ async function queueProfiles(run: Run): Promise<number> {
 }
 
 const IN_PROCESS = new Set<Task["kind"]>(["extras", "lead_extras", "emails", "profiles", "company_profiles"]);
-const PARALLEL: Partial<Record<Task["kind"], number>> = { extras: 6, lead_extras: 6, emails: 4, profiles: 3, company_profiles: 3 };
+const PARALLEL: Partial<Record<Task["kind"], number>> = { extras: 10, lead_extras: 10, emails: 5, profiles: 4, company_profiles: 4 };
 const LEASE_MS = 90_000;
 
 async function pool<T>(list: T[], n: number, fn: (x: T) => Promise<void>) {
@@ -515,8 +515,17 @@ async function enrichEmails(run: Run, t: Task) {
   const one = async (l: LeadDoc) => {
     if (stop) { run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
     const name = l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim();
-    const r = await reveal({ companyId: run.companyId, actor: run.actor, projectId: run.projectId, kind: "email", input: { linkedin: l.input.linkedin_url || l.enriched.linkedin_url || "", name, company: l.input.company_name || "", domain: l.accountDomain || l.input.company_domain || "", title: l.input.job_title || "" } });
+    const input = { linkedin: l.input.linkedin_url || l.enriched.linkedin_url || "", name, company: l.input.company_name || "", domain: l.accountDomain || l.input.company_domain || "", title: l.input.job_title || "" };
+    const r = await reveal({ companyId: run.companyId, actor: run.actor, projectId: run.projectId, kind: "email", input, wait: 0 });
     if (r.status === "no_credits") { stop = true; run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
+    if (r.status === "pending") {
+      const key = contactKeyOf(input);
+      if (key) {
+        await BuildLead.updateOne({ runId: run.id, key: l.key }, { $set: { emailPendingKey: key, emailPendingAt: new Date() } });
+        run.counts.emailsPending = (run.counts.emailsPending || 0) + 1;
+      }
+      return;
+    }
     if (r.status === "revealed" && r.value) {
       await BuildLead.updateOne({ runId: run.id, key: l.key }, { $set: { "enriched.email": r.value } });
       run.counts.emailsFound = (run.counts.emailsFound || 0) + 1;
@@ -524,6 +533,29 @@ async function enrichEmails(run: Run, t: Task) {
     }
   };
   for (const c of chunks(leads, 8)) await Promise.all(c.map(one));
+}
+
+const PENDING_EMAIL_MAX_MS = 6 * 60_000;
+
+async function collectPendingEmails(run: Run): Promise<number> {
+  const waiting = await BuildLead.find({ runId: run.id, emailPendingKey: { $nin: ["", null] } }).select("key emailPendingKey emailPendingAt").lean<Array<{ key: string; emailPendingKey: string; emailPendingAt?: Date | null }>>();
+  if (waiting.length === 0) return 0;
+  const rows = await revealedFor(run.companyId, Array.from(new Set(waiting.map((w) => w.emailPendingKey))));
+  const byKey = new Map(rows.filter((r) => r.kind === "email").map((r) => [r.contactKey, r]));
+  let left = 0;
+  for (const w of waiting) {
+    const rec = byKey.get(w.emailPendingKey);
+    const expired = !w.emailPendingAt || Date.now() - new Date(w.emailPendingAt).getTime() > PENDING_EMAIL_MAX_MS;
+    if (rec?.status === "revealed" && rec.value) {
+      await BuildLead.updateOne({ runId: run.id, key: w.key }, { $set: { "enriched.email": rec.value, emailPendingKey: "" } });
+      run.counts.emailsFound = (run.counts.emailsFound || 0) + 1;
+      run.counts.emailCredits = (run.counts.emailCredits || 0) + (rec.credits || 0);
+    } else if ((rec && rec.status !== "pending") || expired) {
+      await BuildLead.updateOne({ runId: run.id, key: w.key }, { $set: { emailPendingKey: "" } });
+    } else left += 1;
+  }
+  run.counts.emailsPending = left;
+  return left;
 }
 
 async function addFoundLeads(run: Run, all: LeadDoc[]) {
@@ -1013,6 +1045,13 @@ export async function advance(runId: string): Promise<void> {
       setStage(run, stage.key, "running");
       const t = run.tasks.find((x) => kinds.includes(x.kind) && (x.status === "pending" || x.status === "running"));
       if (!t && stage.key === "enrich_leads" && (await queueProfiles(run)) > 0) { await save(run); return; }
+      if (stage.key === "enrich_leads" && (run.counts.emailsPending || 0) > 0) {
+        const left = await collectPendingEmails(run);
+        if (!t && left > 0) {
+          stage.detail = `${(run.counts.emailsFound || 0).toLocaleString()} emails found · finishing ${left.toLocaleString()} more lookups`;
+          await save(run); return;
+        }
+      }
       if (t && IN_PROCESS.has(t.kind)) {
         const batch = run.tasks.filter((x) => x.kind === t.kind && (x.status === "pending" || x.status === "running")).slice(0, PARALLEL[t.kind] || 1);
         await Promise.all(batch.map((x) => stepTask(run, x, meta.name)));

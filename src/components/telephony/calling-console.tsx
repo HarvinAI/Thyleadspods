@@ -816,19 +816,11 @@ export default function CallingConsole({ scope }: { scope: Scope }) {
   }
   return (
     <div className="p-6 lg:p-8 max-w-[1280px] mx-auto">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+      <div className="mb-5">
         <div>
           <h1 className="text-[24px] font-bold text-slate-900 tracking-tight">International Calling</h1>
           <p className="text-[13.5px] text-slate-500">Call prospects in any country from your team’s own numbers. Every call is logged{a?.record ? " and recorded" : ""}.</p>
         </div>
-        {a && (
-          <div className="flex items-center gap-2">
-            <span className={cx("inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[13px] font-semibold", a.lowBalance ? "bg-rose-50 border-rose-100 text-rose-700" : "bg-white border-slate-200 text-slate-700")}>
-              <Wallet size={14} /> {money(a.balance, a.region)}
-            </span>
-            <button type="button" className={ghost} onClick={() => void refresh()} title="Refresh balance and numbers">{refreshing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}</button>
-          </div>
-        )}
       </div>
       {error && <Banner tone="error">{error}</Banner>}
       {!data && !error && <div className="py-24 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div>}
@@ -837,13 +829,19 @@ export default function CallingConsole({ scope }: { scope: Scope }) {
         <>
           {a.status === "error" && <div className="mb-4"><Banner tone="error">The calling account stopped accepting our keys: {a.lastError}. {data.me.admin ? "Reconnect it under Settings." : "Ask your admin to reconnect it."}</Banner></div>}
           {a.lowBalance && <div className="mb-4"><Banner tone="warn">Balance is low ({money(a.balance, a.region)}). Top up your calling account so calls don’t stop.</Banner></div>}
-          <div className="flex gap-1 mb-5 border-b border-slate-200">
+          <div className="flex items-end gap-1 mb-5 border-b border-slate-200">
             {tabs.map((t) => (
               <button key={t.key} type="button" onClick={() => setTab(t.key)}
                 className={cx("inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13.5px] font-semibold border-b-2 -mb-px", tab === t.key ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-slate-500 hover:text-slate-800")}>
                 <t.icon size={15} /> {t.label}
               </button>
             ))}
+            <div className="ml-auto mb-1.5 flex items-center gap-2">
+              <span className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[13px] font-semibold", a.lowBalance ? "bg-rose-50 border-rose-100 text-rose-700" : "bg-white border-slate-200 text-slate-700")} title="Calling account balance">
+                <Wallet size={14} /> {money(a.balance, a.region)}
+              </span>
+              <button type="button" className={cx(ghost, "h-8 py-0")} onClick={() => void refresh()} title="Refresh balance and numbers">{refreshing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}</button>
+            </div>
           </div>
           {tab === "dial" && <Dial scope={scope} actor={actor} data={data} post={post} />}
           {tab === "log" && <CallLog scope={scope} actor={actor} data={data} />}

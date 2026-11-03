@@ -104,6 +104,8 @@ const BuildLeadSchema = new Schema({
   input: { type: Schema.Types.Mixed, default: {} },
   enriched: { type: Schema.Types.Mixed, default: {} },
   matchedTier: { type: String, default: "" },
+  emailPendingKey: { type: String, default: "" },
+  emailPendingAt: { type: Date, default: null },
 }, { timestamps: true, minimize: false });
 
 BuildLeadSchema.index({ runId: 1, key: 1 }, { unique: true });

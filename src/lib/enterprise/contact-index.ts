@@ -107,5 +107,5 @@ export function startContactIndexer() {
     if (polling) return;
     polling = true;
     void pollPendingPhones().catch(() => 0).finally(() => { polling = false; });
-  }, 30_000);
+  }, 10_000);
 }

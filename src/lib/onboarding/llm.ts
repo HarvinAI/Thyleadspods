@@ -106,6 +106,7 @@ async function callAnthropic(input: LlmInput, userPrompt: string, maxTokens: num
   }
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
+    signal: AbortSignal.timeout(180_000),
     method: "POST",
     headers: {
       "Content-Type": "application/json",

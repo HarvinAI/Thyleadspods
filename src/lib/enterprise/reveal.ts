@@ -186,11 +186,11 @@ function baseRecord(companyId: string, key: string, kind: RevealKind, input: Rev
 export async function revealedFor(companyId: string, keys: string[]) {
   await connectDB();
   const rows = await RevealRecord.find({ companyId, contactKey: { $in: keys } })
-    .select("contactKey kind status value").lean<Array<{ contactKey: string; kind: RevealKind; status: string; value: string }>>();
+    .select("contactKey kind status value credits").lean<Array<{ contactKey: string; kind: RevealKind; status: string; value: string; credits?: number }>>();
   return rows;
 }
 
-export async function reveal(opts: { companyId: string; actor: string; projectId?: string; kind: RevealKind; input: RevealInput; webhookBase?: string }): Promise<RevealResult> {
+export async function reveal(opts: { companyId: string; actor: string; projectId?: string; kind: RevealKind; input: RevealInput; webhookBase?: string; wait?: number }): Promise<RevealResult> {
   await connectDB();
   const { companyId, actor, kind, input } = opts;
   const projectId = opts.projectId || "";
@@ -255,7 +255,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   }
   const token = crypto.randomBytes(18).toString("hex");
   await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "pending", value: "", credits: estimate, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup, source: "pipecorn", token, providerId: job.id } }, { upsert: true });
-  const settled = await awaitProvider(token, kind, job.id, kind === "email" ? EMAIL_INLINE_WAIT : PHONE_INLINE_WAIT);
+  const settled = await awaitProvider(token, kind, job.id, opts.wait ?? (kind === "email" ? EMAIL_INLINE_WAIT : PHONE_INLINE_WAIT));
   if (settled === "found") {
     const rec = await RevealRecord.findOne({ companyId, contactKey: key, kind }).select("value").lean<{ value?: string } | null>();
     return out("revealed", rec?.value || "", estimate, "", (await walletOf(companyId, actor)).balance, "pipecorn");
@@ -305,19 +305,20 @@ export async function pollPendingPhones(): Promise<number> {
   await connectDB();
   if (!pipecornReady()) return 0;
   const pending = await RevealRecord.find({ status: "pending", source: "pipecorn", providerId: { $ne: "" }, token: { $ne: "" } })
-    .limit(20).select("token providerId kind").lean<Array<{ token: string; providerId: string; kind: RevealKind }>>();
+    .sort({ updatedAt: 1 }).limit(120).select("token providerId kind").lean<Array<{ token: string; providerId: string; kind: RevealKind }>>();
   let done = 0;
-  for (const p of pending) {
+  const one = async (p: { token: string; providerId: string; kind: RevealKind }) => {
     try {
       const res = await settleProvider(p.token, p.kind, p.providerId);
-      if (!res.handled) continue;
+      if (!res.handled) return;
       done += 1;
       if (res.value && res.projectId) {
         const { saveRevealToWorkspace } = await import("@/lib/enterprise/reveal-store");
         await saveRevealToWorkspace(res.companyId, res.projectId, res.kind, res.input, res.value).catch(() => undefined);
       }
     } catch {}
-  }
+  };
+  for (let i = 0; i < pending.length; i += 12) await Promise.all(pending.slice(i, i + 12).map(one));
   return done;
 }
 
