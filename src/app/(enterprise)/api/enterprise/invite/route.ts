@@ -4,6 +4,7 @@ import { monthKeyOf } from "@/lib/enterprise/member-targets";
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
+import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendMail } from "@/lib/mailer";
 import { canAdministerCompany, canInviteToCompany, enterpriseActor, tabsForEnterpriseRole, ensureSdrProject, type EnterpriseRole } from "@/lib/enterprise/enterprise";
 
@@ -59,9 +60,12 @@ export async function POST(req: NextRequest) {
   }
 
   await connectDB();
-  const existing = await UserModel.findOne({ email }).lean<{ email: string; companyId?: string; accountType?: string } | null>();
+  const existing = await UserModel.findOne({ email }).lean<{ email: string; companyId?: string; accountType?: string; role?: string } | null>();
   if (existing && existing.companyId && existing.companyId !== actor.companyId) {
     return NextResponse.json({ error: "That person already belongs to another workspace" }, { status: 409 });
+  }
+  if (existing && existing.accountType !== "enterprise" && existing.role && existing.role !== "pod") {
+    return NextResponse.json({ error: "That email is already used by another account and can't be added to this workspace" }, { status: 409 });
   }
 
   let reportsToAes: string[] | null = null;
@@ -81,6 +85,7 @@ export async function POST(req: NextRequest) {
   }
 
   const token = crypto.randomBytes(24).toString("hex");
+  await DeletedSeedEmail.deleteOne({ email });
   await UserModel.updateOne(
     { email },
     {

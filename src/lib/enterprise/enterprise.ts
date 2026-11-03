@@ -83,11 +83,6 @@ export async function ensureCompanyFor(input: {
   const domain = domainFromEmail(email);
   const name = String(input.companyName || "").trim();
 
-  if (domain && !PUBLIC_DOMAINS.has(domain)) {
-    const existing = await EnterpriseCompany.findOne({ domain }).lean<CompanyDoc | null>();
-    if (existing) return { company: existing, created: false };
-  }
-
   const company = await EnterpriseCompany.create({
     companyId: newCompanyId(),
     name: name || domain || email,

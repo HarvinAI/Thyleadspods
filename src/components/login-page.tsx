@@ -84,7 +84,7 @@ function ProviderRow({ onGoogle, onGoogleError, onMicrosoft, disabled }: {
 
 export default function LoginPage() {
   const { login, loginWithGoogle, loginWithMicrosoft, setUser } = useAuth();
-  const [view, setView] = useState<View>("register");
+  const [view, setView] = useState<View>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -95,7 +95,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [otpType, setOtpType] = useState<"verify" | "reset" | "login">("verify");
-  const [signupKind, setSignupKind] = useState<"agency" | "enterprise">("agency");
+  const signupKind: "agency" | "enterprise" = "enterprise";
   const [companyName, setCompanyName] = useState("");
   const [countdown, setCountdown] = useState(0);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -411,27 +411,6 @@ export default function LoginPage() {
                   <p className="text-slate-500 text-[13.5px] font-light">
                     {signupKind === "enterprise" ? "Set up your company workspace." : "Run outbound for your clients from one cockpit."}
                   </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F4F6] rounded-xl mb-5">
-                  {([
-                    { key: "agency" as const, label: "Agency", hint: "We run outbound for clients" },
-                    { key: "enterprise" as const, label: "Enterprise", hint: "We run our own outbound" },
-                  ]).map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      title={opt.hint}
-                      onClick={() => { setSignupKind(opt.key); setError(""); }}
-                      className={`py-2 rounded-lg text-[13px] font-semibold transition-all ${
-                        signupKind === opt.key
-                          ? "bg-white text-[#C94C1E] shadow-sm"
-                          : "text-slate-500 hover:text-slate-800"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
                 </div>
 
                 <form onSubmit={handleRegister} className="space-y-4">

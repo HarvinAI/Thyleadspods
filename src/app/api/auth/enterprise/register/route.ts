@@ -5,7 +5,7 @@ import UserModel from "@/lib/models/user";
 import OtpModel from "@/lib/models/otp";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendOtpEmail } from "@/lib/mailer";
-import { ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole, ensureSdrProject, asEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise/enterprise";
+import { companyById, ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole, ensureSdrProject, asEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise/enterprise";
 
 export const maxDuration = 30;
 
@@ -41,13 +41,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "An account with this email already exists — sign in instead" }, { status: 400 });
   }
 
-  const { company, created } = await ensureCompanyFor({ email, companyName, createdBy: email });
+  const invited = !!existing && !!String(existing.inviteToken || "").trim() && !!String(existing.companyId || "").trim();
+  const prior = existing?.companyId ? await companyById(String(existing.companyId)) : null;
+  const company = (prior && (invited || prior.ownerEmail === email) ? prior : null)
+    || (await ensureCompanyFor({ email, companyName, createdBy: email })).company;
   const hashed = await bcrypt.hash(password, 10);
 
-  const invited = !!existing && !!String(existing.inviteToken || "").trim() && !!String(existing.companyId || "").trim();
-  const entRole: EnterpriseRole = invited
-    ? asEnterpriseRole(existing!.entRole)
-    : (created ? "ent_admin" : "sdr");
+  const entRole: EnterpriseRole = invited ? asEnterpriseRole(existing!.entRole) : "ent_admin";
 
   if (existing) {
     existing.name = name;
@@ -93,6 +93,6 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     message: "OTP sent to your email",
     company: { name: company.name, domain: company.domain || domainFromEmail(email), logoUrl: company.logoUrl || "" },
-    joinedExisting: !created,
+    joinedExisting: invited,
   });
 }
