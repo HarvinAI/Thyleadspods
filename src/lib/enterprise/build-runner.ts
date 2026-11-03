@@ -338,7 +338,7 @@ function customAsFields(run: Run) {
   return [...research, ...profile];
 }
 
-const TECH_SCAN_SLOTS = 6;
+const TECH_SCAN_SLOTS = 10;
 let techScansRunning = 0;
 const techScanQueue: Array<() => void> = [];
 
@@ -365,7 +365,7 @@ async function scanTech(run: Run, accts: AcctDoc[]) {
   if (!researchFields(run).some((f) => f.key === "technologies")) return 0;
   let n = 0;
   await Promise.all(accts.filter((a) => !a.excluded && !String(a.input.technologies || a.enriched.technologies || "").trim()).map(async (a) => {
-    const r = await withTechSlot(() => scanSingleUrl(a.domain), 30_000);
+    const r = await withTechSlot(() => scanSingleUrl(a.domain, { pageData: {} }), 30_000);
     const names = Array.from(new Set((r?.technologies || []).map((x) => String(x.name || "").trim()).filter(Boolean))).slice(0, 40);
     if (names.length) { a.enriched.technologies = names.join(", "); n += 1; }
   }));
