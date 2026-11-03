@@ -108,7 +108,7 @@ export default function Sidebar() {
     { key: "reports", href: "/reports", icon: BarChart3, label: "Master Report", exact: false, roles: ["superadmin", "admin"] },
     { key: "onboarding", href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false, roles: ["superadmin", "admin"] },
     { key: "dialer", href: "/dialer", icon: Phone, label: "Dialer", exact: false, roles: ["superadmin", "admin", "pod"] },
-    { key: "twilio", href: "/twilio", icon: PhoneCall, label: "Twilio", exact: false, roles: ["superadmin", "admin"] },
+    { key: "twilio", href: "/twilio", icon: PhoneCall, label: "Calling", exact: false, roles: ["superadmin", "admin"] },
     { key: "attendance", href: "/attendance", icon: Clock, label: "Attendance", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "leaderboard", href: "/leaderboard", icon: Trophy, label: "Leaderboard", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "signatures", href: "/signatures", icon: FileSignature, label: "Signatures", exact: false, roles: ["superadmin", "pod"] },

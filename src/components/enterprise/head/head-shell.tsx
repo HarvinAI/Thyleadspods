@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  Building2, CalendarDays, Target, FileText, LogOut, Mail, Megaphone, Phone,
+  Building2, CalendarDays, Globe2, Target, FileText, LogOut, Mail, Megaphone, Phone,
   PanelLeftClose, PanelLeftOpen, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -35,6 +35,7 @@ export const HEAD_NAV: HeadNavItem[] = [
   { key: "campaigns", href: "/campaigns", label: "Campaigns", icon: Megaphone, match: ["/campaigns"] },
   { key: "templates", href: "/templates", label: "Templates", icon: FileText, match: ["/templates"] },
   { key: "dialer", href: "/dialer", label: "Dialer", icon: Phone, match: ["/dialer"] },
+  { key: "calling", href: "/calling", label: "Intl Calling", icon: Globe2, match: ["/calling"] },
   { key: "mailboxes", href: "/mailboxes", label: "Mailboxes", icon: Mail, match: ["/mailboxes"] },
   { key: "leaderboard", href: "/leaderboard", label: "Leaderboard", icon: Trophy, match: ["/leaderboard"] },
   { key: "settings", href: "/members", label: "Team Settings", icon: Settings, match: ["/members", "/settings"] },

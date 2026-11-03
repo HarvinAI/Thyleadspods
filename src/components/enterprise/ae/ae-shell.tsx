@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  BarChart3, CalendarDays, CalendarRange, CircleHelp, ClipboardList, Inbox as InboxIcon, LogOut, MessageSquareText,
+  BarChart3, CalendarDays, Globe2, CalendarRange, CircleHelp, ClipboardList, Inbox as InboxIcon, LogOut, MessageSquareText,
   PanelLeftClose, PanelLeftOpen, Phone, Search, Target, User, Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -30,6 +30,7 @@ export const AE_NAV: Item[] = [
   { key: "tasks", label: "Tasks", href: "/ae/tasks", icon: ClipboardList, match: (p) => starts(p, "/ae/tasks") },
   { key: "workspaces", label: "SDR Workspaces", href: "/ae/workspaces", icon: Users, match: (p) => starts(p, "/ae/workspaces") },
   { key: "dialer", label: "Dialer", href: "/ae/dialer", icon: Phone, match: (p) => starts(p, "/ae/dialer") },
+  { key: "calling", label: "Intl Calling", href: "/ae/calling", icon: Globe2, match: (p) => starts(p, "/ae/calling") },
   { key: "aePerformance", label: "Performance", href: "/ae/performance", icon: BarChart3, match: (p) => starts(p, "/ae/performance") },
   { key: "feedback", label: "Feedback", href: "/ae/feedback", icon: MessageSquareText, match: (p) => starts(p, "/ae/feedback") },
 ];

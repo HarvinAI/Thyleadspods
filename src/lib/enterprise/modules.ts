@@ -65,6 +65,7 @@ const NAV_RULES: Record<string, (m: CompanyModules) => boolean> = {
   database: (m) => m.data_building,
   intelligence: (m) => m.data_building,
   dialer: (m) => m.dialer,
+  calling: (m) => m.dialer,
   home: (m) => m.target_list,
   tasks: (m) => m.target_list,
   performance: (m) => m.target_list,
@@ -101,6 +102,7 @@ const PATH_RULES: Array<{ prefixes: string[]; key: string; exact?: boolean }> = 
   { prefixes: ["/inbound"], key: "inbound" },
   { prefixes: ["/data-building", "/accounts", "/leads", "/watchlists", "/signals"], key: "database" },
   { prefixes: ["/dialer", "/ae/dialer"], key: "dialer" },
+  { prefixes: ["/calling", "/ae/calling"], key: "calling" },
 ];
 
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);

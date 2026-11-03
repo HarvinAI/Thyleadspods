@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, BarChart3, Building2, CalendarDays, CircleHelp, ClipboardList, FileText, Home, LogOut, Mail, Megaphone,
-  PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Target, Trophy, User, Inbox as InboxIcon,
+  PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Target, Trophy, User, Inbox as InboxIcon, Globe2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -55,6 +55,7 @@ export const SDR_NAV: Item[] = [
     ],
   },
   { key: "dialer", label: "Dialer", href: "/dialer", icon: Phone, match: (p) => starts(p, "/dialer") },
+  { key: "calling", label: "Intl Calling", href: "/calling", icon: Globe2, match: (p) => starts(p, "/calling") },
   { key: "templates", label: "Templates", href: "/templates", icon: FileText, match: (p) => starts(p, "/templates") },
   { key: "mailboxes", label: "Mailboxes", href: "/mailboxes", icon: Mail, match: (p) => starts(p, "/mailboxes") },
   { key: "performance", label: "Performance", href: "/performance", icon: BarChart3, match: (p) => starts(p, "/performance") },

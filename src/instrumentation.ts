@@ -27,4 +27,6 @@ export async function register() {
   startContactIndexer();
   const { startSignalMonitor } = await import("@/lib/enterprise/signal-reveal");
   startSignalMonitor();
+  const { startTelephonyWorker } = await import("@/lib/telephony/service");
+  startTelephonyWorker();
 }
