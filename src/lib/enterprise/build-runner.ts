@@ -468,6 +468,10 @@ async function queueProfiles(run: Run): Promise<number> {
   return run.tasks.length - before;
 }
 
+const IN_PROCESS = new Set<Task["kind"]>(["extras", "lead_extras", "emails", "profiles", "company_profiles"]);
+const PARALLEL: Partial<Record<Task["kind"], number>> = { extras: 6, lead_extras: 6, emails: 4, profiles: 3, company_profiles: 3 };
+const LEASE_MS = 90_000;
+
 async function pool<T>(list: T[], n: number, fn: (x: T) => Promise<void>) {
   for (let i = 0; i < list.length; i += n) await Promise.all(list.slice(i, i + n).map(fn));
 }
@@ -519,7 +523,7 @@ async function enrichEmails(run: Run, t: Task) {
       run.counts.emailCredits = (run.counts.emailCredits || 0) + (r.credits || 0);
     }
   };
-  for (const c of chunks(leads, 4)) await Promise.all(c.map(one));
+  for (const c of chunks(leads, 8)) await Promise.all(c.map(one));
 }
 
 async function addFoundLeads(run: Run, all: LeadDoc[]) {
@@ -954,10 +958,13 @@ export async function advance(runId: string): Promise<void> {
   const now = new Date();
   const doc = await BuildRun.findOneAndUpdate(
     { id: runId, status: { $in: ["queued", "running"] }, $or: [{ leaseUntil: null }, { leaseUntil: { $lt: now } }] },
-    { $set: { leaseUntil: new Date(now.getTime() + 90_000) } },
+    { $set: { leaseUntil: new Date(now.getTime() + LEASE_MS) } },
     { new: true },
   ).lean<Run | null>();
   if (!doc) return;
+  const heartbeat = setInterval(() => {
+    void BuildRun.updateOne({ id: runId, leaseUntil: { $ne: null } }, { $set: { leaseUntil: new Date(Date.now() + LEASE_MS) } }).catch(() => undefined);
+  }, 30_000);
   const run: Run = { ...doc, counts: doc.counts || {}, errors: doc.errors || [], tasks: doc.tasks || [], stages: doc.stages || [] };
   const waiting = (doc as Run & { queuedLeads?: string[] }).queuedLeads || [];
   if (waiting.length) {
@@ -1006,6 +1013,12 @@ export async function advance(runId: string): Promise<void> {
       setStage(run, stage.key, "running");
       const t = run.tasks.find((x) => kinds.includes(x.kind) && (x.status === "pending" || x.status === "running"));
       if (!t && stage.key === "enrich_leads" && (await queueProfiles(run)) > 0) { await save(run); return; }
+      if (t && IN_PROCESS.has(t.kind)) {
+        const batch = run.tasks.filter((x) => x.kind === t.kind && (x.status === "pending" || x.status === "running")).slice(0, PARALLEL[t.kind] || 1);
+        await Promise.all(batch.map((x) => stepTask(run, x, meta.name)));
+        stage.detail = taskDetail(run, t.kind);
+        await save(run); return;
+      }
       if (!t) {
         const any = run.tasks.filter((x) => kinds.includes(x.kind));
         const failed = any.length > 0 && any.every((x) => x.status === "error");
@@ -1040,6 +1053,7 @@ export async function advance(runId: string): Promise<void> {
     run.status = "draft";
     await save(run, { finishedAt: new Date(), message: "This list stopped before it finished. Everything found so far is saved as a draft; click Resume to carry on." });
   } finally {
+    clearInterval(heartbeat);
     await BuildRun.updateOne({ id: runId }, { $set: { leaseUntil: null } });
   }
 }
@@ -1180,6 +1194,7 @@ export function startBuildWorker() {
   if (started) return;
   started = true;
   let busy = false;
+  const inFlight = new Set<string>();
   const tick = async () => {
     if (busy) return;
     busy = true;
@@ -1188,7 +1203,11 @@ export function startBuildWorker() {
       await reopenPausedLeadSearches();
       const active = await BuildRun.find({ status: { $in: ["queued", "running"] } }).sort({ createdAt: 1 }).limit(100)
         .select("id companyId lastBackendAt").lean<Array<{ id: string; companyId: string; lastBackendAt?: Date | null }>>();
-      for (const r of fairOrder(active).slice(0, MAX_RUNS_PER_TICK)) await advance(r.id);
+      for (const r of fairOrder(active.filter((x) => !inFlight.has(x.id)))) {
+        if (inFlight.size >= MAX_RUNS_PER_TICK) break;
+        inFlight.add(r.id);
+        void advance(r.id).catch(() => undefined).finally(() => inFlight.delete(r.id));
+      }
     } catch {} finally { busy = false; }
   };
   setInterval(() => { void tick(); }, 5000);
