@@ -338,14 +338,34 @@ function customAsFields(run: Run) {
   return [...research, ...profile];
 }
 
+const TECH_SCAN_SLOTS = 3;
+let techScansRunning = 0;
+const techScanQueue: Array<() => void> = [];
+
+async function withTechSlot<T>(fn: () => Promise<T>, hardMs: number): Promise<T | null> {
+  if (techScansRunning >= TECH_SCAN_SLOTS) await new Promise<void>((res) => techScanQueue.push(res));
+  techScansRunning += 1;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    techScansRunning -= 1;
+    techScanQueue.shift()?.();
+  };
+  const work = fn().catch(() => null).finally(release);
+  const guard = setTimeout(release, hardMs * 3);
+  try {
+    return await Promise.race([work, new Promise<null>((res) => setTimeout(() => res(null), hardMs))]);
+  } finally {
+    clearTimeout(guard);
+  }
+}
+
 async function scanTech(run: Run, accts: AcctDoc[]) {
   if (!researchFields(run).some((f) => f.key === "technologies")) return 0;
   let n = 0;
   await Promise.all(accts.filter((a) => !a.excluded && !String(a.input.technologies || a.enriched.technologies || "").trim()).map(async (a) => {
-    const r = await Promise.race([
-      scanSingleUrl(a.domain).catch(() => null),
-      new Promise<null>((res) => setTimeout(() => res(null), 45_000)),
-    ]);
+    const r = await withTechSlot(() => scanSingleUrl(a.domain), 45_000);
     const names = Array.from(new Set((r?.technologies || []).map((x) => String(x.name || "").trim()).filter(Boolean))).slice(0, 40);
     if (names.length) { a.enriched.technologies = names.join(", "); n += 1; }
   }));
