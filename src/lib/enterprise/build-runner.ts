@@ -306,8 +306,8 @@ async function chargePremium(run: Run, accts: AcctDoc[]) {
   }
   if (due.length === 0) return 0;
   const fits = (budget: number) => { let used = 0, k = 0; for (const d of due) { const p = premiumPrice(d.key); if (used + p > budget + 1e-9) break; used += p; k += 1; } return { used, k }; };
-  const want = fits((await walletOf(run.companyId)).balance);
-  const paid = want.used > 0 ? await spendUpTo(run.companyId, want.used) : 0;
+  const want = fits((await walletOf(run.companyId, run.actor || "")).balance);
+  const paid = want.used > 0 ? await spendUpTo(run.companyId, want.used, run.actor || "") : 0;
   const { used, k: n } = fits(paid);
   const ops: Array<Record<string, unknown>> = [];
   due.forEach(({ a, key }, i) => {
@@ -325,7 +325,7 @@ async function chargePremium(run: Run, accts: AcctDoc[]) {
 
 async function affordable(run: Run, t: Task): Promise<string[] | null> {
   if (t.kind !== "mau") return t.domains;
-  const { balance } = await walletOf(run.companyId);
+  const { balance } = await walletOf(run.companyId, run.actor || "");
   const need = premiumPrice("mau");
   if (balance >= need) return t.domains;
   run.counts.creditsShort = (run.counts.creditsShort || 0) + t.domains.length;

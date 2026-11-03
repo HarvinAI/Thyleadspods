@@ -11,7 +11,7 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, fmtAgo, inputCls } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, ColResizer, CompanyLinks, PeopleStack, SortLabel, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
-import { FilterSelect, METRIC_COLS, MetricCell, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
+import { BASE_DUPES, FilterSelect, METRIC_COLS, MetricCell, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
 import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
 import { useSideOpen } from "@/components/enterprise/data-building/db-leads";
 import { AddAccountsModal, ReplaceModal } from "@/components/enterprise/data-building/tal-modals";
@@ -27,6 +27,7 @@ type Row = {
   industry: string; category: string; location: string; country: string; hq: string; employees: string; revenue: string; tech: string[]; funding: string; missing: string[];
   peoplePreview?: Array<{ name: string; photo?: string }>;
   metrics?: Partial<Record<"category" | "business_type" | "mau" | "store_count" | "funding_stage", string>>;
+  extra?: Record<string, string>; fields?: Record<string, string>;
 };
 type Opt = { value: string; count: number };
 type Resp = Base & {
@@ -34,7 +35,7 @@ type Resp = Base & {
   kpis: { all: number; unassigned: number; noStakeholders: number; high: number; outreach: number; review: number };
   options: { industries: Opt[]; categories: Opt[]; countries: Opt[]; tech: Opt[]; funding: Opt[]; territories: Opt[]; owners: Array<{ email: string; name: string }> };
   total: number; page: number; pages: number; per: number; items: Row[];
-  facets?: FacetCounts;
+  facets?: FacetCounts; extraColumns?: Array<{ key: string; label: string }>;
 };
 type Filters = Record<string, string>;
 
@@ -48,6 +49,8 @@ const COLS: Array<{ key: string; label: string; sort?: string; always?: boolean;
   { key: "employees", label: "Employees", sort: "employees", numeric: true },
   { key: "revenue", label: "Revenue", sort: "revenue", numeric: true },
   ...METRIC_COLS.map((c) => ({ key: c.key, label: c.label, sort: c.key, numeric: c.numeric })),
+  { key: "hq", label: "Headquarters", sort: "hq" },
+  { key: "country", label: "Country", sort: "country" },
   { key: "territory", label: "Territory", sort: "territory" },
   { key: "stakeholders", label: "People", sort: "stakeholders", numeric: true },
   { key: "contactable", label: "Contactable", sort: "contactable", numeric: true },
@@ -358,7 +361,8 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
   const selected = Array.from(checked.values());
   const head = !!data?.head;
-  const shown = COLS;
+  const extraCols = (data?.extraColumns || []).filter((c) => !BASE_DUPES.has(c.key)).map((c) => ({ key: `x:${c.key}`, label: c.label }));
+  const shown: Array<{ key: string; label: string; sort?: string; numeric?: boolean }> = [...COLS.slice(0, COLS.findIndex((c) => c.key === "stakeholders")), ...extraCols, ...COLS.slice(COLS.findIndex((c) => c.key === "stakeholders"))];
   const cw = useColumnWidths("tal-companies");
   const anyFilter = !!(debQ || fParam || Object.values(filters).some(Boolean));
   const sortBy = (next: string) => { setSort(next); setPage(1); };
@@ -424,6 +428,8 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       case "priority": return <span onClick={(e) => e.stopPropagation()}><KebabMenu width={150} trigger={<PriorityPill p={r.priority} />} items={(["high", "medium", "low"] as TalPriority[]).map((p) => ({ label: p[0].toUpperCase() + p.slice(1), icon: Flag, onClick: () => setPrio([r], p) }))} /></span>;
       case "owner": return r.ownerName ? <span className="flex items-center gap-2 min-w-0"><Avatar name={r.ownerName} size={26} /><span className="truncate max-w-[120px]">{r.ownerName}</span></span>
         : <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-slate-100 text-slate-500 text-[12.5px] font-semibold">Unassigned</span>;
+      case "hq": return r.hq || r.location ? <span className="block truncate max-w-[200px] text-slate-600" title={r.hq || r.location}>{r.hq || r.location}</span> : <span className="text-[12.5px] text-slate-400">Not available</span>;
+      case "country": return <span className="whitespace-nowrap text-slate-600">{r.country || "Not available"}</span>;
       case "territory": return <span className="whitespace-nowrap text-slate-600">{r.territory || "Not available"}</span>;
       case "industry": return <MetricCell value={r.industry || r.category} />;
       case "employees": return <MetricCell value={r.employees} numeric />;
@@ -438,6 +444,10 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       );
       case "outreach": return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap", OUTREACH_CLS[r.outreach] || "bg-slate-100 text-slate-600")}>{r.outreach}</span>;
       case "activity": return <span className="whitespace-nowrap text-slate-500" title={r.lastActivityText}>{r.lastActivity ? fmtAgo(r.lastActivity) : "Not available"}</span>;
+    }
+    if (c.startsWith("x:")) {
+      const v = r.extra?.[c.slice(2)] || r.fields?.[c.slice(2)] || "";
+      return v ? <span className="block truncate max-w-[260px]" title={v}>{v}</span> : <span className="text-[12.5px] text-slate-400">Not available</span>;
     }
     const metric = METRIC_COLS.find((m) => m.key === c);
     if (metric) return <MetricCell value={r.metrics?.[metric.field]} numeric={metric.numeric} />;

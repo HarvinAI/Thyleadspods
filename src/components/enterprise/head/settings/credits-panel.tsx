@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, Coins, Mail, Phone } from "lucide-react";
-import { Card } from "@/components/enterprise/head/kit";
+import { ChevronRight, Coins, Loader2, Mail, Phone, Users } from "lucide-react";
+import { Avatar, Card, cx } from "@/components/enterprise/head/kit";
+import { announceBalance } from "@/components/enterprise/reveal-contact";
 import { CREDIT_RULES_TEXT } from "@/lib/enterprise/pricing";
 
-type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; periodKey: string };
+type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; teamBalance: number; periodKey: string };
+type TeamRow = { email: string; name: string; role: string; head: boolean; allocated: number; used: number; left: number; spent: number };
+type Team = { on: boolean; total: number; reserved: number; headPool: number; members: TeamRow[] };
 type Row = { _id: string; kind: "email" | "phone"; status: string; value: string; credits: number; source: string; actor: string; name: string; title: string; company: string; updatedAt: string };
 type Used = { _id: { kind: string; actor: string }; credits: number; count: number };
 
 export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
-  const [data, setData] = useState<{ wallet: Wallet; recent: Row[]; used: Used[] } | null>(null);
+  const [data, setData] = useState<{ wallet: Wallet; recent: Row[]; used: Used[]; team?: Team | null } | null>(null);
   useEffect(() => {
     let off = false;
     fetch(`/api/enterprise/credits?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
@@ -37,8 +40,8 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
           <p className="text-[12.5px] text-slate-500 mt-0.5">{CREDIT_RULES_TEXT.join(" ")}</p>
         </div>
         <div className="text-right">
-          <p className="text-[26px] leading-none font-bold text-slate-900 tabular-nums">{w.balance.toLocaleString()}</p>
-          <p className="text-[12px] text-slate-500 mt-1">credits left</p>
+          <p className="text-[26px] leading-none font-bold text-slate-900 tabular-nums">{w.teamBalance.toLocaleString()}</p>
+          <p className="text-[12px] text-slate-500 mt-1">team credits left</p>
         </div>
       </div>
       <div className="mt-4">
@@ -48,6 +51,7 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
         </div>
         <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${pct}%` }} /></div>
       </div>
+      {data.team && <TeamCredits actorEmail={actorEmail} team={data.team} onSaved={(team, wallet) => setData((d) => (d ? { ...d, team, wallet } : d))} />}
       {byActor.size > 0 && (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-[13px] min-w-[480px]">
@@ -79,5 +83,94 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
         </details>
       )}
     </Card>
+  );
+}
+
+const ROLE_LABEL: Record<string, string> = { head: "SDR Head", sdr: "SDR", ae: "AE" };
+
+function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: Team; onSaved: (team: Team, wallet: Wallet) => void }) {
+  const members = team.members.filter((m) => !m.head);
+  const [on, setOn] = useState(team.on);
+  const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(members.map((m) => [m.email, String(m.left)])));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const num = (v: string | undefined) => Math.max(0, Math.floor(Number(v) || 0));
+  const assigned = members.reduce((n, m) => n + num(draft[m.email]), 0);
+  const yours = team.total - assigned;
+  const dirty = on !== team.on || members.some((m) => num(draft[m.email]) !== m.left);
+  const split = () => {
+    if (!members.length) return;
+    const each = Math.floor(team.total / (members.length + 1));
+    setDraft(Object.fromEntries(members.map((m) => [m.email, String(each)])));
+  };
+  async function save() {
+    setBusy(true); setMsg(null);
+    const r = await fetch("/api/enterprise/credits", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor: actorEmail, action: "allocate", on, allocations: members.map((m) => ({ email: m.email, credits: num(draft[m.email]) })) }),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => null) : null;
+    setBusy(false);
+    if (!r?.ok || !j?.team) { setMsg({ ok: false, text: j?.error || "Could not save credits." }); return; }
+    onSaved(j.team, j.wallet);
+    if (typeof j.wallet?.balance === "number") announceBalance(j.wallet.balance);
+    setDraft(Object.fromEntries((j.team as Team).members.filter((m) => !m.head).map((m) => [m.email, String(m.left)])));
+    setMsg({ ok: true, text: "Credits saved." });
+  }
+  return (
+    <div className="mt-5 rounded-xl border border-slate-200">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-slate-100">
+        <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Users size={15} /></span>
+        <div className="flex-1 min-w-[200px]">
+          <p className="text-[14px] font-semibold text-slate-900">Team credits</p>
+          <p className="text-[12px] text-slate-500">{on ? "Each member can only use the credits you give them. The rest stay with you." : "Everyone uses the shared team balance."}</p>
+        </div>
+        <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 cursor-pointer select-none">
+          <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="peer sr-only" />
+          <span className={cx("relative w-9 h-5 rounded-full transition-colors", on ? "bg-[#C94C1E]" : "bg-slate-300")}><span className={cx("absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all", on ? "left-[18px]" : "left-0.5")} /></span>
+          Assign credits per member
+        </label>
+      </div>
+      {on && (
+        <>
+          <div className="grid grid-cols-3 gap-3 px-4 py-3 border-b border-slate-100 text-[12.5px]">
+            <div><p className="text-slate-500">Team total</p><p className="text-[18px] font-bold text-slate-900 tabular-nums">{team.total.toLocaleString()}</p></div>
+            <div><p className="text-slate-500">Given to members</p><p className="text-[18px] font-bold text-slate-900 tabular-nums">{assigned.toLocaleString()}</p></div>
+            <div><p className="text-slate-500">Yours</p><p className={cx("text-[18px] font-bold tabular-nums", yours < 0 ? "text-rose-600" : "text-[#C94C1E]")}>{yours.toLocaleString()}</p></div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13px] min-w-[520px]">
+              <thead><tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                <th className="py-2 px-4">Member</th><th className="py-2 pr-3">Role</th><th className="py-2 pr-3 text-right">Credits</th><th className="py-2 pr-4 text-right">Spent this month</th>
+              </tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {team.members.map((m) => (
+                  <tr key={m.email}>
+                    <td className="py-2 px-4"><span className="flex items-center gap-2.5 min-w-0"><Avatar name={m.name} size={28} /><span className="min-w-0"><span className="block font-semibold text-slate-800 truncate">{m.name}</span><span className="block text-[11.5px] text-slate-400 truncate">{m.email}</span></span></span></td>
+                    <td className="py-2 pr-3 text-slate-600">{ROLE_LABEL[m.role] || m.role}</td>
+                    <td className="py-2 pr-3 text-right">
+                      {m.head ? <span className="font-semibold tabular-nums text-slate-800">{Math.max(0, yours).toLocaleString()}</span> : (
+                        <input type="number" min={0} inputMode="numeric" value={draft[m.email] ?? ""} aria-label={`Credits for ${m.name}`}
+                          onChange={(e) => setDraft((d) => ({ ...d, [m.email]: e.target.value }))}
+                          className="w-24 h-8 px-2 rounded-lg border border-slate-200 text-right tabular-nums focus:outline-none focus:border-[#C94C1E]" />
+                      )}
+                    </td>
+                    <td className="py-2 pr-4 text-right tabular-nums text-slate-600">{m.spent.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-t border-slate-100">
+        {on && members.length > 0 && <button type="button" onClick={split} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Split evenly</button>}
+        {msg && <span className={cx("text-[12.5px]", msg.ok ? "text-emerald-700" : "text-rose-600")}>{msg.text}</span>}
+        <button type="button" onClick={() => void save()} disabled={!dirty || busy || (on && yours < 0)}
+          className="ml-auto inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#B5431A] disabled:opacity-50">
+          {busy && <Loader2 size={14} className="animate-spin" />}Save
+        </button>
+      </div>
+    </div>
   );
 }

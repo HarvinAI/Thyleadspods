@@ -42,11 +42,11 @@ async function me(actor: string) {
   return m && m.companyId ? m : null;
 }
 
-async function columnCreditGate(companyId: string, columns: string[], accounts: number): Promise<NextResponse | null> {
+async function columnCreditGate(companyId: string, columns: string[], accounts: number, actor = ""): Promise<NextResponse | null> {
   const per = columns.reduce((n, k) => n + (ENRICH_COLUMNS.find((c) => c.key === k)?.price || 0), 0);
   if (per === 0) return null;
   const need = per * Math.min(accounts, ENRICH_COLUMN_MAX_ACCOUNTS);
-  const balance = Math.floor((await walletOf(companyId)).balance);
+  const balance = Math.floor((await walletOf(companyId, actor)).balance);
   if (balance >= need) return null;
   return NextResponse.json({ error: `This needs up to ${need.toLocaleString()} credits and your team has ${balance.toLocaleString()}. Select fewer accounts or columns, or add credits from Account & Billing.`, code: "insufficient_credits", need, balance }, { status: 402 });
 }
@@ -523,8 +523,8 @@ export async function POST(req: NextRequest) {
       if (icp.industries.length === 0) return bad("Pick at least one target industry.");
       const need = premiumCreditsNeeded(fields.accounts);
       if (need > 0) {
-        const { balance } = await walletOf(m.companyId);
-        if (balance < need) return NextResponse.json({ error: `Insufficient credits. Your premium criteria need up to ${need.toLocaleString()} credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts and your team has ${Math.floor(balance).toLocaleString()}.`, code: "insufficient_credits", need, balance: Math.floor(balance) }, { status: 402 });
+        const { balance } = await walletOf(m.companyId, m.email);
+        if (balance < need) return NextResponse.json({ error: `Insufficient credits. Your premium criteria need up to ${need.toLocaleString()} credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts and you have ${Math.floor(balance).toLocaleString()}.`, code: "insufficient_credits", need, balance: Math.floor(balance) }, { status: 402 });
       }
       if (!icp.name) icp.name = [icp.industries.slice(0, 2).join(" & "), icp.locations.slice(0, 2).join(", ")].filter(Boolean).join(" · ").slice(0, 120);
       if (!icp.customerProfile && !icp.description) {
@@ -636,7 +636,7 @@ export async function POST(req: NextRequest) {
     }
     const total = Array.from(byProject.values()).reduce((n, g) => n + g.size, 0);
     if (total === 0) return bad("Select the accounts to enrich.");
-    const gate = await columnCreditGate(m.companyId, columns, total);
+    const gate = await columnCreditGate(m.companyId, columns, total, m.email);
     if (gate) return gate;
     const labels = columns.map((k) => ENRICH_COLUMNS.find((c) => c.key === k)?.label || k);
     const name = `Enrich ${labels.join(", ")}`.slice(0, 120);
@@ -693,7 +693,7 @@ export async function POST(req: NextRequest) {
   if (action === "addColumns") {
     const columns = list(body.columns, 20).filter((k) => ENRICH_COLUMN_KEYS.includes(k));
     if (columns.length === 0) return bad("Pick at least one column to enrich.");
-    const gate = await columnCreditGate(m.companyId, columns, await BuildAccount.countDocuments({ runId: id, excluded: "" }));
+    const gate = await columnCreditGate(m.companyId, columns, await BuildAccount.countDocuments({ runId: id, excluded: "" }), m.email);
     if (gate) return gate;
     const r = await requestColumns(id, columns);
     if (!r.ok) return bad(r.error || "Could not add those columns.");

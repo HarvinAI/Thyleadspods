@@ -6,7 +6,25 @@ const CreditWalletSchema = new Schema({
   periodKey: { type: String, default: "" },
   allowanceLeft: { type: Number, default: 0 },
   topupLeft: { type: Number, default: 0 },
+  allocationOn: { type: Boolean, default: false },
 }, { timestamps: true });
+
+const CreditAllocationSchema = new Schema({
+  companyId: { type: String, required: true },
+  email: { type: String, required: true, lowercase: true },
+  allocated: { type: Number, default: 0 },
+  used: { type: Number, default: 0 },
+  by: { type: String, default: "", lowercase: true },
+}, { timestamps: true });
+CreditAllocationSchema.index({ companyId: 1, email: 1 }, { unique: true });
+
+const CreditSpendSchema = new Schema({
+  companyId: { type: String, required: true },
+  actor: { type: String, default: "", lowercase: true },
+  amount: { type: Number, required: true },
+  periodKey: { type: String, default: "" },
+}, { timestamps: true });
+CreditSpendSchema.index({ companyId: 1, periodKey: 1, actor: 1 });
 
 const RevealRecordSchema = new Schema({
   companyId: { type: String, required: true },
@@ -57,3 +75,7 @@ export const CreditGrant = (mongoose.models.CreditGrant as mongoose.Model<mongoo
   || mongoose.model("CreditGrant", CreditGrantSchema);
 export const LeadExportCharge = (mongoose.models.LeadExportCharge as mongoose.Model<mongoose.InferSchemaType<typeof LeadExportChargeSchema>>)
   || mongoose.model("LeadExportCharge", LeadExportChargeSchema);
+export const CreditAllocation = (mongoose.models.CreditAllocation as mongoose.Model<mongoose.InferSchemaType<typeof CreditAllocationSchema>>)
+  || mongoose.model("CreditAllocation", CreditAllocationSchema);
+export const CreditSpend = (mongoose.models.CreditSpend as mongoose.Model<mongoose.InferSchemaType<typeof CreditSpendSchema>>)
+  || mongoose.model("CreditSpend", CreditSpendSchema);

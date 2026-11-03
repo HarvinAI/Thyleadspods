@@ -833,6 +833,8 @@ async function handleGet(req: NextRequest) {
         ? [...matched].sort((a, b) => cmpLoose(sortKey === "profile" ? a.profileName : sortKey === "hq" ? a.hq || a.location : a[sortKey], sortKey === "profile" ? b.profileName : sortKey === "hq" ? b.hq || b.location : b[sortKey], sortDir) || a.name.localeCompare(b.name))
         : sortTal(matched, sort);
     const s = await cachedSummary(me, universe);
+    const formatCols = await formatColumnsFor(me);
+    const extraCols = accountExtraCols(formatCols);
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     return NextResponse.json({
       ...base, summary: s,
@@ -840,14 +842,16 @@ async function handleGet(req: NextRequest) {
       options: { ...talOptions(tal.rows), owners: tal.owners },
       facets: facetsExcludingSelf(baseSet.map((r) => rowOf(r)), afFacets),
       total: filtered.length, page: p, pages, per,
+      extraColumns: extraCols,
       items: await (async () => {
         const pageRows = filtered.slice(from, from + per);
         const previews = pageRows.map((r) => peoplePreview(tal.leadsByKey.get(keyOf(r.projectId, r.domain)) || []));
-        const [outcomes, photos] = await Promise.all([outcomesFor(me.companyId, pageRows), photosFor(previews.flat().map((p) => p.linkedin))]);
+        const pageUs = pageRows.map((r) => universe.get(keyOf(r.projectId, r.domain))).filter((u): u is UniverseEntry => !!u);
+        const [outcomes, photos, extras] = await Promise.all([outcomesFor(me.companyId, pageRows), photosFor(previews.flat().map((p) => p.linkedin)), accountExtras(me.companyId, pageUs, extraCols)]);
         return pageRows.map((r, i) => {
           const u = universe.get(keyOf(r.projectId, r.domain));
           const reason = u ? fitReasonOf(u, { outcomes: outcomes.get(keyOf(r.projectId, r.domain)) || [] } as TalDoc) : r.reason;
-          return { ...r, reason, metrics: metricsOf(rowOf(r)), peoplePreview: previews[i].map((p) => ({ name: p.name, photo: photoOf(photos, p.linkedin) })) };
+          return { ...r, reason, metrics: metricsOf(rowOf(r)), extra: extras.get(keyOf(r.projectId, r.domain)) || {}, fields: u ? fieldsOf(u.raw, formatCols) : {}, peoplePreview: previews[i].map((p) => ({ name: p.name, photo: photoOf(photos, p.linkedin) })) };
         });
       })(),
     });
@@ -1156,11 +1160,12 @@ async function handleGet(req: NextRequest) {
       })(), engaged: statusKpi("Engaged"), interested: statusKpi("Interested"), notInterested: statusKpi("Not Interested"), meetings: statusKpi("Meeting Booked") },
       statuses: countBy(rows, (l) => l.status),
       options: { ...leadOptions(rows, universe), more: moreOptions(rows, (l, k) => extraOf(idx, l)[k] || "") },
+      extraColumns: LEAD_EXTRA.map((f) => ({ key: f.key, label: f.label })),
       facets: narrowed.facets,
       total: filtered.length, page: p, pages, per,
       items: filtered.slice(from, from + per).map((l) => ({
         id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
-        accountName: l.accountName, accountDomain: l.accountDomain, status: l.status, owner: ownerByKey.get(keyOf(l.projectId, l.accountDomain)) || l.owner,
+        accountName: l.accountName, accountDomain: l.accountDomain, status: l.status, owner: ownerByKey.get(keyOf(l.projectId, l.accountDomain)) || l.owner, location: l.location || l.country || "",
         employees: universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "",
         profileName: profileName.get(activeKeys.get(keyOf(l.projectId, l.accountDomain)) || "") || "",
         photo: photoOf(photos, l.linkedin),

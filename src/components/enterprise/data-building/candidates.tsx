@@ -34,7 +34,7 @@ type Resp = Base & {
 type Metrics = { category?: string; business_type?: string; mau?: string; store_count?: string; funding_stage?: string };
 type Row = AccountRow & { people?: Array<{ name: string; photo?: string }>; fields?: Record<string, string>; extra?: Record<string, string>; metrics?: Metrics; linkedin?: string; category?: string; hq?: string };
 
-const BASE_DUPES = new Set(["industry", "employee_count", "annual_revenue", "location", "country", "store_count", "mau", "funding_stage", "business_type", "category"]);
+export const BASE_DUPES = new Set(["industry", "employee_count", "annual_revenue", "location", "country", "store_count", "mau", "funding_stage", "business_type", "category"]);
 
 type View = { status: string; industry: string; country: string; missing: string; owner: string; state: string };
 const NO_VIEW: View = { status: "", industry: "", country: "", missing: "", owner: "", state: "" };

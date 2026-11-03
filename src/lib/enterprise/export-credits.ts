@@ -72,15 +72,15 @@ export async function chargeLeadExport(companyId: string, actor: string, leads: 
       }, { status: 402 }),
     };
   };
-  const { balance } = await walletOf(companyId);
+  const { balance } = await walletOf(companyId, actor);
   let pay = fresh;
   if (balance < fresh.length * rate) {
     if (!opts.partial) return tooFew(balance);
     pay = fresh.slice(0, Math.floor(balance / rate));
   }
   if (pay.length > 0) {
-    const paid = await spendExactly(companyId, pay.length * rate);
-    if (!paid.ok) return tooFew((await walletOf(companyId)).balance);
+    const paid = await spendExactly(companyId, pay.length * rate, actor);
+    if (!paid.ok) return tooFew((await walletOf(companyId, actor)).balance);
     let claimed = 0;
     for (let i = 0; i < pay.length; i += 1000) {
       const res = await LeadExportCharge.bulkWrite(pay.slice(i, i + 1000).map((leadKey) => ({
@@ -91,7 +91,7 @@ export async function chargeLeadExport(companyId: string, actor: string, leads: 
     const over = (pay.length - claimed) * rate;
     if (over > 0) {
       const fromTopup = Math.min(over, paid.fromTopup);
-      await refundCredits(companyId, over - fromTopup, fromTopup);
+      await refundCredits(companyId, over - fromTopup, fromTopup, actor);
     }
   }
   const keep = keepFor(new Set(pay));
@@ -158,7 +158,7 @@ export async function chargeExport(companyId: string, actor: string, groups: Exp
     };
   };
   if (fresh.length === 0) return plan(new Set(), already);
-  const { balance } = await walletOf(companyId);
+  const { balance } = await walletOf(companyId, actor);
   let pay = fresh;
   if (balance < need) {
     if (!opts.partial) return tooFew(balance);
@@ -166,8 +166,8 @@ export async function chargeExport(companyId: string, actor: string, groups: Exp
   }
   const cost = pay.reduce((n, d) => n + d.rate, 0);
   if (cost > 0) {
-    const paid = await spendExactly(companyId, cost);
-    if (!paid.ok) return tooFew((await walletOf(companyId)).balance);
+    const paid = await spendExactly(companyId, cost, actor);
+    if (!paid.ok) return tooFew((await walletOf(companyId, actor)).balance);
     let over = 0;
     for (let i = 0; i < pay.length; i += 1000) {
       const chunk = pay.slice(i, i + 1000);
@@ -179,7 +179,7 @@ export async function chargeExport(companyId: string, actor: string, groups: Exp
     }
     if (over > 0) {
       const fromTopup = Math.min(over, paid.fromTopup);
-      await refundCredits(companyId, over - fromTopup, fromTopup);
+      await refundCredits(companyId, over - fromTopup, fromTopup, actor);
     }
   }
   return plan(new Set(pay.map((d) => d.key)), already);

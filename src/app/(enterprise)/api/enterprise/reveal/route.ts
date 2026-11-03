@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const me = await enterpriseActor(sp.get("actor") || "");
   if (!me?.companyId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const keys = (sp.get("keys") || "").split(",").map((k) => k.trim()).filter(Boolean).slice(0, 500);
-  const [wallet, rows] = await Promise.all([walletOf(me.companyId), keys.length ? revealedFor(me.companyId, keys) : Promise.resolve([])]);
+  const [wallet, rows] = await Promise.all([walletOf(me.companyId, me.email), keys.length ? revealedFor(me.companyId, keys) : Promise.resolve([])]);
   return NextResponse.json({ wallet, revealed: rows });
 }
 

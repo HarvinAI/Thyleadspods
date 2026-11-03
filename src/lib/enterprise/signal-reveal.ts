@@ -59,7 +59,7 @@ export const SignalMonitor = (mongoose.models.SignalMonitor as mongoose.Model<mo
   || mongoose.model("SignalMonitor", SignalMonitorSchema);
 
 type Doc = { domain: string; name: string; status: "revealed" | "none"; signals: CompanySignal[]; credits: number; revealedAt: Date };
-type MonitorDoc = { companyId: string; domain: string; name: string; active: boolean; paidPeriod: string; stopReason?: string; checkedAt?: Date | null };
+type MonitorDoc = { companyId: string; domain: string; name: string; active: boolean; paidPeriod: string; stopReason?: string; checkedAt?: Date | null; startedBy?: string };
 export type Monitoring = { active: boolean; renewsOn: string; stopReason: string };
 
 function nextRenewal(): string {
@@ -135,7 +135,7 @@ export async function startMonitoring(opts: { companyId: string; actor: string; 
   await connectDB();
   const domain = normDomain(opts.domain || "");
   const name = cleanCompanyName(opts.name || "") || domain;
-  const wallet = await walletOf(opts.companyId);
+  const wallet = await walletOf(opts.companyId, opts.actor);
   const fail = (status: "no_credits" | "error", message: string, balance: number, credits = 0): SignalResult =>
     ({ ok: false, status, signals: [], credits, balance, message, monitoring: { active: false, renewsOn: "", stopReason: "" } });
   if (!domain) return fail("error", "Signal monitoring needs the company's website domain.", wallet.balance);
@@ -146,16 +146,16 @@ export async function startMonitoring(opts: { companyId: string; actor: string; 
   if (prior?.paidPeriod === period) {
     if (!prior.active) await SignalMonitor.updateOne({ companyId: opts.companyId, domain }, { $set: { active: true, stoppedAt: null, stopReason: "", startedBy: opts.actor } });
   } else {
-    if (wallet.balance < SIGNAL_CREDIT) return fail("no_credits", `Monitoring a company costs ${SIGNAL_CREDIT} credits per month and your team has ${Math.floor(wallet.balance)} left.`, wallet.balance, SIGNAL_CREDIT);
-    const paid = await spendExactly(opts.companyId, SIGNAL_CREDIT);
-    if (!paid.ok) return fail("no_credits", `Monitoring a company costs ${SIGNAL_CREDIT} credits per month and your team doesn't have enough left.`, (await walletOf(opts.companyId)).balance, SIGNAL_CREDIT);
+    if (wallet.balance < SIGNAL_CREDIT) return fail("no_credits", `Monitoring a company costs ${SIGNAL_CREDIT} credits per month and you have ${Math.floor(wallet.balance)} left.`, wallet.balance, SIGNAL_CREDIT);
+    const paid = await spendExactly(opts.companyId, SIGNAL_CREDIT, opts.actor);
+    if (!paid.ok) return fail("no_credits", `Monitoring a company costs ${SIGNAL_CREDIT} credits per month and you don't have enough left.`, (await walletOf(opts.companyId, opts.actor)).balance, SIGNAL_CREDIT);
     const res = await SignalMonitor.updateOne(
       { companyId: opts.companyId, domain, paidPeriod: { $ne: period } },
       { $set: { name, active: true, paidPeriod: period, startedBy: opts.actor, startedAt: new Date(), stoppedAt: null, stopReason: "" }, $inc: { credits: SIGNAL_CREDIT } },
       { upsert: true },
     ).catch(() => ({ modifiedCount: 0, upsertedCount: 0 }));
     if ((res.modifiedCount || 0) + (res.upsertedCount || 0) === 0) {
-      await refundCredits(opts.companyId, paid.fromAllowance, paid.fromTopup);
+      await refundCredits(opts.companyId, paid.fromAllowance, paid.fromTopup, opts.actor);
       await SignalMonitor.updateOne({ companyId: opts.companyId, domain }, { $set: { active: true, stoppedAt: null, stopReason: "" } });
     } else credits = SIGNAL_CREDIT;
   }
@@ -163,7 +163,7 @@ export async function startMonitoring(opts: { companyId: string; actor: string; 
   const mon = await SignalMonitor.findOne({ companyId: opts.companyId, domain }).lean<MonitorDoc | null>();
   const out = signalOut(doc, mon, domain);
   return {
-    ok: true, status: out.status, signals: out.signals, credits, balance: (await walletOf(opts.companyId)).balance,
+    ok: true, status: out.status, signals: out.signals, credits, balance: (await walletOf(opts.companyId, opts.actor)).balance,
     message: out.signals.length ? "" : "No hiring, layoff, M&A, funding or expansion news yet. Harvin checks this company every day while monitoring is on.",
     revealedAt: out.revealedAt || undefined, monitoring: out.monitoring,
   };
@@ -187,14 +187,14 @@ export async function renewMonitors(limit = 200): Promise<number> {
   const due = await SignalMonitor.find({ active: true, paidPeriod: { $ne: period } }).limit(limit).lean<MonitorDoc[]>();
   let renewed = 0;
   for (const m of due) {
-    const paid = await spendExactly(m.companyId, SIGNAL_CREDIT);
+    const paid = await spendExactly(m.companyId, SIGNAL_CREDIT, m.startedBy || "");
     if (!paid.ok) {
       await SignalMonitor.updateOne({ companyId: m.companyId, domain: m.domain, active: true, paidPeriod: m.paidPeriod }, { $set: { active: false, stoppedAt: new Date(), stopReason: "no_credits" } });
       continue;
     }
     const res = await SignalMonitor.updateOne({ companyId: m.companyId, domain: m.domain, active: true, paidPeriod: m.paidPeriod }, { $set: { paidPeriod: period }, $inc: { credits: SIGNAL_CREDIT } });
     if (res.modifiedCount === 1) renewed += 1;
-    else await refundCredits(m.companyId, paid.fromAllowance, paid.fromTopup);
+    else await refundCredits(m.companyId, paid.fromAllowance, paid.fromTopup, m.startedBy || "");
   }
   return renewed;
 }
