@@ -14,7 +14,7 @@ import { contactKeyOf, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/en
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { titleMatches } from "@/lib/enterprise/title-match";
 import { loadExclusions } from "@/lib/enterprise/exclusions";
-import { scanSingleUrl } from "@/lib/techscan";
+import { detectTechnologies } from "@/lib/techscan";
 import { blitzCompany, blitzPerson, blitzReady } from "@/lib/enterprise/blitz";
 
 export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "extras" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
@@ -365,8 +365,8 @@ async function scanTech(run: Run, accts: AcctDoc[]) {
   if (!researchFields(run).some((f) => f.key === "technologies")) return 0;
   let n = 0;
   await Promise.all(accts.filter((a) => !a.excluded && !String(a.input.technologies || a.enriched.technologies || "").trim()).map(async (a) => {
-    const r = await withTechSlot(() => scanSingleUrl(a.domain, { pageData: {} }), 30_000);
-    const names = Array.from(new Set((r?.technologies || []).map((x) => String(x.name || "").trim()).filter(Boolean))).slice(0, 40);
+    const r = await withTechSlot(() => detectTechnologies(a.domain), 20_000);
+    const names = Array.from(new Set((r || []).map((x) => String(x.name || "").trim()).filter(Boolean))).slice(0, 40);
     if (names.length) { a.enriched.technologies = names.join(", "); n += 1; }
   }));
   return n;

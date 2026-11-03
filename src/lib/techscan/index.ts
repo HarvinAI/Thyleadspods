@@ -62,3 +62,16 @@ export function normalizeScanDomain(raw: string): string {
     .replace(/\/.*$/, "")
     .toLowerCase();
 }
+
+export async function detectTechnologies(url: string): Promise<Array<{ name: string; category?: string }>> {
+  const { detect } = require("./detect.js");
+  const { fetchWithAxios, extractScriptSrcs, extractMetaMap } = require("./fetch.js");
+  const resp = await fetchWithAxios(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+  const html = typeof resp?.data === "string" ? resp.data : "";
+  if (!html) return [];
+  const m = html.match(/<head[\s>][\s\S]*?<\/head>/i);
+  const bodyAt = html.search(/<body[\s>]/i);
+  const head = m ? m[0] : bodyAt > 0 ? html.slice(0, bodyAt) : html;
+  const techs = detect({ html: head, headers: resp.headers || {}, scriptSrcs: extractScriptSrcs(head), metaMap: extractMetaMap(head), cookies: "", jsGlobals: {}, networkUrls: [] });
+  return Array.isArray(techs) ? techs : [];
+}
