@@ -1,12 +1,15 @@
 "use client";
 
 import { withBase } from "@/lib/base-path";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, ExternalLink, Globe2, KeyRound, Loader2, Phone, PhoneCall,
+  AlertTriangle, ArrowDownLeft, FileText, Grid3x3, MicOff, Pause, Play, ArrowUpRight, CheckCircle2, ExternalLink, KeyRound, Loader2, Phone, PhoneCall,
   PhoneOff, RefreshCw, Search, Settings2, ShoppingCart, Users, Wallet,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { Avatar, Card } from "@/components/enterprise/head/kit";
+import { BRAND, Dropdown, IosKeypad, OutcomeChip, fmtClock, fmtDuration, longWhen, outcomeTone, when as dialerWhen } from "@/components/enterprise/sdr/dialer/dialer-ui";
+import { QUICK_OUTCOMES } from "@/lib/enterprise/sdr-demo-dialer";
 
 type Scope = "agency" | "company";
 type Country = { iso: string; name: string; code: string };
@@ -36,13 +39,6 @@ const flagOf = (iso: string) => (iso && iso.length === 2 ? String.fromCodePoint(
 function money(n: number | null | undefined, region: "in" | "sg" | undefined) {
   if (n === null || n === undefined) return "—";
   return `${region === "sg" ? "$" : "₹"}${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
-}
-
-function countryFor(raw: string, countries: Country[]): Country | null {
-  const d = raw.replace(/[^\d+]/g, "");
-  if (!d.startsWith("+")) return null;
-  const digits = d.slice(1);
-  return [...countries].sort((a, b) => b.code.length - a.code.length).find((c) => digits.startsWith(c.code)) || null;
 }
 
 function statusLabel(c: Call): { text: string; cls: string } {
@@ -148,65 +144,6 @@ function ConnectAccount({ post, admin }: { post: ReturnType<typeof useTelephony>
   );
 }
 
-function LiveCall({ scope, actor, call, outcomes, onDone }: { scope: Scope; actor: string; call: Call; outcomes: string[]; onDone: () => void }) {
-  const [c, setC] = useState(call);
-  const [now, setNow] = useState(() => Date.now());
-  const [notes, setNotes] = useState("");
-  const [outcome, setOutcome] = useState("");
-  const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    if (c.final) return;
-    const t = setInterval(async () => {
-      const r = await fetch(`/api/telephony/calls/${c.id}?actor=${encodeURIComponent(actor)}&scope=${scope}`, { cache: "no-store" });
-      const j = await r.json().catch(() => null);
-      if (r.ok && j?.call) setC(j.call as Call);
-    }, 3000);
-    return () => clearInterval(t);
-  }, [c.id, c.final, actor, scope]);
-  useEffect(() => { if (c.final) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [c.final]);
-  const live = !c.final;
-  const connected = !!c.answeredAt && live;
-  const secs = connected ? Math.max(0, (now - new Date(c.answeredAt!).getTime()) / 1000) : 0;
-  const step = c.final ? statusLabel(c).text : connected ? "Connected" : c.status === "in-progress" ? `Connecting to ${c.to}` : "Ringing your phone — pick up to connect";
-  async function save() {
-    setSaving(true);
-    await fetch("/api/telephony/calls", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, scope, id: c.id, notes, outcome }) }).catch(() => undefined);
-    setSaving(false);
-    onDone();
-  }
-  return (
-    <div className="bg-[#0F172A] text-white rounded-2xl p-5 shadow-xl">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className={cx("text-[11.5px] font-semibold uppercase tracking-wider inline-flex items-center gap-1.5", live ? "text-emerald-300" : "text-slate-400")}>
-            {live ? <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> : <PhoneOff size={12} />} {step}
-          </p>
-          <p className="mt-1 text-[22px] font-semibold truncate">{c.contactName || c.to}</p>
-          <p className="text-[12px] text-slate-400">{flagOf(c.toCountry)} {c.to}{c.company ? ` · ${c.company}` : ""}</p>
-        </div>
-        <p className="text-[26px] font-light tabular-nums">{connected ? mmss(secs) : c.final && c.talkSeconds ? mmss(c.talkSeconds) : "--:--"}</p>
-      </div>
-      {c.error && <p className="mt-3 text-[12.5px] text-rose-300">{c.error}</p>}
-      {c.final && (
-        <div className="mt-4 space-y-2.5">
-          <div className="flex flex-wrap gap-1.5">
-            {outcomes.map((o) => (
-              <button key={o} type="button" onClick={() => setOutcome(o === outcome ? "" : o)}
-                className={cx("px-2.5 py-1 rounded-full text-[12px] font-semibold border", outcome === o ? "bg-white text-slate-900 border-white" : "border-white/20 text-slate-200 hover:bg-white/10")}>{o}</button>
-            ))}
-          </div>
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Notes from the call"
-            className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-[13px] text-white placeholder:text-slate-500 focus:outline-none focus:border-white/30" />
-          <div className="flex gap-2 justify-end">
-            <button type="button" onClick={onDone} className="px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-slate-300 hover:bg-white/10">Skip</button>
-            <button type="button" disabled={saving} onClick={() => void save()} className="px-3 py-1.5 rounded-lg text-[12.5px] font-semibold bg-white text-slate-900 hover:bg-slate-100 disabled:opacity-50">Save</button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function MyPhone({ mine, post, numbers }: { mine: Member; post: ReturnType<typeof useTelephony>["post"]; numbers: NumberRow[] }) {
   const [phone, setPhone] = useState(mine.phone);
   const [callerId, setCallerId] = useState(mine.callerId);
@@ -219,10 +156,8 @@ function MyPhone({ mine, post, numbers }: { mine: Member; post: ReturnType<typeo
     setMsg(r.ok ? { tone: "ok", text: "Saved." } : { tone: "error", text: r.error });
   }
   return (
-    <div className={cx(card, "p-5")}>
-      <p className="text-[13.5px] font-semibold text-slate-800">Your phone</p>
-      <p className="text-[12px] text-slate-500 mt-0.5">We ring this number first. When you pick up, we dial the other person.</p>
-      <div className="mt-3 grid gap-2.5">
+    <Card title="Your phone" subtitle="We ring this number first, then connect the person you’re calling." bodyClassName="!pt-3">
+      <div className="grid gap-2.5">
         <input className={input} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98XXXXXXXX" inputMode="tel" />
         {numbers.length > 1 && (
           <select className={input} value={callerId} onChange={(e) => setCallerId(e.target.value)}>
@@ -233,99 +168,279 @@ function MyPhone({ mine, post, numbers }: { mine: Member; post: ReturnType<typeo
         {msg && <Banner tone={msg.tone}>{msg.text}</Banner>}
         <button type="button" className={ghost} disabled={busy || (phone === mine.phone && callerId === mine.callerId)} onClick={() => void save()}>Save</button>
       </div>
-    </div>
+    </Card>
   );
 }
 
-function Dial({ scope, actor, data, post, onCalled }: { scope: Scope; actor: string; data: Snapshot; post: ReturnType<typeof useTelephony>["post"]; onCalled: () => void }) {
+function Control({ icon: Icon, label }: { icon: typeof Phone; label: string }) {
+  return (
+    <span title="Use your phone’s own controls during the call" className="flex flex-col items-center gap-1.5 cursor-not-allowed">
+      <span className="w-12 h-12 rounded-full grid place-items-center border border-slate-200 bg-white text-slate-700 shadow-sm opacity-40"><Icon size={19} /></span>
+      <span className="text-[12px] font-medium text-slate-400">{label}</span>
+    </span>
+  );
+}
+
+const DAY_OPTIONS = ["Today", "Yesterday", "Last 7 Days"];
+const dayKey = (t: number) => new Date(t + 330 * 60_000).toISOString().slice(0, 10);
+
+function Dial({ scope, actor, data, post }: { scope: Scope; actor: string; data: Snapshot; post: ReturnType<typeof useTelephony>["post"] }) {
   const a = data.account!;
-  const [to, setTo] = useState("");
+  const [live, setLive] = useState<Call | null>(null);
+  const [target, setTarget] = useState<Call | null>(null);
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
   const [callerId, setCallerId] = useState("");
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [live, setLive] = useState<Call | null>(null);
+  const [notes, setNotes] = useState("");
+  const [outcome, setOutcome] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState("");
   const [recent, setRecent] = useState<Call[]>([]);
-  const country = useMemo(() => countryFor(to, data.countries), [to, data.countries]);
-  const blocked = !!country && a.allowedCountries.length > 0 && !a.allowedCountries.includes(country.iso);
+  const [recentLoading, setRecentLoading] = useState(true);
   const [version, setVersion] = useState(0);
-  const loadRecent = useCallback(() => setVersion((v) => v + 1), []);
+  const [logOutcome, setLogOutcome] = useState("All Outcomes");
+  const [logDay, setLogDay] = useState("Today");
+  const [now, setNow] = useState(() => Date.now());
+  const [playing, setPlaying] = useState("");
+  const audio = useRef<HTMLAudioElement | null>(null);
+
   useEffect(() => {
     let off = false;
-    fetch(`/api/telephony/calls?actor=${encodeURIComponent(actor)}&scope=${scope}&who=me&days=30`, { cache: "no-store" })
+    fetch(`/api/telephony/calls?actor=${encodeURIComponent(actor)}&scope=${scope}&who=me&days=7`, { cache: "no-store" })
       .then(async (r) => (r.ok ? ((await r.json()) as CallList) : null))
-      .then((j) => { if (!off && j) setRecent(j.calls.slice(0, 8)); })
-      .catch(() => undefined);
+      .then((j) => { if (off) return; if (j) setRecent(j.calls); setRecentLoading(false); })
+      .catch(() => { if (!off) setRecentLoading(false); });
     return () => { off = true; };
   }, [actor, scope, version]);
-  async function call(number = to, contactName = name, co = company) {
-    setBusy(true); setErr("");
+
+  const liveId = live?.id || "";
+  const liveFinal = !!live?.final;
+  useEffect(() => {
+    if (!liveId || liveFinal) return;
+    const t = setInterval(async () => {
+      const r = await fetch(`/api/telephony/calls/${liveId}?actor=${encodeURIComponent(actor)}&scope=${scope}`, { cache: "no-store" });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j?.call) {
+        const c = j.call as Call;
+        setLive(c);
+        setTarget((t0) => (t0 && t0.id === c.id ? { ...c, notes: t0.notes, outcome: t0.outcome } : t0));
+        if (c.final) setVersion((v) => v + 1);
+      }
+    }, 3000);
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => { clearInterval(t); clearInterval(tick); };
+  }, [liveId, liveFinal, actor, scope]);
+
+  async function call(number: string, contactName = name, co = company) {
+    setErr(""); setSaved("");
     const r = await fetch("/api/telephony/calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, scope, to: number, contactName, company: co, callerId }) });
     const j = await r.json().catch(() => ({}));
-    setBusy(false);
-    if (!r.ok) { setErr(j.error || "Couldn't place the call."); return; }
-    setLive(j.call as Call);
-    onCalled();
+    if (!r.ok) { setErr(j.error || "Couldn’t place the call."); return; }
+    const c = j.call as Call;
+    setLive(c); setTarget(c); setNotes(""); setOutcome(""); setNow(Date.now());
+    setVersion((v) => v + 1);
   }
+
+  function pick(c: Call) {
+    if (live && !live.final) return;
+    setTarget(c); setNotes(c.notes || ""); setOutcome(c.outcome || ""); setSaved("");
+  }
+
+  async function save() {
+    if (!target) return;
+    setSaving(true); setSaved("");
+    const r = await fetch("/api/telephony/calls", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, scope, id: target.id, notes, outcome }) });
+    setSaving(false);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); setSaved(j.error || "Couldn’t save."); return; }
+    setSaved("Saved.");
+    setRecent((rs) => rs.map((c) => (c.id === target.id ? { ...c, notes, outcome } : c)));
+    if (live?.final && live.id === target.id) { setLive(null); setName(""); setCompany(""); }
+  }
+
+  function play(c: Call) {
+    if (playing === c.id) { audio.current?.pause(); setPlaying(""); return; }
+    audio.current?.pause();
+    const el = new Audio(withBase(`/api/telephony/recording?actor=${encodeURIComponent(actor)}&scope=${scope}&id=${c.id}`));
+    el.onended = () => setPlaying("");
+    el.onerror = () => setPlaying("");
+    audio.current = el;
+    void el.play().then(() => setPlaying(c.id)).catch(() => setPlaying(""));
+  }
+
+  const country = live ? data.countries.find((x) => x.iso === live.toCountry) : null;
+  const status = !live ? "Idle" : live.final ? "Call Ended" : live.answeredAt ? "Live Call" : live.status === "in-progress" ? "Connecting" : "Ringing You";
+  const elapsed = !live ? 0 : live.final ? live.talkSeconds : live.answeredAt ? Math.max(0, (now - new Date(live.answeredAt).getTime()) / 1000) : 0;
+  const busy = !!live && !live.final;
   const noNumber = a.numbers.length === 0;
+
+  const logs = recent.filter((c) => {
+    const t = Date.parse(c.createdAt);
+    if (logDay === "Today" && dayKey(t) !== dayKey(now)) return false;
+    if (logDay === "Yesterday" && dayKey(t) !== dayKey(now - 86_400_000)) return false;
+    if (logOutcome !== "All Outcomes" && c.outcome !== logOutcome) return false;
+    return true;
+  });
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="space-y-5">
-        {live && <LiveCall key={live.id} scope={scope} actor={actor} call={live} outcomes={data.outcomes} onDone={() => { setLive(null); void loadRecent(); }} />}
-        <div className={cx(card, "p-5")}>
-          <p className="text-[13.5px] font-semibold text-slate-800">Call a number</p>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-            <div className="sm:col-span-2 relative">
-              <input className={cx(input, "text-[18px] py-2.5 pl-10 tabular-nums")} value={to} onChange={(e) => setTo(e.target.value)} placeholder="+1 415 555 0100" inputMode="tel"
-                onKeyDown={(e) => { if (e.key === "Enter" && to.trim() && !busy && !blocked) void call(); }} />
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[18px]">{country ? flagOf(country.iso) : <Globe2 size={17} className="text-slate-400" />}</span>
-            </div>
-            <input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Contact name (optional)" />
-            <input className={input} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Company (optional)" />
-            {a.numbers.length > 1 && (
-              <select className={cx(input, "sm:col-span-2")} value={callerId} onChange={(e) => setCallerId(e.target.value)}>
-                <option value="">Show my usual number</option>
-                {a.numbers.map((n) => <option key={n.phoneNumber} value={n.phoneNumber}>Show {n.phoneNumber}</option>)}
-              </select>
-            )}
-          </div>
-          <p className="mt-2 h-4 text-[12px] text-slate-500">{country ? `${country.name}${blocked ? " — not allowed for your team" : ""}` : to.trim() && !to.trim().startsWith("+") ? "Numbers without a + are treated as India." : ""}</p>
-          {err && <div className="mt-2"><Banner tone="error">{err}</Banner></div>}
-          {noNumber && <div className="mt-2"><Banner tone="warn">Your calling account has no number yet. Numbers become available after KYC is approved.</Banner></div>}
-          {!data.mine.phone && <div className="mt-2"><Banner tone="warn">Add your own phone number on the right first.</Banner></div>}
-          <button type="button" className={cx(btn, "mt-3 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white")} disabled={busy || !to.trim() || blocked || noNumber || !data.mine.phone || !!(live && !live.final)} onClick={() => void call()}>
-            {busy ? <Loader2 size={16} className="animate-spin" /> : <Phone size={16} />} Call
-          </button>
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(290px,0.85fr)_minmax(0,1.3fr)] 2xl:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.35fr)_minmax(330px,1fr)] gap-4 items-start">
+      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 min-w-0">
+        <div className="flex items-center justify-between gap-3">
+          <span className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12px] font-semibold border",
+            status === "Live Call" ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+              : status === "Ringing You" || status === "Connecting" ? "bg-amber-50 text-amber-700 border-amber-200"
+                : "bg-slate-50 text-slate-600 border-slate-200")}>
+            <span className={cx("w-2 h-2 rounded-full", status === "Live Call" ? "bg-emerald-500 animate-pulse" : status === "Ringing You" || status === "Connecting" ? "bg-amber-500 animate-pulse" : "bg-slate-400")} />
+            {status}
+          </span>
+          {live ? <span className="text-[15px] font-bold text-slate-900 tabular-nums">{fmtClock(elapsed)}</span> : <p className="text-[12.5px] font-semibold text-slate-500">New call</p>}
         </div>
-        <div className={card}>
-          <p className="px-5 pt-4 pb-2 text-[13.5px] font-semibold text-slate-800">Your recent calls</p>
-          {recent.length === 0 ? <p className="px-5 pb-5 text-[13px] text-slate-400">No calls yet.</p> : (
-            <ul className="divide-y divide-slate-100">
-              {recent.map((c) => {
-                const s = statusLabel(c);
-                return (
-                  <li key={c.id} className="px-5 py-2.5 flex items-center gap-3">
-                    {c.direction === "inbound" ? <ArrowDownLeft size={15} className="text-sky-500" /> : <ArrowUpRight size={15} className="text-emerald-500" />}
-                    <div className="min-w-0 flex-1"><p className="text-[13px] font-semibold text-slate-800 truncate">{c.contactName || c.to}</p><p className="text-[11.5px] text-slate-400">{flagOf(c.toCountry)} {c.to} · {when(c.createdAt)}</p></div>
-                    <span className={cx("px-2 py-0.5 rounded-full text-[11px] font-semibold", s.cls)}>{s.text}</span>
-                    <button type="button" title="Call again" disabled={busy || !!(live && !live.final)} onClick={() => void call(c.to, c.contactName, c.company)} className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-40"><PhoneCall size={15} /></button>
-                  </li>
-                );
-              })}
-            </ul>
+
+        {!live ? (
+          <>
+            <div className="mt-3">
+              <IosKeypad onDial={(n) => call(n)} busyLabel="Calling"
+                hint={a.record ? "Your phone rings first, then we connect you. Calls are recorded." : "Your phone rings first, then we connect you."} />
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <input className={cx(input, "py-1.5 text-[12.5px]")} value={name} onChange={(e) => setName(e.target.value)} placeholder="Contact name" />
+              <input className={cx(input, "py-1.5 text-[12.5px]")} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Company" />
+              {a.numbers.length > 1 && (
+                <select className={cx(input, "py-1.5 text-[12.5px] col-span-2")} value={callerId} onChange={(e) => setCallerId(e.target.value)}>
+                  <option value="">Show my usual number</option>
+                  {a.numbers.map((n) => <option key={n.phoneNumber} value={n.phoneNumber}>Show {n.phoneNumber}</option>)}
+                </select>
+              )}
+            </div>
+            {a.allowedCountries.length > 0 && (
+              <p className="mt-2 text-[11.5px] text-slate-400 text-center">Allowed: {a.allowedCountries.map((iso) => `${flagOf(iso)} ${data.countries.find((c) => c.iso === iso)?.name || iso}`).join(", ")}</p>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="mt-4 flex items-start gap-3.5">
+              <Avatar name={live.contactName || live.to} size={60} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[17px] font-bold text-slate-900 truncate">{live.contactName || live.to}</p>
+                <p className="text-[12.5px] text-slate-500 truncate tabular-nums">{flagOf(live.toCountry)} {live.to}{country ? ` · ${country.name}` : ""}</p>
+                {live.company && <p className="mt-2 text-[13px] font-semibold text-slate-800 truncate">{live.company}</p>}
+                <p className="mt-1 text-[12px] text-slate-500">Showing {live.callerId}</p>
+              </div>
+            </div>
+            <p className="mt-4 text-[12.5px] text-slate-600 text-center">
+              {live.final ? (live.talkSeconds ? `Talked for ${fmtDuration(live.talkSeconds)}.` : statusLabel(live).text + ".") : live.answeredAt ? "You’re connected. Hang up on your phone to end the call." : live.status === "in-progress" ? `You picked up. Dialling ${live.to}…` : "Your phone is ringing. Pick up to connect."}
+            </p>
+            <div className="grid grid-cols-3 gap-y-4 mt-5">
+              <Control icon={MicOff} label="Mute" />
+              <Control icon={Pause} label="Hold" />
+              <Control icon={Grid3x3} label="Keypad" />
+            </div>
+            <div className="mt-6">
+              {busy ? (
+                <span className="w-full h-12 rounded-full bg-slate-100 text-slate-500 text-[14px] font-semibold inline-flex items-center justify-center gap-2"><PhoneOff size={17} />End the call on your phone</span>
+              ) : (
+                <>
+                  <button type="button" onClick={() => void call(live.to, live.contactName, live.company)} disabled={noNumber}
+                    className="w-full h-12 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-50">
+                    <PhoneCall size={18} />Call again
+                  </button>
+                  <button type="button" onClick={() => { setLive(null); setName(""); setCompany(""); }}
+                    className="mt-2 w-full h-9 rounded-full text-[12.5px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-50">Back to keypad</button>
+                </>
+              )}
+            </div>
+          </>
+        )}
+
+        {err && <div className="mt-3"><Banner tone="error">{err}</Banner></div>}
+        {noNumber && <div className="mt-3"><Banner tone="warn">Your calling account has no number yet. Numbers become available after KYC is approved.</Banner></div>}
+        {!data.mine.phone && <div className="mt-3"><Banner tone="warn">Add your own phone number under Your phone before calling.</Banner></div>}
+
+        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+          <p className="text-[13.5px] font-bold text-slate-900 flex items-center gap-2"><FileText size={16} className="text-blue-600" />Call Notes</p>
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} disabled={!target} placeholder={target ? "Jot down key points, objections, next steps..." : "Notes attach to a call once you make or pick one."}
+            className="mt-2 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15 disabled:bg-slate-50" />
+          <p className="text-[11px] text-slate-400 mt-1">Saved with the call when you save the disposition.</p>
+        </div>
+      </section>
+
+      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
+        <div className="px-5 pt-4 pb-4 border-b border-slate-100">
+          <p className="text-[14.5px] font-bold text-slate-900">Call Details</p>
+          {!target ? (
+            <p className="mt-6 mb-4 text-center text-[13px] text-slate-500">Dial a number or pick a call from your recent calls.</p>
+          ) : (
+            <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-[13px]">
+              <dt className="text-slate-500">Number</dt><dd className="text-slate-800 tabular-nums">{flagOf(target.toCountry)} {target.to}</dd>
+              <dt className="text-slate-500">Status</dt><dd><span className={cx("px-2 py-0.5 rounded-full text-[11px] font-semibold", statusLabel(target).cls)}>{statusLabel(target).text}</span></dd>
+              <dt className="text-slate-500">When</dt><dd className="text-slate-800">{longWhen(target.createdAt)}</dd>
+              <dt className="text-slate-500">Talk time</dt><dd className="text-slate-800 tabular-nums">{target.talkSeconds ? fmtDuration(target.talkSeconds) : "—"}</dd>
+              <dt className="text-slate-500">Shown number</dt><dd className="text-slate-800 tabular-nums">{target.callerId || "—"}</dd>
+              <dt className="text-slate-500">Cost</dt><dd className="text-slate-800 tabular-nums">{target.final && target.price === null ? "Updating…" : money(target.price, a.region)}</dd>
+              {target.error && <><dt className="text-slate-500">Problem</dt><dd className="text-rose-600">{target.error}</dd></>}
+              {target.hasRecording && <><dt className="text-slate-500">Recording</dt><dd><audio controls preload="none" className="h-8 w-full max-w-[260px]" src={withBase(`/api/telephony/recording?actor=${encodeURIComponent(actor)}&scope=${scope}&id=${target.id}`)} /></dd></>}
+            </dl>
           )}
         </div>
-      </div>
-      <div className="space-y-5">
-        <MyPhone key={`${data.mine.phone}|${data.mine.callerId}`} mine={data.mine} post={post} numbers={a.numbers} />
-        <div className={cx(card, "p-5 text-[12.5px] text-slate-500 space-y-1.5")}>
-          <p className="text-[13px] font-semibold text-slate-800">How calls work</p>
-          <p>1. Press Call. Your phone rings from your team’s number.</p>
-          <p>2. Pick up. We dial the person you’re calling.</p>
-          <p>3. When they answer you’re connected{a.record ? " and the call is recorded" : ""}.</p>
-          <p>Calls stop after {a.maxMinutes} minutes.</p>
+        <div className="px-5 pt-5 pb-5">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <p className="text-[14.5px] font-bold text-slate-900">Disposition</p>
+            {target && <p className="text-[11.5px] text-slate-500 truncate">For {target.contactName || target.to}{target.talkSeconds ? ` · ${fmtDuration(target.talkSeconds)}` : ""}</p>}
+          </div>
+          <Dropdown className="mt-2.5" value={outcome || "Select call outcome..."} options={data.outcomes} onChange={(o) => { setOutcome(o); setSaved(""); }} />
+          <div className="mt-3 flex flex-wrap gap-2">
+            {QUICK_OUTCOMES.map((o) => (
+              <button key={o} type="button" disabled={!target} onClick={() => { setOutcome(o); setSaved(""); }}
+                className={cx("h-9 px-3.5 rounded-lg border text-[12.5px] font-semibold transition-shadow disabled:opacity-40", outcomeTone(o), outcome === o ? "ring-2 ring-offset-1 ring-[#C94C1E]/50" : "opacity-90 hover:opacity-100")}>
+                {o}
+              </button>
+            ))}
+          </div>
+          <div className="mt-4 flex items-center justify-end gap-3">
+            {saved && <span className={cx("text-[12.5px] font-semibold", saved === "Saved." ? "text-emerald-600" : "text-rose-600")}>{saved}</span>}
+            <button type="button" onClick={() => void save()} disabled={saving || !target}
+              className="inline-flex items-center justify-center gap-2 h-10 px-7 rounded-xl text-[13.5px] font-semibold text-white disabled:opacity-50" style={{ background: BRAND }}>
+              {saving && <Loader2 size={14} className="animate-spin" />}Save
+            </button>
+          </div>
         </div>
+      </section>
+
+      <div className="flex flex-col gap-4 min-w-0 lg:col-span-2 2xl:col-span-1">
+        <Card title="Recent Call Logs" bodyClassName="!px-3"
+          action={
+            <div className="flex items-center gap-2">
+              <Dropdown value={logOutcome} options={["All Outcomes", ...data.outcomes]} onChange={setLogOutcome} className="w-[138px]" />
+              <Dropdown value={logDay} options={DAY_OPTIONS} onChange={setLogDay} className="w-[112px]" />
+            </div>
+          }>
+          {recentLoading ? (
+            <div className="py-8 grid place-items-center text-slate-400"><Loader2 size={18} className="animate-spin" /></div>
+          ) : logs.length === 0 ? (
+            <p className="py-6 text-center text-[13px] text-slate-500">No calls {logDay === "Today" ? "yet today" : logDay === "Yesterday" ? "yesterday" : "in the last 7 days"}{logOutcome !== "All Outcomes" ? ` marked ${logOutcome}` : ""}.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 max-h-[420px] overflow-auto">
+              {logs.slice(0, 50).map((c) => (
+                <li key={c.id} className={cx("flex items-center gap-2.5 px-2 py-2.5 rounded-lg cursor-pointer hover:bg-slate-50", target?.id === c.id && "bg-[#FEF3EE]/60")} onClick={() => pick(c)}>
+                  <Avatar name={c.contactName || c.to} size={34} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-semibold text-slate-800 truncate">{c.contactName || c.to}</p>
+                    <p className="text-[11.5px] text-slate-500 truncate">{c.company || `${flagOf(c.toCountry)} ${c.to}`}</p>
+                  </div>
+                  {c.outcome ? <OutcomeChip outcome={c.outcome} /> : <span className={cx("px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap", statusLabel(c).cls)}>{statusLabel(c).text}</span>}
+                  <span className="w-[48px] text-right text-[12px] text-slate-600 tabular-nums">{c.talkSeconds ? fmtDuration(c.talkSeconds) : "—"}</span>
+                  <span className="w-[64px] text-right text-[12px] text-slate-600 whitespace-nowrap">{dialerWhen(c.createdAt)}</span>
+                  <button type="button" aria-label={c.hasRecording ? "Play recording" : "No recording"} title={c.hasRecording ? (playing === c.id ? "Pause recording" : "Play recording") : "No recording for this call"}
+                    disabled={!c.hasRecording} onClick={(e) => { e.stopPropagation(); play(c); }}
+                    className="w-8 h-8 rounded-full border border-slate-200 grid place-items-center text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent shrink-0">
+                    {playing === c.id ? <Pause size={13} /> : <Play size={13} />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <MyPhone key={`${data.mine.phone}|${data.mine.callerId}`} mine={data.mine} post={post} numbers={a.numbers} />
       </div>
     </div>
   );
@@ -730,7 +845,7 @@ export default function CallingConsole({ scope }: { scope: Scope }) {
               </button>
             ))}
           </div>
-          {tab === "dial" && <Dial scope={scope} actor={actor} data={data} post={post} onCalled={() => undefined} />}
+          {tab === "dial" && <Dial scope={scope} actor={actor} data={data} post={post} />}
           {tab === "log" && <CallLog scope={scope} actor={actor} data={data} />}
           {tab === "team" && data.me.admin && <Team data={data} post={post} />}
           {tab === "settings" && data.me.admin && (a.status === "error" ? <div className="space-y-5"><ConnectAccount post={post} admin /><Settings data={data} post={post} /></div> : <Settings data={data} post={post} />)}

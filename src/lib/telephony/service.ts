@@ -5,9 +5,10 @@ import { TelephonyAccount, TelephonyAgent, TelephonyCall, type AccountDoc, type 
 import * as exo from "@/lib/telephony/exotel";
 import { countryOf, toE164 } from "@/lib/telephony/countries";
 import type { TelephonyActor } from "@/lib/telephony/tenant";
+import { CALL_OUTCOMES } from "@/lib/enterprise/sdr-demo-dialer";
 
 export const FINAL_STATUSES = new Set(["completed", "failed", "busy", "no-answer", "canceled"]);
-export const OUTCOMES = ["Connected", "Interested", "Not interested", "Call back later", "Meeting booked", "Voicemail", "Wrong number", "Do not call"];
+export const OUTCOMES: string[] = [...CALL_OUTCOMES];
 
 type Fail = { ok: false; status: number; error: string };
 type Ok<T> = { ok: true } & T;
