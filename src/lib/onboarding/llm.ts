@@ -1,4 +1,6 @@
-export type Provider = "anthropic" | "mock";
+import { gemini } from "@/lib/enterprise/gemini";
+
+export type Provider = "gemini" | "anthropic" | "mock";
 
 export interface LlmInput {
   system: string;
@@ -35,6 +37,11 @@ const MODEL_IDS: Record<NonNullable<LlmInput["model"]>, string> = {
   opus: "claude-opus-4-7",
 };
 const DEFAULT_MODEL: NonNullable<LlmInput["model"]> = "sonnet";
+const GEMINI_MODELS: Record<NonNullable<LlmInput["model"]>, string> = {
+  sonnet: "gemini-3.8-flash",
+  opus: "gemini-3.8-flash",
+  haiku: "gemini-3.5-flash",
+};
 
 function envKey(name: string): string {
   const v = process.env[name];
@@ -42,12 +49,13 @@ function envKey(name: string): string {
 }
 
 export function detectProvider(): Provider {
+  if (envKey("GEMINI_API_KEY")) return "gemini";
   if (envKey("ANTHROPIC_API_KEY")) return "anthropic";
   return "mock";
 }
 
 export function isLlmLive(): boolean {
-  return detectProvider() === "anthropic";
+  return detectProvider() !== "mock";
 }
 
 export async function llm(input: LlmInput): Promise<LlmOutput> {
@@ -66,6 +74,13 @@ export async function llm(input: LlmInput): Promise<LlmOutput> {
       inputTokens: 0,
       outputTokens: estimateTokens(input.mockOutput),
     };
+  }
+
+  if (provider === "gemini") {
+    const model = GEMINI_MODELS[input.model || DEFAULT_MODEL];
+    const out = await gemini({ system: input.system, user: userPrompt, maxTokens, model, search: !!input.webSearch, json: input.jsonOnly });
+    if (out.error) return { text: input.mockOutput, provider: "gemini", model, isLive: false, inputTokens: 0, outputTokens: 0, error: out.error };
+    return { text: out.text, provider: "gemini", model: out.model, isLive: true, inputTokens: out.inputTokens, outputTokens: out.outputTokens };
   }
 
   try {
