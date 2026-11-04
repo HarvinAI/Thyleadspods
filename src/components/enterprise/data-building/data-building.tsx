@@ -83,11 +83,15 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
 
   useEffect(() => {
     if (!actor) return;
-    const first = section === "tal" ? [TAB_QUERIES.tal, TAB_QUERIES.leads] : [TAB_QUERIES.candidates, TAB_QUERIES.dbleads];
-    const rest = section === "tal" ? [TAB_QUERIES.candidates, TAB_QUERIES.dbleads] : [TAB_QUERIES.tal, TAB_QUERIES.leads];
-    const t1 = window.setTimeout(() => first.forEach((q) => prefetchDb(actor, q)), 150);
-    const t2 = window.setTimeout(() => rest.forEach((q) => prefetchDb(actor, q)), 2500);
-    return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
+    const order = section === "tal" ? [TAB_QUERIES.tal, TAB_QUERIES.leads, TAB_QUERIES.candidates, TAB_QUERIES.dbleads] : [TAB_QUERIES.candidates, TAB_QUERIES.dbleads, TAB_QUERIES.tal, TAB_QUERIES.leads];
+    let stopped = false;
+    const t = window.setTimeout(async () => {
+      for (const q of order) {
+        if (stopped) return;
+        await prefetchDb(actor, q).catch(() => undefined);
+      }
+    }, 800);
+    return () => { stopped = true; window.clearTimeout(t); };
   }, [actor, section]);
 
   const refresh = useCallback((fresh?: boolean) => { if (fresh) ov.markFresh(); setVersion((v) => v + 1); }, [ov]);

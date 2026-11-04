@@ -12,6 +12,7 @@ import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_A
 import { leadKeyOf } from "@/lib/enterprise/build-import";
 import { DISCOVER_BATCH, advance, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
+import { bumpResponses } from "@/lib/enterprise/db-response-cache";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { csvOf } from "@/lib/enterprise/sdr-book";
@@ -454,6 +455,16 @@ function cleanRows(raw: unknown, fields: Array<{ key: string }>, max: number): A
 }
 
 export async function POST(req: NextRequest) {
+  const peek = await req.clone().json().catch(() => ({})) as { actor?: unknown };
+  const res = await handlePost(req);
+  if (res.status < 400) {
+    const who = await me(str(peek.actor, 200)).catch(() => null);
+    if (who) await bumpResponses(who.companyId);
+  }
+  return res;
+}
+
+async function handlePost(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const m = await me(str(body.actor, 200));
   if (!m) return bad("Unauthorized", 403);

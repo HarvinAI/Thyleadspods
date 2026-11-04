@@ -5,6 +5,7 @@ import { nameParts } from "@/lib/enterprise/person-name";
 import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { activeActors, markStale, noteActive, trackStale } from "@/lib/enterprise/db-warm";
+import { bumpResponses, cacheable, refreshResponse, sharedResponse } from "@/lib/enterprise/db-response-cache";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
 import { ACCOUNT_FIELDS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, countActive, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, withoutKeys, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
@@ -732,9 +733,11 @@ async function warmOnce() {
       const who = `${actor}\t${workspace}`;
       if (Date.now() - (WARMED.get(who) || 0) < REWARM_MS) continue;
       WARMED.set(who, Date.now());
+      const who0 = await identity(actor, workspace).catch(() => null);
+      if (!who0) continue;
       for (const params of WARM_VIEWS) {
         const sp = new URLSearchParams({ actor, ...(workspace ? { workspace } : {}), ...params });
-        await handleGet(new NextRequest(`http://localhost/api/data-building?${sp.toString()}`, { headers: { "x-db-warm": "1" } })).catch(() => null);
+        await refreshResponse(who0.companyId, sp, () => runGet(new NextRequest(`http://localhost/api/data-building?${sp.toString()}`, { headers: { "x-db-warm": "1" } }))).catch(() => null);
       }
     }
   } finally {
@@ -749,13 +752,21 @@ function startWarm() {
   setTimeout(() => { void warmOnce(); }, 1000).unref?.();
 }
 
+async function runGet(req: NextRequest): Promise<NextResponse> {
+  const { value, stale } = await trackStale(() => handleGet(req));
+  if (stale) value.headers.set("X-Stale", "1");
+  return value;
+}
+
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   if (sp.get("view") === "warm") { startWarm(); return NextResponse.json({ ok: true }); }
   startWarm();
-  const { value, stale } = await trackStale(() => handleGet(req));
-  if (stale) value.headers.set("X-Stale", "1");
-  return value;
+  if (!cacheable(sp)) return runGet(req);
+  const me = await identity(sp.get("actor") || "", sp.get("workspace") || "");
+  if (!me) return runGet(req);
+  noteActive(sp.get("actor") || "", sp.get("workspace") || "");
+  return sharedResponse(me.companyId, sp, () => runGet(req));
 }
 
 async function handleGet(req: NextRequest) {
@@ -1228,6 +1239,16 @@ async function setState(me: SdrIdentity, items: Item[], state: TalState, note = 
 }
 
 export async function POST(req: NextRequest) {
+  const peek = await req.clone().json().catch(() => ({})) as { actor?: unknown };
+  const res = await handlePost(req);
+  if (res.status < 400) {
+    const who = await identity(String(peek.actor || "")).catch(() => null);
+    if (who) await bumpResponses(who.companyId);
+  }
+  return res;
+}
+
+async function handlePost(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const me0 = await identity(String(body.actor || ""));
   if (!me0) return bad("Unauthorized", 403);

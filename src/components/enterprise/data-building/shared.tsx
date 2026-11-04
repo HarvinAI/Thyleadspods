@@ -63,7 +63,7 @@ function refreshStale(query: string, attempt = 0) {
           remember(query, j);
           DB_LISTENERS.get(query)?.forEach((fn) => fn(j));
         }
-        if (r.ok && r.headers.get("X-Stale") === "1" && attempt < 2) refreshStale(query, attempt + 1);
+        if (r.ok && r.headers.get("X-Stale") === "1" && attempt < 1) refreshStale(query, attempt + 1);
         else DB_REFRESHING.delete(query);
       })
       .catch(() => { DB_REFRESHING.delete(query); });
@@ -90,12 +90,12 @@ function loadDb(query: string, fresh: boolean): Promise<DbResult> {
   return p;
 }
 
-export function prefetchDb(actor: string, params: DbParams) {
-  if (!actor) return;
+export function prefetchDb(actor: string, params: DbParams): Promise<unknown> {
+  if (!actor) return Promise.resolve();
   const query = dbQuery(actor, params);
   const hit = DB_CACHE.get(query);
-  if (hit && Date.now() - hit.at < PREFETCH_FRESH_MS) return;
-  void loadDb(query, false);
+  if (hit && Date.now() - hit.at < PREFETCH_FRESH_MS) return Promise.resolve();
+  return loadDb(query, false);
 }
 
 export function useDb<T>(actor: string, params: DbParams, version: number) {
