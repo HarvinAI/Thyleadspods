@@ -41,6 +41,7 @@ export type IcpProfileDto = IcpBasics & {
   mauMax: number | null;
   storesMin?: number | null;
   storesMax?: number | null;
+  categories?: string[];
   status: "active" | "paused";
   rules: IcpRule[];
   createdBy: string;

@@ -29,7 +29,7 @@ export type ProfileDoc = {
   id: string; companyId: string; name: string; description?: string; industries?: string[]; locations?: string[];
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; rules?: IcpRule[]; status?: "active" | "paused";
-  titles?: string[]; customerProfile?: string; fundingStages?: string[]; mauMin?: number | null; mauMax?: number | null; storesMin?: number | null; storesMax?: number | null;
+  titles?: string[]; customerProfile?: string; fundingStages?: string[]; mauMin?: number | null; mauMax?: number | null; storesMin?: number | null; storesMax?: number | null; categories?: string[];
   createdBy?: string; createdByName?: string; createdAt?: Date; updatedAt?: Date; generatedAt?: Date | null;
   counts?: { analysed?: number; relevant?: number; review?: number; notRelevant?: number };
 };
@@ -202,6 +202,7 @@ export function toProfileDto(d: ProfileDoc, active = 0): IcpProfileDto {
     mauMax: d.mauMax ?? null,
     storesMin: d.storesMin ?? null,
     storesMax: d.storesMax ?? null,
+    categories: d.categories || [],
     rules: (d.rules || []).map((r) => ({
       id: r.id, attribute: r.attribute, condition: r.condition, values: r.values || [], min: r.min ?? null, max: r.max ?? null,
       priority: r.priority, missing: r.missing,

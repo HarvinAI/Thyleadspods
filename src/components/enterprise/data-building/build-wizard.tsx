@@ -5,11 +5,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronDown, Loader2, Pencil, Plus } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { dbPost, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
-import IcpForm, { EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, icpErrors, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
+import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, icpErrors, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
 import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 
 const LEAD_PROFILE = LEAD_FIELDS.filter((f) => f.profile);
@@ -153,6 +153,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       ];
   const cur = steps[Math.min(step, steps.length - 1)]?.key || "upload";
   const final = cleanDraft(journey === "generate" ? withFreeCriteria(icp) : icp);
+  const addons = journey === "generate" ? Array.from(new Set(final.criteria.map((k) => CRITERION_ADDON[k]).filter((k): k is string => !!k))) : [];
+  const addonLabels = ACCOUNT_FIELDS.filter((f) => addons.includes(f.key)).map((f) => f.label);
 
   const acctRows = useMemo(() => (accounts ? canonicalRows("accounts", accounts) : []), [accounts]);
   const leadRows = useMemo(() => (leads ? canonicalRows("leads", leads) : []), [leads]);
@@ -228,7 +230,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: true, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, profileFields: { leads: [], accounts: [] } }
+      ? { journey, scoring: true, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
       : {
         journey, scoring, profileId: scoring ? profileId : "", leadMode: leadsOnly ? "none" : scoring ? leadMode : "all",
         icp: { titles: leadsOnly ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
@@ -442,6 +444,9 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     {final.technologies.length > 0 && <Row k="Technologies" v={final.technologies.join(", ")} />}
                     {final.fundingStages.length > 0 && <Row k="Funding stage" v={final.fundingStages.join(", ")} />}
                     {final.businessModel && <Row k="Business model" v={final.businessModel} />}
+                    {range(final.storesMin, final.storesMax) && <Row k="Store count" v={range(final.storesMin, final.storesMax)} />}
+                    {final.categories.length > 0 && <Row k="Category" v={final.categories.join(", ")} />}
+                    {addons.length > 0 && <Row k="Premium columns" v={<>{addonLabels.join(", ")}<br /><span className="text-slate-500 text-[12.5px]">{addons.map((k) => `${ACCOUNT_FIELDS.find((f) => f.key === k)?.label} ${premiumPrice(k)}`).join(" + ")} credit{addons.reduce((n, k) => n + premiumPrice(k), 0) === 1 ? "" : "s"} per account where a value is found.</span></>} />}
                     <Row k="Your company" v={<>{company.context.overview}<br /><span className="text-slate-500 text-[12.5px]">From your Company Profile.</span></>} />
                   </dl>
                 </Section>
@@ -478,7 +483,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                   </>
                 )}
-                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `Finding accounts and leads is free. Premium columns (Category, Business Model, MAU, Store Count, Funding Stage, Annual Revenue) cost ${CREDIT_RATES.premiumField} credit per account where a value is found. Nothing is charged when nothing is found.` : "Finding accounts and leads is free. Add more columns later from the list with Enrich more columns."}</span></>} />
+                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `Finding accounts and leads is free. Premium columns (Category, Business Model, MAU, Store Count, Funding Stage, Annual Revenue) cost ${CREDIT_RATES.premiumField} credit per account where a value is found. Nothing is charged when nothing is found.` : addons.length ? `Finding accounts and leads is free. Your premium criteria (${addonLabels.join(", ")}) cost credits per account where a value is found. The list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts to start.` : "Finding accounts and leads is free. Add more columns later from the list with Enrich more columns."}</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding; the job starts when it's back." : ""}`} />
               </dl>
             </Section>

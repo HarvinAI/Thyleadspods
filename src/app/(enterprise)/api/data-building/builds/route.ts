@@ -491,7 +491,7 @@ export async function POST(req: NextRequest) {
       industries: list(icpIn.industries), locations: list(icpIn.locations), technologies: list(icpIn.technologies), fundingStages: list(icpIn.fundingStages),
       sizeMin: num(icpIn.sizeMin), sizeMax: num(icpIn.sizeMax), revenueMin: num(icpIn.revenueMin), revenueMax: num(icpIn.revenueMax),
       mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(icpIn.leadsPerAccount) ?? undefined }),
-      businessModel: str(icpIn.businessModel, 20), titles: list(icpIn.titles, 25),
+      businessModel: str(icpIn.businessModel, 20), titles: list(icpIn.titles, 25), categories: list(icpIn.categories, 20),
     };
     const fieldsIn = (body.fields || {}) as Record<string, unknown>;
     const customFields = (Array.isArray(body.customFields) ? (body.customFields as Array<Record<string, unknown>>) : []).map((f) => ({ label: str(f.label, 60) })).filter((f) => f.label).slice(0, 10).map((f) => ({ key: customKey(f.label), label: f.label }));
@@ -516,7 +516,7 @@ export async function POST(req: NextRequest) {
         name: str(prof.name, 120), description: str(prof.description, 2000), customerProfile: str(prof.customerProfile, 2000),
         industries: list(prof.industries), locations: list(prof.locations), technologies: list(prof.technologies), fundingStages: list(prof.fundingStages),
         sizeMin: num(prof.sizeMin), sizeMax: num(prof.sizeMax), revenueMin: num(prof.revenueMin), revenueMax: num(prof.revenueMax), mauMin: num(prof.mauMin), mauMax: num(prof.mauMax), storesMin: num(prof.storesMin), storesMax: num(prof.storesMax),
-        businessModel: str(prof.businessModel, 20), titles,
+        businessModel: str(prof.businessModel, 20), titles, categories: list(prof.categories, 20),
       });
     }
     if (journey === "generate") {
@@ -574,7 +574,7 @@ export async function POST(req: NextRequest) {
       businessModel: businessModels(icp.businessModel).join(","),
     };
     let profileId = usesProfile ? str(body.profileId, 60) : "";
-    const profileFields = { ...basics, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, mauMin: icp.mauMin, mauMax: icp.mauMax, storesMin: icp.storesMin, storesMax: icp.storesMax, rules: rulesFromBasics(basics) };
+    const profileFields = { ...basics, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, mauMin: icp.mauMin, mauMax: icp.mauMax, storesMin: icp.storesMin, storesMax: icp.storesMax, categories: icp.categories, rules: rulesFromBasics(basics) };
     if (profileId) {
       const upd = await IcpProfile.updateOne({ id: profileId, companyId: m.companyId }, { $set: journey === "enrich" ? { titles: icp.titles } : profileFields });
       if (upd.matchedCount === 0) profileId = "";

@@ -1302,6 +1302,7 @@ export async function POST(req: NextRequest) {
       fundingStages: strList(p.fundingStages, 10),
       mauMin: numOrNull(p.mauMin),
       mauMax: numOrNull(p.mauMax),
+      categories: strList(p.categories, 20),
     };
     if (doc.rules.length === 0) doc.rules = rulesFromBasics(doc as unknown as IcpBasics);
     const id = String(p.id || "");

@@ -72,7 +72,7 @@ type Icp = {
   name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[];
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
-  storesMin?: number | null; storesMax?: number | null; leadLocations?: string[]; leadsPerAccount?: number; fallbacks?: Record<string, string[]>;
+  storesMin?: number | null; storesMax?: number | null; categories?: string[]; leadLocations?: string[]; leadsPerAccount?: number; fallbacks?: Record<string, string[]>;
 };
 
 export function roleGroups(titles: string[] | undefined): string {
@@ -210,6 +210,7 @@ function icpBody(run: Run, companyName: string) {
     ctx.topTitles ? `Titles that reply and book meetings most: ${ctx.topTitles}` : "",
     ctx.pitch ? `What resonates with them: ${ctx.pitch}` : "",
     icp.technologies?.length ? `Ideally they use: ${icp.technologies.join(", ")}` : "",
+    icp.categories?.length ? `Category: ${icp.categories.join(" or ")}` : "",
     businessModels(icp.businessModel).length ? `Business model: ${businessModels(icp.businessModel).join(" or ")}` : "",
     icp.storesMin || icp.storesMax ? `Offline stores between ${icp.storesMin ?? "any"} and ${icp.storesMax ?? "any"}` : "",
     icp.revenueMin || icp.revenueMax ? `Annual revenue between ${icp.revenueMin ? `$${icp.revenueMin.toLocaleString()}` : "any"} and ${icp.revenueMax ? `$${icp.revenueMax.toLocaleString()}` : "any"}` : "",
