@@ -175,7 +175,7 @@ const SENIOR_TITLE = /\b(chief|c[a-z]o|founder|co-?founder|owner|proprietor|part
 const JUNIOR_TITLE = /\b(as+is?tant|shop owner|store owner|intern|trainee|stylist|designer|executive assistant|apprentice|student|freelance|consultant to)\b/i;
 const seniorPerson = (title: string) => SENIOR_TITLE.test(title) && !JUNIOR_TITLE.test(title);
 const SONNET_RESEARCH = new Set(["store_count", "funding_stage"]);
-const GEMINI_RESEARCH = new Set(["business_type"]);
+const GEMINI_RESEARCH: Record<string, string> = { business_type: "gemini-3.5-flash-lite", funding_stage: "gemini-3.8-flash" };
 const cleanValue = (v: unknown) => (v == null ? "" : String(v).replace(/<\/?cite\b[^>]*>/gi, "").replace(/\s+/g, " ").trim());
 const uid = () => Math.random().toString(36).slice(2, 10);
 const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
@@ -398,11 +398,12 @@ async function research(run: Run, t: Task) {
   if (!isLlmLive() && !geminiReady()) { await settleScan(); t.error = "Research isn't available on this server"; return; }
   const byDomain = new Map(todo.map((a) => [a.domain, a]));
   const missing = (a: AcctDoc, k: string) => !String(a.input[k] || a.enriched[k] || a.estimated[k] || "").trim();
-  const viaGemini = (k: string) => geminiReady() && GEMINI_RESEARCH.has(k);
+  const viaGemini = (k: string) => geminiReady() && !!GEMINI_RESEARCH[k];
+  const geminiModels = Array.from(new Set(fields.filter((f) => viaGemini(f.key)).map((f) => GEMINI_RESEARCH[f.key])));
   const groups = [
-    { model: "gemini" as const, fields: fields.filter((f) => viaGemini(f.key)) },
-    { model: "sonnet" as const, fields: fields.filter((f) => SONNET_RESEARCH.has(f.key)) },
-    { model: "haiku" as const, fields: fields.filter((f) => !SONNET_RESEARCH.has(f.key) && !viaGemini(f.key)) },
+    ...geminiModels.map((m) => ({ model: "gemini" as const, gemini: m, fields: fields.filter((f) => viaGemini(f.key) && GEMINI_RESEARCH[f.key] === m) })),
+    { model: "sonnet" as const, gemini: "", fields: fields.filter((f) => SONNET_RESEARCH.has(f.key) && !viaGemini(f.key)) },
+    { model: "haiku" as const, gemini: "", fields: fields.filter((f) => !SONNET_RESEARCH.has(f.key) && !viaGemini(f.key)) },
   ].filter((g) => g.fields.length > 0 && (g.model === "gemini" || isLlmLive()));
   const results = await Promise.allSettled(groups.map(async (g) => {
     const list = todo.filter((a) => g.fields.some((f) => missing(a, f.key)));
@@ -410,9 +411,12 @@ async function research(run: Run, t: Task) {
     const companies = list.map((a) => ({ domain: a.domain, name: a.name || a.input.company_name || a.domain, industry: a.input.industry || a.enriched.industry || "", country: a.input.country || a.enriched.country || "" }));
     const system = "You are a B2B company researcher. For each company you are given, find the requested facts. Search the web when you are unsure. Use null when you can't find a value; never invent precise numbers. Keep each value short.";
     const user = `Fields:\n${g.fields.map((f) => `- ${f.key}: ${f.label} (${f.hint})`).join("\n")}\n\nCompanies:\n${JSON.stringify(companies)}\n\nReturn {"results":[{"domain":"...","values":{"<field key>":"<value or null>"}}]} with one entry per company.`;
-    const out = g.model === "gemini"
-      ? await gemini({ system, user: `${user}\n\nReturn ONLY valid JSON. No prose, no markdown fences.`, maxTokens: 4000 })
-      : await llm({ model: g.model, webSearch: Math.min(10, list.length * 2), maxTokens: 4000, jsonOnly: true, mockOutput: "{\"results\":[]}", system, user });
+    const viaClaude = (model: "sonnet" | "haiku") => llm({ model, webSearch: Math.min(10, list.length * 2), maxTokens: 4000, jsonOnly: true, mockOutput: "{\"results\":[]}", system, user });
+    const fallback = g.fields.some((f) => SONNET_RESEARCH.has(f.key)) ? "sonnet" as const : "haiku" as const;
+    let out: { text: string; error?: string } = g.model === "gemini"
+      ? await gemini({ system, user: `${user}\n\nReturn ONLY valid JSON. No prose, no markdown fences.`, maxTokens: 4000, model: g.gemini })
+      : await viaClaude(g.model);
+    if (g.model === "gemini" && (out.error || !out.text.includes("{")) && isLlmLive()) out = await viaClaude(fallback);
     if (out.error) throw new Error(out.error);
     const at = out.text.lastIndexOf("{\"results\"");
     const text = out.text.slice(at >= 0 ? at : out.text.indexOf("{"), out.text.lastIndexOf("}") + 1);

@@ -3,10 +3,10 @@ const key = () => (process.env.GEMINI_API_KEY || "").trim();
 
 export const geminiReady = () => !!key();
 
-export async function gemini(input: { system: string; user: string; maxTokens?: number; search?: boolean }): Promise<{ text: string; error?: string }> {
+export async function gemini(input: { system: string; user: string; maxTokens?: number; search?: boolean; model?: string }): Promise<{ text: string; error?: string }> {
   if (!geminiReady()) return { text: "", error: "gemini not configured" };
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL()}:generateContent`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${input.model || MODEL()}:generateContent`, {
       signal: AbortSignal.timeout(180_000),
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key() },
