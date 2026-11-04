@@ -1,0 +1,319 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Database, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, Sprout, Trash2, X } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import { PageLoader } from "@/components/page-loader";
+
+type Filters = { company?: { industry?: { include?: string[] }; keywords?: { include?: string[] }; hq?: { country_code?: string[] } } };
+type Job = {
+  key: string; label: string; filters: Filters; target: number; status: "idle" | "running" | "paused" | "done" | "error" | "quota";
+  totalResults: number | null; fetched: number; inserted: number; pages: number; error: string;
+  startedAt: string | null; lastPageAt: string | null; finishedAt: string | null;
+};
+type Data = { workerEnabled: boolean; keyConfigured: boolean; master: { total: number; perCategory: Record<string, number> }; jobs: Job[] };
+type Draft = { key: string; label: string; industries: string; keywords: string; countries: string; target: string; editing: boolean };
+
+const CAP = 50_000;
+const EMPTY: Draft = { key: "", label: "", industries: "", keywords: "", countries: "", target: String(CAP), editing: false };
+const input = "h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 focus:outline-none focus:border-slate-500";
+const area = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[13px] text-slate-800 focus:outline-none focus:border-slate-500";
+const split = (s: string) => s.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
+const n = (v: number | null | undefined) => (typeof v === "number" ? v.toLocaleString("en-IN") : "—");
+const ago = (iso: string | null) => {
+  if (!iso) return "";
+  const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+  return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : s < 86400 ? `${Math.round(s / 3600)}h ago` : new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+};
+
+const STATUS: Record<Job["status"], { label: string; cls: string }> = {
+  idle: { label: "Not started", cls: "bg-slate-100 text-slate-600" },
+  running: { label: "Running", cls: "bg-blue-50 text-blue-700" },
+  paused: { label: "Paused", cls: "bg-amber-50 text-amber-700" },
+  done: { label: "Done", cls: "bg-emerald-50 text-emerald-700" },
+  error: { label: "Error", cls: "bg-rose-50 text-rose-700" },
+  quota: { label: "Out of records", cls: "bg-orange-50 text-orange-700" },
+};
+
+function Btn({ children, onClick, busy, tone = "light", disabled, title }: { children: React.ReactNode; onClick: () => void; busy?: boolean; tone?: "light" | "primary" | "danger"; disabled?: boolean; title?: string }) {
+  const cls = tone === "primary" ? "bg-[#C94C1E] hover:bg-[#A93D18] text-white border-transparent" : tone === "danger" ? "bg-white hover:bg-rose-50 text-rose-700 border-rose-200" : "bg-white hover:bg-slate-50 text-slate-700 border-slate-300";
+  return (
+    <button type="button" onClick={onClick} disabled={busy || disabled} title={title}
+      className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[12.5px] font-semibold disabled:opacity-50 ${cls}`}>
+      {busy && <Loader2 size={13} className="animate-spin" />}{children}
+    </button>
+  );
+}
+
+export default function DataHarvest() {
+  const { user } = useAuth();
+  const actor = user?.email || "";
+  const [data, setData] = useState<Data | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [seedCountries, setSeedCountries] = useState("");
+  const [seedTarget, setSeedTarget] = useState(String(CAP));
+  const [draft, setDraft] = useState<Draft | null>(null);
+
+  const load = useCallback(async () => {
+    if (!actor) return;
+    try {
+      const r = await fetch(`/api/admin/blitz-harvest?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
+      const j = await r.json();
+      if (!r.ok) { setLoadError(j.error || "Couldn't load the harvest."); return; }
+      setData(j); setLoadError("");
+    } catch { setLoadError("Network error"); }
+  }, [actor]);
+
+  useEffect(() => { void load(); }, [load]);
+  const live = !!data?.jobs.some((j) => j.status === "running");
+  useEffect(() => {
+    if (!live) return;
+    const t = window.setInterval(() => { void load(); }, 5000);
+    return () => window.clearInterval(t);
+  }, [live, load]);
+
+  async function act(tag: string, body: Record<string, unknown>, done?: (j: Record<string, unknown>) => string) {
+    setBusy(tag); setNotice(null);
+    try {
+      const r = await fetch("/api/admin/blitz-harvest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) setNotice({ ok: false, text: String(j.error || "Something went wrong.") });
+      else {
+        const msg = [done ? done(j) : "", j.note ? String(j.note) : ""].filter(Boolean).join(" ");
+        if (msg) setNotice({ ok: !j.note, text: msg });
+      }
+      await load();
+      return r.ok;
+    } catch { setNotice({ ok: false, text: "Network error" }); return false; } finally { setBusy(""); }
+  }
+
+  const probe = (body: Record<string, unknown>, tag: string) => act(tag, { action: "probe", ...body }, (j) => {
+    const totals = (j.totals || {}) as Record<string, number | string>;
+    const bad = Object.entries(totals).filter(([, v]) => typeof v !== "number");
+    return bad.length ? `Some categories failed: ${bad.map(([k, v]) => `${k} (${v})`).join(", ")}` : "Match counts updated.";
+  });
+
+  async function saveDraft() {
+    if (!draft) return;
+    const ok = await act("save", {
+      action: "upsert", key: draft.key, label: draft.label, industries: split(draft.industries), keywords: split(draft.keywords),
+      countries: split(draft.countries).map((c) => c.toUpperCase()), target: Number(draft.target) || CAP,
+    }, () => (draft.editing ? "Category updated." : "Category added."));
+    if (ok) setDraft(null);
+  }
+
+  function edit(j: Job) {
+    const c = j.filters.company || {};
+    setDraft({
+      key: j.key, label: j.label, industries: (c.industry?.include || []).join("\n"), keywords: (c.keywords?.include || []).join(", "),
+      countries: (c.hq?.country_code || []).join(", "), target: String(j.target), editing: true,
+    });
+  }
+
+  if (!data && !loadError) return <PageLoader />;
+  if (!data) return <div className="m-6 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{loadError}</div>;
+
+  const jobs = data.jobs;
+  const totalFetched = jobs.reduce((s, j) => s + j.fetched, 0);
+  const totalNew = jobs.reduce((s, j) => s + j.inserted, 0);
+  const anyStartable = jobs.some((j) => ["idle", "paused", "quota", "error"].includes(j.status));
+  const allDone = jobs.length > 0 && jobs.every((j) => j.status === "done");
+
+  return (
+    <div className="p-6 space-y-5 max-w-[1280px]">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Database size={18} /></span>
+        <div className="flex-1 min-w-[260px]">
+          <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Data Harvest</h1>
+          <p className="text-[12px] text-slate-500">Pulls companies by category from Blitz into the master companies database. Each company costs 1 Blitz record; up to 50,000 per category.</p>
+        </div>
+        {jobs.length > 0 && (
+          <div className="flex items-center gap-3">
+            <span className={`inline-flex items-center gap-1.5 text-[12.5px] font-semibold ${live ? "text-blue-700" : "text-slate-500"}`}>
+              <span className={`w-2 h-2 rounded-full ${live ? "bg-blue-600 animate-pulse" : "bg-slate-300"}`} />
+              {live ? "Harvest running" : allDone ? "Harvest finished" : "Harvest paused"}
+            </span>
+            {live ? (
+              <button type="button" onClick={() => void act("pause-all", { action: "pause", all: true }, (j) => `Harvest paused (${Number(j.paused) || 0} categor${Number(j.paused) === 1 ? "y" : "ies"}).`)} disabled={!!busy}
+                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60">
+                {busy === "pause-all" ? <Loader2 size={15} className="animate-spin" /> : <Pause size={15} />}Pause harvest
+              </button>
+            ) : (
+              <button type="button" onClick={() => void act("start-all", { action: "start", all: true }, (j) => `Harvest started (${Number(j.started) || 0} categor${Number(j.started) === 1 ? "y" : "ies"}).`)} disabled={!!busy || !anyStartable || !data.keyConfigured}
+                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
+                {busy === "start-all" ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />}Start harvest
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {!data.workerEnabled && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+          <span>The harvest is switched off on the server (<b>BLITZ_HARVEST=off</b>). Remove that setting and redeploy to let it run.</span>
+        </div>
+      )}
+      {!data.keyConfigured && (
+        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-700">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0" /><span><b>BLITZ_API_KEY</b> isn&apos;t set on the server, so no searches can run.</span>
+        </div>
+      )}
+      {notice && (
+        <div className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-[13px] ${notice.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-700"}`}>
+          <span>{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss"><X size={14} /></button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[
+          { k: "Companies stored", v: n(data.master.total) },
+          { k: "Fetched by harvest", v: n(totalFetched) },
+          { k: "New companies added", v: n(totalNew) },
+          { k: "Categories running", v: `${jobs.filter((j) => j.status === "running").length} of ${jobs.length}` },
+        ].map((s) => (
+          <div key={s.k} className="bg-white border border-slate-200 rounded-xl px-4 py-3">
+            <p className="text-[11.5px] font-semibold text-slate-500 uppercase tracking-wide">{s.k}</p>
+            <p className="text-[20px] font-bold text-slate-900 tabular-nums mt-0.5">{s.v}</p>
+          </div>
+        ))}
+      </div>
+
+      <section className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 flex flex-wrap items-end gap-3">
+        <label className="block">
+          <span className="text-[12px] font-semibold text-slate-600">Countries for default categories</span>
+          <input value={seedCountries} onChange={(e) => setSeedCountries(e.target.value)} placeholder="Worldwide, or e.g. IN, US, AE" className={`${input} mt-1 w-[260px]`} />
+        </label>
+        <label className="block">
+          <span className="text-[12px] font-semibold text-slate-600">Target per category</span>
+          <input type="number" min={50} max={CAP} step={50} value={seedTarget} onChange={(e) => setSeedTarget(e.target.value)} className={`${input} mt-1 w-[140px]`} />
+        </label>
+        <Btn busy={busy === "seed"} onClick={() => void act("seed", { action: "seed", countries: split(seedCountries).map((c) => c.toUpperCase()), target: Number(seedTarget) || CAP }, (j) => `${Number(j.created) || 0} new categor${Number(j.created) === 1 ? "y" : "ies"} added; categories that haven't started were updated.`)}>
+          <Sprout size={13} />Add default categories
+        </Btn>
+        <span className="flex-1" />
+        <Btn disabled={jobs.length === 0} busy={busy === "probe-all"} onClick={() => void probe({ all: true }, "probe-all")} title="Costs at most 1 Blitz record per category"><Search size={13} />Count matches</Btn>
+        <Btn onClick={() => setDraft({ ...EMPTY })}><Plus size={13} />Add category</Btn>
+      </section>
+
+      {jobs.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-2xl px-5 py-12 text-center text-[13px] text-slate-500">
+          No categories yet. Click <b>Add default categories</b> to create Fintech, Payments, SaaS, E-Commerce, D2C, Healthcare and IT Services, or add your own.
+        </div>
+      ) : (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+          <table className="w-full min-w-[980px] text-[13px]">
+            <thead>
+              <tr className="text-left text-[11.5px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                <th className="px-4 py-2.5 font-semibold">Category</th>
+                <th className="px-3 py-2.5 font-semibold">Status</th>
+                <th className="px-3 py-2.5 font-semibold w-[240px]">Progress</th>
+                <th className="px-3 py-2.5 font-semibold text-right">Matches</th>
+                <th className="px-3 py-2.5 font-semibold text-right">New</th>
+                <th className="px-3 py-2.5 font-semibold text-right">Stored</th>
+                <th className="px-4 py-2.5 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {jobs.map((j) => {
+                const c = j.filters.company || {};
+                const goal = Math.min(j.target, CAP, j.totalResults ?? Infinity);
+                const pct = goal > 0 ? Math.min(100, Math.round((j.fetched / goal) * 100)) : j.status === "done" ? 100 : 0;
+                const st = STATUS[j.status] || STATUS.idle;
+                const canStart = ["idle", "paused", "quota", "error"].includes(j.status);
+                const canPause = j.status === "running" || j.status === "quota";
+                return (
+                  <tr key={j.key} className="border-b border-slate-100 last:border-b-0 align-top">
+                    <td className="px-4 py-3 max-w-[330px]">
+                      <p className="font-semibold text-slate-900">{j.label} <span className="text-[11.5px] font-normal text-slate-400">{j.key}</span></p>
+                      <p className="text-[12px] text-slate-500 mt-0.5 line-clamp-2" title={(c.industry?.include || []).join(", ")}>{(c.industry?.include || []).join(", ")}</p>
+                      {!!c.keywords?.include?.length && <p className="text-[12px] text-slate-500 mt-0.5">Keywords: {c.keywords.include.join(", ")}</p>}
+                      <p className="text-[12px] text-slate-500 mt-0.5">{c.hq?.country_code?.length ? `Countries: ${c.hq.country_code.join(", ")}` : "Worldwide"} · Target {n(j.target)}</p>
+                      {j.error && <p className="text-[12px] text-rose-600 mt-1 break-words">{j.error}</p>}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-semibold ${st.cls}`}>
+                        {j.status === "running" && <Loader2 size={11} className="animate-spin" />}{st.label}
+                      </span>
+                      {j.lastPageAt && <p className="text-[11.5px] text-slate-400 mt-1">Last page {ago(j.lastPageAt)}</p>}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${j.status === "done" ? "bg-emerald-500" : "bg-[#C94C1E]"}`} style={{ width: `${pct}%` }} /></div>
+                      <p className="text-[12px] text-slate-600 mt-1 tabular-nums">{n(j.fetched)} of {n(goal)} · {pct}% · {n(j.pages)} pages</p>
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums">{n(j.totalResults)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{n(j.inserted)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{n(data.master.perCategory[j.label])}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        {canStart && <Btn tone="primary" busy={busy === `start:${j.key}`} onClick={() => void act(`start:${j.key}`, { action: "start", key: j.key })}><Play size={12} />{j.status === "idle" ? "Start" : "Resume"}</Btn>}
+                        {canPause && <Btn busy={busy === `pause:${j.key}`} onClick={() => void act(`pause:${j.key}`, { action: "pause", key: j.key })}><Pause size={12} />Pause</Btn>}
+                        <Btn busy={busy === `probe:${j.key}`} onClick={() => void probe({ key: j.key }, `probe:${j.key}`)} title="Costs at most 1 Blitz record"><Search size={12} />Count</Btn>
+                        {j.fetched === 0 && j.status !== "running" && <Btn onClick={() => edit(j)}><Pencil size={12} />Edit</Btn>}
+                        {j.status !== "running" && j.fetched > 0 && (
+                          <Btn busy={busy === `reset:${j.key}`} onClick={() => { if (window.confirm(`Start ${j.label} over from the first page? Companies already stored stay, but fetching them again uses Blitz records again.`)) void act(`reset:${j.key}`, { action: "reset", key: j.key }, () => `${j.label} reset.`); }}><RotateCcw size={12} />Reset</Btn>
+                        )}
+                        {j.status !== "running" && (
+                          <Btn tone="danger" busy={busy === `delete:${j.key}`} onClick={() => { if (window.confirm(`Delete the ${j.label} category? Companies already stored stay in the database.`)) void act(`delete:${j.key}`, { action: "delete", key: j.key }, () => `${j.label} deleted.`); }}><Trash2 size={12} /></Btn>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <p className="text-[12px] text-slate-500">
+        Blitz returns at most 50,000 companies per search. When Blitz records run low, every category pauses so live Data Building lists keep working; resume after the monthly reset.
+        {live && " This page refreshes every 5 seconds while a category is running."}
+      </p>
+
+      {draft && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onClick={() => setDraft(null)}>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-[620px] max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <h2 className="text-[15px] font-bold text-slate-900">{draft.editing ? `Edit ${draft.label}` : "Add category"}</h2>
+              <button type="button" onClick={() => setDraft(null)} aria-label="Close"><X size={16} className="text-slate-500" /></button>
+            </div>
+            <div className="px-5 py-4 space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-[12px] font-semibold text-slate-600">Name</span>
+                  <input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value, key: draft.editing ? draft.key : e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") })} placeholder="EdTech" className={`${input} mt-1`} />
+                </label>
+                <label className="block">
+                  <span className="text-[12px] font-semibold text-slate-600">Target</span>
+                  <input type="number" min={50} max={CAP} step={50} value={draft.target} onChange={(e) => setDraft({ ...draft, target: e.target.value })} className={`${input} mt-1`} />
+                </label>
+              </div>
+              <label className="block">
+                <span className="text-[12px] font-semibold text-slate-600">Blitz industries</span>
+                <textarea rows={5} value={draft.industries} onChange={(e) => setDraft({ ...draft, industries: e.target.value })} placeholder={"One per line, exactly as Blitz names them, e.g.\nE-Learning Providers\nEducation Administration Programs"} className={`${area} mt-1`} />
+                <span className="mt-1 block text-[11.5px] text-slate-400">Must match Blitz&apos;s industry list exactly, or the search fails. A company matches if it&apos;s in any of these.</span>
+              </label>
+              <label className="block">
+                <span className="text-[12px] font-semibold text-slate-600">Keywords (optional)</span>
+                <input value={draft.keywords} onChange={(e) => setDraft({ ...draft, keywords: e.target.value })} placeholder="edtech, online learning" className={`${input} mt-1`} />
+                <span className="mt-1 block text-[11.5px] text-slate-400">Narrows the industries: a company must also match one of these keywords.</span>
+              </label>
+              <label className="block">
+                <span className="text-[12px] font-semibold text-slate-600">Countries (optional)</span>
+                <input value={draft.countries} onChange={(e) => setDraft({ ...draft, countries: e.target.value })} placeholder="Worldwide, or e.g. IN, US" className={`${input} mt-1`} />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 px-5 py-4 border-t border-slate-200">
+              <Btn onClick={() => setDraft(null)}>Cancel</Btn>
+              <Btn tone="primary" busy={busy === "save"} disabled={!draft.label.trim() || !draft.key || split(draft.industries).length === 0} onClick={() => void saveDraft()}>{draft.editing ? "Save" : "Add category"}</Btn>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

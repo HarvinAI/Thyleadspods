@@ -25,6 +25,10 @@ export async function register() {
   startBuildWorker();
   const { startContactIndexer } = await import("@/lib/enterprise/contact-index");
   startContactIndexer();
+  if ((process.env.BLITZ_HARVEST || "on").toLowerCase() !== "off") {
+    const { startHarvestWorker } = await import("@/lib/enterprise/blitz-harvest");
+    startHarvestWorker();
+  }
   const { startSignalMonitor } = await import("@/lib/enterprise/signal-reveal");
   startSignalMonitor();
   const { startTelephonyWorker } = await import("@/lib/telephony/service");

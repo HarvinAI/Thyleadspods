@@ -1,0 +1,105 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import { actorRole } from "@/lib/execution/access";
+import HarvestJob from "@/lib/models/harvest-job";
+import MasterCompany from "@/lib/models/master-company";
+import { BLITZ_SEARCH_CAP, DEFAULT_CATEGORIES, blitzSearch, filtersFor } from "@/lib/enterprise/blitz-harvest";
+
+export const dynamic = "force-dynamic";
+
+const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
+const list = (v: unknown, max = 60) => (Array.isArray(v) ? v.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, max) : []);
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+const clampTarget = (v: unknown) => Math.max(50, Math.min(BLITZ_SEARCH_CAP, Math.round(Number(v) || BLITZ_SEARCH_CAP)));
+
+export async function GET(req: NextRequest) {
+  if ((await actorRole(req.nextUrl.searchParams.get("actor") || "")) !== "superadmin") return bad("Forbidden", 403);
+  await connectDB();
+  const jobs = await HarvestJob.find({}).select("-_id -__v -leaseUntil").sort({ key: 1 }).lean<Array<Record<string, unknown> & { label: string }>>();
+  const [total, perCategory] = await Promise.all([
+    MasterCompany.estimatedDocumentCount(),
+    Promise.all(jobs.map(async (j) => [j.label, await MasterCompany.countDocuments({ categories: j.label })] as const)),
+  ]);
+  return NextResponse.json({
+    workerEnabled: (process.env.BLITZ_HARVEST || "on").toLowerCase() !== "off",
+    keyConfigured: !!(process.env.BLITZ_API_KEY || "").trim(),
+    master: { total, perCategory: Object.fromEntries(perCategory) },
+    jobs,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const actor = String(body.actor || "");
+  if ((await actorRole(actor)) !== "superadmin") return bad("Forbidden", 403);
+  await connectDB();
+  const action = String(body.action || "");
+  const key = slug(String(body.key || ""));
+  const keys = body.all === true ? (await HarvestJob.find({}).select("key").lean<Array<{ key: string }>>()).map((j) => j.key) : key ? [key] : [];
+
+  // Create the default categories (Fintech, Payments, SaaS, E-Commerce, D2C, Healthcare, IT Services).
+  // Existing jobs keep their progress; only idle ones get the new filters and target.
+  if (action === "seed") {
+    const countries = list(body.countries, 50);
+    const target = clampTarget(body.target);
+    let created = 0;
+    for (const c of DEFAULT_CATEGORIES) {
+      const filters = filtersFor({ ...c, countries });
+      const r = await HarvestJob.updateOne({ key: c.key }, { $setOnInsert: { key: c.key, label: c.label, filters, target, status: "idle", updatedBy: actor } }, { upsert: true });
+      if (r.upsertedCount) created += 1;
+      else await HarvestJob.updateOne({ key: c.key, status: "idle", fetched: 0 }, { $set: { filters, target, updatedBy: actor } });
+    }
+    return NextResponse.json({ ok: true, created, categories: DEFAULT_CATEGORIES.map((c) => c.key) });
+  }
+
+  // Add or edit one category: { key, label, industries[], keywords[], countries[], target }
+  if (action === "upsert") {
+    const label = String(body.label || "").trim().slice(0, 60);
+    const industries = list(body.industries);
+    if (!key || !label || industries.length === 0) return bad("key, label and at least one industry are required.");
+    const existing = await HarvestJob.findOne({ key }).select("status fetched").lean<{ status: string; fetched: number } | null>();
+    if (existing && existing.fetched > 0) return bad("This category has already fetched companies. Reset it first to change its filters.");
+    await HarvestJob.updateOne({ key }, { $set: { label, filters: filtersFor({ industries, keywords: list(body.keywords), countries: list(body.countries, 50) }), target: clampTarget(body.target), updatedBy: actor }, $setOnInsert: { status: "idle" } }, { upsert: true });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (keys.length === 0) return bad("Pass key, or all: true.");
+
+  // How many companies match, before spending anything. Costs at most 1 Blitz record per category.
+  if (action === "probe") {
+    const out: Record<string, number | string> = {};
+    for (const k of keys) {
+      const job = await HarvestJob.findOne({ key: k }).lean<{ filters: Record<string, unknown> } | null>();
+      if (!job) { out[k] = "not found"; continue; }
+      const { status, json } = await blitzSearch(job.filters, 1, null);
+      if (status === 200 && typeof json?.total_results === "number") {
+        out[k] = json.total_results;
+        await HarvestJob.updateOne({ key: k }, { $set: { totalResults: json.total_results } });
+      } else out[k] = `error ${status}: ${json?.message || ""}`.trim();
+    }
+    return NextResponse.json({ ok: true, totals: out });
+  }
+
+  if (action === "start") {
+    const r = await HarvestJob.updateMany({ key: { $in: keys }, status: { $in: ["idle", "paused", "quota", "error"] } }, { $set: { status: "running", error: "", consecutiveErrors: 0, finishedAt: null, updatedBy: actor }, $min: { startedAt: new Date() } });
+    return NextResponse.json({ ok: true, started: r.modifiedCount, note: (process.env.BLITZ_HARVEST || "on").toLowerCase() !== "off" ? "" : "BLITZ_HARVEST=off is set on the server, so nothing will run until it's removed." });
+  }
+
+  if (action === "pause") {
+    const r = await HarvestJob.updateMany({ key: { $in: keys }, status: { $in: ["running", "quota"] } }, { $set: { status: "paused", updatedBy: actor } });
+    return NextResponse.json({ ok: true, paused: r.modifiedCount });
+  }
+
+  // Start a category over from the first page. Companies already stored stay; re-fetching them spends records again.
+  if (action === "reset") {
+    const r = await HarvestJob.updateMany({ key: { $in: keys }, status: { $ne: "running" } }, { $set: { status: "idle", cursor: null, fetched: 0, inserted: 0, pages: 0, totalResults: null, error: "", consecutiveErrors: 0, startedAt: null, finishedAt: null, lastPageAt: null, updatedBy: actor } });
+    return NextResponse.json({ ok: true, reset: r.modifiedCount });
+  }
+
+  if (action === "delete") {
+    const r = await HarvestJob.deleteMany({ key: { $in: keys }, status: { $ne: "running" } });
+    return NextResponse.json({ ok: true, deleted: r.deletedCount });
+  }
+
+  return bad("Unknown action");
+}
