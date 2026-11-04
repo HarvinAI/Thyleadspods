@@ -12,6 +12,7 @@ import { businessModels, priorityFor, withoutAny } from "@/lib/enterprise/data-b
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
+import { gemini, geminiReady } from "@/lib/enterprise/gemini";
 import { titleMatches } from "@/lib/enterprise/title-match";
 import { loadExclusions } from "@/lib/enterprise/exclusions";
 import { detectTechnologies } from "@/lib/techscan";
@@ -174,6 +175,7 @@ const SENIOR_TITLE = /\b(chief|c[a-z]o|founder|co-?founder|owner|proprietor|part
 const JUNIOR_TITLE = /\b(as+is?tant|shop owner|store owner|intern|trainee|stylist|designer|executive assistant|apprentice|student|freelance|consultant to)\b/i;
 const seniorPerson = (title: string) => SENIOR_TITLE.test(title) && !JUNIOR_TITLE.test(title);
 const SONNET_RESEARCH = new Set(["store_count", "funding_stage"]);
+const GEMINI_RESEARCH = new Set(["business_type"]);
 const cleanValue = (v: unknown) => (v == null ? "" : String(v).replace(/<\/?cite\b[^>]*>/gi, "").replace(/\s+/g, " ").trim());
 const uid = () => Math.random().toString(36).slice(2, 10);
 const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
@@ -393,22 +395,24 @@ async function research(run: Run, t: Task) {
   if (fields.length === 0) { await settleScan(); return; }
   const todo = accts.filter((a) => !a.excluded && fields.some((f) => !String(a.input[f.key] || a.enriched[f.key] || a.estimated[f.key] || "").trim()));
   if (todo.length === 0) { await settleScan(); return; }
-  if (!isLlmLive()) { await settleScan(); t.error = "Research isn't available on this server"; return; }
+  if (!isLlmLive() && !geminiReady()) { await settleScan(); t.error = "Research isn't available on this server"; return; }
   const byDomain = new Map(todo.map((a) => [a.domain, a]));
   const missing = (a: AcctDoc, k: string) => !String(a.input[k] || a.enriched[k] || a.estimated[k] || "").trim();
+  const viaGemini = (k: string) => geminiReady() && GEMINI_RESEARCH.has(k);
   const groups = [
+    { model: "gemini" as const, fields: fields.filter((f) => viaGemini(f.key)) },
     { model: "sonnet" as const, fields: fields.filter((f) => SONNET_RESEARCH.has(f.key)) },
-    { model: "haiku" as const, fields: fields.filter((f) => !SONNET_RESEARCH.has(f.key)) },
-  ].filter((g) => g.fields.length > 0);
+    { model: "haiku" as const, fields: fields.filter((f) => !SONNET_RESEARCH.has(f.key) && !viaGemini(f.key)) },
+  ].filter((g) => g.fields.length > 0 && (g.model === "gemini" || isLlmLive()));
   const results = await Promise.allSettled(groups.map(async (g) => {
     const list = todo.filter((a) => g.fields.some((f) => missing(a, f.key)));
     if (list.length === 0) return 0;
     const companies = list.map((a) => ({ domain: a.domain, name: a.name || a.input.company_name || a.domain, industry: a.input.industry || a.enriched.industry || "", country: a.input.country || a.enriched.country || "" }));
-    const out = await llm({
-      model: g.model, webSearch: Math.min(10, list.length * 2), maxTokens: 4000, jsonOnly: true, mockOutput: "{\"results\":[]}",
-      system: "You are a B2B company researcher. For each company you are given, find the requested facts. Search the web when you are unsure. Use null when you can't find a value; never invent precise numbers. Keep each value short.",
-      user: `Fields:\n${g.fields.map((f) => `- ${f.key}: ${f.label} (${f.hint})`).join("\n")}\n\nCompanies:\n${JSON.stringify(companies)}\n\nReturn {"results":[{"domain":"...","values":{"<field key>":"<value or null>"}}]} with one entry per company.`,
-    });
+    const system = "You are a B2B company researcher. For each company you are given, find the requested facts. Search the web when you are unsure. Use null when you can't find a value; never invent precise numbers. Keep each value short.";
+    const user = `Fields:\n${g.fields.map((f) => `- ${f.key}: ${f.label} (${f.hint})`).join("\n")}\n\nCompanies:\n${JSON.stringify(companies)}\n\nReturn {"results":[{"domain":"...","values":{"<field key>":"<value or null>"}}]} with one entry per company.`;
+    const out = g.model === "gemini"
+      ? await gemini({ system, user: `${user}\n\nReturn ONLY valid JSON. No prose, no markdown fences.`, maxTokens: 4000 })
+      : await llm({ model: g.model, webSearch: Math.min(10, list.length * 2), maxTokens: 4000, jsonOnly: true, mockOutput: "{\"results\":[]}", system, user });
     if (out.error) throw new Error(out.error);
     const at = out.text.lastIndexOf("{\"results\"");
     const text = out.text.slice(at >= 0 ? at : out.text.indexOf("{"), out.text.lastIndexOf("}") + 1);
@@ -418,7 +422,8 @@ async function research(run: Run, t: Task) {
       const a = byDomain.get(normalizeDomain(String(r.domain || "")));
       if (!a) continue;
       for (const f of g.fields) {
-        const s = cleanValue(r.values?.[f.key]);
+        const raw = cleanValue(r.values?.[f.key]);
+        const s = f.key === "business_type" ? businessModels(raw).join(", ") : raw;
         if (!s || /^(null|unknown|n\/a|none|-)$/i.test(s) || !missing(a, f.key)) continue;
         a.estimated[f.key] = s.slice(0, 200);
         got += 1;
