@@ -649,7 +649,7 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
               {short && !disabled && (
                 <div role="alert" className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">
                   <p className="flex items-center gap-1.5 font-semibold"><Coins size={13} />Not enough credits</p>
-                  <p className="mt-0.5">This needs up to {total.toLocaleString()} credits and your team has {balance!.toLocaleString()}. Select fewer accounts or columns, or <a href={withBase("/profile?tab=billing")} className="font-semibold underline underline-offset-2">add credits</a>.</p>
+                  <p className="mt-0.5">This needs up to {total.toLocaleString()} credits and your team has {balance!.toLocaleString()}. Select fewer accounts or columns, or <a href={withBase("/billing")} className="font-semibold underline underline-offset-2">add credits</a>.</p>
                 </div>
               )}
               <div className="flex items-center justify-end gap-2">

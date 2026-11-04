@@ -19,7 +19,6 @@ import { HeadRail } from "@/components/enterprise/head/head-shell";
 import { exitSdrView, useSdrView, type SdrView } from "@/lib/enterprise/sdr-view";
 import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
 import { HARVIN_LOGO } from "@/lib/base-path";
-import { LockedNavItem } from "@/components/enterprise/locked-nav";
 
 type Sub = { label: string; href: string; match: (path: string, q: URLSearchParams) => boolean };
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string) => boolean; subs?: Sub[] };
@@ -72,7 +71,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
       {SDR_NAV.map((item) => {
         const on = item.match(pathname);
         const Icon = item.icon;
-        if (!navAllowed(modules, item.key)) return <LockedNavItem key={item.key} icon={Icon} label={item.label} collapsed={collapsed} className="h-11 rounded-xl text-[15px]" />;
+        if (!navAllowed(modules, item.key)) return null;
         return (
           <div key={item.key}>
             <Link href={item.href} title={collapsed ? item.label : undefined}
@@ -263,7 +262,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
         {SDR_NAV.map((item) => {
           const Icon = item.icon;
           const on = item.match(pathname);
-          if (!navAllowed(modules, item.key)) return <LockedNavItem key={item.key} icon={Icon} label={item.label} collapsed={collapsed} tone="light" iconSize={collapsed ? 16 : 14} className={collapsed ? "w-full p-2 rounded-lg" : "!gap-2 !px-2.5 py-2 rounded-lg text-[13px]"} />;
+          if (!navAllowed(modules, item.key)) return null;
           if (collapsed) {
             return (
               <Link key={item.key} href={item.href} title={item.label}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  Building2, CalendarDays, Globe2, Target, FileText, LogOut, Mail, Megaphone, Phone,
+  Building2, CalendarDays, CreditCard, Globe2, Target, FileText, LogOut, Mail, Megaphone, Phone,
   PanelLeftClose, PanelLeftOpen, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -17,7 +17,6 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import { HeadCornerProvider } from "@/components/enterprise/head/head-corner";
 import { HARVIN_LOGO } from "@/lib/base-path";
-import { LockedNavItem } from "@/components/enterprise/locked-nav";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
 export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[]; subs?: HeadNavSub[] };
@@ -39,6 +38,7 @@ export const HEAD_NAV: HeadNavItem[] = [
   { key: "mailboxes", href: "/mailboxes", label: "Mailboxes", icon: Mail, match: ["/mailboxes"] },
   { key: "leaderboard", href: "/leaderboard", label: "Leaderboard", icon: Trophy, match: ["/leaderboard"] },
   { key: "settings", href: "/members", label: "Team Settings", icon: Settings, match: ["/members", "/settings"] },
+  { key: "billing", href: "/billing", label: "Account & Billing", icon: CreditCard, match: ["/billing"] },
 ];
 
 type RangeState = { preset: RangePreset; range: DateRange; setRange: (next: { preset: RangePreset; range?: DateRange }) => void };
@@ -108,7 +108,7 @@ function Sidebar() {
         {HEAD_NAV.map((item) => {
           const on = active(pathname, item);
           const Icon = item.icon;
-          if (!navAllowed(modules, item.key)) return <LockedNavItem key={item.key} icon={Icon} label={item.label} collapsed={collapsed} iconSize={21} className="h-12 rounded-xl text-[15px]" />;
+          if (!navAllowed(modules, item.key)) return null;
           return (
             <div key={item.key}>
               <Link href={item.href} title={collapsed ? item.label : undefined}
@@ -188,7 +188,7 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-1 flex flex-col items-center gap-1 w-full px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {HEAD_NAV.map((item) => {
           const Icon = item.icon;
-          if (!navAllowed(modules, item.key)) return <LockedNavItem key={item.key} icon={Icon} label={item.label} collapsed iconSize={19} className="w-11 h-11 rounded-xl" />;
+          if (!navAllowed(modules, item.key)) return null;
           return (
             <button key={item.key} type="button" onClick={() => onLeave(item.href)} title={item.label}
               className={cx("group relative w-11 h-11 rounded-xl grid place-items-center transition-colors",

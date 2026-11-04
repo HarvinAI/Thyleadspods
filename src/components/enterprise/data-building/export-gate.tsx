@@ -70,7 +70,7 @@ export function useCreditExport(actor: string, say: Say) {
             <Download size={14} />{busy ? "Exporting…" : short.label || `Export ${contacts(short.exportable)}`}
           </button>
         )}
-        <PrimaryBtn onClick={() => { window.location.href = withBase("/profile?tab=billing"); }}><Coins size={14} />Add Credits</PrimaryBtn>
+        <PrimaryBtn onClick={() => { window.location.href = withBase("/billing"); }}><Coins size={14} />Add Credits</PrimaryBtn>
       </>}>
       <div className="space-y-3 text-[14px] leading-relaxed text-slate-700">
         <p>{short.message || `You have insufficient credits. Only ${contacts(short.exportable)} of ${short.total.toLocaleString()} will be exported. Please add more credits to export the entire list.`}</p>

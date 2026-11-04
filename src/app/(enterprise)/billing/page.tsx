@@ -1,10 +1,24 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { CreditCard } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import RoleRoute from "@/components/enterprise/sdr/role-route";
+import AccountBilling from "@/components/enterprise/billing/account-billing";
+import { Page, PageHeader } from "@/components/enterprise/head/kit";
 
-export default function BillingRedirect() {
-  const router = useRouter();
-  useEffect(() => { router.replace("/profile?tab=billing&view=plans"); }, [router]);
-  return null;
+function BillingPage() {
+  const { user } = useAuth();
+  const params = useSearchParams();
+  const email = user?.email || "";
+  return (
+    <Page>
+      <PageHeader icon={CreditCard} title="Account & Billing" subtitle="Your plan, credits, payments and receipts." />
+      {email && <AccountBilling actor={email} fallbackName={user?.name || ""} initialView={params.get("view") === "plans" ? "plans" : undefined} />}
+    </Page>
+  );
+}
+
+export default function Billing() {
+  return <RoleRoute head={<BillingPage />} />;
 }

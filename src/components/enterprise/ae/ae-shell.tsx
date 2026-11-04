@@ -16,7 +16,6 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import NotificationBell from "@/components/enterprise/head/notification-bell";
 import { HARVIN_LOGO } from "@/lib/base-path";
-import { LockedNavItem } from "@/components/enterprise/locked-nav";
 
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string) => boolean };
 
@@ -87,7 +86,7 @@ function Sidebar() {
         {AE_NAV.map((item) => {
           const on = item.match(pathname);
           const Icon = item.icon;
-          if (!navAllowed(modules, item.key)) return <LockedNavItem key={item.key} icon={Icon} label={item.label} collapsed={collapsed} iconSize={21} className="h-12 rounded-xl text-[15.5px]" />;
+          if (!navAllowed(modules, item.key)) return null;
           return (
             <Link key={item.key} href={item.href} title={collapsed ? item.label : undefined}
               className={cx("relative flex items-center h-12 rounded-xl text-[15.5px] transition-colors",

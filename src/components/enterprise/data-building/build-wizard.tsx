@@ -502,7 +502,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
 
       {noCredits && (
         <Modal title="Insufficient credits" subtitle="This list can't start with your current balance." onClose={() => setNoCredits(null)} width={520}
-          footer={<><SecondaryButton onClick={() => setNoCredits(null)}>Close</SecondaryButton><PrimaryButton onClick={() => { window.location.href = withBase("/profile?tab=billing"); }}>Add credits</PrimaryButton></>}>
+          footer={<><SecondaryButton onClick={() => setNoCredits(null)}>Close</SecondaryButton><PrimaryButton onClick={() => { window.location.href = withBase("/billing"); }}>Add credits</PrimaryButton></>}>
           <div className="space-y-3 text-[13.5px] text-slate-700">
             {noCredits.need > 0 && <p>This list needs up to <strong>{noCredits.need.toLocaleString()} credits</strong> to start.</p>}
             <p>Your team has <strong>{noCredits.balance.toLocaleString()} credits</strong> left.</p>

@@ -7,7 +7,7 @@ import { navAllowed, pathAllowed, type CompanyModules } from "@/lib/enterprise/m
 
 export function useModules(): CompanyModules | null {
   const { user } = useAuth();
-  if (!user || user.accountType !== "enterprise") return null;
+  if (!user || user.accountType !== "enterprise" || user.impersonating) return null;
   return user.company?.modules || null;
 }
 

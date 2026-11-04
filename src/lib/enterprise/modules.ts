@@ -1,7 +1,9 @@
 export type ModuleKey = "data_building" | "inbox" | "inbound" | "target_list" | "dialer";
 export type TargetFeature = "command_center" | "team" | "meetings" | "campaigns" | "templates" | "mailboxes" | "leaderboard";
 
-export type CompanyModules = Record<ModuleKey, boolean> & { target_features: Record<TargetFeature, boolean> };
+export type CompanyModules = Record<ModuleKey, boolean> & { target_features: Record<TargetFeature, boolean>; all_tabs: boolean };
+
+const CORE_TABS = new Set(["database", "intelligence", "tal", "settings", "billing", "calendar"]);
 
 export const MODULES: Array<{ key: ModuleKey; number: number; label: string }> = [
   { key: "data_building", number: 1, label: "Data Building" },
@@ -33,6 +35,7 @@ export function resolveModules(raw: unknown): CompanyModules {
     target_list: on(r.target_list),
     dialer: unlocked(r.dialer),
     target_features: Object.fromEntries(TARGET_FEATURES.map((f) => [f.key, unlocked(tf[f.key])])) as Record<TargetFeature, boolean>,
+    all_tabs: unlocked(r.all_tabs),
   };
 }
 
@@ -46,6 +49,7 @@ export function cleanModules(raw: unknown): CompanyModules {
     target_list: r.target_list === true,
     dialer: r.dialer === true,
     target_features: Object.fromEntries(TARGET_FEATURES.map((f) => [f.key, tf[f.key] === true])) as Record<TargetFeature, boolean>,
+    all_tabs: r.all_tabs === true,
   };
 }
 
@@ -78,6 +82,7 @@ const NAV_RULES: Record<string, (m: CompanyModules) => boolean> = {
 
 export function navAllowed(m: CompanyModules | null | undefined, key: string): boolean {
   if (!m) return true;
+  if (!m.all_tabs && !CORE_TABS.has(key)) return false;
   const rule = NAV_RULES[key];
   return rule ? rule(m) : true;
 }

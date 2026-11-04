@@ -23,7 +23,7 @@ export default function CompanyModulesCard({ actor, companyId, value, onSaved }:
     setDraft(null);
   }
 
-  const toggle = (key: keyof Omit<CompanyModules, "target_features">) => {
+  const toggle = (key: keyof Omit<CompanyModules, "target_features" | "all_tabs">) => {
     const next = { ...cur, [key]: !cur[key] };
     if (key === "target_list" && next.target_list && !cur.target_list) next.target_features = Object.fromEntries(TARGET_FEATURES.map((f) => [f.key, true])) as CompanyModules["target_features"];
     setDraft(next);
@@ -68,7 +68,12 @@ export default function CompanyModulesCard({ actor, companyId, value, onSaved }:
           </div>
         </div>
       )}
-      <p className="mt-1.5 text-[11px] text-slate-400">Team Settings is always on.</p>
+      <label className="mt-2 flex items-start gap-2 rounded-md border border-slate-200 px-2.5 py-2 cursor-pointer">
+        <span className={`mt-0.5 w-3.5 h-3.5 shrink-0 rounded border grid place-items-center ${cur.all_tabs ? "bg-slate-900 border-slate-900 text-white" : "border-slate-300 bg-white"}`}>{cur.all_tabs && <Check size={10} />}</span>
+        <input type="checkbox" className="sr-only" checked={cur.all_tabs} onChange={() => setDraft({ ...cur, all_tabs: !cur.all_tabs })} />
+        <span className="text-[12px] text-slate-700"><span className="font-semibold">Show all tabs</span><span className="block text-[11px] text-slate-400">Off: the team sees only Data Building, Target List, Team Settings and Account &amp; Billing.</span></span>
+      </label>
+      <p className="mt-1.5 text-[11px] text-slate-400">Team Settings and Account &amp; Billing are always on.</p>
       {err && <p className="mt-1 text-[11.5px] text-rose-600">{err}</p>}
     </div>
   );
