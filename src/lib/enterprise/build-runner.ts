@@ -298,6 +298,11 @@ async function saveAccts(runId: string, list: AcctDoc[]) {
   })) as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
 }
 
+async function markTried(runId: string, domains: string[], keys: string[]) {
+  if (domains.length === 0 || keys.length === 0) return;
+  await BuildAccount.updateMany({ runId, domain: { $in: domains } }, { $addToSet: { tried: { $each: keys } } });
+}
+
 async function chargePremium(run: Run, accts: AcctDoc[]) {
   const due: Array<{ a: AcctDoc; key: string }> = [];
   for (const a of accts) {
@@ -372,6 +377,7 @@ async function scanTech(run: Run, accts: AcctDoc[]) {
     const names = Array.from(new Set((r || []).map((x) => String(x.name || "").trim()).filter(Boolean))).slice(0, 40);
     if (names.length) { a.enriched.technologies = names.join(", "); n += 1; }
   }));
+  await markTried(run.id, accts.filter((a) => !a.excluded).map((a) => a.domain), ["technologies"]);
   return n;
 }
 
@@ -390,6 +396,7 @@ async function research(run: Run, t: Task) {
       if (c?.company_linkedin_url && !a.input.company_linkedin_url && !a.enriched.company_linkedin_url) a.enriched.company_linkedin_url = c.company_linkedin_url;
     });
     if (got) { await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + got; }
+    await markTried(run.id, accts.filter((a) => !a.excluded).map((a) => a.domain), ["annual_revenue"]);
   }
   const fields = researchFields(run).filter((f) => f.key !== "technologies");
   if (fields.length === 0) { await settleScan(); return; }
@@ -433,6 +440,7 @@ async function research(run: Run, t: Task) {
         got += 1;
       }
     }
+    await markTried(run.id, list.map((a) => a.domain), g.fields.map((f) => f.key));
     return got;
   }));
   const n = results.reduce((sum, r) => sum + (r.status === "fulfilled" ? r.value : 0), 0);
@@ -692,6 +700,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     }
     await chargePremium(run, accts);
     await saveAccts(run.id, accts);
+    await markTried(run.id, t.domains, ["mau"]);
     run.counts.researched = (run.counts.researched || 0) + n;
     return;
   }
@@ -1270,6 +1279,7 @@ export async function requestColumns(runId: string, keys: string[], only: string
   if (fresh.some((k) => k !== "mau")) for (const c of chunks(domains, RESEARCH_CHUNK)) tasks.push(task("extras", c));
   const rerun = new Set<StageKey>(["extras", "fill", "prepare", ...(doc.journey === "generate" ? ["score" as const] : [])]);
   const stages = doc.stages.map((s) => (rerun.has(s.key) ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+  await BuildAccount.updateMany({ runId, tried: { $exists: false } }, { $set: { tried: current.filter((k) => ENRICH_COLUMN_KEYS.includes(k)) } });
   const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
     $set: { "fields.accounts": Array.from(new Set([...current, ...fresh])), stages, tasks: [...(doc.tasks || []), ...tasks], status: "running", message: "", finishedAt: null, leaseUntil: null, "counts.creditsShort": 0, "counts.premiumShort": 0 },
   });

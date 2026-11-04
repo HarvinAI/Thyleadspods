@@ -18,7 +18,7 @@ import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { TitlesField } from "@/components/enterprise/data-building/icp-form";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
-import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, DEFAULT_TITLES, ENRICH_COLUMN_KEYS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
 import { nameParts } from "@/lib/enterprise/person-name";
 import { FilterSidebar, FilterToggleButton, LeadFilterSidebar, chipsFor, companyFilterCols, moreFilterCols, parseFilters, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 
@@ -31,7 +31,7 @@ export type Run = {
   fields?: { accounts?: string[]; leads?: string[] };
   uploads?: { leads?: { kept?: number } | null };
 };
-type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" };
+type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" | "queued" | "untried" };
 type Lead = { key: string; source: string; tier: string; name: string; photo?: string; fields: Record<string, Cell> };
 type Item = {
   domain: string; name: string; source: string; score: number | null; confidence: string; reason: string; passed: boolean | null; excluded: string; inTal: boolean;
@@ -152,7 +152,7 @@ const Filling = createContext<Set<string>>(new Set());
 
 function fillingKeys(run: Run, accountKeys: string[]): Set<string> {
   if (!live(run.status)) return new Set();
-  const acct = ACCOUNT_FIELDS.filter((f) => f.enrichable && accountKeys.includes(f.key)).map((f) => f.key);
+  const acct = ACCOUNT_FIELDS.filter((f) => f.enrichable && accountKeys.includes(f.key) && !ENRICH_COLUMN_KEYS.includes(f.key)).map((f) => f.key);
   const lead = LEAD_FIELDS.filter((f) => f.enrichable && (run.fields?.leads || []).includes(f.key)).map((f) => `lead:${f.key}`);
   return new Set([...acct, ...lead]);
 }
@@ -163,6 +163,8 @@ function Enriching() {
 
 function CellView({ c, link, k }: { c: Cell | undefined; link?: boolean; k?: string }) {
   const filling = useContext(Filling);
+  if (c?.state === "queued") return <Enriching />;
+  if (c?.state === "untried") return <span className="text-[13px] text-slate-300">—</span>;
   if (!c || c.state === "missing") return k && filling.has(k) ? <Enriching /> : <span className="text-[12px] text-slate-400">Not available</span>;
   const href = /^https?:\/\//i.test(c.value) ? c.value : `https://${c.value}`;
   const body = link ? <a href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-slate-700 hover:text-slate-900 hover:underline"><LinkedInGlyph size={14} />Open</a> : <span className="truncate">{c.value}</span>;

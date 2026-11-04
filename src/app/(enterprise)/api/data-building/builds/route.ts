@@ -364,11 +364,15 @@ export async function GET(req: NextRequest) {
     const leadPhotos = await photosFor(leads.map((l) => String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")));
     const tal = await TalAccount.find({ companyId: m.companyId, projectId: run.projectId, domain: { $in: accts.map((a) => a.domain) } }).select("domain state").lean<Array<{ domain: string; state?: string }>>();
     const stateBy = new Map(tal.map((t) => [t.domain, t.state || "candidate"]));
-    const cell = (f: { key: string }, a: { input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string> }) => {
+    const queued = new Set((run.tasks || []).filter((t) => (t.kind === "extras" || t.kind === "mau") && (t.status === "pending" || t.status === "running")).flatMap((t) => t.domains));
+    const cell = (f: { key: string }, a: { domain?: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; tried?: string[] }) => {
       const up = String(a.input?.[f.key] || "").trim();
       if (up) return { value: up, state: "uploaded" };
       const en = String(a.enriched?.[f.key] || a.estimated?.[f.key] || "").trim();
       if (en) return { value: en, state: "enriched" };
+      if (!ENRICH_COLUMN_KEYS.includes(f.key)) return { value: "", state: "missing" };
+      if (a.domain && queued.has(a.domain) && !(a.tried || []).includes(f.key)) return { value: "", state: "queued" };
+      if (Array.isArray(a.tried) && !a.tried.includes(f.key)) return { value: "", state: "untried" };
       return { value: "", state: "missing" };
     };
     const [counts, filteredLeads] = await Promise.all([

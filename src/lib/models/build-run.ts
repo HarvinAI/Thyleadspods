@@ -89,6 +89,7 @@ const BuildAccountSchema = new Schema({
   chargedLeads: { type: Boolean, default: false },
   batch: { type: Number, default: 1 },
   premiumCharged: { type: [String], default: [] },
+  tried: { type: [String], default: undefined },
 }, { timestamps: true, minimize: false });
 
 BuildAccountSchema.index({ runId: 1, domain: 1 }, { unique: true });
