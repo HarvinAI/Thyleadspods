@@ -4,6 +4,7 @@ export const CREDIT_RATES = {
   leadExport: 1,
   accountExport: 1,
   premiumField: 1,
+  premiumFieldHigh: 2,
   verifiedEmail: 3,
   phone: 20,
   signalMonitorMonth: 20,
@@ -20,6 +21,6 @@ export const PLAN_TIERS: PlanTier[] = [
 
 export const CREDIT_RULES_TEXT = [
   "Finding companies and leads is included.",
-  `Credits are used only when Harvin returns paid data or monitoring: ${CREDIT_RATES.verifiedEmail} for a verified email, ${CREDIT_RATES.phone} for a direct/mobile phone, ${CREDIT_RATES.premiumField} per premium company field, ${CREDIT_RATES.accountExport} per exported company, ${CREDIT_RATES.leadExport} per exported lead without purchased contact data, and ${CREDIT_RATES.signalMonitorMonth} per company/month for signal monitoring.`,
+  `Credits are used only when Harvin returns paid data or monitoring: ${CREDIT_RATES.verifiedEmail} for a verified email, ${CREDIT_RATES.phone} for a direct/mobile phone, ${CREDIT_RATES.premiumField} per premium company field (${CREDIT_RATES.premiumFieldHigh} for store count and funding stage), ${CREDIT_RATES.accountExport} per exported company, ${CREDIT_RATES.leadExport} per exported lead without purchased contact data, and ${CREDIT_RATES.signalMonitorMonth} per company/month for signal monitoring.`,
   "Failed lookups and re-exports are not charged.",
 ];

@@ -912,6 +912,7 @@ async function finish(run: Run) {
   run.counts.leadsFound = found;
   run.counts.excluded = excluded;
   const failed = run.tasks.filter((t) => t.status === "error").length;
+  run.counts.failedSteps = failed;
   run.status = failed ? "partial" : "done";
   const asked = run.leadMode === "selected" ? Array.from(new Set(run.tasks.filter((t) => t.kind === "leads").flatMap((t) => t.domains))) : null;
   const waiting = run.leadsBlocked ? await BuildAccount.countDocuments({ runId: run.id, leadSearched: false, excluded: "", ...(asked ? { domain: { $in: asked } } : onlyPassed(run) ? { passed: true } : {}) }) : 0;
@@ -927,7 +928,7 @@ async function finish(run: Run) {
   const credits = premiumShort
     ? `Your team ran out of credits, so ${premiumShort.toLocaleString()} premium value${premiumShort === 1 ? "" : "s"} could not be added. Add credits, then use Enrich more columns to fill them.`
     : "";
-  await save(run, { followUp: [], finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || (failed ? `${failed} step${failed === 1 ? "" : "s"} could not finish; results include everything else.` : empty) });
+  await save(run, { followUp: [], finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || (failed ? `${failed.toLocaleString()} research step${failed === 1 ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.` : empty) });
   await DataBuildingActivity.create({
     companyId: run.companyId, projectIds: [run.projectId], kind: "generate", actor: run.actor, actorName: run.actorName,
     title: run.journey === "enrich" ? `Enrichment finished: ${run.name}` : `Accounts generated: ${run.name}`,
@@ -1197,6 +1198,22 @@ export async function resumeRun(runId: string): Promise<{ ok: boolean; error?: s
   return r.modifiedCount === 1 ? { ok: true } : { ok: false, error: "This list is already running." };
 }
 
+export async function retryFailed(runId: string): Promise<{ ok: boolean; steps: number; error?: string }> {
+  await connectDB();
+  const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
+  if (!doc) return { ok: false, steps: 0, error: "List not found" };
+  if (doc.status !== "partial") return { ok: false, steps: 0, error: "Nothing to retry on this list." };
+  const steps = (doc.tasks || []).filter((t) => t.status === "error").length;
+  if (steps === 0) return { ok: false, steps: 0, error: "Nothing to retry on this list." };
+  const rerun = new Set<StageKey>([...doc.stages.filter((s) => s.status === "error").map((s) => s.key), "fill", "prepare", ...(doc.journey === "generate" ? ["score" as const] : [])]);
+  const stages = doc.stages.map((s) => (rerun.has(s.key) && s.status !== "skipped" ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+  const tasks = (doc.tasks || []).map((t) => (t.status === "error" ? { ...t, status: "pending" as const, attempts: 0, jobId: "", error: "", progress: "" } : t));
+  const r = await BuildRun.updateOne({ id: runId, status: "partial" }, {
+    $set: { stages, tasks, status: "running", message: "", finishedAt: null, leaseUntil: null, "counts.creditsShort": 0, "counts.premiumShort": 0, "counts.failedSteps": 0 },
+  });
+  return r.modifiedCount === 1 ? { ok: true, steps } : { ok: false, steps: 0, error: "This list is already being updated." };
+}
+
 export async function requestProfiles(runId: string): Promise<{ ok: boolean; error?: string }> {
   await connectDB();
   const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
@@ -1214,7 +1231,7 @@ export async function requestProfiles(runId: string): Promise<{ ok: boolean; err
   return { ok: true };
 }
 
-export async function requestColumns(runId: string, keys: string[]): Promise<{ ok: boolean; accounts: number; columns: string[]; error?: string }> {
+export async function requestColumns(runId: string, keys: string[], only: string[] | null = null): Promise<{ ok: boolean; accounts: number; columns: string[]; error?: string }> {
   await connectDB();
   const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
   if (!doc) return { ok: false, accounts: 0, columns: [], error: "List not found" };
@@ -1222,9 +1239,9 @@ export async function requestColumns(runId: string, keys: string[]): Promise<{ o
   const order = doc.stages.findIndex((s) => s.key === "extras");
   if (order < 0) return { ok: false, accounts: 0, columns: [], error: "This list can't add columns." };
   const current = doc.fields?.accounts?.length ? doc.fields.accounts : [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...(doc.customFields || []).map((f) => f.key)];
-  const fresh = Array.from(new Set(keys)).filter((k) => ENRICH_COLUMN_KEYS.includes(k) && !current.includes(k));
+  const fresh = Array.from(new Set(keys)).filter((k) => ENRICH_COLUMN_KEYS.includes(k) && (only !== null || !current.includes(k)));
   if (fresh.length === 0) return { ok: false, accounts: 0, columns: [], error: "Those columns are already in this list." };
-  const domains = (await BuildAccount.find({ runId, excluded: "" }).sort({ passed: -1, score: -1 }).limit(ENRICH_COLUMN_MAX_ACCOUNTS).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
+  const domains = (await BuildAccount.find({ runId, excluded: "", ...(only ? { domain: { $in: only } } : {}) }).sort({ passed: -1, score: -1 }).limit(ENRICH_COLUMN_MAX_ACCOUNTS).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
   if (domains.length === 0) return { ok: false, accounts: 0, columns: [], error: "This list has no accounts yet." };
   const task = (kind: Task["kind"], list: string[]): Task => ({ id: uid(), kind, domains: list, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
   const tasks: Task[] = [];
@@ -1233,7 +1250,7 @@ export async function requestColumns(runId: string, keys: string[]): Promise<{ o
   const rerun = new Set<StageKey>(["extras", "fill", "prepare", ...(doc.journey === "generate" ? ["score" as const] : [])]);
   const stages = doc.stages.map((s) => (rerun.has(s.key) ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
   const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
-    $set: { "fields.accounts": [...current, ...fresh], stages, tasks: [...(doc.tasks || []), ...tasks], status: "running", message: "", finishedAt: null, leaseUntil: null, "counts.creditsShort": 0, "counts.premiumShort": 0 },
+    $set: { "fields.accounts": Array.from(new Set([...current, ...fresh])), stages, tasks: [...(doc.tasks || []), ...tasks], status: "running", message: "", finishedAt: null, leaseUntil: null, "counts.creditsShort": 0, "counts.premiumShort": 0 },
   });
   if (r.modifiedCount !== 1) return { ok: false, accounts: 0, columns: [], error: "This list is already being updated." };
   return { ok: true, accounts: domains.length, columns: fresh };

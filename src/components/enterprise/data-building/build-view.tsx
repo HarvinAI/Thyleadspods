@@ -195,6 +195,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const [sideOpen, setSideOpen] = useState(true);
   const [loadedKey, setLoadedKey] = useState("");
   const [picked, setPicked] = useState<Map<string, number>>(new Map());
+  const [retrying, setRetrying] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [allBusy, setAllBusy] = useState(false);
@@ -254,8 +255,17 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const shownLeads = filter === "leads" && (leadFiltered || !!debQ) && typeof leadMeta.total === "number" ? leadMeta.total
     : acctFiltered && typeof data?.filteredLeads === "number" ? data.filteredLeads : leadsFound;
 
+  async function retryFailed() {
+    setRetrying(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "retryFailed", id }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setRetrying(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Could not retry.");
+    if (r?.ok) onReopened();
+  }
+
   async function addColumns(keys: string[]): Promise<boolean> {
-    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "addColumns", id, columns: keys }) }).catch(() => null);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "addColumns", id, columns: keys, ...(picked.size > 0 ? { domains: Array.from(picked.keys()) } : {}) }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     ctx.say(!!r?.ok, j.message || j.error || "Could not add those columns.");
     if (!r?.ok) return false;
@@ -296,13 +306,12 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
         {kpi("Leads found", shownLeads, "leads")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded")}
       </div>
-      {run.leadMode === "selected" && !run.counts.leadsFound && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[13px] text-slate-700">
-          <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Users size={15} /></span>
-          <span className="flex-1 min-w-[220px]"><b className="text-slate-900">Your companies are scored.</b> Select the ones you want to work, then click <b>Find people</b> in the bar below. Use <b>Strong fit</b> to see the best matches first.</span>
+      {run.message && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 flex flex-wrap items-center gap-2">
+          <CircleAlert size={15} className="shrink-0" /><span className="flex-1 min-w-[220px]">{run.message}</span>
+          {run.status === "partial" && (run.counts.failedSteps || 0) > 0 && <Btn onClick={() => void retryFailed()} busy={retrying} className="h-8 px-3 text-[12.5px]">Retry</Btn>}
         </div>
       )}
-      {run.message && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 flex items-center gap-2"><CircleAlert size={15} />{run.message}</p>}
 
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
       {filter === "leads" && sideOpen && (
@@ -339,9 +348,8 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </button>
           )}
           <div className="ml-auto flex items-center gap-2 text-[12px] text-slate-500">
-            <span className="inline-flex items-center gap-1.5 mr-1"><span className="w-0.5 h-3.5 bg-[#C94C1E]" />Filled by Harvin</span>
             {filter !== "leads" && (
-              <EnrichColumnsButton align="right" added={allCols.filter((f) => f.inRun).map((f) => f.key)} accounts={c?.all || 0} scope="every account in this list, strong fits first"
+              <EnrichColumnsButton align="right" added={picked.size > 0 ? [] : allCols.filter((f) => f.inRun).map((f) => f.key)} accounts={picked.size > 0 ? picked.size : c?.all || 0} scope={picked.size > 0 ? `the ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} you selected` : "every account in this list"}
                 disabled={live(run.status)} disabledNote="This list is still being built. Add columns when it finishes." onEnrich={addColumns} />
             )}
             <div className="relative">

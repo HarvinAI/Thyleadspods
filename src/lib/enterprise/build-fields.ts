@@ -27,11 +27,11 @@ export const ACCOUNT_FIELDS: BuildField[] = [
 
 export const PREMIUM_KEYS = ["category", "business_type", "mau", "store_count", "funding_stage", "annual_revenue"] as const;
 export const PREMIUM_CREDIT = CREDIT_RATES.premiumField;
-export const PREMIUM_PRICE: Record<(typeof PREMIUM_KEYS)[number], number> = Object.fromEntries(PREMIUM_KEYS.map((k) => [k, PREMIUM_CREDIT])) as Record<(typeof PREMIUM_KEYS)[number], number>;
+export const PREMIUM_PRICE: Record<(typeof PREMIUM_KEYS)[number], number> = Object.fromEntries(PREMIUM_KEYS.map((k) => [k, k === "store_count" || k === "funding_stage" ? CREDIT_RATES.premiumFieldHigh : PREMIUM_CREDIT])) as Record<(typeof PREMIUM_KEYS)[number], number>;
 export const premiumPrice = (key: string) => PREMIUM_PRICE[key as keyof typeof PREMIUM_PRICE] ?? PREMIUM_CREDIT;
 export const PREMIUM_CHECK_ACCOUNTS = 1000;
 export const premiumCreditsNeeded = (keys: string[]) => Array.from(new Set(keys)).filter((k) => k in PREMIUM_PRICE).reduce((sum, k) => sum + premiumPrice(k), 0) * PREMIUM_CHECK_ACCOUNTS;
-export const ENRICH_COLUMN_MAX_ACCOUNTS = 1000;
+export const ENRICH_COLUMN_MAX_ACCOUNTS = 50_000;
 const ENRICH_COLUMN_INFO: Array<{ key: string; label: string; hint: string }> = [
   { key: "category", label: "Category", hint: "Product category or segment, e.g. Skincare brand" },
   { key: "business_type", label: "Business model", hint: "Whether they sell B2B, B2C or B2B2C" },

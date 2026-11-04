@@ -16,7 +16,6 @@ import {
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
-import { ENRICH_COLUMN_MAX_ACCOUNTS } from "@/lib/enterprise/build-fields";
 import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
 
 type Resp = Base & {
@@ -236,7 +235,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
       list = j.items;
     }
     if (list.length === 0) { ctx.say(false, "No accounts to enrich."); return false; }
-    const items = list.slice(0, ENRICH_COLUMN_MAX_ACCOUNTS).map((r) => ({ projectId: r.projectId, domain: r.domain, name: r.name, industry: r.industry || "", country: r.country || "" }));
+    const items = list.map((r) => ({ projectId: r.projectId, domain: r.domain, name: r.name, industry: r.industry || "", country: r.country || "" }));
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "enrichAccounts", columns: keys, items }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) as { message?: string; error?: string } : {};
     ctx.say(!!r?.ok, j.message || j.error || "Could not start the enrichment.");

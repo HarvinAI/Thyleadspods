@@ -10,7 +10,7 @@ import { logActivity } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
-import { DISCOVER_BATCH, advance, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, stagesFor } from "@/lib/enterprise/build-runner";
+import { DISCOVER_BATCH, advance, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
@@ -45,7 +45,7 @@ async function me(actor: string) {
 async function columnCreditGate(companyId: string, columns: string[], accounts: number, actor = ""): Promise<NextResponse | null> {
   const per = columns.reduce((n, k) => n + (ENRICH_COLUMNS.find((c) => c.key === k)?.price || 0), 0);
   if (per === 0) return null;
-  const need = per * Math.min(accounts, ENRICH_COLUMN_MAX_ACCOUNTS);
+  const need = per * accounts;
   const balance = Math.floor((await walletOf(companyId, actor)).balance);
   if (balance >= need) return null;
   return NextResponse.json({ error: `This needs up to ${need.toLocaleString()} credits and your team has ${balance.toLocaleString()}. Select fewer accounts or columns, or add credits from Account & Billing.`, code: "insufficient_credits", need, balance }, { status: 402 });
@@ -137,8 +137,8 @@ const customKey = (label: string) => `x_${label.toLowerCase().replace(/[^a-z0-9]
 
 function runOut(r: RunDoc, workspace: string) {
   return {
-    id: r.id, name: r.name, journey: r.journey, status: r.status, stages: r.stages, counts: r.counts || {}, estimateMinutes: r.estimateMinutes,
-    message: r.message, errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
+    id: r.id, name: r.name, journey: r.journey, status: r.status, stages: r.stages, counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
+    message: (r.message || "").replace(/^(\d[\d,]*) steps? could not finish; results include everything else\.$/, (_, n: string) => `${n} research step${n === "1" ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.`), errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
     icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [],
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
     discover: r.journey === "generate" ? { batch: r.batches || 1, exhausted: !!r.discoverExhausted, totalMatches: r.discoverTotal || 0, size: DISCOVER_BATCH } : null,
@@ -690,12 +690,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, batch: r.batch, message: `Finding up to ${DISCOVER_BATCH.toLocaleString()} more accounts (batch ${r.batch}). They appear here as they're scored.` });
   }
 
+  if (action === "retryFailed") {
+    const r = await retryFailed(id);
+    if (!r.ok) return bad(r.error || "Could not retry.");
+    runOnce(`build:${id}`, 1000, () => advance(id));
+    return NextResponse.json({ ok: true, message: `Retrying ${r.steps.toLocaleString()} step${r.steps === 1 ? "" : "s"}. New values appear here as they're found.` });
+  }
+
   if (action === "addColumns") {
     const columns = list(body.columns, 20).filter((k) => ENRICH_COLUMN_KEYS.includes(k));
     if (columns.length === 0) return bad("Pick at least one column to enrich.");
-    const gate = await columnCreditGate(m.companyId, columns, await BuildAccount.countDocuments({ runId: id, excluded: "" }), m.email);
+    const only = Array.isArray(body.domains) ? Array.from(new Set((body.domains as unknown[]).map((d) => normDomain(String(d || ""))).filter(Boolean))).slice(0, ENRICH_COLUMN_MAX_ACCOUNTS) : null;
+    const gate = await columnCreditGate(m.companyId, columns, only ? only.length : await BuildAccount.countDocuments({ runId: id, excluded: "" }), m.email);
     if (gate) return gate;
-    const r = await requestColumns(id, columns);
+    const r = await requestColumns(id, columns, only);
     if (!r.ok) return bad(r.error || "Could not add those columns.");
     runOnce(`build:${id}`, 1000, () => advance(id));
     return NextResponse.json({ ok: true, accounts: r.accounts, columns: r.columns, message: `Enriching ${r.accounts.toLocaleString()} account${r.accounts === 1 ? "" : "s"}. The new columns fill in as values are found.` });

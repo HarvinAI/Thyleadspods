@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Globe, Plus, Radar, Sparkles, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
-import { ENRICH_COLUMNS, ENRICH_COLUMN_MAX_ACCOUNTS } from "@/lib/enterprise/build-fields";
+import { ENRICH_COLUMNS } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 import { withBase } from "@/lib/base-path";
 import { useCredits } from "@/components/enterprise/reveal-contact";
@@ -589,7 +589,7 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const count = Math.min(accounts, ENRICH_COLUMN_MAX_ACCOUNTS);
+  const count = accounts;
   const perAccount = ENRICH_COLUMNS.filter((c) => picked.includes(c.key)).reduce((n, c) => n + c.price, 0);
   const total = perAccount * count;
   const wallet = useCredits();
@@ -645,7 +645,6 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
                   : picked.length === 0 ? "Pick the columns to add."
                     : total > 0 ? `Up to ${total.toLocaleString()} credit${total === 1 ? "" : "s"} for ${count.toLocaleString()} account${count === 1 ? "" : "s"} · charged only when a value is found`
                       : `Free for ${count.toLocaleString()} account${count === 1 ? "" : "s"}`}
-                {accounts > ENRICH_COLUMN_MAX_ACCOUNTS && !disabled && picked.length > 0 && <span className="block text-slate-400 mt-0.5">Up to {ENRICH_COLUMN_MAX_ACCOUNTS.toLocaleString()} accounts per run.</span>}
               </p>
               {short && !disabled && (
                 <div role="alert" className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">
