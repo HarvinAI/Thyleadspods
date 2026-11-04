@@ -106,6 +106,8 @@ const BuildLeadSchema = new Schema({
   matchedTier: { type: String, default: "" },
   emailPendingKey: { type: String, default: "" },
   emailPendingAt: { type: Date, default: null },
+  phonePendingKey: { type: String, default: "" },
+  phonePendingAt: { type: Date, default: null },
 }, { timestamps: true, minimize: false });
 
 BuildLeadSchema.index({ runId: 1, key: 1 }, { unique: true });

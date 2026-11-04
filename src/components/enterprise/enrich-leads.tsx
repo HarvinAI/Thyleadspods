@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { Check, Coins, Loader2, Mail, Phone, ScanSearch, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
-import { WaterfallBuffer, announceBalance, knownReveal, publishReveal, useCredits } from "@/components/enterprise/reveal-contact";
+import { announceBalance, knownReveal, publishReveal, useCredits } from "@/components/enterprise/reveal-contact";
 import { contactKeyOf, costOf, isBigSenior, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
 export type EnrichLead = {
@@ -49,15 +50,111 @@ function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: 
   );
 }
 
+type Job = { total: number; done: number; found: { email: number; phone: number }; missing: number; skipped: number; noCredits: number; spent: number; kinds: RevealKind[]; status: "running" | "done"; stop: boolean };
+
+let job: Job | null = null;
+const jobListeners = new Set<() => void>();
+const emitJob = () => jobListeners.forEach((fn) => fn());
+const setJob = (next: Job | null) => { job = next; emitJob(); };
+const subscribeJob = (fn: () => void) => { jobListeners.add(fn); return () => { jobListeners.delete(fn); }; };
+const useJob = () => useSyncExternalStore(subscribeJob, () => job, () => null);
+
+async function runJob(actor: string, tasks: Task[], startBalance: number | null, onDone?: () => void) {
+  setJob({ total: tasks.length, done: 0, found: { email: 0, phone: 0 }, missing: 0, skipped: 0, noCredits: 0, spent: 0, kinds: Array.from(new Set(tasks.map((t) => t.kind))), status: "running", stop: false });
+  for (const t of tasks) publishReveal(t.key, t.kind, "queued", "");
+  let i = 0;
+  let lastBalance: number | null = startBalance;
+  const bump = (fn: (j: Job) => Job) => { if (job) setJob(fn({ ...job, found: { ...job.found } })); };
+  const work = async () => {
+    while (i < tasks.length) {
+      const t = tasks[i++];
+      if (job?.stop) { publishReveal(t.key, t.kind, "idle", ""); bump((j) => ({ ...j, done: j.done + 1, skipped: j.skipped + 1 })); continue; }
+      let outcome: Outcome = "error";
+      publishReveal(t.key, t.kind, "loading", "");
+      try {
+        const r = await fetch("/api/enterprise/reveal", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor, kind: t.kind, projectId: t.lead.projectId || "", contact: t.contact }),
+        });
+        const j = await r.json().catch(() => null) as { status?: string; value?: string; balance?: number } | null;
+        if (typeof j?.balance === "number") { lastBalance = j.balance; announceBalance(j.balance); }
+        if (j?.status === "revealed") { outcome = "found"; publishReveal(t.key, t.kind, "revealed", j.value || ""); }
+        else if (j?.status === "pending") { outcome = "pending"; publishReveal(t.key, t.kind, "pending", ""); }
+        else if (j?.status === "not_found") { outcome = "not_found"; publishReveal(t.key, t.kind, "not_found", ""); }
+        else if (j?.status === "no_credits") { outcome = "no_credits"; publishReveal(t.key, t.kind, "no_credits", ""); }
+        else publishReveal(t.key, t.kind, "error", "");
+      } catch { publishReveal(t.key, t.kind, "error", ""); }
+      bump((j) => ({
+        ...j, done: j.done + 1,
+        found: outcome === "found" ? { ...j.found, [t.kind]: j.found[t.kind] + 1 } : j.found,
+        missing: j.missing + (outcome === "not_found" || outcome === "pending" ? 1 : 0),
+        noCredits: j.noCredits + (outcome === "no_credits" ? 1 : 0),
+        skipped: j.skipped + (outcome === "error" ? 1 : 0),
+        spent: startBalance != null && lastBalance != null ? Math.max(0, startBalance - lastBalance) : j.spent,
+      }));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, tasks.length) }, work));
+  bump((j) => ({ ...j, status: "done" }));
+  onDone?.();
+}
+
+const barOwners: string[] = [];
+const ownerListeners = new Set<() => void>();
+const subscribeOwners = (fn: () => void) => { ownerListeners.add(fn); return () => { ownerListeners.delete(fn); }; };
+
+export function EnrichProgressBar() {
+  const j = useJob();
+  const id = useId();
+  const [mounted, setMounted] = useState(false);
+  const owner = useSyncExternalStore(subscribeOwners, () => barOwners[0] || "", () => "");
+  useEffect(() => {
+    barOwners.push(id);
+    ownerListeners.forEach((fn) => fn());
+    const t = window.setTimeout(() => setMounted(true), 0);
+    return () => { window.clearTimeout(t); const i = barOwners.indexOf(id); if (i >= 0) barOwners.splice(i, 1); ownerListeners.forEach((fn) => fn()); };
+  }, [id]);
+  useEffect(() => {
+    if (j?.status !== "running") return;
+    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, [j?.status]);
+  if (!j || !mounted || owner !== id) return null;
+  const pct = j.total ? Math.round((j.done / j.total) * 100) : 0;
+  const what = j.kinds.length === 2 ? "emails and phone numbers" : j.kinds[0] === "phone" ? "phone numbers" : "emails";
+  const running = j.status === "running";
+  return createPortal(
+    <div role="status" aria-live="polite" className="fixed top-3 left-1/2 -translate-x-1/2 z-[85] w-[min(680px,calc(100vw-32px))] rounded-2xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.16)] px-4 py-3">
+      <div className="flex items-center gap-3">
+        <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0">{running ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13.5px] font-semibold text-slate-900 truncate">
+            {running ? `Enriching ${what} · ${j.done.toLocaleString()} of ${j.total.toLocaleString()}` : `Enrichment complete · ${j.total.toLocaleString()} lookups`}
+          </p>
+          <p className="text-[12px] text-slate-500 truncate">
+            {[j.kinds.includes("email") ? `${j.found.email.toLocaleString()} email${j.found.email === 1 ? "" : "s"} found` : "", j.kinds.includes("phone") ? `${j.found.phone.toLocaleString()} phone${j.found.phone === 1 ? "" : "s"} found` : "", `${j.missing.toLocaleString()} not available`, j.noCredits ? `${j.noCredits.toLocaleString()} skipped, out of credits` : "", j.skipped ? `${j.skipped.toLocaleString()} skipped` : "", !running ? (j.spent ? `${j.spent.toLocaleString()} credits used` : "no credits used") : ""].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <span className="text-[13px] font-bold tabular-nums text-slate-900">{pct}%</span>
+        {running
+          ? <button type="button" onClick={() => job && setJob({ ...job, stop: true })} disabled={j.stop} className="h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{j.stop ? "Stopping…" : "Stop"}</button>
+          : <button type="button" onClick={() => setJob(null)} aria-label="Dismiss" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={15} /></button>}
+      </div>
+      <div className="mt-2.5 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+        <div className="h-full rounded-full bg-[#C94C1E] transition-all duration-500" style={{ width: `${Math.max(3, pct)}%` }} />
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead[]; onClose: () => void; onDone?: () => void }) {
   const { user } = useAuth();
   const wallet = useCredits();
+  const current = useJob();
   const [email, setEmail] = useState(true);
   const [phone, setPhone] = useState(false);
-  const [phase, setPhase] = useState<"setup" | "running" | "done">("setup");
-  const [results, setResults] = useState<Record<string, Outcome>>({});
-  const [spent, setSpent] = useState(0);
-  const startBalance = useRef<number | null>(null);
 
   const plan = useMemo(() => {
     const rows = leads.map((l) => ({ l, key: contactKeyOf(contactOf(l)) }));
@@ -78,49 +175,19 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
   ], [email, phone, plan]);
   const balance = wallet?.balance ?? null;
   const short = balance != null && total[1] > balance;
+  const busy = current?.status === "running";
 
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape" && phase !== "running") onClose(); };
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [onClose, phase]);
+  }, [onClose]);
 
-  async function run() {
-    if (!user?.email || tasks.length === 0) return;
-    setPhase("running");
-    startBalance.current = balance;
-    let i = 0;
-    let lastBalance: number | null = balance;
-    const work = async () => {
-      while (i < tasks.length) {
-        const t = tasks[i++];
-        const id = `${t.lead.id}:${t.kind}`;
-        let outcome: Outcome = "error";
-        try {
-          const r = await fetch("/api/enterprise/reveal", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ actor: user.email, kind: t.kind, projectId: t.lead.projectId || "", contact: t.contact }),
-          });
-          const j = await r.json().catch(() => null) as { status?: string; value?: string; balance?: number } | null;
-          if (typeof j?.balance === "number") { lastBalance = j.balance; announceBalance(j.balance); }
-          if (j?.status === "revealed") { outcome = "found"; publishReveal(t.key, t.kind, "revealed", j.value || ""); }
-          else if (j?.status === "pending") { outcome = "pending"; publishReveal(t.key, t.kind, "pending", ""); }
-          else if (j?.status === "not_found") { outcome = "not_found"; publishReveal(t.key, t.kind, "not_found", ""); }
-          else if (j?.status === "no_credits") outcome = "no_credits";
-        } catch { outcome = "error"; }
-        setResults((m) => ({ ...m, [id]: outcome }));
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(4, tasks.length) }, work));
-    if (startBalance.current != null && lastBalance != null) setSpent(Math.max(0, startBalance.current - lastBalance));
-    setPhase("done");
-    onDone?.();
+  function start() {
+    if (!user?.email || tasks.length === 0 || busy) return;
+    void runJob(user.email, tasks, balance, onDone);
+    onClose();
   }
-
-  const done = Object.keys(results).length;
-  const count = (o: Outcome, kind?: RevealKind) => Object.entries(results).filter(([k, v]) => v === o && (!kind || k.endsWith(`:${kind}`))).length;
-  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-
   const card = (kind: RevealKind, on: boolean, set: (v: boolean) => void) => {
     const p = kind === "email" ? plan.email : plan.phone;
     const Icon = kind === "email" ? Mail : Phone;
@@ -150,93 +217,36 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Enrich people">
-      <div className="absolute inset-0 bg-slate-900/40" onClick={() => phase !== "running" && onClose()} />
+      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
       <div className="relative w-full max-w-[560px] bg-white rounded-2xl shadow-2xl overflow-hidden">
         <header className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-slate-100">
           <div>
-            <h2 className="text-[17px] font-bold text-slate-900">{phase === "done" ? "Enrichment complete" : `Enrich ${leads.length.toLocaleString()} lead${leads.length === 1 ? "" : "s"}`}</h2>
-            <p className="text-[12.5px] text-slate-500 mt-0.5">{phase === "setup" ? "Choose what to find. Credits are only charged when Harvin finds a value." : phase === "running" ? "Finding contact details. Keep this open until it finishes." : "New details now show in the table."}</p>
+            <h2 className="text-[17px] font-bold text-slate-900">{`Enrich ${leads.length.toLocaleString()} lead${leads.length === 1 ? "" : "s"}`}</h2>
+            <p className="text-[12.5px] text-slate-500 mt-0.5">Choose what to find. Credits are only charged when Harvin finds a value. You can keep working while it runs.</p>
           </div>
-          {phase !== "running" && <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={16} /></button>}
+          <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={16} /></button>
         </header>
-
-        {phase === "setup" && (
-          <div className="px-6 py-5 space-y-3">
-            {card("email", email, setEmail)}
-            {card("phone", phone, setPhone)}
-            {plan.noKey > 0 && <p className="text-[12px] text-amber-700">{plan.noKey} lead{plan.noKey === 1 ? "" : "s"} can&apos;t be enriched: they need a LinkedIn URL, or a name and company domain.</p>}
-          </div>
-        )}
-
-        {phase !== "setup" && (
-          <div className="px-6 py-6">
-            <div className="flex items-center gap-5">
-              <div className="relative w-20 h-20 shrink-0">
-                <svg viewBox="0 0 36 36" className="w-20 h-20 -rotate-90">
-                  <circle cx="18" cy="18" r="15.5" fill="none" stroke="#F1F5F9" strokeWidth="3.5" />
-                  <circle cx="18" cy="18" r="15.5" fill="none" stroke="#C94C1E" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(pct / 100) * 97.4} 97.4`} className="transition-[stroke-dasharray] duration-500 ease-out" />
-                </svg>
-                <span className="absolute inset-0 grid place-items-center">
-                  {phase === "done" ? <Check size={26} className="text-[#C94C1E]" /> : <span className="text-[15px] font-bold text-slate-900 tabular-nums">{pct}%</span>}
-                </span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-bold text-slate-900 flex items-center gap-2">
-                  {phase === "running" ? <><ScanSearch size={15} className="text-[#C94C1E] animate-pulse" />Enriching {done.toLocaleString()} of {tasks.length.toLocaleString()}…</> : `${tasks.length.toLocaleString()} lookups done`}
-                </p>
-                <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                  <div className={cx("h-full rounded-full bg-[#C94C1E] transition-all duration-500", phase === "running" && "animate-pulse")} style={{ width: `${Math.max(4, pct)}%` }} />
-                </div>
-                {phase === "running" && <div className="mt-3 flex items-center gap-2 text-[12px] text-slate-500"><WaterfallBuffer key={done} kind={email ? "email" : "phone"} /><span>Harvin database → Verified sources → Deep search</span></div>}
-                {phase === "done" && <p className="text-[12.5px] text-slate-500 mt-2">{spent > 0 ? `${spent.toLocaleString()} credits used.` : "No credits used."}</p>}
-              </div>
-            </div>
-            <div className="mt-5 grid grid-cols-2 gap-2.5">
-              {email && plan.email.list.length > 0 && <Stat icon={Mail} label="Emails found" value={count("found", "email")} of={plan.email.list.length} />}
-              {phone && plan.phone.list.length > 0 && <Stat icon={Phone} label="Phones found" value={count("found", "phone")} of={plan.phone.list.length} />}
-              <Stat label="Not available" value={count("not_found") + count("pending")} sub="No credits charged" muted />
-              {count("no_credits") + count("error") > 0 && <Stat label="Skipped" value={count("no_credits") + count("error")} sub={count("no_credits") ? "Ran out of credits" : "Couldn't reach the service"} warn />}
-            </div>
-          </div>
-        )}
-
+        <div className="px-6 py-5 space-y-3">
+          {card("email", email, setEmail)}
+          {card("phone", phone, setPhone)}
+          {plan.noKey > 0 && <p className="text-[12px] text-amber-700">{plan.noKey} lead{plan.noKey === 1 ? "" : "s"} can&apos;t be enriched: they need a LinkedIn URL, or a name and company domain.</p>}
+          {busy && <p className="text-[12px] text-amber-700">Another enrichment is still running. Start this one when it finishes.</p>}
+        </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/60">
-          {phase === "setup" ? (
-            <>
-              <div className="text-[12.5px]">
-                <p className="text-slate-500">Total cost</p>
-                <p className="text-[16px] font-bold text-slate-900 tabular-nums flex items-center gap-1.5"><Coins size={15} className="text-[#C94C1E]" />{fmtRange(total)} credits</p>
-                {balance != null && <p className={cx("text-[11.5px]", short ? "text-amber-700" : "text-slate-400")}>{short ? `You have ${balance.toLocaleString()}. Lookups stop when credits run out.` : `${balance.toLocaleString()} credits available`}</p>}
-              </div>
-              <div className="flex gap-2">
-                <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-                <button type="button" onClick={() => void run()} disabled={tasks.length === 0}
-                  className="h-10 px-5 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2">
-                  <ScanSearch size={15} />Enrich {tasks.length ? `${tasks.length.toLocaleString()} lookup${tasks.length === 1 ? "" : "s"}` : ""}
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <span className="text-[12.5px] text-slate-500">{phase === "running" ? "Running 4 lookups at a time" : "Only details that were found are charged."}</span>
-              <button type="button" onClick={onClose} disabled={phase === "running"}
-                className="h-10 px-5 rounded-xl bg-slate-900 text-white text-[13.5px] font-semibold hover:bg-slate-800 disabled:opacity-50 inline-flex items-center gap-2">
-                {phase === "running" ? <><Loader2 size={15} className="animate-spin" />Enriching…</> : "Done"}
-              </button>
-            </>
-          )}
+          <div className="text-[12.5px]">
+            <p className="text-slate-500">Total cost</p>
+            <p className="text-[16px] font-bold text-slate-900 tabular-nums flex items-center gap-1.5"><Coins size={15} className="text-[#C94C1E]" />{fmtRange(total)} credits</p>
+            {balance != null && <p className={cx("text-[11.5px]", short ? "text-amber-700" : "text-slate-400")}>{short ? `You have ${balance.toLocaleString()}. Lookups stop when credits run out.` : `${balance.toLocaleString()} credits available`}</p>}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+            <button type="button" onClick={start} disabled={tasks.length === 0 || busy}
+              className="h-10 px-5 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2">
+              <ScanSearch size={15} />Enrich {tasks.length ? `${tasks.length.toLocaleString()} lookup${tasks.length === 1 ? "" : "s"}` : ""}
+            </button>
+          </div>
         </footer>
       </div>
-    </div>
-  );
-}
-
-function Stat({ icon: Icon, label, value, of, sub, muted, warn }: { icon?: typeof Mail; label: string; value: number; of?: number; sub?: string; muted?: boolean; warn?: boolean }) {
-  return (
-    <div className={cx("rounded-xl border px-3.5 py-2.5", warn ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-white")}>
-      <p className="text-[12px] text-slate-500 flex items-center gap-1.5">{Icon && <Icon size={12} />}{label}</p>
-      <p className={cx("text-[20px] font-bold tabular-nums leading-tight mt-0.5", warn ? "text-amber-800" : muted ? "text-slate-500" : "text-slate-900")}>{value.toLocaleString()}{of != null && <span className="text-[13px] font-semibold text-slate-400"> / {of.toLocaleString()}</span>}</p>
-      {sub && <p className="text-[11px] text-slate-400 mt-0.5">{sub}</p>}
     </div>
   );
 }
@@ -250,6 +260,7 @@ export function EnrichButton({ leads, onDone, className }: { leads: EnrichLead[]
         <ScanSearch size={14} />Enrich{leads.length ? ` (${leads.length.toLocaleString()})` : ""}
       </button>
       {open && <EnrichLeadsModal leads={leads} onClose={() => setOpen(false)} onDone={onDone} />}
+      <EnrichProgressBar />
     </>
   );
 }

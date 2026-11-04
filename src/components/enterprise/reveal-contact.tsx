@@ -74,7 +74,7 @@ export function CreditsPill({ compact }: { compact?: boolean } = {}) {
   );
 }
 
-type State = { status: "idle" | "loading" | "revealed" | "pending" | "not_found" | "no_credits" | "error"; value: string; message: string };
+type State = { status: "idle" | "queued" | "loading" | "revealed" | "pending" | "not_found" | "no_credits" | "error"; value: string; message: string };
 
 export const WATERFALL = ["Harvin database", "Verified sources", "Deep search"];
 const STEP_AT = [0, 1800, 6000];
@@ -202,6 +202,10 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
       if (row.status === "revealed" && row.value) setSt({ status: "revealed", value: row.value, message: "" });
       else if (row.status === "pending") { setSt({ status: "pending", value: "", message: "" }); poll(); }
       else if (row.status === "not_found") setSt({ status: "not_found", value: "", message: "" });
+      else if (row.status === "queued") setSt({ status: "queued", value: "", message: "" });
+      else if (row.status === "loading") setSt({ status: "loading", value: "", message: "" });
+      else if (row.status === "no_credits" || row.status === "error") setSt({ status: row.status, value: "", message: "" });
+      else if (row.status === "idle") setSt({ status: "idle", value: "", message: "" });
     });
   }, [key, kind, value, actor, poll]);
 
@@ -236,6 +240,10 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
   }
 
   if (st.status === "loading") return <WaterfallBuffer kind={kind} className={className} />;
+
+  if (st.status === "queued") {
+    return <span className={cx("inline-flex items-center gap-1.5 text-[12px] text-slate-500", className)}><Loader2 size={12} className="animate-spin text-[#C94C1E]" />Enriching…</span>;
+  }
 
   if (st.status === "pending") {
     return (

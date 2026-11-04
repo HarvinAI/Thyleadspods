@@ -179,11 +179,12 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     return Array.from(by.values()).filter((row) => Object.keys(row).some((k) => k !== "domain" && k !== "company_name"));
   })();
   const emailGaps = leads && leadKeys.includes("email") ? leadRows.filter((r) => !r.email).length : 0;
+  const phoneGaps = leads && leadKeys.includes("phone") ? leadRows.filter((r) => !r.phone).length : 0;
   const liGaps = leads && leadKeys.includes("linkedin_url") ? leadRows.filter((r) => !r.linkedin_url).length : 0;
   const findsLeads = journey === "enrich" && !leadsOnly && !pickMode;
   const premiumPerAccount = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium).reduce((n, f) => n + premiumPrice(f.key), 0) : 0;
   const creditCap = premiumPerAccount * allAccounts;
-  const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps, scoring: true });
+  const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps + phoneGaps, scoring: true });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
   function validate(key: Step["key"]): boolean {
@@ -474,7 +475,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                   <>
                     <Row k="Accounts" v={`${allAccounts.toLocaleString()}, details filled${scoring ? " and each scored against your Target Profile" : ""}`} />
                     {!leadsOnly && <Row k="Leads" v={pickMode ? "None yet. You pick the accounts after scoring" : `Up to ${perAccount} per account, following your title order`} />}
-                    {leads && <Row k="Your leads" v={[`${leadRows.length.toLocaleString()} linked to their accounts`, liGaps ? `LinkedIn searched for ${liGaps.toLocaleString()}` : "", emailGaps ? `emails searched for ${emailGaps.toLocaleString()}` : ""].filter(Boolean).join("; ")} />}
+                    {leads && <Row k="Your leads" v={[`${leadRows.length.toLocaleString()} linked to their accounts`, liGaps ? `LinkedIn searched for ${liGaps.toLocaleString()}` : "", emailGaps ? `emails searched for ${emailGaps.toLocaleString()}` : "", phoneGaps ? `phone numbers searched for ${phoneGaps.toLocaleString()}` : ""].filter(Boolean).join("; ")} />}
                   </>
                 ) : (
                   <>
@@ -483,7 +484,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
                   </>
                 )}
-                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `Finding accounts and leads is free. Premium columns cost per account where a value is found: Category, Business Model, MAU and Annual Revenue ${CREDIT_RATES.premiumField} credit; Store Count and Funding Stage ${CREDIT_RATES.premiumFieldHigh} credits. Nothing is charged when nothing is found.` : addons.length ? `Finding accounts and leads is free. Your premium criteria (${addonLabels.join(", ")}) cost credits per account where a value is found. The list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts to start.` : "Finding accounts and leads is free. Add more columns later from the list with Enrich more columns."}</span></>} />
+                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}${phoneGaps ? `, plus ${CREDIT_RATES.phone} per phone found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `Finding accounts and leads is free. Premium columns cost per account where a value is found: Category, Business Model, MAU and Annual Revenue ${CREDIT_RATES.premiumField} credit; Store Count and Funding Stage ${CREDIT_RATES.premiumFieldHigh} credits. Nothing is charged when nothing is found.` : addons.length ? `Finding accounts and leads is free. Your premium criteria (${addonLabels.join(", ")}) cost credits per account where a value is found. The list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts to start.` : "Finding accounts and leads is free. Add more columns later from the list with Enrich more columns."}</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding; the job starts when it's back." : ""}`} />
               </dl>
             </Section>

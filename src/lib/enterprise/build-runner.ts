@@ -126,7 +126,7 @@ async function personasFor(run: Run) {
 }
 
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string };
-type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean };
+type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "phones" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
   id: string; companyId: string; projectId: string; actor: string; actorName: string; journey: "enrich" | "generate"; name: string; profileId: string;
@@ -498,8 +498,8 @@ async function queueProfiles(run: Run): Promise<number> {
   return run.tasks.length - before;
 }
 
-const IN_PROCESS = new Set<Task["kind"]>(["extras", "lead_extras", "emails", "profiles", "company_profiles"]);
-const PARALLEL: Partial<Record<Task["kind"], number>> = { extras: 10, lead_extras: 10, emails: 5, profiles: 4, company_profiles: 4 };
+const IN_PROCESS = new Set<Task["kind"]>(["extras", "lead_extras", "emails", "phones", "profiles", "company_profiles"]);
+const PARALLEL: Partial<Record<Task["kind"], number>> = { extras: 10, lead_extras: 10, emails: 5, phones: 5, profiles: 4, company_profiles: 4 };
 const LEASE_MS = 90_000;
 
 async function pool<T>(list: T[], n: number, fn: (x: T) => Promise<void>) {
@@ -539,27 +539,30 @@ async function companyProfiles(run: Run, t: Task) {
   run.counts.companiesRead = (run.counts.companiesRead || 0) + n;
 }
 
-async function enrichEmails(run: Run, t: Task) {
-  const leads = (await BuildLead.find({ runId: run.id, key: { $in: t.domains } }).lean<LeadDoc[]>()).map(fixLead).filter((l) => !l.input.email && !l.enriched.email);
+async function enrichEmails(run: Run, t: Task, kind: "email" | "phone" = "email") {
+  const field = kind;
+  const pend = kind === "email" ? { key: "emailPendingKey", at: "emailPendingAt", count: "emailsPending" } : { key: "phonePendingKey", at: "phonePendingAt", count: "phonesPending" };
+  const found = kind === "email" ? { n: "emailsFound", credits: "emailCredits" } : { n: "phonesFound", credits: "phoneCredits" };
+  const leads = (await BuildLead.find({ runId: run.id, key: { $in: t.domains } }).lean<LeadDoc[]>()).map(fixLead).filter((l) => !l.input[field] && !l.enriched[field]);
   let stop = false;
   const one = async (l: LeadDoc) => {
     if (stop) { run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
     const name = l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim();
     const input = { linkedin: l.input.linkedin_url || l.enriched.linkedin_url || "", name, company: l.input.company_name || "", domain: l.accountDomain || l.input.company_domain || "", title: l.input.job_title || "" };
-    const r = await reveal({ companyId: run.companyId, actor: run.actor, projectId: run.projectId, kind: "email", input, wait: 0 });
+    const r = await reveal({ companyId: run.companyId, actor: run.actor, projectId: run.projectId, kind, input, wait: 0 });
     if (r.status === "no_credits") { stop = true; run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
     if (r.status === "pending") {
       const key = contactKeyOf(input);
       if (key) {
-        await BuildLead.updateOne({ runId: run.id, key: l.key }, { $set: { emailPendingKey: key, emailPendingAt: new Date() } });
-        run.counts.emailsPending = (run.counts.emailsPending || 0) + 1;
+        await BuildLead.updateOne({ runId: run.id, key: l.key }, { $set: { [pend.key]: key, [pend.at]: new Date() } });
+        run.counts[pend.count] = (run.counts[pend.count] || 0) + 1;
       }
       return;
     }
     if (r.status === "revealed" && r.value) {
-      await BuildLead.updateOne({ runId: run.id, key: l.key }, { $set: { "enriched.email": r.value } });
-      run.counts.emailsFound = (run.counts.emailsFound || 0) + 1;
-      run.counts.emailCredits = (run.counts.emailCredits || 0) + (r.credits || 0);
+      await BuildLead.updateOne({ runId: run.id, key: l.key }, { $set: { [`enriched.${field}`]: r.value } });
+      run.counts[found.n] = (run.counts[found.n] || 0) + 1;
+      run.counts[found.credits] = (run.counts[found.credits] || 0) + (r.credits || 0);
     }
   };
   for (const c of chunks(leads, 8)) await Promise.all(c.map(one));
@@ -567,24 +570,28 @@ async function enrichEmails(run: Run, t: Task) {
 
 const PENDING_EMAIL_MAX_MS = 6 * 60_000;
 
-async function collectPendingEmails(run: Run): Promise<number> {
-  const waiting = await BuildLead.find({ runId: run.id, emailPendingKey: { $nin: ["", null] } }).select("key emailPendingKey emailPendingAt").lean<Array<{ key: string; emailPendingKey: string; emailPendingAt?: Date | null }>>();
-  if (waiting.length === 0) return 0;
-  const rows = await revealedFor(run.companyId, Array.from(new Set(waiting.map((w) => w.emailPendingKey))));
-  const byKey = new Map(rows.filter((r) => r.kind === "email").map((r) => [r.contactKey, r]));
+async function collectPending(run: Run, kind: "email" | "phone"): Promise<number> {
+  const pk = kind === "email" ? "emailPendingKey" : "phonePendingKey";
+  const pa = kind === "email" ? "emailPendingAt" : "phonePendingAt";
+  const found = kind === "email" ? { n: "emailsFound", credits: "emailCredits", pending: "emailsPending" } : { n: "phonesFound", credits: "phoneCredits", pending: "phonesPending" };
+  const waiting = (await BuildLead.find({ runId: run.id, [pk]: { $nin: ["", null] } }).select(`key ${pk} ${pa}`).lean<Array<Record<string, unknown>>>())
+    .map((w) => ({ key: String(w.key), pendingKey: String(w[pk] || ""), at: w[pa] as Date | null | undefined }));
+  if (waiting.length === 0) { run.counts[found.pending] = 0; return 0; }
+  const rows = await revealedFor(run.companyId, Array.from(new Set(waiting.map((w) => w.pendingKey))));
+  const byKey = new Map(rows.filter((r) => r.kind === kind).map((r) => [r.contactKey, r]));
   let left = 0;
   for (const w of waiting) {
-    const rec = byKey.get(w.emailPendingKey);
-    const expired = !w.emailPendingAt || Date.now() - new Date(w.emailPendingAt).getTime() > PENDING_EMAIL_MAX_MS;
+    const rec = byKey.get(w.pendingKey);
+    const expired = !w.at || Date.now() - new Date(w.at).getTime() > PENDING_EMAIL_MAX_MS;
     if (rec?.status === "revealed" && rec.value) {
-      await BuildLead.updateOne({ runId: run.id, key: w.key }, { $set: { "enriched.email": rec.value, emailPendingKey: "" } });
-      run.counts.emailsFound = (run.counts.emailsFound || 0) + 1;
-      run.counts.emailCredits = (run.counts.emailCredits || 0) + (rec.credits || 0);
+      await BuildLead.updateOne({ runId: run.id, key: w.key }, { $set: { [`enriched.${kind}`]: rec.value, [pk]: "" } });
+      run.counts[found.n] = (run.counts[found.n] || 0) + 1;
+      run.counts[found.credits] = (run.counts[found.credits] || 0) + (rec.credits || 0);
     } else if ((rec && rec.status !== "pending") || expired) {
-      await BuildLead.updateOne({ runId: run.id, key: w.key }, { $set: { emailPendingKey: "" } });
+      await BuildLead.updateOne({ runId: run.id, key: w.key }, { $set: { [pk]: "" } });
     } else left += 1;
   }
-  run.counts.emailsPending = left;
+  run.counts[found.pending] = left;
   return left;
 }
 
@@ -821,6 +828,11 @@ async function analyse(run: Run) {
     run.counts.emailGaps = need.length;
     for (const c of chunks(need, EMAIL_CHUNK)) run.tasks.push(task("emails", c));
   }
+  if (run.fields?.leads?.includes("phone")) {
+    const need = leads.filter((l) => !l.input.phone && (l.input.linkedin_url || ((l.input.full_name || l.input.first_name) && l.accountDomain))).map((l) => l.key);
+    run.counts.phoneGaps = need.length;
+    for (const c of chunks(need, EMAIL_CHUNK)) run.tasks.push(task("phones", c));
+  }
   run.counts.accounts = allDomains.length;
   run.counts.uploadedLeads = leads.length;
   setStage(run, "analyse", "done", `${allDomains.length.toLocaleString()} accounts${leads.length ? ` and ${leads.length.toLocaleString()} leads` : ""} ready${derived.size ? ` (${derived.size} accounts taken from your leads)` : ""}`);
@@ -942,14 +954,14 @@ async function finish(run: Run) {
 }
 
 async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
-  if (t.kind === "extras" || t.kind === "lead_extras" || t.kind === "emails" || t.kind === "profiles" || t.kind === "company_profiles") {
+  if (t.kind === "extras" || t.kind === "lead_extras" || t.kind === "emails" || t.kind === "phones" || t.kind === "profiles" || t.kind === "company_profiles") {
     t.status = "running"; t.startedAt = t.startedAt || new Date(); t.attempts += 1;
     try {
       if (t.kind === "extras") await research(run, t);
       else if (t.kind === "lead_extras") await researchLeads(run, t);
       else if (t.kind === "profiles") await leadProfiles(run, t);
       else if (t.kind === "company_profiles") await companyProfiles(run, t);
-      else await enrichEmails(run, t);
+      else await enrichEmails(run, t, t.kind === "phones" ? "phone" : "email");
       t.status = "done"; t.progress = "";
     }
     catch (e) { if (t.attempts >= 3) { t.status = "error"; t.error = e instanceof Error ? e.message : String(e); run.errors.push(`${t.kind}: ${t.error}`); } else t.status = "pending"; }
@@ -1058,7 +1070,7 @@ export async function advance(runId: string): Promise<void> {
       await save(run); return;
     }
 
-    const stageKinds: Partial<Record<StageKey, Task["kind"][]>> = { discover: ["fresh"], enrich_accounts: ["score"], extras: ["mau", "extras", "lead_extras"], find_leads: ["leads"], enrich_leads: ["linkedin", "emails", "profiles", "company_profiles"] };
+    const stageKinds: Partial<Record<StageKey, Task["kind"][]>> = { discover: ["fresh"], enrich_accounts: ["score"], extras: ["mau", "extras", "lead_extras"], find_leads: ["leads"], enrich_leads: ["linkedin", "emails", "phones", "profiles", "company_profiles"] };
     const kinds = stageKinds[stage.key];
     if (kinds) {
       if (stage.key === "enrich_leads" && stage.status === "pending") await queueProfiles(run);
@@ -1076,10 +1088,10 @@ export async function advance(runId: string): Promise<void> {
       setStage(run, stage.key, "running");
       const t = run.tasks.find((x) => kinds.includes(x.kind) && (x.status === "pending" || x.status === "running"));
       if (!t && stage.key === "enrich_leads" && (await queueProfiles(run)) > 0) { await save(run); return; }
-      if (stage.key === "enrich_leads" && (run.counts.emailsPending || 0) > 0) {
-        const left = await collectPendingEmails(run);
+      if (stage.key === "enrich_leads" && ((run.counts.emailsPending || 0) > 0 || (run.counts.phonesPending || 0) > 0)) {
+        const left = (await collectPending(run, "email")) + (await collectPending(run, "phone"));
         if (!t && left > 0) {
-          stage.detail = `${(run.counts.emailsFound || 0).toLocaleString()} emails found · finishing ${left.toLocaleString()} more lookups`;
+          stage.detail = `${(run.counts.emailsFound || 0).toLocaleString()} emails${run.counts.phonesFound ? ` and ${run.counts.phonesFound.toLocaleString()} phones` : ""} found · finishing ${left.toLocaleString()} more lookups`;
           await save(run); return;
         }
       }

@@ -139,7 +139,7 @@ function runOut(r: RunDoc, workspace: string) {
   return {
     id: r.id, name: r.name, journey: r.journey, status: r.status, stages: r.stages, counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
     message: (r.message || "").replace(/^(\d[\d,]*) steps? could not finish; results include everything else\.$/, (_, n: string) => `${n} research step${n === "1" ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.`), errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
-    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [],
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [], fields: r.fields || {},
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
     discover: r.journey === "generate" ? { batch: r.batches || 1, exhausted: !!r.discoverExhausted, totalMatches: r.discoverTotal || 0, size: DISCOVER_BATCH } : null,
   };
@@ -601,7 +601,7 @@ export async function POST(req: NextRequest) {
         accounts: accounts.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName, 200), rows: accounts.length, kept: acctDocs.length, invalid, duplicates: dupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.missing) } : null,
         leads: leads.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 200), rows: leads.length, kept: leadDocs.length, invalid: leadInvalid, duplicates: leadDupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.missing) } : null,
       },
-      stages: stagesFor(journey), tasks: [], counts: {}, estimateMinutes: estimate, status: "queued",
+      stages: stagesFor(journey), tasks: [], counts: {}, estimateMinutes: estimate, status: "queued", leaseUntil: new Date(Date.now() + 15 * 60_000),
     });
     if (acctDocs.length) {
       for (let i = 0; i < acctDocs.length; i += 500) {
@@ -613,6 +613,7 @@ export async function POST(req: NextRequest) {
         await BuildLead.insertMany(leadDocs.slice(i, i + 500).map((l) => ({ ...l, runId: id, companyId: m.companyId, projectId })), { ordered: false });
       }
     }
+    await BuildRun.updateOne({ id }, { $set: { leaseUntil: null } });
     await logActivity(m, journey === "enrich" ? "upload" : "icp", journey === "enrich" ? `Enrichment started: ${icp.name}` : `Generation started: ${icp.name}`,
       journey === "enrich" ? `${acctDocs.length.toLocaleString()} accounts, ${leadDocs.length.toLocaleString()} leads uploaded` : `${icp.industries.join(", ")} · ${icp.titles.join(", ")}`);
     runOnce(`build:${id}`, 1000, () => advance(id));

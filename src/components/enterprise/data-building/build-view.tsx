@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Play, Plus, Search, Square, Users, X,
@@ -18,7 +18,7 @@ import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { TitlesField } from "@/components/enterprise/data-building/icp-form";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
-import { DEFAULT_TITLES, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
 import { nameParts } from "@/lib/enterprise/person-name";
 import { FilterSidebar, FilterToggleButton, LeadFilterSidebar, chipsFor, companyFilterCols, moreFilterCols, parseFilters, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 
@@ -28,6 +28,8 @@ export type Run = {
   message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string; projectId?: string;
   addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>; leadMode?: string; followUp?: string[];
   discover?: { batch: number; exhausted: boolean; totalMatches: number; size: number } | null;
+  fields?: { accounts?: string[]; leads?: string[] };
+  uploads?: { leads?: { kept?: number } | null };
 };
 type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" };
 type Lead = { key: string; source: string; tier: string; name: string; photo?: string; fields: Record<string, Cell> };
@@ -146,8 +148,22 @@ function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: () => voi
   );
 }
 
-function CellView({ c, link }: { c: Cell | undefined; link?: boolean }) {
-  if (!c || c.state === "missing") return <span className="text-[13px] text-slate-300">—</span>;
+const Filling = createContext<Set<string>>(new Set());
+
+function fillingKeys(run: Run, accountKeys: string[]): Set<string> {
+  if (!live(run.status)) return new Set();
+  const acct = ACCOUNT_FIELDS.filter((f) => f.enrichable && accountKeys.includes(f.key)).map((f) => f.key);
+  const lead = LEAD_FIELDS.filter((f) => f.enrichable && (run.fields?.leads || []).includes(f.key)).map((f) => `lead:${f.key}`);
+  return new Set([...acct, ...lead]);
+}
+
+function Enriching() {
+  return <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500"><Loader2 size={12} className="animate-spin text-[#C94C1E]" />Enriching…</span>;
+}
+
+function CellView({ c, link, k }: { c: Cell | undefined; link?: boolean; k?: string }) {
+  const filling = useContext(Filling);
+  if (!c || c.state === "missing") return k && filling.has(k) ? <Enriching /> : <span className="text-[12px] text-slate-400">Not available</span>;
   const href = /^https?:\/\//i.test(c.value) ? c.value : `https://${c.value}`;
   const body = link ? <a href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-slate-700 hover:text-slate-900 hover:underline"><LinkedInGlyph size={14} />Open</a> : <span className="truncate">{c.value}</span>;
   return (
@@ -242,6 +258,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const selectable = items.filter((i) => !i.inTal && !i.excluded);
   const allOn = selectable.length > 0 && selectable.every((i) => picked.has(i.domain));
   const allCols = useMemo(() => (data?.accountFields || []).filter((f) => f.key !== "company_linkedin_url").map((f) => ({ ...f, label: COL_LABEL[f.key] || f.label })), [data]);
+  const filling = useMemo(() => fillingKeys(run, allCols.filter((f) => f.inRun).map((f) => f.key)), [run, allCols]);
   const fields = useMemo(() => {
     const on = allCols.filter((f) => (colPrefs.off.includes(f.key) ? false : colPrefs.on.includes(f.key) || DEFAULT_ACCT.includes(f.key) || (!!f.inRun && !!f.extra)));
     const base = DEFAULT_ACCT.map((k) => on.find((f) => f.key === k)).filter((f): f is (typeof on)[number] => !!f);
@@ -253,7 +270,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const acctFiltered = !!debQ || !!fParam;
   const leadFiltered = Object.values(leadF).some(Boolean) || !!leadAfParam;
   const shownLeads = filter === "leads" && (leadFiltered || !!debQ) && typeof leadMeta.total === "number" ? leadMeta.total
-    : acctFiltered && typeof data?.filteredLeads === "number" ? data.filteredLeads : leadsFound;
+    : acctFiltered && typeof data?.filteredLeads === "number" ? data.filteredLeads : run.journey === "enrich" ? Math.max(leadsFound, run.counts.resultLeads || 0, run.uploads?.leads?.kept || 0) : leadsFound;
 
   async function retryFailed() {
     setRetrying(true);
@@ -298,12 +315,13 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const filledLabel = filter.startsWith("filled:") ? cov?.accounts.find((x) => `filled:${x.key}` === filter)?.label || filter.slice(7) : "";
 
   return (
+    <Filling.Provider value={filling}>
     <div>
       <div className="grid grid-cols-3 gap-4 mb-4">
         {!acctFiltered && run.discover && run.discover.totalMatches > (c?.all ?? 0) && !run.discover.exhausted
           ? kpi("Matching companies", run.discover.totalMatches, "all")
           : kpi("Accounts", c?.all ?? "…", "all")}
-        {kpi("Leads found", shownLeads, "leads")}
+        {kpi(run.journey === "enrich" && !leadsFound ? "Leads" : "Leads found", shownLeads, "leads")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded")}
       </div>
       {run.message && (
@@ -416,7 +434,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                       <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-3", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}>{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
                       <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_#e2e8f0]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} />{a.inTal && <span title="In Target List" className="inline-flex items-center h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">TAL</span>}{a.excluded && <span title={a.excluded} className="inline-flex items-center h-5 px-1.5 rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold shrink-0">Excluded</span>}</span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
                       <td className="px-4 py-3" style={cw.colStyle("fit")}><ScorePill n={a.score} reason={a.reason || ""} /></td>
-                      {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} link={f.key === "company_linkedin_url"} /></td>)}
+                      {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} k={f.key} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-4 py-3" style={cw.colStyle("people")}>
                         {finding?.has(a.domain) && a.leads.length === 0 ? <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-indigo-50 text-indigo-700 text-[12.5px] font-semibold whitespace-nowrap"><Loader2 size={13} className="animate-spin" />Finding people…</span>
                           : a.leads.length === 0 ? <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-amber-50 text-amber-700 text-[12px] font-semibold whitespace-nowrap">None yet</span>
@@ -441,9 +459,9 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                                 {a.leads.map((l) => (
                                   <tr key={l.key} className="border-t border-slate-100 text-[13px]">
                                     <td className="px-3 py-2"><span className="flex items-center gap-2"><PersonAvatar photo={l.photo} name={l.name} seed={l.name || l.key} size={28} /><span className="font-semibold text-slate-800">{l.name || "—"}</span><LinkedInLink url={l.fields.linkedin_url?.value} label={`${l.name} on LinkedIn`} /></span></td>
-                                    <td className="px-3 py-2"><CellView c={l.fields.job_title} /></td>
-                                    <td className="px-3 py-2">{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
-                                    <td className="px-3 py-2">{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
+                                    <td className="px-3 py-2"><CellView c={l.fields.job_title} k="lead:job_title" /></td>
+                                    <td className="px-3 py-2">{l.fields.email?.value ? <CellView c={l.fields.email} /> : live(run.status) && (run.fields?.leads || []).includes("email") ? <Enriching /> : <RevealContact kind="email" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
+                                    <td className="px-3 py-2">{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : live(run.status) && (run.fields?.leads || []).includes("phone") ? <Enriching /> : <RevealContact kind="phone" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
                                     <td className="px-3 py-2"><SourceChip source={l.source} tier={l.tier} /></td>
                                   </tr>
                                 ))}
@@ -483,6 +501,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
         </div>
       )}
     </div>
+    </Filling.Provider>
   );
 }
 
@@ -572,11 +591,11 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
                   <td className="px-4 py-2.5 max-w-[160px]" style={cw.colStyle("last")}><span className="block truncate text-slate-700">{np.last || "—"}</span></td>
                   <td className="px-4 py-2.5" style={cw.colStyle("company")}><span className="flex items-center gap-2.5 min-w-0"><Logo domain={l.accountDomain} name={l.accountName} size={24} rounded="rounded-md" /><span className="min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[200px]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{l.accountDomain}</span></span></span></td>
                   {fcols.map((c) => <td key={`fc:${c.key}`} className="px-4 py-2.5"><span className="block truncate max-w-[200px]" title={l.company?.[c.key] || ""}>{l.company?.[c.key] || <span className="text-slate-300">Not found</span>}</span></td>)}
-                  {mcols.map((c) => <td key={`mc:${c.key}`} className="px-4 py-2.5 max-w-[240px]"><CellView c={l.fields[c.key]} /></td>)}
-                  <td className="px-4 py-2.5" style={cw.colStyle("title")}><CellView c={l.fields.job_title} /></td>
-                  <td className="px-4 py-2.5" style={cw.colStyle("email")}>{l.fields.email?.value ? <CellView c={l.fields.email} /> : <RevealContact kind="email" projectId={run.projectId} contact={contact} />}</td>
-                  <td className="px-4 py-2.5" style={cw.colStyle("phone")}>{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : <RevealContact kind="phone" projectId={run.projectId} contact={contact} />}</td>
-                  {(data?.profileFields || []).map((f) => <td key={f.key} className="px-4 py-2.5 max-w-[240px]" style={cw.colStyle(f.key)}><CellView c={l.fields[f.key]} /></td>)}
+                  {mcols.map((c) => <td key={`mc:${c.key}`} className="px-4 py-2.5 max-w-[240px]"><CellView c={l.fields[c.key]} k={`lead:${c.key}`} /></td>)}
+                  <td className="px-4 py-2.5" style={cw.colStyle("title")}><CellView c={l.fields.job_title} k="lead:job_title" /></td>
+                  <td className="px-4 py-2.5" style={cw.colStyle("email")}>{l.fields.email?.value ? <CellView c={l.fields.email} /> : live(run.status) && (run.fields?.leads || []).includes("email") ? <Enriching /> : <RevealContact kind="email" projectId={run.projectId} contact={contact} />}</td>
+                  <td className="px-4 py-2.5" style={cw.colStyle("phone")}>{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : live(run.status) && (run.fields?.leads || []).includes("phone") ? <Enriching /> : <RevealContact kind="phone" projectId={run.projectId} contact={contact} />}</td>
+                  {(data?.profileFields || []).map((f) => <td key={f.key} className="px-4 py-2.5 max-w-[240px]" style={cw.colStyle(f.key)}><CellView c={l.fields[f.key]} k={`lead:${f.key}`} /></td>)}
                   <td className="px-3 py-2.5"><SourceChip source={l.source} tier={l.tier} /></td>
                 </tr>
               );

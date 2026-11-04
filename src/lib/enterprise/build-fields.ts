@@ -54,7 +54,7 @@ export const LEAD_FIELDS: BuildField[] = [
   { key: "last_name", label: "Last Name", aliases: ["last name", "lastname", "surname", "family name"] },
   { key: "job_title", label: "Job Title", aliases: ["title", "job title", "designation", "position", "role"] },
   { key: "email", label: "Email", enrichable: true, aliases: ["email", "email address", "work email", "mail"] },
-  { key: "phone", label: "Phone", aliases: ["phone", "mobile", "phone number", "contact number", "number"] },
+  { key: "phone", label: "Phone", enrichable: true, aliases: ["phone", "mobile", "phone number", "contact number", "number"] },
   { key: "linkedin_url", label: "LinkedIn Profile URL", enrichable: true, aliases: ["linkedin", "linkedin url", "linkedin profile", "profile url", "person linkedin", "contact linkedin"] },
   { key: "company_name", label: "Company Name", aliases: ["company", "company name", "account", "organisation", "organization"] },
   { key: "company_domain", label: "Company Domain", aliases: ["domain", "website", "company domain", "company website", "url"] },
