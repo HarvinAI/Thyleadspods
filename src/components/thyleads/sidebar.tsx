@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones, CreditCard, Database } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones, CreditCard, Database, PenLine } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
@@ -112,6 +112,7 @@ export default function Sidebar() {
     { key: "attendance", href: "/attendance", icon: Clock, label: "Attendance", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "leaderboard", href: "/leaderboard", icon: Trophy, label: "Leaderboard", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "signatures", href: "/signatures", icon: FileSignature, label: "Signatures", exact: false, roles: ["superadmin", "pod"] },
+    { key: "harvin-signature", href: "/harvin-signature", icon: PenLine, label: "Harvin Signature", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "organizations", href: "/organizations", icon: Users, label: "Organizations", exact: false, roles: ["superadmin", "admin"] },
     { key: "companies", href: "/companies", icon: Building2, label: "Companies", exact: false, roles: ["superadmin", "admin"] },
     { key: "members", href: "/members", icon: Shield, label: "Members", exact: false, roles: ["superadmin"] },
@@ -149,6 +150,7 @@ export default function Sidebar() {
     if (it.key === "companies") return isPlatformSide && it.roles.includes(role);
     if (it.key === "settings") return true;
     if (it.key === "execution") return isSuperadmin && isPlatformSide;
+    if (it.key === "harvin-signature" && !isPlatformSide) return false;
     if (it.key === "twilio" && isEnterprise) return false;
     if (Array.isArray(accessTabs)) return accessTabs.includes(it.key);
     return it.roles.includes(role);
