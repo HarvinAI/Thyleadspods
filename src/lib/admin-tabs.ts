@@ -20,6 +20,7 @@ export const ADMIN_TABS: AdminTab[] = [
   { key: "attendance", label: "Attendance", href: "/attendance", roles: ["superadmin", "admin", "pod"] },
   { key: "leaderboard", label: "Leaderboard", href: "/leaderboard", roles: ["superadmin", "admin", "pod"] },
   { key: "signatures", label: "Signatures", href: "/signatures", roles: ["superadmin", "pod"] },
+  { key: "harvin-signature", label: "Harvin Signature", href: "/harvin-signature", roles: ["superadmin", "admin", "pod"] },
   { key: "members", label: "Members", href: "/members", roles: ["superadmin"] },
 ];
 
