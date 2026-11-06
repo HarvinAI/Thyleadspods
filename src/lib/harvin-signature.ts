@@ -1,9 +1,8 @@
-export const HARVIN_BRAND = "#C94C1E";
 const ASSET_BASE = "https://harvin.ai/dashboard/email";
 export const HARVIN_LOGO_URL = `${ASSET_BASE}/harvin-mark.png`;
-const LINKEDIN_ICON = `${ASSET_BASE}/linkedin.png`;
-const GLOBE_ICON = `${ASSET_BASE}/globe.png`;
-const PHONE_ICON = `${ASSET_BASE}/phone.png`;
+const LINKEDIN_ICON = `${ASSET_BASE}/linkedin-black.png`;
+const GLOBE_ICON = `${ASSET_BASE}/globe-black.png`;
+const PHONE_ICON = `${ASSET_BASE}/phone-black.png`;
 export const HARVIN_WEBSITE = "www.harvin.ai";
 
 export const HARVIN_ADDRESS_LINES: string[] = [
@@ -71,20 +70,20 @@ export function renderHarvinSignature(f: HarvinSignatureFields): string {
     ? `<a href="${esc(toHref(site))}" style="text-decoration:none;color:inherit;display:inline-block;vertical-align:middle;">${iconText(GLOBE_ICON, 18, linkText(site))}</a>`
     : "";
   const sep = linkedInLink && websiteLink
-    ? `<span style="display:inline-block;vertical-align:middle;color:#cbd5e1;margin:0 8px;font-weight:300;font-size:14px;line-height:1;">|</span>`
+    ? `<span style="display:inline-block;vertical-align:middle;color:#0f172a;margin:0 8px;font-weight:300;font-size:14px;line-height:1;">|</span>`
     : "";
   const links = linkedInLink || websiteLink
     ? `<div style="margin-top:10px;font-size:12px;line-height:1.4;font-family:${FONT};">${linkedInLink}${sep}${websiteLink}</div>`
     : "";
 
   const phoneRow = phone
-    ? `<div style="margin-top:8px;font-family:${FONT};">${iconText(PHONE_ICON, 14, `<a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}" style="color:#334155;font-size:12px;line-height:1;font-family:${FONT};text-decoration:none;">${esc(phone)}</a>`)}</div>`
+    ? `<div style="margin-top:8px;font-family:${FONT};">${iconText(PHONE_ICON, 14, `<a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}" style="color:#0f172a;font-size:12px;line-height:1;font-family:${FONT};text-decoration:none;">${esc(phone)}</a>`)}</div>`
     : "";
 
-  const addressRow = `<div style="margin-top:4px;color:#64748b;font-size:11px;line-height:1.3;font-family:${FONT};">${HARVIN_ADDRESS_LINES.map((line) => `<div>${line}</div>`).join("")}</div>`;
+  const addressRow = `<div style="margin-top:4px;color:#0f172a;font-size:11px;line-height:1.3;font-family:${FONT};">${HARVIN_ADDRESS_LINES.map((line) => `<div>${line}</div>`).join("")}</div>`;
 
   const disclaimer = f.disclaimer
-    ? `<div style="max-width:720px;margin-top:10px;padding:0 4px;font-family:${FONT};font-size:10px;line-height:1.5;color:#94a3b8;font-style:italic;">${HARVIN_DISCLAIMER}</div>`
+    ? `<div style="max-width:720px;margin-top:10px;padding:0 4px;font-family:${FONT};font-size:10px;line-height:1.5;color:#0f172a;font-style:italic;">${HARVIN_DISCLAIMER}</div>`
     : "";
 
   return `<div style="font-family:${FONT};">` +
@@ -97,7 +96,7 @@ export function renderHarvinSignature(f: HarvinSignatureFields): string {
               `<div style="font-size:26px;font-weight:800;color:#0f172a;line-height:1;margin-top:8px;letter-spacing:-0.5px;font-family:${FONT};white-space:nowrap;">HarvinAI</div>` +
             `</td>` +
             `<td style="vertical-align:middle;padding:4px 4px 4px 26px;">` +
-              `<div style="font-size:22px;font-weight:800;color:${HARVIN_BRAND};line-height:1.1;font-family:${FONT};">${esc(name)}</div>` +
+              `<div style="font-size:22px;font-weight:800;color:#0f172a;line-height:1.1;font-family:${FONT};">${esc(name)}</div>` +
               `<div style="font-size:14px;font-weight:700;color:#0f172a;margin-top:4px;line-height:1.2;font-family:${FONT};">${title ? `${esc(title)} | ` : ""}HarvinAI</div>` +
               phoneRow +
               addressRow +
