@@ -5,11 +5,30 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 
 // Bulk company harvest from Blitz Company Search into the global `master_companies` collection.
 // One HarvestJob per category; the worker fetches one page (≤50 companies, 1 Blitz record each) per step,
-// saves the cursor after every page, and stops at the job's target (Blitz caps one search at 50,000).
+// saves the cursor after every page, and stops at the job's target.
+// Blitz stops paginating one search at 50,000 results, so each category is walked as SLICES: its own filters
+// narrowed to one employee band and one sales region (8 × 4 = 32 searches, each under the cap), biggest
+// companies first. A slice that runs dry or hits the cap moves the job to the next slice.
 
 const SEARCH_URL = "https://api.blitz-api.ai/v2/search/companies";
 const PAGE = 50;
 export const BLITZ_SEARCH_CAP = 50_000;
+export const DEFAULT_TARGET = 200_000;
+
+const BANDS = ["10001+", "5001-10000", "1001-5000", "501-1000", "201-500", "51-200", "11-50", "1-10"];
+const REGIONS = ["NORAM", "EMEA", "APAC", "LATAM"];
+export const SLICES = BANDS.flatMap((band) => REGIONS.map((region) => ({ band, region })));
+export const MAX_TARGET = SLICES.length * BLITZ_SEARCH_CAP;
+
+// The category's filters narrowed to one slice. Countries set on the category still apply (all filters are AND).
+export function sliceFilters(base: Record<string, unknown>, i: number): Record<string, unknown> {
+  const { band, region } = SLICES[i];
+  const company = { ...((base.company as Record<string, unknown>) || {}) };
+  company.employee_range = [band];
+  company.hq = { ...((company.hq as Record<string, unknown>) || {}), sales_region: [region] };
+  return { ...base, company };
+}
+export const sliceLabel = (i: number) => (SLICES[i] ? `${SLICES[i].band} employees, ${SLICES[i].region}` : "");
 const MAX_CONSECUTIVE_ERRORS = 5;
 const LEASE_MS = 60_000;
 const IDLE_MS = 15_000;
@@ -31,6 +50,24 @@ export const DEFAULT_CATEGORIES: HarvestCategory[] = [
   { key: "d2c", label: "D2C", industries: ["Consumer Goods", "Retail", "Online and Mail Order Retail", "Apparel and Fashion", "Retail Apparel and Fashion", "Cosmetics", "Personal Care Product Manufacturing", "Food and Beverage Manufacturing", "Food and Beverages", "Consumer Electronics", "Luxury Goods and Jewelry", "Sporting Goods"], keywords: ["d2c", "dtc", "direct to consumer", "direct-to-consumer"] },
   { key: "healthcare", label: "Healthcare", industries: ["Hospitals and Health Care", "Hospital and Health Care", "Hospitals", "Medical Practices", "Medical Practice", "Medical Equipment Manufacturing", "Medical Device", "Medical and Diagnostic Laboratories", "Pharmaceutical Manufacturing", "Pharmaceuticals", "Biotechnology Research", "Mental Health Care", "Outpatient Care Centers", "Home Health Care Services"] },
   { key: "it_services", label: "IT Services", industries: ["IT Services and IT Consulting", "Information Technology and Services", "IT System Custom Software Development", "IT System Data Services", "IT System Design Services", "IT System Operations and Maintenance", "IT System Testing and Evaluation", "IT System Training and Support"] },
+  { key: "edtech", label: "EdTech", industries: ["E-Learning Providers", "E-learning", "Education", "Education Management", "Professional Training and Coaching", "Technical and Vocational Training", "Software Development", "Technology; Information and Internet"], keywords: ["edtech", "education technology", "online learning", "e-learning platform", "learning management system", "online courses"] },
+  { key: "logistics", label: "Logistics", industries: ["Logistics and Supply Chain", "Transportation; Logistics; Supply Chain and Storage", "Freight and Package Transportation", "Package/Freight Delivery", "Truck Transportation", "Transportation/Trucking/Railroad", "Warehousing", "Warehousing and Storage", "Maritime Transportation", "Rail Transportation", "Import and Export"] },
+  { key: "manufacturing", label: "Manufacturing", industries: ["Manufacturing", "Industrial Machinery Manufacturing", "Machinery Manufacturing", "Machinery", "Industrial Automation", "Mechanical Or Industrial Engineering", "Electrical Equipment Manufacturing", "Appliances; Electrical; and Electronics Manufacturing", "Computers and Electronics Manufacturing", "Semiconductor Manufacturing", "Fabricated Metal Products", "Plastics Manufacturing", "Chemical Manufacturing", "Textile Manufacturing", "Packaging and Containers Manufacturing"] },
+  { key: "retail", label: "Retail", industries: ["Retail", "Retail Apparel and Fashion", "Retail Groceries", "Supermarkets", "Food and Beverage Retail", "Retail Furniture and Home Furnishings", "Retail Appliances; Electrical; and Electronic Equipment", "Retail Health and Personal Care Products", "Retail Luxury Goods and Jewelry", "Retail Office Supplies and Gifts", "Retail Pharmacies", "Retail Building Materials and Garden Equipment", "Retail Motor Vehicles"] },
+  { key: "insurance", label: "Insurance", industries: ["Insurance", "Insurance Carriers", "Insurance Agencies and Brokerages", "Insurance and Employee Benefit Funds", "Claims Adjusting; Actuarial Services"] },
+  { key: "banking", label: "Banking", industries: ["Banking", "Savings Institutions", "Investment Banking", "Credit Intermediation"] },
+  { key: "travel", label: "Travel", industries: ["Travel Arrangements", "Leisure; Travel and Tourism", "Hospitality", "Hotels and Motels", "Bed-and-Breakfasts; Hostels; Homestays", "Airlines and Aviation", "Airlines/Aviation", "Sightseeing Transportation"] },
+  { key: "telecom", label: "Telecom", industries: ["Telecommunications", "Telecommunications Carriers", "Wireless", "Wireless Services", "Satellite Telecommunications", "Communications Equipment Manufacturing"] },
+  { key: "media", label: "Media", industries: ["Media Production", "Broadcast Media", "Broadcast Media Production and Distribution", "Radio and Television Broadcasting", "Online Audio and Video Media", "Online Media", "Entertainment", "Entertainment Providers", "Movies; Videos; and Sound", "Motion Pictures and Film", "Animation and Post-production", "Publishing", "Newspaper Publishing", "Book and Periodical Publishing", "Internet News", "Internet Publishing"] },
+  { key: "martech", label: "Martech", industries: ["Software Development", "Computer Software", "Technology; Information and Internet", "IT Services and IT Consulting", "Marketing Services", "Marketing and Advertising", "Advertising Services"], keywords: ["martech", "marketing technology", "marketing automation", "adtech", "advertising technology", "customer engagement platform", "email marketing software"] },
+  { key: "real_estate", label: "Real Estate", industries: ["Real Estate", "Commercial Real Estate", "Real Estate Agents and Brokers", "Leasing Residential Real Estate", "Leasing Non-residential Real Estate", "Real Estate and Equipment Rental Services"] },
+  { key: "gaming", label: "Gaming", industries: ["Computer Games", "Mobile Games", "Mobile Gaming Apps"] },
+  { key: "cybersecurity", label: "Cybersecurity", industries: ["Computer and Network Security", "Data Security Software Products"] },
+  { key: "ai_ml", label: "AI / ML", industries: ["Software Development", "Technology; Information and Internet", "IT Services and IT Consulting", "Data Infrastructure and Analytics", "Business Intelligence Platforms", "Information Services", "Research Services", "Robotics Engineering"], keywords: ["artificial intelligence", "machine learning", "generative ai", "deep learning", "computer vision", "natural language processing", "large language models"] },
+  { key: "beauty", label: "Beauty", industries: ["Cosmetics", "Personal Care Product Manufacturing", "Retail Health and Personal Care Products", "Personal Care Services"] },
+  { key: "consumer_goods", label: "Consumer Goods", industries: ["Consumer Goods", "Consumer Electronics", "Food and Beverage Manufacturing", "Food and Beverages", "Beverage Manufacturing", "Household Appliance Manufacturing", "Furniture and Home Furnishings Manufacturing", "Soap and Cleaning Product Manufacturing", "Apparel and Fashion", "Apparel Manufacturing", "Footwear Manufacturing", "Luxury Goods and Jewelry", "Sporting Goods", "Sporting Goods Manufacturing"] },
+  { key: "automotive", label: "Automotive", industries: ["Automotive", "Motor Vehicle Manufacturing", "Motor Vehicle Parts Manufacturing", "Alternative Fuel Vehicle Manufacturing", "Transportation Equipment Manufacturing", "Wholesale Motor Vehicles and Parts", "Retail Motor Vehicles", "Vehicle Repair and Maintenance"] },
+  { key: "energy", label: "Energy", industries: ["Oil and Energy", "Oil and Gas", "Oil; Gas; and Mining", "Oil Extraction", "Natural Gas Distribution", "Utilities", "Electric Power Generation", "Electric Power Transmission; Control; and Distribution", "Renewable Energy Power Generation", "Renewable Energy Equipment Manufacturing", "Renewables and Environment", "Services for Renewable Energy", "Solar Electric Power Generation", "Wind Electric Power Generation", "Energy Technology"] },
 ];
 
 export function filtersFor(c: { industries: string[]; keywords?: string[]; countries?: string[] }) {
@@ -112,7 +149,8 @@ export async function storeCompanies(rows: BlitzCompany[], category: string): Pr
   return { upserted: res.upsertedCount || 0, skipped };
 }
 
-type JobDoc = { key: string; label: string; filters: Record<string, unknown>; target: number; status: string; cursor: string | null; fetched: number; inserted: number; pages: number; consecutiveErrors: number };
+// `slice` is missing on jobs created before slicing: they finish their original single search first (slice -1).
+type JobDoc = { key: string; label: string; filters: Record<string, unknown>; target: number; status: string; cursor: string | null; fetched: number; inserted: number; pages: number; consecutiveErrors: number; totalResults?: number | null; slice?: number; sliceFetched?: number };
 
 async function pauseAllForQuota(message: string) {
   await HarvestJob.updateMany({ status: "running" }, { $set: { status: "quota", error: message } });
@@ -121,24 +159,33 @@ async function pauseAllForQuota(message: string) {
 // Fetches exactly one page for one job. Returns how long the caller should wait before the next request.
 export async function harvestStep(job: JobDoc): Promise<number> {
   const wait = 1000 / rps();
-  const remaining = Math.min(job.target, BLITZ_SEARCH_CAP) - job.fetched;
-  if (remaining <= 0) {
-    await HarvestJob.updateOne({ key: job.key }, { $set: { status: "done", finishedAt: new Date(), cursor: null } });
+  const finish = { status: "done", finishedAt: new Date(), cursor: null };
+  const slice = typeof job.slice === "number" ? job.slice : job.cursor ? -1 : 0;
+  const leftForTarget = job.target - job.fetched;
+  // An old unsliced search that already returned every match: the slices would only buy the same companies again.
+  const allFetched = typeof job.slice !== "number" && !job.cursor && job.fetched > 0 && job.fetched < BLITZ_SEARCH_CAP && typeof job.totalResults === "number" && job.fetched >= job.totalResults;
+  if (leftForTarget <= 0 || slice >= SLICES.length || allFetched) {
+    await HarvestJob.updateOne({ key: job.key }, { $set: finish });
     return 0;
   }
-  const { status, json } = await blitzSearch(job.filters, remaining, job.cursor);
+  const sliceSoFar = slice === -1 ? job.fetched : job.sliceFetched || 0;
+  const filters = slice === -1 ? job.filters : sliceFilters(job.filters, slice);
+  const { status, json } = await blitzSearch(filters, Math.min(leftForTarget, BLITZ_SEARCH_CAP - sliceSoFar), job.cursor);
 
   if (status === 200 && json) {
     const rows = json.results || [];
     const { upserted } = await storeCompanies(rows, job.label);
     const fetched = job.fetched + rows.length;
     const next = json.cursor || null;
-    const finished = !next || rows.length === 0 || fetched >= Math.min(job.target, BLITZ_SEARCH_CAP);
+    const sliceDone = !next || rows.length === 0 || sliceSoFar + rows.length >= BLITZ_SEARCH_CAP;
+    const finished = fetched >= job.target || (sliceDone && slice + 1 >= SLICES.length);
     await HarvestJob.updateOne({ key: job.key }, {
       $set: {
-        cursor: finished ? null : next, fetched, pages: job.pages + 1, inserted: job.inserted + upserted, consecutiveErrors: 0, error: "", lastPageAt: new Date(),
-        ...(typeof json.total_results === "number" ? { totalResults: json.total_results } : {}),
-        ...(finished ? { status: "done", finishedAt: new Date() } : {}),
+        fetched, pages: job.pages + 1, inserted: job.inserted + upserted, consecutiveErrors: 0, error: "", lastPageAt: new Date(),
+        ...(sliceDone ? { slice: slice + 1, sliceFetched: 0, cursor: null } : { slice, sliceFetched: sliceSoFar + rows.length, cursor: next }),
+        // total_results of a slice is only that slice's count; the category total comes from the unsliced search or Count matches.
+        ...(slice === -1 && typeof json.total_results === "number" ? { totalResults: json.total_results } : {}),
+        ...(finished ? finish : {}),
       },
     });
     const left = json.fair_usage?.records_remaining;
@@ -152,7 +199,7 @@ export async function harvestStep(job: JobDoc): Promise<number> {
   if (status === 401 || status === 403) { await HarvestJob.updateMany({ status: "running" }, { $set: { status: "error", error: "Blitz rejected the API key (BLITZ_API_KEY)." } }); return wait; }
   if (status === 400 || status === 422) {
     const detail = (json?.errors || []).map((e) => `${e.field || ""}: ${e.message || ""}`).join("; ");
-    await HarvestJob.updateOne({ key: job.key }, { $set: { status: "error", error: `Blitz refused the request (${status}): ${json?.message || ""}${detail ? ` ${detail}` : ""}`.trim() } });
+    await HarvestJob.updateOne({ key: job.key }, { $set: { status: "error", error: `Blitz refused the request (${status})${slice >= 0 ? ` on slice ${sliceLabel(slice)}` : ""}: ${json?.message || ""}${detail ? ` ${detail}` : ""}`.trim() } });
     return wait;
   }
   const errors = job.consecutiveErrors + 1;

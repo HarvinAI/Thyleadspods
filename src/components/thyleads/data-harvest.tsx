@@ -8,14 +8,15 @@ import { PageLoader } from "@/components/page-loader";
 type Filters = { company?: { industry?: { include?: string[] }; keywords?: { include?: string[] }; hq?: { country_code?: string[] } } };
 type Job = {
   key: string; label: string; filters: Filters; target: number; status: "idle" | "running" | "paused" | "done" | "error" | "quota";
-  totalResults: number | null; fetched: number; inserted: number; pages: number; error: string;
+  totalResults: number | null; fetched: number; inserted: number; pages: number; error: string; slice?: number;
   startedAt: string | null; lastPageAt: string | null; finishedAt: string | null;
 };
-type Data = { workerEnabled: boolean; keyConfigured: boolean; master: { total: number; perCategory: Record<string, number> }; jobs: Job[] };
+type Data = { workerEnabled: boolean; keyConfigured: boolean; slices: number; maxTarget: number; master: { total: number; perCategory: Record<string, number> }; jobs: Job[] };
 type Draft = { key: string; label: string; industries: string; keywords: string; countries: string; target: string; editing: boolean };
 
-const CAP = 50_000;
-const EMPTY: Draft = { key: "", label: "", industries: "", keywords: "", countries: "", target: String(CAP), editing: false };
+const CAP = 50_000; // Blitz's limit for one search
+const DEFAULT_TARGET = 200_000;
+const EMPTY: Draft = { key: "", label: "", industries: "", keywords: "", countries: "", target: String(DEFAULT_TARGET), editing: false };
 const input = "h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 focus:outline-none focus:border-slate-500";
 const area = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[13px] text-slate-800 focus:outline-none focus:border-slate-500";
 const split = (s: string) => s.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
@@ -53,7 +54,7 @@ export default function DataHarvest() {
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [seedCountries, setSeedCountries] = useState("");
-  const [seedTarget, setSeedTarget] = useState(String(CAP));
+  const [seedTarget, setSeedTarget] = useState(String(DEFAULT_TARGET));
   const [draft, setDraft] = useState<Draft | null>(null);
 
   const load = useCallback(async () => {
@@ -99,7 +100,7 @@ export default function DataHarvest() {
     if (!draft) return;
     const ok = await act("save", {
       action: "upsert", key: draft.key, label: draft.label, industries: split(draft.industries), keywords: split(draft.keywords),
-      countries: split(draft.countries).map((c) => c.toUpperCase()), target: Number(draft.target) || CAP,
+      countries: split(draft.countries).map((c) => c.toUpperCase()), target: Number(draft.target) || DEFAULT_TARGET,
     }, () => (draft.editing ? "Category updated." : "Category added."));
     if (ok) setDraft(null);
   }
@@ -127,7 +128,7 @@ export default function DataHarvest() {
         <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Database size={18} /></span>
         <div className="flex-1 min-w-[260px]">
           <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Data Harvest</h1>
-          <p className="text-[12px] text-slate-500">Pulls companies by category from Blitz into the master companies database. Each company costs 1 Blitz record; up to 50,000 per category.</p>
+          <p className="text-[12px] text-slate-500">Pulls companies by category from Blitz into the master companies database. Each company costs 1 Blitz record. Each category is searched in {data.slices} slices (company size × sales region) to get past Blitz&apos;s 50,000-per-search limit.</p>
         </div>
         {jobs.length > 0 && (
           <div className="flex items-center gap-3">
@@ -189,10 +190,14 @@ export default function DataHarvest() {
         </label>
         <label className="block">
           <span className="text-[12px] font-semibold text-slate-600">Target per category</span>
-          <input type="number" min={50} max={CAP} step={50} value={seedTarget} onChange={(e) => setSeedTarget(e.target.value)} className={`${input} mt-1 w-[140px]`} />
+          <input type="number" min={50} max={data.maxTarget} step={50} value={seedTarget} onChange={(e) => setSeedTarget(e.target.value)} className={`${input} mt-1 w-[140px]`} />
         </label>
-        <Btn busy={busy === "seed"} onClick={() => void act("seed", { action: "seed", countries: split(seedCountries).map((c) => c.toUpperCase()), target: Number(seedTarget) || CAP }, (j) => `${Number(j.created) || 0} new categor${Number(j.created) === 1 ? "y" : "ies"} added; categories that haven't started were updated.`)}>
+        <Btn busy={busy === "seed"} onClick={() => void act("seed", { action: "seed", countries: split(seedCountries).map((c) => c.toUpperCase()), target: Number(seedTarget) || DEFAULT_TARGET }, (j) => `${Number(j.created) || 0} new categor${Number(j.created) === 1 ? "y" : "ies"} added; categories that haven't started were updated.`)}>
           <Sprout size={13} />Add default categories
+        </Btn>
+        <Btn disabled={jobs.length === 0} busy={busy === "target-all"} title="Applies this target to every category; finished ones that can go further become Paused"
+          onClick={() => { const t = Number(seedTarget) || DEFAULT_TARGET; if (window.confirm(`Set the target of all ${jobs.length} categories to ${n(t)}? Up to ${n(t * jobs.length)} Blitz records in total.`)) void act("target-all", { action: "target", all: true, target: t }, (j) => `Target set to ${n(Number(j.target))} on ${Number(j.updated) || 0} categories; ${Number(j.reopened) || 0} finished ones reopened. Click Start harvest to continue.`); }}>
+          Apply target to all
         </Btn>
         <span className="flex-1" />
         <Btn disabled={jobs.length === 0} busy={busy === "probe-all"} onClick={() => void probe({ all: true }, "probe-all")} title="Costs at most 1 Blitz record per category"><Search size={13} />Count matches</Btn>
@@ -201,7 +206,7 @@ export default function DataHarvest() {
 
       {jobs.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl px-5 py-12 text-center text-[13px] text-slate-500">
-          No categories yet. Click <b>Add default categories</b> to create Fintech, Payments, SaaS, E-Commerce, D2C, Healthcare and IT Services, or add your own.
+          No categories yet. Click <b>Add default categories</b> to create the standard set (Fintech, SaaS, EdTech, Logistics, Banking, Energy and more), or add your own.
         </div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
@@ -220,7 +225,9 @@ export default function DataHarvest() {
             <tbody>
               {jobs.map((j) => {
                 const c = j.filters.company || {};
-                const goal = Math.min(j.target, CAP, j.totalResults ?? Infinity);
+                // A match count under the cap is exact; at or above it Blitz may be reporting its cap, so aim for the target.
+                const goal = j.totalResults != null && j.totalResults < CAP ? Math.min(j.target, j.totalResults) : j.target;
+                const slice = typeof j.slice === "number" ? j.slice : null;
                 const pct = goal > 0 ? Math.min(100, Math.round((j.fetched / goal) * 100)) : j.status === "done" ? 100 : 0;
                 const st = STATUS[j.status] || STATUS.idle;
                 const canStart = ["idle", "paused", "quota", "error"].includes(j.status);
@@ -243,6 +250,7 @@ export default function DataHarvest() {
                     <td className="px-3 py-3">
                       <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${j.status === "done" ? "bg-emerald-500" : "bg-[#C94C1E]"}`} style={{ width: `${pct}%` }} /></div>
                       <p className="text-[12px] text-slate-600 mt-1 tabular-nums">{n(j.fetched)} of {n(goal)} · {pct}% · {n(j.pages)} pages</p>
+                      {slice !== null && j.status !== "done" && <p className="text-[11.5px] text-slate-400 tabular-nums">Slice {Math.min(slice + 1, data.slices)} of {data.slices}</p>}
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums">{n(j.totalResults)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{n(j.inserted)}</td>
@@ -270,7 +278,7 @@ export default function DataHarvest() {
       )}
 
       <p className="text-[12px] text-slate-500">
-        Blitz returns at most 50,000 companies per search. When Blitz records run low, every category pauses so live Data Building lists keep working; resume after the monthly reset.
+        Blitz returns at most 50,000 companies per search, so each category is walked slice by slice, biggest companies first. When Blitz records run low, every category pauses so live Data Building lists keep working; resume after the monthly reset.
         {live && " This page refreshes every 5 seconds while a category is running."}
       </p>
 
@@ -289,7 +297,7 @@ export default function DataHarvest() {
                 </label>
                 <label className="block">
                   <span className="text-[12px] font-semibold text-slate-600">Target</span>
-                  <input type="number" min={50} max={CAP} step={50} value={draft.target} onChange={(e) => setDraft({ ...draft, target: e.target.value })} className={`${input} mt-1`} />
+                  <input type="number" min={50} max={data.maxTarget} step={50} value={draft.target} onChange={(e) => setDraft({ ...draft, target: e.target.value })} className={`${input} mt-1`} />
                 </label>
               </div>
               <label className="block">

@@ -3,14 +3,14 @@ import { connectDB } from "@/lib/mongodb";
 import { actorRole } from "@/lib/execution/access";
 import HarvestJob from "@/lib/models/harvest-job";
 import MasterCompany from "@/lib/models/master-company";
-import { BLITZ_SEARCH_CAP, DEFAULT_CATEGORIES, blitzSearch, filtersFor } from "@/lib/enterprise/blitz-harvest";
+import { BLITZ_SEARCH_CAP, DEFAULT_CATEGORIES, DEFAULT_TARGET, MAX_TARGET, SLICES, blitzSearch, filtersFor } from "@/lib/enterprise/blitz-harvest";
 
 export const dynamic = "force-dynamic";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const list = (v: unknown, max = 60) => (Array.isArray(v) ? v.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, max) : []);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
-const clampTarget = (v: unknown) => Math.max(50, Math.min(BLITZ_SEARCH_CAP, Math.round(Number(v) || BLITZ_SEARCH_CAP)));
+const clampTarget = (v: unknown) => Math.max(50, Math.min(MAX_TARGET, Math.round(Number(v) || DEFAULT_TARGET)));
 
 export async function GET(req: NextRequest) {
   if ((await actorRole(req.nextUrl.searchParams.get("actor") || "")) !== "superadmin") return bad("Forbidden", 403);
@@ -23,6 +23,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     workerEnabled: (process.env.BLITZ_HARVEST || "on").toLowerCase() !== "off",
     keyConfigured: !!(process.env.BLITZ_API_KEY || "").trim(),
+    slices: SLICES.length,
+    maxTarget: MAX_TARGET,
     master: { total, perCategory: Object.fromEntries(perCategory) },
     jobs,
   });
@@ -81,8 +83,22 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "start") {
-    const r = await HarvestJob.updateMany({ key: { $in: keys }, status: { $in: ["idle", "paused", "quota", "error"] } }, { $set: { status: "running", error: "", consecutiveErrors: 0, finishedAt: null, updatedBy: actor }, $min: { startedAt: new Date() } });
+    // Pipeline update so startedAt keeps the first start ($min can't: a stored null sorts below any date).
+    const r = await HarvestJob.updateMany(
+      { key: { $in: keys }, status: { $in: ["idle", "paused", "quota", "error"] } },
+      [{ $set: { status: "running", error: "", consecutiveErrors: 0, finishedAt: null, updatedBy: actor, startedAt: { $ifNull: ["$startedAt", "$$NOW"] } } }],
+      { updatePipeline: true },
+    );
     return NextResponse.json({ ok: true, started: r.modifiedCount, note: (process.env.BLITZ_HARVEST || "on").toLowerCase() !== "off" ? "" : "BLITZ_HARVEST=off is set on the server, so nothing will run until it's removed." });
+  }
+
+  // Change the target of existing categories, e.g. from 50,000 to 200,000. Categories that stopped because they
+  // reached the old target (not those that already got every match) become Paused, so Start harvest picks them up from where they left off.
+  if (action === "target") {
+    const target = clampTarget(body.target);
+    const r = await HarvestJob.updateMany({ key: { $in: keys } }, { $set: { target, updatedBy: actor } });
+    const reopened = await HarvestJob.updateMany({ key: { $in: keys }, status: "done", fetched: { $lt: target }, $or: [{ totalResults: null }, { fetched: { $gte: BLITZ_SEARCH_CAP } }, { $expr: { $gt: ["$totalResults", "$fetched"] } }] }, { $set: { status: "paused", finishedAt: null } });
+    return NextResponse.json({ ok: true, updated: r.modifiedCount, reopened: reopened.modifiedCount, target });
   }
 
   if (action === "pause") {
@@ -92,7 +108,7 @@ export async function POST(req: NextRequest) {
 
   // Start a category over from the first page. Companies already stored stay; re-fetching them spends records again.
   if (action === "reset") {
-    const r = await HarvestJob.updateMany({ key: { $in: keys }, status: { $ne: "running" } }, { $set: { status: "idle", cursor: null, fetched: 0, inserted: 0, pages: 0, totalResults: null, error: "", consecutiveErrors: 0, startedAt: null, finishedAt: null, lastPageAt: null, updatedBy: actor } });
+    const r = await HarvestJob.updateMany({ key: { $in: keys }, status: { $ne: "running" } }, { $set: { status: "idle", cursor: null, slice: 0, sliceFetched: 0, fetched: 0, inserted: 0, pages: 0, totalResults: null, error: "", consecutiveErrors: 0, startedAt: null, finishedAt: null, lastPageAt: null, updatedBy: actor } });
     return NextResponse.json({ ok: true, reset: r.modifiedCount });
   }
 
