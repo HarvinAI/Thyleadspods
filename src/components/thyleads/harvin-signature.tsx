@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, Copy, Code2, RotateCcw } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { BLANK_HARVIN_SIGNATURE, renderHarvinSignature, type HarvinSignatureFields } from "@/lib/harvin-signature";
+import { BLANK_HARVIN_SIGNATURE, HARVIN_ADDRESS_LINES, renderHarvinSignature, type HarvinSignatureFields } from "@/lib/harvin-signature";
 
 const STORE_KEY = "harvin-signature:v1";
 
@@ -12,11 +12,9 @@ const INPUT = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus
 const FIELDS: Array<{ key: Exclude<keyof HarvinSignatureFields, "disclaimer">; label: string; placeholder: string; type?: string }> = [
   { key: "name", label: "Full name", placeholder: "Your name" },
   { key: "title", label: "Job title", placeholder: "Growth Lead" },
-  { key: "email", label: "Email", placeholder: "you@harvin.ai", type: "email" },
   { key: "phone", label: "Phone", placeholder: "+91 98765 43210", type: "tel" },
   { key: "linkedInUrl", label: "LinkedIn URL", placeholder: "linkedin.com/in/your-profile" },
-  { key: "meetingUrl", label: "Meeting link (optional)", placeholder: "cal.com/you/30min" },
-  { key: "website", label: "Website", placeholder: "harvin.ai" },
+  { key: "website", label: "Website", placeholder: "www.harvin.ai" },
 ];
 
 function readSaved(): Partial<HarvinSignatureFields> | null {
@@ -52,8 +50,8 @@ export default function HarvinSignature() {
   const [copied, setCopied] = useState<"" | "rich" | "html">("");
 
   const form = useMemo<HarvinSignatureFields>(
-    () => ({ ...BLANK_HARVIN_SIGNATURE, name: user?.name || "", email: user?.email || "", ...edits }),
-    [edits, user?.name, user?.email],
+    () => ({ ...BLANK_HARVIN_SIGNATURE, name: user?.name || "", ...edits }),
+    [edits, user?.name],
   );
 
   function setForm(next: HarvinSignatureFields) {
@@ -64,7 +62,7 @@ export default function HarvinSignature() {
 
   const html = useMemo(() => renderHarvinSignature(form), [form]);
   const plain = useMemo(
-    () => [form.name, [form.title, "HarvinAI"].filter(Boolean).join(" | "), form.phone, form.email, form.website].filter(Boolean).join("\n"),
+    () => [form.name, [form.title, "HarvinAI"].filter(Boolean).join(" | "), form.phone, ...HARVIN_ADDRESS_LINES, form.website].filter(Boolean).join("\n"),
     [form],
   );
 
