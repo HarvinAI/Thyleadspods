@@ -64,7 +64,7 @@ export default function HarvinSignature() {
 
   const html = useMemo(() => renderHarvinSignature(form), [form]);
   const plain = useMemo(
-    () => [form.name, [form.title, "Harvin"].filter(Boolean).join(" | "), form.phone, form.email, form.website].filter(Boolean).join("\n"),
+    () => [form.name, [form.title, "HarvinAI"].filter(Boolean).join(" | "), form.phone, form.email, form.website].filter(Boolean).join("\n"),
     [form],
   );
 

@@ -81,7 +81,7 @@ export function renderHarvinSignature(f: HarvinSignatureFields): string {
 
   const titleLine = `<div style="font-family:${FONT};font-size:13px;line-height:18px;color:#64748b;margin-top:2px;">` +
     (title ? `${esc(title)}<span style="color:#cbd5e1;padding:0 6px;">|</span>` : "") +
-    `<span style="color:#0f172a;font-weight:700;">Harvin</span></div>`;
+    `<span style="color:#0f172a;font-weight:700;">HarvinAI</span></div>`;
 
   const disclaimer = f.disclaimer
     ? `<div style="max-width:520px;margin-top:14px;padding-top:10px;border-top:1px solid #e2e8f0;font-family:${FONT};font-size:10px;line-height:15px;color:#94a3b8;">${HARVIN_DISCLAIMER}</div>`
@@ -90,10 +90,13 @@ export function renderHarvinSignature(f: HarvinSignatureFields): string {
   return `<div style="font-family:${FONT};color:#0f172a;">` +
     `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">` +
       `<tr>` +
-        `<td style="vertical-align:top;padding:2px 18px 0 0;">` +
-          `<a href="${esc(siteHref)}" style="text-decoration:none;"><img src="${HARVIN_LOGO_URL}" alt="Harvin" width="58" height="60" style="display:block;border:0;outline:none;width:58px;height:60px;"/></a>` +
+        `<td style="vertical-align:middle;padding:4px 24px 4px 4px;text-align:center;">` +
+          `<a href="${esc(siteHref)}" style="text-decoration:none;color:#0f172a;">` +
+            `<img src="${HARVIN_LOGO_URL}" alt="HarvinAI" width="62" height="64" style="display:block;border:0;outline:none;width:62px;height:64px;margin:0 auto;"/>` +
+            `<div style="font-family:${FONT};font-size:24px;line-height:1;font-weight:800;color:#0f172a;letter-spacing:-0.5px;margin-top:8px;white-space:nowrap;">HarvinAI</div>` +
+          `</a>` +
         `</td>` +
-        `<td style="vertical-align:top;padding:0 0 0 18px;border-left:2px solid ${HARVIN_BRAND};">` +
+        `<td style="vertical-align:middle;padding:4px 0 4px 24px;border-left:2px solid ${HARVIN_BRAND};">` +
           `<div style="font-family:${FONT};font-size:17px;line-height:22px;font-weight:700;color:#0f172a;">${esc(name)}</div>` +
           titleLine +
           `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse;margin-top:10px;">${rows}</table>` +
