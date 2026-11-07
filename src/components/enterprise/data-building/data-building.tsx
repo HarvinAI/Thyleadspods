@@ -22,7 +22,9 @@ import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 export type Tab = "overview" | "builds" | "exclusions" | "activity" | "company" | "candidates" | "tal" | "leads";
 
-const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
+type TabDef = { key: Tab; label: string };
+
+const BUILDING_TABS: TabDef[] = [
   { key: "overview", label: "Overview" },
   { key: "candidates", label: "Discover" },
   { key: "builds", label: "Lists" },
@@ -31,7 +33,7 @@ const BUILDING_TABS: Array<{ key: Tab; label: string }> = [
   { key: "company", label: "Company Profile" },
 ];
 
-const TAL_TABS: Array<{ key: Tab; label: string }> = [
+const TAL_TABS: TabDef[] = [
   { key: "tal", label: "Companies" },
   { key: "leads", label: "People" },
 ];
@@ -129,27 +131,47 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
 
       {!focused && (
         <>
-          <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-between gap-x-6 gap-y-3 mb-4">
+          <header className="flex flex-wrap @min-[900px]:flex-nowrap items-start justify-between gap-x-6 gap-y-3 pt-2 mb-5">
             <div className="min-w-0 flex-1">
-              <h1 className="text-[28px] leading-tight font-semibold text-slate-900">{TITLE[section].title}</h1>
-              <p className="text-[14.5px] text-slate-500 mt-1">{TITLE[section].sub}</p>
+              <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-slate-900">{TITLE[section].title}</h1>
+              <p className="text-[14px] text-slate-500 mt-1">{TITLE[section].sub}</p>
             </div>
             <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-end gap-3 shrink-0">
               <div ref={setHeaderSlot} className="flex flex-wrap items-center gap-2.5 empty:hidden" />
               <HeadCorner />
             </div>
-          </div>
+          </header>
 
-          <nav className="flex items-end gap-1 border-b border-slate-200 mb-5 overflow-x-auto overflow-y-hidden" aria-label={`${TITLE[section].title} sections`}>
-            {tabs.map((t) => (
-              <button key={t.key} type="button" onClick={() => go(t.key)}
-                className={cx("relative h-11 px-4 text-[14px] font-semibold whitespace-nowrap transition-colors", tab === t.key ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
-                {t.label}
-                {t.key === "tal" && s ? <span className="ml-1.5 text-[11.5px] font-bold text-slate-400 tabular-nums">{s.tal.toLocaleString()}</span> : null}
-                {tab === t.key && <span className="absolute left-2 right-2 -bottom-px h-[2px] rounded-t bg-slate-900" />}
-              </button>
-            ))}
-          </nav>
+          {section === "tal" ? (
+            <div className="mb-4 inline-flex items-center p-0.5 rounded-md bg-slate-100" role="tablist" aria-label="Target List">
+              {tabs.map((t) => {
+                const on = tab === t.key;
+                return (
+                  <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => go(t.key)}
+                    className={cx("inline-flex items-center gap-1.5 h-7 px-4 rounded text-[13px] font-medium transition-colors", on ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "text-slate-500 hover:text-slate-900")}>
+                    {t.label}
+                    {t.key === "tal" && s ? <span className="text-[12px] text-slate-400 tabular-nums">{s.tal.toLocaleString()}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-slate-200 mb-6">
+            <nav className="flex items-end gap-0.5 overflow-x-auto overflow-y-hidden -mb-px" aria-label={`${TITLE[section].title} sections`}>
+              {tabs.map((t) => {
+                const on = tab === t.key;
+                return (
+                  <button key={t.key} type="button" onClick={() => go(t.key)} aria-current={on ? "page" : undefined}
+                    className={cx("relative inline-flex items-center gap-2 h-11 px-3 text-[14px] font-medium whitespace-nowrap border-b-2 transition-colors",
+                      on ? "text-slate-900 border-slate-900" : "text-slate-500 border-transparent hover:text-slate-800 hover:border-slate-300")}>
+                    {t.label}
+                    {t.key === "tal" && s ? <span className="inline-flex items-center h-5 px-1.5 rounded-md bg-slate-100 text-[11px] font-semibold text-slate-500 tabular-nums">{s.tal.toLocaleString()}</span> : null}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+          )}
 
           {tab === "overview" && <Overview ctx={ctx} data={ov.data} loading={ov.loading && !ov.data} error={ov.error} onStart={start} />}
           {tab === "builds" && <BuildsList ctx={ctx} onStart={start} />}

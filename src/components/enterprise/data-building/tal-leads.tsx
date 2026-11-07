@@ -8,7 +8,7 @@ import { Btn, Checkbox, ColResizer, EmptyState, LinkedInLink, PersonAvatar, Sort
 import { nameParts } from "@/lib/enterprise/person-name";
 import { FilterToggleButton, LeadFilterSidebar, companyFilterCols, moreFilterCols, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 import { useSideOpen } from "@/components/enterprise/data-building/db-leads";
-import { FilterSelect } from "@/components/enterprise/data-building/candidates";
+import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
@@ -58,54 +58,39 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
   const sortBy = (next: string) => { setSort(next); setPage(1); };
   const head = (label: string, key: string) => <SortLabel label={label} sortKey={key} sort={sort} onSort={sortBy} />;
 
-  const card = (label: string, k: Kpi | undefined, st: string, invert?: boolean) => {
-    const on = status === st;
-    const d = k?.delta || 0;
-    const good = invert ? d <= 0 : d >= 0;
-    return (
-      <button type="button" onClick={() => { setStatus(on ? "" : st); setPage(1); }} aria-pressed={on}
-        className={cx("text-left bg-white rounded-2xl border px-5 py-4 min-w-0 transition-all", on ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15 bg-[#FFFAF7]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm")}>
-        <p className="text-[26px] font-bold text-slate-900 leading-none tabular-nums">{loading && !data ? "…" : (k?.value || 0).toLocaleString()}</p>
-        <p className="text-[14px] text-slate-600 mt-2.5 truncate">{label}</p>
-        <p className="mt-1.5 text-[12.5px]">
-          <span className={cx("font-semibold whitespace-nowrap", good ? "text-emerald-600" : "text-rose-600")}>{d >= 0 ? "↑" : "↓"} {Math.abs(d)}%</span>
-          <span className="text-slate-500"> vs previous period</span>
-        </p>
-      </button>
-    );
-  };
+  const statusTabs: Array<{ key: string; label: string; count?: number }> = [
+    { key: "", label: "All people", count: data?.kpis?.total?.value },
+    { key: "Engaged", label: "Engaged", count: data?.kpis?.engaged?.value },
+    { key: "Interested", label: "Interested", count: data?.kpis?.interested?.value },
+    { key: "Not Interested", label: "Not interested", count: data?.kpis?.notInterested?.value },
+    { key: "Meeting Booked", label: "Meetings", count: data?.kpis?.meetings?.value },
+  ];
 
   return (
     <div>
-      {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
-      <div className="grid grid-cols-2 @min-[700px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
-        {card("Total Leads", data?.kpis?.total, "")}
-        {card("Engaged Leads", data?.kpis?.engaged, "Engaged")}
-        {card("Interested Leads", data?.kpis?.interested, "Interested")}
-        {card("Not Interested", data?.kpis?.notInterested, "Not Interested", true)}
-        {card("Converted to Meetings", data?.kpis?.meetings, "Meeting Booked")}
-      </div>
+      {error && <p className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
 
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
       {sideOpen && (
         <LeadFilterSidebar value={lf} onChange={(next) => { setLf(next); setPage(1); }} account={af} onAccountChange={(next) => { setAf(next); setPage(1); }} facets={data?.facets} options={data?.options} loading={loading} onClose={() => setSideOpen(false)} titleSource={(t) => `/api/data-building?${new URLSearchParams({ actor: ctx.actor, view: "titles", q: t }).toString()}`}
           owners={data?.head ? (data.projects || []).map((p) => ({ value: p.id, label: p.clientName })) : undefined} />
       )}
-      <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100 min-h-[65px]">
+      <section className="flex-1 min-w-0 bg-white rounded-lg border border-slate-200">
+        <ViewTabs value={statusTabs.some((t) => t.key === status) ? status : "__other"} onChange={(v) => { setStatus(v); setPage(1); }} tabs={statusTabs} />
+        <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 min-h-[53px]">
           <FilterToggleButton count={lfCount} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
-          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[260px] max-w-full focus-within:border-[#C94C1E]">
+          <label className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-slate-200 bg-white w-[280px] max-w-full focus-within:border-slate-400">
             <Search size={15} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, title, email or company" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
           <FilterSelect label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} allLabel="All" options={data?.statuses || []} />
-          {(debQ || status || lfCount > 0) && <button type="button" onClick={() => { setQ(""); setDebQ(""); setStatus(""); setLf({}); setAf({}); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
-          <button type="button" onClick={() => ctx.go("candidates", { kind: "leads" })} className="ml-auto inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Open all people<ExternalLink size={14} /></button>
+          {(debQ || status || lfCount > 0) && <button type="button" onClick={() => { setQ(""); setDebQ(""); setStatus(""); setLf({}); setAf({}); setPage(1); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
+          <button type="button" onClick={() => ctx.go("candidates", { kind: "leads" })} className="ml-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">Open all people<ExternalLink size={13} /></button>
         </div>
         {picked.size > 0 && (
-          <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
-            <span className="text-[13px] font-semibold text-slate-800 mr-2">{picked.size.toLocaleString()} selected</span>
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+            <span className="text-[13px] font-semibold text-slate-900 mr-2 tabular-nums">{picked.size.toLocaleString()} selected</span>
             <EnrichButton leads={toEnrich} />
             <button type="button" onClick={() => setPicked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
           </div>
@@ -113,7 +98,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
 
         {data && data.stats.accounts === 0 ? (
           <EmptyState icon={<Users size={26} />} title="No Target List yet" body="People here are the people at the companies you're actively targeting. Add companies to your Target List first."
-            action={<Btn variant="primary" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review companies</Btn>} />
+            action={<Btn variant="primary" size="sm" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review companies</Btn>} />
         ) : (
           <TableShell>
             <table className="w-full min-w-[980px]">

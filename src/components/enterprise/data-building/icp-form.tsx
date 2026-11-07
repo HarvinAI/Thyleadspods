@@ -35,7 +35,7 @@ export const withFreeCriteria = (d: IcpDraft): IcpDraft => ({ ...d, criteria: Ar
 const priceLabel = (k: CriterionKey) => { const n = premiumPrice(CRITERION_ADDON[k] || ""); return `${n} credit${n === 1 ? "" : "s"} / account`; };
 
 function PremiumBadge() {
-  return <span className="inline-flex items-center h-[18px] px-1.5 rounded border border-[#F0C9B5] bg-[#FBEEE7] text-[10px] font-bold tracking-wide text-[#C94C1E] whitespace-nowrap">PREMIUM</span>;
+  return <span className="text-[11.5px] font-medium text-[#C94C1E] whitespace-nowrap">Premium</span>;
 }
 
 export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }> = [
@@ -116,42 +116,42 @@ const FUNDING = ["Bootstrapped", "Seed", "Series A", "Series B", "Series C", "Se
 export function Label({ children, required, hint }: { children: ReactNode; required?: boolean; hint?: string }) {
   return (
     <div className="mb-1.5">
-      <p className="text-[13.5px] font-semibold text-slate-800">{children}{required && <span className="text-rose-500 ml-0.5">*</span>}</p>
-      {hint && <p className="text-[12.5px] text-slate-500 mt-0.5">{hint}</p>}
+      <p className="text-[13px] font-medium text-slate-800">{children}{required && <span className="text-rose-500 ml-0.5">*</span>}</p>
+      {hint && <p className="text-[12px] text-slate-500 mt-0.5">{hint}</p>}
     </div>
   );
 }
 
 export function Section({ title, sub, children, action, heading }: { title: string; sub?: string; children: ReactNode; action?: ReactNode; heading?: ReactNode }) {
   return (
-    <section className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-      <header className="flex flex-wrap items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
-        <div className="min-w-0 flex-1">{heading || <h3 className="text-[15px] font-semibold text-slate-900">{title}</h3>}{sub && <p className="text-[13px] text-slate-500 mt-0.5">{sub}</p>}</div>
+    <section className="bg-white rounded-lg border border-slate-200">
+      <header className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5 border-b border-slate-200">
+        <div className="min-w-0 flex-1">{heading || <h3 className="text-[14px] font-semibold text-slate-900">{title}</h3>}{sub && <p className="text-[12.5px] text-slate-500 mt-0.5 max-w-[720px]">{sub}</p>}</div>
         {action}
       </header>
-      <div className="px-6 py-5">{children}</div>
+      <div className="px-5 py-4">{children}</div>
     </section>
   );
 }
 
-const inputCls = "w-full h-11 px-3.5 rounded-lg border bg-white text-[14px] text-slate-800 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15";
+const inputCls = "w-full h-9 px-3 rounded-md border bg-white text-[13.5px] text-slate-800 focus:outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200";
 
 function NumSelect({ value, onChange, steps, money, placeholder }: { value: number | null; onChange: (v: number | null) => void; steps: number[]; money?: boolean; placeholder: string }) {
   return (
     <span className="relative block">
       <select value={value ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} aria-label={placeholder}
-        className={cx(inputCls, "appearance-none pr-9 border-slate-300")}>
+        className={cx(inputCls, "appearance-none pr-9 border-slate-200")}>
         <option value="">{placeholder}</option>
         {steps.map((n) => <option key={n} value={n}>{fmtCompact(n, money)}</option>)}
       </select>
-      <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+      <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
     </span>
   );
 }
 
 function RangeRow({ min, max, onMin, onMax, steps, money }: { min: number | null; max: number | null; onMin: (v: number | null) => void; onMax: (v: number | null) => void; steps: number[]; money?: boolean }) {
   return (
-    <div className="flex items-center gap-2.5 max-w-[460px]">
+    <div className="flex items-center gap-2 max-w-[420px]">
       <div className="flex-1"><NumSelect value={min} onChange={onMin} steps={steps} money={money} placeholder="No minimum" /></div>
       <span className="text-slate-400 text-[13px]">to</span>
       <div className="flex-1"><NumSelect value={max} onChange={onMax} steps={steps} money={money} placeholder="No maximum" /></div>
@@ -199,15 +199,15 @@ export function TitleInput({ taken, onAdd, invalid, placeholder = "Type a job ti
           else if (e.key === "Enter") { e.preventDefault(); const t = options[hi] || typed; if (t) pick(t); }
           else if (e.key === "Escape") setOpen(false);
         }}
-        className={cx(inputCls, invalid ? "border-rose-300" : "border-slate-300")} />
+        className={cx(inputCls, invalid ? "border-rose-300" : "border-slate-200")} />
       {open && options.length > 0 && (
-        <ul id="title-options" role="listbox" className="absolute left-0 right-0 mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg py-1 max-h-72 overflow-auto">
+        <ul id="title-options" role="listbox" className="absolute left-0 right-0 mt-1 z-30 bg-white border border-slate-200 rounded-md shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1 max-h-72 overflow-auto">
           {options.map((t, i) => {
             const custom = t === typed && !list.includes(t);
             return (
               <li key={`${t}-${i}`} role="option" aria-selected={i === hi}>
                 <button type="button" onMouseEnter={() => setHi(i)} onClick={() => pick(t)}
-                  className={cx("w-full text-left px-3.5 py-2 text-[13.5px]", i === hi ? "bg-amber-50 text-slate-900" : "text-slate-700")}>
+                  className={cx("w-full text-left px-3 py-1.5 text-[13px]", i === hi ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
                   {custom ? <>Add &ldquo;<b className="font-semibold">{t}</b>&rdquo;</> : t}
                 </button>
               </li>
@@ -236,18 +236,18 @@ export function TitlesField({ value, onChange, error }: { value: string[]; onCha
   return (
     <div>
       {value.length > 0 && (
-        <ol className="rounded-lg border border-slate-200 divide-y divide-slate-100 overflow-hidden mb-3">
+        <ol className="rounded-md border border-slate-200 divide-y divide-slate-100 overflow-hidden mb-3 max-w-[560px]">
           {value.map((t, i) => (
             <li key={t} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag != null) move(drag, i); setDrag(null); }}
-              className={cx("flex items-center gap-3 px-3 py-2.5 bg-white", drag === i && "opacity-50")}>
-              <GripVertical size={16} className="text-slate-300 cursor-grab shrink-0" />
-              <span className={cx("w-7 h-7 rounded-md grid place-items-center text-[12.5px] font-semibold shrink-0", i === 0 ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-600")}>{i + 1}</span>
-              <span className="flex-1 min-w-0 text-[14px] text-slate-800 truncate">{t}</span>
-              {i === 0 && <span className="hidden @min-[600px]:inline text-[11.5px] font-medium text-slate-500">Searched first</span>}
-              <div className="flex items-center gap-0.5">
-                <button type="button" aria-label={`Move ${t} up`} disabled={i === 0} onClick={() => move(i, i - 1)} className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowUp size={15} /></button>
-                <button type="button" aria-label={`Move ${t} down`} disabled={i === value.length - 1} onClick={() => move(i, i + 1)} className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowDown size={15} /></button>
-                <button type="button" aria-label={`Remove ${t}`} onClick={() => onChange(value.filter((x) => x !== t))} className="p-1.5 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={15} /></button>
+              className={cx("group flex items-center gap-2.5 h-10 px-2.5 bg-white", drag === i && "opacity-50")}>
+              <GripVertical size={15} className="text-slate-300 cursor-grab shrink-0" />
+              <span className="w-5 text-right text-[12.5px] text-slate-400 tabular-nums shrink-0">{i + 1}</span>
+              <span className="flex-1 min-w-0 text-[13.5px] text-slate-800 truncate">{t}</span>
+              {i === 0 && <span className="hidden @min-[600px]:inline text-[11.5px] text-slate-400">Searched first</span>}
+              <div className="flex items-center opacity-60 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                <button type="button" aria-label={`Move ${t} up`} disabled={i === 0} onClick={() => move(i, i - 1)} className="p-1 rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowUp size={14} /></button>
+                <button type="button" aria-label={`Move ${t} down`} disabled={i === value.length - 1} onClick={() => move(i, i + 1)} className="p-1 rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowDown size={14} /></button>
+                <button type="button" aria-label={`Remove ${t}`} onClick={() => onChange(value.filter((x) => x !== t))} className="p-1 rounded text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>
               </div>
             </li>
           ))}
@@ -271,15 +271,15 @@ function AddCriterion({ available, onAdd, label = "Add criterion" }: { available
   if (available.length === 0) return null;
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50">
-        <Plus size={15} />{label}
+      <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">
+        <Plus size={14} />{label}
       </button>
       {open && (
-        <div className="absolute right-0 mt-1.5 z-30 w-72 bg-white border border-slate-200 rounded-lg shadow-lg py-1">
+        <div className="absolute right-0 mt-1 z-30 w-72 bg-white border border-slate-200 rounded-md shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1">
           {available.map((c) => (
-            <button key={c.key} type="button" onClick={() => { onAdd(c.key); setOpen(false); }} className="w-full text-left px-3.5 py-2 hover:bg-slate-50">
-              <span className="flex items-center gap-2"><span className="text-[13.5px] font-medium text-slate-800">{c.label}</span>{PREMIUM_CRITERIA.has(c.key) && <PremiumBadge />}</span>
-              <span className="flex items-center justify-between gap-2 text-[12px] text-slate-500"><span>{c.hint}</span>{PREMIUM_CRITERIA.has(c.key) && <span className="font-semibold text-[#C94C1E] whitespace-nowrap">{priceLabel(c.key)}</span>}</span>
+            <button key={c.key} type="button" onClick={() => { onAdd(c.key); setOpen(false); }} className="w-full text-left px-3 py-2 hover:bg-slate-50">
+              <span className="flex items-center justify-between gap-2"><span className="text-[13px] font-medium text-slate-800">{c.label}</span>{PREMIUM_CRITERIA.has(c.key) && <span className="text-[11.5px] text-slate-500 whitespace-nowrap">{priceLabel(c.key)}</span>}</span>
+              <span className="block text-[12px] text-slate-500">{c.hint}</span>
             </button>
           ))}
         </div>
@@ -290,12 +290,12 @@ function AddCriterion({ available, onAdd, label = "Add criterion" }: { available
 
 function CriterionRow({ label, onRemove, children, error, premium, price }: { label: string; onRemove?: () => void; children: ReactNode; error?: string; premium?: boolean; price?: string }) {
   return (
-    <div className="grid grid-cols-1 @min-[760px]:grid-cols-[200px_minmax(0,1fr)_auto] gap-x-5 gap-y-2 py-4 border-t border-slate-100 first:border-t-0 first:pt-0">
-      <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">{label}{premium && <span className="block mt-1"><PremiumBadge /> <span className="text-[11px] font-medium text-[#C94C1E]">{price || "1 credit / account"}</span></span>}</p>
+    <div className="grid grid-cols-1 @min-[760px]:grid-cols-[180px_minmax(0,1fr)_auto] gap-x-5 gap-y-1.5 py-3 border-t border-slate-100 first:border-t-0 first:pt-0">
+      <p className="text-[13px] font-medium text-slate-800 pt-2">{label}{premium && <span className="block mt-0.5 text-[11.5px] font-normal text-slate-500"><PremiumBadge /> · {price || "1 credit / account"}</span>}</p>
       <div className="min-w-0">{children}{error && <p className="text-[12.5px] text-rose-600 mt-1.5">{error}</p>}</div>
       {onRemove ? (
-        <button type="button" onClick={onRemove} className="self-start mt-1.5 inline-flex items-center gap-1 h-8 px-2.5 rounded-md text-[12.5px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label={`Remove ${label}`}>
-          <X size={14} />Remove
+        <button type="button" onClick={onRemove} className="self-start mt-1 grid place-items-center w-8 h-8 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800" aria-label={`Remove ${label}`} title={`Remove ${label}`}>
+          <X size={15} />
         </button>
       ) : <span />}
     </div>
@@ -340,7 +340,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
               const onM = sel.includes(m);
               return (
                 <button key={m} type="button" aria-pressed={onM} onClick={() => set("businessModel", (onM ? sel.filter((x) => x !== m) : [...sel, m]).join(","))}
-                  className={cx("h-9 px-4 rounded-lg border text-[13.5px] font-medium inline-flex items-center gap-1.5", onM ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{onM && <Check size={14} />}{m}</button>
+                  className={cx("h-8 px-3 rounded-md border text-[13px] font-medium inline-flex items-center gap-1.5", onM ? "border-slate-400 bg-slate-100 text-slate-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>{onM && <Check size={13} />}{m}</button>
               );
             })}
             <span className="self-center text-[12px] text-slate-500">Pick one or more.</span>
@@ -355,24 +355,24 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         action={profiles && profiles.length > 0 && onPickProfile ? (
           <span className="relative">
             <select value={value.profileId} onChange={(e) => onPickProfile(e.target.value)} aria-label="Saved Target Profile"
-              className="appearance-none h-9 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 focus:outline-none focus:border-[#C94C1E]">
+              className="appearance-none h-8 pl-2.5 pr-8 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 focus:outline-none focus:border-slate-400">
               <option value="">Start from a saved profile…</option>
               {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </span>
         ) : undefined}>
-        <div className="grid grid-cols-1 gap-5">
+        <div className="grid grid-cols-1 gap-4">
           <div className="max-w-[560px]">
             <Label required>Profile name</Label>
-            <input value={value.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. India FinTech – Mid Market" className={cx(inputCls, errors.name ? "border-rose-300" : "border-slate-300")} />
+            <input value={value.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. India FinTech – Mid Market" className={cx(inputCls, errors.name ? "border-rose-300" : "border-slate-200")} />
             {errors.name && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.name}</p>}
           </div>
           <div>
             <Label required hint="The companies you want as customers. This text guides how every company is scored.">Target customer description</Label>
             <textarea value={value.customerProfile} onChange={(e) => set("customerProfile", e.target.value)} rows={3}
               placeholder="Mid-market fintech companies in India with 200–2,000 employees that sell to SMBs"
-              className={cx("w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] resize-y focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15", errors.customerProfile ? "border-rose-300" : "border-slate-300")} />
+              className={cx("w-full px-3 py-2 rounded-md border bg-white text-[13.5px] resize-y focus:outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200", errors.customerProfile ? "border-rose-300" : "border-slate-200")} />
             {errors.customerProfile && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.customerProfile}</p>}
           </div>
           <div>
@@ -383,15 +383,15 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         </div>
       </Section>}
 
-      <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it. Premium criteria cost credits per account where a value is found." : "Add only the filters that matter to you. Remove any you don't need."}
+      <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it." : "Add only the filters that matter to you. Remove any you don't need."}
         heading={targeting ? (
           <input value={value.name} onChange={(e) => set("name", e.target.value)} aria-label="Target Profile name" placeholder="Name this Target Profile, e.g. D2C brands in India" maxLength={120}
-            className="w-full max-w-[560px] h-10 -ml-1 px-1 rounded-md bg-transparent text-[18px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-medium border border-transparent hover:border-slate-200 focus:border-slate-300 focus:bg-white focus:outline-none" />
+            className="w-full max-w-[560px] h-9 -ml-1.5 px-1.5 rounded-md bg-transparent text-[16px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal border border-transparent hover:border-slate-200 focus:border-slate-300 focus:bg-white focus:outline-none" />
         ) : undefined}
         action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} {...(targeting ? { label: "Add premium criterion" } : {})} /></div>}>
         {targeting && (
-          <div className="grid grid-cols-1 @min-[760px]:grid-cols-[200px_minmax(0,1fr)_auto] gap-x-5 gap-y-2 pb-4">
-            <p className="text-[13.5px] font-semibold text-slate-800 pt-2.5">Industries<span className="text-rose-500 ml-0.5">*</span></p>
+          <div className="grid grid-cols-1 @min-[760px]:grid-cols-[180px_minmax(0,1fr)_auto] gap-x-5 gap-y-1.5 pb-3">
+            <p className="text-[13px] font-medium text-slate-800 pt-2">Industries<span className="text-rose-500 ml-0.5">*</span></p>
             <div className="min-w-0">
               <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRIES, ...STANDARD_INDUSTRIES])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
               {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.industries}</p>}
@@ -400,13 +400,13 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
           </div>
         )}
         {fixed.length > 0 && (
-          <div className="border-t border-slate-100 pt-4 pb-2">
+          <div className="border-t border-slate-100 pt-3 pb-1">
             {fixed.map((c) => <CriterionRow key={c.key} label={c.label} error={errorFor(c.key)}>{control(c.key)}</CriterionRow>)}
           </div>
         )}
-        {targeting && <p className="pt-4 border-t border-slate-100 text-[12px] font-bold uppercase tracking-wider text-slate-500">Premium criteria</p>}
+        {targeting && <div className="pt-4 border-t border-slate-200"><p className="text-[13px] font-semibold text-slate-900">Premium criteria</p><p className="text-[12px] text-slate-500 mt-0.5">Charged per account where Harvin finds a value.</p></div>}
         {ordered.length === 0 ? (
-          <p className={cx("text-[13.5px] text-slate-500", targeting && "pt-2")}>{targeting ? "No premium criteria. Add MAU, store count, funding stage, business model or category with Add premium criterion." : "No extra criteria. Accounts are matched on industry and your description only."}</p>
+          <p className={cx("text-[12.5px] text-slate-400", targeting && "pt-2")}>{targeting ? "None added. Use Add premium criterion for MAU, store count, funding stage, business model or category." : "No extra criteria. Accounts are matched on industry and your description only."}</p>
         ) : (
           <div className={cx(targeting && "pt-3")}>
             {ordered.map((c) => (

@@ -29,7 +29,7 @@ const range = (a: number | null, b: number | null, money?: boolean, unit = "") =
 
 function Row({ k, v }: { k: string; v: ReactNode }) {
   return (
-    <div className="grid grid-cols-[170px_minmax(0,1fr)] gap-4 py-2.5 border-t border-slate-100 first:border-t-0 text-[13.5px]">
+    <div className="grid grid-cols-[160px_minmax(0,1fr)] gap-4 py-2 border-t border-slate-100 first:border-t-0 text-[13px]">
       <dt className="text-slate-500">{k}</dt><dd className="text-slate-900 break-words">{v || <span className="text-slate-400">Not set</span>}</dd>
     </div>
   );
@@ -38,36 +38,33 @@ function Row({ k, v }: { k: string; v: ReactNode }) {
 function PrimaryButton({ children, onClick, busy, disabled }: { children: ReactNode; onClick: () => void; busy?: boolean; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={busy || disabled}
-      className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
-      {busy && <Loader2 size={15} className="animate-spin" />}{children}
+      className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-md bg-[#C94C1E] text-white text-[13px] font-medium hover:bg-[#A93D18] disabled:opacity-60">
+      {busy && <Loader2 size={14} className="animate-spin" />}{children}
     </button>
   );
 }
 
 function SecondaryButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">{children}</button>;
+  return <button type="button" onClick={onClick} className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-md border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">{children}</button>;
 }
 
 function Stepper({ steps, step, maxStep, locked, onGo, openFrom = Infinity }: { steps: Step[]; step: number; maxStep: number; locked: boolean; onGo: (i: number) => void; openFrom?: number }) {
   return (
-    <nav aria-label="Steps" className="bg-white rounded-xl border border-slate-200 px-2 py-2 mb-5 overflow-x-auto">
-      <ol className="flex items-stretch min-w-max">
+    <nav aria-label="Steps" className="mb-6 overflow-x-auto">
+      <ol className="flex items-center gap-2 min-w-max">
         {steps.map((s, i) => {
           const on = i === step, done = i < step || (i <= maxStep && i !== step), can = locked ? i === step || (i >= openFrom && i <= maxStep) : i <= maxStep;
           return (
-            <li key={s.key} className="flex items-center flex-1 min-w-[200px]">
-              <button type="button" disabled={!can} onClick={() => onGo(i)}
-                className={cx("flex-1 flex items-start gap-3 rounded-lg px-3 py-2.5 text-left disabled:cursor-not-allowed", on ? "bg-amber-50 ring-1 ring-inset ring-[#C94C1E]/25 shadow-[inset_3px_0_0_#C94C1E]" : can ? "hover:bg-slate-50" : "")}>
-                <span className={cx("w-6 h-6 rounded-full grid place-items-center text-[12px] font-semibold shrink-0 mt-0.5 border",
-                  on ? "bg-[#C94C1E] border-[#C94C1E] text-white" : done ? "bg-amber-50 border-[#C94C1E] text-[#C94C1E]" : "bg-white border-slate-300 text-slate-400")}>
-                  {done && !on ? <Check size={13} strokeWidth={3} /> : i + 1}
+            <li key={s.key} className="flex items-center gap-2">
+              <button type="button" disabled={!can} onClick={() => onGo(i)} aria-current={on ? "step" : undefined} title={s.sub}
+                className={cx("inline-flex items-center gap-2 h-8 pl-1 pr-2 rounded-md text-[13px] disabled:cursor-default", can && !on && "hover:bg-slate-100")}>
+                <span className={cx("w-5 h-5 rounded-full grid place-items-center text-[11px] font-semibold shrink-0",
+                  on ? "bg-slate-900 text-white" : done ? "bg-emerald-600 text-white" : "border border-slate-300 text-slate-400")}>
+                  {done && !on ? <Check size={11} strokeWidth={3} /> : i + 1}
                 </span>
-                <span className="min-w-0">
-                  <span className={cx("block text-[13.5px] font-semibold", on || done ? "text-slate-900" : "text-slate-500")}>{s.title}</span>
-                  <span className="block text-[12px] text-slate-500 mt-0.5">{s.sub}</span>
-                </span>
+                <span className={cx("whitespace-nowrap", on ? "font-semibold text-slate-900" : done ? "text-slate-700" : "text-slate-400")}>{s.title}</span>
               </button>
-              {i < steps.length - 1 && <span className="w-6 h-px bg-slate-200 mx-1 shrink-0" />}
+              {i < steps.length - 1 && <span className="w-8 h-px bg-slate-200 shrink-0" />}
             </li>
           );
         })}
@@ -113,6 +110,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [leadPlaces, setLeadPlaces] = useState<string[]>([]);
   const [perAccount, setPerAccount] = useState(5);
   const [targetSource, setTargetSource] = useState<"" | "new" | "saved">("");
+  const [uploadKind, setUploadKind] = useState<"accounts" | "leads">("accounts");
   const [collectLeads, setCollectLeads] = useState<string[]>(LEAD_PROFILE.map((f) => f.key));
   const [collectAccts, setCollectAccts] = useState<string[]>(ACCOUNT_PROFILE.map((f) => f.key));
   const [runId, setRunId] = useState("");
@@ -136,19 +134,19 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const steps: Step[] = journey === "generate"
     ? [
       { key: "target", title: "Target companies", sub: "Who to find" },
-      { key: "review", title: "Review and find accounts", sub: "Harvin finds and scores them" },
-      { key: "pick", title: "Pick accounts", sub: "Choose who gets people" },
-      { key: "leads", title: "Lead details", sub: "Titles, location and details" },
+      { key: "review", title: "Review", sub: "Harvin finds and scores the companies" },
+      { key: "pick", title: "Pick companies", sub: "Choose which companies get people" },
+      { key: "leads", title: "People", sub: "Job titles, location and details" },
     ]
     : leadsOnly
       ? [
         { key: "upload", title: "Upload", sub: "Your people sheet and the columns to fill" },
-        { key: "review", title: "Review and enrich", sub: "Confirm and fill the gaps" },
+        { key: "review", title: "Review", sub: "Confirm and fill the gaps" },
       ]
       : [
         { key: "upload", title: "Upload", sub: "Your sheet and the columns to fill" },
         { key: "titles", title: "Job titles", sub: "The roles to find, in priority order" },
-        { key: "review", title: "Review and start", sub: "Confirm and run the enrichment" },
+        { key: "review", title: "Review", sub: "Confirm and run the enrichment" },
         ...(pickMode && runId ? [{ key: "pick" as const, title: "Pick companies", sub: "Choose which companies get people" }] : []),
       ];
   const cur = steps[Math.min(step, steps.length - 1)]?.key || "upload";
@@ -272,9 +270,9 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     setErrors({});
   };
   const perAccountBlock = (
-    <Section title="People per company" sub="How many people Harvin finds at each company, following your job title order. Up to 10.">
+    <Section title="People per company" sub="How many people Harvin finds at each company, following your job title order.">
       <select value={perAccount} onChange={(e) => setPerAccount(Number(e.target.value))} aria-label="People per company"
-        className="h-10 w-[200px] px-3 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15 focus:border-[#C94C1E]">
+        className="h-9 w-[180px] px-2.5 rounded-md border border-slate-200 bg-white text-[13.5px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-200 focus:border-slate-400">
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
       </select>
     </Section>
@@ -288,17 +286,18 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   );
   const chipGroup = (title: string, all: typeof LEAD_PROFILE, on: string[], set: (v: string[]) => void) => (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <p className="text-[13.5px] font-semibold text-slate-800">{title}</p>
-        <button type="button" onClick={() => set(on.length === all.length ? [] : all.map((f) => f.key))} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">{on.length === all.length ? "Clear all" : "Select all"}</button>
+      <div className="flex flex-wrap items-center gap-3 mb-2">
+        <p className="text-[13px] font-medium text-slate-800">{title}</p>
+        <span className="text-[12px] text-slate-400 tabular-nums">{on.length} of {all.length}</span>
+        <button type="button" onClick={() => set(on.length === all.length ? [] : all.map((f) => f.key))} className="ml-auto text-[12.5px] font-medium text-slate-500 hover:text-slate-900">{on.length === all.length ? "Clear all" : "Select all"}</button>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {all.map((f) => {
           const sel = on.includes(f.key);
           return (
             <button key={f.key} type="button" aria-pressed={sel} onClick={() => set(sel ? on.filter((k) => k !== f.key) : [...on, f.key])}
-              className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium", sel ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>
-              {sel && <Check size={13} />}{f.label}
+              className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[12.5px] font-medium", sel ? "border-slate-400 bg-slate-100 text-slate-900" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50")}>
+              {sel && <Check size={12} />}{f.label}
             </button>
           );
         })}
@@ -306,7 +305,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     </div>
   );
   const collectBlock = (
-    <Section title="Collect from LinkedIn" sub="Harvin reads each person's and each company's LinkedIn profile and adds these details. Included in your credits.">
+    <Section title="Details to collect" sub="Read from each person's and company's LinkedIn profile. Included in your credits.">
       <div className="space-y-5">
         {chipGroup("Lead details", LEAD_PROFILE, collectLeads, setCollectLeads)}
         {chipGroup("Company details", ACCOUNT_PROFILE, collectAccts, setCollectAccts)}
@@ -315,31 +314,31 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   );
   const isLast = cur === "review";
   const nextLabel = isLast
-    ? journey === "generate" ? (runId ? "Back to accounts" : "Find accounts") : leadsOnly ? "Enrich Leads + Fill Gaps" : pickMode ? (runId ? "Back to account picker" : "Score accounts") : "Enrich Accounts & Leads + Fill Gaps"
-    : steps[step + 1] ? `Continue to ${steps[step + 1].title.toLowerCase()}` : "Continue";
+    ? journey === "generate" ? (runId ? "Back to companies" : "Find companies") : leadsOnly ? "Start enrichment" : pickMode ? (runId ? "Back to company picker" : "Score companies") : "Start enrichment"
+    : "Continue";
 
   const scoreBlock = (
-    <section className="bg-white rounded-xl border border-slate-200 px-5 py-4">
+    <section className="rounded-lg border border-slate-200 px-4 py-3">
       <label className="flex items-start gap-3 cursor-pointer">
-        <input type="checkbox" checked={scoring} onChange={(e) => setScoring(e.target.checked)} className="mt-1 w-4 h-4 accent-[#C94C1E]" />
-        <span><span className="block text-[14px] font-semibold text-slate-900">Also score the companies against your Target Profile</span>
-          <span className="block text-[13px] text-slate-500">Each company gets a 0–100 fit score, so you can filter down to the best fits. Company details are filled either way.</span></span>
+        <input type="checkbox" checked={scoring} onChange={(e) => setScoring(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#C94C1E]" />
+        <span><span className="block text-[13.5px] font-medium text-slate-900">Score companies against a Target Profile</span>
+          <span className="block text-[12.5px] text-slate-500">Each company gets a 0–100 fit score. Company details are filled either way.</span></span>
       </label>
       {scoring && (
-        <div className="mt-3.5 pl-7 flex flex-wrap items-center gap-2">
+        <div className="mt-3 pl-7 flex flex-wrap items-center gap-2">
           {profiles.length > 0 ? (
             <span className="relative">
               <select value={profileId} onChange={(e) => { setProfileId(e.target.value || "-"); setTitlesTouched(false); }} aria-label="Target Profile to score against"
-                className={cx("appearance-none h-10 min-w-[260px] pl-3.5 pr-9 rounded-lg border bg-white text-[13.5px] font-medium text-slate-800 focus:outline-none focus:border-[#C94C1E]", errors.profile ? "border-rose-300" : "border-slate-300")}>
+                className={cx("appearance-none h-8 min-w-[240px] pl-2.5 pr-8 rounded-md border bg-white text-[13px] text-slate-800 focus:outline-none focus:border-slate-400", errors.profile ? "border-rose-300" : "border-slate-200")}>
                 <option value="">Choose a Target Profile…</option>
                 {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-              <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             </span>
           ) : <span className="text-[13px] text-slate-600">You don&apos;t have a Target Profile yet.</span>}
-          {profile && <button type="button" onClick={() => setModal("edit")} className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={14} />Edit Target Profile</button>}
-          <button type="button" onClick={() => setModal("new")} className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><Plus size={15} />New Target Profile</button>
-          {profile && <span className="w-full text-[12.5px] text-slate-500">{[profile.industries.slice(0, 3).join(", "), profile.locations.slice(0, 2).join(", "), range(profile.sizeMin, profile.sizeMax, false, " employees")].filter(Boolean).join(" · ")}</span>}
+          {profile && <button type="button" onClick={() => setModal("edit")} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"><Pencil size={13} />Edit</button>}
+          <button type="button" onClick={() => setModal("new")} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"><Plus size={14} />New profile</button>
+          {profile && <span className="w-full text-[12px] text-slate-500">{[profile.industries.slice(0, 3).join(", "), profile.locations.slice(0, 2).join(", "), range(profile.sizeMin, profile.sizeMax, false, " employees")].filter(Boolean).join(" · ")}</span>}
           {errors.profile && <p className="w-full text-[12.5px] text-rose-600">{errors.profile}</p>}
         </div>
       )}
@@ -347,27 +346,36 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   );
 
   return (
-    <div className="max-w-[1320px]">
-      <div className="flex items-center justify-between gap-4 mb-3">
-        <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#C94C1E]"><ArrowLeft size={15} />Data Building</button>
+    <div className="w-full min-w-0">
+      <div className="flex items-center justify-between gap-4 mb-4">
+        <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-slate-900"><ArrowLeft size={14} />Data Building</button>
         <HeadCorner />
       </div>
-      <div className="mb-5">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{journey === "enrich" ? "Enrich existing data" : "Generate from scratch"}</p>
-        <h1 className="text-[26px] leading-tight font-semibold text-slate-900 mt-1">{journey === "enrich" ? (leadsOnly ? "Enrich leads" : "Enrich accounts and leads") : "Generate accounts and leads"}</h1>
+      <div className="mb-4">
+        <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-slate-900">{journey === "enrich" ? "Enrich existing data" : "Create a new list"}</h1>
+        <p className="text-[13.5px] text-slate-500 mt-1">{journey === "enrich" ? "Upload your companies or people. Harvin fills the gaps, scores each company and finds the right people." : "Describe the companies you want. Harvin finds and scores them, then finds the people you choose."}</p>
       </div>
 
       <Stepper steps={steps} step={step} maxStep={maxStep} locked={!!runId} openFrom={journey === "generate" ? 2 : Infinity} onGo={(i) => (runId ? (setStep(i), window.scrollTo({ top: 0, behavior: "smooth" })) : goTo(i))} />
 
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-4">
         {cur === "upload" && (
           <>
-            <Section title={accounts ? "Upload accounts" : leads ? "Upload leads" : "Upload accounts or leads"} sub={accounts || leads ? "Match your columns, remove the ones you don't need, and add any you want Harvin to enrich. Remove the sheet to switch to the other kind." : "Upload an accounts sheet or a leads sheet. Use your own file, no template needed."}>
+            <Section title={accounts ? "Match your columns" : leads ? "Match your columns" : "Upload a file"}
+              sub={accounts || leads ? "Check each field points at the right column. Remove what you don't need, or add columns for Harvin to fill." : "Use your own file. No template needed."}
+              action={!accounts && !leads ? (
+                <div className="inline-flex items-center p-0.5 rounded-md bg-slate-100" role="tablist" aria-label="What are you uploading">
+                  {([["accounts", "Companies"], ["leads", "People"]] as const).map(([k, label]) => (
+                    <button key={k} type="button" role="tab" aria-selected={uploadKind === k} onClick={() => setUploadKind(k)}
+                      className={cx("h-7 px-3.5 rounded text-[12.5px] font-medium transition-colors", uploadKind === k ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "text-slate-500 hover:text-slate-900")}>{label}</button>
+                  ))}
+                </div>
+              ) : undefined}>
               <div className="space-y-4">
-                {(profilesResp.data?.summary?.accounts || 0) > 0 && <p className="text-[12.5px] text-slate-500">Your workspace already has {(profilesResp.data?.summary.accounts || 0).toLocaleString()} accounts. Matching accounts are updated, not duplicated.</p>}
-                {!leads && <SheetCard kind="accounts" value={accounts} onChange={setAccounts} onError={(m) => ctx.say(false, m)} />}
+                {(accounts || (!leads && uploadKind === "accounts")) && <SheetCard kind="accounts" value={accounts} onChange={setAccounts} onError={(m) => ctx.say(false, m)} />}
+                {(leads || (!accounts && uploadKind === "leads")) && <SheetCard kind="leads" value={leads} onChange={setLeads} onError={(m) => ctx.say(false, m)} />}
                 {accounts && scoreBlock}
-                {!accounts && <SheetCard kind="leads" value={leads} onChange={setLeads} onError={(m) => ctx.say(false, m)} />}
+                {!accounts && !leads && (profilesResp.data?.summary?.accounts || 0) > 0 && <p className="text-[12px] text-slate-500">Your workspace has {(profilesResp.data?.summary.accounts || 0).toLocaleString()} companies. Matching companies are updated, not duplicated.</p>}
                 {leadsOnly && scoreBlock}
                 {leadsOnly && <p className="text-[12.5px] text-slate-500">Harvin fills each lead&apos;s account details from its company domain{fromLeads ? ` (${fromLeads.toLocaleString()} companies)` : ""}.</p>}
                 {errors.upload && <p className="text-[13px] text-rose-600">{errors.upload}</p>}
@@ -388,11 +396,11 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         )}
 
         {cur === "target" && (
-          <section className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)] px-6 py-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <label htmlFor="icp-start-from" className="text-[13.5px] font-semibold text-slate-800">Start from</label>
+          <section className="bg-white rounded-lg border border-slate-200 px-5 py-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <label htmlFor="icp-start-from" className="text-[13px] font-medium text-slate-800">Start from</label>
             <span className="relative">
               <select id="icp-start-from" value={startFrom} onChange={(e) => pickStart(e.target.value)}
-                className={cx("appearance-none h-10 min-w-[300px] max-w-full pl-3.5 pr-9 rounded-lg border bg-white text-[13.5px] font-medium text-slate-800 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15", errors.targetSource ? "border-rose-300" : "border-slate-300")}>
+                className={cx("appearance-none h-9 min-w-[300px] max-w-full pl-3 pr-9 rounded-md border bg-white text-[13.5px] text-slate-800 focus:outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200", errors.targetSource ? "border-rose-300" : "border-slate-200")}>
                 {!targetSource && <option value="">Choose a saved Target Profile or start new…</option>}
                 <option value={NEW_TARGET}>New target profile</option>
                 {profiles.length > 0 && (
@@ -423,8 +431,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
             {perAccountBlock}
             {leadLocationBlock}
             {collectBlock}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3.5">
-              <SecondaryButton onClick={() => setStep(2)}><ArrowLeft size={15} />Back to accounts</SecondaryButton>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
+              <SecondaryButton onClick={() => setStep(2)}><ArrowLeft size={14} />Back to accounts</SecondaryButton>
               <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Up to {(chosen.length * perAccount).toLocaleString()} leads · finding leads is free.</span>
               <PrimaryButton onClick={() => void findLeads()} busy={busy}>Find leads for {chosen.length.toLocaleString()} account{chosen.length === 1 ? "" : "s"}</PrimaryButton>
             </div>
@@ -492,8 +500,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         )}
 
         {cur !== "pick" && cur !== "leads" && (
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3.5">
-            {step === 0 ? <SecondaryButton onClick={onExit}>Cancel</SecondaryButton> : <SecondaryButton onClick={() => setStep(step - 1)}><ArrowLeft size={15} />Back</SecondaryButton>}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
+            {step === 0 ? <SecondaryButton onClick={onExit}>Cancel</SecondaryButton> : <SecondaryButton onClick={() => setStep(step - 1)}><ArrowLeft size={14} />Back</SecondaryButton>}
             {isLast && pickMode && !runId && <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Starts scoring now. No people are searched until you pick companies.</span>}
             <PrimaryButton onClick={isLast ? () => void submit() : () => goTo(step + 1)} busy={busy}>{nextLabel}</PrimaryButton>
           </div>

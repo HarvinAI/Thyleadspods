@@ -2,11 +2,9 @@
 
 import { withBase } from "@/lib/base-path";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowDownLeft, ArrowUpRight, CalendarCheck, Clock, Copy, Download, Headphones, Pause, Phone, PhoneCall, Play, Search, Timer, X,
-} from "lucide-react";
-import { Avatar, Badge, Kpi, Pagination, SelectPill, cx, type Tone } from "@/components/enterprise/head/kit";
-import { PageLoader } from "@/components/page-loader";
+import { ArrowDownLeft, ArrowUpRight, Copy, Download, Headphones, Pause, Play, Search, X } from "lucide-react";
+import { Avatar, Pagination, cx, type Tone } from "@/components/enterprise/head/kit";
+import { BOX, BTN, BTN_PRIMARY, Dot, FIELD, Metrics, Notice, Switch } from "@/components/enterprise/head/dialer/ui";
 import { classifyOutcome } from "@/lib/enterprise/sdr-demo-dialer";
 
 type CallRow = {
@@ -22,6 +20,7 @@ const RANGES: Array<{ label: string; days: number }> = [
 const OUTCOMES = ["All outcomes", "Connected", "Meeting Booked", "Not Interested", "Left Voicemail", "No Answer", "Wrong Number"];
 const DIRECTIONS = ["All directions", "Outbound", "Inbound"];
 const PER_PAGE = [25, 50, 100];
+const OUTCOME_DOT: Partial<Record<Tone, string>> = { purple: "bg-violet-500", green: "bg-emerald-500", red: "bg-rose-500", amber: "bg-amber-500", slate: "bg-slate-400" };
 
 function outcomeTone(o: string): Tone {
   const k = o.toLowerCase();
@@ -148,109 +147,109 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
     URL.revokeObjectURL(url);
   }
 
-  if (!data) return <PageLoader variant="list" />;
+  if (!data) return <div className="space-y-4" aria-busy><div className="h-[96px] rounded-lg skln" /><div className="h-[480px] rounded-lg skln" /></div>;
+
+  const rangeLabel = RANGES.find((r) => r.days === days)?.label || "Last 30 days";
+  const anyFilter = !!q || sdr !== "All SDRs" || outcome !== OUTCOMES[0] || direction !== DIRECTIONS[0] || onlyRecorded;
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="min-w-0">
-          <h2 className="text-[22px] font-bold text-slate-900 tracking-tight">Call Logs</h2>
-          <p className="text-[13.5px] text-slate-500 mt-0.5">Every call your team made, with outcomes, notes and recordings.</p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <SelectPill value={RANGES.find((r) => r.days === days)?.label || "Last 30 days"} options={RANGES.map((r) => r.label)}
-            onChange={(v) => setDays(RANGES.find((r) => r.label === v)?.days || 30)} width={150} />
-          <button type="button" onClick={exportCsv} disabled={filtered.length === 0}
-            className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-            <Download size={15} /> Export
-          </button>
-        </div>
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 flex-wrap">
+        <Switch options={RANGES.map((r) => ({ key: String(r.days), label: r.label }))} value={String(days)} onChange={(v) => setDays(Number(v))} />
+        <button type="button" onClick={exportCsv} disabled={filtered.length === 0} className={cx(BTN, "ml-auto")}>
+          <Download size={13} />Export
+        </button>
       </div>
 
-      {data.demo && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[12.5px] text-amber-800">Sample calls. This workspace&apos;s calling line isn&apos;t connected, so these are for illustration.</div>
-      )}
-      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[12.5px] text-rose-700">{error}</div>}
-      {data.errors.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[12.5px] text-amber-800">Some calls could not be loaded: {data.errors.slice(0, 3).join(" · ")}</div>
-      )}
+      {data.demo && <Notice tone="warn">Sample calls. Your calling line isn&apos;t connected yet, so these are for illustration.</Notice>}
+      {error && <Notice tone="error">{error}</Notice>}
+      {data.errors.length > 0 && <Notice tone="warn">Some calls could not be loaded: {data.errors.slice(0, 3).join(", ")}</Notice>}
 
-      <div className="grid grid-cols-2 @min-[900px]:grid-cols-3 @min-[1150px]:grid-cols-5 gap-4">
-        <Kpi icon={PhoneCall} tone="orange" value={stats.total.toLocaleString()} label="Total Calls" sub={RANGES.find((r) => r.days === days)?.label} />
-        <Kpi icon={Phone} tone="green" value={stats.connected.toLocaleString()} label="Connected" sub={`${stats.rate}% connect rate`} />
-        <Kpi icon={Timer} tone="blue" value={fmtDur(stats.avg)} label="Avg Talk Time" sub="per connected call" />
-        <Kpi icon={Clock} tone="purple" value={fmtDur(stats.talk)} label="Total Talk Time" sub="across the team" />
-        <Kpi icon={CalendarCheck} tone="amber" value={stats.meetings.toLocaleString()} label="Meetings Booked" sub={stats.total ? `${Math.round((stats.meetings / stats.total) * 1000) / 10}% of calls` : "from calls"} />
-      </div>
+      <Metrics items={[
+        { label: "Calls", value: stats.total.toLocaleString(), sub: rangeLabel },
+        { label: "Connected", value: stats.connected.toLocaleString(), sub: `${stats.rate}% connect rate` },
+        { label: "Average talk time", value: fmtDur(stats.avg), sub: "per connected call" },
+        { label: "Total talk time", value: fmtDur(stats.talk), sub: "across the team" },
+        { label: "Meetings booked", value: stats.meetings.toLocaleString(), sub: stats.total ? `${Math.round((stats.meetings / stats.total) * 1000) / 10}% of calls` : "from calls" },
+      ]} />
 
-      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="p-4 flex items-center gap-2.5 flex-wrap border-b border-slate-100">
-          <label className="flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white basis-full @min-[1400px]:basis-auto flex-1 min-w-[260px] focus-within:border-[#C94C1E]">
-            <Search size={15} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contact, company, number or notes..."
-              className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
-            {q && <button type="button" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
+      <section className={cx(BOX, "flex flex-col")}>
+        <div className="px-5 py-3 flex items-center gap-2 flex-wrap border-b border-slate-200">
+          <label className={cx(FIELD, "inline-flex items-center gap-1.5 flex-1 min-w-[220px] max-w-[360px]")}>
+            <Search size={13} className="text-slate-400 shrink-0" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contact, company, number or notes"
+              className="flex-1 min-w-0 bg-transparent text-[12.5px] placeholder:text-slate-400 focus:outline-none" />
+            {q && <button type="button" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700" aria-label="Clear search"><X size={13} /></button>}
           </label>
-          <SelectPill value={sdr} options={sdrOptions} onChange={setSdr} width={160} />
-          <SelectPill value={outcome} options={OUTCOMES} onChange={setOutcome} width={165} />
-          <SelectPill value={direction} options={DIRECTIONS} onChange={setDirection} width={150} />
-          <button type="button" onClick={() => setOnlyRecorded((v) => !v)}
-            className={cx("inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border text-[13px] font-semibold",
-              onlyRecorded ? "border-[#C94C1E]/40 bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
-            <Headphones size={15} /> With recording
+          <select value={sdr} onChange={(e) => setSdr(e.target.value)} className={FIELD} aria-label="SDR">
+            {sdrOptions.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+          <select value={outcome} onChange={(e) => setOutcome(e.target.value)} className={FIELD} aria-label="Outcome">
+            {OUTCOMES.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+          <select value={direction} onChange={(e) => setDirection(e.target.value)} className={FIELD} aria-label="Direction">
+            {DIRECTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+          <button type="button" onClick={() => setOnlyRecorded((v) => !v)} aria-pressed={onlyRecorded}
+            className={cx(BTN, onlyRecorded && "border-slate-400 bg-slate-100 text-slate-900")}>
+            <Headphones size={13} />With recording
           </button>
-          <span className="ml-auto text-[12.5px] text-slate-500">{filtered.length.toLocaleString()} call{filtered.length === 1 ? "" : "s"}</span>
+          {anyFilter && (
+            <button type="button" onClick={() => { setQ(""); setSdr("All SDRs"); setOutcome(OUTCOMES[0]); setDirection(DIRECTIONS[0]); setOnlyRecorded(false); }}
+              className="h-8 px-2 rounded-md text-[12.5px] text-slate-500 hover:text-slate-900 hover:bg-slate-100">Clear</button>
+          )}
+          <span className="ml-auto text-[12.5px] text-slate-500 tabular-nums">{filtered.length.toLocaleString()} call{filtered.length === 1 ? "" : "s"}</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[880px] text-[13px]">
             <thead>
-              <tr className="text-left text-[11.5px] font-semibold uppercase tracking-wider text-slate-500 bg-slate-50/70">
-                <th className="px-4 py-3">Date &amp; Time</th>
-                <th className="px-4 py-3">SDR</th>
-                <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Outcome</th>
-                <th className="px-4 py-3">Duration</th>
-                <th className="px-4 py-3">Recording</th>
-                <th className="px-4 py-3">Notes</th>
+              <tr className="h-10 border-b border-slate-200 text-left text-[12px] text-slate-500">
+                <th className="pl-5 pr-3 font-medium">When</th>
+                <th className="px-3 font-medium">SDR</th>
+                <th className="px-3 font-medium">Contact</th>
+                <th className="px-3 font-medium">Outcome</th>
+                <th className="px-3 font-medium text-right">Duration</th>
+                <th className="px-3 font-medium">Recording</th>
+                <th className="pl-3 pr-5 font-medium">Notes</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-14 text-center">
-                  <p className="text-[14px] font-semibold text-slate-700">No calls match</p>
+                <tr><td colSpan={7} className="px-5 py-14 text-center">
+                  <p className="text-[13.5px] text-slate-700">No calls match</p>
                   <p className="text-[12.5px] text-slate-500 mt-1">{calls.length ? "Try a different filter or a longer date range." : "Your team hasn't logged any calls in this period yet."}</p>
                 </td></tr>
               )}
               {rows.map((c) => {
                 const w = fmtWhen(c.at);
                 return (
-                  <tr key={c.id} onClick={() => setOpen(c)} className="cursor-pointer hover:bg-slate-50/70">
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <p className="font-semibold text-slate-800">{w.day}</p>
-                      <p className="text-[12px] text-slate-500 inline-flex items-center gap-1" title={c.direction === "in" ? "Inbound" : "Outbound"}>
-                        {c.direction === "in" ? <ArrowDownLeft size={12} className="text-sky-600" /> : <ArrowUpRight size={12} className="text-slate-400" />}{w.time}
+                  <tr key={c.id} onClick={() => setOpen(c)} className="h-[52px] cursor-pointer hover:bg-slate-50">
+                    <td className="pl-5 pr-3 whitespace-nowrap">
+                      <p className="text-slate-900">{w.day}</p>
+                      <p className="text-[11.5px] text-slate-500 inline-flex items-center gap-1" title={c.direction === "in" ? "Inbound" : "Outbound"}>
+                        {c.direction === "in" ? <ArrowDownLeft size={11} className="text-sky-600" /> : <ArrowUpRight size={11} className="text-slate-400" />}{w.time}
                       </p>
                     </td>
-                    <td className="px-4 py-3"><span className="flex items-center gap-2 min-w-0"><Avatar name={c.sdrName} size={28} /><span className="truncate text-slate-800">{c.sdrName}</span></span></td>
-                    <td className="px-4 py-3 max-w-[240px]">
-                      <p className="font-semibold text-slate-900 truncate">{c.name || c.number || "Unknown"}</p>
-                      <p className="text-[12px] text-slate-500 truncate">{[c.title, c.company].filter(Boolean).join(" · ") || c.number}</p>
+                    <td className="px-3"><span className="flex items-center gap-2 min-w-0"><Avatar name={c.sdrName} size={24} /><span className="truncate text-slate-800">{c.sdrName}</span></span></td>
+                    <td className="px-3 max-w-[240px]">
+                      <p className="font-medium text-slate-900 truncate">{c.name || c.number || "Unknown"}</p>
+                      <p className="text-[11.5px] text-slate-500 truncate">{[c.title, c.company].filter(Boolean).join(", ") || c.number}</p>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <Badge tone={outcomeTone(c.outcome)}>{c.outcome}</Badge>
-                      {c.reason && <p className="text-[11.5px] text-slate-500 mt-1 truncate max-w-[160px]">{c.reason}</p>}
+                    <td className="px-3 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 text-slate-800"><Dot className={OUTCOME_DOT[outcomeTone(c.outcome)] || "bg-slate-400"} />{c.outcome}</span>
+                      {c.reason && <p className="text-[11.5px] text-slate-500 truncate max-w-[160px]">{c.reason}</p>}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap tabular-nums text-slate-700">{fmtDur(c.durationSec)}</td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-3 whitespace-nowrap text-right tabular-nums text-slate-700">{fmtDur(c.durationSec)}</td>
+                    <td className="px-3" onClick={(e) => e.stopPropagation()}>
                       {c.recording ? (
                         <button type="button" onClick={() => play(c)} title={playing === c.id ? "Pause" : "Play recording"}
-                          className={cx("w-8 h-8 rounded-full grid place-items-center border", playing === c.id ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
-                          {playing === c.id ? <Pause size={14} /> : <Play size={14} />}
+                          className={cx("w-7 h-7 rounded-full grid place-items-center border", playing === c.id ? "bg-[var(--primary)] border-transparent text-white" : "border-slate-200 text-slate-600 hover:bg-slate-100")}>
+                          {playing === c.id ? <Pause size={12} /> : <Play size={12} />}
                         </button>
                       ) : <span className="text-slate-300">—</span>}
                     </td>
-                    <td className="px-4 py-3 max-w-[200px]"><p className="text-slate-600 truncate" title={c.notes}>{c.notes || <span className="text-slate-300">—</span>}</p></td>
+                    <td className="pl-3 pr-5 max-w-[220px]"><p className="text-slate-600 truncate" title={c.notes}>{c.notes || <span className="text-slate-300">—</span>}</p></td>
                   </tr>
                 );
               })}
@@ -258,19 +257,19 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
           </table>
         </div>
 
-        <div className="px-4 pb-3 flex items-center justify-between gap-3 flex-wrap">
+        <div className="px-5 pb-4 border-t border-slate-200 flex items-end justify-between gap-3 flex-wrap">
           <div className="flex-1 min-w-0">
             <Pagination page={page} pages={pages} onChange={setPage}
-              summary={`Showing ${filtered.length ? (page - 1) * per + 1 : 0}–${Math.min(page * per, filtered.length)} of ${filtered.length.toLocaleString()} calls`} />
+              summary={`${filtered.length ? (page - 1) * per + 1 : 0}–${Math.min(page * per, filtered.length)} of ${filtered.length.toLocaleString()} calls`} />
           </div>
-          <label className="flex items-center gap-2 text-[12.5px] text-slate-500">
-            Rows per page
-            <select value={per} onChange={(e) => setPer(Number(e.target.value))} className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-[12.5px] text-slate-700">
+          <label className="flex items-center gap-2 text-[12.5px] text-slate-500 pb-1">
+            Rows
+            <select value={per} onChange={(e) => setPer(Number(e.target.value))} className={FIELD}>
               {PER_PAGE.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
         </div>
-        {data.truncated && <p className="px-4 pb-4 text-[12px] text-slate-400">Only the most recent calls in this range could be loaded. Pick a shorter range to see everything.</p>}
+        {data.truncated && <p className="px-5 pb-4 text-[12px] text-slate-500">Only the most recent calls in this range could be loaded. Pick a shorter range to see everything.</p>}
       </section>
 
       {open && (
@@ -278,14 +277,14 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
           <div className="absolute inset-0 bg-slate-900/30" />
           <aside className="relative w-full max-w-[440px] h-full bg-white shadow-2xl overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-              <h3 className="text-[16px] font-bold text-slate-900">Call details</h3>
+              <h3 className="text-[15px] font-semibold text-slate-900">Call details</h3>
               <button type="button" onClick={() => setOpen(null)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
             </div>
             <div className="px-6 py-5 space-y-5">
               <div className="flex items-start gap-3">
                 <Avatar name={open.name || open.number} size={48} />
                 <div className="min-w-0">
-                  <p className="text-[16px] font-bold text-slate-900 truncate">{open.name || "Unknown contact"}</p>
+                  <p className="text-[15px] font-semibold text-slate-900 truncate">{open.name || "Unknown contact"}</p>
                   <p className="text-[13px] text-slate-500 truncate">{[open.title, open.company].filter(Boolean).join(" · ") || "No company on record"}</p>
                   <button type="button" onClick={() => copy(open.number)} className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-slate-700 hover:text-[#C94C1E]">
                     {open.number} <Copy size={12} />
@@ -297,19 +296,19 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
                 <div><dt className="text-slate-500">SDR</dt><dd className="font-medium text-slate-900">{open.sdrName}</dd></div>
                 <div><dt className="text-slate-500">Direction</dt><dd className="font-medium text-slate-900">{open.direction === "in" ? "Inbound" : "Outbound"}</dd></div>
                 <div><dt className="text-slate-500">Duration</dt><dd className="font-medium text-slate-900">{fmtDur(open.durationSec)}</dd></div>
-                <div><dt className="text-slate-500">Outcome</dt><dd className="mt-0.5"><Badge tone={outcomeTone(open.outcome)}>{open.outcome}</Badge></dd></div>
+                <div><dt className="text-slate-500">Outcome</dt><dd className="font-medium text-slate-900 inline-flex items-center gap-1.5"><Dot className={OUTCOME_DOT[outcomeTone(open.outcome)] || "bg-slate-400"} />{open.outcome}</dd></div>
                 <div><dt className="text-slate-500">Reason</dt><dd className="font-medium text-slate-900">{open.reason || "—"}</dd></div>
               </dl>
               <div>
                 <p className="text-[13px] font-semibold text-slate-900 mb-1.5">Notes</p>
-                <p className="text-[13px] text-slate-700 whitespace-pre-wrap rounded-xl bg-slate-50 border border-slate-100 p-3 min-h-[60px]">{open.notes || "No notes were logged for this call."}</p>
+                <p className="text-[13px] text-slate-700 whitespace-pre-wrap rounded-md bg-slate-50 border border-slate-200 p-3 min-h-[60px]">{open.notes || "No notes were logged for this call."}</p>
               </div>
               <div>
                 <p className="text-[13px] font-semibold text-slate-900 mb-1.5">Recording</p>
                 {open.recording ? (
                   <button type="button" onClick={() => play(open)}
-                    className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl text-[13.5px] font-semibold", playing === open.id ? "bg-[#C94C1E] text-white" : "border border-slate-200 text-slate-700 hover:bg-slate-50")}>
-                    {playing === open.id ? <Pause size={15} /> : <Play size={15} />}{playing === open.id ? "Pause recording" : "Play recording"}
+                    className={playing === open.id ? BTN_PRIMARY : BTN}>
+                    {playing === open.id ? <Pause size={13} /> : <Play size={13} />}{playing === open.id ? "Pause recording" : "Play recording"}
                   </button>
                 ) : <p className="text-[13px] text-slate-500">No recording for this call.</p>}
               </div>

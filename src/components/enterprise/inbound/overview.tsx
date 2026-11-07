@@ -1,7 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, CheckCircle2, ClipboardCheck, FlaskConical, Globe, Inbox, Route, UserCheck } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Check, ChevronRight, FlaskConical } from "lucide-react";
 import { BarChart, ChartLegend, cx } from "@/components/enterprise/head/kit";
 import { PageLoader } from "@/components/page-loader";
 import { useInbound } from "@/components/enterprise/inbound/api";
@@ -22,41 +21,51 @@ type Resp = {
   recent: Row[];
 };
 
-function Step({ n, icon: Icon, title, state, ok, onClick }: { n: number; icon: LucideIcon; title: string; state: string; ok: boolean; onClick: () => void }) {
+const BOX = "bg-white border border-slate-200 rounded-lg min-w-0";
+
+function Panel({ title, meta, action, children, className }: { title: string; meta?: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <button type="button" onClick={onClick} className="group flex-1 min-w-[180px] flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/70 transition-colors">
-      <span className={cx("relative w-10 h-10 rounded-xl grid place-items-center shrink-0", ok ? "bg-slate-900 text-white" : "bg-white border border-dashed border-slate-300 text-slate-400")}>
-        <Icon size={18} />
-        <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-[#C94C1E] text-white text-[10.5px] font-bold grid place-items-center">{n}</span>
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[13.5px] font-bold text-slate-900">{title}</span>
-        <span className={cx("block text-[12px] truncate", ok ? "text-emerald-700" : "text-amber-700")}>{state}</span>
-      </span>
-    </button>
+    <section className={cx(BOX, "flex flex-col", className)}>
+      <header className="flex items-center justify-between gap-3 h-12 px-5 border-b border-slate-200">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <h3 className="text-[14px] font-semibold text-slate-900 truncate">{title}</h3>
+          {meta && <span className="text-[12.5px] text-slate-500 truncate">{meta}</span>}
+        </div>
+        {action}
+      </header>
+      {children}
+    </section>
   );
 }
 
-function SectionCard({ icon: Icon, title, body, status, statusTone, cta, onCta, secondary, onSecondary }: {
-  icon: LucideIcon; title: string; body: string; status: string; statusTone: "green" | "amber" | "red" | "slate"; cta: string; onCta: () => void; secondary?: string; onSecondary?: () => void;
-}) {
+function PanelLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" onClick={onClick} className="text-[12.5px] font-medium text-slate-600 hover:text-slate-900">{children}</button>;
+}
+
+type SetupStep = { title: string; state: string; ok: boolean; warn?: boolean; action: string; onClick: () => void };
+
+function Setup({ steps }: { steps: SetupStep[] }) {
+  const done = steps.filter((x) => x.ok).length;
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 flex flex-col">
-      <div className="flex items-start justify-between gap-3">
-        <span className="w-11 h-11 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Icon size={20} /></span>
-        <span className={cx("inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11.5px] font-semibold border",
-          statusTone === "green" && "bg-emerald-50 text-emerald-700 border-emerald-200", statusTone === "amber" && "bg-amber-50 text-amber-700 border-amber-200",
-          statusTone === "red" && "bg-rose-50 text-rose-700 border-rose-200", statusTone === "slate" && "bg-slate-100 text-slate-600 border-slate-200")}>
-          <span className={cx("w-1.5 h-1.5 rounded-full", statusTone === "green" ? "bg-emerald-500" : statusTone === "amber" ? "bg-amber-500" : statusTone === "red" ? "bg-rose-500" : "bg-slate-400")} />{status}
-        </span>
-      </div>
-      <h3 className="mt-4 text-[16px] font-bold text-slate-900">{title}</h3>
-      <p className="mt-1 text-[13px] text-slate-500 leading-relaxed flex-1">{body}</p>
-      <div className="mt-5 flex flex-wrap gap-2">
-        <Btn variant="primary" icon={ArrowRight} onClick={onCta}>{cta}</Btn>
-        {secondary && <Btn onClick={onSecondary}>{secondary}</Btn>}
-      </div>
-    </div>
+    <Panel title="Setup" meta={`${done} of ${steps.length} complete`}>
+      <ol>
+        {steps.map((x, i) => (
+          <li key={x.title} className="border-t border-slate-100 first:border-t-0">
+            <button type="button" onClick={x.onClick} className="w-full flex items-start gap-3 px-5 py-3 text-left hover:bg-slate-50 transition-colors group">
+              <span className={cx("mt-0.5 w-5 h-5 rounded-full grid place-items-center shrink-0 text-[11px] font-semibold",
+                x.ok ? "bg-emerald-600 text-white" : "border border-slate-300 text-slate-500")}>
+                {x.ok ? <Check size={12} strokeWidth={3} /> : i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13.5px] font-medium text-slate-900">{x.title}</span>
+                <span className={cx("block text-[12.5px] truncate", x.warn ? "text-rose-600" : x.ok ? "text-slate-500" : "text-amber-700")}>{x.state}</span>
+              </span>
+              <span className="shrink-0 self-center text-[12.5px] font-medium text-[#C94C1E] group-hover:underline">{x.action}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </Panel>
   );
 }
 
@@ -78,96 +87,120 @@ export default function Overview({ ctx }: { ctx: InCtx }) {
     { label: "Time to assign", value: stats.avgAssignMins == null ? "—" : stats.avgAssignMins < 1 ? "< 1 min" : `${stats.avgAssignMins} min`, sub: "Average, last 30 days", tab: "enquiries" },
   ];
 
-  return (
-    <div className="space-y-5">
-      <div className="rounded-2xl border border-[#F3E3D3] bg-[#FBF6EF] px-3 py-2.5">
-        <div className="flex flex-wrap items-center gap-1">
-          <Step n={1} icon={Globe} title="Lead source" ok={srcOk} state={srcOk ? `${s.sources.connected} connected · ${s.sources.events} received` : s.sources.total ? "Waiting for the first event" : "Not connected"} onClick={() => ctx.go("connect")} />
-          <ArrowRight size={16} className="text-slate-300 hidden md:block" />
-          <Step n={2} icon={ClipboardCheck} title="Qualification" ok={profOk} state={profOk ? s.profiles.names.join(", ") : "No active profile"} onClick={() => ctx.go("qualification")} />
-          <ArrowRight size={16} className="text-slate-300 hidden md:block" />
-          <Step n={3} icon={Route} title="Routing" ok={ruleOk} state={ruleOk ? `${s.routing.enabled} active rule${s.routing.enabled === 1 ? "" : "s"} · fallback: ${s.routing.fallback}` : `No active rule · fallback: ${s.routing.fallback}`} onClick={() => ctx.go("routing")} />
-          <ArrowRight size={16} className="text-slate-300 hidden md:block" />
-          <Step n={4} icon={UserCheck} title="SDR assignment" ok={s.routing.sdrs - s.routing.paused > 0} state={`${s.routing.sdrs - s.routing.paused} of ${s.routing.sdrs} SDRs taking leads`} onClick={() => ctx.go("routing")} />
-        </div>
-      </div>
+  const steps: SetupStep[] = [
+    {
+      title: "Connect a lead source", ok: srcOk, warn: s.sources.failing > 0,
+      state: s.sources.failing ? `${s.sources.failing} source${s.sources.failing === 1 ? "" : "s"} failing` : srcOk ? `${s.sources.connected} connected · ${s.sources.events} received` : s.sources.total ? "Waiting for the first enquiry" : "No form or website connected",
+      action: s.sources.total ? "View" : "Connect", onClick: () => ctx.go("connect", s.sources.total ? undefined : { new: "1" }),
+    },
+    {
+      title: "Qualification rules", ok: profOk,
+      state: profOk ? s.profiles.names.join(", ") : s.profiles.total ? "No profile is active" : "Every enquiry waits for manual review",
+      action: s.profiles.total ? "Manage" : "Create", onClick: () => ctx.go("qualification", s.profiles.total ? undefined : { profile: "new" }),
+    },
+    {
+      title: "Routing rules", ok: ruleOk,
+      state: ruleOk ? `${s.routing.enabled} active · fallback ${s.routing.fallback}` : `Qualified leads go to ${s.routing.fallback}`,
+      action: s.routing.total ? "Manage" : "Create", onClick: () => ctx.go("routing", s.routing.total ? undefined : { rule: "new" }),
+    },
+    {
+      title: "SDRs taking leads", ok: s.routing.sdrs - s.routing.paused > 0,
+      state: `${s.routing.sdrs - s.routing.paused} of ${s.routing.sdrs} available`,
+      action: "Manage", onClick: () => ctx.go("routing"),
+    },
+  ];
+  const hasDays = data.days.some((d) => d.received);
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+  return (
+    <div className="space-y-4">
+      <section className={cx(BOX, "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 overflow-hidden")}>
         {kpis.map((k) => (
-          <button key={k.label} type="button" onClick={() => ctx.go(k.tab, k.extra)} className="text-left bg-white rounded-2xl border border-slate-200/80 px-4 py-3.5 hover:border-slate-300 transition-colors">
-            <span className="block text-[12px] font-semibold text-slate-500">{k.label}</span>
-            <span className="block text-[24px] font-bold text-slate-900 tabular-nums mt-0.5">{k.value}</span>
-            <span className="block text-[11.5px] text-slate-400 mt-0.5">{k.sub}</span>
+          <button key={k.label} type="button" onClick={() => ctx.go(k.tab, k.extra)} className="text-left px-5 py-4 border-r border-b border-slate-200 -mr-px -mb-px hover:bg-slate-50 transition-colors min-w-0">
+            <span className="block text-[12.5px] text-slate-500 truncate">{k.label}</span>
+            <span className="block mt-2 text-[26px] leading-none font-semibold text-slate-900 tabular-nums tracking-tight">{k.value}</span>
+            <span className="block mt-2 text-[11.5px] text-slate-400 truncate">{k.sub}</span>
           </button>
         ))}
-      </div>
+      </section>
 
-      {data.attention.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200/80">
-          <div className="px-5 pt-4 pb-2 flex items-center gap-2"><AlertTriangle size={15} className="text-amber-500" /><h3 className="text-[15px] font-bold text-slate-900">Needs attention</h3></div>
-          <ul className="divide-y divide-slate-100">
-            {data.attention.map((a, i) => (
-              <li key={i} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                <div className="flex items-start gap-3 min-w-0">
-                  <span className={cx("mt-1.5 w-2 h-2 rounded-full shrink-0", a.tone === "red" ? "bg-rose-500" : "bg-amber-500")} />
-                  <div className="min-w-0"><p className="text-[13.5px] font-semibold text-slate-800">{a.title}</p><p className="text-[12.5px] text-slate-500">{a.detail}</p></div>
-                </div>
-                <Btn size="sm" onClick={() => ctx.go(a.tab, a.tab === "enquiries" ? { status: a.tone === "red" ? "error" : "queue" } : undefined)}>Open</Btn>
-              </li>
-            ))}
-          </ul>
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-4 items-start">
+        <div className="flex flex-col gap-4 min-w-0">
+          <Panel title="Enquiries" meta="Last 14 days" action={<ChartLegend items={[{ label: "Received", color: "var(--color-slate-300)" }, { label: "Qualified", color: "#C94C1E" }]} />}>
+            <div className="px-5 pt-4 pb-3">
+              {hasDays ? (
+                <BarChart height={220} valueLabels={false} overlay labels={data.days.map((d) => new Date(d.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" }))}
+                  series={[{ name: "Received", color: "var(--color-slate-300)", values: data.days.map((d) => d.received) }, { name: "Qualified", color: "#C94C1E", values: data.days.map((d) => d.qualified) }]} />
+              ) : <p className="text-[13px] text-slate-500 py-16 text-center">No enquiries yet. They appear here as soon as a connected form sends one.</p>}
+            </div>
+          </Panel>
+
+          <Panel title="Recent enquiries" action={<PanelLink onClick={() => ctx.go("enquiries")}>View all</PanelLink>}>
+            {data.recent.length === 0 ? (
+              <p className="px-5 py-10 text-center text-[13px] text-slate-500">No enquiries received yet.</p>
+            ) : (
+              <table className="w-full text-[13px] table-fixed">
+                <thead>
+                  <tr className="text-left text-[12px] text-slate-500">
+                    <th className="font-medium pl-5 pr-3 h-9">Contact</th>
+                    <th className="font-medium px-3 h-9 w-[150px]">Owner</th>
+                    <th className="font-medium px-3 h-9 w-[130px]">Status</th>
+                    <th className="font-medium pl-3 pr-5 h-9 w-[90px] text-right">Received</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.recent.map((r) => (
+                    <tr key={r.id} onClick={() => ctx.go("enquiries", { enquiry: r.id })} className="border-t border-slate-100 hover:bg-slate-50 cursor-pointer">
+                      <td className="pl-5 pr-3 py-2.5">
+                        <div className="font-medium text-slate-900 truncate">{r.name || r.email}</div>
+                        <div className="text-[12px] text-slate-500 truncate">{[r.company, r.source].filter(Boolean).join(" · ")}</div>
+                      </td>
+                      <td className="px-3 py-2.5 text-[12.5px] truncate">
+                        {r.assignedName ? <span className="text-slate-700">{r.assignedName}</span> : r.inQueue ? <span className="text-slate-500">Manager queue</span> : <span className="text-slate-300">—</span>}
+                      </td>
+                      <td className="px-3 py-2.5"><StatusBadge status={r.status} /></td>
+                      <td className="pl-3 pr-5 py-2.5 text-right text-[12px] text-slate-500 tabular-nums whitespace-nowrap">{ago(r.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Panel>
         </div>
-      )}
-      {data.attention.length === 0 && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800"><CheckCircle2 size={16} />Everything is connected and running. New enquiries are qualified and routed automatically.</div>
-      )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        <SectionCard icon={ClipboardCheck} title="Qualification Rules" body="Define how incoming leads are evaluated: business email, company size, seniority, region and any field your form sends."
-          status={profOk ? `${s.profiles.active} active` : s.profiles.total ? "None active" : "Not set up"} statusTone={profOk ? "green" : "amber"}
-          cta={s.profiles.total ? "Manage profiles" : "Create a profile"} onCta={() => ctx.go("qualification", s.profiles.total ? undefined : { profile: "new" })} />
-        <SectionCard icon={Route} title="Routing Rules" body="Choose which SDR gets each qualified lead, by region or any other field, with round robin or queue distribution."
-          status={ruleOk ? `${s.routing.enabled} active` : s.routing.total ? "None active" : "Not set up"} statusTone={ruleOk ? "green" : "amber"}
-          cta={s.routing.total ? "Manage rules" : "Create a rule"} onCta={() => ctx.go("routing", s.routing.total ? undefined : { rule: "new" })} />
-        <SectionCard icon={Globe} title="Connect Your Lead Sources" body="Add the Harvin snippet to your website, or send your existing form to a Harvin webhook. Takes about five minutes."
-          status={s.sources.failing ? `${s.sources.failing} failing` : srcOk ? `${s.sources.connected} connected` : s.sources.total ? "Not verified" : "Not connected"} statusTone={s.sources.failing ? "red" : srcOk ? "green" : "amber"}
-          cta={s.sources.total ? "View sources" : "Connect a form"} onCta={() => ctx.go("connect", s.sources.total ? undefined : { new: "1" })} />
-        <SectionCard icon={FlaskConical} title="Test Configuration" body="Try a sample lead against your qualification profile and routing rules. Tests never assign leads or notify anyone."
-          status="Safe to run" statusTone="slate" cta="Test routing" onCta={() => ctx.go("routing", { test: "1" })}
-          secondary={profOk ? "Test qualification" : undefined} onSecondary={() => ctx.go("qualification")} />
-      </div>
+        <div className="flex flex-col gap-4 min-w-0">
+          <Panel title="Needs attention" meta={data.attention.length ? `${data.attention.length} open` : undefined}>
+            {data.attention.length === 0 ? (
+              <p className="px-5 py-6 text-[13px] text-slate-500">Everything is connected. New enquiries are qualified and routed automatically.</p>
+            ) : (
+              <ul>
+                {data.attention.map((a, i) => (
+                  <li key={i} className="border-t border-slate-100 first:border-t-0">
+                    <button type="button" onClick={() => ctx.go(a.tab, a.tab === "enquiries" ? { status: a.tone === "red" ? "error" : "queue" } : undefined)}
+                      className="w-full text-left flex items-start gap-3 px-5 py-3.5 hover:bg-slate-50 transition-colors group">
+                      <span className={cx("mt-[7px] w-1.5 h-1.5 rounded-full shrink-0", a.tone === "red" ? "bg-rose-500" : "bg-amber-500")} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13.5px] font-medium text-slate-900">{a.title}</span>
+                        <span className="block mt-0.5 text-[12.5px] text-slate-500 leading-snug">{a.detail}</span>
+                      </span>
+                      <ChevronRight size={15} className="shrink-0 mt-0.5 text-slate-400 group-hover:text-slate-600" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
 
-      <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
-        <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-5">
-          <div className="flex items-center justify-between mb-2"><h3 className="text-[15px] font-bold text-slate-900">Last 14 days</h3><ChartLegend items={[{ label: "Received", color: "#E7D5C3" }, { label: "Qualified", color: "#C94C1E" }]} /></div>
-          {data.days.some((d) => d.received) ? (
-            <BarChart height={220} valueLabels={false} labels={data.days.map((d) => new Date(d.day).toLocaleDateString("en-IN", { day: "numeric" }))}
-              series={[{ name: "Received", color: "#E7D5C3", values: data.days.map((d) => d.received) }, { name: "Qualified", color: "#C94C1E", values: data.days.map((d) => d.qualified) }]} />
-          ) : <p className="text-[13px] text-slate-500 py-16 text-center">No enquiries yet. They appear here as soon as a connected form sends one.</p>}
-        </div>
-        <div className="xl:col-span-3 bg-white rounded-2xl border border-slate-200/80">
-          <div className="flex items-center justify-between px-5 pt-4 pb-2"><h3 className="text-[15px] font-bold text-slate-900">Recent enquiries</h3><Btn size="sm" variant="ghost" onClick={() => ctx.go("enquiries")}>View all</Btn></div>
-          {data.recent.length === 0 ? (
-            <div className="flex flex-col items-center text-center py-12 px-6"><Inbox size={22} className="text-slate-300" /><p className="text-[13px] text-slate-500 mt-2">No enquiries received yet.</p></div>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {data.recent.map((r) => (
-                <li key={r.id}>
-                  <button type="button" onClick={() => ctx.go("enquiries", { enquiry: r.id })} className="w-full flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-left hover:bg-slate-50">
-                    <span className="min-w-0">
-                      <span className="block text-[13.5px] font-semibold text-slate-800 truncate">{r.name || r.email}</span>
-                      <span className="block text-[12px] text-slate-500 truncate">{[r.company, r.source].filter(Boolean).join(" · ")}</span>
-                    </span>
-                    <span className="flex items-center gap-3">
-                      {r.assignedName ? <span className="text-[12px] text-slate-600">→ {r.assignedName}</span> : r.inQueue ? <span className="text-[12px] text-amber-700">Manager queue</span> : null}
-                      <StatusBadge status={r.status} />
-                      <span className="text-[11.5px] text-slate-400 w-20 text-right">{ago(r.createdAt)}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <Setup steps={steps} />
+
+          <Panel title="Test your setup">
+            <div className="px-5 py-4">
+              <p className="text-[12.5px] text-slate-500 leading-relaxed">Run a sample lead through your qualification and routing rules. Tests never assign leads or notify anyone.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Btn size="sm" icon={FlaskConical} onClick={() => ctx.go("routing", { test: "1" })}>Test routing</Btn>
+                {profOk && <Btn size="sm" onClick={() => ctx.go("qualification")}>Test qualification</Btn>}
+              </div>
+            </div>
+          </Panel>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Filter, Loader2, Minus, Plus, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import {
   FIT_BUCKETS, FUNDING_STAGES, REVENUE_BUCKETS, SIZE_BUCKETS, bucketChoices,
@@ -48,13 +48,13 @@ function Box({ on }: { on: boolean }) {
 }
 
 function CountBadge({ n }: { n: number }) {
-  return <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#FEF3EE] text-[#C94C1E] text-[11px] font-bold grid place-items-center tabular-nums">{n}</span>;
+  return <span className="h-[18px] min-w-[18px] px-1 rounded bg-[#FBEEE7] text-[#C94C1E] text-[11px] font-semibold grid place-items-center tabular-nums">{n}</span>;
 }
 
 export function OptionRow({ label, count, on, onToggle }: { label: string; count?: number; on: boolean; onToggle: () => void }) {
   return (
     <button type="button" role="checkbox" aria-checked={on} onClick={onToggle}
-      className="group w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50">
+      className="group w-full flex items-center gap-2.5 px-1.5 py-1.5 rounded text-left hover:bg-slate-50">
       <Box on={on} />
       <span className={cx("flex-1 min-w-0 truncate text-[13px]", on ? "font-semibold text-slate-900" : "text-slate-700")} title={label}>{label}</span>
       {count != null && <span className={cx("text-[11.5px] tabular-nums", on ? "text-[#C94C1E] font-semibold" : "text-slate-400")}>{count.toLocaleString()}</span>}
@@ -197,21 +197,18 @@ export function Section({ title, count, open, onToggle, onClear, children }: {
   title: string; count: number; open: boolean; onToggle: () => void; onClear: () => void; children: ReactNode;
 }) {
   return (
-    <div className={cx("rounded-xl border bg-white transition-colors", open ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : count ? "border-[#E9B8A3]" : "border-slate-200 hover:border-slate-300")}>
-      <div className="flex items-center gap-2 pr-2">
-        <button type="button" onClick={onToggle} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-2 h-11 pl-3 text-left">
-          <span className={cx("flex-1 min-w-0 truncate text-[13px] font-semibold", count || open ? "text-slate-900" : "text-slate-700")}>{title}</span>
+    <div className="border-b border-slate-100 last:border-b-0">
+      <div className="flex items-center gap-1.5 pr-3">
+        <button type="button" onClick={onToggle} aria-expanded={open} className="flex-1 min-w-0 flex items-center gap-2 h-10 pl-4 text-left hover:text-slate-900">
+          <ChevronRight size={14} className={cx("shrink-0 text-slate-400 transition-transform", open && "rotate-90")} />
+          <span className={cx("flex-1 min-w-0 truncate text-[13px]", count ? "font-semibold text-slate-900" : "font-medium text-slate-700")}>{title}</span>
           {count > 0 && <CountBadge n={count} />}
         </button>
         {count > 0 && (
-          <button type="button" onClick={onClear} aria-label={`Clear ${title}`} className="w-6 h-6 rounded-md grid place-items-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={13} /></button>
+          <button type="button" onClick={onClear} aria-label={`Clear ${title}`} className="w-6 h-6 rounded grid place-items-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={13} /></button>
         )}
-        <button type="button" onClick={onToggle} aria-label={open ? `Collapse ${title}` : `Expand ${title}`}
-          className={cx("w-6 h-6 rounded-md grid place-items-center", open ? "text-[#C94C1E]" : "text-slate-400 hover:text-slate-700")}>
-          {open ? <Minus size={15} /> : <Plus size={15} />}
-        </button>
       </div>
-      {open && <div className="px-2.5 pb-3 pt-0.5 space-y-2">{children}</div>}
+      {open && <div className="px-3 pb-3 space-y-2">{children}</div>}
     </div>
   );
 }
@@ -234,30 +231,24 @@ function SidebarShell({ total, loading, onReset, onClose, className, children }:
   total: number; loading?: boolean; onReset: () => void; onClose?: () => void; className?: string; children: ReactNode;
 }) {
   return (
-    <aside className={cx("w-full lg:w-[280px] shrink-0 flex flex-col bg-white border border-slate-200 rounded-2xl overflow-hidden max-h-[70vh] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]", className)} aria-label="Filters">
-      <div className="flex items-center gap-2 h-14 px-3.5 border-b border-slate-100 shrink-0">
-        <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Filter size={15} /></span>
-        <span className="text-[14px] font-bold text-slate-900">Filters</span>
-        <span className={cx("h-6 px-2 rounded-full text-[11.5px] font-bold inline-flex items-center tabular-nums whitespace-nowrap", total ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-500")}>
-          {total} {total === 1 ? "filter" : "filters"}
-        </span>
-        {loading && <Loader2 size={14} className="animate-spin text-[#C94C1E] shrink-0" />}
+    <aside className={cx("w-full lg:w-[264px] shrink-0 flex flex-col bg-white border border-slate-200 rounded-lg overflow-hidden max-h-[70vh] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]", className)} aria-label="Filters">
+      <div className="flex items-center gap-2 h-11 px-4 border-b border-slate-200 shrink-0">
+        <span className="text-[13.5px] font-semibold text-slate-900">Filters</span>
+        {total > 0 && <span className="h-5 min-w-5 px-1.5 rounded bg-slate-900 text-white text-[11px] font-semibold grid place-items-center tabular-nums">{total}</span>}
+        {loading && <Loader2 size={13} className="animate-spin text-slate-400 shrink-0" />}
         <span className="flex-1" />
-        <button type="button" onClick={onReset} disabled={!total}
-          className={cx("inline-flex items-center gap-1 h-8 px-2 rounded-lg text-[12.5px] font-semibold", total ? "text-[#C94C1E] hover:bg-[#FEF3EE]" : "text-slate-300 cursor-default")}>
-          <RotateCcw size={13} />Reset
-        </button>
+        {total > 0 && <button type="button" onClick={onReset} className="text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear all</button>}
         {onClose && (
-          <button type="button" onClick={onClose} aria-label="Close filters" className="lg:hidden w-8 h-8 rounded-lg grid place-items-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={15} /></button>
+          <button type="button" onClick={onClose} aria-label="Close filters" className="lg:hidden w-7 h-7 rounded grid place-items-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={15} /></button>
         )}
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2">{children}</div>
+      <div className="flex-1 min-h-0 overflow-y-auto">{children}</div>
     </aside>
   );
 }
 
 function GroupLabel({ text }: { text: string }) {
-  return <p className="px-1.5 pt-2 pb-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 first:pt-0.5">{text}</p>;
+  return <p className="px-4 pt-3.5 pb-1.5 text-[12px] font-semibold text-slate-400 border-b border-slate-100">{text}</p>;
 }
 
 function useOpenSet(initial?: string[]) {
@@ -404,9 +395,9 @@ export function FilterToggleButton({ value, count, open, onClick, className }: {
   const n = count ?? (value ? countActive(value) : 0);
   return (
     <button type="button" onClick={onClick} aria-pressed={!!open} aria-label={open ? "Hide filters" : "Show filters"}
-      className={cx("h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-800 inline-flex items-center gap-2 whitespace-nowrap shrink-0 hover:bg-slate-50 transition-colors", className)}>
-      <SlidersHorizontal size={15} className="text-slate-600" />{open ? "Hide Filters" : "Show Filters"}
-      {n > 0 && <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#FEF3EE] text-[#C94C1E] text-[11px] font-bold grid place-items-center tabular-nums">{n}</span>}
+      className={cx("h-8 px-2.5 rounded-md border text-[13px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors", open ? "border-slate-300 bg-slate-50 text-slate-900" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50", className)}>
+      <SlidersHorizontal size={14} className="text-slate-500" />{open ? "Hide filters" : "Filters"}
+      {n > 0 && <span className="h-[18px] min-w-[18px] px-1 rounded bg-slate-900 text-white text-[11px] font-semibold grid place-items-center tabular-nums">{n}</span>}
     </button>
   );
 }

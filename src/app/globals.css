@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme-dark.css";
 
 :root {
   --background: #f1f5f9;
@@ -12,6 +13,25 @@
   --primary-muted: rgba(104, 0, 255, 0.08);
   --secondary: #FF6B00;
   --secondary-light: #fff2e6;
+  --warm-amber-soft: #F6E3D7;
+  --warm-ink: #1A1714;
+  --warm-ink-soft: #4A433C;
+  --warm-muted: #8A7E70;
+  --warm-beige: #F6F1E8;
+  --warm-beige-deep: #EFE6D8;
+  --warm-wash: #FBF8F3;
+  --warm-line: #E6DBCB;
+}
+
+html[data-theme="dark"] {
+  --warm-amber-soft: color-mix(in oklab, #C94C1E 24%, #16181d);
+  --warm-ink: #eceef2;
+  --warm-ink-soft: #c9ced8;
+  --warm-muted: #959cab;
+  --warm-beige: #22252c;
+  --warm-beige-deep: #2b2f37;
+  --warm-wash: #1b1e24;
+  --warm-line: #2b2f37;
 }
 
 @theme inline {

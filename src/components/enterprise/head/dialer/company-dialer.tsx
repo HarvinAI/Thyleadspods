@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Loader2, Phone, PhoneCall, PhoneIncoming, Plus, RefreshCw, UserPlus, X } from "lucide-react";
-import { PageLoader } from "@/components/page-loader";
+import { Loader2, Plus, RefreshCw, UserPlus, X } from "lucide-react";
+import { Avatar } from "@/components/enterprise/head/kit";
+import { BTN, BTN_PRIMARY, Dot, Metrics, Notice, Section } from "@/components/enterprise/head/dialer/ui";
 
 type Seat = { userId: string; active: boolean; numberIds: string[]; createdHere: boolean };
 type Member = { email: string; name: string; role: string; seat: Seat | null };
@@ -44,17 +45,13 @@ export function useCompanyDialer(actor: string) {
   return { view, error, loading, load };
 }
 
-function Note({ text, tone = "error" }: { text: string; tone?: "error" | "info" }) {
-  return <p className={`rounded-lg border px-3 py-2 text-[12.5px] ${tone === "error" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{text}</p>;
-}
-
 function Modal({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-[80] bg-slate-900/30 grid place-items-center p-4" onClick={onClose}>
-      <div className="w-full max-w-[460px] bg-white rounded-2xl shadow-2xl p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-[460px] bg-white rounded-lg border border-slate-200 shadow-xl p-5" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-[17px] font-bold text-slate-900">{title}</h3>
+            <h3 className="text-[15px] font-semibold text-slate-900">{title}</h3>
             {sub && <p className="text-[12.5px] text-slate-500 mt-0.5">{sub}</p>}
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100" aria-label="Close"><X size={16} /></button>
@@ -65,10 +62,10 @@ function Modal({ title, sub, onClose, children }: { title: string; sub?: string;
   );
 }
 
-const input = "w-full h-10 px-3 rounded-xl border border-slate-200 text-[13.5px] bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20";
-const label = "block mt-3 text-[12.5px] font-semibold text-slate-700 mb-1.5";
-const primary = "inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-60";
-const secondary = "h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700";
+const input = "w-full h-9 px-3 rounded-md border border-slate-200 text-[13px] bg-white focus:outline-none focus:border-slate-400";
+const label = "block mt-3 text-[12.5px] font-medium text-slate-700 mb-1.5";
+const primary = "inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-[var(--primary)] hover:opacity-90 text-white text-[13px] font-medium disabled:opacity-60";
+const secondary = "h-9 px-3.5 rounded-md border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50";
 
 function SeatDialog({ actor, member, onClose, onDone }: { actor: string; member: Member; onClose: () => void; onDone: () => void }) {
   const [first, ...rest] = member.name.split(" ");
@@ -126,7 +123,7 @@ export function RequestNumberDialog({ actor, onClose, onDone }: { actor: string;
         {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
       </select>
       <label className={label}>Anything we should know? (optional)</label>
-      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="e.g. how many numbers, local area code" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13.5px] resize-none" />
+      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="e.g. how many numbers, local area code" className="w-full px-3 py-2 rounded-md border border-slate-200 text-[13px] resize-none focus:outline-none focus:border-slate-400" />
       {err && <p className="mt-2 text-[12.5px] text-rose-600">{err}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" onClick={onClose} className={secondary}>Cancel</button>
@@ -139,54 +136,69 @@ export function RequestNumberDialog({ actor, onClose, onDone }: { actor: string;
 export function CompanyDialerSeats({ actorEmail }: { actorEmail: string }) {
   const { view, error, loading, load } = useCompanyDialer(actorEmail);
   const [adding, setAdding] = useState<Member | null>(null);
-  if (loading && !view) return <PageLoader />;
-  if (!view) return <Note text={error || "Couldn't load your calling setup"} />;
+  if (loading && !view) return <Loading />;
+  if (!view) return <Notice tone="error">{error || "Couldn't load your calling setup"}</Notice>;
   const left = Math.max(0, view.limit - view.used);
   const byId = new Map(view.numbers.map((n) => [n.numberId, n.number]));
+  const active = view.team.filter((m) => m.seat?.active).length;
+  const invited = view.team.filter((m) => m.seat && !m.seat.active).length;
   return (
-    <div className="space-y-3">
-      {error && <Note text={error} />}
-      <div className="flex items-center gap-3 flex-wrap">
-        <p className="text-[13px] text-slate-600">
-          {view.limit > 0 ? <><b className="text-slate-900">{view.used}</b> of <b className="text-slate-900">{view.limit}</b> calling seats used</> : "Calling seats aren't enabled for your company yet. Ask Harvin to turn them on."}
-        </p>
-        <button onClick={() => void load()} title="Refresh" className="ml-auto p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"><RefreshCw size={14} /></button>
-      </div>
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-[12.5px]">
-          <thead className="bg-slate-50 text-slate-500 text-left">
-            <tr><th className="px-3 py-2 font-semibold">Person</th><th className="px-3 py-2 font-semibold">Role</th><th className="px-3 py-2 font-semibold">Calling seat</th><th className="px-3 py-2 font-semibold">Numbers</th><th className="px-3 py-2" /></tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {view.team.map((m) => (
-              <tr key={m.email}>
-                <td className="px-3 py-2.5"><p className="font-semibold text-slate-800">{m.name}</p><p className="text-[11.5px] text-slate-400">{m.email}</p></td>
-                <td className="px-3 py-2.5 text-slate-600">{m.role}</td>
-                <td className="px-3 py-2.5">
-                  {m.seat ? (
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-semibold border ${m.seat.active ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
-                      <CheckCircle2 size={11} /> {m.seat.active ? "Active" : "Invited"}
-                    </span>
-                  ) : <span className="text-slate-400">None</span>}
-                </td>
-                <td className="px-3 py-2.5 text-slate-600 font-mono">{m.seat?.numberIds.map((id) => byId.get(id)).filter(Boolean).join(", ") || "—"}</td>
-                <td className="px-3 py-2.5 text-right">
-                  {!m.seat && view.canManage && (
-                    <button onClick={() => setAdding(m)} disabled={left === 0} title={left === 0 ? "All your calling seats are in use" : "Create a calling seat"}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#C94C1E]/40 text-[#C94C1E] text-[12px] font-semibold hover:bg-[#FEF3EE] disabled:opacity-40">
-                      <UserPlus size={13} /> Give seat
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {view.team.length === 0 && <p className="px-4 py-8 text-center text-[13px] text-slate-500">Nobody on your team yet.</p>}
-      </div>
+    <div className="space-y-4">
+      {error && <Notice tone="error">{error}</Notice>}
+      {view.limit === 0 && <Notice tone="warn">Calling seats aren&apos;t turned on for your company yet. Ask Harvin to enable them.</Notice>}
+      <Metrics items={[
+        { label: "Seats in use", value: <>{view.used}<span className="text-[15px] text-slate-400 font-normal"> / {view.limit}</span></>, sub: left > 0 ? `${left} free` : view.limit > 0 ? "All seats in use" : "None available" },
+        { label: "Active", value: active, sub: "Can make calls" },
+        { label: "Invited", value: invited, sub: "Waiting to activate" },
+        { label: "Without a seat", value: view.team.filter((m) => !m.seat).length, sub: "On your team" },
+      ]} />
+      <Section title="Team" meta={`${view.team.length} ${view.team.length === 1 ? "person" : "people"}`} flush
+        action={<button onClick={() => void load()} className={BTN}><RefreshCw size={13} />Refresh</button>}>
+        {view.team.length === 0 ? <p className="px-5 py-12 text-center text-[13px] text-slate-500">Nobody on your team yet.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-[13px]">
+              <thead>
+                <tr className="h-10 border-b border-slate-200 text-left text-[12px] text-slate-500">
+                  <th className="pl-5 pr-3 font-medium">Person</th><th className="px-3 font-medium">Role</th><th className="px-3 font-medium">Seat</th><th className="px-3 font-medium">Calls out from</th><th className="pl-3 pr-5" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {view.team.map((m) => (
+                  <tr key={m.email} className="h-[52px] hover:bg-slate-50">
+                    <td className="pl-5 pr-3">
+                      <span className="inline-flex items-center gap-2.5 min-w-0">
+                        <Avatar name={m.name} size={28} />
+                        <span className="min-w-0"><span className="block font-medium text-slate-900 truncate">{m.name}</span><span className="block text-[11.5px] text-slate-500 truncate">{m.email}</span></span>
+                      </span>
+                    </td>
+                    <td className="px-3 text-slate-600 capitalize">{m.role}</td>
+                    <td className="px-3">
+                      {m.seat
+                        ? <span className="inline-flex items-center gap-1.5 text-slate-800"><Dot className={m.seat.active ? "bg-emerald-500" : "bg-amber-500"} />{m.seat.active ? "Active" : "Invited"}</span>
+                        : <span className="text-slate-400">No seat</span>}
+                    </td>
+                    <td className="px-3 text-slate-700 tabular-nums">{m.seat?.numberIds.map((id) => byId.get(id)).filter(Boolean).join(", ") || <span className="text-slate-400">—</span>}</td>
+                    <td className="pl-3 pr-5 text-right">
+                      {!m.seat && view.canManage && (
+                        <button onClick={() => setAdding(m)} disabled={left === 0} title={left === 0 ? "All your calling seats are in use" : "Create a calling seat"} className={BTN}>
+                          <UserPlus size={13} />Give seat
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
       {adding && <SeatDialog actor={actorEmail} member={adding} onClose={() => setAdding(null)} onDone={() => { setAdding(null); void load(); }} />}
     </div>
   );
+}
+
+function Loading() {
+  return <div className="space-y-4" aria-busy><div className="h-[96px] rounded-lg skln" /><div className="h-[320px] rounded-lg skln" /></div>;
 }
 
 function AssignCell({ actor, n, people, direction, canManage, onDone }: { actor: string; n: Num; people: Member[]; direction: "outbound" | "inbound"; canManage: boolean; onDone: (err: string) => void }) {
@@ -204,14 +216,14 @@ function AssignCell({ actor, n, people, direction, canManage, onDone }: { actor:
     <div className="flex flex-wrap items-center gap-1">
       {holders.length === 0 && <span className="text-slate-400">{direction === "inbound" ? "Nobody rings" : "Nobody"}</span>}
       {holders.map((e) => (
-        <span key={e} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11.5px]">
+        <span key={e} className="inline-flex items-center gap-1 h-6 px-2 rounded bg-slate-100 text-slate-700 text-[12px]">
           {nameOf(e)}
           {canManage && <button disabled={busy} onClick={() => void change(e, "remove")} className="text-slate-400 hover:text-rose-600" aria-label={`Remove ${nameOf(e)}`}><X size={11} /></button>}
         </span>
       ))}
       {canManage && free.length > 0 && (direction === "outbound" || holders.length === 0) && (
         <select value="" disabled={busy} onChange={(e) => e.target.value && void change(e.target.value, "add")}
-          className="h-7 px-1.5 rounded-md border border-slate-200 text-[11.5px] text-slate-600 bg-white">
+          className="h-6 px-1.5 rounded border border-dashed border-slate-300 text-[12px] text-slate-600 bg-white">
           <option value="">+ Add</option>
           {free.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
         </select>
@@ -225,63 +237,57 @@ export function CompanyDialerNumbers({ actorEmail, readOnly = false }: { actorEm
   const { view, error, loading, load } = useCompanyDialer(actorEmail);
   const [asking, setAsking] = useState(false);
   const [actionErr, setActionErr] = useState("");
-  if (loading && !view) return <PageLoader />;
-  if (!view) return <Note text={error || "Couldn't load your calling setup"} />;
+  if (loading && !view) return <Loading />;
+  if (!view) return <Notice tone="error">{error || "Couldn't load your calling setup"}</Notice>;
   const canManage = view.canManage && !readOnly;
   const pending = view.requests.filter((r) => r.pending);
   const withSeat = view.team.filter((m) => m.seat);
+  const done = (e: string) => { setActionErr(e); void load(); };
   return (
-    <div className="space-y-3">
-      {error && <Note text={error} />}
-      {actionErr && <Note text={actionErr} />}
-      <div className="flex items-center gap-3 flex-wrap">
-        <p className="text-[13px] text-slate-600"><b className="text-slate-900">{view.numbers.length}</b> number{view.numbers.length === 1 ? "" : "s"} for your company</p>
-        <button onClick={() => void load()} title="Refresh" className="ml-auto p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"><RefreshCw size={14} /></button>
-        {!view.demo && (
-          <button onClick={() => setAsking(true)} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold">
-            <Plus size={14} /> Buy a number
-          </button>
-        )}
-      </div>
+    <div className="space-y-4">
+      {error && <Notice tone="error">{error}</Notice>}
+      {actionErr && <Notice tone="error">{actionErr}</Notice>}
       {pending.length > 0 && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 space-y-1">
+        <Notice tone="good">
           {pending.map((r) => (
-            <p key={r.id} className="flex items-start gap-2 text-[12.5px] text-emerald-800">
-              <CheckCircle2 size={14} className="shrink-0 mt-0.5" />
-              {r.byName || r.by} asked for a {r.country} number{r.at ? ` on ${day(r.at)}` : ""}. Harvin will add it here once it&apos;s ready.
-            </p>
+            <p key={r.id}>{r.byName || r.by} asked for a {r.country} number{r.at ? ` on ${day(r.at)}` : ""}. Harvin adds it here once it&apos;s ready.</p>
           ))}
-        </div>
+        </Notice>
       )}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <Section title="Numbers" meta={`${view.numbers.length} for your company`} flush
+        action={<>
+          <button onClick={() => void load()} className={BTN}><RefreshCw size={13} />Refresh</button>
+          {!view.demo && <button onClick={() => setAsking(true)} className={BTN_PRIMARY}><Plus size={13} />Request a number</button>}
+        </>}>
         {view.numbers.length === 0 ? (
-          <div className="px-4 py-10 text-center">
-            <span className="mx-auto w-11 h-11 rounded-full bg-[#FFF5EC] text-[#C94C1E] grid place-items-center"><PhoneCall size={18} /></span>
-            <p className="mt-3 text-[14px] font-semibold text-slate-800">No numbers yet</p>
-            <p className="mt-1 text-[12.5px] text-slate-500">Request one and the Harvin team will set it up for your company.</p>
+          <div className="px-5 py-14 text-center">
+            <p className="text-[13.5px] text-slate-700">No numbers yet</p>
+            <p className="mt-1 text-[12.5px] text-slate-500">Request one and the Harvin team sets it up for your company.</p>
           </div>
         ) : (
-          <table className="w-full text-[12.5px]">
-            <thead className="bg-slate-50 text-slate-500 text-left">
-              <tr>
-                <th className="px-3 py-2 font-semibold">Number</th>
-                <th className="px-3 py-2 font-semibold"><span className="inline-flex items-center gap-1"><Phone size={12} /> Calls out from it</span></th>
-                <th className="px-3 py-2 font-semibold"><span className="inline-flex items-center gap-1"><PhoneIncoming size={12} /> Rings when called</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {view.numbers.map((n) => (
-                <tr key={n.numberId}>
-                  <td className="px-3 py-2.5"><p className="font-mono text-slate-800">{n.number}</p>{n.name && <p className="text-[11.5px] text-slate-400">{n.name}</p>}</td>
-                  <td className="px-3 py-2.5"><AssignCell actor={actorEmail} n={n} people={withSeat} direction="outbound" canManage={canManage} onDone={(e) => { setActionErr(e); void load(); }} /></td>
-                  <td className="px-3 py-2.5"><AssignCell actor={actorEmail} n={n} people={withSeat} direction="inbound" canManage={canManage} onDone={(e) => { setActionErr(e); void load(); }} /></td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-[13px]">
+              <thead>
+                <tr className="h-10 border-b border-slate-200 text-left text-[12px] text-slate-500">
+                  <th className="pl-5 pr-3 font-medium">Number</th>
+                  <th className="px-3 font-medium">Calls out from it</th>
+                  <th className="pl-3 pr-5 font-medium">Rings when called</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {view.numbers.map((n) => (
+                  <tr key={n.numberId} className="hover:bg-slate-50">
+                    <td className="pl-5 pr-3 py-3"><p className="text-slate-900 font-medium tabular-nums">{n.number}</p>{n.name && <p className="text-[11.5px] text-slate-500">{n.name}</p>}</td>
+                    <td className="px-3 py-3"><AssignCell actor={actorEmail} n={n} people={withSeat} direction="outbound" canManage={canManage} onDone={done} /></td>
+                    <td className="pl-3 pr-5 py-3"><AssignCell actor={actorEmail} n={n} people={withSeat} direction="inbound" canManage={canManage} onDone={done} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
-      {canManage && view.numbers.length > 0 && withSeat.length === 0 && <Note tone="info" text="Give teammates a calling seat under Users before assigning numbers to them." />}
+      </Section>
+      {canManage && view.numbers.length > 0 && withSeat.length === 0 && <Notice>Give teammates a calling seat before assigning numbers to them.</Notice>}
       {asking && <RequestNumberDialog actor={actorEmail} onClose={() => setAsking(false)} onDone={() => { setAsking(false); void load(); }} />}
     </div>
   );

@@ -82,14 +82,31 @@ export async function addDnc(ctx: Ctx, rows: Array<{ projectId: string; domain: 
 export function FilterSelect({ label, value, onChange, options, allLabel, width }: { label: string; value: string; onChange: (v: string) => void; options: Array<{ value: string; label?: string; count?: number }>; allLabel: string; width?: number }) {
   const on = !!value;
   return (
-    <label className={cx("relative inline-flex items-center h-10 rounded-xl border bg-white text-[13px] transition-colors", on ? "border-[#E9B8A3] bg-[#FFFAF7]" : "border-slate-200 hover:border-slate-300")} style={{ width: width || 176 }}>
-      <span className="pl-3 pr-1 text-slate-500 whitespace-nowrap">{label}:</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={cx("appearance-none bg-transparent pr-8 pl-0.5 h-full min-w-0 w-full flex-1 truncate font-semibold focus:outline-none cursor-pointer", on ? "text-[#C94C1E]" : "text-slate-800")}>
+    <label className={cx("relative inline-flex items-center h-8 rounded-md border bg-white text-[13px] transition-colors", on ? "border-slate-400" : "border-slate-200 hover:border-slate-300")} style={{ width: width || 176 }}>
+      <span className="pl-2.5 pr-1 text-slate-500 whitespace-nowrap">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={cx("appearance-none bg-transparent pr-7 pl-0.5 h-full min-w-0 w-full flex-1 truncate font-medium focus:outline-none cursor-pointer", on ? "text-slate-900" : "text-slate-800")}>
         <option value="">{allLabel}</option>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label || o.value}{o.count != null ? ` (${o.count.toLocaleString()})` : ""}</option>)}
       </select>
-      <ChevronDown size={14} className="absolute right-2.5 text-slate-400 pointer-events-none" />
+      <ChevronDown size={14} className="absolute right-2 text-slate-400 pointer-events-none" />
     </label>
+  );
+}
+
+export function ViewTabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: Array<{ key: T; label: string; count?: number }> }) {
+  return (
+    <div className="flex items-end gap-5 px-4 border-b border-slate-200" role="tablist">
+      {tabs.map((t) => {
+        const on = value === t.key;
+        return (
+          <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.key)}
+            className={cx("inline-flex items-center gap-1.5 h-11 -mb-px border-b-2 text-[13.5px] whitespace-nowrap transition-colors", on ? "border-slate-900 text-slate-900 font-semibold" : "border-transparent text-slate-500 font-medium hover:text-slate-800")}>
+            {t.label}
+            <span className={cx("tabular-nums text-[12.5px]", on ? "text-slate-500" : "text-slate-400")}>{t.count == null ? "" : t.count.toLocaleString()}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -160,10 +177,10 @@ export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string })
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="inline-flex items-center p-1 rounded-xl border border-slate-200 bg-white" role="tablist" aria-label="Database">
-          {(["accounts", "leads"] as const).map((k) => (
+        <div className="inline-flex items-center p-0.5 rounded-md bg-slate-100" role="tablist" aria-label="Search">
+          {([["accounts", "Companies"], ["leads", "People"]] as const).map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
-              className={cx("h-9 px-5 rounded-lg text-[13.5px] font-semibold capitalize transition-colors", kind === k ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900")}>{k}</button>
+              className={cx("h-7 px-4 rounded text-[13px] font-medium transition-colors", kind === k ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "text-slate-500 hover:text-slate-900")}>{label}</button>
           ))}
         </div>
       </div>
@@ -283,11 +300,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
 
   return (
     <div>
-      {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
-      <div className="flex flex-wrap items-stretch gap-3 mb-4">
-        <DbStat label="Total companies discovered" value={st?.all} active={view.state === "all"} onClick={() => setV("state", "all")} />
-        <DbStat label="Net New" value={st?.netNew} active={view.state === ""} onClick={() => setV("state", "")} tone="text-[#C94C1E]" />
-      </div>
+      {error && <p className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
 
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
       {sideOpen && (
@@ -300,23 +313,25 @@ function Accounts({ ctx }: { ctx: Ctx }) {
               body: <div className="-mx-1 px-1">{(data.options.owners || []).map((o) => <OptionRow key={o.email} label={o.name} on={panel.owner === o.email} onToggle={() => setPanelKey("owner", panel.owner === o.email ? "" : o.email)} />)}</div> }] : []),
           ]} />
       )}
-      <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <section className="flex-1 min-w-0 bg-white rounded-lg border border-slate-200">
+        <ViewTabs value={view.state === "all" ? "all" : view.state === "" ? "new" : "other"} onChange={(k) => { if (k === "all") setV("state", "all"); else if (k === "new") setV("state", ""); }}
+          tabs={[{ key: "new", label: "Net new", count: st?.netNew }, { key: "all", label: "All companies", count: st?.all }]} />
         {selected.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-[#F6D3C4] bg-[#FFFAF7] min-h-[65px]">
-            <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length.toLocaleString()} selected</span>
-            <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} className="h-9 px-3 text-[12.5px]">Add to Target List</Btn>
-            <EnrichCompanies actor={ctx.actor} label="Enrich Signal" companies={selected.map((r) => ({ domain: r.domain, name: r.name }))} />
-            <EnrichColumnsButton className="h-9" added={[]} accounts={selected.length} scope="the accounts you selected" onEnrich={enrichColumns} />
-            <Btn onClick={() => bulk("rejected", selected)} busy={busy === "rejected"} icon={<Ban size={14} />} className="h-9 px-3 text-[12.5px]">Reject</Btn>
-            <Btn onClick={() => bulk("archived", selected)} busy={busy === "archived"} icon={<Archive size={14} />} className="h-9 px-3 text-[12.5px]">Archive</Btn>
-            <Btn onClick={() => setExportOpen(true)} icon={<Download size={14} />} className="h-9 px-3 text-[12.5px]">Export</Btn>
-            <Btn variant="danger" onClick={async () => { setBusy("dnc"); if (await addDnc(ctx, selected)) setChecked(new Map()); setBusy(""); }} busy={busy === "dnc"} icon={<ShieldBan size={14} />} className="h-9 px-3 text-[12.5px]">Add to DNC</Btn>
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 bg-slate-50 min-h-[53px]">
+            <span className="text-[13px] font-semibold text-slate-900 mr-2 tabular-nums">{selected.length.toLocaleString()} selected</span>
+            <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} size="sm">Add to Target List</Btn>
+            <EnrichCompanies actor={ctx.actor} size="sm" label="Enrich Signal" companies={selected.map((r) => ({ domain: r.domain, name: r.name }))} />
+            <EnrichColumnsButton size="sm" added={[]} accounts={selected.length} scope="the accounts you selected" onEnrich={enrichColumns} />
+            <Btn onClick={() => bulk("rejected", selected)} busy={busy === "rejected"} icon={<Ban size={14} />} size="sm">Reject</Btn>
+            <Btn onClick={() => bulk("archived", selected)} busy={busy === "archived"} icon={<Archive size={14} />} size="sm">Archive</Btn>
+            <Btn onClick={() => setExportOpen(true)} icon={<Download size={14} />} size="sm">Export</Btn>
+            <Btn variant="danger" onClick={async () => { setBusy("dnc"); if (await addDnc(ctx, selected)) setChecked(new Map()); setBusy(""); }} busy={busy === "dnc"} icon={<ShieldBan size={14} />} size="sm">Add to DNC</Btn>
             <button type="button" onClick={() => setChecked(new Map())} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800"><X size={14} />Clear selection</button>
           </div>
         ) : (
-        <div className="flex flex-wrap items-center gap-1.5 px-4 py-3 border-b border-slate-100 min-h-[65px]">
+        <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 min-h-[53px]">
           <FilterToggleButton count={countActive(filters) + moreCount} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
-          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white flex-1 min-w-[140px] max-w-[240px] focus-within:border-[#C94C1E]">
+          <label className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-slate-200 bg-white flex-1 min-w-[140px] max-w-[260px] focus-within:border-slate-400">
             <Search size={15} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
@@ -326,11 +341,11 @@ function Accounts({ ctx }: { ctx: Ctx }) {
             options={[{ value: "strong", label: "Strong fit", count: st?.strong }, { value: "medium", label: "Medium fit", count: st?.medium }, { value: "low", label: "Low fit", count: st?.low }]} />
           <FilterSelect label="Show" value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All" : "Net new"} width={140}
             options={[{ value: "all", label: "All companies" }, { value: "active", label: "In Target List" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
-          {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setFilters({}); setBuild(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+          {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setFilters({}); setBuild(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
           <div className="ml-auto flex items-center gap-1.5">
-            <EnrichColumnsButton align="right" added={[]} accounts={data?.total || 0} scope="every account matching your filters" onEnrich={enrichColumns} />
+            <EnrichColumnsButton size="sm" align="right" added={[]} accounts={data?.total || 0} scope="every account matching your filters" onEnrich={enrichColumns} />
             <div className="relative">
-              <Btn onClick={() => setExportOpen(true)} icon={<Download size={15} />} className="h-10 px-3" title="1 credit per account, once">Export</Btn>
+              <Btn onClick={() => setExportOpen(true)} icon={<Download size={14} />} size="sm" title="1 credit per account, once">Export</Btn>
             </div>
           </div>
         </div>
@@ -338,14 +353,14 @@ function Accounts({ ctx }: { ctx: Ctx }) {
 
         )}
         {chips.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50/50">
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-slate-200">
             {chips.map((ch) => (
-              <span key={ch.id} className="inline-flex items-center gap-1.5 h-8 pl-3 pr-1.5 rounded-full border border-[#F0C9B5] bg-[#FFFAF7] text-[12.5px] font-medium text-slate-800">
+              <span key={ch.id} className="inline-flex items-center gap-1 h-7 pl-2.5 pr-1 rounded-md bg-slate-100 text-[12.5px] font-medium text-slate-800">
                 {ch.label}
-                <button type="button" onClick={() => applyFilters(ch.remove())} aria-label={`Remove ${ch.label}`} className="w-5 h-5 grid place-items-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700"><X size={12} /></button>
+                <button type="button" onClick={() => applyFilters(ch.remove())} aria-label={`Remove ${ch.label}`} className="w-5 h-5 grid place-items-center rounded text-slate-400 hover:bg-white hover:text-slate-700"><X size={12} /></button>
               </span>
             ))}
-            <button type="button" onClick={() => applyFilters({})} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
+            <button type="button" onClick={() => applyFilters({})} className="ml-1 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear all</button>
           </div>
         )}
         <SelectAllBar pageCount={rows.length} total={data?.total || 0} allPicked={checked.size >= (data?.total || 0)} selectedCount={rows.filter((r) => checked.has(key(r))).length === rows.length ? checked.size : 0}
@@ -385,17 +400,18 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                   const inTal = r.state === "active";
                   const hq = r.hq || r.location || (show("country") ? "" : r.country);
                   return (
-                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer transition-colors", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
+                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer", on ? "bg-[#FFF8F4]" : "hover:bg-slate-50")}>
                       <td className={stickyTd(0, on)}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} /></td>
                       <td className={stickyTd(1, on)} style={cw.colStyle("name")}>
-                        <span className="flex items-center gap-3 min-w-0">
-                          <Logo domain={r.domain} name={r.name} size={32} rounded="rounded-lg" />
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Logo domain={r.domain} name={r.name} size={28} rounded="rounded-md" />
                           <span className="min-w-0">
-                            <span className="flex items-center gap-2"><span className="font-semibold text-slate-900 truncate max-w-[220px]">{r.name}</span><CompanyLinks linkedin={r.linkedin} domain={r.domain} name={r.name} />{inTal && <span className="shrink-0 h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center">TAL</span>}</span>
+                            <span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[220px]">{r.name}</span><CompanyLinks linkedin={r.linkedin} domain={r.domain} name={r.name} /></span>
+                            <span className="flex items-center gap-1.5 text-[12px] text-slate-500"><span className="truncate max-w-[200px]">{r.domain}</span>{inTal && <span className="shrink-0 inline-flex items-center gap-1 text-emerald-700"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Target List</span>}</span>
                           </span>
                         </span>
                       </td>
-                      <td className={tdCls} style={cw.colStyle("fit")}><ScorePill n={r.score} reason={r.reason || ""} /></td>
+                      <td className={tdCls} style={cw.colStyle("fit")}><ScorePill n={r.score} size={32} reason={r.reason || ""} /></td>
                       {show("industry") && (
                       <td className={cx(tdCls, "max-w-[200px]")} style={cw.colStyle("industry")}>
                         {r.industry || r.category ? <span className="block min-w-0"><span className="block truncate text-slate-800">{r.industry || r.category}</span>{r.industry && r.category && r.category !== r.industry && <span className="block truncate text-[12px] text-slate-400">{r.category}</span>}</span> : dash}

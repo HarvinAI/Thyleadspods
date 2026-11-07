@@ -257,12 +257,12 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
   return (
     <div ref={wrap} className="relative">
       <div onClick={() => setOpen(true)}
-        className={cx("min-h-[52px] w-full flex flex-wrap items-center gap-2 pl-2.5 pr-10 py-2 rounded-xl border bg-white cursor-text transition-colors",
-          open ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
+        className={cx("min-h-[40px] w-full flex flex-wrap items-center gap-1.5 pl-2 pr-9 py-1.5 rounded-md border bg-white cursor-text transition-colors",
+          open ? "border-slate-400 ring-2 ring-slate-200" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
         {value.map((v) => (
-          <span key={v} className="inline-flex items-center gap-1.5 h-8 pl-3 pr-2 rounded-lg bg-indigo-50 text-indigo-700 text-[13px] font-semibold">
+          <span key={v} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded bg-slate-100 text-slate-800 text-[12.5px] font-medium">
             {v}
-            <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((x) => x !== v)); }} className="p-0.5 rounded hover:bg-indigo-100"><X size={13} /></button>
+            <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((x) => x !== v)); }} className="p-0.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200"><X size={12} /></button>
           </span>
         ))}
         <input value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
@@ -272,11 +272,11 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
             if (e.key === "Escape") setOpen(false);
           }}
           placeholder={value.length ? "" : placeholder}
-          className="flex-1 min-w-[110px] h-8 px-1 text-[13.5px] bg-transparent focus:outline-none placeholder:text-slate-400" />
-        <ChevronDown size={16} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          className="flex-1 min-w-[110px] h-6 px-1 text-[13px] bg-transparent focus:outline-none placeholder:text-slate-400" />
+        <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
       </div>
       {open && (list.length > 0 || q.trim()) && (
-        <div className="absolute z-30 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5 max-h-64 overflow-auto">
+        <div className="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-md shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1 max-h-64 overflow-auto">
           {q.trim() && !options.some((o) => o.toLowerCase() === needle) && (
             <button type="button" onClick={() => add(q)} className="w-full flex items-center gap-2 px-3.5 py-2 text-[13px] text-[#C94C1E] font-semibold hover:bg-slate-50 text-left">
               <Plus size={14} />{addLabel || "Add"} “{q.trim()}”
@@ -302,8 +302,8 @@ export function EmptyState({ icon, title, body, action }: { icon: ReactNode; tit
   );
 }
 
-export function Btn({ children, onClick, variant = "outline", icon, disabled, busy, className, title }: {
-  children: ReactNode; onClick?: () => void; variant?: "primary" | "outline" | "danger" | "soft"; icon?: ReactNode; disabled?: boolean; busy?: boolean; className?: string; title?: string;
+export function Btn({ children, onClick, variant = "outline", icon, disabled, busy, className, title, size = "md" }: {
+  children: ReactNode; onClick?: () => void; variant?: "primary" | "outline" | "danger" | "soft"; icon?: ReactNode; disabled?: boolean; busy?: boolean; className?: string; title?: string; size?: "md" | "sm";
 }) {
   const cls = variant === "primary" ? "bg-[#C94C1E] text-white border-[#C94C1E] hover:bg-[#A93D18] shadow-sm"
     : variant === "danger" ? "bg-white text-rose-600 border-rose-200 hover:bg-rose-50"
@@ -311,7 +311,7 @@ export function Btn({ children, onClick, variant = "outline", icon, disabled, bu
         : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300";
   return (
     <button type="button" onClick={onClick} disabled={disabled || busy} title={title}
-      className={cx("inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border text-[13.5px] font-semibold transition-colors disabled:opacity-50 whitespace-nowrap", cls, className)}>
+      className={cx("inline-flex items-center justify-center border font-semibold transition-colors disabled:opacity-50 whitespace-nowrap", size === "sm" ? "gap-1.5 h-8 px-2.5 rounded-md text-[12.5px]" : "gap-2 h-10 px-4 rounded-xl text-[13.5px]", cls, className)}>
       {busy ? <span className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" /> : icon}{children}
     </button>
   );
@@ -332,19 +332,19 @@ export function UsageBar({ used, limit, compact }: { used: number; limit: number
 }
 
 export function TableShell({ children }: { children: ReactNode }) {
-  return <div className="overflow-auto max-h-[calc(100vh-180px)]">{children}</div>;
+  return <div className="overflow-auto max-h-[calc(100vh-230px)]">{children}</div>;
 }
 
-export const thCls = "sticky top-0 z-10 px-5 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap bg-slate-50 shadow-[inset_0_-1px_0_#e2e8f0]";
+export const thCls = "sticky top-0 z-10 px-4 h-10 text-left text-[12.5px] font-medium text-slate-500 whitespace-nowrap bg-white shadow-[inset_0_-1px_0_var(--color-slate-200)]";
 
-const stickyBase = "sticky top-0 z-20 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap bg-slate-50";
+const stickyBase = "sticky top-0 z-20 h-10 text-left text-[12.5px] font-medium text-slate-500 whitespace-nowrap bg-white";
 export function stickyTh(col: 0 | 1, extra?: string) {
-  return cx(stickyBase, col === 0 ? "left-0 w-12 min-w-[48px] max-w-[48px] px-4 shadow-[inset_0_-1px_0_#e2e8f0]" : "left-12 px-5 shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]", extra);
+  return cx(stickyBase, col === 0 ? "left-0 w-11 min-w-[44px] max-w-[44px] pl-4 pr-1 shadow-[inset_0_-1px_0_var(--color-slate-200)]" : "left-11 px-4 shadow-[inset_-1px_0_0_var(--color-slate-100),inset_0_-1px_0_var(--color-slate-200)]", extra);
 }
 export function stickyTd(col: 0 | 1, selected?: boolean, extra?: string) {
-  return cx("sticky z-[5] py-3.5 text-[13.5px] text-slate-700 border-b border-slate-100 align-middle",
-    col === 0 ? "left-0 w-12 min-w-[48px] max-w-[48px] px-4" : "left-12 px-5 shadow-[inset_-1px_0_0_#e2e8f0]",
-    selected ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50", extra);
+  return cx("sticky z-[5] py-2.5 text-[13px] text-slate-700 border-b border-slate-100 align-middle",
+    col === 0 ? "left-0 w-11 min-w-[44px] max-w-[44px] pl-4 pr-1" : "left-11 px-4 shadow-[inset_-1px_0_0_var(--color-slate-100)]",
+    selected ? "bg-[#FFF8F4]" : "bg-white group-hover:bg-slate-50", extra);
 }
 
 export function useColumnWidths(tableKey: string) {
@@ -469,14 +469,14 @@ export function PersonAvatar({ photo, name, seed, size = 32, className }: { phot
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={src} alt={name} width={size} height={size} onError={() => setFailed(true)} className={cx("rounded-full object-cover border border-slate-200 shrink-0 bg-slate-100", className)} style={{ width: size, height: size }} />;
 }
-export const tdCls = "px-5 py-3.5 text-[13.5px] text-slate-700 border-b border-slate-100 align-middle";
+export const tdCls = "px-4 py-2.5 text-[13px] text-slate-700 border-b border-slate-100 align-middle";
 
 export function SelectAllBar({ pageCount, total, allPicked, selectedCount, busy, onSelectAll, onClear, noun = "accounts" }: {
   pageCount: number; total: number; allPicked: boolean; selectedCount: number; busy?: boolean; onSelectAll: () => void; onClear: () => void; noun?: string;
 }) {
   if (total <= pageCount || selectedCount < pageCount) return null;
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-2 bg-slate-50 border-b border-slate-100 text-[13px] text-slate-700">
+    <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 bg-slate-50 border-b border-slate-100 text-[12.5px] text-slate-700">
       {selectedCount >= total ? (
         <>All <b className="tabular-nums">{total.toLocaleString()}</b> {noun} are selected.<button type="button" onClick={onClear} className="font-semibold text-[#C94C1E] hover:underline">Clear selection</button></>
       ) : (
@@ -489,7 +489,7 @@ export function SelectAllBar({ pageCount, total, allPicked, selectedCount, busy,
 
 type EnrichTally = { done: number; found: number; none: number; skipped: number; failed: number };
 
-export function EnrichCompanies({ actor, companies, className, label = "Enrich" }: { actor: string; companies: Array<{ domain: string; name: string }>; className?: string; label?: string }) {
+export function EnrichCompanies({ actor, companies, className, label = "Enrich", size }: { actor: string; companies: Array<{ domain: string; name: string }>; className?: string; label?: string; size?: "md" | "sm" }) {
   const [open, setOpen] = useState(false);
   const [signals, setSignals] = useState(true);
   const [phase, setPhase] = useState<"setup" | "running" | "done">("setup");
@@ -530,7 +530,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich" 
   const pct = n ? Math.round((tally.done / n) * 100) : 0;
   return (
     <>
-      <Btn onClick={() => setOpen(true)} disabled={n === 0} icon={<Radar size={14} />} className={className || "h-9 px-3 text-[12.5px]"}>{label}</Btn>
+      <Btn onClick={() => setOpen(true)} disabled={n === 0} icon={<Radar size={14} />} size={size} className={size === "sm" ? className : className || "h-9 px-3 text-[12.5px]"}>{label}</Btn>
       {open && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-[2px] grid place-items-center p-4" onClick={close}>
           <div className="w-full max-w-[520px] rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Enrich ${n} companies`}>
@@ -583,8 +583,8 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich" 
 
 const creditText = (n: number) => (n === 0 ? "Free" : `${n.toLocaleString()} credit${n === 1 ? "" : "s"} / account`);
 
-export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = "left", className, disabled, disabledNote }: {
-  added: string[]; accounts: number; scope: string; onEnrich: (keys: string[]) => Promise<boolean>; align?: "left" | "right"; className?: string; disabled?: boolean; disabledNote?: string;
+export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = "left", className, disabled, disabledNote, size = "md" }: {
+  added: string[]; accounts: number; scope: string; onEnrich: (keys: string[]) => Promise<boolean>; align?: "left" | "right"; className?: string; disabled?: boolean; disabledNote?: string; size?: "md" | "sm";
 }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -606,8 +606,8 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   return (
     <div className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-        className={cx("px-3.5 rounded-xl border text-[13.5px] font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors", open ? "border-[#C94C1E] bg-[#FFFAF7] text-[#C94C1E]" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", className || "h-10")}>
-        <Sparkles size={15} className="text-[#C94C1E]" />Enrichment
+        className={cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[#C94C1E] bg-[#FFFAF7] text-[#C94C1E]" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
+        <Sparkles size={size === "sm" ? 14 : 15} className="text-[#C94C1E]" />Enrichment
         {added.length > 0 && <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#FEF3EE] text-[#C94C1E] text-[11px] font-bold grid place-items-center tabular-nums">{added.length}</span>}
         <ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
       </button>

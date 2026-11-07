@@ -1,0 +1,459 @@
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0f1114;
+  --foreground: #eceef2;
+  --surface: #16181d;
+  --surface-hover: #1b1e24;
+  --border: #2b2f37;
+  --border-subtle: #22252c;
+  --primary-light: color-mix(in oklab, #C94C1E 16%, #16181d);
+  --secondary-light: color-mix(in oklab, #FF6B00 16%, #16181d);
+  --color-white: #16181d;
+  --color-slate-50: #1b1e24;
+  --color-slate-100: #22252c;
+  --color-slate-200: #2b2f37;
+  --color-slate-300: #3a3f49;
+  --color-slate-400: #6e7683;
+  --color-slate-500: #959cab;
+  --color-slate-600: #b1b7c3;
+  --color-slate-700: #c9ced8;
+  --color-slate-800: #dfe2e8;
+  --color-slate-900: #eceef2;
+  --color-slate-950: #f6f7f9;
+  --color-gray-50: #1b1e24;
+  --color-gray-100: #22252c;
+  --color-gray-200: #2b2f37;
+  --color-gray-300: #3a3f49;
+  --color-gray-400: #6e7683;
+  --color-gray-500: #959cab;
+  --color-gray-600: #b1b7c3;
+  --color-gray-700: #c9ced8;
+  --color-gray-800: #dfe2e8;
+  --color-gray-900: #eceef2;
+  --color-gray-950: #f6f7f9;
+  --color-zinc-50: #1b1e24;
+  --color-zinc-100: #22252c;
+  --color-zinc-200: #2b2f37;
+  --color-zinc-300: #3a3f49;
+  --color-zinc-400: #6e7683;
+  --color-zinc-500: #959cab;
+  --color-zinc-600: #b1b7c3;
+  --color-zinc-700: #c9ced8;
+  --color-zinc-800: #dfe2e8;
+  --color-zinc-900: #eceef2;
+  --color-zinc-950: #f6f7f9;
+  --color-neutral-50: #1b1e24;
+  --color-neutral-100: #22252c;
+  --color-neutral-200: #2b2f37;
+  --color-neutral-300: #3a3f49;
+  --color-neutral-400: #6e7683;
+  --color-neutral-500: #959cab;
+  --color-neutral-600: #b1b7c3;
+  --color-neutral-700: #c9ced8;
+  --color-neutral-800: #dfe2e8;
+  --color-neutral-900: #eceef2;
+  --color-neutral-950: #f6f7f9;
+  --color-stone-50: #1b1e24;
+  --color-stone-100: #22252c;
+  --color-stone-200: #2b2f37;
+  --color-stone-300: #3a3f49;
+  --color-stone-400: #6e7683;
+  --color-stone-500: #959cab;
+  --color-stone-600: #b1b7c3;
+  --color-stone-700: #c9ced8;
+  --color-stone-800: #dfe2e8;
+  --color-stone-900: #eceef2;
+  --color-stone-950: #f6f7f9;
+  --color-red-50: color-mix(in oklab, oklch(63.7% 0.237 25.331) 13%, #16181d);
+  --color-red-100: color-mix(in oklab, oklch(63.7% 0.237 25.331) 20%, #16181d);
+  --color-red-200: color-mix(in oklab, oklch(63.7% 0.237 25.331) 32%, #16181d);
+  --color-red-300: color-mix(in oklab, oklch(63.7% 0.237 25.331) 50%, #16181d);
+  --color-orange-50: color-mix(in oklab, oklch(70.5% 0.213 47.604) 13%, #16181d);
+  --color-orange-100: color-mix(in oklab, oklch(70.5% 0.213 47.604) 20%, #16181d);
+  --color-orange-200: color-mix(in oklab, oklch(70.5% 0.213 47.604) 32%, #16181d);
+  --color-orange-300: color-mix(in oklab, oklch(70.5% 0.213 47.604) 50%, #16181d);
+  --color-amber-50: color-mix(in oklab, oklch(76.9% 0.188 70.08) 13%, #16181d);
+  --color-amber-100: color-mix(in oklab, oklch(76.9% 0.188 70.08) 20%, #16181d);
+  --color-amber-200: color-mix(in oklab, oklch(76.9% 0.188 70.08) 32%, #16181d);
+  --color-amber-300: color-mix(in oklab, oklch(76.9% 0.188 70.08) 50%, #16181d);
+  --color-yellow-50: color-mix(in oklab, oklch(79.5% 0.184 86.047) 13%, #16181d);
+  --color-yellow-100: color-mix(in oklab, oklch(79.5% 0.184 86.047) 20%, #16181d);
+  --color-yellow-200: color-mix(in oklab, oklch(79.5% 0.184 86.047) 32%, #16181d);
+  --color-yellow-300: color-mix(in oklab, oklch(79.5% 0.184 86.047) 50%, #16181d);
+  --color-lime-50: color-mix(in oklab, oklch(76.8% 0.233 130.85) 13%, #16181d);
+  --color-lime-100: color-mix(in oklab, oklch(76.8% 0.233 130.85) 20%, #16181d);
+  --color-lime-200: color-mix(in oklab, oklch(76.8% 0.233 130.85) 32%, #16181d);
+  --color-lime-300: color-mix(in oklab, oklch(76.8% 0.233 130.85) 50%, #16181d);
+  --color-green-50: color-mix(in oklab, oklch(72.3% 0.219 149.579) 13%, #16181d);
+  --color-green-100: color-mix(in oklab, oklch(72.3% 0.219 149.579) 20%, #16181d);
+  --color-green-200: color-mix(in oklab, oklch(72.3% 0.219 149.579) 32%, #16181d);
+  --color-green-300: color-mix(in oklab, oklch(72.3% 0.219 149.579) 50%, #16181d);
+  --color-emerald-50: color-mix(in oklab, oklch(69.6% 0.17 162.48) 13%, #16181d);
+  --color-emerald-100: color-mix(in oklab, oklch(69.6% 0.17 162.48) 20%, #16181d);
+  --color-emerald-200: color-mix(in oklab, oklch(69.6% 0.17 162.48) 32%, #16181d);
+  --color-emerald-300: color-mix(in oklab, oklch(69.6% 0.17 162.48) 50%, #16181d);
+  --color-teal-50: color-mix(in oklab, oklch(70.4% 0.14 182.503) 13%, #16181d);
+  --color-teal-100: color-mix(in oklab, oklch(70.4% 0.14 182.503) 20%, #16181d);
+  --color-teal-200: color-mix(in oklab, oklch(70.4% 0.14 182.503) 32%, #16181d);
+  --color-teal-300: color-mix(in oklab, oklch(70.4% 0.14 182.503) 50%, #16181d);
+  --color-cyan-50: color-mix(in oklab, oklch(71.5% 0.143 215.221) 13%, #16181d);
+  --color-cyan-100: color-mix(in oklab, oklch(71.5% 0.143 215.221) 20%, #16181d);
+  --color-cyan-200: color-mix(in oklab, oklch(71.5% 0.143 215.221) 32%, #16181d);
+  --color-cyan-300: color-mix(in oklab, oklch(71.5% 0.143 215.221) 50%, #16181d);
+  --color-sky-50: color-mix(in oklab, oklch(68.5% 0.169 237.323) 13%, #16181d);
+  --color-sky-100: color-mix(in oklab, oklch(68.5% 0.169 237.323) 20%, #16181d);
+  --color-sky-200: color-mix(in oklab, oklch(68.5% 0.169 237.323) 32%, #16181d);
+  --color-sky-300: color-mix(in oklab, oklch(68.5% 0.169 237.323) 50%, #16181d);
+  --color-blue-50: color-mix(in oklab, oklch(62.3% 0.214 259.815) 13%, #16181d);
+  --color-blue-100: color-mix(in oklab, oklch(62.3% 0.214 259.815) 20%, #16181d);
+  --color-blue-200: color-mix(in oklab, oklch(62.3% 0.214 259.815) 32%, #16181d);
+  --color-blue-300: color-mix(in oklab, oklch(62.3% 0.214 259.815) 50%, #16181d);
+  --color-indigo-50: color-mix(in oklab, oklch(58.5% 0.233 277.117) 13%, #16181d);
+  --color-indigo-100: color-mix(in oklab, oklch(58.5% 0.233 277.117) 20%, #16181d);
+  --color-indigo-200: color-mix(in oklab, oklch(58.5% 0.233 277.117) 32%, #16181d);
+  --color-indigo-300: color-mix(in oklab, oklch(58.5% 0.233 277.117) 50%, #16181d);
+  --color-violet-50: color-mix(in oklab, oklch(60.6% 0.25 292.717) 13%, #16181d);
+  --color-violet-100: color-mix(in oklab, oklch(60.6% 0.25 292.717) 20%, #16181d);
+  --color-violet-200: color-mix(in oklab, oklch(60.6% 0.25 292.717) 32%, #16181d);
+  --color-violet-300: color-mix(in oklab, oklch(60.6% 0.25 292.717) 50%, #16181d);
+  --color-purple-50: color-mix(in oklab, oklch(62.7% 0.265 303.9) 13%, #16181d);
+  --color-purple-100: color-mix(in oklab, oklch(62.7% 0.265 303.9) 20%, #16181d);
+  --color-purple-200: color-mix(in oklab, oklch(62.7% 0.265 303.9) 32%, #16181d);
+  --color-purple-300: color-mix(in oklab, oklch(62.7% 0.265 303.9) 50%, #16181d);
+  --color-fuchsia-50: color-mix(in oklab, oklch(66.7% 0.295 322.15) 13%, #16181d);
+  --color-fuchsia-100: color-mix(in oklab, oklch(66.7% 0.295 322.15) 20%, #16181d);
+  --color-fuchsia-200: color-mix(in oklab, oklch(66.7% 0.295 322.15) 32%, #16181d);
+  --color-fuchsia-300: color-mix(in oklab, oklch(66.7% 0.295 322.15) 50%, #16181d);
+  --color-pink-50: color-mix(in oklab, oklch(65.6% 0.241 354.308) 13%, #16181d);
+  --color-pink-100: color-mix(in oklab, oklch(65.6% 0.241 354.308) 20%, #16181d);
+  --color-pink-200: color-mix(in oklab, oklch(65.6% 0.241 354.308) 32%, #16181d);
+  --color-pink-300: color-mix(in oklab, oklch(65.6% 0.241 354.308) 50%, #16181d);
+  --color-rose-50: color-mix(in oklab, oklch(64.5% 0.246 16.439) 13%, #16181d);
+  --color-rose-100: color-mix(in oklab, oklch(64.5% 0.246 16.439) 20%, #16181d);
+  --color-rose-200: color-mix(in oklab, oklch(64.5% 0.246 16.439) 32%, #16181d);
+  --color-rose-300: color-mix(in oklab, oklch(64.5% 0.246 16.439) 50%, #16181d);
+}
+
+html[data-theme="dark"] .theme-static {
+  color-scheme: dark;
+  --color-white: #fff;
+  --color-slate-50: oklch(98.4% 0.003 247.858);
+  --color-slate-100: oklch(96.8% 0.007 247.896);
+  --color-slate-200: oklch(92.9% 0.013 255.508);
+  --color-slate-300: oklch(86.9% 0.022 252.894);
+  --color-slate-400: oklch(70.4% 0.04 256.788);
+  --color-slate-500: oklch(55.4% 0.046 257.417);
+  --color-slate-600: oklch(44.6% 0.043 257.281);
+  --color-slate-700: oklch(37.2% 0.044 257.287);
+  --color-slate-800: oklch(27.9% 0.041 260.031);
+  --color-slate-900: oklch(20.8% 0.042 265.755);
+  --color-slate-950: oklch(12.9% 0.042 264.695);
+  --color-gray-50: oklch(98.5% 0.002 247.839);
+  --color-gray-100: oklch(96.7% 0.003 264.542);
+  --color-gray-200: oklch(92.8% 0.006 264.531);
+  --color-gray-300: oklch(87.2% 0.01 258.338);
+  --color-gray-400: oklch(70.7% 0.022 261.325);
+  --color-gray-500: oklch(55.1% 0.027 264.364);
+  --color-gray-600: oklch(44.6% 0.03 256.802);
+  --color-gray-700: oklch(37.3% 0.034 259.733);
+  --color-gray-800: oklch(27.8% 0.033 256.848);
+  --color-gray-900: oklch(21% 0.034 264.665);
+  --color-gray-950: oklch(13% 0.028 261.692);
+  --color-zinc-50: oklch(98.5% 0 0);
+  --color-zinc-100: oklch(96.7% 0.001 286.375);
+  --color-zinc-200: oklch(92% 0.004 286.32);
+  --color-zinc-300: oklch(87.1% 0.006 286.286);
+  --color-zinc-400: oklch(70.5% 0.015 286.067);
+  --color-zinc-500: oklch(55.2% 0.016 285.938);
+  --color-zinc-600: oklch(44.2% 0.017 285.786);
+  --color-zinc-700: oklch(37% 0.013 285.805);
+  --color-zinc-800: oklch(27.4% 0.006 286.033);
+  --color-zinc-900: oklch(21% 0.006 285.885);
+  --color-zinc-950: oklch(14.1% 0.005 285.823);
+  --color-neutral-50: oklch(98.5% 0 0);
+  --color-neutral-100: oklch(97% 0 0);
+  --color-neutral-200: oklch(92.2% 0 0);
+  --color-neutral-300: oklch(87% 0 0);
+  --color-neutral-400: oklch(70.8% 0 0);
+  --color-neutral-500: oklch(55.6% 0 0);
+  --color-neutral-600: oklch(43.9% 0 0);
+  --color-neutral-700: oklch(37.1% 0 0);
+  --color-neutral-800: oklch(26.9% 0 0);
+  --color-neutral-900: oklch(20.5% 0 0);
+  --color-neutral-950: oklch(14.5% 0 0);
+  --color-stone-50: oklch(98.5% 0.001 106.423);
+  --color-stone-100: oklch(97% 0.001 106.424);
+  --color-stone-200: oklch(92.3% 0.003 48.717);
+  --color-stone-300: oklch(86.9% 0.005 56.366);
+  --color-stone-400: oklch(70.9% 0.01 56.259);
+  --color-stone-500: oklch(55.3% 0.013 58.071);
+  --color-stone-600: oklch(44.4% 0.011 73.639);
+  --color-stone-700: oklch(37.4% 0.01 67.558);
+  --color-stone-800: oklch(26.8% 0.007 34.298);
+  --color-stone-900: oklch(21.6% 0.006 56.043);
+  --color-stone-950: oklch(14.7% 0.004 49.25);
+}
+
+@layer utilities {
+.text-red-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(70.4% 0.191 22.216); }
+.hover\:text-red-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(70.4% 0.191 22.216); }
+.text-red-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(80.8% 0.114 19.571); }
+.hover\:text-red-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(80.8% 0.114 19.571); }
+.text-red-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(88.5% 0.062 18.334); }
+.hover\:text-red-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(88.5% 0.062 18.334); }
+.text-red-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(93.6% 0.032 17.717); }
+.hover\:text-red-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(93.6% 0.032 17.717); }
+.text-orange-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(75% 0.183 55.934); }
+.hover\:text-orange-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(75% 0.183 55.934); }
+.text-orange-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(83.7% 0.128 66.29); }
+.hover\:text-orange-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(83.7% 0.128 66.29); }
+.text-orange-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.1% 0.076 70.697); }
+.hover\:text-orange-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.1% 0.076 70.697); }
+.text-orange-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95.4% 0.038 75.164); }
+.hover\:text-orange-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95.4% 0.038 75.164); }
+.text-amber-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(82.8% 0.189 84.429); }
+.hover\:text-amber-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(82.8% 0.189 84.429); }
+.text-amber-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(87.9% 0.169 91.605); }
+.hover\:text-amber-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(87.9% 0.169 91.605); }
+.text-amber-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(92.4% 0.12 95.746); }
+.hover\:text-amber-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(92.4% 0.12 95.746); }
+.text-amber-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(96.2% 0.059 95.617); }
+.hover\:text-amber-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(96.2% 0.059 95.617); }
+.text-yellow-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(85.2% 0.199 91.936); }
+.hover\:text-yellow-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(85.2% 0.199 91.936); }
+.text-yellow-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.5% 0.182 98.111); }
+.hover\:text-yellow-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.5% 0.182 98.111); }
+.text-yellow-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(94.5% 0.129 101.54); }
+.hover\:text-yellow-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(94.5% 0.129 101.54); }
+.text-yellow-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(97.3% 0.071 103.193); }
+.hover\:text-yellow-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(97.3% 0.071 103.193); }
+.text-lime-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(84.1% 0.238 128.85); }
+.hover\:text-lime-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(84.1% 0.238 128.85); }
+.text-lime-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(89.7% 0.196 126.665); }
+.hover\:text-lime-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(89.7% 0.196 126.665); }
+.text-lime-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(93.8% 0.127 124.321); }
+.hover\:text-lime-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(93.8% 0.127 124.321); }
+.text-lime-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(96.7% 0.067 122.328); }
+.hover\:text-lime-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(96.7% 0.067 122.328); }
+.text-green-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(79.2% 0.209 151.711); }
+.hover\:text-green-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(79.2% 0.209 151.711); }
+.text-green-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(87.1% 0.15 154.449); }
+.hover\:text-green-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(87.1% 0.15 154.449); }
+.text-green-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(92.5% 0.084 155.995); }
+.hover\:text-green-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(92.5% 0.084 155.995); }
+.text-green-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(96.2% 0.044 156.743); }
+.hover\:text-green-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(96.2% 0.044 156.743); }
+.text-emerald-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(76.5% 0.177 163.223); }
+.hover\:text-emerald-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(76.5% 0.177 163.223); }
+.text-emerald-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(84.5% 0.143 164.978); }
+.hover\:text-emerald-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(84.5% 0.143 164.978); }
+.text-emerald-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.5% 0.093 164.15); }
+.hover\:text-emerald-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.5% 0.093 164.15); }
+.text-emerald-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95% 0.052 163.051); }
+.hover\:text-emerald-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95% 0.052 163.051); }
+.text-teal-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(77.7% 0.152 181.912); }
+.hover\:text-teal-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(77.7% 0.152 181.912); }
+.text-teal-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(85.5% 0.138 181.071); }
+.hover\:text-teal-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(85.5% 0.138 181.071); }
+.text-teal-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(91% 0.096 180.426); }
+.hover\:text-teal-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(91% 0.096 180.426); }
+.text-teal-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95.3% 0.051 180.801); }
+.hover\:text-teal-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95.3% 0.051 180.801); }
+.text-cyan-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(78.9% 0.154 211.53); }
+.hover\:text-cyan-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(78.9% 0.154 211.53); }
+.text-cyan-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(86.5% 0.127 207.078); }
+.hover\:text-cyan-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(86.5% 0.127 207.078); }
+.text-cyan-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(91.7% 0.08 205.041); }
+.hover\:text-cyan-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(91.7% 0.08 205.041); }
+.text-cyan-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95.6% 0.045 203.388); }
+.hover\:text-cyan-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95.6% 0.045 203.388); }
+.text-sky-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(74.6% 0.16 232.661); }
+.hover\:text-sky-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(74.6% 0.16 232.661); }
+.text-sky-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(82.8% 0.111 230.318); }
+.hover\:text-sky-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(82.8% 0.111 230.318); }
+.text-sky-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.1% 0.058 230.902); }
+.hover\:text-sky-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.1% 0.058 230.902); }
+.text-sky-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95.1% 0.026 236.824); }
+.hover\:text-sky-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95.1% 0.026 236.824); }
+.text-blue-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(70.7% 0.165 254.624); }
+.hover\:text-blue-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(70.7% 0.165 254.624); }
+.text-blue-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(80.9% 0.105 251.813); }
+.hover\:text-blue-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(80.9% 0.105 251.813); }
+.text-blue-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(88.2% 0.059 254.128); }
+.hover\:text-blue-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(88.2% 0.059 254.128); }
+.text-blue-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(93.2% 0.032 255.585); }
+.hover\:text-blue-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(93.2% 0.032 255.585); }
+.text-indigo-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(67.3% 0.182 276.935); }
+.hover\:text-indigo-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(67.3% 0.182 276.935); }
+.text-indigo-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(78.5% 0.115 274.713); }
+.hover\:text-indigo-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(78.5% 0.115 274.713); }
+.text-indigo-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(87% 0.065 274.039); }
+.hover\:text-indigo-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(87% 0.065 274.039); }
+.text-indigo-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(93% 0.034 272.788); }
+.hover\:text-indigo-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(93% 0.034 272.788); }
+.text-violet-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(70.2% 0.183 293.541); }
+.hover\:text-violet-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(70.2% 0.183 293.541); }
+.text-violet-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(81.1% 0.111 293.571); }
+.hover\:text-violet-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(81.1% 0.111 293.571); }
+.text-violet-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(89.4% 0.057 293.283); }
+.hover\:text-violet-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(89.4% 0.057 293.283); }
+.text-violet-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(94.3% 0.029 294.588); }
+.hover\:text-violet-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(94.3% 0.029 294.588); }
+.text-purple-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(71.4% 0.203 305.504); }
+.hover\:text-purple-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(71.4% 0.203 305.504); }
+.text-purple-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(82.7% 0.119 306.383); }
+.hover\:text-purple-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(82.7% 0.119 306.383); }
+.text-purple-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.2% 0.063 306.703); }
+.hover\:text-purple-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.2% 0.063 306.703); }
+.text-purple-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(94.6% 0.033 307.174); }
+.hover\:text-purple-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(94.6% 0.033 307.174); }
+.text-fuchsia-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(74% 0.238 322.16); }
+.hover\:text-fuchsia-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(74% 0.238 322.16); }
+.text-fuchsia-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(83.3% 0.145 321.434); }
+.hover\:text-fuchsia-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(83.3% 0.145 321.434); }
+.text-fuchsia-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.3% 0.076 319.62); }
+.hover\:text-fuchsia-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(90.3% 0.076 319.62); }
+.text-fuchsia-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95.2% 0.037 318.852); }
+.hover\:text-fuchsia-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(95.2% 0.037 318.852); }
+.text-pink-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(71.8% 0.202 349.761); }
+.hover\:text-pink-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(71.8% 0.202 349.761); }
+.text-pink-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(82.3% 0.12 346.018); }
+.hover\:text-pink-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(82.3% 0.12 346.018); }
+.text-pink-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(89.9% 0.061 343.231); }
+.hover\:text-pink-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(89.9% 0.061 343.231); }
+.text-pink-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(94.8% 0.028 342.258); }
+.hover\:text-pink-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(94.8% 0.028 342.258); }
+.text-rose-600:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(71.2% 0.194 13.428); }
+.hover\:text-rose-600:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(71.2% 0.194 13.428); }
+.text-rose-700:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(81% 0.117 11.638); }
+.hover\:text-rose-700:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(81% 0.117 11.638); }
+.text-rose-800:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(89.2% 0.058 10.001); }
+.hover\:text-rose-800:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(89.2% 0.058 10.001); }
+.text-rose-900:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(94.1% 0.03 12.58); }
+.hover\:text-rose-900:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: oklch(94.1% 0.03 12.58); }
+.text-white:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)), .hover\:text-white:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)), .group:hover .group-hover\:text-white:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #fff; }
+.text-white\/20:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 20%); }
+.text-white\/30:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 30%); }
+.text-white\/35:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 35%); }
+.text-white\/40:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 40%); }
+.text-white\/45:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 45%); }
+.text-white\/50:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 50%); }
+.text-white\/55:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 55%); }
+.text-white\/60:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 60%); }
+.text-white\/70:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 70%); }
+.text-white\/75:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 75%); }
+.text-white\/80:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 80%); }
+.text-white\/85:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 85%); }
+.text-white\/90:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: rgb(255 255 255 / 90%); }
+.bg-slate-900\/5:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 7.5%); }
+.bg-slate-950\/5:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 7.5%); }
+.bg-gray-900\/5:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 7.5%); }
+.bg-gray-950\/5:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 7.5%); }
+.bg-neutral-900\/5:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 7.5%); }
+.bg-neutral-950\/5:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 7.5%); }
+.bg-slate-900\/20:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 30%); }
+.bg-slate-950\/20:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 30%); }
+.bg-gray-900\/20:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 30%); }
+.bg-gray-950\/20:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 30%); }
+.bg-neutral-900\/20:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 30%); }
+.bg-neutral-950\/20:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 30%); }
+.bg-slate-900\/30:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 45%); }
+.bg-slate-950\/30:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 45%); }
+.bg-gray-900\/30:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 45%); }
+.bg-gray-950\/30:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 45%); }
+.bg-neutral-900\/30:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 45%); }
+.bg-neutral-950\/30:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 45%); }
+.bg-slate-900\/40:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 60%); }
+.bg-slate-950\/40:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 60%); }
+.bg-gray-900\/40:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 60%); }
+.bg-gray-950\/40:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 60%); }
+.bg-neutral-900\/40:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 60%); }
+.bg-neutral-950\/40:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 60%); }
+.bg-slate-900\/45:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 67.5%); }
+.bg-slate-950\/45:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 67.5%); }
+.bg-gray-900\/45:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 67.5%); }
+.bg-gray-950\/45:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 67.5%); }
+.bg-neutral-900\/45:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 67.5%); }
+.bg-neutral-950\/45:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 67.5%); }
+.bg-slate-900\/50:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 75%); }
+.bg-slate-950\/50:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 75%); }
+.bg-gray-900\/50:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 75%); }
+.bg-gray-950\/50:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 75%); }
+.bg-neutral-900\/50:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 75%); }
+.bg-neutral-950\/50:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: rgb(0 0 0 / 75%); }
+.bg-\[\#FEF3EE\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 16%, #16181d); }
+.hover\:bg-\[\#FEF3EE\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 16%, #16181d); }
+.bg-\[\#FFFAF7\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 8%, #16181d); }
+.hover\:bg-\[\#FFFAF7\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 8%, #16181d); }
+.bg-\[\#FBF8F3\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #1b1e24; }
+.hover\:bg-\[\#FBF8F3\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #1b1e24; }
+.bg-\[\#FBEEE7\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 16%, #16181d); }
+.hover\:bg-\[\#FBEEE7\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 16%, #16181d); }
+.bg-\[\#FEF6F1\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 12%, #16181d); }
+.hover\:bg-\[\#FEF6F1\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 12%, #16181d); }
+.bg-\[\#FFF8F4\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 10%, #16181d); }
+.hover\:bg-\[\#FFF8F4\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 10%, #16181d); }
+.bg-\[\#F6F1E8\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #22252c; }
+.hover\:bg-\[\#F6F1E8\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #22252c; }
+.bg-\[\#FBE7DB\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 22%, #16181d); }
+.hover\:bg-\[\#FBE7DB\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 22%, #16181d); }
+.bg-\[\#F8E2D6\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 22%, #16181d); }
+.hover\:bg-\[\#F8E2D6\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 22%, #16181d); }
+.bg-\[\#FDDECB\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 26%, #16181d); }
+.hover\:bg-\[\#FDDECB\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #C94C1E 26%, #16181d); }
+.bg-\[\#F8FAFC\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #1b1e24; }
+.hover\:bg-\[\#F8FAFC\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #1b1e24; }
+.bg-\[\#F1F5F9\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #22252c; }
+.hover\:bg-\[\#F1F5F9\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #22252c; }
+.bg-\[\#1A1714\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #eceef2; }
+.hover\:bg-\[\#1A1714\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #eceef2; }
+.text-\[\#C94C1E\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #EC7A45; }
+.hover\:text-\[\#C94C1E\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #EC7A45; }
+.text-\[\#A93D18\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #F08A55; }
+.hover\:text-\[\#A93D18\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #F08A55; }
+.text-\[\#832F13\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #F4A57F; }
+.hover\:text-\[\#832F13\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #F4A57F; }
+.text-\[\#8A7E70\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #a39a8f; }
+.hover\:text-\[\#8A7E70\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #a39a8f; }
+.text-\[\#1A1714\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #eceef2; }
+.hover\:text-\[\#1A1714\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #eceef2; }
+.text-\[\#0f172a\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #eceef2; }
+.hover\:text-\[\#0f172a\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #eceef2; }
+.text-\[\#0F172A\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #eceef2; }
+.hover\:text-\[\#0F172A\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #eceef2; }
+.text-\[\#4A433C\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #c9ced8; }
+.hover\:text-\[\#4A433C\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #c9ced8; }
+.text-\[\#CFC4B4\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #5f5850; }
+.hover\:text-\[\#CFC4B4\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { color: #5f5850; }
+.border-\[\#E6DBCB\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #2b2f37; }
+.hover\:border-\[\#E6DBCB\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #2b2f37; }
+.border-\[\#EFE6D8\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #2b2f37; }
+.hover\:border-\[\#EFE6D8\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #2b2f37; }
+.border-\[\#E2E8F0\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #2b2f37; }
+.hover\:border-\[\#E2E8F0\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #2b2f37; }
+.border-\[\#e2e8f0\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #2b2f37; }
+.hover\:border-\[\#e2e8f0\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #2b2f37; }
+.border-\[\#FDDECB\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 38%, #16181d); }
+.hover\:border-\[\#FDDECB\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 38%, #16181d); }
+.border-\[\#F0C9B5\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 42%, #16181d); }
+.hover\:border-\[\#F0C9B5\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 42%, #16181d); }
+.border-\[\#F3C3AE\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 42%, #16181d); }
+.hover\:border-\[\#F3C3AE\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 42%, #16181d); }
+.border-\[\#F6D3C4\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 38%, #16181d); }
+.hover\:border-\[\#F6D3C4\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 38%, #16181d); }
+.border-\[\#F3B79B\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 48%, #16181d); }
+.hover\:border-\[\#F3B79B\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 48%, #16181d); }
+.border-\[\#FBBA93\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 48%, #16181d); }
+.hover\:border-\[\#FBBA93\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 48%, #16181d); }
+.border-\[\#1A1714\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #eceef2; }
+.hover\:border-\[\#1A1714\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #eceef2; }
+html[data-theme="dark"] :is(.bg-slate-700, .bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-neutral-800, .bg-neutral-900, .bg-\[\#1A1714\]):not(.theme-static *).text-white, html[data-theme="dark"] :is(.bg-slate-700, .bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-neutral-800, .bg-neutral-900, .bg-\[\#1A1714\]):not(.theme-static *) .text-white:not(:is(.bg-slate-700, .bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-neutral-800, .bg-neutral-900, .bg-\[\#1A1714\]) :is(.bg-\[\#C94C1E\], [class*="bg-orange-"], [class*="bg-emerald-"]) *) { color: #0f1114; }
+html[data-theme="dark"] :is(.bg-slate-700, .bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-neutral-800, .bg-neutral-900, .bg-\[\#1A1714\]):not(.theme-static *) [class*="text-white/"] { color: rgb(15 17 20 / 70%); }
+}
+
+html[data-theme="dark"] * { scrollbar-color: #3a3f49 transparent; }
+html[data-theme="dark"] *::-webkit-scrollbar-thumb { background-color: #3a3f49; }
+html[data-theme="dark"] *::-webkit-scrollbar-thumb:hover { background-color: #6e7683; }
+html[data-theme="dark"] .skln { background: linear-gradient(90deg, #1b1e24 25%, #262a31 37%, #1b1e24 63%); background-size: 200% 100%; }
+html[data-theme="dark"] .tpl-body-editor:empty::before { color: #6e7683; }
+html[data-theme="dark"] .reply-editor a { color: #EC7A45; }

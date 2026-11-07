@@ -11,7 +11,7 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, fmtAgo, inputCls } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, ColResizer, CompanyLinks, PeopleStack, SortLabel, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
-import { BASE_DUPES, FilterSelect, METRIC_COLS, MetricCell, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
+import { BASE_DUPES, FilterSelect, ViewTabs, METRIC_COLS, MetricCell, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
 import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
 import { useSideOpen } from "@/components/enterprise/data-building/db-leads";
 import { AddAccountsModal, ReplaceModal } from "@/components/enterprise/data-building/tal-modals";
@@ -59,8 +59,8 @@ const COLS: Array<{ key: string; label: string; sort?: string; always?: boolean;
   { key: "activity", label: "Last Activity", sort: "activity", numeric: true },
 ];
 
-const OUTREACH_CLS: Record<string, string> = {
-  Active: "bg-emerald-50 text-emerald-700", Paused: "bg-rose-50 text-rose-600", "Not Started": "bg-rose-50 text-rose-600", "Meeting Booked": "bg-violet-50 text-violet-700",
+const OUTREACH_DOT: Record<string, string> = {
+  Active: "bg-emerald-500", Paused: "bg-amber-500", "Not Started": "bg-slate-300", "Meeting Booked": "bg-violet-500",
 };
 
 const PANEL_KEYS = ["missing", "industry", "category", "sizeMin", "sizeMax", "revMin", "revMax", "location", "hq", "tech", "funding", "fitMin", "fitMax", "confidence", "signalsMin", "owner", "territory", "stakeMin", "contactableMin", "outreach", "activityDays", "profile", "priority", "addedDays", "card"];
@@ -395,19 +395,21 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const fitVal = filters.fitMin || filters.fitMax ? `${filters.fitMin || 0}-${filters.fitMax || 100}` : "";
   const ownerOpts = useMemo(() => [{ value: "unassigned", label: "Unassigned" }, ...(data?.options.owners || []).map((o) => ({ value: o.email, label: o.name }))], [data]);
 
-  const kpi = (label: string, value: number | undefined, tone: string, card: string) => (
-    <button type="button" onClick={() => setF("card", filters.card === card ? "" : card)} aria-pressed={!!card && filters.card === card}
-      className={cx("text-left bg-white rounded-2xl border px-5 py-4 transition-all min-w-0", card && filters.card === card ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15" : "border-slate-200/80 hover:border-slate-300")}>
-      <p className={cx("text-[13.5px] truncate", tone === "text-slate-900" ? "text-slate-600" : tone)}>{label}</p>
-      <p className={cx("text-[28px] font-bold leading-none mt-2.5 tabular-nums", tone)}>{loading && !data ? "…" : (value || 0).toLocaleString()}</p>
-    </button>
-  );
+  type Card = "" | "unassigned" | "nostake" | "high" | "outreach";
+  const cardTabs: Array<{ key: Card; label: string; count?: number }> = [
+    { key: "", label: "All companies", count: k?.all },
+    { key: "unassigned", label: "Unassigned", count: k?.unassigned },
+    { key: "nostake", label: "Without people", count: k?.noStakeholders },
+    { key: "high", label: "High priority", count: k?.high },
+    { key: "outreach", label: "In outreach", count: k?.outreach },
+  ];
+  const cardVal = (cardTabs.some((t) => t.key === filters.card) ? filters.card : "") as Card;
 
   const headerActions = (
     <>
-      <Btn onClick={() => setModal("export")} icon={<Download size={15} />} className="h-10" title="1 credit per account · 1 credit per lead without an email or phone">Export</Btn>
-      <KebabMenu width={230} trigger={<span className="grid place-items-center w-10 h-10 rounded-xl border border-slate-200 bg-white"><MoreHorizontal size={18} /></span>} items={[
-        { label: "Add companies", icon: Plus, onClick: () => setModal("add") },
+      <Btn onClick={() => setModal("export")} icon={<Download size={14} />} size="sm" title="1 credit per account · 1 credit per lead without an email or phone">Export</Btn>
+      <Btn variant="primary" onClick={() => setModal("add")} icon={<Plus size={14} />} size="sm">Add companies</Btn>
+      <KebabMenu width={230} trigger={<span className="grid place-items-center w-8 h-8 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><MoreHorizontal size={16} /></span>} items={[
         { label: "Assign companies", icon: UserCog, hidden: !head, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts to assign."); return; } setTarget(selected); setModal("assign"); } },
         { label: "Replace companies", icon: Repeat, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts you want to replace."); return; } setTarget(selected); setModal("replace"); } },
         { label: "Upload sheet", icon: Plus, onClick: ctx.openUpload },
@@ -418,16 +420,19 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const cell = (c: string, r: Row): ReactNode => {
     switch (c) {
       case "company": return (
-        <span className="flex items-center gap-3 min-w-0">
-          <Logo domain={r.domain} name={r.name} size={32} rounded="rounded-lg" />
-          <span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{r.name}</span><CompanyLinks linkedin={r.linkedin} domain={r.domain} name={r.name} /></span></span>
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Logo domain={r.domain} name={r.name} size={28} rounded="rounded-md" />
+          <span className="min-w-0">
+            <span className="flex items-center gap-1.5"><span className="font-medium text-slate-900 truncate max-w-[200px]">{r.name}</span><CompanyLinks linkedin={r.linkedin} domain={r.domain} name={r.name} /></span>
+            <span className="block text-[12px] text-slate-500 truncate max-w-[220px]">{r.domain}</span>
+          </span>
         </span>
       );
       case "profile": return <span className="block truncate max-w-[160px] text-slate-600">{r.profileName || <span className="text-slate-400">Added manually</span>}</span>;
       case "fit": return <ScorePill n={r.score} reason={r.reason || ""} />;
       case "priority": return <span onClick={(e) => e.stopPropagation()}><KebabMenu width={150} trigger={<PriorityPill p={r.priority} />} items={(["high", "medium", "low"] as TalPriority[]).map((p) => ({ label: p[0].toUpperCase() + p.slice(1), icon: Flag, onClick: () => setPrio([r], p) }))} /></span>;
-      case "owner": return r.ownerName ? <span className="flex items-center gap-2 min-w-0"><Avatar name={r.ownerName} size={26} /><span className="truncate max-w-[120px]">{r.ownerName}</span></span>
-        : <span className="inline-flex items-center h-7 px-2.5 rounded-lg bg-slate-100 text-slate-500 text-[12.5px] font-semibold">Unassigned</span>;
+      case "owner": return r.ownerName ? <span className="flex items-center gap-2 min-w-0"><Avatar name={r.ownerName} size={22} /><span className="truncate max-w-[120px]">{r.ownerName}</span></span>
+        : <span className="text-slate-400">Unassigned</span>;
       case "hq": return r.hq || r.location ? <span className="block truncate max-w-[200px] text-slate-600" title={r.hq || r.location}>{r.hq || r.location}</span> : <span className="text-[12.5px] text-slate-400">Not available</span>;
       case "country": return <span className="whitespace-nowrap text-slate-600">{r.country || "Not available"}</span>;
       case "territory": return <span className="whitespace-nowrap text-slate-600">{r.territory || "Not available"}</span>;
@@ -435,14 +440,19 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       case "employees": return <MetricCell value={r.employees} numeric />;
       case "revenue": return <MetricCell value={r.revenue} numeric />;
       case "stakeholders": return <PeopleStack people={r.peoplePreview || r.people.map((name) => ({ name }))} total={r.stakeholders} onOpen={() => ctx.openAccount(r)} />;
-      case "contactable": return <span className={cx("inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-full text-[12.5px] font-bold", r.contactable >= 3 ? "bg-emerald-50 text-emerald-700" : r.contactable > 0 ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-600")}>{r.contactable}</span>;
+      case "contactable": return (
+        <span className="inline-flex items-center gap-2 tabular-nums">
+          <span className={cx("w-1.5 h-1.5 rounded-full", r.contactable >= 3 ? "bg-emerald-500" : r.contactable > 0 ? "bg-amber-500" : "bg-rose-500")} />
+          <span className="font-medium text-slate-800">{r.contactable}</span>
+        </span>
+      );
       case "signals": return (
         <span className="inline-flex items-center gap-1.5">
-          {r.signals > 0 && <span title="Intent signals" className="inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-full bg-slate-100 text-slate-700 text-[12.5px] font-bold">{r.signals}</span>}
+          {r.signals > 0 && <span title="Intent signals" className="font-medium text-slate-800 tabular-nums">{r.signals}</span>}
           <RevealSignalsCell domain={r.domain} name={r.name} />
         </span>
       );
-      case "outreach": return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap", OUTREACH_CLS[r.outreach] || "bg-slate-100 text-slate-600")}>{r.outreach}</span>;
+      case "outreach": return <span className="inline-flex items-center gap-2 whitespace-nowrap text-slate-700"><span className={cx("w-1.5 h-1.5 rounded-full", OUTREACH_DOT[r.outreach] || "bg-slate-300")} />{r.outreach}</span>;
       case "activity": return <span className="whitespace-nowrap text-slate-500" title={r.lastActivityText}>{r.lastActivity ? fmtAgo(r.lastActivity) : "Not available"}</span>;
     }
     if (c.startsWith("x:")) {
@@ -456,20 +466,12 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
   return (
     <div>
-      {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
-
-      <div className="grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1050px]:grid-cols-5 gap-4 mb-5">
-        {kpi("All Accounts", k?.all, "text-slate-900", "")}
-        {kpi("Unassigned", k?.unassigned, "text-amber-600", "unassigned")}
-        {kpi("Without Leads", k?.noStakeholders, "text-rose-600", "nostake")}
-        {kpi("High Priority", k?.high, "text-amber-600", "high")}
-        {kpi("In Outreach", k?.outreach, "text-emerald-600", "outreach")}
-      </div>
+      {error && <p className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
 
       {filters.card === "review" && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800">
           <span className="flex-1">Showing Target List companies that no longer meet your Target Profile or are missing key data.</span>
-          <button type="button" onClick={() => setF("card", "")} className="font-semibold underline underline-offset-2">Show all</button>
+          <button type="button" onClick={() => setF("card", "")} className="font-medium underline underline-offset-2">Show all</button>
         </div>
       )}
 
@@ -478,52 +480,54 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
         <FilterSidebar value={af} onChange={(next) => { setAf(next); setPage(1); }} facets={data?.facets} loading={loading} onClose={() => setSideOpen(false)} defaultOpen={["industry"]}
           sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech"]} extra={extraSections} />
       )}
-      <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100 min-h-[65px]">
-          <FilterToggleButton count={sideCount} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
-          <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white flex-1 min-w-[140px] max-w-[260px] focus-within:border-[#C94C1E]">
-            <Search size={15} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
-            {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
-          </label>
-          <FilterSelect label="Owner" value={split(filters.owner).length === 1 ? filters.owner : ""} onChange={(v) => setF("owner", v)} allLabel="Anyone" options={ownerOpts} width={170} />
-          <FilterSelect label="Fit" value={fitOpts.some((o) => o.value === fitVal) ? fitVal : ""} allLabel="Any" width={130}
-            onChange={(v) => { const [a, b] = v ? v.split("-") : ["", ""]; setFilters((f) => { const n = { ...f }; if (a) { n.fitMin = a; n.fitMax = b; } else { delete n.fitMin; delete n.fitMax; } return n; }); setPage(1); }}
-            options={fitOpts} />
-          {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setFilters({}); setAf({}); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
-          <div className="ml-auto flex items-center gap-2">
-            {headerActions}
+      <section className="flex-1 min-w-0 bg-white rounded-lg border border-slate-200">
+        <ViewTabs value={cardVal} onChange={(v) => setF("card", v)} tabs={cardTabs} />
+        {selected.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 bg-slate-50 min-h-[53px]">
+            <span className="text-[13px] font-semibold text-slate-900 mr-2 tabular-nums">{selected.length.toLocaleString()} selected</span>
+            {head && <Btn variant="primary" onClick={() => { setTarget(selected); setModal("assign"); }} icon={<UserCog size={14} />} size="sm">Assign</Btn>}
+            <KebabMenu width={150} trigger={<span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"><Flag size={13} />Priority</span>}
+              items={(["high", "medium", "low"] as TalPriority[]).map((p) => ({ label: p[0].toUpperCase() + p.slice(1), icon: Flag, onClick: () => setPrio(selected, p) }))} />
+            <Btn onClick={() => { setTarget(selected); setModal("move"); }} icon={<Shuffle size={14} />} size="sm">Move to Target Profile</Btn>
+            <Btn onClick={() => { setTarget(selected); setModal("replace"); }} icon={<Repeat size={14} />} size="sm">Replace</Btn>
+            <Btn onClick={() => setModal("export")} icon={<Download size={14} />} size="sm" title="1 credit per account · 1 credit per lead without an email or phone">Export</Btn>
+            <Btn variant="danger" onClick={() => remove(selected)} icon={<UserMinus size={14} />} size="sm">Remove from Target List</Btn>
+            <button type="button" onClick={() => setChecked(new Map())} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800"><X size={14} />Clear selection</button>
           </div>
-        </div>
-        {chips.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50/50">
-            {chips.map((ch) => (
-              <span key={ch.id} className="inline-flex items-center gap-1.5 h-8 pl-3 pr-1.5 rounded-full border border-[#F0C9B5] bg-[#FFFAF7] text-[12.5px] font-medium text-slate-800">
-                {ch.label}
-                <button type="button" onClick={() => { setAf(ch.remove()); setPage(1); }} aria-label={`Remove ${ch.label}`} className="w-5 h-5 grid place-items-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700"><X size={12} /></button>
-              </span>
-            ))}
-            <button type="button" onClick={() => { setAf({}); setPage(1); }} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
+        ) : (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 min-h-[53px]">
+            <FilterToggleButton count={sideCount} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
+            <label className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-slate-200 bg-white flex-1 min-w-[140px] max-w-[260px] focus-within:border-slate-400">
+              <Search size={15} className="text-slate-400 shrink-0" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
+              {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
+            </label>
+            <FilterSelect label="Owner" value={split(filters.owner).length === 1 ? filters.owner : ""} onChange={(v) => setF("owner", v)} allLabel="Anyone" options={ownerOpts} width={160} />
+            <FilterSelect label="Fit" value={fitOpts.some((o) => o.value === fitVal) ? fitVal : ""} allLabel="Any" width={120}
+              onChange={(v) => { const [a, b] = v ? v.split("-") : ["", ""]; setFilters((f) => { const n = { ...f }; if (a) { n.fitMin = a; n.fitMax = b; } else { delete n.fitMin; delete n.fitMax; } return n; }); setPage(1); }}
+              options={fitOpts} />
+            {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setFilters({}); setAf({}); setPage(1); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
+            <div className="ml-auto flex items-center gap-1.5">
+              {headerActions}
+            </div>
           </div>
         )}
-
-        {selected.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
-            <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
-            {head && <Btn variant="primary" onClick={() => { setTarget(selected); setModal("assign"); }} icon={<UserCog size={14} />} className="h-8 px-3 text-[12.5px]">Assign</Btn>}
-            {(["high", "medium", "low"] as TalPriority[]).map((p) => <Btn key={p} onClick={() => setPrio(selected, p)} icon={<Flag size={13} />} className="h-8 px-3 text-[12.5px] capitalize">{p}</Btn>)}
-            <Btn onClick={() => { setTarget(selected); setModal("move"); }} icon={<Shuffle size={14} />} className="h-8 px-3 text-[12.5px]">Move to Target Profile</Btn>
-            <Btn onClick={() => { setTarget(selected); setModal("replace"); }} icon={<Repeat size={14} />} className="h-8 px-3 text-[12.5px]">Replace</Btn>
-            <Btn onClick={() => setModal("export")} icon={<Download size={14} />} className="h-8 px-3 text-[12.5px]" title="1 credit per account · 1 credit per lead without an email or phone">Export</Btn>
-            <Btn variant="danger" onClick={() => remove(selected)} icon={<UserMinus size={14} />} className="h-8 px-3 text-[12.5px]">Remove from TAL</Btn>
-            <button type="button" onClick={() => setChecked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
+        {chips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-slate-200">
+            {chips.map((ch) => (
+              <span key={ch.id} className="inline-flex items-center gap-1 h-7 pl-2.5 pr-1 rounded-md bg-slate-100 text-[12.5px] font-medium text-slate-800">
+                {ch.label}
+                <button type="button" onClick={() => { setAf(ch.remove()); setPage(1); }} aria-label={`Remove ${ch.label}`} className="w-5 h-5 grid place-items-center rounded text-slate-400 hover:bg-white hover:text-slate-700"><X size={12} /></button>
+              </span>
+            ))}
+            <button type="button" onClick={() => { setAf({}); setPage(1); }} className="ml-1 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear all</button>
           </div>
         )}
 
         {data && k?.all === 0 ? (
           <EmptyState icon={<Sparkles size={26} />} title="Your Target List is empty"
             body="Add the companies you want your team to work. Pick the best matches from Recommendations, search your database, or upload a sheet."
-            action={<><Btn variant="primary" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review Recommendations</Btn><Btn onClick={() => setModal("add")} icon={<Plus size={16} />}>Add Companies</Btn></>} />
+            action={<><Btn variant="primary" size="sm" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review recommendations</Btn><Btn size="sm" onClick={() => setModal("add")} icon={<Plus size={14} />}>Add companies</Btn></>} />
         ) : (
           <TableShell>
             <table className="w-full" style={{ minWidth: 260 + shown.length * 110 }}>
@@ -541,12 +545,12 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
                 </tr>
               </thead>
               <tbody>
-                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={shown.length + 2} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={shown.length + 2} className="px-4 py-2.5"><div className="h-8 rounded-md skln" /></td></tr>)}
                 {data && rows.length === 0 && <tr><td colSpan={shown.length + 2} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No Target List companies match these filters.</td></tr>}
                 {rows.map((r) => {
                   const on = checked.has(key(r));
                   return (
-                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer transition-colors", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
+                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer transition-colors", on ? "bg-[#FFF8F4]" : "hover:bg-slate-50")}>
                       <td className={stickyTd(0, on)}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} /></td>
                       {shown.map((c) => <td key={c.key} className={c.key === "company" ? stickyTd(1, on) : tdCls} style={cw.colStyle(c.key)}>{cell(c.key, r)}</td>)}
                       <td className={cx(tdCls, "text-center")} onClick={(e) => e.stopPropagation()}>

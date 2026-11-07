@@ -1,23 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, CircleAlert, FilePen, FileSpreadsheet, Loader2, Pencil, Plus, Wand2 } from "lucide-react";
+import { ChevronRight, FileSpreadsheet, Pencil, Plus, Search, Wand2, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, EmptyState } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
+import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
 import type { Run } from "@/components/enterprise/data-building/build-view";
 import { fmtCompact } from "@/lib/enterprise/data-building-rules";
 
-const STATUS: Record<string, { label: string; cls: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = {
-  queued: { label: "Starting", cls: "bg-slate-100 text-slate-600", icon: Loader2 },
-  running: { label: "Running", cls: "bg-indigo-50 text-indigo-700", icon: Loader2 },
-  done: { label: "Ready to review", cls: "bg-emerald-50 text-emerald-700", icon: CheckCircle2 },
-  partial: { label: "Ready (some steps failed)", cls: "bg-amber-50 text-amber-700", icon: CircleAlert },
-  error: { label: "Draft", cls: "bg-amber-50 text-amber-700", icon: FilePen },
-  cancelled: { label: "Draft", cls: "bg-amber-50 text-amber-700", icon: FilePen },
-  draft: { label: "Draft", cls: "bg-amber-50 text-amber-700", icon: FilePen },
+const STATUS: Record<string, { label: string }> = {
+  queued: { label: "Starting" },
+  running: { label: "Running" },
+  done: { label: "Ready to review" },
+  partial: { label: "Ready, some steps failed" },
+  error: { label: "Draft" },
+  cancelled: { label: "Draft" },
+  draft: { label: "Draft" },
 };
+
+const keyOpen = (onOpen: () => void) => (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } };
 
 export function useRuns(actor: string, version: number, limit = 20) {
   const [runs, setRuns] = useState<Run[] | null>(null);
@@ -50,7 +53,7 @@ function revenueText(min: number | null, max: number | null) {
   return min != null ? `${fmtCompact(min, true)}+ revenue` : `Up to ${fmtCompact(max!, true)} revenue`;
 }
 
-function summary(run: Run) {
+export function summary(run: Run) {
   const st = STATUS[run.status] || STATUS.queued;
   const icp = run.icp || {};
   const titles = arr(icp.titles);
@@ -70,141 +73,135 @@ function summary(run: Run) {
   };
 }
 
-function StatusPill({ run }: { run: Run }) {
-  const st = STATUS[run.status] || STATUS.queued;
-  const Icon = st.icon;
-  const live = run.status === "queued" || run.status === "running";
-  return <span className={cx("inline-flex items-center gap-1 h-5 px-1.5 rounded text-[11px] font-semibold whitespace-nowrap shrink-0", st.cls)}><Icon size={11} className={live ? "animate-spin" : ""} />{st.label}</span>;
-}
+type Kind = "all" | "enrich" | "generate";
 
-function TitleChips({ titles, max = 2 }: { titles: string[]; max?: number }) {
-  if (!titles.length) return null;
-  return (
-    <span className="inline-flex items-center gap-1 min-w-0">
-      {titles.slice(0, max).map((t) => <span key={t} className="inline-flex items-center h-5 px-1.5 rounded bg-slate-100 text-slate-600 text-[11px] font-medium max-w-[150px] truncate">{t}</span>)}
-      {titles.length > max && <span className="text-[11px] font-medium text-slate-400 whitespace-nowrap">+{titles.length - max}</span>}
-    </span>
-  );
-}
+const STATE_DOT: Record<string, string> = {
+  done: "bg-emerald-500", partial: "bg-amber-500", draft: "bg-slate-300", error: "bg-slate-300", cancelled: "bg-slate-300",
+};
+const STATE_FILTERS = [
+  { value: "ready", label: "Ready to review" },
+  { value: "live", label: "Building" },
+  { value: "draft", label: "Draft" },
+];
+const isDraft = (r: Run) => ["draft", "error", "cancelled"].includes(r.status);
+const stateOf = (r: Run) => (r.status === "queued" || r.status === "running" ? "live" : isDraft(r) ? "draft" : "ready");
 
-function Progress({ pct, step }: { pct: number; step: string }) {
-  return (
-    <div className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 text-[11.5px] mb-1"><span className="text-slate-500 truncate">{step}</span><span className="text-slate-500 tabular-nums">{pct}%</span></div>
-      <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E] transition-all" style={{ width: `${Math.max(4, pct)}%` }} /></div>
-    </div>
-  );
-}
-
-const keyOpen = (onOpen: () => void) => (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } };
-
-function EditButton({ onEdit }: { onEdit: () => void }) {
-  return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit Target Profile" aria-label="Edit Target Profile"
-      className="w-8 h-8 grid place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-[#C94C1E] hover:border-[#F0C9B5] hover:bg-[#FDF1EB] transition-colors">
-      <Pencil size={14} />
-    </button>
-  );
-}
-
-export function RunCard({ run, onOpen, onEdit }: { run: Run; onOpen: () => void; onEdit?: () => void }) {
+function Status({ run }: { run: Run }) {
   const s = summary(run);
-  return (
-    <article role="button" tabIndex={0} onClick={onOpen} onKeyDown={keyOpen(onOpen)}
-      className="group bg-white rounded-xl border border-slate-200/80 p-4 flex flex-col gap-2.5 min-w-0 cursor-pointer hover:border-slate-300 hover:shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/30">
-      <div className="flex items-center gap-2 min-w-0">
-        <h3 className="text-[14.5px] font-semibold text-slate-900 truncate">{run.name}</h3>
-        <StatusPill run={run} />
-        {onEdit && <span className="ml-auto shrink-0"><EditButton onEdit={onEdit} /></span>}
+  if (s.live) {
+    return (
+      <div className="min-w-[140px] max-w-[180px]">
+        <div className="flex items-center justify-between gap-2 text-[12px] text-slate-600"><span className="truncate">{s.step}</span><span className="tabular-nums text-slate-500">{s.pct}%</span></div>
+        <div className="mt-1 h-1 rounded-sm bg-slate-100 overflow-hidden"><div className="h-full bg-[#C94C1E] transition-all" style={{ width: `${Math.max(4, s.pct)}%` }} /></div>
       </div>
-      <p className="text-[12px] text-slate-500 truncate -mt-1.5">{s.meta}</p>
-      <p className="text-[12.5px] text-slate-700 truncate" title={s.criteria}>{s.criteria}</p>
-      <TitleChips titles={s.titles} />
-      <div className="mt-auto pt-2.5 border-t border-slate-100">
-        {s.live ? <Progress pct={s.pct} step={s.step} /> : (
-          <dl className="grid grid-cols-3 gap-3">
-            {s.stats.map((x) => (
-              <div key={x.label} className="min-w-0">
-                <dt className="text-[10.5px] uppercase tracking-wide text-slate-400 whitespace-nowrap truncate" title={x.label}>{x.label}</dt>
-                <dd className={cx("text-[14px] font-semibold tabular-nums leading-tight mt-0.5", x.accent ? "text-[#C94C1E]" : "text-slate-900")}>{x.value.toLocaleString()}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </div>
-    </article>
-  );
+    );
+  }
+  return <span className="inline-flex items-center gap-2 whitespace-nowrap text-slate-700"><span className={cx("w-1.5 h-1.5 rounded-full", STATE_DOT[run.status] || "bg-slate-300")} />{s.st.label}</span>;
 }
 
-function RunRow({ run, onOpen, onEdit }: { run: Run; onOpen: () => void; onEdit?: () => void }) {
+function Criteria({ run }: { run: Run }) {
   const s = summary(run);
-  const chips = s.criteria.split(" · ").filter(Boolean);
-  return (
-    <li role="button" tabIndex={0} onClick={onOpen} onKeyDown={keyOpen(onOpen)}
-      className="group flex flex-col bg-white rounded-2xl border border-slate-200/80 p-5 min-w-0 cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-[#F0C9B5] hover:shadow-[0_6px_24px_rgba(15,23,42,0.06)] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/30">
-      <div className="flex items-start gap-3 min-w-0">
-        <span className={cx("w-10 h-10 rounded-xl grid place-items-center shrink-0", run.journey === "enrich" ? "bg-[#FBEEE7] text-[#C94C1E]" : "bg-indigo-50 text-indigo-600")}>
-          {run.journey === "enrich" ? <FileSpreadsheet size={18} /> : <Wand2 size={18} />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 min-w-0">
-            <h3 className="text-[15px] font-semibold text-slate-900 truncate">{run.name}</h3>
-            <StatusPill run={run} />
-          </div>
-          <p className="text-[12px] text-slate-500 truncate mt-0.5">{s.meta}</p>
-        </div>
-        {onEdit && (
-          <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit Target Profile" aria-label="Edit Target Profile"
-            className="w-8 h-8 grid place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-[#C94C1E] hover:border-[#F0C9B5] hover:bg-[#FDF1EB] shrink-0 transition-colors">
-            <Pencil size={14} />
-          </button>
-        )}
-      </div>
-      {(chips.length > 0 || s.titles.length > 0) && (
-        <div className="flex flex-wrap items-center gap-1.5 mt-3.5 min-w-0">
-          {chips.map((c) => <span key={c} className="inline-flex items-center h-6 px-2 rounded-md bg-slate-50 border border-slate-200 text-[11.5px] font-medium text-slate-600 max-w-[200px] truncate">{c}</span>)}
-          <TitleChips titles={s.titles} />
-        </div>
-      )}
-      <div className="mt-auto pt-4">
-        {s.live ? <div className="pt-1"><Progress pct={s.pct} step={s.step} /></div> : (
-          <div className="flex items-end gap-3">
-            <dl className="grid grid-cols-3 gap-2 flex-1">
-              {s.stats.map((x) => (
-                <div key={x.label} className="rounded-lg bg-slate-50 px-3 py-2">
-                  <dt className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400 whitespace-nowrap">{x.label}</dt>
-                  <dd className={cx("text-[16px] font-bold tabular-nums mt-0.5", x.accent ? "text-[#C94C1E]" : "text-slate-900")}>{x.value.toLocaleString()}</dd>
-                </div>
-              ))}
-            </dl>
-            <span className="inline-flex items-center gap-1 h-9 px-3 rounded-lg text-[12.5px] font-semibold text-[#C94C1E] bg-[#FBEEE7] border border-[#F0C9B5] group-hover:bg-[#F8E2D6] whitespace-nowrap shrink-0">{["draft", "error", "cancelled"].includes(run.status) ? "Resume draft" : "Open list"}<ChevronRight size={14} /></span>
-          </div>
-        )}
-      </div>
-    </li>
-  );
+  const parts = [s.criteria === "Any company" ? "" : s.criteria, s.titles.length ? `${s.titles.slice(0, 2).join(", ")}${s.titles.length > 2 ? ` +${s.titles.length - 2}` : ""}` : ""].filter(Boolean);
+  return <p className="text-[12px] text-slate-500 truncate" title={[s.criteria, s.titles.join(", ")].filter(Boolean).join(" · ")}>{parts.length ? parts.join(" · ") : "Any company"}</p>;
 }
 
 export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "enrich" | "generate") => void }) {
   const runs = useRuns(ctx.actor, ctx.version, 50);
+  const [kind, setKind] = useState<Kind>("all");
+  const [state, setState] = useState("");
+  const [q, setQ] = useState("");
   const open = (id: string) => ctx.go("builds", { build: id });
-  return (
-    <div>
-      <div className="flex flex-wrap items-center justify-end gap-3 mb-4">
-        <Btn variant="primary" onClick={() => onStart()} icon={<Plus size={17} />} className="h-11 px-5">Build New List</Btn>
+  const all = runs || [];
+  const counts = { all: all.length, enrich: all.filter((r) => r.journey === "enrich").length, generate: all.filter((r) => r.journey !== "enrich").length };
+  const needle = q.trim().toLowerCase();
+  const rows = all.filter((r) => (kind === "all" || (kind === "enrich" ? r.journey === "enrich" : r.journey !== "enrich"))
+    && (!state || stateOf(r) === state)
+    && (!needle || `${r.name} ${r.actorName || ""} ${summary(r).criteria}`.toLowerCase().includes(needle)));
+  const th = "px-4 h-10 text-left text-[12px] font-medium text-slate-500 whitespace-nowrap";
+
+  if (runs && runs.length === 0) {
+    return (
+      <div className="bg-white rounded-lg border border-slate-200">
+        <EmptyState icon={<Wand2 size={24} />} title="No lists yet" body="Enrich a file you already have, or create a new list from your Target Profile."
+          action={<><Btn variant="primary" size="sm" onClick={() => onStart("generate")}>Create a list</Btn><Btn size="sm" onClick={() => onStart("enrich")}>Enrich my data</Btn></>} />
       </div>
-      {runs === null && <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">{[0, 1, 2].map((i) => <div key={i} className="h-[84px] px-5 py-4"><div className="h-full rounded-lg bg-slate-100 animate-pulse" /></div>)}</div>}
-      {runs && runs.length === 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200/80">
-          <EmptyState icon={<Wand2 size={26} />} title="No builds yet" body="Enrich a sheet you already have, or generate companies and people from scratch."
-            action={<><Btn variant="primary" onClick={() => onStart("enrich")}>Enrich my data</Btn><Btn onClick={() => onStart("generate")}>Generate from scratch</Btn></>} />
+    );
+  }
+
+  return (
+    <section className="bg-white rounded-lg border border-slate-200 min-w-0">
+      <ViewTabs value={kind} onChange={setKind} tabs={[
+        { key: "all", label: "All lists", count: runs ? counts.all : undefined },
+        { key: "generate", label: "New lists", count: runs ? counts.generate : undefined },
+        { key: "enrich", label: "Enrichments", count: runs ? counts.enrich : undefined },
+      ]} />
+      <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 min-h-[53px]">
+        <label className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-slate-200 bg-white w-[260px] max-w-full focus-within:border-slate-400">
+          <Search size={15} className="text-slate-400 shrink-0" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search lists" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
+          {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
+        </label>
+        <FilterSelect label="Status" value={state} onChange={setState} allLabel="Any" width={170}
+          options={STATE_FILTERS.map((o) => ({ ...o, count: all.filter((r) => stateOf(r) === o.value).length }))} />
+        {(q || state) && <button type="button" onClick={() => { setQ(""); setState(""); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
+        <div className="ml-auto flex items-center gap-1.5">
+          <Btn size="sm" onClick={() => onStart("enrich")} icon={<FileSpreadsheet size={14} />}>Enrich my data</Btn>
+          <Btn variant="primary" size="sm" onClick={() => onStart("generate")} icon={<Plus size={14} />}>New list</Btn>
         </div>
-      )}
-      {runs && runs.length > 0 && (
-        <ul className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-4">
-          {runs.map((r) => <RunRow key={r.id} run={r} onOpen={() => open(r.id)} onEdit={r.profileId ? () => ctx.editProfile(r.profileId!) : undefined} />)}
-        </ul>
-      )}
-    </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[860px] text-[13px]">
+          <thead className="border-b border-slate-200">
+            <tr>
+              <th className={th}>Name</th>
+              <th className={cx(th, "w-[110px]")}>Type</th>
+              <th className={cx(th, "w-[190px]")}>Status</th>
+              <th className={cx(th, "w-[180px]")}>Created</th>
+              <th className={cx(th, "w-[100px] text-right")}>Companies</th>
+              <th className={cx(th, "w-[90px] text-right")}>People</th>
+              <th className={cx(th, "w-[120px] text-right")}>In Target List</th>
+              <th className={cx(th, "w-[84px]")}><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {runs === null && [0, 1, 2, 3, 4].map((i) => <tr key={i} className="border-t border-slate-100"><td colSpan={8} className="px-4 py-2.5"><div className="h-9 rounded-md skln" /></td></tr>)}
+            {runs && rows.length === 0 && <tr><td colSpan={8} className="px-4 py-12 text-center text-[13px] text-slate-500">No lists match these filters.</td></tr>}
+            {rows.map((r) => {
+              const s = summary(r);
+              const go = () => open(r.id);
+              return (
+                <tr key={r.id} tabIndex={0} onClick={go} onKeyDown={keyOpen(go)} className="group border-t border-slate-100 first:border-t-0 cursor-pointer hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50">
+                  <td className="px-4 py-2.5 max-w-0">
+                    <p className="font-medium text-slate-900 truncate" title={r.name}>{r.name}</p>
+                    <Criteria run={r} />
+                  </td>
+                  <td className="px-4 py-2.5 whitespace-nowrap text-slate-600">{r.journey === "enrich" ? "Enrichment" : "New list"}</td>
+                  <td className="px-4 py-2.5"><Status run={r} /></td>
+                  <td className="px-4 py-2.5 whitespace-nowrap text-slate-600">
+                    {fmtAgo(r.createdAt)}{r.actorName ? <span className="block text-[12px] text-slate-400 truncate max-w-[160px]">{r.actorName}</span> : null}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-900">{s.stats[0].value.toLocaleString()}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-900">{s.stats[1].value.toLocaleString()}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-900">{s.stats[2].value ? s.stats[2].value.toLocaleString() : <span className="text-slate-300">0</span>}</td>
+                  <td className="px-4 py-2.5">
+                    <span className="flex items-center justify-end gap-1">
+                      {r.profileId && (
+                        <button type="button" onClick={(e) => { e.stopPropagation(); ctx.editProfile(r.profileId!); }} onKeyDown={(e) => e.stopPropagation()} title="Edit Target Profile" aria-label="Edit Target Profile"
+                          className="w-7 h-7 grid place-items-center rounded-md text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-slate-900 hover:bg-slate-100 transition-opacity">
+                          <Pencil size={14} />
+                        </button>
+                      )}
+                      {isDraft(r) ? <span className="text-[12.5px] font-medium text-[#C94C1E] whitespace-nowrap">Resume</span> : <ChevronRight size={15} className="text-slate-400" />}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {runs && runs.length >= 50 && <p className="px-4 py-2.5 border-t border-slate-200 text-[12px] text-slate-500">Showing your 50 most recent lists.</p>}
+    </section>
   );
 }

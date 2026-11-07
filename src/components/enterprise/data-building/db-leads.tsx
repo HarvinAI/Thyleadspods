@@ -9,7 +9,7 @@ import { useCreditExport } from "@/components/enterprise/data-building/export-ga
 import { Btn, Checkbox, ColResizer, LinkedInLink, PersonAvatar, SelectAllBar, SortLabel, TableShell, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import { FilterToggleButton, LeadFilterSidebar, companyFilterCols, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
-import { DbStat, FilterSelect } from "@/components/enterprise/data-building/candidates";
+import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { nameParts } from "@/lib/enterprise/person-name";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -92,29 +92,27 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   return (
     <div>
       {creditExport.modal}
-      {error && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
-      <div className="flex flex-wrap items-stretch gap-3 mb-4">
-        <DbStat label="Total people discovered" value={st?.all} active={segment === "all"} onClick={() => { setSegment("all"); setPage(1); }} />
-        <DbStat label="Net New" value={st?.netNew} active={segment === "new"} onClick={() => { setSegment("new"); setPage(1); }} tone="text-[#C94C1E]" />
-      </div>
+      {error && <p className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
 
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
         {sideOpen && (
           <LeadFilterSidebar value={lf} onChange={(next) => { setLf(next); setPage(1); }} account={af} onAccountChange={(next) => { setAf(next); setPage(1); }} facets={data?.facets} options={data?.options} loading={loading} onClose={() => setSideOpen(false)} titleSource={(t) => `/api/data-building?${new URLSearchParams({ actor: ctx.actor, view: "titles", q: t }).toString()}`}
             owners={data?.head ? (data.projects || []).map((p) => ({ value: p.id, label: p.clientName })) : undefined} />
         )}
-        <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <section className="flex-1 min-w-0 bg-white rounded-lg border border-slate-200">
+          <ViewTabs value={segment} onChange={(k) => { setSegment(k); setPage(1); }}
+            tabs={[{ key: "new", label: "Net new", count: st?.netNew }, { key: "all", label: "All people", count: st?.all }]} />
           {picked.size > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-[#F6D3C4] bg-[#FFFAF7] min-h-[65px]">
-              <span className="text-[13px] font-semibold text-slate-800 mr-2">{picked.size.toLocaleString()} selected</span>
+            <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 bg-slate-50 min-h-[53px]">
+              <span className="text-[13px] font-semibold text-slate-900 mr-2 tabular-nums">{picked.size.toLocaleString()} selected</span>
               <EnrichButton leads={toEnrich} />
-              <Btn onClick={() => void exportCsv(true)} icon={<Download size={14} />} className="h-9 px-3 text-[12.5px]">Export selected</Btn>
+              <Btn onClick={() => void exportCsv(true)} icon={<Download size={14} />} size="sm">Export selected</Btn>
               <button type="button" onClick={() => setPicked(new Map())} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800"><X size={14} />Clear selection</button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100 min-h-[65px]">
+            <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 min-h-[53px]">
               <FilterToggleButton count={lfCount} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
-              <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 bg-white w-[240px] max-w-full focus-within:border-[#C94C1E]">
+              <label className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-slate-200 bg-white w-[280px] max-w-full focus-within:border-slate-400">
                 <Search size={15} className="text-slate-400 shrink-0" />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, title, email or company" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
                 {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
@@ -122,10 +120,10 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
               <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} width={180} />
               <FilterSelect label="Contact" value={contact} onChange={(v) => { setContact(v); setPage(1); }} allLabel="Any" width={160}
                 options={[{ value: "email", label: "Has email" }, { value: "phone", label: "Has phone" }, { value: "linkedin", label: "Has LinkedIn" }, { value: "none", label: "No email or phone" }]} />
-              {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setAf({}); setContact(""); setBuild(""); setPage(1); }} className="h-10 px-2 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
+              {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setAf({}); setContact(""); setBuild(""); setPage(1); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
               <div className="ml-auto flex items-center gap-2">
                 <div className="relative">
-                  <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={15} />} className="h-10" title="Only leads with a revealed email or phone">Export<ChevronDown size={14} /></Btn>
+                  <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={14} />} size="sm" title="Only leads with a revealed email or phone">Export<ChevronDown size={14} /></Btn>
                   {exportOpen && (
                     <>
                       <div className="fixed inset-0 z-20" onClick={() => setExportOpen(false)} />
@@ -169,9 +167,9 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                   const on = picked.has(rk(l));
                   const np = nameParts(l.name);
                   return (
-                    <tr key={rk(l)} className={cx("group", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
+                    <tr key={rk(l)} className={cx("group", on ? "bg-[#FFF8F4]" : "hover:bg-slate-50")}>
                       <td className={stickyTd(0, on)}><Checkbox label={`Select ${l.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
-                      <td className={stickyTd(1, on)} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={32} /><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span><LinkedInLink url={l.linkedin} label={`${l.name} on LinkedIn`} /></span></td>
+                      <td className={stickyTd(1, on)} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={28} /><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span><LinkedInLink url={l.linkedin} label={`${l.name} on LinkedIn`} /></span></td>
                       <td className={cx(tdCls, "max-w-[160px]")} style={cw.colStyle("first")}><span className="block truncate">{np.first || dash}</span></td>
                       <td className={cx(tdCls, "max-w-[160px]")} style={cw.colStyle("last")}><span className="block truncate">{np.last || dash}</span></td>
                       <td className={tdCls} style={cw.colStyle("company")}>

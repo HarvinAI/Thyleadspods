@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Building2, CalendarDays, CreditCard, Globe2, Target, FileText, LogOut, Mail, Megaphone, Phone,
-  PanelLeftClose, PanelLeftOpen, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
+  Monitor, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -17,6 +17,7 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import { HeadCornerProvider } from "@/components/enterprise/head/head-corner";
 import { HARVIN_LOGO } from "@/lib/base-path";
+import { useTheme, type ThemeMode } from "@/lib/theme";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
 export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[]; subs?: HeadNavSub[] };
@@ -66,6 +67,67 @@ function active(pathname: string, item: HeadNavItem): boolean {
   return matchesPath(pathname, item.match);
 }
 
+const NAV_GROUPS: Array<{ label: string; keys: string[] }> = [
+  { label: "", keys: ["command", "inbox"] },
+  { label: "Prospect", keys: ["database", "tal", "inbound"] },
+  { label: "Engage", keys: ["campaigns", "templates", "mailboxes", "dialer", "calling"] },
+  { label: "Team", keys: ["team", "meetings", "leaderboard"] },
+];
+const FOOTER_KEYS = ["settings", "billing"];
+const NAV_BY_KEY = new Map(HEAD_NAV.map((i) => [i.key, i]));
+
+function NavLink({ item, on, collapsed }: { item: HeadNavItem; on: boolean; collapsed: boolean }) {
+  const Icon = item.icon;
+  return (
+    <Link href={item.href} title={collapsed ? item.label : undefined} aria-current={on ? "page" : undefined}
+      className={cx("flex items-center h-9 rounded-md text-[13.5px] transition-colors",
+        collapsed ? "justify-center w-10 mx-auto" : "gap-3 px-2.5",
+        on ? "bg-white/[0.09] text-white font-medium" : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100")}>
+      <Icon size={17} strokeWidth={1.75} className={cx("shrink-0", on && "text-[#F08A55]")} />
+      {!collapsed && <span className="truncate">{item.label}</span>}
+    </Link>
+  );
+}
+
+const THEME_OPTIONS: Array<{ mode: ThemeMode; label: string; icon: LucideIcon }> = [
+  { mode: "light", label: "Light", icon: Sun },
+  { mode: "dark", label: "Dark", icon: Moon },
+  { mode: "system", label: "System", icon: Monitor },
+];
+
+function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
+  const { mode, setMode } = useTheme();
+  if (collapsed) {
+    const i = THEME_OPTIONS.findIndex((o) => o.mode === mode);
+    const cur = THEME_OPTIONS[i] ?? THEME_OPTIONS[0];
+    const next = THEME_OPTIONS[(i + 1) % THEME_OPTIONS.length];
+    const Icon = cur.icon;
+    return (
+      <button type="button" onClick={() => setMode(next.mode)} title={`Theme: ${cur.label} (switch to ${next.label})`}
+        className="grid place-items-center w-10 h-9 mx-auto rounded-md text-slate-400 hover:bg-white/[0.05] hover:text-slate-100">
+        <Icon size={17} strokeWidth={1.75} />
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between h-9 pl-2.5 pr-0.5">
+      <span className="text-[13.5px] text-slate-400">Theme</span>
+      <div role="radiogroup" aria-label="Theme" className="flex items-center gap-0.5 p-0.5 rounded-md bg-white/[0.05]">
+        {THEME_OPTIONS.map((o) => {
+          const Icon = o.icon;
+          const on = mode === o.mode;
+          return (
+            <button key={o.mode} type="button" role="radio" aria-checked={on} onClick={() => setMode(o.mode)} title={o.label}
+              className={cx("grid place-items-center w-7 h-6 rounded transition-colors", on ? "bg-white/[0.12] text-white" : "text-slate-500 hover:text-slate-200")}>
+              <Icon size={14} strokeWidth={1.9} />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Sidebar() {
   const modules = useModules();
   const pathname = usePathname() || "/";
@@ -86,70 +148,57 @@ function Sidebar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [toggle]);
 
+  const pick = (keys: string[]) => keys
+    .map((k) => NAV_BY_KEY.get(k))
+    .filter((i): i is HeadNavItem => !!i && navAllowed(modules, i.key));
+  const groups = NAV_GROUPS.map((g) => ({ label: g.label, items: pick(g.keys) })).filter((g) => g.items.length > 0);
+  const footer = pick(FOOTER_KEYS);
+
   return (
-    <aside className={cx("print:hidden shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[250px]")}>
-      <div className={cx("flex items-center h-[72px] shrink-0", collapsed ? "flex-col justify-center gap-1 px-2" : "justify-between pl-6 pr-3")}>
-        <Link href="/" className="flex items-center gap-2.5 min-w-0" title="Harvin">
-          <img src={HARVIN_LOGO} alt="" width={collapsed ? 28 : 32} height={collapsed ? 28 : 32} />
-          {!collapsed && <span className="text-[22px] font-bold text-white tracking-tight">Harvin</span>}
-        </Link>
-        {!collapsed && (
-          <button type="button" onClick={toggle} title="Collapse sidebar (Ctrl/⌘ B)" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10">
-            <PanelLeftClose size={18} />
+    <aside className={cx("theme-static print:hidden shrink-0 h-full bg-[#15171C] text-slate-300 flex flex-col border-r border-black/20 transition-[width] duration-200", collapsed ? "w-[64px]" : "w-[232px]")}>
+      <div className={cx("flex items-center h-14 shrink-0", collapsed ? "justify-center" : "justify-between pl-4 pr-2")}>
+        {collapsed ? (
+          <button type="button" onClick={toggle} title="Expand sidebar (Ctrl/⌘ B)" className="group relative grid place-items-center w-10 h-10 rounded-md hover:bg-white/[0.06]">
+            <img src={HARVIN_LOGO} alt="Harvin" width={24} height={24} className="group-hover:opacity-0 transition-opacity" />
+            <PanelLeftOpen size={17} className="absolute text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
           </button>
+        ) : (
+          <>
+            <Link href="/" className="flex items-center gap-2 min-w-0" title="Harvin">
+              <img src={HARVIN_LOGO} alt="" width={24} height={24} />
+              <span className="text-[17px] font-semibold text-white tracking-tight">Harvin</span>
+            </Link>
+            <button type="button" onClick={toggle} title="Collapse sidebar (Ctrl/⌘ B)" className="p-1.5 rounded-md text-slate-500 hover:text-white hover:bg-white/[0.06]">
+              <PanelLeftClose size={16} />
+            </button>
+          </>
         )}
       </div>
-      {collapsed && (
-        <button type="button" onClick={toggle} title="Expand sidebar (Ctrl/⌘ B)" className="mx-auto mb-2 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10">
-          <PanelLeftOpen size={18} />
-        </button>
-      )}
-      <nav className={cx("flex-1 overflow-y-auto py-2 space-y-1", collapsed ? "px-3" : "px-3")}>
-        {HEAD_NAV.map((item) => {
-          const on = active(pathname, item);
-          const Icon = item.icon;
-          if (!navAllowed(modules, item.key)) return null;
-          return (
-            <div key={item.key}>
-              <Link href={item.href} title={collapsed ? item.label : undefined}
-                className={cx("relative flex items-center h-12 rounded-xl text-[15px] transition-colors",
-                  collapsed ? "justify-center px-0" : "gap-3.5 px-4",
-                  on ? "bg-[#7A4A3A]/70 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
-                {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#E56B2C]" />}
-                <Icon size={21} strokeWidth={1.6} className="shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </Link>
-              {!collapsed && item.subs && (
-                <ul className="mt-0.5 mb-1.5 ml-[52px] space-y-0.5">
-                  {item.subs.map((sub) => {
-                    const subOn = on && matchesPath(pathname, sub.match);
-                    return (
-                      <li key={sub.label}>
-                        <Link href={sub.href} className={cx("flex items-center gap-2.5 h-7 text-[14px] rounded-md",
-                          subOn ? "text-[#F08A55] font-semibold" : "text-slate-300 hover:text-white")}>
-                          <span className={cx("w-1.5 h-1.5 rounded-full", subOn ? "bg-[#F08A55]" : "bg-slate-500")} />
-                          {sub.label}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {groups.map((g, gi) => (
+          <div key={g.label || gi} className={cx(gi > 0 && (collapsed ? "mt-2 pt-2 border-t border-white/[0.06]" : "mt-5"))}>
+            {g.label && !collapsed && <div className="px-2.5 mb-1 text-[11.5px] font-medium text-slate-500">{g.label}</div>}
+            <div className="space-y-0.5">
+              {g.items.map((item) => <NavLink key={item.key} item={item} on={active(pathname, item)} collapsed={collapsed} />)}
             </div>
-          );
-        })}
+          </div>
+        ))}
       </nav>
-      <div className={cx("border-t border-white/10 py-4 flex items-center", collapsed ? "flex-col gap-2 px-2" : "gap-3 px-4")}>
-        <Link href="/profile" className={cx("flex items-center gap-3 min-w-0", !collapsed && "flex-1")} title={collapsed ? `${user?.name || "You"} · SDR Head` : undefined}>
-          <Avatar name={name} size={collapsed ? 36 : 40} />
+      <div className="px-2.5 py-2 space-y-0.5 border-t border-white/[0.06]">
+        {footer.map((item) => <NavLink key={item.key} item={item} on={active(pathname, item)} collapsed={collapsed} />)}
+        <ThemeSwitch collapsed={collapsed} />
+      </div>
+      <div className={cx("border-t border-white/[0.06] p-2.5 flex items-center", collapsed ? "flex-col gap-1.5" : "gap-2.5")}>
+        <Link href="/profile" className={cx("flex items-center gap-2.5 min-w-0 rounded-md p-1.5 hover:bg-white/[0.05]", !collapsed && "flex-1")} title={collapsed ? `${user?.name || "You"} · SDR Head` : undefined}>
+          <Avatar name={name} size={30} />
           {!collapsed && (
             <span className="min-w-0">
-              <span className="block text-[14px] font-semibold text-white truncate">{user?.name || "You"}</span>
-              <span className="block text-[12px] text-slate-400">SDR Head</span>
+              <span className="block text-[13px] font-medium text-white truncate leading-tight">{user?.name || "You"}</span>
+              <span className="block text-[11.5px] text-slate-500 leading-tight mt-0.5">SDR Head</span>
             </span>
           )}
         </Link>
-        <button type="button" onClick={logout} title="Sign out" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><LogOut size={18} /></button>
+        <button type="button" onClick={logout} title="Sign out" className="p-1.5 rounded-md text-slate-500 hover:text-white hover:bg-white/[0.06]"><LogOut size={16} /></button>
       </div>
     </aside>
   );
@@ -181,7 +230,7 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
   const { user, logout } = useAuth();
   const name = user?.name || user?.email || "";
   return (
-    <aside className="print:hidden shrink-0 h-full w-[68px] bg-[#0B0D11] text-slate-300 flex flex-col items-center border-r border-white/5">
+    <aside className="theme-static print:hidden shrink-0 h-full w-[68px] bg-[#0B0D11] text-slate-300 flex flex-col items-center border-r border-white/5">
       <button type="button" onClick={() => onLeave("/")} title="Harvin · SDR Head" className="h-[68px] grid place-items-center shrink-0">
         <img src={HARVIN_LOGO} alt="" width={28} height={28} />
       </button>
@@ -191,8 +240,8 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
           if (!navAllowed(modules, item.key)) return null;
           return (
             <button key={item.key} type="button" onClick={() => onLeave(item.href)} title={item.label}
-              className={cx("group relative w-11 h-11 rounded-xl grid place-items-center transition-colors",
-                item.key === "team" ? "bg-[#7A4A3A]/70 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white")}>
+              className={cx("group relative w-10 h-10 rounded-md grid place-items-center transition-colors",
+                item.key === "team" ? "bg-white/[0.09] text-[#F08A55]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white")}>
               <Icon size={19} strokeWidth={1.6} />
             </button>
           );

@@ -26,8 +26,8 @@ type Payload = {
 type View = "Day" | "Week" | "Month";
 
 const C = {
-  amber: "#C94C1E", amberDeep: "#A93D18", amberSoft: "#F6E3D7", ink: "#1A1714", inkSoft: "#4A433C", muted: "#8A7E70",
-  beige: "#F6F1E8", wash: "#FBF8F3", line: "#E6DBCB", hair: "#EFE6D8",
+  amber: "#C94C1E", amberDeep: "#A93D18", amberSoft: "var(--warm-amber-soft)", ink: "var(--warm-ink)", inkSoft: "var(--warm-ink-soft)", muted: "var(--warm-muted)",
+  beige: "var(--warm-beige)", wash: "var(--warm-wash)", line: "var(--warm-line)", hair: "var(--warm-beige-deep)",
 };
 
 const HOUR_PX = 60;

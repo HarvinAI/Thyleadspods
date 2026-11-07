@@ -284,13 +284,29 @@ function useWidth(fallback = 640): [React.RefObject<HTMLDivElement | null>, numb
   return [ref, w];
 }
 
+function niceTop(peak: number, ticks: number, integer: boolean): number {
+  const steps = Math.max(1, ticks - 1);
+  const raw = Math.max(peak, integer ? steps : 1e-9) / steps;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  let step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  if (integer) step = Math.max(1, Math.ceil(step));
+  return step * steps;
+}
+
+const GRID = { stroke: "var(--color-slate-100)" };
+const AXIS = { fill: "var(--color-slate-400)" };
+const TICK = { fill: "var(--color-slate-500)" };
+const INK = { fill: "var(--color-slate-900)" };
+
 export function LineChart({ labels, series, max, min = 0, height = 220, unit = "", ticks = 5, rightAxis, showDots = true }: {
   labels: string[]; series: Series[]; max?: number; min?: number; height?: number; unit?: string; ticks?: number;
   rightAxis?: { max: number; label?: string }; showDots?: boolean;
 }) {
   const [box, W] = useWidth();
   const H = height, L = 44, R = rightAxis ? 44 : 12, T = 14, B = 28;
-  const top = max ?? Math.max(1, ...series.flatMap((s) => s.values)) * 1.15;
+  const peak = Math.max(1, ...series.flatMap((s) => s.values));
+  const top = max ?? niceTop(peak, ticks, series.every((s) => s.values.every(Number.isInteger)));
   const x = (i: number) => L + (labels.length <= 1 ? 0 : (i * (W - L - R)) / (labels.length - 1));
   const y = (v: number) => T + (1 - (v - min) / (top - min)) * (H - T - B);
   const every = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor((W - L - R) / 52))));
@@ -301,21 +317,21 @@ export function LineChart({ labels, series, max, min = 0, height = 220, unit = "
         const v = min + ((top - min) * i) / (ticks - 1);
         return (
           <g key={i}>
-            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#EEF2F7" />
-            <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#94A3B8">{Math.round(v)}{unit}</text>
-            {rightAxis && <text x={W - R + 8} y={y(v) + 4} fontSize="11" fill="#94A3B8">{Math.round((rightAxis.max * i) / (ticks - 1))}</text>}
+            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} style={GRID} />
+            <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" style={AXIS}>{Math.round(v)}{unit}</text>
+            {rightAxis && <text x={W - R + 8} y={y(v) + 4} fontSize="11" style={AXIS}>{Math.round((rightAxis.max * i) / (ticks - 1))}</text>}
           </g>
         );
       })}
-      {labels.map((l, i) => (i % every === 0 || i === labels.length - 1) && <text key={l + i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#64748B">{l}</text>)}
+      {labels.map((l, i) => (i % every === 0 || i === labels.length - 1) && <text key={l + i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" style={TICK}>{l}</text>)}
       {series.map((s) => {
         const d = s.values.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(" ");
         return (
           <g key={s.name}>
             {s.area && <path d={`${d} L${x(s.values.length - 1)},${y(min)} L${x(0)},${y(min)} Z`} fill={s.color} opacity="0.08" />}
             <path d={d} fill="none" stroke={s.color} strokeWidth="2.2" strokeDasharray={s.dashed ? "5 4" : undefined} />
-            {showDots && s.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r="3.5" fill={s.color} stroke="#fff" strokeWidth="1.5" />)}
-            {s.labels && s.values.map((v, i) => <text key={`t${i}`} x={x(i)} y={y(v) - 9} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0F172A">{v}{unit}</text>)}
+            {showDots && s.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r="3.5" fill={s.color} strokeWidth="1.5" style={{ stroke: "var(--color-white)" }} />)}
+            {s.labels && s.values.map((v, i) => <text key={`t${i}`} x={x(i)} y={y(v) - 9} textAnchor="middle" fontSize="11" fontWeight="700" style={INK}>{v}{unit}</text>)}
           </g>
         );
       })}
@@ -324,15 +340,17 @@ export function LineChart({ labels, series, max, min = 0, height = 220, unit = "
   );
 }
 
-export function BarChart({ labels, series, max, height = 240, unit = "", ticks = 5, valueLabels = true, line, sublabels }: {
+export function BarChart({ labels, series, max, height = 240, unit = "", ticks = 5, valueLabels = true, line, sublabels, overlay }: {
   labels: string[]; series: Array<{ name: string; color: string; values: number[] }>; max?: number; height?: number; unit?: string; ticks?: number;
-  valueLabels?: boolean; line?: { color: string; values: number[]; max: number; unit?: string; dashed?: boolean }; sublabels?: string[];
+  valueLabels?: boolean; line?: { color: string; values: number[]; max: number; unit?: string; dashed?: boolean }; sublabels?: string[]; overlay?: boolean;
 }) {
   const [box, W] = useWidth();
   const H = height, L = 40, R = line ? 44 : 12, T = 18, B = sublabels ? 40 : 28;
-  const top = max ?? Math.max(1, ...series.flatMap((s) => s.values)) * 1.15;
+  const peak = Math.max(1, ...series.flatMap((s) => s.values));
+  const top = max ?? niceTop(peak, ticks, series.every((s) => s.values.every(Number.isInteger)));
   const band = (W - L - R) / Math.max(1, labels.length);
-  const bw = Math.min(46, (band * 0.7) / Math.max(1, series.length));
+  const groups = overlay ? 1 : Math.max(1, series.length);
+  const bw = Math.min(46, (band * 0.7) / groups);
   const y = (v: number) => T + (1 - v / top) * (H - T - B);
   const yl = (v: number) => (line ? T + (1 - v / line.max) * (H - T - B) : 0);
   const cxOf = (i: number) => L + band * i + band / 2;
@@ -343,33 +361,33 @@ export function BarChart({ labels, series, max, height = 240, unit = "", ticks =
         const v = (top * i) / (ticks - 1);
         return (
           <g key={i}>
-            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#EEF2F7" />
-            <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#94A3B8">{Math.round(v)}{unit}</text>
-            {line && <text x={W - R + 8} y={y(v) + 4} fontSize="11" fill="#94A3B8">{Math.round((line.max * i) / (ticks - 1))}{line.unit || ""}</text>}
+            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} style={GRID} />
+            <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" style={AXIS}>{Math.round(v)}{unit}</text>
+            {line && <text x={W - R + 8} y={y(v) + 4} fontSize="11" style={AXIS}>{Math.round((line.max * i) / (ticks - 1))}{line.unit || ""}</text>}
           </g>
         );
       })}
       {labels.map((l, i) => (
         <g key={l + i}>
           {series.map((s, j) => {
-            const x0 = cxOf(i) - (bw * series.length) / 2 + j * bw;
+            const x0 = cxOf(i) - (bw * groups) / 2 + (overlay ? 0 : j * bw);
             const v = s.values[i] ?? 0;
             return (
               <g key={s.name}>
-                <rect x={x0 + 2} y={y(v)} width={bw - 4} height={Math.max(0, y(0) - y(v))} rx="3" fill={s.color} />
-                {valueLabels && v > 0 && <text x={x0 + bw / 2} y={y(v) - 5} textAnchor="middle" fontSize="11" fontWeight="700" fill="#0F172A">{v}{unit}</text>}
+                <rect x={x0 + 2} y={y(v)} width={bw - 4} height={Math.max(0, y(0) - y(v))} rx="3" style={{ fill: s.color }} />
+                {valueLabels && v > 0 && <text x={x0 + bw / 2} y={y(v) - 5} textAnchor="middle" fontSize="11" fontWeight="700" style={INK}>{v}{unit}</text>}
               </g>
             );
           })}
-          <text x={cxOf(i)} y={H - (sublabels ? 22 : 8)} textAnchor="middle" fontSize="11" fill="#64748B">{l}</text>
-          {sublabels && <text x={cxOf(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#64748B">{sublabels[i]}</text>}
+          <text x={cxOf(i)} y={H - (sublabels ? 22 : 8)} textAnchor="middle" fontSize="11" style={TICK}>{l}</text>
+          {sublabels && <text x={cxOf(i)} y={H - 8} textAnchor="middle" fontSize="11" style={TICK}>{sublabels[i]}</text>}
         </g>
       ))}
       {line && (
         <g>
           <path d={line.values.map((v, i) => `${i ? "L" : "M"}${cxOf(i)},${yl(v)}`).join(" ")} fill="none" stroke={line.color} strokeWidth="2" strokeDasharray={line.dashed ? "5 4" : undefined} />
           {line.values.map((v, i) => <circle key={i} cx={cxOf(i)} cy={yl(v)} r="4" fill={line.color} />)}
-          {line.values.map((v, i) => <text key={`l${i}`} x={cxOf(i) + 14} y={yl(v) - 8} fontSize="11" fontWeight="600" fill="#0F172A">{v}{line.unit || ""}</text>)}
+          {line.values.map((v, i) => <text key={`l${i}`} x={cxOf(i) + 14} y={yl(v) - 8} fontSize="11" fontWeight="600" style={INK}>{v}{line.unit || ""}</text>)}
         </g>
       )}
     </svg>

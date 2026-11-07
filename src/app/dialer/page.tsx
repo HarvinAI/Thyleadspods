@@ -63,6 +63,16 @@ const SUBTAB_GROUPS = [
 ] as const;
 type SubTab = (typeof SUBTAB_GROUPS)[number]["items"][number]["key"];
 
+const HEAD_TAB_LABEL: Partial<Record<SubTab, string>> = { dashboard: "Overview", calls: "Call logs", lists: "Contact lists", users: "Calling seats", numbers: "Numbers" };
+const HEAD_TAB_NOTE: Record<SubTab, string> = {
+  dashboard: "Call volume, connect rate and talk time across your team",
+  calls: "Every call your team made, with outcomes, notes and recordings",
+  autodial: "Campaigns that dial through a list automatically",
+  lists: "Lists of people your team calls",
+  users: "Who on your team can make calls",
+  numbers: "Your company's calling numbers and who uses them",
+};
+
 function duration(minutes: number): string {
   const total = Math.floor((Number(minutes) || 0) * 60);
   if (total <= 0) return "—";
@@ -170,20 +180,59 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
 
   const mayCall = canCall && (!viewing || !!viewing.canCall);
 
+  const viewSelect = canSee.length > 0 && (
+    <span className="inline-flex items-center gap-1.5">
+      <Eye size={13} className="text-slate-400" />
+      <select
+        value={viewMember}
+        onChange={(e) => setViewMember(e.target.value)}
+        title="Look at a colleague's calling. Read only."
+        className={`${head ? "h-8 px-2 rounded-md" : "px-2.5 py-1.5 rounded-lg"} text-[12.5px] font-medium border focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${
+          viewMember ? "text-[#C94C1E] border-[#C94C1E]/40 bg-[#FEF3EE]" : "text-slate-700 border-slate-200 bg-white"
+        }`}>
+        <option value="">My calls</option>
+        {canSee.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
+      </select>
+    </span>
+  );
+  const callControls = configured && mayCall && !viewMember && (
+    <div className={head ? "flex items-center gap-2" : "flex items-center gap-2 ml-auto"}>
+      {softphone && <SoftphoneBadge phone={softphone} actorEmail={actorEmail} />}
+      <DialPad actorEmail={actorEmail} onCall={setActive} softphone={softphone ?? undefined} />
+    </div>
+  );
+  const headTabs = SUBTAB_GROUPS.flatMap((g): Array<{ key: SubTab; label: string }> => [...g.items]).filter((t) => canCall || !["lists", "users", "numbers"].includes(t.key));
+
   return (
-    <div className={head ? "h-full flex flex-col bg-[#F6F7F9]" : "h-full flex flex-col bg-[#F8F8F7]"}>
-      <header className={head
-        ? "bg-white border-b border-slate-200 px-8 py-5 flex items-center justify-between gap-4 flex-wrap shrink-0"
-        : "bg-white border-b border-slate-200 px-6 py-3 flex items-start justify-between gap-4 flex-wrap shrink-0"}>
-        {head ? (
-          <div className="flex items-center gap-3.5">
-            <span className="w-11 h-11 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Phone size={20} /></span>
-            <div>
-              <h1 className="text-[20px] font-bold text-slate-900">Dialer</h1>
-              <p className="text-[13px] text-slate-500">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
+    <div className={head ? "min-h-full" : "h-full flex flex-col bg-[#F8F8F7]"}>
+      {head ? (
+        <div className="px-8 pt-6 max-w-[1680px]">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div className="min-w-0">
+              <h1 className="text-[22px] leading-tight font-semibold text-slate-900 tracking-tight">Dialer</h1>
+              <p className="text-[13px] text-slate-500 mt-1">{HEAD_TAB_NOTE[tab]}</p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {viewSelect}
+              {callControls}
+              <HeadCorner />
             </div>
           </div>
-        ) : (
+          <nav className="mt-4 flex items-end gap-6 border-b border-slate-200 overflow-x-auto no-scrollbar" aria-label="Dialer sections">
+            {headTabs.map((t) => {
+              const on = tab === t.key;
+              return (
+                <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-current={on ? "page" : undefined}
+                  className={`relative h-10 shrink-0 text-[13px] whitespace-nowrap ${on ? "text-slate-900 font-medium" : "text-slate-500 hover:text-slate-900"}`}>
+                  {HEAD_TAB_LABEL[t.key] || t.label}
+                  {on && <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-[var(--primary)]" />}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      ) : (
+      <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-start justify-between gap-4 flex-wrap shrink-0">
         <div>
           <h1 className="text-base font-bold text-slate-900 inline-flex items-center gap-2">
             <span className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] grid place-items-center"><Phone size={16} /></span>
@@ -191,34 +240,16 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
           </h1>
           <p className="text-[11px] text-slate-500 mt-0.5">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
         </div>
-        )}
-        {canSee.length > 0 && (
-          <span className="inline-flex items-center gap-1.5">
-            <Eye size={13} className="text-slate-400" />
-            <select
-              value={viewMember}
-              onChange={(e) => setViewMember(e.target.value)}
-              title="Look at a colleague's calling. Read only."
-              className={`px-2.5 py-1.5 text-[12.5px] font-medium border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${
-                viewMember ? "text-[#C94C1E] border-[#C94C1E]/40 bg-[#FEF3EE]" : "text-slate-700 border-slate-200 bg-white"
-              }`}>
-              <option value="">My calls</option>
-              {canSee.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
-            </select>
-          </span>
-        )}
-        {configured && mayCall && !viewMember && (
-          <div className="flex items-center gap-2 ml-auto">
-            {softphone && <SoftphoneBadge phone={softphone} actorEmail={actorEmail} />}
-            <DialPad actorEmail={actorEmail} onCall={setActive} softphone={softphone ?? undefined} />
-          </div>
-        )}
+        {viewSelect}
+        {callControls}
         <div className={configured && mayCall && !viewMember ? "shrink-0" : "ml-auto shrink-0"}><HeadCorner /></div>
       </header>
+      )}
 
-      <div className="flex-1 flex min-h-0">
-        <aside className={head ? "w-64 shrink-0 border-r border-slate-200 bg-white overflow-y-auto" : "w-60 shrink-0 border-r border-slate-200 bg-white overflow-y-auto"}>
-          <div className={head ? "p-4 space-y-6" : "p-3 space-y-5"}>
+      <div className={head ? "" : "flex-1 flex min-h-0"}>
+        {!head && (
+        <aside className="w-60 shrink-0 border-r border-slate-200 bg-white overflow-y-auto">
+          <div className="p-3 space-y-5">
             {SUBTAB_GROUPS.map((group) => {
               const items = group.items.filter((t) => canCall || !["lists", "users", "numbers"].includes(t.key));
               if (items.length === 0) return null;
@@ -249,17 +280,12 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
                 </div>
               );
             })}
-            {head && canCall && (
-              <button onClick={() => setTab("numbers")}
-                className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl border border-[#C94C1E]/40 text-[#C94C1E] text-[13.5px] font-semibold hover:bg-[#FEF3EE]">
-                <Phone size={15} /> Buy Numbers
-              </button>
-            )}
           </div>
         </aside>
+        )}
 
-        <main className="flex-1 min-w-0 overflow-y-auto px-8 py-6 space-y-5">
-      {configured === false && !(head && (tab === "dashboard" || tab === "calls" || tab === "users" || tab === "numbers")) && <NotConnected />}
+        <main className={head ? "px-8 pt-5 pb-10 max-w-[1680px] space-y-4" : "flex-1 min-w-0 overflow-y-auto px-8 py-6 space-y-5"}>
+      {configured === false && !(head && (tab === "dashboard" || tab === "calls" || tab === "users" || tab === "numbers")) && <NotConnected head={head} />}
 
       {viewMember && (
         <div className="rounded-xl border border-[#C94C1E]/30 bg-[#FEF3EE] px-4 py-2.5 flex items-center gap-2 text-[12.5px] text-[#C94C1E]">
@@ -335,7 +361,15 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
   );
 }
 
-function NotConnected() {
+function NotConnected({ head }: { head?: boolean }) {
+  if (head) {
+    return (
+      <div className="rounded-lg border border-slate-200 bg-white px-5 py-14 text-center">
+        <p className="text-[13.5px] text-slate-700">Calling isn&apos;t set up for your company yet</p>
+        <p className="mt-1 text-[12.5px] text-slate-500">Ask the Harvin team to turn it on. This fills in as soon as it&apos;s ready.</p>
+      </div>
+    );
+  }
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-2.5">
       <Plug size={16} className="text-amber-600 mt-0.5 shrink-0" />

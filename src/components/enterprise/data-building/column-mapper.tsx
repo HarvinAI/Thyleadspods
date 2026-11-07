@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, CircleAlert, FileSpreadsheet, Loader2, Plus, Sparkles, Trash2, Upload, Users, Building2, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, CircleAlert, FileSpreadsheet, Loader2, Plus, Sparkles, Trash2, Users, Building2, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, autoMap, normDomain, resolveColumn, type BuildField, type Mapping } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES } from "@/lib/enterprise/pricing";
@@ -89,37 +89,40 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
   const phone = f.key === "phone";
   const sample = cov.column ? String(u.rows.find((r) => String(r[cov.column] ?? "").trim())?.[cov.column] ?? "") : "";
   const status = !cov.column
-    ? phone ? { text: "Reveal phones from the people list", cls: "text-indigo-600", icon: Sparkles } : { text: added ? "Harvin will research this" : "Harvin will fill this", cls: "text-indigo-600", icon: Sparkles }
+    ? phone ? { text: "Reveal later from the people list", cls: "text-slate-500", icon: Sparkles } : { text: added ? "Harvin researches this" : "Harvin fills this", cls: "text-slate-600", icon: Sparkles }
     : cov.pct === 100 ? { text: "Complete", cls: "text-emerald-600", icon: CheckCircle2 }
-      : { text: phone ? `${cov.pct}% filled` : `${cov.pct}% filled · Harvin fills the rest`, cls: "text-indigo-600", icon: Sparkles };
+      : { text: phone ? `${cov.pct}% filled` : `${cov.pct}% filled, Harvin fills the rest`, cls: "text-slate-600", icon: Sparkles };
   const Icon = status.icon;
   return (
-    <tr className="border-t border-slate-100">
-      <td className="px-4 py-3 align-middle">
-        <span className="text-[13.5px] font-semibold text-slate-800">{f.label}</span>
-        {f.required && <span className="ml-2 inline-flex h-5 px-1.5 items-center rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold">REQ</span>}
-        {f.premium && <span title="1 credit for each account where Harvin finds a value" className="ml-2 inline-flex h-5 px-1.5 items-center rounded bg-amber-50 text-amber-700 text-[10.5px] font-bold">PREMIUM</span>}
+    <tr className="group border-t border-slate-100">
+      <td className="px-4 py-2 align-middle">
+        <span className="text-[13px] font-medium text-slate-800">{f.label}</span>
+        {(f.required || f.premium) && (
+          <span className="block text-[11.5px] text-slate-500" title={f.premium ? "Charged for each account where Harvin finds a value" : undefined}>
+            {[f.required ? "Required" : "", f.premium ? "Premium" : ""].filter(Boolean).join(" · ")}
+          </span>
+        )}
       </td>
-      <td className="px-4 py-3 align-middle">
-        <div className="flex flex-col gap-1.5 min-w-[220px]">
+      <td className="px-4 py-2 align-middle">
+        <div className="flex flex-col gap-1.5 min-w-[200px]">
           <span className="relative">
             <select value={sel} aria-label={`Column for ${f.label}`}
               onChange={(e) => { const v = e.target.value; onPick(v === NONE ? undefined : { column: v }); }}
-              className={cx("appearance-none w-full h-10 pl-3 pr-9 rounded-lg border text-[13.5px] focus:outline-none focus:border-[#C94C1E]", cov.column ? "border-emerald-200 bg-white" : "border-indigo-200 bg-indigo-50/40 text-indigo-700 font-medium")}>
+              className={cx("appearance-none w-full h-8 pl-2.5 pr-8 rounded-md border bg-white text-[13px] focus:outline-none focus:border-slate-400", cov.column ? "border-slate-200 text-slate-800" : "border-dashed border-slate-300 text-slate-500")}>
               <option value={NONE}>Enrich with Harvin</option>
               {u.headers.map((h) => <option key={h} value={h}>{h}</option>)}
             </select>
-            <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </span>
         </div>
       </td>
-      <td className="px-4 py-3 align-middle text-[12.5px] text-slate-500 max-w-[220px] truncate" title={sample}>{sample || "No sample"}</td>
-      <td className="px-4 py-3 align-middle">
-        <span className={cx("inline-flex items-center gap-1.5 text-[12.5px] font-semibold whitespace-nowrap", status.cls)}><Icon size={14} />{status.text}</span>
+      <td className="px-4 py-2 align-middle text-[12.5px] text-slate-500 max-w-[220px] truncate" title={sample}>{sample || <span className="text-slate-300">—</span>}</td>
+      <td className="px-4 py-2 align-middle">
+        <span className={cx("inline-flex items-center gap-1.5 text-[12.5px] whitespace-nowrap", status.cls)}><Icon size={13} />{status.text}</span>
         {note && <span className="block text-[11.5px] text-slate-500 mt-0.5">{note}</span>}
       </td>
-      <td className="pr-3 py-3 align-middle w-10">
-        {onRemove && <button type="button" onClick={onRemove} aria-label={`Remove ${f.label}`} title="Remove this column" className="p-1.5 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={15} /></button>}
+      <td className="pr-3 py-2 align-middle w-10">
+        {onRemove && <button type="button" onClick={onRemove} aria-label={`Remove ${f.label}`} title="Remove this column" className="p-1 rounded text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>}
       </td>
     </tr>
   );
@@ -130,7 +133,6 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const fields = fieldsFor(kind, value);
-  const title = kind === "accounts" ? "Accounts sheet" : "Leads sheet";
   const Icon = kind === "accounts" ? Building2 : Users;
 
   async function take(file: File | undefined) {
@@ -151,16 +153,13 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
   if (!value) {
     return (
       <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); void take(e.dataTransfer.files[0]); }}
-        className={cx("rounded-2xl border-2 border-dashed p-6 text-center transition-colors", drag ? "border-[#C94C1E] bg-[#FFFAF7]" : "border-slate-300 bg-white")}>
-        <span className="mx-auto w-12 h-12 rounded-xl bg-slate-50 text-slate-600 grid place-items-center"><Icon size={22} /></span>
-        <p className="mt-3 text-[15px] font-bold text-slate-900">{title}</p>
-        <p className="mt-1 text-[13px] text-slate-500">{kind === "accounts" ? "Companies with at least a website domain. Any other columns help." : "People with a name or email and their company."}</p>
+        className={cx("rounded-lg border border-dashed px-6 py-8 text-center transition-colors", drag ? "border-slate-500 bg-slate-50" : "border-slate-300 bg-white")}>
+        <Icon size={20} className="mx-auto text-slate-400" />
         <input ref={ref} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => void take(e.target.files?.[0])} />
-        <button type="button" disabled={busy} onClick={() => ref.current?.click()}
-          className="mt-4 inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}{busy ? "Reading…" : "Choose file or drop it here"}
-        </button>
-        <p className="mt-2 text-[11.5px] text-slate-400">CSV or Excel · up to {MAX_ROWS[kind].toLocaleString()} rows · optional</p>
+        <p className="mt-2.5 text-[13.5px] text-slate-700">
+          {busy ? <span className="inline-flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading your file…</span> : <>Drop your {kind === "accounts" ? "companies" : "people"} file here, or <button type="button" onClick={() => ref.current?.click()} className="font-medium text-[#C94C1E] hover:underline">browse</button></>}
+        </p>
+        <p className="mt-1 text-[12px] text-slate-500">{kind === "accounts" ? "Needs a website domain column." : "Needs a name or email, and the company."} CSV or Excel, up to {MAX_ROWS[kind].toLocaleString()} rows.</p>
       </div>
     );
   }
@@ -180,24 +179,24 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
   const mapped = cov.filter((c) => c.column).length;
   const toFill = cov.filter((c) => c.enrichable && c.pct < 100);
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-      <header className="flex flex-wrap items-center gap-3 px-5 py-4 border-b border-slate-100">
-        <span className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center shrink-0"><FileSpreadsheet size={19} /></span>
+    <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+      <header className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-slate-200">
+        <FileSpreadsheet size={18} className="text-emerald-600 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-bold text-slate-900">{title}: <span className="font-semibold text-slate-600">{value.fileName}</span></p>
-          <p className="text-[12.5px] text-slate-500">{value.rows.length.toLocaleString()} rows · {value.headers.length} columns found · {mapped} of {fields.length} fields matched</p>
+          <p className="text-[13.5px] font-medium text-slate-900 truncate">{value.fileName}</p>
+          <p className="text-[12px] text-slate-500">{value.rows.length.toLocaleString()} rows, {value.headers.length} columns. {mapped} of {fields.length} fields matched.</p>
         </div>
-        <button type="button" onClick={() => onChange(null)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50"><Trash2 size={14} />Remove</button>
+        <button type="button" onClick={() => onChange(null)} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 text-[12.5px] font-medium text-slate-600 hover:bg-slate-50"><Trash2 size={13} />Remove file</button>
       </header>
       {problems.length > 0 && (
-        <div className="px-5 py-3 bg-rose-50/70 border-b border-rose-100 space-y-1">
+        <div className="px-4 py-2.5 bg-rose-50 border-b border-rose-100 space-y-1">
           {problems.map((p) => <p key={p} className="text-[13px] text-rose-700 flex items-center gap-2"><CircleAlert size={14} />{p}</p>)}
         </div>
       )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px]">
-          <thead><tr className="bg-slate-50/80 text-left text-[12.5px] font-semibold text-slate-500">
-            <th className="px-4 py-2.5 w-[210px]">Harvin field</th><th className="px-4 py-2.5">Your column</th><th className="px-4 py-2.5">Sample</th><th className="px-4 py-2.5 w-[240px]">Status</th><th className="w-10" />
+          <thead><tr className="text-left text-[12px] font-medium text-slate-500">
+            <th className="px-4 h-9 w-[200px] font-medium">Field</th><th className="px-4 h-9 font-medium">Your column</th><th className="px-4 h-9 font-medium">Sample</th><th className="px-4 h-9 w-[230px] font-medium">Status</th><th className="w-10" />
           </tr></thead>
           <tbody>
             {fields.map((f, i) => (
@@ -210,8 +209,8 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
       </div>
       <AddColumn kind={kind} hidden={hidden} onAdd={(k) => setActive([...active, k])} onCustom={addCustom} />
       {toFill.length > 0 && (
-        <p className="px-5 py-3 border-t border-slate-100 text-[12.5px] text-indigo-700 bg-indigo-50/40 flex items-center gap-2">
-          <Sparkles size={14} />Missing fields Harvin will try to fill: {toFill.map((c) => c.label).join(", ")}. Values that can&apos;t be verified stay empty.
+        <p className="px-4 py-2.5 border-t border-slate-200 text-[12.5px] text-slate-600">
+          Harvin will try to fill: {toFill.map((c) => c.label).join(", ")}. Values it can&apos;t verify stay empty.
         </p>
       )}
     </section>
@@ -229,13 +228,13 @@ function AddColumn({ kind, hidden, onAdd, onCustom }: { kind: "accounts" | "lead
     return () => document.removeEventListener("mousedown", h);
   }, [open]);
   return (
-    <div ref={ref} className="relative px-5 py-3 border-t border-slate-100 flex flex-wrap items-center gap-3">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50">
-        <Plus size={15} />Add Column to Enrich
+    <div ref={ref} className="relative px-4 py-2.5 border-t border-slate-200 flex flex-wrap items-center gap-3">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">
+        <Plus size={14} />Add a column to fill
       </button>
-      <span className="text-[12.5px] text-slate-500">{kind === "accounts" ? "Add any column you want filled, like MAU or Funding Stage. Harvin researches it for every account." : "Add any column you want filled, like Seniority or Department. Harvin researches it for every lead."}</span>
+      <span className="text-[12px] text-slate-500">{kind === "accounts" ? "For example MAU or Funding Stage. Harvin researches it for every account." : "For example Seniority or Department. Harvin researches it for every lead."}</span>
       {open && (
-        <div className="absolute left-5 bottom-full mb-1.5 z-30 w-80 bg-white border border-slate-200 rounded-lg shadow-lg py-1">
+        <div className="absolute left-4 bottom-full mb-1 z-30 w-80 bg-white border border-slate-200 rounded-md shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1">
           {hidden.length === 0 && <p className="px-3.5 py-2 text-[12.5px] text-slate-500">Name the column you want Harvin to fill.</p>}
           {hidden.map((f) => (
             <button key={f.key} type="button" onClick={() => { onAdd(f.key); setOpen(false); }} className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2 text-[13.5px] text-slate-800 hover:bg-slate-50">{f.label}{f.premium && <span className="text-[11px] font-semibold text-amber-700">Premium · 1 credit/account</span>}</button>
@@ -243,8 +242,8 @@ function AddColumn({ kind, hidden, onAdd, onCustom }: { kind: "accounts" | "lead
           {(
             <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { onCustom(custom.trim()); setCustom(""); setOpen(false); } }} className="flex gap-2 px-3 py-2 border-t border-slate-100 mt-1">
               <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={kind === "accounts" ? "Custom column, e.g. App downloads" : "Custom column, e.g. Department"} maxLength={60}
-                className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-300 text-[13px] focus:outline-none focus:border-slate-900" />
-              <button type="submit" className="h-9 px-3 rounded-lg bg-slate-900 text-white text-[12.5px] font-semibold">Add</button>
+                className="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-slate-200 text-[13px] focus:outline-none focus:border-slate-400" />
+              <button type="submit" className="h-8 px-3 rounded-md bg-[#C94C1E] text-white text-[12.5px] font-medium hover:bg-[#A93D18]">Add</button>
             </form>
           )}
         </div>

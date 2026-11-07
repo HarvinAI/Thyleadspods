@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CalendarDays, Loader2, Mail, MessageSquare, Phone, StickyNote, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Avatar, Badge, cx } from "@/components/enterprise/head/kit";
+import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { demoInteractions, statusOf, type HeadMeeting, type Interaction } from "@/lib/enterprise/head-demo-meetings";
 
 const KIND: Record<Interaction["kind"], { icon: LucideIcon; label: string; tone: string }> = {
@@ -65,20 +65,20 @@ export default function InteractionsDrawer({ meeting, actor, all, onClose }: {
     <>
       <div className="fixed inset-0 z-[70] bg-slate-900/30" onClick={onClose} />
       <aside className="fixed right-0 top-0 bottom-0 z-[71] w-full max-w-[460px] bg-white shadow-2xl border-l border-slate-200 flex flex-col">
-        <header className="px-6 pt-5 pb-4 border-b border-slate-100 flex items-start gap-3">
-          <Avatar name={meeting.prospect} size={44} />
+        <header className="px-5 pt-5 pb-4 border-b border-slate-200 flex items-start gap-3">
+          <Avatar name={meeting.prospect} size={36} />
           <div className="min-w-0 flex-1">
-            <p className="text-[16px] font-bold text-slate-900 truncate">{meeting.prospect}</p>
+            <p className="text-[15px] font-semibold text-slate-900 truncate">{meeting.prospect}</p>
             <p className="text-[12.5px] text-slate-500 truncate">{[meeting.title, meeting.company].filter(Boolean).join(" · ")}</p>
             {meeting.email && <p className="text-[12px] text-slate-400 truncate">{meeting.email}</p>}
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="p-1 rounded-md text-slate-400 hover:bg-slate-100" aria-label="Close"><X size={16} /></button>
         </header>
-        <div className="px-6 py-3 border-b border-slate-100 flex items-center gap-2 text-[12.5px] text-slate-600">
-          <span className="font-semibold text-slate-800">Previous interactions</span>
-          {items && <Badge tone="slate">{items.length}</Badge>}
+        <div className="h-11 px-5 border-b border-slate-200 flex items-baseline gap-2 pt-3 text-[12.5px]">
+          <span className="font-semibold text-slate-900 text-[13px]">Previous interactions</span>
+          {items && <span className="text-slate-500 tabular-nums">{items.length}</span>}
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-4">
+        <div className="flex-1 overflow-y-auto px-5 py-5">
           {!items ? (
             <p className="flex items-center gap-2 text-[13px] text-slate-400"><Loader2 size={14} className="animate-spin" /> Loading history…</p>
           ) : items.length === 0 ? (
@@ -90,11 +90,11 @@ export default function InteractionsDrawer({ meeting, actor, all, onClose }: {
                 const Icon = k.icon;
                 return (
                   <li key={i} className="ml-6">
-                    <span className={cx("absolute -left-4 w-8 h-8 rounded-full grid place-items-center ring-4 ring-white", k.tone)}><Icon size={14} /></span>
+                    <span className={cx("absolute -left-4 w-8 h-8 rounded-full grid place-items-center ring-4 ring-[var(--color-white)]", k.tone)}><Icon size={14} /></span>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[13px] font-semibold text-slate-800">{it.title}</span>
+                      <span className="text-[13px] font-medium text-slate-900">{it.title}</span>
                     </div>
-                    <p className="text-[11.5px] text-slate-400 mt-0.5">{k.label}{it.by ? ` · ${it.by}` : ""}{it.at ? ` · ${when(it.at)}` : ""}</p>
+                    <p className="text-[12px] text-slate-500 mt-0.5">{k.label}{it.by ? ` · ${it.by}` : ""}{it.at ? ` · ${when(it.at)}` : ""}</p>
                     {it.body && <p className="text-[12.5px] text-slate-600 mt-1.5 leading-relaxed">{it.body}</p>}
                   </li>
                 );

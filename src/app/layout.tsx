@@ -12,6 +12,7 @@ import AppShell from "@/components/app-shell";
 import GoogleOAuthWrapper from "@/components/google-oauth-wrapper";
 import MobileBlocker from "@/components/mobile-blocker";
 import ChunkReloadGuard from "@/components/chunk-reload-guard";
+import { THEME_BOOT } from "@/lib/theme-boot";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -45,10 +46,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full overflow-clip antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: FETCH_BASE_SHIM }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body className="h-full flex overflow-clip">
         <ChunkReloadGuard />
