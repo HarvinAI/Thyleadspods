@@ -8,6 +8,8 @@ import { usePods } from "@/lib/thyleads/pod-context";
 import { UserAvatar } from "@/components/user-avatar";
 import { isHeadUser } from "@/components/enterprise/head/head-shell";
 import HeadTeamSettings from "@/components/enterprise/head/settings/head-team-settings";
+import AdminTeamSettings from "@/components/enterprise/head/settings/admin-team-settings";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 
 const PRIMARY_SUPERADMIN_EMAIL = "akash@thyleads.com";
 
@@ -982,6 +984,6 @@ function ImpersonateModal({ target, onClose, onSuccess }: {
 
 export default function MembersPageRoute() {
   const { user } = useAuth();
-  if (user && isHeadUser(user)) return <HeadTeamSettings actorEmail={user.email} />;
+  if (user && isHeadUser(user)) return DATA_BUILDING_ONLY ? <AdminTeamSettings actorEmail={user.email} /> : <HeadTeamSettings actorEmail={user.email} />;
   return <MembersPage />;
 }

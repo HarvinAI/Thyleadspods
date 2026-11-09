@@ -1371,7 +1371,7 @@ async function handlePost(req: NextRequest) {
   if (action === "deleteProfile") {
     const p = await IcpProfile.findOne({ id: String(body.id || ""), companyId: me.companyId }).lean<ProfileDoc | null>();
     if (!p) return bad("Profile not found", 404);
-    if (!me.head && p.createdBy && p.createdBy !== me.email) return bad("Only the person who created this profile or your SDR Head can delete it.", 403);
+    if (!me.head && p.createdBy && p.createdBy !== me.email) return bad("Only the person who created this profile or an admin can delete it.", 403);
     await IcpProfile.deleteOne({ id: p.id });
     const removed = await TalAccount.deleteMany({ companyId: me.companyId, profileId: p.id, state: "candidate" });
     await logActivity(me, "icp", `Target Profile deleted: ${p.name}`, `${plural(removed.deletedCount || 0, "unreviewed account")} removed; Target List kept`);
@@ -1465,7 +1465,7 @@ async function handlePost(req: NextRequest) {
   }
 
   if (action === "assign") {
-    if (!me.head) return bad("Only your SDR Head can assign accounts.", 403);
+    if (!me.head) return bad("Only an admin can assign accounts.", 403);
     if (n === 0) return bad("Choose at least one account.");
     const { owners } = await companyOwners(me);
     const mode = body.mode === "distribute" ? "distribute" : "one";

@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { actor?: string; action?: string; on?: boolean; allocations?: Array<{ email?: string; credits?: number }> };
   const me = await enterpriseActor(body.actor || "");
   if (!me?.companyId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  if (me.entRole !== "ent_admin") return NextResponse.json({ error: "Only the SDR head can assign credits." }, { status: 403 });
+  if (me.entRole !== "ent_admin") return NextResponse.json({ error: "Only an admin can assign credits." }, { status: 403 });
   if (body.action !== "allocate") return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   await connectDB();
   const wallet = await walletOf(me.companyId);

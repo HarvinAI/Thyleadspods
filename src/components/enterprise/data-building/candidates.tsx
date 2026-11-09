@@ -133,7 +133,7 @@ export const METRIC_COLS: Array<{ key: string; label: string; field: keyof Metri
 const OPT_COLS = [
   { key: "industry", label: "Industry" }, { key: "employees", label: "Employees" }, { key: "revenue", label: "Revenue" },
   ...METRIC_COLS.map((c) => ({ key: c.key, label: c.label })),
-  { key: "hq", label: "Headquarters" }, { key: "country", label: "Country" }, { key: "leads", label: "People" }, { key: "signals", label: "Signals" }, { key: "owner", label: "SDR" },
+  { key: "hq", label: "Headquarters" }, { key: "country", label: "Country" }, { key: "leads", label: "People" }, { key: "signals", label: "Signals" }, { key: "owner", label: "Owner" },
 ];
 
 export function MetricCell({ value, numeric }: { value?: string; numeric?: boolean }) {
@@ -309,7 +309,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
           extra={[
             ...(profiles.length ? [{ id: "profile", title: "Target Profile", count: profile ? 1 : 0, onClear: () => setPanelKey("profile", ""),
               body: <div className="-mx-1 px-1">{profiles.map((p) => <OptionRow key={p.id} label={p.name} on={profile === p.id} onToggle={() => setPanelKey("profile", profile === p.id ? "" : p.id)} />)}</div> }] : []),
-            ...(data?.head && (data.options.owners || []).length ? [{ id: "owner", title: "SDR", count: panel.owner ? 1 : 0, onClear: () => setPanelKey("owner", ""),
+            ...(data?.head && (data.options.owners || []).length ? [{ id: "owner", title: "Owner", count: panel.owner ? 1 : 0, onClear: () => setPanelKey("owner", ""),
               body: <div className="-mx-1 px-1">{(data.options.owners || []).map((o) => <OptionRow key={o.email} label={o.name} on={panel.owner === o.email} onToggle={() => setPanelKey("owner", panel.owner === o.email ? "" : o.email)} />)}</div> }] : []),
           ]} />
       )}
@@ -388,7 +388,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                   {extraShown.map((c) => <th key={c.key} className={thCls} style={cw.colStyle(`x:${c.key}`)}>{c.label}<ColResizer {...cw.handle(`x:${c.key}`)} /></th>)}
                   {show("leads") && <th className={thCls} style={cw.colStyle("leads")}><SortLabel label="People" sortKey="leads" sort={sort} onSort={sortBy} numeric /><ColResizer {...cw.handle("leads")} /></th>}
                   {show("signals") && <th className={thCls} style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>}
-                  {show("owner") && <th className={thCls} style={cw.colStyle("owner")}>{data?.head ? <SortLabel label="SDR" sortKey="owner" sort={sort} onSort={sortBy} /> : "Stage"}<ColResizer {...cw.handle("owner")} /></th>}
+                  {show("owner") && <th className={thCls} style={cw.colStyle("owner")}>{data?.head ? <SortLabel label="Owner" sortKey="owner" sort={sort} onSort={sortBy} /> : "Stage"}<ColResizer {...cw.handle("owner")} /></th>}
                   <th className={cx(thCls, "w-12")} />
                 </tr>
               </thead>

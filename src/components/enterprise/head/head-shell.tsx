@@ -189,12 +189,12 @@ function Sidebar() {
         <ThemeSwitch collapsed={collapsed} />
       </div>
       <div className={cx("border-t border-white/[0.06] p-2.5 flex items-center", collapsed ? "flex-col gap-1.5" : "gap-2.5")}>
-        <Link href="/profile" className={cx("flex items-center gap-2.5 min-w-0 rounded-md p-1.5 hover:bg-white/[0.05]", !collapsed && "flex-1")} title={collapsed ? `${user?.name || "You"} · SDR Head` : undefined}>
+        <Link href="/profile" className={cx("flex items-center gap-2.5 min-w-0 rounded-md p-1.5 hover:bg-white/[0.05]", !collapsed && "flex-1")} title={collapsed ? `${user?.name || "You"} · Admin` : undefined}>
           <Avatar name={name} size={30} />
           {!collapsed && (
             <span className="min-w-0">
               <span className="block text-[13px] font-medium text-white truncate leading-tight">{user?.name || "You"}</span>
-              <span className="block text-[11.5px] text-slate-500 leading-tight mt-0.5">SDR Head</span>
+              <span className="block text-[11.5px] text-slate-500 leading-tight mt-0.5">Admin</span>
             </span>
           )}
         </Link>
@@ -231,7 +231,7 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
   const name = user?.name || user?.email || "";
   return (
     <aside className="theme-static print:hidden shrink-0 h-full w-[68px] bg-[#0B0D11] text-slate-300 flex flex-col items-center border-r border-white/5">
-      <button type="button" onClick={() => onLeave("/")} title="Harvin · SDR Head" className="h-[68px] grid place-items-center shrink-0">
+      <button type="button" onClick={() => onLeave("/")} title="Harvin · Admin" className="h-[68px] grid place-items-center shrink-0">
         <img src={HARVIN_LOGO} alt="" width={28} height={28} />
       </button>
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-1 flex flex-col items-center gap-1 w-full px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -248,7 +248,7 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
         })}
       </nav>
       <div className="border-t border-white/10 py-3 flex flex-col items-center gap-2 w-full">
-        <button type="button" onClick={() => onLeave("/profile")} title={`${user?.name || "You"} · SDR Head`}><Avatar name={name} size={34} /></button>
+        <button type="button" onClick={() => onLeave("/profile")} title={`${user?.name || "You"} · Admin`}><Avatar name={name} size={34} /></button>
         <button type="button" onClick={logout} title="Sign out" className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10"><LogOut size={16} /></button>
       </div>
     </aside>

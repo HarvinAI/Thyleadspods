@@ -34,7 +34,7 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
 
   if (manual) {
     return (
-      <SingleModal actor={ctx.actor} projects={base?.projects || []} label={base?.head ? "SDR workspace" : "Client"} onClose={() => setManual(false)}
+      <SingleModal actor={ctx.actor} projects={base?.projects || []} label={base?.head ? "Workspace" : "Client"} onClose={() => setManual(false)}
         onDone={async (msg, added) => {
           setManual(false);
           if (added) await add([added], "manual");

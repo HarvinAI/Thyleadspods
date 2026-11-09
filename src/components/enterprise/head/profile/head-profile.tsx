@@ -85,7 +85,7 @@ export default function HeadProfile() {
     name: user?.name || "", phone: DEMO_PROFILE.phone, jobTitle: DEMO_PROFILE.jobTitle, department: DEMO_PROFILE.department,
     location: DEMO_PROFILE.location, linkedin: DEMO_PROFILE.linkedin, timezone: DEMO_PROFILE.timezone, about: DEMO_PROFILE.about,
   } : {
-    name: user?.name || "", phone: "", jobTitle: "Head of SDR", department: "", location: "", linkedin: "",
+    name: user?.name || "", phone: "", jobTitle: "", department: "", location: "", linkedin: "",
     timezone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })(), about: "",
   }, [user?.name, demo]);
   const [profile, setProfile] = useState<Profile>(defaults);
@@ -194,7 +194,7 @@ export default function HeadProfile() {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 flex-wrap">
             <h2 className="text-[30px] font-bold text-slate-900 tracking-tight">{name}</h2>
-            <Badge tone="purple">{profile.jobTitle || "Head of SDR"}</Badge>
+            <Badge tone="purple">Admin</Badge>
           </div>
           <div className="mt-3 flex items-center gap-6 flex-wrap text-[14px] text-slate-600">
             <span className="inline-flex items-center gap-2"><Mail size={16} className="text-slate-500" />{shown}</span>
@@ -341,7 +341,7 @@ export default function HeadProfile() {
               </div>
               {confirmDelete && (
                 <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-[13.5px] text-rose-800 flex items-center gap-3">
-                  <span className="flex-1">You are this workspace&apos;s Head of SDR. Make someone else Head of SDR in Team Settings first, then ask them to remove your account.</span>
+                  <span className="flex-1">You can&apos;t remove your own account. Ask another admin in your workspace to remove you from Team Settings. If you&apos;re the only admin, invite another admin first.</span>
                   <Button onClick={() => setConfirmDelete(false)}>Got it</Button>
                 </div>
               )}

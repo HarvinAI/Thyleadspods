@@ -5,6 +5,7 @@ import UserModel from "@/lib/models/user";
 import OtpModel from "@/lib/models/otp";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendOtpEmail } from "@/lib/mailer";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { companyById, ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole, ensureSdrProject, asEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise/enterprise";
 
 export const maxDuration = 30;
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
     || (await ensureCompanyFor({ email, companyName, createdBy: email })).company;
   const hashed = await bcrypt.hash(password, 10);
 
-  const entRole: EnterpriseRole = invited ? asEnterpriseRole(existing!.entRole) : "ent_admin";
+  const entRole: EnterpriseRole = invited && !DATA_BUILDING_ONLY ? asEnterpriseRole(existing!.entRole) : "ent_admin";
 
   if (existing) {
     existing.name = name;

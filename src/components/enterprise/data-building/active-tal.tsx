@@ -18,6 +18,7 @@ import { AddAccountsModal, ReplaceModal } from "@/components/enterprise/data-bui
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import type { TalPriority } from "@/lib/enterprise/data-building-rules";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 
 type Row = {
   projectId: string; domain: string; name: string; workspace: string; profileId: string; profileName: string; linkedin?: string;
@@ -122,7 +123,7 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
     { key: "engage", label: "Engagement", icon: Radio },
     { key: "tal", label: "Target List", icon: Target },
     { key: "data", label: "Data Quality", icon: ShieldCheck },
-  ].filter((x) => include.includes(x.key));
+  ].filter((x) => include.includes(x.key) && !(DATA_BUILDING_ONLY && x.key === "owner"));
   const applied = PANEL_KEYS.filter((k) => f[k]).length;
   return (
     <Modal title="Filters" subtitle={applied ? `${applied} filter${applied === 1 ? "" : "s"} set` : subtitle} onClose={onClose} width={980}
@@ -310,7 +311,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Include in export</p>
             <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 gap-x-4 gap-y-2.5">
               {box("account", "Account information")}{box("icp", "Target Profile information")}{box("scores", "Fit & priority scores")}{box("signals", "Signals")}
-              {box("owner", "Owner & territory")}{box("fields", "Uploaded sheet fields")}
+              {box("owner", DATA_BUILDING_ONLY ? "Territory" : "Owner & territory")}{box("fields", "Uploaded sheet fields")}
             </div>
           </div>
         </div>
@@ -360,9 +361,10 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const key = (r: Row) => `${r.projectId}|${r.domain}`;
   const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
   const selected = Array.from(checked.values());
-  const head = !!data?.head;
+  const head = !!data?.head && !DATA_BUILDING_ONLY;
   const extraCols = (data?.extraColumns || []).filter((c) => !BASE_DUPES.has(c.key)).map((c) => ({ key: `x:${c.key}`, label: c.label }));
-  const shown: Array<{ key: string; label: string; sort?: string; numeric?: boolean }> = [...COLS.slice(0, COLS.findIndex((c) => c.key === "stakeholders")), ...extraCols, ...COLS.slice(COLS.findIndex((c) => c.key === "stakeholders"))];
+  const shown: Array<{ key: string; label: string; sort?: string; numeric?: boolean }> = [...COLS.slice(0, COLS.findIndex((c) => c.key === "stakeholders")), ...extraCols, ...COLS.slice(COLS.findIndex((c) => c.key === "stakeholders"))]
+    .filter((c) => !(DATA_BUILDING_ONLY && c.key === "owner"));
   const cw = useColumnWidths("tal-companies");
   const anyFilter = !!(debQ || fParam || Object.values(filters).some(Boolean));
   const sortBy = (next: string) => { setSort(next); setPage(1); };
@@ -398,7 +400,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   type Card = "" | "unassigned" | "nostake" | "high" | "outreach";
   const cardTabs: Array<{ key: Card; label: string; count?: number }> = [
     { key: "", label: "All companies", count: k?.all },
-    { key: "unassigned", label: "Unassigned", count: k?.unassigned },
+    ...(DATA_BUILDING_ONLY ? [] : [{ key: "unassigned" as Card, label: "Unassigned", count: k?.unassigned }]),
     { key: "nostake", label: "Without people", count: k?.noStakeholders },
     { key: "high", label: "High priority", count: k?.high },
     { key: "outreach", label: "In outreach", count: k?.outreach },
@@ -502,7 +504,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
               {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
             </label>
-            <FilterSelect label="Owner" value={split(filters.owner).length === 1 ? filters.owner : ""} onChange={(v) => setF("owner", v)} allLabel="Anyone" options={ownerOpts} width={160} />
+            {!DATA_BUILDING_ONLY && <FilterSelect label="Owner" value={split(filters.owner).length === 1 ? filters.owner : ""} onChange={(v) => setF("owner", v)} allLabel="Anyone" options={ownerOpts} width={160} />}
             <FilterSelect label="Fit" value={fitOpts.some((o) => o.value === fitVal) ? fitVal : ""} allLabel="Any" width={120}
               onChange={(v) => { const [a, b] = v ? v.split("-") : ["", ""]; setFilters((f) => { const n = { ...f }; if (a) { n.fitMin = a; n.fitMax = b; } else { delete n.fitMin; delete n.fitMax; } return n; }); setPage(1); }}
               options={fitOpts} />

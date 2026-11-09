@@ -15,7 +15,7 @@ type Resp = Base & { counts: Record<string, number>; total?: number; page?: numb
 
 const TABS = [
   { key: "customers", label: "Customers", kind: "customer", empty: "Current customers are never recommended again. Add them here or list them in your company profile." },
-  { key: "opportunities", label: "Active Opportunities", kind: "opportunity", empty: "Companies with an open opportunity are kept out of new lists. Open opportunities from your AEs show up here automatically." },
+  { key: "opportunities", label: "Active Opportunities", kind: "opportunity", empty: "Companies with an open opportunity are kept out of new lists. Open opportunities show up here automatically." },
   { key: "dnc", label: "DNC", kind: "dnc", empty: "Do Not Contact companies are never recommended or emailed." },
   { key: "competitors", label: "Competitors", kind: "competitor", empty: "Competitors are kept out of every list Harvin builds." },
   { key: "rejected", label: "Rejected Companies", kind: "", empty: "Companies you reject, archive or replace show up here, so you always know why a company isn't in your Target List." },

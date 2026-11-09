@@ -156,7 +156,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                   <th className={thCls} style={cw.colStyle("phone")}>{head("Phone", "phone")}<ColResizer {...cw.handle("phone")} /></th>
                   <th className={thCls} style={cw.colStyle("location")}>{head("Location", "location")}<ColResizer {...cw.handle("location")} /></th>
                   {extraShown.map((c) => <th key={c.key} className={thCls} style={cw.colStyle(`x:${c.key}`)}>{c.label}<ColResizer {...cw.handle(`x:${c.key}`)} /></th>)}
-                  <th className={thCls}>{head(data?.head ? "SDR" : "Owner", "owner")}</th>
+                  <th className={thCls}>{head("Owner", "owner")}</th>
                 </tr>
               </thead>
               <tbody>

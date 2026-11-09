@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { tabsForEnterpriseRole } from "@/lib/enterprise/enterprise";
 
 interface InviteUserDoc {
   _id: { toString(): string };
@@ -64,6 +66,11 @@ export async function POST(req: NextRequest) {
   user.status = "approved";
   user.inviteToken = "";
   user.inviteTokenExpiresAt = undefined;
+  const ent = user as unknown as { accountType?: string; entRole?: string; accessTabs?: string[] };
+  if (DATA_BUILDING_ONLY && ent.accountType === "enterprise" && ent.entRole !== "ent_admin") {
+    ent.entRole = "ent_admin";
+    ent.accessTabs = tabsForEnterpriseRole("ent_admin");
+  }
   try {
     await user.save();
   } catch (e) {

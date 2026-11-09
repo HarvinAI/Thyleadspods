@@ -86,7 +86,7 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
   );
 }
 
-const ROLE_LABEL: Record<string, string> = { head: "SDR Head", sdr: "SDR", ae: "AE" };
+const ROLE_LABEL: Record<string, string> = { head: "Admin", sdr: "SDR", ae: "AE" };
 
 function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: Team; onSaved: (team: Team, wallet: Wallet) => void }) {
   const members = team.members.filter((m) => !m.head);

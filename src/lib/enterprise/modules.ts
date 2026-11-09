@@ -5,6 +5,9 @@ export type CompanyModules = Record<ModuleKey, boolean> & { target_features: Rec
 
 const CORE_TABS = new Set(["database", "intelligence", "tal", "settings", "billing", "calendar"]);
 
+export const DATA_BUILDING_ONLY = true;
+const DATA_BUILDING_TABS = new Set(["database", "intelligence", "tal", "settings", "billing"]);
+
 export const MODULES: Array<{ key: ModuleKey; number: number; label: string }> = [
   { key: "data_building", number: 1, label: "Data Building" },
   { key: "inbox", number: 2, label: "Inbox" },
@@ -82,6 +85,7 @@ const NAV_RULES: Record<string, (m: CompanyModules) => boolean> = {
 
 export function navAllowed(m: CompanyModules | null | undefined, key: string): boolean {
   if (!m) return true;
+  if (DATA_BUILDING_ONLY && !DATA_BUILDING_TABS.has(key)) return false;
   if (!m.all_tabs && !CORE_TABS.has(key)) return false;
   const rule = NAV_RULES[key];
   return rule ? rule(m) : true;
