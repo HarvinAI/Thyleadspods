@@ -17,7 +17,7 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import { HeadCornerProvider } from "@/components/enterprise/head/head-corner";
 import { HARVIN_LOGO } from "@/lib/base-path";
-import { useTheme, type ThemeMode } from "@/lib/theme";
+import { useDefaultTheme, useTheme, type ThemeMode } from "@/lib/theme";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
 export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[]; subs?: HeadNavSub[] };
@@ -134,6 +134,7 @@ function Sidebar() {
   const { user, logout } = useAuth();
   const { collapsed, toggle } = useSidebar();
   const name = user?.name || user?.email || "";
+  useDefaultTheme("dark");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -190,7 +190,7 @@ export async function revealedFor(companyId: string, keys: string[]) {
   return rows;
 }
 
-export async function reveal(opts: { companyId: string; actor: string; projectId?: string; kind: RevealKind; input: RevealInput; webhookBase?: string; wait?: number }): Promise<RevealResult> {
+export async function reveal(opts: { companyId: string; actor: string; projectId?: string; kind: RevealKind; input: RevealInput; webhookBase?: string; wait?: number; retry?: boolean }): Promise<RevealResult> {
   await connectDB();
   const { companyId, actor, kind, input } = opts;
   const projectId = opts.projectId || "";
@@ -219,7 +219,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   if (hit) return charge(kind === "email" ? String(hit.email) : String(hit.phone), "database");
 
   const notFoundAt = dir.map((d) => (kind === "email" ? d.emailNotFoundAt : d.phoneNotFoundAt)).find(Boolean);
-  if (notFoundAt && Date.now() - new Date(notFoundAt).getTime() < NOT_FOUND_TTL) {
+  if (!opts.retry && notFoundAt && Date.now() - new Date(notFoundAt).getTime() < NOT_FOUND_TTL) {
     return out("not_found", "", 0, kind === "email" ? "No email found for this person. No credits used." : "No phone number found for this person. No credits used.", wallet.balance);
   }
 

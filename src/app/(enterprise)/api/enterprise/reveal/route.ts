@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   const kind: RevealKind = body.kind === "phone" ? "phone" : "email";
   const input = (body.contact || {}) as RevealInput;
   const projectId = String(body.projectId || "");
-  const result = await reveal({ companyId: me.companyId, actor: me.email, projectId, kind, input, webhookBase: req.nextUrl.origin.includes("localhost") ? "" : req.nextUrl.origin });
+  const result = await reveal({ companyId: me.companyId, actor: me.email, projectId, kind, input, retry: body.retry === true, webhookBase: req.nextUrl.origin.includes("localhost") ? "" : req.nextUrl.origin });
   if (result.status === "revealed" && result.value && projectId) {
     await saveRevealToWorkspace(me.companyId, projectId, kind, input, result.value).catch(() => undefined);
   }

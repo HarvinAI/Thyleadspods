@@ -194,7 +194,17 @@ export function RevealSignalsCell({ domain, name }: { domain: string; name: stri
       </div>
     );
   }
-  if (st.monitoring.active) return <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500" title={`No news yet. Checked daily while monitoring is on · ${MONTHLY}`}><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Watching</span>;
+  if (st.monitoring.active || st.status === "none") {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-400" title={st.message || (st.monitoring.active ? "No news found yet. Checked daily while monitoring is on." : "No news found when this company was last checked.")}>
+        {st.monitoring.active && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+        Not available
+        <button type="button" onClick={(e) => { e.stopPropagation(); start(name); }}
+          title={st.monitoring.active ? "Check the news again now" : `Check the news again. Restarts monitoring at ${MONTHLY} unless this month is already paid`}
+          className="underline underline-offset-2 text-slate-500 hover:text-[#C94C1E]">Retry</button>
+      </span>
+    );
+  }
   return (
     <span title={st.message || undefined} className={cx(st.message && "[&>button]:border-amber-300 [&>button]:bg-amber-50 [&>button]:text-amber-700")}>
       <MonitorControl st={st} start={start} stop={stop} name={name} compact />

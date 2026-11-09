@@ -1280,6 +1280,7 @@ export async function requestColumns(runId: string, keys: string[], only: string
   const rerun = new Set<StageKey>(["extras", "fill", "prepare", ...(doc.journey === "generate" ? ["score" as const] : [])]);
   const stages = doc.stages.map((s) => (rerun.has(s.key) ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
   await BuildAccount.updateMany({ runId, tried: { $exists: false } }, { $set: { tried: current.filter((k) => ENRICH_COLUMN_KEYS.includes(k)) } });
+  if (only) await BuildAccount.updateMany({ runId, domain: { $in: domains } }, { $pull: { tried: { $in: fresh } } });
   const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
     $set: { "fields.accounts": Array.from(new Set([...current, ...fresh])), stages, tasks: [...(doc.tasks || []), ...tasks], status: "running", message: "", finishedAt: null, leaseUntil: null, "counts.creditsShort": 0, "counts.premiumShort": 0 },
   });

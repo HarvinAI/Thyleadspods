@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { THEME_STORE_KEY as STORE_KEY } from "@/lib/theme-boot";
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -56,4 +56,17 @@ export function useTheme(): { mode: ThemeMode; setMode: (m: ThemeMode) => void }
     listeners.forEach((l) => l());
   }, []);
   return { mode, setMode };
+}
+
+export function useDefaultTheme(fallback: ThemeMode) {
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(STORE_KEY) !== null) return;
+      localStorage.setItem(STORE_KEY, fallback);
+    } catch {
+      return;
+    }
+    apply(fallback);
+    listeners.forEach((l) => l());
+  }, [fallback]);
 }

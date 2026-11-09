@@ -209,18 +209,18 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     });
   }, [key, kind, value, actor, poll]);
 
-  const run = async () => {
+  const run = async (retry = false) => {
     if (!user?.email || st.status === "loading") return;
     setSt({ status: "loading", value: "", message: "" });
     const r = await fetch("/api/enterprise/reveal", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor: user.email, kind, projectId: projectId || "", contact }),
+      body: JSON.stringify({ actor: user.email, kind, projectId: projectId || "", contact, ...(retry ? { retry: true } : {}) }),
     }).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null;
     if (!j) { setSt({ status: "error", value: "", message: "Network error. Try again." }); return; }
     if (typeof j.balance === "number") window.dispatchEvent(new CustomEvent(EVENT, { detail: j.balance }));
     if (j.status === "pending") poll();
-    if (key && (j.status === "revealed" || j.status === "pending")) remember(key, { kind, status: j.status, value: j.value || "" });
+    if (key && (j.status === "revealed" || j.status === "pending" || j.status === "not_found")) remember(key, { kind, status: j.status, value: j.value || "" });
     setSt({ status: j.status, value: j.value || "", message: j.message || "" });
   };
 
@@ -257,7 +257,9 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     return (
       <span className={cx("inline-flex items-center gap-1.5 text-[12px]", st.status === "not_found" ? "text-slate-400" : "text-amber-700", className)} title={st.message}>
         {st.status === "not_found" ? "Not available" : st.status === "no_credits" ? "Not enough credits" : "Couldn't reveal"}
-        {st.status !== "not_found" && <button type="button" onClick={() => void run()} className="underline underline-offset-2 hover:text-amber-900">Retry</button>}
+        <button type="button" onClick={(e) => { e.stopPropagation(); void run(st.status === "not_found"); }}
+          title={st.status === "not_found" ? `Search again · ${cost} credit${cost === "1" ? "" : "s"}, only if found` : "Try again"}
+          className={cx("underline underline-offset-2", st.status === "not_found" ? "text-slate-500 hover:text-[#C94C1E]" : "hover:text-amber-900")}>Retry</button>
       </span>
     );
   }

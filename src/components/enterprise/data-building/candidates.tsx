@@ -4,7 +4,7 @@ import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Archive, Ban, ChevronDown, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Target, X,
+  Archive, Ban, ChevronDown, Download, Eye, Loader2, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Target, X,
 } from "lucide-react";
 import DbLeads from "@/components/enterprise/data-building/db-leads";
 import { cx } from "@/components/enterprise/head/kit";
@@ -136,8 +136,35 @@ const OPT_COLS = [
   { key: "hq", label: "Headquarters" }, { key: "country", label: "Country" }, { key: "leads", label: "People" }, { key: "signals", label: "Signals" }, { key: "owner", label: "Owner" },
 ];
 
-export function MetricCell({ value, numeric }: { value?: string; numeric?: boolean }) {
-  if (!value) return <span className="text-[12.5px] text-slate-400">Not available</span>;
+export function retryColumn(ctx: Ctx, r: { projectId: string; domain: string; name: string; industry?: string; country?: string }, column: string) {
+  return async () => {
+    const items = [{ projectId: r.projectId, domain: r.domain, name: r.name, industry: r.industry || "", country: r.country || "" }];
+    const res = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "enrichAccounts", columns: [column], items }) }).catch(() => null);
+    const j = res ? await res.json().catch(() => ({})) as { error?: string } : {};
+    ctx.say(!!res?.ok, res?.ok ? "Searching again. The value appears here if it's found." : j.error || "Could not retry.");
+    if (res?.ok) ctx.refresh();
+    return !!res?.ok;
+  };
+}
+
+export function MetricCell({ value, numeric, retry }: { value?: string; numeric?: boolean; retry?: () => Promise<boolean> }) {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const t = window.setTimeout(() => setBusy(false), 180_000);
+    return () => window.clearTimeout(t);
+  }, [busy]);
+  if (!value && busy) return <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500 whitespace-nowrap"><Loader2 size={12} className="animate-spin text-[#C94C1E]" />Enriching…</span>;
+  if (!value) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[12.5px] text-slate-400 whitespace-nowrap">
+        Not available
+        {retry && <button type="button" onClick={async (e) => { e.stopPropagation(); setBusy(true); if (!(await retry())) setBusy(false); }}
+          title="Search for this value again. Credits are only used if it's found."
+          className="underline underline-offset-2 text-slate-500 hover:text-[#C94C1E]">Retry</button>}
+      </span>
+    );
+  }
   return <span className={cx("block truncate max-w-[180px]", numeric && "tabular-nums")} title={value}>{value}</span>;
 }
 
@@ -421,9 +448,9 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                       <td className={cx(tdCls, "tabular-nums")} style={cw.colStyle("employees")}>{r.employees || dash}</td>
                       )}
                       {show("revenue") && (
-                      <td className={cx(tdCls, "tabular-nums")} style={cw.colStyle("revenue")}>{r.revenue || dash}</td>
+                      <td className={cx(tdCls, "tabular-nums")} style={cw.colStyle("revenue")}><MetricCell value={r.revenue} numeric retry={retryColumn(ctx, r, "annual_revenue")} /></td>
                       )}
-                      {METRIC_COLS.filter((c) => show(c.key)).map((c) => <td key={c.key} className={tdCls} style={cw.colStyle(c.key)}><MetricCell value={r.metrics?.[c.field]} numeric={c.numeric} /></td>)}
+                      {METRIC_COLS.filter((c) => show(c.key)).map((c) => <td key={c.key} className={tdCls} style={cw.colStyle(c.key)}><MetricCell value={r.metrics?.[c.field]} numeric={c.numeric} retry={retryColumn(ctx, r, c.field)} /></td>)}
                       {show("hq") && (
                       <td className={cx(tdCls, "max-w-[220px]")} style={cw.colStyle("hq")}><span className="block truncate" title={hq}>{hq || dash}</span></td>
                       )}

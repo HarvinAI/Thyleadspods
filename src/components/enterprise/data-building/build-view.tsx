@@ -18,7 +18,7 @@ import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { TitlesField } from "@/components/enterprise/data-building/icp-form";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
-import { ACCOUNT_FIELDS, DEFAULT_TITLES, ENRICH_COLUMN_KEYS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, DEFAULT_TITLES, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
 import { nameParts } from "@/lib/enterprise/person-name";
 import { FilterSidebar, FilterToggleButton, LeadFilterSidebar, chipsFor, companyFilterCols, moreFilterCols, parseFilters, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 
@@ -149,6 +149,7 @@ function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: () => voi
 }
 
 const Filling = createContext<Set<string>>(new Set());
+const RetryCell = createContext<((domain: string, key: string) => void) | null>(null);
 
 function fillingKeys(run: Run, accountKeys: string[]): Set<string> {
   if (!live(run.status)) return new Set();
@@ -161,11 +162,23 @@ function Enriching() {
   return <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500"><Loader2 size={12} className="animate-spin text-[#C94C1E]" />Enriching…</span>;
 }
 
-function CellView({ c, link, k }: { c: Cell | undefined; link?: boolean; k?: string }) {
+function CellView({ c, link, k, domain }: { c: Cell | undefined; link?: boolean; k?: string; domain?: string }) {
   const filling = useContext(Filling);
+  const retry = useContext(RetryCell);
   if (c?.state === "queued") return <Enriching />;
   if (c?.state === "untried") return <span className="text-[13px] text-slate-300">—</span>;
-  if (!c || c.state === "missing") return k && filling.has(k) ? <Enriching /> : <span className="text-[12px] text-slate-400">Not available</span>;
+  if (!c || c.state === "missing") {
+    if (k && filling.has(k)) return <Enriching />;
+    const col = k && domain && retry ? ENRICH_COLUMNS.find((x) => x.key === k) : undefined;
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-400 whitespace-nowrap">
+        Not available
+        {col && <button type="button" onClick={(e) => { e.stopPropagation(); retry?.(domain!, col.key); }}
+          title={`Look for ${col.label.toLowerCase()} again${col.price ? ` · ${col.price} credit${col.price === 1 ? "" : "s"}, only if found` : ""}`}
+          className="underline underline-offset-2 text-slate-500 hover:text-[#C94C1E]">Retry</button>}
+      </span>
+    );
+  }
   const href = /^https?:\/\//i.test(c.value) ? c.value : `https://${c.value}`;
   const body = link ? <a href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-slate-700 hover:text-slate-900 hover:underline"><LinkedInGlyph size={14} />Open</a> : <span className="truncate">{c.value}</span>;
   return (
@@ -293,6 +306,13 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     return true;
   }
 
+  async function retryCell(domain: string, key: string) {
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "addColumns", id, columns: [key], domains: [domain] }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    ctx.say(!!r?.ok, r?.ok ? "Searching again. The value appears here if it's found." : j.error || "Could not retry.");
+    if (r?.ok) onReopened();
+  }
+
   async function findLeads(lead?: LeadDetails) {
     if (picked.size === 0) { ctx.say(false, "Select the accounts you want leads for."); return; }
     if (run.journey === "generate" && !lead) { setLeadForm(true); return; }
@@ -318,6 +338,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
 
   return (
     <Filling.Provider value={filling}>
+    <RetryCell.Provider value={live(run.status) ? null : retryCell}>
     <div>
       <div className="grid grid-cols-3 gap-4 mb-4">
         {!acctFiltered && run.discover && run.discover.totalMatches > (c?.all ?? 0) && !run.discover.exhausted
@@ -436,7 +457,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                       <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-3", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}>{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
                       <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_var(--color-slate-200)]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} />{a.inTal && <span title="In Target List" className="inline-flex items-center h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">TAL</span>}{a.excluded && <span title={a.excluded} className="inline-flex items-center h-5 px-1.5 rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold shrink-0">Excluded</span>}</span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
                       <td className="px-4 py-3" style={cw.colStyle("fit")}><ScorePill n={a.score} reason={a.reason || ""} /></td>
-                      {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} k={f.key} link={f.key === "company_linkedin_url"} /></td>)}
+                      {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} k={f.key} domain={a.domain} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-4 py-3" style={cw.colStyle("people")}>
                         {finding?.has(a.domain) && a.leads.length === 0 ? <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-indigo-50 text-indigo-700 text-[12.5px] font-semibold whitespace-nowrap"><Loader2 size={13} className="animate-spin" />Finding people…</span>
                           : a.leads.length === 0 ? <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-amber-50 text-amber-700 text-[12px] font-semibold whitespace-nowrap">None yet</span>
@@ -503,6 +524,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
         </div>
       )}
     </div>
+    </RetryCell.Provider>
     </Filling.Provider>
   );
 }

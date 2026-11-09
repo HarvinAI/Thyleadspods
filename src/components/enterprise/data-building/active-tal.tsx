@@ -11,7 +11,7 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, fmtAgo, inputCls } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, ColResizer, CompanyLinks, PeopleStack, SortLabel, EmptyState, PriorityPill, ScorePill, TableShell, TagInput, dbPost, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
-import { BASE_DUPES, FilterSelect, ViewTabs, METRIC_COLS, MetricCell, MoveModal, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
+import { BASE_DUPES, FilterSelect, ViewTabs, METRIC_COLS, MetricCell, MoveModal, retryColumn, addDnc, changeState, itemOf } from "@/components/enterprise/data-building/candidates";
 import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
 import { useSideOpen } from "@/components/enterprise/data-building/db-leads";
 import { AddAccountsModal, ReplaceModal } from "@/components/enterprise/data-building/tal-modals";
@@ -440,7 +440,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       case "territory": return <span className="whitespace-nowrap text-slate-600">{r.territory || "Not available"}</span>;
       case "industry": return <MetricCell value={r.industry || r.category} />;
       case "employees": return <MetricCell value={r.employees} numeric />;
-      case "revenue": return <MetricCell value={r.revenue} numeric />;
+      case "revenue": return <MetricCell value={r.revenue} numeric retry={retryColumn(ctx, r, "annual_revenue")} />;
       case "stakeholders": return <PeopleStack people={r.peoplePreview || r.people.map((name) => ({ name }))} total={r.stakeholders} onOpen={() => ctx.openAccount(r)} />;
       case "contactable": return (
         <span className="inline-flex items-center gap-2 tabular-nums">
@@ -462,7 +462,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       return v ? <span className="block truncate max-w-[260px]" title={v}>{v}</span> : <span className="text-[12.5px] text-slate-400">Not available</span>;
     }
     const metric = METRIC_COLS.find((m) => m.key === c);
-    if (metric) return <MetricCell value={r.metrics?.[metric.field]} numeric={metric.numeric} />;
+    if (metric) return <MetricCell value={r.metrics?.[metric.field]} numeric={metric.numeric} retry={retryColumn(ctx, r, metric.field)} />;
     return null;
   };
 
