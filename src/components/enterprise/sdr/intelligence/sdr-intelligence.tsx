@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle, Building2, CalendarDays, ChevronDown, ChevronRight, DollarSign, ExternalLink, Eye, Filter, GitMerge, Laptop, ListPlus,
-  Loader2, Newspaper, Radar, RefreshCw, Search, Star, TrendingUp, Unplug, Users, X,
+  Loader2, Newspaper, Radar, Search, Star, TrendingUp, Unplug, Users, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -176,8 +176,8 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
-        <div className="flex items-start gap-4 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+        <div className="flex items-center gap-4 min-w-0">
           <span className="w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Radar size={26} strokeWidth={1.8} /></span>
           <div className="min-w-0">
             <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{ae ? "Live Signals" : "Account Intelligence"}</h1>
@@ -203,9 +203,6 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                 ))}
               </Popover>
             </div>
-            <button type="button" disabled={loading} onClick={() => void load(true)} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-70">
-              <RefreshCw size={16} className={loading ? "animate-spin" : ""} />Refresh Now
-            </button>
             <HeadCorner />
           </div>
           <span className="text-[12px] text-slate-500" title={collectedAt ? `Signals last collected ${new Date(collectedAt).toLocaleString("en-GB")}` : undefined}>
@@ -354,7 +351,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                 const shown = r.cats.slice(0, 3);
                 const more = r.cats.length - shown.length;
                 return (
-                  <tr key={r.ref} className={cx("hover:bg-slate-50/70", on && "bg-[#FEF3EE]/50")}>
+                  <tr key={r.ref} className={cx(on ? "bg-[#C94C1E]/[0.07] hover:bg-[#C94C1E]/[0.1]" : "hover:bg-slate-50/70")}>
                     <td className="pl-5 pr-2 py-2.5"><Checkbox checked={on} onChange={() => toggleOne(r)} label={`Select ${r.company}`} /></td>
                     <td className="px-3 py-2.5">
                       <Link href={acctHref(r)} className="inline-flex items-center gap-3 min-w-0 max-w-[220px] group">

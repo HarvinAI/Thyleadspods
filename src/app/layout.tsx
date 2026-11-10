@@ -27,8 +27,8 @@ const geistMono = Geist_Mono({
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Harvin",
-  description: "Harvin portal",
+  title: "Harvin AI",
+  description: "Harvin AI portal",
   icons: {
     icon: [
       { url: withBase("/favicon.ico"), sizes: "any" },

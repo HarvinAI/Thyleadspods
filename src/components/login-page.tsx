@@ -302,10 +302,10 @@ export default function LoginPage() {
 
           <div className="relative z-10 flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-white shadow-lg shadow-black/25 flex items-center justify-center shrink-0">
-              <img src={HARVIN_LOGO} alt="Harvin" width={34} height={34} />
+              <img src={HARVIN_LOGO} alt="Harvin AI" width={34} height={34} />
             </div>
             <span className="text-[#EADFC8] text-xl font-semibold tracking-[0.22em] uppercase">
-              Harvin
+              Harvin AI
             </span>
           </div>
 
@@ -344,7 +344,7 @@ export default function LoginPage() {
               <>
                 <div className="mb-6">
                   <h2 className="text-[2.125rem] font-serif text-slate-900 tracking-tight mb-2">Welcome back</h2>
-                  <p className="text-slate-500 text-[13.5px] font-light">Sign in to your Harvin workspace.</p>
+                  <p className="text-slate-500 text-[13.5px] font-light">Sign in to your Harvin AI workspace.</p>
                 </div>
 
                 <form onSubmit={handleLogin} className="space-y-4">

@@ -1,21 +1,30 @@
 "use client";
 
-import { BarChart3, Briefcase, Building2, Globe, Mail, MapPin, Phone, Users } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { useState } from "react";
 import { cx } from "@/components/enterprise/head/kit";
 
-const TILES: Array<{ icon: LucideIcon; tone: string; left: string; top: string; delay: number }> = [
-  { icon: Building2, tone: "text-[#C94C1E] bg-[#FEF3EE]", left: "18%", top: "14%", delay: 0 },
-  { icon: Globe, tone: "text-sky-600 bg-sky-50", left: "58%", top: "8%", delay: 0.5 },
-  { icon: Users, tone: "text-violet-600 bg-violet-50", left: "8%", top: "46%", delay: 1.1 },
-  { icon: BarChart3, tone: "text-emerald-600 bg-emerald-50", left: "44%", top: "40%", delay: 1.6 },
-  { icon: Mail, tone: "text-amber-600 bg-amber-50", left: "76%", top: "30%", delay: 0.8 },
-  { icon: MapPin, tone: "text-rose-600 bg-rose-50", left: "30%", top: "72%", delay: 2.1 },
-  { icon: Phone, tone: "text-indigo-600 bg-indigo-50", left: "64%", top: "66%", delay: 1.3 },
-  { icon: Briefcase, tone: "text-teal-600 bg-teal-50", left: "86%", top: "78%", delay: 2.6 },
+const TILES: Array<{ domain: string; name: string; left: string; top: string; delay: number }> = [
+  { domain: "linkedin.com", name: "LinkedIn", left: "18%", top: "14%", delay: 0 },
+  { domain: "crunchbase.com", name: "Crunchbase", left: "58%", top: "8%", delay: 0.5 },
+  { domain: "google.com", name: "Google", left: "8%", top: "46%", delay: 1.1 },
+  { domain: "glassdoor.com", name: "Glassdoor", left: "44%", top: "40%", delay: 1.6 },
+  { domain: "g2.com", name: "G2", left: "76%", top: "30%", delay: 0.8 },
+  { domain: "github.com", name: "GitHub", left: "30%", top: "72%", delay: 2.1 },
+  { domain: "x.com", name: "X", left: "64%", top: "66%", delay: 1.3 },
+  { domain: "wellfound.com", name: "Wellfound", left: "86%", top: "78%", delay: 2.6 },
 ];
 
 const COLS = ["w-[34%]", "w-[18%]", "w-[14%]", "w-[16%]"];
+
+function Tile({ domain, name, left, top, delay }: (typeof TILES)[number]) {
+  const [broken, setBroken] = useState(false);
+  if (broken) return null;
+  return (
+    <span className="tl-tile absolute grid place-items-center w-11 h-11 rounded-xl border border-slate-200 bg-white shadow-sm" style={{ left, top, animationDelay: `${delay}s` }}>
+      <img src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`} alt={name} width={24} height={24} className="rounded-md" onError={() => setBroken(true)} />
+    </span>
+  );
+}
 
 export function TableLoading({ rows = 8, label = "Loading results", className }: { rows?: number; label?: string; className?: string }) {
   return (
@@ -31,15 +40,7 @@ export function TableLoading({ rows = 8, label = "Loading results", className }:
         ))}
       </div>
       <div aria-hidden className="absolute inset-0 pointer-events-none">
-        {TILES.map((t, i) => {
-          const Icon = t.icon;
-          return (
-            <span key={i} className="tl-tile absolute grid place-items-center w-11 h-11 rounded-xl border border-slate-200 bg-white shadow-sm"
-              style={{ left: t.left, top: t.top, animationDelay: `${t.delay}s` }}>
-              <span className={cx("grid place-items-center w-7 h-7 rounded-lg", t.tone)}><Icon size={15} strokeWidth={2} /></span>
-            </span>
-          );
-        })}
+        {TILES.map((t) => <Tile key={t.domain} {...t} />)}
       </div>
     </div>
   );

@@ -165,8 +165,8 @@ function Sidebar() {
   const pick = (keys: string[]) => keys
     .map((k) => NAV_BY_KEY.get(k))
     .filter((i): i is HeadNavItem => !!i && navAllowed(modules, gateOf(i.key)));
-  const groups = NAV_GROUPS.map((g) => ({ label: g.label, items: pick(g.keys) })).filter((g) => g.items.length > 0);
   const footer = pick(FOOTER_KEYS);
+  const groups = [...NAV_GROUPS.map((g) => ({ label: g.label, items: pick(g.keys) })), { label: "Settings", items: footer }].filter((g) => g.items.length > 0);
 
   return (
     <aside className={cx("theme-static print:hidden shrink-0 h-full bg-[#15171C] text-slate-300 flex flex-col border-r border-black/20 transition-[width] duration-200", collapsed ? "w-[64px]" : "w-[232px]")}>
@@ -178,9 +178,9 @@ function Sidebar() {
           </button>
         ) : (
           <>
-            <Link href="/" className="flex items-center gap-2 min-w-0" title="Harvin">
+            <Link href="/" className="flex items-center gap-2 min-w-0" title="Harvin AI">
               <img src={HARVIN_LOGO} alt="" width={24} height={24} />
-              <span className="text-[17px] font-semibold text-white tracking-tight">Harvin</span>
+              <span className="text-[17px] font-semibold text-white tracking-tight">Harvin AI</span>
             </Link>
             <button type="button" onClick={toggle} title="Collapse sidebar (Ctrl/⌘ B)" className="p-1.5 rounded-md text-slate-500 hover:text-white hover:bg-white/[0.06]">
               <PanelLeftClose size={16} />
@@ -198,8 +198,7 @@ function Sidebar() {
           </div>
         ))}
       </nav>
-      <div className="px-2.5 py-2 space-y-0.5 border-t border-white/[0.06]">
-        {footer.map((item) => <NavLink key={item.key} item={item} on={isOn(item)} collapsed={collapsed} />)}
+      <div className="px-2.5 py-2 border-t border-white/[0.06]">
         <ThemeSwitch collapsed={collapsed} />
       </div>
       <div className={cx("border-t border-white/[0.06] p-2.5 flex items-center", collapsed ? "flex-col gap-1.5" : "gap-2.5")}>

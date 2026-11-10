@@ -146,11 +146,11 @@ function Sidebar({ viewing, onExitView }: { viewing: SdrView | null; onExitView:
   return (
     <aside className={cx("shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[240px]")}>
       <div className={cx("flex items-center h-[68px] shrink-0", collapsed ? "flex-col justify-center gap-1 px-2" : "justify-between pl-6 pr-3")}>
-        <Link href="/" className="flex items-center gap-2.5 min-w-0" title="Harvin">
+        <Link href="/" className="flex items-center gap-2.5 min-w-0" title="Harvin AI">
           <img src={HARVIN_LOGO} alt="" width={collapsed ? 28 : 30} height={collapsed ? 28 : 30} />
           {!collapsed && (
             <span className="leading-tight">
-              <span className="block text-[20px] font-bold text-white tracking-tight">Harvin</span>
+              <span className="block text-[20px] font-bold text-white tracking-tight">Harvin AI</span>
               <span className="block text-[11px] text-slate-400 -mt-0.5">{ROLE_LABEL}</span>
             </span>
           )}
