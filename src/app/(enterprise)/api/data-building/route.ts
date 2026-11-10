@@ -811,6 +811,16 @@ async function handleGet(req: NextRequest) {
     return NextResponse.json({ items: titleSuggestions(book.rows.map((l) => l.title), q) });
   }
 
+  if (view === "owner") {
+    const projectId = sp.get("projectId") || "";
+    const domain = normalizeDomain(sp.get("domain") || "");
+    if (!projectId || !domain || !inScope(scope, projectId, domain)) return NextResponse.json({ head: !!me.head, owner: null });
+    const t = await TalAccount.findOne({ companyId: me.companyId, projectId, domain }).select("ownerEmail ownerName").lean<{ ownerEmail?: string; ownerName?: string } | null>();
+    const finder = projectId.endsWith("__pool") ? null : (await companyOwners(me)).byProject.get(projectId) || null;
+    const owner = t?.ownerEmail ? { email: t.ownerEmail, name: t.ownerName || t.ownerEmail } : finder ? { email: finder.email, name: finder.name } : null;
+    return NextResponse.json({ head: !!me.head, owner });
+  }
+
   const universe = await loadUniverse(me, fresh, { only: (p, d) => inScope(scope, p, d), stale: true });
   const profilesRaw = await IcpProfile.find({ companyId: me.companyId }).sort({ createdAt: -1 }).lean<ProfileDoc[]>();
   const profileName = new Map(profilesRaw.map((p) => [p.id, p.name]));

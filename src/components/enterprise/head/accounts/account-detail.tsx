@@ -19,6 +19,7 @@ import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { EnrichButton } from "@/components/enterprise/enrich-leads";
+import { useMembers } from "@/components/enterprise/data-building/assign-modal";
 
 type NewsItem = { title: string; url: string; source: string; snippet?: string; publishedAt: string; category: string };
 type PushTarget = { localId: string; smartleadId: string; name: string; status: string };
@@ -67,7 +68,7 @@ type View = {
   techSource: string;
 };
 
-type ModalKind = "" | "fit" | "signals" | "contacts" | "activity" | "news" | "notes" | "campaigns" | "edit";
+type ModalKind = "" | "fit" | "signals" | "contacts" | "activity" | "news" | "notes" | "campaigns" | "edit" | "owner";
 
 const PRIORITY_TAG = "Priority";
 
@@ -306,6 +307,17 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const [modal, setModal] = useState<ModalKind>(() => (params.get("view") === "contacts" ? "contacts" : ""));
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const dbOwners = DATA_BUILDING_ONLY && !ae;
+  const [owner, setOwner] = useState<{ head: boolean; owner: { email: string; name: string } | null } | null>(null);
+  const [ownerPick, setOwnerPick] = useState("");
+  const members = useMembers(dbOwners && owner?.head ? user?.email || "" : "");
+  useEffect(() => {
+    if (!dbOwners || !user?.email || !pid || !domain) return;
+    let off = false;
+    fetch(`/api/data-building?view=owner&actor=${encodeURIComponent(user.email)}&projectId=${encodeURIComponent(pid)}&domain=${encodeURIComponent(domain)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j) setOwner({ head: !!j.head, owner: j.owner || null }); }).catch(() => undefined);
+    return () => { off = true; };
+  }, [dbOwners, user?.email, pid, domain]);
   const [form, setForm] = useState(view.profile);
   const campRef = useRef<HTMLDivElement>(null);
 
@@ -432,6 +444,23 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
     }));
     setModal("");
     say(true, "Account details saved.");
+  }
+
+  async function saveOwner() {
+    if (!user?.email || !pid) return;
+    const sdr = ownerPick || owner?.owner?.email || "unassigned";
+    setBusy("owner");
+    const r = await fetch("/api/data-building", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor: user.email, action: "assign", mode: "one", sdr, stakeholders: true, notify: true, items: [{ projectId: pid, domain: view.domain || domain, name: view.name }] }),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy("");
+    if (!r?.ok) { say(false, String(j.error || "Could not change the owner.")); return; }
+    const m = (members || []).find((x) => x.email === sdr);
+    setOwner((o) => ({ head: o?.head ?? true, owner: m ? { email: m.email, name: m.name } : null }));
+    setModal("");
+    say(true, m ? `${m.name} now owns this account.` : "Owner removed.");
   }
 
   function exportCsv() {
@@ -602,7 +631,13 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
               {v.snapshot.map(([k, val]) => (
                 <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3 items-center">
                   <dt className="text-slate-600">{k}</dt>
-                  <dd className="text-slate-900 font-medium truncate">{k === "Account Status" ? <Badge tone={val === "In Outreach" ? "blue" : "slate"}>{val}</Badge> : val}</dd>
+                  <dd className="text-slate-900 font-medium truncate">{k === "Account Status" ? <Badge tone={val === "In Outreach" ? "blue" : "slate"}>{val}</Badge>
+                    : k === "Account Owner" && dbOwners ? (
+                      <span className="inline-flex items-center gap-2 min-w-0 max-w-full">
+                        {owner?.owner ? <><Avatar name={owner.owner.name} size={22} /><span className="truncate">{owner.owner.name}</span></> : <span className="text-slate-500 font-normal">Not assigned</span>}
+                        {owner?.head && <button type="button" onClick={() => { setOwnerPick(owner.owner?.email || ""); setModal("owner"); }} className="shrink-0 text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Change</button>}
+                      </span>
+                    ) : val}</dd>
                 </div>
               ))}
             </dl>
@@ -832,10 +867,41 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
         </Modal>
       )}
 
+      {modal === "owner" && (
+        <Modal title="Change account owner" onClose={() => setModal("")}>
+          <p className="text-[13.5px] text-slate-600 mb-3">The owner sees this account and its people on their Home and in Discover.</p>
+          {members === null ? (
+            <div className="space-y-2" aria-busy>{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-11 rounded-lg skln" />)}</div>
+          ) : members.length === 0 ? (
+            <p className="text-[13.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">There are no members on your team yet. Invite them from Team Settings first.</p>
+          ) : (
+            <div role="radiogroup" aria-label="Owner" className="max-h-[320px] overflow-y-auto -mx-1 px-1 space-y-1">
+              {[...members, { email: "unassigned", name: "Nobody" }].map((m) => {
+                const on = (ownerPick || owner?.owner?.email || "unassigned") === m.email;
+                return (
+                  <button key={m.email} type="button" role="radio" aria-checked={on} onClick={() => setOwnerPick(m.email)}
+                    className={cx("w-full flex items-center gap-3 px-3 h-11 rounded-lg border text-left text-[13.5px]", on ? "border-[#C94C1E]/60 bg-[#C94C1E]/[0.06] font-semibold text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+                    {m.email === "unassigned" ? <span className="w-7 h-7 rounded-full border border-dashed border-slate-300 shrink-0" /> : <Avatar name={m.name} size={28} />}
+                    <span className="flex-1 min-w-0 truncate">{m.email === "unassigned" ? "Nobody (unassign)" : m.name}</span>
+                    {on && <Check size={15} className="text-[#C94C1E] shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 mt-5">
+            <button type="button" onClick={() => setModal("")} className="h-10 px-4 rounded-lg border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+            <button type="button" onClick={() => void saveOwner()} disabled={busy === "owner" || !members?.length} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-60 inline-flex items-center gap-2">
+              {busy === "owner" && <Loader2 size={15} className="animate-spin" />} Save
+            </button>
+          </div>
+        </Modal>
+      )}
+
       {modal === "edit" && (
         <Modal title="Edit account details" onClose={() => setModal("")}>
           <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 gap-3">
-            {([["owner", "Account Owner"], ["industry", "Industry"], ["employees", "Employees"], ["location", "Location"], ["revenue", "Annual Revenue"]] as const).map(([k, label]) => (
+            {([["owner", "Account Owner"], ["industry", "Industry"], ["employees", "Employees"], ["location", "Location"], ["revenue", "Annual Revenue"]] as const).filter(([k]) => !(dbOwners && k === "owner")).map(([k, label]) => (
               <label key={k} className="block">
                 <span className="text-[12.5px] font-semibold text-slate-600">{label}</span>
                 <input value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))}

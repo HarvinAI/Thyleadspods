@@ -5,6 +5,7 @@ import { money } from "@/lib/billing/currency";
 import { useEffect, useState } from "react";
 import { BarChart3, CheckCircle2, CreditCard, FileText, Loader2, MapPin, Receipt, Settings, Smartphone, Wallet, Landmark } from "lucide-react";
 import { Button, Card, cx } from "@/components/enterprise/head/kit";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import PlansPanel from "@/components/enterprise/billing/plans-panel";
 
 type Instrument = { method: string; last4: string; network: string; type: string; issuer: string; vpa: string; bank: string; wallet: string; usedFor?: string };
@@ -222,11 +223,13 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
         </Card>
 
         <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Usage & Add-ons" icon={iconBox(BarChart3, "bg-blue-50 text-blue-600")}>
-          <div className="inline-flex self-start max-w-full overflow-x-auto rounded-lg bg-slate-100 p-1 mb-5">
-            {([["credits", "Credits"], ["phone", "Phone Numbers"], ["mailboxes", "Mailboxes"]] as const).map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setUsageTab(k)} className={cx(segBtn, usageTab === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>{l}</button>
-            ))}
-          </div>
+          {!DATA_BUILDING_ONLY && (
+            <div className="inline-flex self-start max-w-full overflow-x-auto rounded-lg bg-slate-100 p-1 mb-5">
+              {([["credits", "Credits"], ["phone", "Phone Numbers"], ["mailboxes", "Mailboxes"]] as const).map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setUsageTab(k)} className={cx(segBtn, usageTab === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>{l}</button>
+              ))}
+            </div>
+          )}
           {usageTab === "credits" ? (
             <>
               <div className="flex flex-wrap items-end justify-between gap-2">
