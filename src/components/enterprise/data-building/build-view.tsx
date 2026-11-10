@@ -197,7 +197,7 @@ function CellView({ c, link, k, domain }: { c: Cell | undefined; link?: boolean;
 
 const DEFAULT_ACCT = ["industry", "employee_count", "annual_revenue", "location", "country"];
 const COL_LABEL: Record<string, string> = { employee_count: "Employees", annual_revenue: "Revenue", location: "Headquarters" };
-const FIT_OPTIONS: Array<[string, string]> = [["all", "All"], ["strong", "Strong fit"], ["medium", "Medium fit"], ["low", "Low fit"]];
+const FIT_OPTIONS: Array<[string, string]> = [["all", "All"], ["strong", "High fit"], ["medium", "Medium fit"], ["low", "Low fit"]];
 
 function PeopleStack({ leads }: { leads: Lead[] }) {
   const shown = leads.slice(0, 3);

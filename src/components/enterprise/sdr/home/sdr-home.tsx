@@ -521,7 +521,7 @@ export default function SdrHome() {
           <div className="relative grid grid-cols-2 @min-[1100px]:grid-cols-4 gap-4 mb-6">
             <KpiCard icon={Target} iconCls="bg-rose-50 text-rose-500" value={member.assigned} label="Assigned to you" href="/" pillTone="blue" pill={`${member.newThisWeek} new this week`} />
             <KpiCard icon={Crosshair} iconCls="bg-violet-50 text-violet-600" value={member.withSignals} label="With signals" href="/signals" pillTone="green" pill="Funding, hiring, M&A" />
-            <KpiCard icon={BarChart3} iconCls="bg-emerald-50 text-emerald-600" value={member.strongFit} label="Strong fit" href="/" pillTone="green" pill="Fit 70 and up" />
+            <KpiCard icon={BarChart3} iconCls="bg-emerald-50 text-emerald-600" value={member.strongFit} label="High fit" href="/" pillTone="green" pill="Fit 70 and up" />
             <KpiCard icon={Flame} iconCls="bg-orange-50 text-orange-500" value={member.signals.length} label="Recent news" href="/signals" pillTone="orange" pill="Latest 8" />
           </div>
         ) : (

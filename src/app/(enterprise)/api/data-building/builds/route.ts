@@ -129,7 +129,7 @@ function canSee(m: SdrIdentity, run: { companyId: string; projectId: string }) {
 }
 
 type RunDoc = {
-  id: string; companyId: string; projectId: string; name: string; journey: string; status: string; stages: Array<Record<string, unknown>>; tasks: Array<{ kind: string; status: string; domains: string[] }>;
+  id: string; companyId: string; projectId: string; name: string; journey: string; status: string; stages: Array<Record<string, unknown>>; tasks: Array<{ kind: string; status: string; domains: string[]; columns?: string[] }>;
   counts: Record<string, number>; estimateMinutes: number; message: string; errors: string[]; createdAt: Date; startedAt: Date | null; finishedAt: Date | null;
   icp: Record<string, unknown>; context: Record<string, unknown>; uploads: Record<string, unknown>; scoring: boolean; actorName: string; addedToTal: number; profileId: string; leadMode?: string;
   fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; followUp?: string[];
@@ -391,14 +391,22 @@ export async function GET(req: NextRequest) {
     const leadPhotos = await photosFor(leads.map((l) => String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")));
     const tal = await TalAccount.find({ companyId: m.companyId, projectId: run.projectId, domain: { $in: accts.map((a) => a.domain) } }).select("domain state").lean<Array<{ domain: string; state?: string }>>();
     const stateBy = new Map(tal.map((t) => [t.domain, t.state || "candidate"]));
-    const queued = new Set((run.tasks || []).filter((t) => (t.kind === "extras" || t.kind === "mau") && (t.status === "pending" || t.status === "running")).flatMap((t) => t.domains));
+    const queued = new Map<string, Set<string> | null>();
+    for (const t of (run.tasks || []).filter((x) => (x.kind === "extras" || x.kind === "mau") && (x.status === "pending" || x.status === "running"))) {
+      const cols = t.columns?.length ? t.columns : t.kind === "mau" ? ["mau"] : null;
+      for (const d of t.domains) {
+        const had = queued.get(d);
+        queued.set(d, had === null || cols === null ? null : new Set([...(had || []), ...cols]));
+      }
+    }
+    const isQueued = (domain: string, key: string) => queued.has(domain) && (queued.get(domain) === null || !!queued.get(domain)?.has(key));
     const cell = (f: { key: string }, a: { domain?: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; tried?: string[] }) => {
       const up = String(a.input?.[f.key] || "").trim();
       if (up) return { value: up, state: "uploaded" };
       const en = String(a.enriched?.[f.key] || a.estimated?.[f.key] || "").trim();
       if (en) return { value: en, state: "enriched" };
       if (!ENRICH_COLUMN_KEYS.includes(f.key)) return { value: "", state: "missing" };
-      if (a.domain && queued.has(a.domain) && !(a.tried || []).includes(f.key)) return { value: "", state: "queued" };
+      if (a.domain && isQueued(a.domain, f.key) && !(a.tried || []).includes(f.key)) return { value: "", state: "queued" };
       if (Array.isArray(a.tried) && !a.tried.includes(f.key)) return { value: "", state: "untried" };
       return { value: "", state: "missing" };
     };

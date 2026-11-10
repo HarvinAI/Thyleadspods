@@ -14,7 +14,7 @@ type Bucket = "all" | "strong" | "medium" | "weak";
 const bucketOf = (i: Item): Exclude<Bucket, "all"> => (i.passed || (i.score ?? -1) >= 60 ? "strong" : (i.score ?? -1) >= 40 ? "medium" : "weak");
 const BUCKETS: Array<{ key: Bucket; label: string; tone: string; dot: string }> = [
   { key: "all", label: "Total accounts", tone: "text-slate-900", dot: "bg-slate-400" },
-  { key: "strong", label: "Strong fit", tone: "text-emerald-700", dot: "bg-emerald-500" },
+  { key: "strong", label: "High fit", tone: "text-emerald-700", dot: "bg-emerald-500" },
   { key: "medium", label: "Medium fit", tone: "text-amber-700", dot: "bg-amber-500" },
   { key: "weak", label: "Weak fit", tone: "text-rose-700", dot: "bg-rose-500" },
 ];
@@ -137,11 +137,11 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
       <div className="bg-white rounded-xl border border-slate-200 px-5 py-4 flex flex-wrap items-center gap-3">
         <span className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 grid place-items-center shrink-0"><CheckCircle2 size={18} /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14.5px] font-semibold text-slate-900">{(items || []).length.toLocaleString()} accounts scored · {fits.toLocaleString()} strong fit{fits === 1 ? "" : "s"}</p>
+          <p className="text-[14.5px] font-semibold text-slate-900">{(items || []).length.toLocaleString()} accounts scored · {fits.toLocaleString()} high fit{fits === 1 ? "" : "s"}</p>
           <p className="text-[12.5px] text-slate-500">Choose the companies to find people for. Harvin finds the number of people you chose at each, following your job titles.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {fits > 0 && <button type="button" onClick={() => setPicked(new Set((items || []).filter((i) => i.passed).map((i) => i.domain)))} className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Select strong fits ({fits})</button>}
+          {fits > 0 && <button type="button" onClick={() => setPicked(new Set((items || []).filter((i) => i.passed).map((i) => i.domain)))} className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Select high fits ({fits})</button>}
           {[25, 50, 100].filter((n) => n < (items || []).length).map((n) => <button key={n} type="button" onClick={() => topN(n)} className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Top {n}</button>)}
           {picked.size > 0 && <button type="button" onClick={() => setPicked(new Set())} className="h-9 px-3 rounded-lg text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
         </div>
@@ -212,7 +212,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
           <span className="w-9 h-9 rounded-lg bg-amber-50 grid place-items-center shrink-0"><Users size={16} className="text-[#C94C1E]" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select accounts to find leads for"}</p>
-            <p className="text-[12.5px] text-slate-500">{picked.size ? (onPicked ? "Next, choose the job titles, how many people per company and their location." : `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.`) : "Tick accounts in the list, or use Select strong fits / Top N above."}</p>
+            <p className="text-[12.5px] text-slate-500">{picked.size ? (onPicked ? "Next, choose the job titles, how many people per company and their location." : `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.`) : "Tick accounts in the list, or use Select high fits / Top N above."}</p>
           </div>
           <button type="button" onClick={onDone} className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">{onPicked ? "Open the list" : "Skip for now"}</button>
           <button type="button" onClick={() => void go()} disabled={busy || picked.size === 0}

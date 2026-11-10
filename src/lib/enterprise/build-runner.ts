@@ -35,7 +35,7 @@ export const GENERATE_STAGES: Array<{ key: StageKey; label: string }> = [
   { key: "company", label: "Analysing your company profile" },
   { key: "criteria", label: "Applying the Target Profile criteria" },
   { key: "discover", label: "Discovering every matching account and scoring each one" },
-  { key: "extras", label: "Filling the add-on columns for strong-fit accounts" },
+  { key: "extras", label: "Filling the add-on columns" },
   { key: "find_leads", label: "Finding relevant leads for those accounts" },
   { key: "enrich_leads", label: "Enriching account and lead information" },
   { key: "exclusions", label: "Applying exclusions (current clients and DNC)" },
@@ -126,7 +126,7 @@ async function personasFor(run: Run) {
 }
 
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string; companyName?: string; domain?: string };
-type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "phones" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean };
+type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "phones" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean; columns?: string[] };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
   id: string; companyId: string; projectId: string; actor: string; actorName: string; journey: "enrich" | "generate"; name: string; profileId: string;
@@ -370,8 +370,8 @@ async function withTechSlot<T>(fn: () => Promise<T>, hardMs: number): Promise<T 
   }
 }
 
-async function scanTech(run: Run, accts: AcctDoc[]) {
-  if (!researchFields(run).some((f) => f.key === "technologies")) return 0;
+async function scanTech(run: Run, accts: AcctDoc[], want: (k: string) => boolean = () => true) {
+  if (!want("technologies") || !researchFields(run).some((f) => f.key === "technologies")) return 0;
   let n = 0;
   await Promise.all(accts.filter((a) => !a.excluded && !String(a.input.technologies || a.enriched.technologies || "").trim()).map(async (a) => {
     const r = await withTechSlot(() => detectTechnologies(a.domain), 20_000);
@@ -384,12 +384,13 @@ async function scanTech(run: Run, accts: AcctDoc[]) {
 
 async function research(run: Run, t: Task) {
   const accts = await loadAccts(run.id, t.domains);
-  const scanning = scanTech(run, accts).catch(() => 0);
+  const want = (k: string) => !t.columns?.length || t.columns.includes(k);
+  const scanning = scanTech(run, accts, want).catch(() => 0);
   const settleScan = async () => {
     const scanned = await scanning;
     if (scanned) { await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + scanned; }
   };
-  if (wantAcct(run, "annual_revenue") && blitzReady()) {
+  if (wantAcct(run, "annual_revenue") && want("annual_revenue") && blitzReady()) {
     let got = 0;
     await pool(accts.filter((a) => !a.excluded && !String(a.input.annual_revenue || a.enriched.annual_revenue || "").trim()), 5, async (a) => {
       const c = await blitzCompany(a.domain, a.input.company_linkedin_url || a.enriched.company_linkedin_url || "").catch(() => null);
@@ -399,7 +400,7 @@ async function research(run: Run, t: Task) {
     if (got) { await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + got; }
     await markTried(run.id, accts.filter((a) => !a.excluded).map((a) => a.domain), ["annual_revenue"]);
   }
-  const fields = researchFields(run).filter((f) => f.key !== "technologies");
+  const fields = researchFields(run).filter((f) => f.key !== "technologies" && want(f.key));
   if (fields.length === 0) { await settleScan(); return; }
   const todo = accts.filter((a) => !a.excluded && fields.some((f) => !String(a.input[f.key] || a.enriched[f.key] || a.estimated[f.key] || "").trim()));
   if (todo.length === 0) { await settleScan(); return; }
@@ -1138,7 +1139,7 @@ export async function advance(runId: string): Promise<void> {
       setStage(run, "score", "running"); await save(run);
       if (run.journey === "generate") await fill(run);
       const n = await recordScores(run);
-      setStage(run, "score", "done", run.scoring || run.journey === "generate" ? `${(run.counts.passed || 0).toLocaleString()} of ${n.toLocaleString()} accounts are a strong fit` : "Scoring was turned off");
+      setStage(run, "score", "done", run.scoring || run.journey === "generate" ? `${(run.counts.passed || 0).toLocaleString()} of ${n.toLocaleString()} accounts are a high fit` : "Scoring was turned off");
       await save(run); return;
     }
     if (stage.key === "prepare") { await finish(run); return; }
@@ -1274,7 +1275,7 @@ export async function requestColumns(runId: string, keys: string[], only: string
   if (fresh.length === 0) return { ok: false, accounts: 0, columns: [], error: "Those columns are already in this list." };
   const domains = (await BuildAccount.find({ runId, excluded: "", ...(only ? { domain: { $in: only } } : {}) }).sort({ passed: -1, score: -1 }).limit(ENRICH_COLUMN_MAX_ACCOUNTS).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
   if (domains.length === 0) return { ok: false, accounts: 0, columns: [], error: "This list has no accounts yet." };
-  const task = (kind: Task["kind"], list: string[]): Task => ({ id: uid(), kind, domains: list, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
+  const task = (kind: Task["kind"], list: string[]): Task => ({ id: uid(), kind, domains: list, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null, columns: fresh });
   const tasks: Task[] = [];
   if (fresh.includes("mau")) for (const c of chunks(domains, CHUNK)) tasks.push(task("mau", c));
   if (fresh.some((k) => k !== "mau")) for (const c of chunks(domains, RESEARCH_CHUNK)) tasks.push(task("extras", c));
