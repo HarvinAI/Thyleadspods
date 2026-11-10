@@ -28,6 +28,7 @@ const UserSchema = new Schema({
   reportsTo: { type: String, default: "" },
   reportsToAes: { type: [String], default: undefined },
   inviteToken: { type: String, default: "" },
+  termsAcceptedAt: { type: Date, default: null },
   inviteTokenExpiresAt: { type: Date, default: null },
   region: { type: String, default: "" },
   monthlyTarget: { type: Number, default: 0 },

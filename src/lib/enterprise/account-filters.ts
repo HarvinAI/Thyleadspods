@@ -6,6 +6,8 @@ export type AccountFilters = {
   q?: string;
   industry?: string[];
   country?: string[];
+  city?: string[];
+  state?: string[];
   location?: string;
   size?: string[];
   sizeRange?: NumRange;
@@ -27,7 +29,7 @@ export type FieldKey =
   | "industry" | "country" | "location" | "category" | "business_type" | "technologies"
   | "funding_stage" | "employee_count" | "annual_revenue" | "mau" | "store_count";
 
-export type FacetKey = "industry" | "country" | "category" | "businessModel" | "tech" | "funding" | "size" | "revenue" | "mau" | "stores";
+export type FacetKey = "industry" | "country" | "city" | "state" | "category" | "businessModel" | "tech" | "funding" | "size" | "revenue" | "mau" | "stores";
 export type FacetValue = { value: string; count: number };
 export type FacetCounts = Partial<Record<FacetKey, FacetValue[]>>;
 export type FacetRow = Partial<Record<FieldKey, string | string[] | null | undefined>>;
@@ -105,6 +107,39 @@ export const NUM_FIELD: Record<NumKind, FieldKey> = { employees: "employee_count
 const LIST_CAP = 50;
 const TEXT_CAP = 120;
 
+const CITY_ALIAS: Record<string, string> = {
+  bangalore: "Bengaluru", "bengaluru urban": "Bengaluru", "bangalore urban": "Bengaluru", "bangalore urban district": "Bengaluru", "bengaluru urban district": "Bengaluru", gurgaon: "Gurugram", bombay: "Mumbai", "pune city": "Pune", madras: "Chennai", calcutta: "Kolkata",
+  "new delhi": "New Delhi", delhi: "Delhi", "greater noida": "Greater Noida", noida: "Noida", "navi mumbai": "Navi Mumbai",
+};
+const COUNTRY_WORDS = new Set(["india", "united states", "usa", "us", "united states of america", "united kingdom", "uk", "england", "uae", "united arab emirates", "singapore", "canada", "australia", "germany", "france", "netherlands", "indonesia", "malaysia", "philippines", "vietnam", "thailand", "japan", "china", "saudi arabia", "ireland", "israel", "spain", "italy", "sweden", "switzerland", "brazil", "mexico", "south africa", "nigeria", "kenya", "egypt", "new zealand", "hong kong", "bangladesh", "sri lanka", "nepal", "pakistan", "qatar", "oman", "kuwait", "bahrain", "in", "ind", "sg", "au", "ca", "de", "fr", "nl", "id", "my", "ph", "jp", "cn", "sa", "ae", "gb", "nz", "hk", "ie", "il", "za", "br"]);
+
+const tidyPlace = (v: string) => {
+  const t = v.replace(/\s+/g, " ").trim();
+  if (!t) return "";
+  const alias = CITY_ALIAS[t.toLowerCase()];
+  if (alias) return alias;
+  return t === t.toUpperCase() || t === t.toLowerCase() ? t.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()) : t;
+};
+
+export function placeOf(location: unknown, country?: unknown): { city: string; state: string } {
+  const flatText = (v: unknown) => (Array.isArray(v) ? v.join(", ") : String(v ?? ""));
+  const ctry = flatText(country).trim().toLowerCase();
+  const isCountry = (p: string) => { const k = p.toLowerCase(); return k === ctry || COUNTRY_WORDS.has(k); };
+  for (const seg of flatText(location).split(" · ")) {
+    const parts = seg.split(",").map((x) => x.trim()).filter(Boolean);
+    while (parts.length && isCountry(parts[parts.length - 1])) parts.pop();
+    if (parts.length === 0) continue;
+    if (parts.length === 1) return { city: tidyPlace(parts[0]), state: "" };
+    return { city: tidyPlace(parts[parts.length - 2]), state: tidyPlace(parts[parts.length - 1]) };
+  }
+  return { city: "", state: "" };
+}
+
+export function placeSpellings(value: string): string[] {
+  const k = value.toLowerCase();
+  return [value, ...Object.entries(CITY_ALIAS).filter(([, v]) => v.toLowerCase() === k).map(([a]) => a)];
+}
+
 export function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 }
@@ -157,7 +192,7 @@ export function sanitizeFilters(input: unknown): AccountFilters {
   const loc = cleanText(r.location);
   if (loc) f.location = loc;
   const lists: [keyof AccountFilters, readonly string[] | undefined][] = [
-    ["industry", undefined], ["country", undefined], ["category", undefined], ["businessModel", undefined], ["tech", undefined],
+    ["industry", undefined], ["country", undefined], ["city", undefined], ["state", undefined], ["category", undefined], ["businessModel", undefined], ["tech", undefined],
     ["size", SIZE_BUCKETS.map((b) => b.id)], ["revenue", REVENUE_BUCKETS.map((b) => b.id)], ["mau", bucketChoices("mau").map((b) => b.id)],
     ["stores", bucketChoices("stores").map((b) => b.id)], ["funding", FUNDING_STAGES.map((s) => s.id)], ["fit", FIT_BUCKETS.map((b) => b.id)],
   ];
@@ -193,7 +228,7 @@ export function countActive(f: AccountFilters): number {
   let n = 0;
   if (c.q) n++;
   if (c.location) n++;
-  for (const k of ["industry", "country", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "fit"] as const) n += c[k]?.length || 0;
+  for (const k of ["industry", "country", "city", "state", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "fit"] as const) n += c[k]?.length || 0;
   for (const k of ["sizeRange", "revenueRange", "mauRange", "storesRange"] as const) if (c[k]) n++;
   if (c.hasLeads) n++;
   return n;
@@ -357,6 +392,11 @@ export function matchesFilters(row: FilterRow, input: AccountFilters): boolean {
     const t = f.location.toLowerCase();
     if (!flat(row.location).includes(t) && !flat(row.country).includes(t)) return false;
   }
+  if (f.city?.length || f.state?.length) {
+    const pl = placeOf(row.location, row.country);
+    if (f.city?.length && !f.city.some((x) => x.toLowerCase() === pl.city.toLowerCase())) return false;
+    if (f.state?.length && !f.state.some((x) => x.toLowerCase() === pl.state.toLowerCase())) return false;
+  }
   if (f.tech?.length) {
     const have = new Set(splitList(row.technologies).map((x) => x.toLowerCase()));
     if (!f.tech.some((x) => have.has(x.toLowerCase()))) return false;
@@ -428,6 +468,11 @@ export function accountFilterQuery(input: AccountFilters, opts: FilterQueryOpts)
   if (f.location) {
     const paths = [...vp("location"), ...vp("country")];
     if (paths.length) and.push(anyPath(paths, { $regex: escapeRegex(f.location), $options: "i" }));
+  }
+  for (const k of ["city", "state"] as const) {
+    const vals = f[k];
+    const paths = vp("location");
+    if (vals?.length && paths.length) and.push(anyPath(paths, { $regex: listAny(vals.flatMap(placeSpellings)) }));
   }
   if (f.tech?.length) {
     const paths = vp("technologies");
@@ -510,18 +555,23 @@ function ordered(m: Map<string, FacetValue>, ids: string[]): FacetValue[] {
   return ids.map((id) => ({ value: id, count: m.get(id)?.count || 0 }));
 }
 
-export const FACET_KEYS: FacetKey[] = ["industry", "country", "category", "businessModel", "tech", "funding", "size", "revenue", "mau", "stores"];
+export const FACET_KEYS: FacetKey[] = ["industry", "country", "city", "state", "category", "businessModel", "tech", "funding", "size", "revenue", "mau", "stores"];
 
 export function facetsFrom(rows: FacetRow[], keys: FacetKey[] = FACET_KEYS, limit = 200): FacetCounts {
   const want = new Set(keys);
   const maps: Record<FacetKey, Map<string, FacetValue>> = {
-    industry: new Map(), country: new Map(), category: new Map(), businessModel: new Map(), tech: new Map(),
+    industry: new Map(), country: new Map(), city: new Map(), state: new Map(), category: new Map(), businessModel: new Map(), tech: new Map(),
     funding: new Map(), size: new Map(), revenue: new Map(), mau: new Map(), stores: new Map(),
   };
   const one = (v: FacetRow[FieldKey]) => (Array.isArray(v) ? v.join(", ") : v || "");
   for (const r of rows) {
     if (want.has("industry")) bump(maps.industry, one(r.industry));
     if (want.has("country")) bump(maps.country, one(r.country));
+    if (want.has("city") || want.has("state")) {
+      const pl = placeOf(r.location, r.country);
+      if (want.has("city")) bump(maps.city, pl.city);
+      if (want.has("state")) bump(maps.state, pl.state);
+    }
     if (want.has("category")) bump(maps.category, one(r.category));
     if (want.has("businessModel")) bump(maps.businessModel, one(r.business_type));
     if (want.has("tech")) for (const t of splitList(r.technologies)) bump(maps.tech, t);
@@ -586,6 +636,8 @@ export function chipsFor(input: AccountFilters): FilterChip[] {
   if (f.q) chips.push({ id: "q", label: `Name: ${f.q}`, remove: without("q") });
   for (const v of f.industry || []) chips.push({ id: `industry:${v}`, label: `Industry: ${v}`, remove: dropOne("industry", v) });
   for (const v of f.country || []) chips.push({ id: `country:${v}`, label: `Country: ${v}`, remove: dropOne("country", v) });
+  for (const v of f.city || []) chips.push({ id: `city:${v}`, label: `City: ${v}`, remove: dropOne("city", v) });
+  for (const v of f.state || []) chips.push({ id: `state:${v}`, label: `State: ${v}`, remove: dropOne("state", v) });
   if (f.location) chips.push({ id: "location", label: `Location: ${f.location}`, remove: without("location") });
   for (const v of f.size || []) chips.push({ id: `size:${v}`, label: `Employees: ${label(SIZE_BUCKETS, v)}`, remove: dropOne("size", v) });
   for (const v of f.revenue || []) chips.push({ id: `revenue:${v}`, label: `Revenue: ${label(REVENUE_BUCKETS, v)}`, remove: dropOne("revenue", v) });
@@ -605,7 +657,7 @@ export function chipsFor(input: AccountFilters): FilterChip[] {
 }
 
 const FACET_OWN: Record<FacetKey, Array<keyof AccountFilters>> = {
-  industry: ["industry"], country: ["country"], category: ["category"], businessModel: ["businessModel"], tech: ["tech"], funding: ["funding"],
+  industry: ["industry"], country: ["country"], city: ["city"], state: ["state"], category: ["category"], businessModel: ["businessModel"], tech: ["tech"], funding: ["funding"],
   size: ["size", "sizeRange"], revenue: ["revenue", "revenueRange"], mau: ["mau", "mauRange"], stores: ["stores", "storesRange"],
 };
 

@@ -22,6 +22,9 @@ export async function POST(req: NextRequest) {
   if (!name || !email || !password || !companyName) {
     return NextResponse.json({ error: "Name, work email, company and password are all required" }, { status: 400 });
   }
+  if (body.agreed !== true) {
+    return NextResponse.json({ error: "Please agree to the Terms of Use and Privacy Policy to continue" }, { status: 400 });
+  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "That email address doesn't look right" }, { status: 400 });
   }
@@ -61,6 +64,7 @@ export async function POST(req: NextRequest) {
     existing.role = "pod";
     existing.status = "approved";
     existing.inviteToken = "";
+    existing.termsAcceptedAt = new Date();
     await existing.save();
   } else {
     await UserModel.create({
@@ -75,6 +79,7 @@ export async function POST(req: NextRequest) {
       verified: false,
       status: "approved",
       approverId: "",
+      termsAcceptedAt: new Date(),
     });
   }
 

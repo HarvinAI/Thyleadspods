@@ -27,7 +27,7 @@ import { nameParts } from "@/lib/enterprise/person-name";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { ensurePoolProject, ensureSdrProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
-import { FACET_FILTER_KEYS, accountFilterQuery, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
+import { FACET_FILTER_KEYS, accountFilterQuery, placeOf, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -78,6 +78,7 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
   const titleOk = titleMatcher(titleQ);
   const companyQ = (sp.get("company") || "").toLowerCase().trim();
   const seniors = lst("seniority"), countries = lst("country"), has = lst("has");
+  const cities = lst("city").map((x) => x.toLowerCase()), states = lst("state").map((x) => x.toLowerCase());
   const more = moreMatcher((k) => sp.get(k));
   const af = parseFilters(sp.get("f"));
   const [leads, accts] = await Promise.all([
@@ -92,11 +93,22 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
   }
   const v = (l: LiteLead, k: string) => String(l.input?.[k] || l.enriched?.[k] || "").trim();
   const where = (l: LiteLead) => v(l, "person_country") || v(l, "person_location") || v(l, "person_city");
+  const placeOfLead = (l: LiteLead) => {
+    const pl = placeOf(v(l, "person_location"), v(l, "person_country"));
+    const city = v(l, "person_city");
+    const st = v(l, "person_state");
+    return { city: city ? placeOf(city, v(l, "person_country")).city : pl.city, state: st ? placeOf(st, v(l, "person_country")).city : pl.state };
+  };
   const leadOk = (l: LiteLead) => {
     if (!titleOk(v(l, "job_title"))) return false;
     if (companyQ) { const r = rowBy.get(l.accountDomain); if (![r?.name, l.accountDomain, v(l, "company_name")].some((x) => String(x || "").toLowerCase().includes(companyQ))) return false; }
     if (seniors.length && !seniors.includes(seniorityOf(v(l, "job_title")))) return false;
     if (countries.length && !countries.includes(where(l))) return false;
+    if (cities.length || states.length) {
+      const pl = placeOfLead(l);
+      if (cities.length && !cities.includes(pl.city.toLowerCase())) return false;
+      if (states.length && !states.includes(pl.state.toLowerCase())) return false;
+    }
     if (more && !more((k) => v(l, k))) return false;
     if (has.length && !has.every((c) => (c === "email" ? !!v(l, "email") : c === "phone" ? !!v(l, "phone") : c === "linkedin" ? !!v(l, "linkedin_url") : c === "noemail" ? !v(l, "email") : c === "nophone" ? !v(l, "phone") : true))) return false;
     return true;
@@ -108,7 +120,7 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
   const baseSet = byLead.filter(restOk);
   const passing = countActive(afFacets) ? baseSet.filter((l) => matchesFilters(rowBy.get(l.accountDomain) || {}, afFacets)) : baseSet;
   const domains = Array.from(new Set(baseSet.map((l) => l.accountDomain)));
-  const active = more || titleQ.length || companyQ || seniors.length || countries.length || has.length || countActive(af);
+  const active = more || titleQ.length || companyQ || seniors.length || countries.length || cities.length || states.length || has.length || countActive(af);
   const count = (vals: string[]) => Array.from(vals.reduce((m, x) => (x ? m.set(x, (m.get(x) || 0) + 1) : m), new Map<string, number>())).map(([value, n]) => ({ value, count: n })).sort((a, b) => b.count - a.count);
   const t = (x: unknown) => (Array.isArray(x) ? x.join(", ") : String(x ?? "")).trim();
   return {
@@ -118,6 +130,8 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
     options: {
       seniority: count(leads.map((l) => seniorityOf(v(l, "job_title")))),
       countries: count(leads.map(where)).slice(0, 200),
+      cities: count(leads.map((l) => placeOfLead(l).city)).slice(0, 200),
+      states: count(leads.map((l) => placeOfLead(l).state)).slice(0, 200),
       statuses: [],
       more: moreOptions(leads, v),
     },

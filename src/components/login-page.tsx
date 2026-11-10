@@ -2,7 +2,7 @@
 
 import { withBase } from "@/lib/base-path";
 import { useState, useRef, useEffect } from "react";
-import { AlertCircle, Eye, EyeOff, ArrowLeft, Loader2, CheckCircle2, Mail } from "lucide-react";
+import { AlertCircle, Check, Eye, EyeOff, ArrowLeft, Loader2, CheckCircle2, Mail } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { GoogleLogin } from "@react-oauth/google";
 import { HARVIN_LOGO } from "@/lib/base-path";
@@ -88,6 +88,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -140,12 +141,13 @@ export default function LoginPage() {
     if (isEnterprise && !companyName.trim()) { setError("Please enter your company name"); return; }
     if (password !== confirmPassword) { setError("Passwords do not match"); return; }
     if (password.length < minPasswordLen) { setError(`Password must be at least ${minPasswordLen} characters`); return; }
+    if (!agreed) { setError("Please agree to the Terms of Use and Privacy Policy to continue"); return; }
     setLoading(true);
     try {
       const res = await fetch(isEnterprise ? "/api/auth/enterprise/register" : "/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isEnterprise ? { name, email, password, companyName } : { name, email, password }),
+        body: JSON.stringify(isEnterprise ? { name, email, password, companyName, agreed } : { name, email, password, agreed }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error); setLoading(false); return; }
@@ -488,7 +490,17 @@ export default function LoginPage() {
                     </div>
                   </div>
 
-                  <button type="submit" disabled={loading || (!!confirmPassword && !passwordsMatch)} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors mt-1 flex items-center justify-center gap-2 shadow-[0_4px_14px_0_rgba(201,76,30,0.25)]">
+                  <label className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 cursor-pointer transition-colors ${agreed ? "border-[#C94C1E]/50 bg-[#C94C1E]/[0.06]" : "border-slate-200 hover:border-slate-300"}`}>
+                    <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setError(""); }} className="peer sr-only" />
+                    <span aria-hidden className={`mt-0.5 grid place-items-center w-5 h-5 shrink-0 rounded-md border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#C94C1E]/30 ${agreed ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "border-slate-300 bg-white"}`}>
+                      {agreed && <Check size={13} strokeWidth={3} />}
+                    </span>
+                    <span className="text-[13px] leading-relaxed text-slate-600">
+                      I agree to the <a href={withBase("/terms")} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="font-medium text-slate-900 underline underline-offset-2 hover:text-[#C94C1E]">Terms of Use</a>, acknowledge the <a href={withBase("/privacy")} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="font-medium text-slate-900 underline underline-offset-2 hover:text-[#C94C1E]">Privacy Policy</a>, and confirm I&apos;m at least 18 years old.
+                    </span>
+                  </label>
+
+                  <button type="submit" disabled={loading || !agreed || (!!confirmPassword && !passwordsMatch)} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors mt-1 flex items-center justify-center gap-2 shadow-[0_4px_14px_0_rgba(201,76,30,0.25)]">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Creating account...</> : "Create Account"}
                   </button>
                 </form>
@@ -498,12 +510,15 @@ export default function LoginPage() {
                   <div className="relative flex justify-center"><span className="px-4 bg-white text-[11px] text-slate-400 uppercase tracking-[0.12em]">or</span></div>
                 </div>
 
-                <ProviderRow
-                  onGoogle={handleGoogleSuccess}
-                  onGoogleError={() => setError("Google sign-in failed")}
-                  onMicrosoft={handleMicrosoft}
-                  disabled={loading}
-                />
+                <div className={agreed ? "" : "opacity-50 pointer-events-none"} aria-disabled={!agreed}>
+                  <ProviderRow
+                    onGoogle={handleGoogleSuccess}
+                    onGoogleError={() => setError("Google sign-in failed")}
+                    onMicrosoft={handleMicrosoft}
+                    disabled={loading || !agreed}
+                  />
+                </div>
+                {!agreed && <p className="mt-2 text-center text-[11.5px] text-slate-400">Tick the box above to sign up with Google or Microsoft.</p>}
               </>
             )}
 

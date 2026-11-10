@@ -9,7 +9,7 @@ import { activeActors, markStale, noteActive, trackStale } from "@/lib/enterpris
 import { bumpResponses, cacheable, refreshResponse, sharedResponse } from "@/lib/enterprise/db-response-cache";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
 import { ACCOUNT_FIELDS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
-import { FACET_FILTER_KEYS, countActive, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, withoutKeys, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
+import { FACET_FILTER_KEYS, countActive, placeOf, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, withoutKeys, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import IcpProfile from "@/lib/models/icp-profile";
 import TalAccount from "@/lib/models/tal-account";
@@ -421,6 +421,7 @@ function leadMatcher(sp: URLSearchParams, q: string, universe: Map<string, Unive
   const titleOk = titleMatcher(splitTitles(sp.get("title")));
   const companyQ = (sp.get("company") || "").toLowerCase().trim();
   const seniors = lst("seniority"), countries = lst("country"), industries = lst("acctIndustry"), statuses = lst("leadStatus"), contacts = lst("has");
+  const cities = lst("city").map((x) => x.toLowerCase()), states = lst("state").map((x) => x.toLowerCase());
   const sizeMin = nm("sizeMin"), sizeMax = nm("sizeMax"), fitMin = nm("fitMin");
   const empNum = (v: string) => { const m = String(v || "").replace(/,/g, "").match(/\d+/g); return m ? Math.max(...m.map(Number)) : null; };
   return (l: LeadLike) => {
@@ -430,6 +431,11 @@ function leadMatcher(sp: URLSearchParams, q: string, universe: Map<string, Unive
     if (companyQ && ![l.accountName, l.accountDomain].some((v) => (v || "").toLowerCase().includes(companyQ))) return false;
     if (seniors.length && !seniors.includes(seniorityOf(l.title || ""))) return false;
     if (countries.length && !countries.includes(l.country || l.location || "")) return false;
+    if (cities.length || states.length) {
+      const pl = placeOf(l.location, l.country);
+      if (cities.length && !cities.includes(pl.city.toLowerCase())) return false;
+      if (states.length && !states.includes(pl.state.toLowerCase())) return false;
+    }
     if (statuses.length && !statuses.includes(l.status)) return false;
     const a = universe.get(keyOf(l.projectId, l.accountDomain));
     if (industries.length && !industries.includes(a?.row.industry || "")) return false;
@@ -485,6 +491,8 @@ function leadOptions<T extends LeadLike>(rows: T[], universe: Map<string, Univer
   return {
     seniority: countBy(rows, (l) => seniorityOf(l.title || "")).filter((o) => o.value).sort((a, b) => b.count - a.count),
     countries: countBy(rows, (l) => l.country || l.location || "").filter((o) => o.value).sort((a, b) => b.count - a.count).slice(0, 200),
+    cities: countBy(rows, (l) => placeOf(l.location, l.country).city).filter((o) => o.value).sort((a, b) => b.count - a.count).slice(0, 200),
+    states: countBy(rows, (l) => placeOf(l.location, l.country).state).filter((o) => o.value).sort((a, b) => b.count - a.count).slice(0, 200),
     industries: countBy(rows, (l) => universe.get(keyOf(l.projectId, l.accountDomain))?.row.industry || "").filter((o) => o.value).sort((a, b) => b.count - a.count).slice(0, 200),
     statuses: countBy(rows, (l) => l.status).filter((o) => o.value).sort((a, b) => b.count - a.count),
   };

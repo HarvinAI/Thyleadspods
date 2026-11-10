@@ -18,14 +18,14 @@ export type FilterSection = (typeof FILTER_SECTIONS)[number];
 
 const DEBOUNCE_MS = 300;
 
-type ListKey = "industry" | "country" | "size" | "revenue" | "mau" | "funding" | "stores" | "category" | "businessModel" | "tech" | "fit";
+type ListKey = "industry" | "country" | "city" | "state" | "size" | "revenue" | "mau" | "funding" | "stores" | "category" | "businessModel" | "tech" | "fit";
 type RangeKey = "sizeRange" | "revenueRange" | "mauRange" | "storesRange";
 
 function sectionCount(f: AccountFilters, id: FilterSection): number {
   switch (id) {
     case "name": return f.q ? 1 : 0;
     case "industry": return f.industry?.length || 0;
-    case "location": return (f.country?.length || 0) + (f.location ? 1 : 0);
+    case "location": return (f.country?.length || 0) + (f.city?.length || 0) + (f.state?.length || 0) + (f.location ? 1 : 0);
     case "size": return (f.size?.length || 0) + (f.sizeRange ? 1 : 0);
     case "revenue": return (f.revenue?.length || 0) + (f.revenueRange ? 1 : 0);
     case "mau": return (f.mau?.length || 0) + (f.mauRange ? 1 : 0);
@@ -220,7 +220,7 @@ const SECTION_TITLE: Record<FilterSection, string> = {
 };
 
 const CLEAR_KEYS: Record<FilterSection, (keyof AccountFilters)[]> = {
-  name: ["q"], industry: ["industry"], location: ["country", "location"], size: ["size", "sizeRange"], revenue: ["revenue", "revenueRange"],
+  name: ["q"], industry: ["industry"], location: ["country", "city", "state", "location"], size: ["size", "sizeRange"], revenue: ["revenue", "revenueRange"],
   mau: ["mau", "mauRange"], funding: ["funding"], stores: ["stores", "storesRange"], category: ["category"], businessModel: ["businessModel"],
   tech: ["tech"], fit: ["fit"], leads: ["hasLeads"],
 };
@@ -335,8 +335,12 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
           <>
             <FacetList options={facet("country")} loading={facetsLoading} selected={list("country")} onChange={setList("country")} searchable placeholder="Search countries" />
             <div className="pt-2 mt-1 border-t border-slate-100">
-              <p className="px-0.5 mb-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">City / state</p>
-              <TextContains value={draft.location} onChange={(v) => patch({ location: v })} placeholder="e.g. Bengaluru, California" />
+              <p className="px-0.5 mb-1.5 text-[12px] font-semibold text-slate-500">State</p>
+              <FacetList options={facet("state")} loading={facetsLoading} selected={list("state")} onChange={setList("state")} searchable placeholder="Search states" />
+            </div>
+            <div className="pt-2 mt-1 border-t border-slate-100">
+              <p className="px-0.5 mb-1.5 text-[12px] font-semibold text-slate-500">City</p>
+              <FacetList options={facet("city")} loading={facetsLoading} selected={list("city")} onChange={setList("city")} searchable placeholder="Search cities" />
             </div>
           </>
         );
@@ -514,7 +518,7 @@ const CONTACT_OPTS: Array<{ id: string; label: string; not?: string }> = [
 
 export function LeadFilterSidebar({ value, onChange, account, onAccountChange, facets, options, owners, loading, className, onClose, titleSource }: {
   value: LeadFilters; onChange: (next: LeadFilters) => void; account: AccountFilters; onAccountChange: (next: AccountFilters) => void; facets?: FacetCounts;
-  options?: { seniority?: FacetValue[]; countries?: FacetValue[]; statuses?: FacetValue[]; more?: Record<string, FacetValue[]> };
+  options?: { seniority?: FacetValue[]; countries?: FacetValue[]; cities?: FacetValue[]; states?: FacetValue[]; statuses?: FacetValue[]; more?: Record<string, FacetValue[]> };
   owners?: Array<{ value: string; label: string }>; loading?: boolean; className?: string; onClose?: () => void; titleSource?: (q: string) => string;
 }) {
   const set = (patch: LeadFilters) => {
@@ -531,7 +535,19 @@ export function LeadFilterSidebar({ value, onChange, account, onAccountChange, f
   const extra: ExtraSection[] = [
     { id: "title", title: "Job title", count: listOf("title").length, onClear: () => clear("title"), body: <TitlePicker value={value.title || ""} onChange={(v) => set({ title: v })} source={titleSource} /> },
     { id: "seniority", title: "Seniority", count: listOf("seniority").length, onClear: () => clear("seniority"), body: <FacetList options={options?.seniority || []} selected={listOf("seniority")} onChange={setList("seniority")} loading={facetsLoading} /> },
-    { id: "personLocation", title: "Person location", count: listOf("country").length, onClear: () => clear("country"), body: <FacetList options={options?.countries || []} selected={listOf("country")} onChange={setList("country")} searchable placeholder="Search locations" loading={facetsLoading} /> },
+    { id: "personLocation", title: "Person location", count: listOf("country").length + listOf("state").length + listOf("city").length, onClear: () => clear("country", "state", "city"), body: (
+      <>
+        <FacetList options={options?.countries || []} selected={listOf("country")} onChange={setList("country")} searchable placeholder="Search locations" loading={facetsLoading} />
+        <div className="pt-2 mt-1 border-t border-slate-100">
+          <p className="px-0.5 mb-1.5 text-[12px] font-semibold text-slate-500">State</p>
+          <FacetList options={options?.states || []} selected={listOf("state")} onChange={setList("state")} searchable placeholder="Search states" loading={facetsLoading} />
+        </div>
+        <div className="pt-2 mt-1 border-t border-slate-100">
+          <p className="px-0.5 mb-1.5 text-[12px] font-semibold text-slate-500">City</p>
+          <FacetList options={options?.cities || []} selected={listOf("city")} onChange={setList("city")} searchable placeholder="Search cities" loading={facetsLoading} />
+        </div>
+      </>
+    ) },
     { id: "contact", title: "Contact details", count: has.length, onClear: () => clear("has"), body: <div className="-mx-1 px-1">{CONTACT_OPTS.map((o) => <OptionRow key={o.id} label={o.label} on={has.includes(o.id)} onToggle={() => toggleHas(o)} />)}</div> },
     ...(options?.statuses?.length ? [{ id: "status", title: "Lead status", count: listOf("leadStatus").length, onClear: () => clear("leadStatus"), body: <FacetList options={options.statuses} selected={listOf("leadStatus")} onChange={setList("leadStatus")} loading={facetsLoading} /> }] : []),
     ...(owners?.length ? [{ id: "owner", title: "Owner", count: value.owner ? 1 : 0, onClear: () => clear("owner"), body: <div className="-mx-1 px-1">{owners.map((o) => <OptionRow key={o.value} label={o.label} on={value.owner === o.value} onToggle={() => set({ owner: value.owner === o.value ? "" : o.value })} />)}</div> }] : []),
@@ -592,7 +608,7 @@ const COMPANY_FILTER_COLS: Array<{ key: string; label: string; on: (f: AccountFi
   { key: "business_type", label: "Business model", on: (f) => !!f.businessModel?.length },
   { key: "category", label: "Category", on: (f) => !!f.category?.length },
   { key: "industry", label: "Company industry", on: (f) => !!f.industry?.length },
-  { key: "location", label: "Company location", on: (f) => !!(f.country?.length || f.location) },
+  { key: "location", label: "Company location", on: (f) => !!(f.country?.length || f.city?.length || f.state?.length || f.location) },
   { key: "technologies", label: "Technologies", on: (f) => !!f.tech?.length },
 ];
 
