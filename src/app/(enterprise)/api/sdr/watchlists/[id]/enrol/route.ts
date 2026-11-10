@@ -6,6 +6,7 @@ import { addLeadsToCampaign, type SmartleadLeadInput } from "@/lib/smartlead";
 import { seedEnrolments } from "@/lib/execution/enrolment";
 import { filterSuppressed } from "@/lib/execution/suppression";
 import { isDemoWatchlistId } from "@/lib/enterprise/sdr-demo-watchlists";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { loadContactSet } from "../../contacts";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
-  const me = await sdrIdentity(String(body.actor || ""));
+  const me = await sdrIdentity(String(body.actor || ""), { allowHead: DATA_BUILDING_ONLY });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   if (isDemoWatchlistId(id)) return NextResponse.json({ error: "These are sample contacts. Build a watchlist from your own accounts to add real contacts to a campaign." }, { status: 409 });
   const keys = new Set((Array.isArray(body.keys) ? body.keys : []).map(String));

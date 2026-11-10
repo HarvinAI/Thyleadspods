@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, BarChart3, Building2, CalendarDays, CircleHelp, ClipboardList, FileText, Home, LogOut, Mail, Megaphone,
+  ArrowLeft, BarChart3, Building2, CalendarDays, CircleHelp, ClipboardList, Eye, FileText, Home, LogOut, Mail, Megaphone,
   PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Target, Trophy, User, Inbox as InboxIcon, Globe2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -51,6 +51,7 @@ const ALL_NAV: Item[] = [
   },
   { key: "tal", label: "Target List", href: "/active-tal", icon: Target, match: (p) => starts(p, "/active-tal") },
   { key: "intelligence", label: DATA_BUILDING_ONLY ? "Account Intelligence" : "Intelligence", href: "/signals", icon: Radio, match: (p) => starts(p, "/signals") },
+  ...(DATA_BUILDING_ONLY ? [{ key: "watchlists", gate: "database", label: "Watchlists", href: "/watchlists", icon: Eye, match: (p: string) => starts(p, "/watchlists") }] : []),
   { key: "tasks", label: "Tasks", href: "/tasks", icon: ClipboardList, match: (p) => starts(p, "/tasks") },
   {
     key: "campaigns", label: "Campaigns", href: "/campaigns", icon: Megaphone, match: (p) => starts(p, "/campaigns"),

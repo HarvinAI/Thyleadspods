@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import ProjectAccount from "@/lib/models/project-account";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { countryOf, industryOf, refOf, type PaDoc } from "../shared";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ function escapeRe(s: string): string {
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const me = await sdrIdentity(sp.get("actor") || "");
+  const me = await sdrIdentity(sp.get("actor") || "", { allowHead: DATA_BUILDING_ONLY });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   if (me.projectIds.length === 0) return NextResponse.json({ total: 0, rows: [] });
   const limit = Math.max(1, Math.min(100, Number(sp.get("limit")) || 30));

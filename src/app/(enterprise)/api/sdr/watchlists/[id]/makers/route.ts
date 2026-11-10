@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { SENIORITY_ORDER } from "@/lib/enterprise/sdr-watchlist-icp";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { loadContactSet, type Contact } from "../../contacts";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ function sortContacts(rows: Contact[], sort: string, dir: number): Contact[] {
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
-  const me = await sdrIdentity(String(body.actor || ""));
+  const me = await sdrIdentity(String(body.actor || ""), { allowHead: DATA_BUILDING_ONLY });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   await connectDB();
   const set = await loadContactSet(me, id, body.icp || undefined);

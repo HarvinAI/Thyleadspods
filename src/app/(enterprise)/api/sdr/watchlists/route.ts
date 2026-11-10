@@ -5,6 +5,7 @@ import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import Watchlist from "@/lib/models/watchlist";
 import UserModel from "@/lib/models/user";
 import { DEMO_WATCHLISTS, isDemoWatchlistId } from "@/lib/enterprise/sdr-demo-watchlists";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { inScope, itemsOf, iso, pageArgs, resolveRefs, scopeFilter, wlName, type WlDoc, type WlItem } from "./shared";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ function sortRows(rows: Row[], sort: string, dir: number): Row[] {
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const me = await sdrIdentity(sp.get("actor") || "");
+  const me = await sdrIdentity(sp.get("actor") || "", { allowHead: DATA_BUILDING_ONLY });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   const { page, limit } = pageArgs(sp);
   const sort = sp.get("sort") || "updated";
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const me = await sdrIdentity(String(body.actor || ""));
+  const me = await sdrIdentity(String(body.actor || ""), { allowHead: DATA_BUILDING_ONLY });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   await connectDB();
 

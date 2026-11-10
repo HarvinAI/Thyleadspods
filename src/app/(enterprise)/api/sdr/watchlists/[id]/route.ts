@@ -5,6 +5,7 @@ import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import Watchlist from "@/lib/models/watchlist";
 import { accountDemoScore } from "@/lib/account-score";
 import { DEMO_WATCHLISTS, DEMO_WL_ACCOUNTS, DEMO_WL_PROJECT, isDemoWatchlistId } from "@/lib/enterprise/sdr-demo-watchlists";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import {
   countryOf, employeesNum, employeesOf, industryOf, inScope, iso, itemsOf, itemsUpdate, loadAccounts, mergeItems,
   pageArgs, parseRef, pick, refOf, resolveRefs, wlName, type WlDoc, type WlItem,
@@ -54,7 +55,7 @@ function demoDetail(id: string) {
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const sp = req.nextUrl.searchParams;
-  const me = await sdrIdentity(sp.get("actor") || "");
+  const me = await sdrIdentity(sp.get("actor") || "", { allowHead: DATA_BUILDING_ONLY });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
 
   let demo = false;
@@ -123,7 +124,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
-  const me = await sdrIdentity(String(body.actor || ""));
+  const me = await sdrIdentity(String(body.actor || ""), { allowHead: DATA_BUILDING_ONLY });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
 
   if (isDemoWatchlistId(id)) {
@@ -174,7 +175,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const me = await sdrIdentity(req.nextUrl.searchParams.get("actor") || "");
+  const me = await sdrIdentity(req.nextUrl.searchParams.get("actor") || "", { allowHead: DATA_BUILDING_ONLY });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   if (isDemoWatchlistId(id)) return NextResponse.json({ error: "Sample watchlists can't be deleted." }, { status: 409 });
   await connectDB();
