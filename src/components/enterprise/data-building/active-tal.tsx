@@ -35,7 +35,7 @@ type Resp = Base & {
   summary: Summary;
   kpis: { all: number; unassigned: number; noStakeholders: number; high: number; outreach: number; review: number };
   options: { industries: Opt[]; categories: Opt[]; countries: Opt[]; tech: Opt[]; funding: Opt[]; territories: Opt[]; owners: Array<{ email: string; name: string }> };
-  total: number; page: number; pages: number; per: number; items: Row[];
+  total: number; page: number; pages: number; per: number; locked?: boolean; items: Row[];
   facets?: FacetCounts; extraColumns?: Array<{ key: string; label: string }>;
 };
 type Filters = Record<string, string>;
@@ -573,8 +573,8 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
           </TableShell>
         )}
         {data && data.total > 0 && (
-          <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
-            summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />
+          <Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
+            summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} companies` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />
         )}
       </section>
       </div>

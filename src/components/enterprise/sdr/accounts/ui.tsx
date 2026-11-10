@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, Lock, Search, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
+import { requestUpgrade } from "@/lib/enterprise/upgrade-event";
 
 export type Option = { value: string; label?: string; count?: number };
 
@@ -251,8 +252,9 @@ function pageWindow(page: number, pages: number): Array<number | "gap"> {
   return out;
 }
 
-export function Pager({ page, pages, onPage, per, onPer, summary }: { page: number; pages: number; onPage: (p: number) => void; per: number; onPer: (n: number) => void; summary: ReactNode }) {
+export function Pager({ page, pages, onPage: setPage, per, onPer, summary, locked }: { page: number; pages: number; onPage: (p: number) => void; per: number; onPer: (n: number) => void; summary: ReactNode; locked?: boolean }) {
   const btn = "h-9 min-w-9 px-2 rounded-lg text-[13px] font-semibold grid place-items-center";
+  const onPage = (n: number) => (locked && n > 1 ? requestUpgrade() : setPage(n));
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3.5 border-t border-slate-100">
       <span className="text-[13px] text-slate-500">{summary}</span>
@@ -264,7 +266,7 @@ export function Pager({ page, pages, onPage, per, onPer, summary }: { page: numb
               className={cx(btn, n === page ? "border border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE]" : "border border-slate-200 text-slate-600 hover:bg-slate-50")}>{n}</button>)}
         <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)} className={cx(btn, "border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40")} aria-label="Next page"><ChevronRight size={15} /></button>
       </div>
-      <label className="flex items-center gap-2.5 text-[13px] text-slate-500">
+      {locked ? <button type="button" onClick={() => requestUpgrade()} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#C94C1E] hover:underline"><Lock size={13} />Upgrade to see all</button> : <label className="flex items-center gap-2.5 text-[13px] text-slate-500">
         Rows per page
         <span className="relative">
           <select value={per} onChange={(e) => onPer(Number(e.target.value))}
@@ -273,7 +275,7 @@ export function Pager({ page, pages, onPage, per, onPer, summary }: { page: numb
           </select>
           <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
         </span>
-      </label>
+      </label>}
     </div>
   );
 }

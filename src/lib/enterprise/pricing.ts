@@ -11,6 +11,8 @@ export const CREDIT_RATES = {
   targetProfile: 0,
 } as const;
 
+export const FREE_PLAN = { credits: 180, runCredits: 150, previewAccounts: 25 } as const;
+
 export type PlanTier = { key: "basic" | "growth" | "scale"; name: string; priceUsd: number; credits: number; emailSends: number; recommended?: boolean; audience: string };
 
 export const PLAN_TIERS: PlanTier[] = [

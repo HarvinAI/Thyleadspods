@@ -25,7 +25,7 @@ type Resp = Base & {
   summary: Summary;
   stats: { total: number; relevant: number; review: number; notRelevant: number; strong?: number; medium?: number; low?: number; rejected: number; archived: number; all: number; netNew: number };
   options: { industries: Option[]; countries: Option[]; missing: Option[]; categories?: Option[]; tech?: Option[]; funding?: Option[]; territories?: Option[]; locations?: Option[]; owners?: Array<{ email: string; name: string }> };
-  total: number; page: number; pages: number; per: number; items: Row[]; unscored: number;
+  total: number; page: number; pages: number; per: number; locked?: boolean; items: Row[]; unscored: number;
   formatColumns?: Array<{ key: string; label: string }>;
   extraColumns?: Array<{ key: string; label: string }>;
   latest?: { id: string; name: string; at: string | null } | null;
@@ -496,8 +496,8 @@ function Accounts({ ctx }: { ctx: Ctx }) {
         )}
 
         {data && data.total > 0 && (
-          <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
-            summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />
+          <Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
+            summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} companies` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />
         )}
       </section>
       </div>

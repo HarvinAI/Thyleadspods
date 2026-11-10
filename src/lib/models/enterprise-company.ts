@@ -10,6 +10,7 @@ const EnterpriseCompanySchema = new Schema({
 
   ownerEmail: { type: String, default: "", index: true },
   seats: { type: Number, default: 10 },
+  plan: { type: String, default: "" },
 
   createdAt: { type: Date, default: Date.now },
   createdBy: { type: String, default: "" },

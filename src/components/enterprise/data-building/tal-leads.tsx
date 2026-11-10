@@ -21,7 +21,7 @@ type Resp = Base & {
   facets?: FacetCounts;
   kpis?: { total?: Kpi; engaged: Kpi; interested: Kpi; notInterested: Kpi; meetings: Kpi };
   options?: { seniority: Array<{ value: string; count: number }>; countries: Array<{ value: string; count: number }>; industries: Array<{ value: string; count: number }>; statuses: Array<{ value: string; count: number }>; more?: Record<string, Array<{ value: string; count: number }>> };
-  total: number; page: number; pages: number; per: number; items: Lead[];
+  total: number; page: number; pages: number; per: number; locked?: boolean; items: Lead[];
   extraColumns?: Array<{ key: string; label: string }>;
 };
 
@@ -138,8 +138,8 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
           </TableShell>
         )}
         {data && data.total > 0 && (
-          <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
-            summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} people`} />
+          <Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
+            summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} people` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} people`} />
         )}
       </section>
       </div>

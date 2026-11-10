@@ -5,6 +5,7 @@ import { CreditGrant, CreditWallet } from "@/lib/models/reveal-credits";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { DEFAULT_ALLOWANCE, walletOf } from "@/lib/enterprise/reveal";
 import { BILLING_CURRENCY } from "@/lib/billing/currency";
+import { markPaid } from "@/lib/enterprise/free-plan";
 import { RazorpayError, rzp, rzpKeys, validOrderSignature, validSubscriptionSignature, type RzpPayment, type RzpSubscription } from "@/lib/billing/razorpay";
 
 export const newBillingId = (p: string) => `${p}_${crypto.randomBytes(8).toString("hex")}`;
@@ -199,6 +200,7 @@ async function applyPlan(companyId: string, plan: PlanSnapshot) {
   const w = await walletOf(companyId);
   await CreditWallet.updateOne({ companyId }, { $set: { monthlyAllowance: plan.credits, allowanceLeft: plan.credits, periodKey: w.periodKey } });
   if (plan.seats > 0) await EnterpriseCompany.updateOne({ companyId }, { $set: { seats: plan.seats } });
+  await markPaid(companyId);
 }
 
 async function dropPlan(companyId: string) {

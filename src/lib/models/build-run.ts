@@ -47,6 +47,7 @@ const BuildRunSchema = new Schema({
   tasks: { type: [TaskSchema], default: [] },
   counts: { type: Schema.Types.Mixed, default: {} },
   estimateMinutes: { type: Number, default: 0 },
+  planCredits: { type: Number, default: 0 },
   message: { type: String, default: "" },
   errors: { type: [String], default: [] },
   startedAt: { type: Date, default: null },

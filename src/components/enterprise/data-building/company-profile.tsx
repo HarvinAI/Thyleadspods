@@ -17,7 +17,7 @@ export const EMPTY_CTX: CompanyCtx = { overview: "", products: "", won: "", lost
 const SENIORITY = ["Founder / Owner", "C-Level", "VP", "Head", "Director", "Manager"];
 const SCORED: Array<keyof CompanyCtx> = ["overview", "products", "leadTargets", "topTitles", "seniority", "leadRegions", "leadAvoid", "pitch", "won", "lost"];
 export type CompanyProfileRow = { id: string; own: boolean; name: string; domain: string; context: CompanyCtx; updatedAt: string | null; createdBy: string };
-export type CtxResp = { context: Partial<CompanyCtx>; company: { name: string; domain: string }; projects: Array<{ id: string; clientName: string }>; head: boolean; profiles?: CompanyProfileRow[] };
+export type CtxResp = { context: Partial<CompanyCtx>; company: { name: string; domain: string }; projects: Array<{ id: string; clientName: string }>; head: boolean; profiles?: CompanyProfileRow[]; plan?: { free: boolean; runCredits?: number; preview?: number; balance?: number } };
 
 export function useCompanyContext(actor: string, version = 0) {
   const [data, setData] = useState<CtxResp | null>(null);
@@ -29,7 +29,7 @@ export function useCompanyContext(actor: string, version = 0) {
     return () => { off = true; };
   }, [actor, version]);
   const context: CompanyCtx = { ...EMPTY_CTX, ...(Object.fromEntries(Object.entries(data?.context || {}).filter(([k]) => k in EMPTY_CTX)) as Partial<CompanyCtx>) };
-  return { data, context, ready: !!data, filled: !!context.overview.trim(), profiles: data?.profiles || [] };
+  return { data, context, ready: !!data, filled: !!context.overview.trim(), profiles: data?.profiles || [], plan: data?.plan || { free: false } };
 }
 
 const fieldCls = "w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 disabled:opacity-70";

@@ -19,6 +19,7 @@ import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Modal } from "@/components/enterprise/sdr/accounts/ui";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
+import { UPGRADE_CODE, requestUpgrade } from "@/lib/enterprise/upgrade-event";
 import BuildPick from "@/components/enterprise/data-building/build-pick";
 
 type Step = { key: "upload" | "titles" | "review" | "pick" | "target" | "leads"; title: string; sub: string };
@@ -248,6 +249,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
     if (!r?.ok) {
+      if (j.code === UPGRADE_CODE) { requestUpgrade(j.error); return; }
       if (j.code === "insufficient_credits") { setNoCredits({ need: Number(j.need) || 0, balance: Number(j.balance) || 0 }); return; }
       ctx.say(false, j.error || "Could not start.");
       return;
@@ -512,6 +514,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     <Row k="Excluded" v="Active customers, existing domains, Do Not Contact and your own company" />
                   </>
                 )}
+                {company.plan.free && <Row k="Free plan" v={<>This list uses {(company.plan.runCredits || 0).toLocaleString()} of your free credits. You have {(company.plan.balance || 0).toLocaleString()}.<br /><span className="text-slate-500 text-[12.5px]">You&apos;ll see the first {company.plan.preview || 0} accounts and their leads. Upgrade your plan to see everything and export it. Credits left after the list can be used for emails, phone numbers and signals.</span></>} />}
                 <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}${phoneGaps ? `, plus ${CREDIT_RATES.phone} per phone found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `Finding accounts and leads is free. Premium columns cost per account where a value is found: Category, Business Model, MAU and Annual Revenue ${CREDIT_RATES.premiumField} credit; Store Count and Funding Stage ${CREDIT_RATES.premiumFieldHigh} credits. Nothing is charged when nothing is found.` : addons.length ? `Finding accounts and leads is free. Your premium criteria (${addonLabels.join(", ")}) cost credits per account where a value is found. The list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts to start.` : "Finding accounts and leads is free. Add more columns later from the list with Enrich more columns."}</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding; the job starts when it's back." : ""}`} />
               </dl>

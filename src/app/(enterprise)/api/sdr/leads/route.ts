@@ -4,6 +4,7 @@ import { narrowToWorkspace, sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { LEAD_STATUSES, countBy, csvOf, loadLeadBook, type LeadStatus, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
 import { DEMO_SDR_LEADS } from "@/lib/enterprise/sdr-demo-accounts";
 import { chargeLeadExport } from "@/lib/enterprise/export-credits";
+import { freeGate, upgradeRequired } from "@/lib/enterprise/free-plan";
 import { nameParts } from "@/lib/enterprise/person-name";
 
 export const dynamic = "force-dynamic";
@@ -84,6 +85,7 @@ export async function GET(req: NextRequest) {
   });
 
   if (sp.get("format") === "csv") {
+    if (me.companyId && await freeGate(me.companyId)) return upgradeRequired();
     const pick = new Set((sp.get("ids") || "").split(",").map((d) => d.trim()).filter(Boolean));
     let out = pick.size > 0 ? rows.filter((l) => pick.has(l.id)) : filtered;
     const total = out.length;

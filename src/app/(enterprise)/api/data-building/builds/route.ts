@@ -16,7 +16,9 @@ import { bumpResponses } from "@/lib/enterprise/db-response-cache";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { csvOf } from "@/lib/enterprise/sdr-book";
-import { walletOf } from "@/lib/enterprise/reveal";
+import { spendExactly, walletOf } from "@/lib/enterprise/reveal";
+import { freeGate, isFreePlan, upgradeRequired } from "@/lib/enterprise/free-plan";
+import { FREE_PLAN } from "@/lib/enterprise/pricing";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
@@ -193,7 +195,9 @@ export async function GET(req: NextRequest) {
       BuildContext.findOne({ companyId: m.companyId }).lean<Record<string, string> | null>(),
       EnterpriseCompany.findOne({ companyId: m.companyId }).select("name domain").lean<{ name?: string; domain?: string } | null>(),
     ]);
-    return NextResponse.json({ context: ctx || {}, company: { name: company?.name || "", domain: company?.domain || "" }, projects: m.projects, head: !!m.head, profiles: await companyProfiles(m.companyId) });
+    const free = await isFreePlan(m.companyId);
+    const plan = free ? { free: true, runCredits: FREE_PLAN.runCredits, preview: FREE_PLAN.previewAccounts, balance: (await walletOf(m.companyId, m.email)).balance } : { free: false };
+    return NextResponse.json({ context: ctx || {}, company: { name: company?.name || "", domain: company?.domain || "" }, projects: m.projects, head: !!m.head, profiles: await companyProfiles(m.companyId), plan });
   }
 
   if (view === "health") {
@@ -235,8 +239,10 @@ export async function GET(req: NextRequest) {
 
   if (view === "leads") {
     const q = (sp.get("q") || "").trim();
-    const per = Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
+    const gate = await freeGate(m.companyId);
+    const per = gate ? gate.per : Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
     const page = Math.max(1, Number(sp.get("page")) || 1);
+    if (gate && (page > 1 || sp.get("format") === "csv")) return upgradeRequired();
     const base: Record<string, unknown> = { runId: id };
     if (q) {
       const rx = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
@@ -262,7 +268,8 @@ export async function GET(req: NextRequest) {
     const total = await BuildLead.countDocuments(base);
     const pages = Math.max(1, Math.ceil(total / per));
     const p = Math.min(page, pages);
-    const rows = await BuildLead.find(base).sort({ accountDomain: 1, key: 1 }).skip((p - 1) * per).limit(per)
+    if (gate) base.$and = [...((base.$and as Array<Record<string, unknown>> | undefined) || []), { accountDomain: { $in: Array.from(gate.domains) } }];
+    const rows = await BuildLead.find(base).sort({ accountDomain: 1, key: 1 }).skip(gate ? 0 : (p - 1) * per).limit(gate ? 500 : per)
       .lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>();
     const accts = await BuildAccount.find({ runId: id, domain: { $in: Array.from(new Set(rows.map((r) => r.accountDomain))) } }).select("domain name input enriched")
       .lean<Array<{ domain: string; name?: string; input?: Record<string, string>; enriched?: Record<string, string> }>>();
@@ -275,7 +282,7 @@ export async function GET(req: NextRequest) {
       return en ? { value: en, state: "enriched" } : { value: "", state: "missing" };
     };
     return NextResponse.json({
-      total, page: p, pages, per, options: lf.options, facets: lf.facets,
+      total, page: p, pages, per, locked: !!gate, options: lf.options, facets: lf.facets,
       profileFields: LEAD_FIELDS.filter((f) => f.profile && run.profileFields?.leads?.includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
       items: (await (async () => {
         const photos = await photosFor(rows.map((l) => String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")));
@@ -297,8 +304,10 @@ export async function GET(req: NextRequest) {
   if (view === "results") {
     const q = (sp.get("q") || "").trim().toLowerCase();
     const filter = sp.get("filter") || "all";
-    const per = Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
+    const gate = await freeGate(m.companyId);
+    const per = gate ? gate.per : Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
     const page = Math.max(1, Number(sp.get("page")) || 1);
+    if (gate && (page > 1 || sp.get("format") === "csv" || sp.get("all") === "1")) return upgradeRequired();
     const base: Record<string, unknown> = { runId: id };
     const and: Array<Record<string, unknown>> = [];
     const f = parseFilters(sp.get("f"));
@@ -351,6 +360,7 @@ export async function GET(req: NextRequest) {
     const total = await BuildAccount.countDocuments(base);
     const pages = Math.max(1, Math.ceil(total / per));
     const p = Math.min(page, pages);
+    if (gate) base.$and = [...((base.$and as Array<Record<string, unknown>> | undefined) || []), { domain: { $in: Array.from(gate.domains) } }];
     type AcctDoc = {
       domain: string; name: string; source: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>;
       score: number | null; confidence: string; reason: string; passed: boolean | null; contactStatus: string; excluded: string; addedToTal: boolean;
@@ -438,7 +448,7 @@ export async function GET(req: NextRequest) {
       counts: counts[0] || { all: 0, fit: 0, medium: 0, low: 0, notRelevant: 0, review: 0, excluded: 0, added: 0 },
       filteredLeads,
       facets,
-      total, page: p, pages, per,
+      total, page: p, pages, per, locked: !!gate,
       items: accts.map((a) => ({
         domain: a.domain, name: cleanCompanyName(a.name || a.input?.company_name || "") || a.domain, source: a.source, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed,
         excluded: a.excluded, inTal: stateBy.get(a.domain) === "active",
@@ -488,6 +498,7 @@ async function handlePost(req: NextRequest) {
   const action = str(body.action, 40);
 
   if (action === "exportLeads") {
+    if (await freeGate(m.companyId)) return upgradeRequired();
     const id = str(body.id, 80);
     const run = await BuildRun.findOne({ id }).lean<RunDoc | null>();
     if (!run || !canSee(m, run)) return bad("Build not found", 404);
@@ -649,8 +660,12 @@ async function handlePost(req: NextRequest) {
     const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
     const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });
+    const planCredits = (await isFreePlan(m.companyId)) ? FREE_PLAN.runCredits : 0;
+    if (planCredits && !(await spendExactly(m.companyId, planCredits, m.email)).ok) {
+      return upgradeRequired(`A list on the free plan uses ${FREE_PLAN.runCredits} credits and you don't have enough left. Upgrade your plan to build more lists.`);
+    }
     await BuildRun.create({
-      id, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
+      id, companyId: m.companyId, planCredits, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
       uploads: {
         accounts: accounts.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName, 200), rows: accounts.length, kept: acctDocs.length, invalid, duplicates: dupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.missing) } : null,
         leads: leads.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 200), rows: leads.length, kept: leadDocs.length, invalid: leadInvalid, duplicates: leadDupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.missing) } : null,

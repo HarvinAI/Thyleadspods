@@ -19,6 +19,7 @@ import NotificationBell from "@/components/enterprise/head/notification-bell";
 import { HeadRail } from "@/components/enterprise/head/head-shell";
 import { exitSdrView, useSdrView, type SdrView } from "@/lib/enterprise/sdr-view";
 import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
+import { UpgradeHost } from "@/components/enterprise/upgrade-gate";
 import { HARVIN_LOGO } from "@/lib/base-path";
 
 type Sub = { label: string; href: string; match: (path: string, q: URLSearchParams) => boolean };
@@ -337,7 +338,7 @@ export default function SdrShell({ children }: { children: ReactNode }) {
       <main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
         <WorkspaceBanner />
         <TopBar />
-        <div className="flex-1 min-h-0">{blocked ? null : children}</div>
+        <div className="flex-1 min-h-0">{blocked ? null : children}<UpgradeHost canBuy={false} /></div>
       </main>
     </div>
   );

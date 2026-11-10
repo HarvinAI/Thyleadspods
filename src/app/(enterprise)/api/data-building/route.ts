@@ -18,6 +18,7 @@ import ProjectAccount from "@/lib/models/project-account";
 import { sdrIdentity, narrowToWorkspace, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { cachedBook, csvOf, countBy, invalidateSdrBook, loadLeadBook, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
 import { normalizeDomain } from "@/lib/accounts-domain";
+import { freeGate, upgradeRequired } from "@/lib/enterprise/free-plan";
 import { addDomainsToDnc } from "@/lib/account-dnc";
 import { requiredFormatColumns } from "@/lib/lead-format-columns";
 import {
@@ -791,8 +792,11 @@ async function handleGet(req: NextRequest) {
   const view = sp.get("view") || "overview";
   const fresh = sp.get("fresh") === "1";
   const q = (sp.get("q") || "").trim();
-  const per = Math.min(100, Math.max(5, Number(sp.get("per")) || 10));
+  const gate = ["candidates", "dbleads", "leads", "tal"].includes(view) ? await freeGate(me.companyId) : null;
+  if (gate && (Number(sp.get("page")) > 1 || sp.get("format") === "csv")) return upgradeRequired();
+  const per = gate ? gate.per : Math.min(100, Math.max(5, Number(sp.get("per")) || 10));
   const page = Math.max(1, Number(sp.get("page")) || 1);
+  const unlocked = <T,>(rows: T[], domainOf: (r: T) => string, from: number, size: number, people = false) => gate ? rows.filter((r) => gate.domains.has(normalizeDomain(domainOf(r)))).slice(0, people ? 500 : gate.per) : rows.slice(from, from + size);
 
   if (view === "titles") {
     const book = await leadBook(false, true);
@@ -802,7 +806,7 @@ async function handleGet(req: NextRequest) {
   const universe = await loadUniverse(me, fresh, { only: (p, d) => inScope(scope, p, d), stale: true });
   const profilesRaw = await IcpProfile.find({ companyId: me.companyId }).sort({ createdAt: -1 }).lean<ProfileDoc[]>();
   const profileName = new Map(profilesRaw.map((p) => [p.id, p.name]));
-  const base = { head: !!me.head, projects: me.projects, profileOptions: profilesRaw.map((p) => ({ id: p.id, name: p.name, status: p.status || "active" })) };
+  const base = { locked: !!gate, head: !!me.head, projects: me.projects, profileOptions: profilesRaw.map((p) => ({ id: p.id, name: p.name, status: p.status || "active" })) };
 
   if (view === "overview") {
     const [s, activity, tal, changes, recs] = await Promise.all([
@@ -866,7 +870,7 @@ async function handleGet(req: NextRequest) {
       total: filtered.length, page: p, pages, per,
       extraColumns: extraCols,
       items: await (async () => {
-        const pageRows = filtered.slice(from, from + per);
+        const pageRows = unlocked(filtered, (r) => r.domain, from, per);
         const previews = pageRows.map((r) => peoplePreview(tal.leadsByKey.get(keyOf(r.projectId, r.domain)) || []));
         const pageUs = pageRows.map((r) => universe.get(keyOf(r.projectId, r.domain))).filter((u): u is UniverseEntry => !!u);
         const [outcomes, photos, extras] = await Promise.all([outcomesFor(me.companyId, pageRows), photosFor(previews.flat().map((p) => p.linkedin)), accountExtras(me.companyId, pageUs, extraCols)]);
@@ -1038,7 +1042,7 @@ async function handleGet(req: NextRequest) {
       return accountsExport(me, filtered, profileName, { withLeads: sp.get("leads") === "1", partial: sp.get("partial") === "1", fileName: "accounts.csv" });
     }
     if (sp.get("all") === "1") {
-      return NextResponse.json({ items: filtered.slice(0, 5000).map(({ u, r }) => ({ ...rowOut(u, r, profileName), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" })), total: filtered.length });
+      return NextResponse.json({ items: unlocked(filtered, (x) => x.r.domain, 0, 5000).map(({ u, r }) => ({ ...rowOut(u, r, profileName), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" })), total: filtered.length });
     }
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     return NextResponse.json({
@@ -1049,7 +1053,7 @@ async function handleGet(req: NextRequest) {
       formatColumns: formatCols,
       extraColumns: accountExtraCols(formatCols),
       items: await (async () => {
-        const pageRows = filtered.slice(from, from + per);
+        const pageRows = unlocked(filtered, (x) => x.r.domain, from, per);
         const cols = accountExtraCols(formatCols);
         const previews = pageRows.map(({ r }) => cb.peopleBy.get(keyOf(r.projectId, r.domain)) || []);
         const [extras, outcomes, photos] = await Promise.all([accountExtras(me.companyId, pageRows.map((x) => x.u), cols), outcomesFor(me.companyId, pageRows.map((x) => x.r)), photosFor(previews.flat().map((p) => p.linkedin))]);
@@ -1125,7 +1129,7 @@ async function handleGet(req: NextRequest) {
       accountName: l.accountName, accountDomain: l.accountDomain, location: l.location || l.country, owner: l.owner, inTal: inTal(l),
       employees: universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "",
     });
-    if (sp.get("all") === "1") return NextResponse.json({ items: filtered.slice(0, 10000).map(leadOut), total: filtered.length });
+    if (sp.get("all") === "1") return NextResponse.json({ items: unlocked(filtered, (l) => l.accountDomain, 0, 10000, true).map(leadOut), total: filtered.length });
     if (sp.get("format") === "csv") {
       return leadsExportCsv(me, filtered, inTal, sp.get("partial") === "1", "leads.csv", (l) => universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "");
     }
@@ -1138,7 +1142,7 @@ async function handleGet(req: NextRequest) {
       total: filtered.length, page: p, pages, per,
       extraColumns: LEAD_EXTRA.map((f) => ({ key: f.key, label: f.label })),
       items: await (async () => {
-        const pageRows = filtered.slice(from, from + per);
+        const pageRows = unlocked(filtered, (l) => l.accountDomain, from, per, true);
         const [photos, extras] = await Promise.all([photosFor(pageRows.map((l) => l.linkedin)), leadExtras(me.companyId, pageRows)]);
         return pageRows.map((l) => ({ ...leadOut(l), photo: photoOf(photos, l.linkedin), extra: extras.get(l.id) || {}, company: acctFilter.companyOf(l) }));
       })(),
@@ -1164,7 +1168,8 @@ async function handleGet(req: NextRequest) {
     if (sp.get("sort")) sortLeads(filtered, sp.get("sort") || "");
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     const accountsWithLeads = new Set(rows.map((l) => keyOf(l.projectId, l.accountDomain))).size;
-    const photos = await photosFor(filtered.slice(from, from + per).map((l) => l.linkedin));
+    const pageLeads = unlocked(filtered, (l) => l.accountDomain, from, per, true);
+    const photos = await photosFor(pageLeads.map((l) => l.linkedin));
     const DAY = 86_400_000;
     const end = Date.now();
     const at = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : NaN);
@@ -1187,7 +1192,7 @@ async function handleGet(req: NextRequest) {
       extraColumns: LEAD_EXTRA.map((f) => ({ key: f.key, label: f.label })),
       facets: narrowed.facets,
       total: filtered.length, page: p, pages, per,
-      items: filtered.slice(from, from + per).map((l) => ({
+      items: pageLeads.map((l) => ({
         id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
         accountName: l.accountName, accountDomain: l.accountDomain, status: l.status, owner: ownerByKey.get(keyOf(l.projectId, l.accountDomain)) || l.owner, location: l.location || l.country || "",
         employees: universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "",
@@ -1268,6 +1273,7 @@ async function handlePost(req: NextRequest) {
   await connectDB();
   const me = (await talScope(me0)).me;
   const action = String(body.action || "");
+  if (["export", "exportLeads", "exportAccounts"].includes(action) && await freeGate(me.companyId)) return upgradeRequired();
   const items = cleanItems(body.items, me);
   const n = items.length;
   const plural = (c: number, w = "account") => `${c.toLocaleString()} ${w}${c === 1 ? "" : "s"}`;

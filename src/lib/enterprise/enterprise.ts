@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
+import { startFreePlan } from "@/lib/enterprise/free-plan";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { activeImpersonation } from "@/lib/tenancy";
@@ -90,7 +91,9 @@ export async function ensureCompanyFor(input: {
     logoUrl: logoUrlForDomain(domain),
     ownerEmail: email,
     createdBy: input.createdBy || email,
+    plan: "free",
   });
+  await startFreePlan(company.companyId as string);
   return { company: company.toObject() as CompanyDoc, created: true };
 }
 

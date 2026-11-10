@@ -5,6 +5,7 @@ import { Coins, Download } from "lucide-react";
 import { GhostBtn, Modal, PrimaryBtn } from "@/components/enterprise/sdr/accounts/ui";
 import { announceBalance } from "@/components/enterprise/reveal-contact";
 import { withBase } from "@/lib/base-path";
+import { upgradeIfLocked } from "@/lib/enterprise/upgrade-event";
 
 type Short = { message: string; label: string; exportable: number; total: number; need: number; balance: number; fileName: string; request: (partial: boolean) => Promise<Response | null> };
 type Say = (ok: boolean, msg: string) => void;
@@ -34,6 +35,7 @@ export function useCreditExport(actor: string, say: Say) {
     const r = await request(partial).catch(() => null);
     if (!r) { say(false, "Export failed."); return false; }
     if (!r.ok) {
+      if (await upgradeIfLocked(r)) return false;
       const j = (await r.json().catch(() => ({}))) as { error?: string; code?: string; exportable?: number; total?: number; need?: number; balance?: number; exportLabel?: string };
       if (r.status === 402 && j.code === "insufficient_credits") {
         setShort({ message: j.error || "", label: j.exportLabel || "", exportable: Number(j.exportable) || 0, total: Number(j.total) || 0, need: Number(j.need) || 0, balance: Number(j.balance) || 0, fileName, request });

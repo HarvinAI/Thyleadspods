@@ -45,7 +45,7 @@ type Cover = { key: string; label: string; before: number; harvin: number; total
 type Results = {
   coverage?: { accounts: Cover[]; leads: Cover[]; accountTotal: number; leadTotal: number };
   run: Run; accountFields: Array<{ key: string; label: string; extra?: boolean; inRun?: boolean }>; leadFields: Array<{ key: string; label: string }>;
-  counts: { all: number; fit: number; medium?: number; low?: number; notRelevant?: number; review?: number; excluded: number; added: number }; filteredLeads?: number | null; total: number; page: number; pages: number; per: number; items: Item[];
+  counts: { all: number; fit: number; medium?: number; low?: number; notRelevant?: number; review?: number; excluded: number; added: number }; filteredLeads?: number | null; total: number; page: number; pages: number; per: number; locked?: boolean; items: Item[];
   facets?: FacetCounts;
 };
 
@@ -505,7 +505,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </tbody>
           </table>
         </div>
-        {data && data.total > 0 && <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />}
+        {data && data.total > 0 && <Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} companies` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />}
         </>)}
       </section>
       </div>
@@ -550,7 +550,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
   const [shownQ, setShownQ] = useState(`${q}|${JSON.stringify(params)}`);
-  const [data, setData] = useState<{ total: number; page: number; pages: number; per: number; items: LeadRow[]; profileFields?: Array<{ key: string; label: string }> } | null>(null);
+  const [data, setData] = useState<{ total: number; page: number; pages: number; per: number; locked?: boolean; items: LeadRow[]; profileFields?: Array<{ key: string; label: string }> } | null>(null);
   const [picked, setPicked] = useState<Map<string, LeadRow>>(new Map());
   const [allBusy, setAllBusy] = useState(false);
   const creditExport = useCreditExport(ctx.actor, ctx.say);
@@ -634,7 +634,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
           </tbody>
         </table>
       </div>
-      {data && data.total > 0 && <Pager page={data.page} pages={data.pages} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={`Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} people`} />}
+      {data && data.total > 0 && <Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} people` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} people`} />}
     </>
   );
 }

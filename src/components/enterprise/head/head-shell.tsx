@@ -18,6 +18,7 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import { HeadCornerProvider } from "@/components/enterprise/head/head-corner";
 import { HARVIN_LOGO } from "@/lib/base-path";
+import { UpgradeHost } from "@/components/enterprise/upgrade-gate";
 import { useDefaultTheme, useTheme, type ThemeMode } from "@/lib/theme";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
@@ -230,7 +231,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
       <div className="fixed inset-0 flex bg-white">
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
-          <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{blocked ? null : children}</HeadCornerProvider></main>
+          <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{blocked ? null : children}</HeadCornerProvider><UpgradeHost canBuy /></main>
         </div>
       </div>
     </HeadRangeContext.Provider>
