@@ -7,6 +7,7 @@ import { ArrowLeft, ChevronRight, Download, Eye, Filter, Info, Loader2, Pencil, 
 import { useAuth } from "@/lib/auth-context";
 import { SelectPill, cx } from "@/components/enterprise/head/kit";
 import EditWatchlistModal from "./edit-watchlist-modal";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import {
   Checkbox, FitPill, Kebab, Logo, Pager, Popover, SortHead, WlTitle, downloadCsv, fmtDate, readError, readSession, selKey, useToast, writeSession,
 } from "./ui";
@@ -164,6 +165,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
   if (notFound) {
     return (
       <div className="px-8 pt-2 pb-10 max-w-[1680px]">
+      <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
         <Link href="/watchlists" className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-6"><ArrowLeft size={16} />Back to Watchlists</Link>
         <div className="bg-white rounded-2xl border border-slate-200 py-16 text-center">
           <p className="text-[15px] font-semibold text-slate-800">{notFound}</p>
@@ -177,6 +179,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
   const th = "px-3 py-3.5 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap";
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
+      <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 mb-6">
         <div className="min-w-0 flex-1">
           <Link href="/watchlists" className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-3"><ArrowLeft size={16} />Back to Watchlists</Link>
@@ -290,7 +293,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
                   <tr key={r.ref} className={cx("hover:bg-slate-50/70", on && "bg-[#FEF3EE]/50")}>
                     <td className="pl-5 pr-2 py-3"><Checkbox checked={on} onChange={() => toggleOne(r.ref)} label={`Select ${r.company}`} /></td>
                     <td className="px-3 py-3">
-                      <Link href={`/accounts/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}`} className="inline-flex items-center gap-3 min-w-0 max-w-[220px] group">
+                      <Link href={`/accounts/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}&from=${encodeURIComponent(`/watchlists/${id}`)}`} className="inline-flex items-center gap-3 min-w-0 max-w-[220px] group">
                         <Logo domain={r.domain} name={r.company} size={32} rounded="rounded-lg" />
                         <span className="font-semibold text-slate-900 truncate group-hover:text-[#C94C1E]">{r.company}</span>
                       </Link>
@@ -307,7 +310,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{fmtDate(r.addedAt)}</td>
                     <td className="pr-4 py-3 text-right">
                       <Kebab items={[
-                        { label: "View account", icon: Eye, href: `/accounts/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}` },
+                        { label: "View account", icon: Eye, href: `/accounts/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}&from=${encodeURIComponent(`/watchlists/${id}`)}` },
                         { label: "Remove from watchlist", icon: Trash2, danger: true, confirm: `Remove ${r.company} from this watchlist?`, onClick: () => void removeRow(r) },
                       ]} />
                     </td>

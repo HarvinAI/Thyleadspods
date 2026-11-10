@@ -140,7 +140,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
           )}
           <SelectAllBar noun="people" pageCount={rows.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
             busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setPicked(new Map())} />
-          <TableShell>
+          <TableShell loading={loading}>
             <table className="w-full min-w-[1200px]">
               <thead>
                 <tr>
@@ -160,7 +160,6 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                 </tr>
               </thead>
               <tbody>
-                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={colCount} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
                 {data && rows.length === 0 && <tr><td colSpan={colCount} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{any ? "No leads match these filters." : "No leads yet. Build a new list to find leads at your accounts."}</td></tr>}
                 {rows.map((l) => {
                   const contactInfo = { name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees };

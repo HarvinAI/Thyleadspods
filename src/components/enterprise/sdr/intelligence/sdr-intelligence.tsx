@@ -181,7 +181,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
           <span className="w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Radar size={26} strokeWidth={1.8} /></span>
           <div className="min-w-0">
             <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{ae ? "Live Signals" : "Account Intelligence"}</h1>
-            <p className="text-[15px] text-slate-500 mt-1">{ae ? "Accounts scored from live signals — funding, hiring, scaling, M&A and layoffs." : "Stay ahead with real-time signals, news and insights on your target accounts."}</p>
+            {ae && <p className="text-[15px] text-slate-500 mt-1">Accounts scored from live signals — funding, hiring, scaling, M&A and layoffs.</p>}
             {(fDomain || fCompany) && (
               <span className="mt-2.5 inline-flex items-center gap-2 h-8 pl-3 pr-1.5 rounded-lg bg-[#FEF3EE] border border-[#FDDECB] text-[13px] font-medium text-[#C94C1E]">
                 Showing signals for {fCompany || fDomain}
@@ -190,8 +190,8 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
             )}
           </div>
         </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <div className="flex items-center gap-3">
+        <div className="ml-auto flex flex-col items-end gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-3">
             <div className="relative">
               <button type="button" onClick={() => setRangeOpen((o) => !o)} className="inline-flex items-center gap-2.5 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-700 hover:bg-slate-50">
                 <CalendarDays size={16} className="text-slate-500" />{rangeLabel}<ChevronDown size={15} className="text-slate-400" />

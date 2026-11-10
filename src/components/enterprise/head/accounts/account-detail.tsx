@@ -17,6 +17,7 @@ import { Avatar, Badge, Card, Page, cx, type Tone } from "@/components/enterpris
 import { DEMO_ACCOUNTS, DEMO_DETAIL } from "@/lib/enterprise/head-demo-accounts";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { EnrichButton } from "@/components/enterprise/enrich-leads";
 
 type NewsItem = { title: string; url: string; source: string; snippet?: string; publishedAt: string; category: string };
@@ -237,7 +238,7 @@ function FitRing({ score, size }: { score: number | null; size: number }) {
         <circle cx="50" cy="50" r="40" fill="none" stroke="#E2E8F0" strokeWidth="9" />
         {pct > 0 && <circle cx="50" cy="50" r="40" fill="none" stroke={band.stroke} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(pct / 100) * C} ${C}`} />}
       </svg>
-      <span className="absolute inset-0 grid place-items-center font-bold text-slate-900" style={{ fontSize: size * 0.3 }}>{score == null || score === 0 ? <span className="text-[13px] font-semibold text-slate-500">Not scored</span> : score}</span>
+      <span className="absolute inset-0 grid place-items-center font-bold text-slate-900" style={{ fontSize: size * 0.3 }}>{score == null || score === 0 ? <span className="text-slate-400" style={{ fontSize: size * 0.32 }}>–</span> : score}</span>
     </div>
   );
 }
@@ -286,8 +287,9 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const demo = isDemoCompanyUser(user);
   const params = useSearchParams();
   const fromRaw = params.get("from") || "";
-  const fromDb = !ae && (fromRaw.startsWith("/data-building") || fromRaw.startsWith("/active-tal"));
-  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: fromRaw, label: fromRaw.startsWith("/active-tal") ? "Back to Target List" : "Back to Data Building" } : { href: "/accounts", label: "Back to Accounts" };
+  const fromDb = !ae && (fromRaw.startsWith("/data-building") || fromRaw.startsWith("/active-tal") || fromRaw.startsWith("/watchlists") || fromRaw.startsWith("/signals"));
+  const fromLabel = fromRaw.startsWith("/active-tal") ? "Back to Target List" : fromRaw.startsWith("/watchlists") ? "Back to Watchlist" : fromRaw.startsWith("/signals") ? "Back to Account Intelligence" : fromRaw.includes("tab=candidates") ? "Back to Discover" : "Back to Data Building";
+  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: fromRaw, label: fromLabel } : DATA_BUILDING_ONLY ? { href: "/data-building?tab=candidates", label: "Back to Discover" } : { href: "/accounts", label: "Back to Accounts" };
   const projectId = params.get("p") || "";
   const [view, setView] = useState<View>(() => demoView(domain));
   const [scanning, setScanning] = useState(false);

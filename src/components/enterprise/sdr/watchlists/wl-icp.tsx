@@ -11,6 +11,7 @@ import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
 import { ALL_KNOWN_TITLES, ICP_CATEGORIES, normTitle, type Icp } from "@/lib/enterprise/sdr-watchlist-icp";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Stepper, icpKey, readError, readSession, selKey, useToast, writeSession } from "./ui";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -111,6 +112,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
   if (error) {
     return (
       <div className="px-8 pt-2 pb-10 max-w-[1680px]">
+      <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
         <div className="bg-white rounded-2xl border border-slate-200 py-16 text-center">
           <p className="text-[15px] font-semibold text-slate-800">{error}</p>
           <Link href="/watchlists" className="inline-block mt-3 text-[13px] font-semibold text-[#C94C1E] hover:underline">Back to Watchlists</Link>
@@ -121,6 +123,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
+      <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
       <Stepper step={3} watchlistId={id} />
       <div className="grid gap-6 @min-[1060px]:grid-cols-[minmax(0,1fr)_400px] items-start">
         <div className="min-w-0">

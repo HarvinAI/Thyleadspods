@@ -583,9 +583,20 @@ function MoreLeadFilters({ value, set, clear, options, loading }: {
             const param = moreParam(f.key);
             return (
               <Section key={f.key} title={f.label} count={splitPipe(value[param]).length} open={open.has(f.key)} onToggle={() => toggle(f.key)} onClear={() => clear(param)}>
-                <TitlePicker value={value[param] || ""} onChange={(v) => set({ [param]: v })} options={options?.[f.key] || []}
-                  placeholder={`Search ${f.label.toLowerCase()}`} anyLabel="Any value containing"
-                  emptyText={loading ? "Loading…" : `No ${f.label.toLowerCase()} values yet. Type one to filter.`} />
+                {f.buckets ? (
+                  <div className="-mx-1 px-1">
+                    {f.buckets.map((b) => {
+                      const picked = splitPipe(value[param]);
+                      const on = picked.includes(b);
+                      const count = options?.[f.key]?.find((o) => o.value === b)?.count;
+                      return <OptionRow key={b} label={b} count={count} on={on} onToggle={() => set({ [param]: (on ? picked.filter((x) => x !== b) : [...picked, b]).join("|") })} />;
+                    })}
+                  </div>
+                ) : (
+                  <TitlePicker value={value[param] || ""} onChange={(v) => set({ [param]: v })} options={options?.[f.key] || []}
+                    placeholder={`Search ${f.label.toLowerCase()}`} anyLabel="Any value containing"
+                    emptyText={loading ? "Loading…" : `No ${f.label.toLowerCase()} values yet. Type one to filter.`} />
+                )}
               </Section>
             );
           })}
@@ -596,7 +607,8 @@ function MoreLeadFilters({ value, set, clear, options, loading }: {
 }
 
 export function moreFilterCols(lf: LeadFilters, skip: string[] = []): Array<{ key: string; label: string }> {
-  return LEAD_MORE_FIELDS.filter((f) => splitPipe(lf[moreParam(f.key)]).length && !skip.includes(f.key)).map(({ key, label }) => ({ key, label }));
+  const cols = LEAD_MORE_FIELDS.filter((f) => splitPipe(lf[moreParam(f.key)]).length).map((f) => (f.from ? { key: "current_role_since", label: "In Current Role Since" } : { key: f.key, label: f.label }));
+  return cols.filter((c, i) => !skip.includes(c.key) && cols.findIndex((x) => x.key === c.key) === i);
 }
 
 const COMPANY_FILTER_COLS: Array<{ key: string; label: string; on: (f: AccountFilters) => boolean }> = [

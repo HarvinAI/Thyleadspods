@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Briefcase, Building, Check, Globe, Loader2, Pencil, Plus, ShieldBan, Trash2, Trophy, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
@@ -165,7 +165,7 @@ function ValueView({ f, value }: { f: FieldDef; value: string }) {
     const shown = items.slice(0, f.kind === "list" ? 8 : 20);
     return (
       <div className="flex flex-wrap gap-1.5">
-        {shown.map((x) => <span key={x} className="inline-flex items-center h-6 px-2 rounded-md bg-slate-100 text-[12.5px] text-slate-700">{x}</span>)}
+        {shown.map((x) => <span key={x} className="inline-flex items-center h-7 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700">{x}</span>)}
         {items.length > shown.length && <span className="inline-flex items-center h-6 px-2 text-[12.5px] text-slate-500">and {(items.length - shown.length).toLocaleString()} more</span>}
       </div>
     );
@@ -178,7 +178,7 @@ function LongText({ value }: { value: string }) {
   const long = value.length > 360 || value.split("\n").length > 6;
   return (
     <div>
-      <p className={cx("text-[14px] leading-relaxed text-slate-800 whitespace-pre-line break-words", long && !open && "line-clamp-6")}>{value}</p>
+      <p className={cx("text-[14px] leading-[1.7] text-slate-600 whitespace-pre-line break-words", long && !open && "line-clamp-6")}>{value}</p>
       {long && <button type="button" onClick={() => setOpen(!open)} className="mt-1.5 text-[12.5px] font-medium text-[#C94C1E] hover:underline">{open ? "Show less" : "Show more"}</button>}
     </div>
   );
@@ -204,11 +204,23 @@ function FieldEdit({ f, value, onChange, error }: { f: FieldDef; value: string; 
   }
   return (
     <>
-      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={f.rows || 3} placeholder={f.placeholder}
-        className={cx(fieldCls, "resize-y leading-relaxed", error ? "border-rose-300" : "border-slate-200")} />
+      <GrowArea value={value} onChange={onChange} rows={Math.max(3, f.rows || 3)} placeholder={f.placeholder}
+        className={cx(fieldCls, "resize-none overflow-hidden leading-relaxed", error ? "border-rose-300" : "border-slate-200")} />
       {error && <p className="text-[12.5px] text-rose-600 mt-1.5">{error}</p>}
     </>
   );
+}
+
+function GrowArea({ value, onChange, rows, placeholder, className }: { value: string; onChange: (v: string) => void; rows: number; placeholder: string; className: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight + 2, 640)}px`;
+    el.style.overflowY = el.scrollHeight + 2 > 640 ? "auto" : "hidden";
+  }, [value]);
+  return <textarea ref={ref} value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder} className={className} />;
 }
 
 function SectionCard({ s, value, editing, readOnly, busy, onEdit, onCancel, onSave }: {
@@ -233,10 +245,13 @@ function SectionCard({ s, value, editing, readOnly, busy, onEdit, onCancel, onSa
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"><Pencil size={13} />Edit</button>
         )}
       </header>
-      <div className={cx("px-5 pb-5 grid gap-x-8 gap-y-4", s.fields.length > 2 ? "grid-cols-1 @min-[1400px]:grid-cols-2" : s.wide ? "grid-cols-1 @min-[900px]:grid-cols-2" : "grid-cols-1")}>
+      <div className={cx("px-5 pb-5 grid gap-x-6", s.wide ? "gap-y-4" : "gap-y-3", s.fields.length > 2 ? "grid-cols-1 @min-[1400px]:grid-cols-2" : s.wide ? "grid-cols-1 @min-[900px]:grid-cols-2" : "grid-cols-1")}>
         {s.fields.map((f) => (
-          <div key={f.k} className={cx("min-w-0", f.kind === "chips" && "@min-[1400px]:col-span-2", !editing && "pt-3 border-t border-slate-100")}>
-            <p className="text-[12px] font-medium text-slate-500 mb-1.5">{f.label}{editing && f.k === "overview" && <span className="text-rose-500 ml-0.5">*</span>}{editing && f.hint && <span className="font-normal text-slate-400"> · {f.hint}</span>}</p>
+          <div key={f.k} className={cx("min-w-0", f.kind === "chips" && "@min-[1400px]:col-span-2", !editing && (s.wide ? "pt-3 border-t border-slate-100" : "rounded-lg border border-slate-100 bg-slate-50/70 px-4 py-3.5"))}>
+            <p className={cx("flex items-baseline gap-1.5 mb-2", editing ? "text-[12.5px] font-semibold text-slate-700" : "text-[13px] font-semibold text-slate-900")}>
+              {!editing && <span aria-hidden className="self-center w-1 h-3.5 rounded-full bg-[#C94C1E]/70 shrink-0" />}
+              <span>{f.label}{editing && f.k === "overview" && <span className="text-rose-500 ml-0.5">*</span>}{editing && f.hint && <span className="font-normal text-slate-400"> · {f.hint}</span>}</span>
+            </p>
             {editing ? <FieldEdit f={f} value={draft[f.k]} onChange={(v) => { setDraft({ ...draft, [f.k]: v }); if (f.k === "overview" && v.trim()) setError(""); }} error={f.k === "overview" ? error : ""} /> : <ValueView f={f} value={value[f.k]} />}
           </div>
         ))}

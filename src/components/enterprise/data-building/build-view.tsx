@@ -19,7 +19,7 @@ import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { TitlesField } from "@/components/enterprise/data-building/icp-form";
-import { TagInput } from "@/components/enterprise/data-building/shared";
+import { TableShell, TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
 import { ACCOUNT_FIELDS, DEFAULT_TITLES, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
 import { nameParts } from "@/lib/enterprise/person-name";
@@ -438,7 +438,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
         {filter === "leads" ? <LeadsTable ctx={ctx} id={id} q={debQ} run={run} params={leadParams} onMeta={setLeadMeta} /> : (<>
         <SelectAllBar pageCount={selectable.length} total={c ? (filter === "excluded" ? 0 : data?.total || 0) : 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
           busy={allBusy} onSelectAll={() => void selectAllAccounts()} onClear={() => setPicked(new Map())} />
-        <div className="overflow-auto max-h-[calc(100vh-200px)]">
+        <TableShell loading={loadedKey !== loadingKey} maxH="max-h-[calc(100vh-200px)]">
           <table className="w-full" style={{ minWidth: 760 + fields.length * 140 }}>
             <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_var(--color-slate-200)]">
               <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && selectable.some((i) => picked.has(i.domain))}
@@ -450,7 +450,6 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <th className="px-4 py-3" style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>
             </tr></thead>
             <tbody>
-              {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={fields.length + 5} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
               {data && items.length === 0 && <tr><td colSpan={fields.length + 5} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No companies here.</td></tr>}
               {items.map((a) => {
                 const on = picked.has(a.domain);
@@ -504,7 +503,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               })}
             </tbody>
           </table>
-        </div>
+        </TableShell>
         {data && data.total > 0 && <Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} companies` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />}
         </>)}
       </section>
@@ -558,6 +557,8 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
   const fcols = companyFilterCols(parseFilters(params.f || ""));
   const mcols = moreFilterCols(params, (data?.profileFields || []).map((f) => f.key));
   if (shownQ !== `${q}|${pKey}`) { setShownQ(`${q}|${pKey}`); setPage(1); }
+  const [loadedReq, setLoadedReq] = useState("");
+  const reqKey = `${q}|${page}|${per}|${pKey}`;
   async function selectAll() {
     setAllBusy(true);
     const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, all: "1", ...params });
@@ -569,7 +570,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
   useEffect(() => {
     let off = false;
     const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, page: String(page), per: String(per), ...JSON.parse(pKey) });
-    fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).then((j) => { if (!off && j.items) { setData(j); onMeta({ total: j.total, options: j.options, facets: j.facets }); } }).catch(() => null);
+    fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).then((j) => { if (!off && j.items) { setLoadedReq(`${q}|${page}|${per}|${pKey}`); setData(j); onMeta({ total: j.total, options: j.options, facets: j.facets }); } }).catch(() => null);
     return () => { off = true; };
   }, [ctx.actor, id, q, page, per, pKey, onMeta]);
   const items = data?.items || [];
@@ -592,7 +593,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
       {creditExport.modal}
       <SelectAllBar noun="people" pageCount={items.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
         busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setPicked(new Map())} />
-      <div className="overflow-auto max-h-[calc(100vh-200px)]">
+      <TableShell loading={loadedReq !== reqKey} maxH="max-h-[calc(100vh-200px)]">
         <table className="w-full" style={{ minWidth: 1000 + (data?.profileFields?.length || 0) * 170 }}>
           <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_var(--color-slate-200)]">
             <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && items.some((l) => picked.has(rk(l)))}
@@ -609,7 +610,6 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
             {(data?.profileFields || []).map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap" style={cw.colStyle(f.key)}>{f.label}<ColResizer {...cw.handle(f.key)} /></th>)}<th className="px-4 py-3">Source</th>
           </tr></thead>
           <tbody>
-            {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={11} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
             {data && items.length === 0 && <tr><td colSpan={11 + fcols.length + mcols.length} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{q ? "No leads match your search." : "No leads in this build."}</td></tr>}
             {items.map((l) => {
               const np = nameParts(l.name, l.fields.first_name?.value, l.fields.last_name?.value);
@@ -633,7 +633,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
             })}
           </tbody>
         </table>
-      </div>
+      </TableShell>
       {data && data.total > 0 && <Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} people` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} people`} />}
     </>
   );

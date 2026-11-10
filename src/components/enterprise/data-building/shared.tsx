@@ -8,6 +8,7 @@ import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-b
 import { ENRICH_COLUMNS } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 import { withBase } from "@/lib/base-path";
+import { TableLoadingOverlay } from "@/components/enterprise/table-loading";
 import { useCredits } from "@/components/enterprise/reveal-contact";
 
 export type Project = { id: string; clientName: string };
@@ -331,8 +332,13 @@ export function UsageBar({ used, limit, compact }: { used: number; limit: number
   );
 }
 
-export function TableShell({ children }: { children: ReactNode }) {
-  return <div className="overflow-auto max-h-[calc(100vh-230px)]">{children}</div>;
+export function TableShell({ children, loading, maxH = "max-h-[calc(100vh-230px)]" }: { children: ReactNode; loading?: boolean; maxH?: string }) {
+  return (
+    <div className={cx("relative", loading && "min-h-[460px]")}>
+      <div className={cx("overflow-auto", maxH)}>{children}</div>
+      <TableLoadingOverlay show={!!loading} />
+    </div>
+  );
 }
 
 export const thCls = "sticky top-0 z-10 px-4 h-10 text-left text-[12.5px] font-medium text-slate-500 whitespace-nowrap bg-white shadow-[inset_0_-1px_0_var(--color-slate-200)]";

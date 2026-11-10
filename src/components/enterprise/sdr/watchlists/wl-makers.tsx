@@ -7,6 +7,7 @@ import { ArrowLeft, ChevronDown, Copy, Download, ExternalLink, Eye, Filter, Info
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, SelectPill, cx } from "@/components/enterprise/head/kit";
 import type { Icp } from "@/lib/enterprise/sdr-watchlist-icp";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import {
   Checkbox, FitPill, Kebab, LinkedInGlyph, Logo, Pager, Popover, SortHead, Stepper, WlTitle, downloadCsv, icpKey, readError, readSession, useToast,
 } from "./ui";
@@ -205,6 +206,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
+      <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
       <Stepper step={4} watchlistId={id} />
       <Link href={`/watchlists/${encodeURIComponent(id)}`} className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-3"><ArrowLeft size={16} />Back to Watchlist</Link>
 
@@ -323,7 +325,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
                 </td></tr>
               ) : rows.map((c) => {
                 const on = selected.has(c.key);
-                const acctHref = `/accounts/${encodeURIComponent(c.domain)}?p=${encodeURIComponent(c.projectId)}`;
+                const acctHref = `/accounts/${encodeURIComponent(c.domain)}?p=${encodeURIComponent(c.projectId)}&from=${encodeURIComponent(`/watchlists/${id}`)}`;
                 return (
                   <tr key={c.key} className={cx("hover:bg-slate-50/70", on && "bg-[#FEF3EE]/50")}>
                     <td className="pl-5 pr-2 py-3"><Checkbox checked={on} onChange={() => toggleOne(c)} label={`Select ${c.name}`} /></td>

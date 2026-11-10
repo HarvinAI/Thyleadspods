@@ -6,6 +6,7 @@ import { Building2, Copy, ExternalLink, Loader2, Pencil, Plus, Star, Trash2 } fr
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import NewWatchlistModal from "./new-watchlist-modal";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Kebab, Pager, SortHead, fmtDate, readError, useToast } from "./ui";
 
 type Row = { id: string; name: string; description: string; count: number; updatedAt: string | null; createdBy: string; createdByEmail: string; starred: boolean; mine: boolean };
@@ -90,6 +91,7 @@ export default function SdrWatchlists() {
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
+      <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div className="min-w-0">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Watchlists</h1>

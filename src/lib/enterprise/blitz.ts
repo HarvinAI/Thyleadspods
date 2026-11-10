@@ -32,7 +32,7 @@ type Company = {
   followers?: number; founded_year?: number; hq?: { city?: string; state?: string; country_name?: string }; domain?: string; revenue_range?: string | null;
 };
 
-export const LEAD_PROFILE_KEYS = ["headline", "person_city", "person_state", "person_country", "person_location", "current_role_since", "job_change", "last_company", "last_title", "education", "skills", "certifications", "connections"] as const;
+export const LEAD_PROFILE_KEYS = ["headline", "person_city", "person_state", "person_country", "person_location", "current_role_since", "company_since", "job_change", "last_company", "last_title", "education", "skills", "certifications", "connections"] as const;
 export const ACCOUNT_PROFILE_KEYS = ["description", "company_type", "founded_year", "linkedin_employees", "linkedin_followers", "specialties"] as const;
 
 const month = (iso?: string | null) => {
@@ -53,6 +53,12 @@ export function personFields(p: Person): Record<string, string> {
   const place = [loc.city, loc.state_code, loc.country_code ? countryName(loc.country_code) : ""].filter(Boolean).join(", ");
   if (place) out.person_location = place;
   if (current?.job_start_date) out.current_role_since = month(current.job_start_date);
+  if (current?.company_name) {
+    const same = (e: (typeof exps)[number]) => String(e.company_name || "").trim().toLowerCase() === String(current.company_name || "").trim().toLowerCase();
+    let i = exps.indexOf(current);
+    while (i + 1 < exps.length && same(exps[i + 1])) i += 1;
+    if (exps[i]?.job_start_date) out.company_since = month(exps[i].job_start_date);
+  }
   if (current?.job_start_date && Date.now() - ts(current.job_start_date) < 183 * 86_400_000) out.job_change = `Joined ${current.company_name || "a new company"} in ${month(current.job_start_date)}`;
   if (previous?.company_name) out.last_company = previous.company_name;
   if (previous?.job_title) out.last_title = previous.job_title;

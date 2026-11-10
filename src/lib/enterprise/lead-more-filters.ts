@@ -1,11 +1,24 @@
-export type MoreField = { key: string; label: string; multi?: boolean };
+export type MoreField = { key: string; label: string; multi?: boolean; from?: string[]; buckets?: string[] };
+
+export const TENURE_BUCKETS = ["Less than 1 year", "1 to 2 years", "3 to 5 years", "6 to 10 years", "More than 10 years"];
+
+export function tenureBucket(since: string, now = Date.now()): string {
+  const t = Date.parse(String(since || "").trim());
+  if (!Number.isFinite(t) || t > now) return "";
+  const years = Math.floor((now - t) / (365.25 * 86_400_000));
+  if (years < 1) return TENURE_BUCKETS[0];
+  if (years <= 2) return TENURE_BUCKETS[1];
+  if (years <= 5) return TENURE_BUCKETS[2];
+  if (years <= 10) return TENURE_BUCKETS[3];
+  return TENURE_BUCKETS[4];
+}
 
 export const LEAD_MORE_FIELDS: MoreField[] = [
   { key: "last_company", label: "Previous Company" },
   { key: "last_title", label: "Previous Title" },
   { key: "headline", label: "Headline" },
-  { key: "job_change", label: "Recent Job Change" },
-  { key: "current_role_since", label: "In Current Role Since" },
+  { key: "years_in_company", label: "Years in current company", from: ["company_since", "current_role_since"], buckets: TENURE_BUCKETS },
+  { key: "years_in_role", label: "Years in current role", from: ["current_role_since"], buckets: TENURE_BUCKETS },
   { key: "person_city", label: "Lead City" },
   { key: "person_state", label: "Lead State" },
   { key: "person_country", label: "Lead Country" },
@@ -24,12 +37,18 @@ export function activeMoreFields(get: (param: string) => string | null | undefin
   return LEAD_MORE_FIELDS.filter((f) => splitVals(get(moreParam(f.key))).length > 0);
 }
 
+export function moreValue(f: MoreField, value: (key: string) => string): string {
+  if (!f.from) return String(value(f.key) || "");
+  const src = f.from.map((k) => String(value(k) || "").trim()).find(Boolean) || "";
+  return f.buckets ? tenureBucket(src) : src;
+}
+
 export function moreMatcher(get: (param: string) => string | null | undefined) {
-  const wanted = LEAD_MORE_FIELDS.map((f) => ({ key: f.key, vals: splitVals(get(moreParam(f.key))) })).filter((w) => w.vals.length);
+  const wanted = LEAD_MORE_FIELDS.map((f) => ({ f, vals: splitVals(get(moreParam(f.key))) })).filter((w) => w.vals.length);
   if (!wanted.length) return null;
   return (value: (key: string) => string) => wanted.every((w) => {
-    const have = String(value(w.key) || "").toLowerCase();
-    return !!have && w.vals.some((x) => have.includes(x));
+    const have = moreValue(w.f, value).toLowerCase();
+    return !!have && w.vals.some((x) => (w.f.buckets ? have === x : have.includes(x)));
   });
 }
 
@@ -38,7 +57,7 @@ export function moreOptions<T>(rows: T[], value: (row: T, key: string) => string
   for (const f of LEAD_MORE_FIELDS) {
     const counts = new Map<string, { value: string; count: number }>();
     for (const r of rows) {
-      const raw = String(value(r, f.key) || "").trim();
+      const raw = moreValue(f, (k) => value(r, k)).trim();
       if (!raw) continue;
       for (const part of f.multi ? partsOf(raw) : [raw]) {
         const k = part.toLowerCase();
@@ -46,7 +65,10 @@ export function moreOptions<T>(rows: T[], value: (row: T, key: string) => string
         if (hit) hit.count += 1; else counts.set(k, { value: part, count: 1 });
       }
     }
-    out[f.key] = Array.from(counts.values()).sort((a, b) => b.count - a.count).slice(0, limit);
+    const list = Array.from(counts.values());
+    out[f.key] = f.buckets
+      ? f.buckets.map((b) => ({ value: b, count: counts.get(b.toLowerCase())?.count || 0 }))
+      : list.sort((a, b) => b.count - a.count).slice(0, limit);
   }
   return out;
 }

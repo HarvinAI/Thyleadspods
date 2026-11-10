@@ -404,7 +404,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
             action={data.summary.accounts === 0 ? <Btn variant="primary" onClick={ctx.createProfile} icon={<Plus size={16} />}>Build New List</Btn>
               : <Btn variant="primary" onClick={regenerate} busy={busy === "rescore"}>Score now</Btn>} />
         ) : (
-          <TableShell>
+          <TableShell loading={loading}>
             <table className="w-full min-w-[1900px]">
               <thead>
                 <tr>
@@ -426,7 +426,6 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                 </tr>
               </thead>
               <tbody>
-                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={cols} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
                 {data && rows.length === 0 && <tr><td colSpan={cols} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No companies match these filters.</td></tr>}
                 {rows.map((r) => {
                   const on = checked.has(key(r));

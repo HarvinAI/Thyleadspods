@@ -64,6 +64,7 @@ export const LEAD_FIELDS: BuildField[] = [
   { key: "person_country", label: "Lead Country", enrichable: true, optional: true, profile: true, aliases: ["lead country", "person country", "contact country"] },
   { key: "person_location", label: "Lead Location", enrichable: true, optional: true, aliases: ["lead location", "person location", "contact location"] },
   { key: "current_role_since", label: "In Current Role Since", enrichable: true, optional: true, profile: true, aliases: ["current role since", "role start date", "start date"] },
+  { key: "company_since", label: "At Company Since", enrichable: true, optional: true, profile: true, aliases: ["company since", "company start date", "joined company"] },
   { key: "job_change", label: "Recent Job Change", enrichable: true, optional: true, profile: true, aliases: ["job change", "recent job change"] },
   { key: "last_company", label: "Previous Company", enrichable: true, optional: true, profile: true, aliases: ["previous company", "last company", "past company"] },
   { key: "last_title", label: "Previous Title", enrichable: true, optional: true, profile: true, aliases: ["previous title", "last title", "past title"] },
