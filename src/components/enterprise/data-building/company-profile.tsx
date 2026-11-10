@@ -305,7 +305,7 @@ function Switcher({ list, sel, head, onPick, onAdd }: { list: CompanyProfileRow[
         <button type="button" onClick={onAdd}
           className={cx("shrink-0 inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-dashed text-[13.5px] font-medium transition-colors",
             sel === "new" ? "border-[#C94C1E] text-[#C94C1E] bg-[#C94C1E]/5" : "border-slate-300 text-slate-600 hover:border-slate-400 hover:text-slate-900")}>
-          <Plus size={15} />Add a client company
+          <Plus size={15} />Add a company profile
         </button>
       )}
     </div>
@@ -405,7 +405,7 @@ function NewCompany({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (id: string
       <div className="flex flex-wrap items-center gap-5 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-5 mb-5">
         <span className="grid place-items-center w-16 h-16 rounded-2xl bg-slate-100 text-slate-400"><Building size={26} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[19px] font-semibold tracking-tight text-slate-900">Add a client company</h2>
+          <h2 className="text-[19px] font-semibold tracking-tight text-slate-900">Add a company profile</h2>
           <p className="text-[13px] text-slate-500 mt-0.5">Build lists for a client with their own customers, targets and exclusions.</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full @min-[1100px]:w-auto">
