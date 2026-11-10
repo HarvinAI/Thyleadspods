@@ -38,7 +38,7 @@ export const GENERATE_STAGES: Array<{ key: StageKey; label: string }> = [
   { key: "extras", label: "Filling the add-on columns" },
   { key: "find_leads", label: "Finding relevant leads for those accounts" },
   { key: "enrich_leads", label: "Enriching account and lead information" },
-  { key: "exclusions", label: "Applying exclusions (current clients and DNC)" },
+  { key: "exclusions", label: "Applying exclusions (active customers and DNC)" },
   { key: "score", label: "Scoring the results" },
   { key: "prepare", label: "Preparing the final results" },
 ];
@@ -180,6 +180,11 @@ const cleanValue = (v: unknown) => (v == null ? "" : String(v).replace(/<\/?cite
 const uid = () => Math.random().toString(36).slice(2, 10);
 const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const nameKey = (s: string) => String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z\s]/g, " ").replace(/\b(dr|mr|mrs|ms|jr|sr)\b/g, " ").replace(/\s+/g, " ").trim();
+
+export function currentStages<T extends { key: string; label: string; detail?: string }>(journey: string, stages: T[]): T[] {
+  const defs = journey === "generate" ? GENERATE_STAGES : ENRICH_STAGES;
+  return stages.map((st) => ({ ...st, label: defs.find((d) => d.key === st.key)?.label || st.label, ...(st.detail ? { detail: st.detail.replace(/strong (ICP )?fit/gi, "high fit").replace(/strong-fit/gi, "high-fit").replace("(clients, DNC", "(active customers, DNC") } : {}) }));
+}
 
 export function stagesFor(journey: "enrich" | "generate"): Stage[] {
   return (journey === "enrich" ? ENRICH_STAGES : GENERATE_STAGES).map((s) => ({ ...s, status: "pending", detail: "", startedAt: null, endedAt: null }));
@@ -1133,7 +1138,7 @@ export async function advance(runId: string): Promise<void> {
       stage.detail = taskDetail(run, t.kind);
       await save(run); return;
     }
-    if (stage.key === "exclusions") { setStage(run, "exclusions", "running"); const n = await applyExclusions(run); setStage(run, "exclusions", "done", n ? `${n} accounts removed (clients, DNC or your own company)` : "Nothing to exclude"); await save(run); return; }
+    if (stage.key === "exclusions") { setStage(run, "exclusions", "running"); const n = await applyExclusions(run); setStage(run, "exclusions", "done", n ? `${n} accounts removed (active customers, DNC or your own company)` : "Nothing to exclude"); await save(run); return; }
     if (stage.key === "fill") { setStage(run, "fill", "running"); await save(run); const r = await fill(run); setStage(run, "fill", "done", `${r.fieldsFilled.toLocaleString()} fields filled across ${r.accounts.toLocaleString()} accounts; ${r.leads.toLocaleString()} leads saved`); await save(run); return; }
     if (stage.key === "score") {
       setStage(run, "score", "running"); await save(run);

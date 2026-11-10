@@ -10,7 +10,7 @@ import { inScope, logActivity, talScope } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
-import { DISCOVER_BATCH, advance, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, stagesFor } from "@/lib/enterprise/build-runner";
+import { DISCOVER_BATCH, advance, currentStages, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { bumpResponses } from "@/lib/enterprise/db-response-cache";
 import { runOnce } from "@/lib/background-sync";
@@ -156,7 +156,7 @@ const customKey = (label: string) => `x_${label.toLowerCase().replace(/[^a-z0-9]
 
 function runOut(r: RunDoc, workspace: string) {
   return {
-    id: r.id, name: r.name, journey: r.journey, status: r.status, stages: r.stages, counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
+    id: r.id, name: r.name, journey: r.journey, status: r.status, stages: currentStages(r.journey, r.stages as Array<{ key: string; label: string; detail?: string }>), counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
     message: (r.message || "").replace(/^(\d[\d,]*) steps? could not finish; results include everything else\.$/, (_, n: string) => `${n} research step${n === "1" ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.`), errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
     icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [], fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""),
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
