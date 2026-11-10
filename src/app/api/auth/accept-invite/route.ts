@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
   user.inviteToken = "";
   user.inviteTokenExpiresAt = undefined;
   const ent = user as unknown as { accountType?: string; entRole?: string; accessTabs?: string[] };
-  if (DATA_BUILDING_ONLY && ent.accountType === "enterprise" && ent.entRole !== "ent_admin") {
+  if (DATA_BUILDING_ONLY && ent.accountType === "enterprise" && ent.entRole === "ae") {
     ent.entRole = "ent_admin";
     ent.accessTabs = tabsForEnterpriseRole("ent_admin");
   }

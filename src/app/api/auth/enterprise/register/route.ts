@@ -48,7 +48,8 @@ export async function POST(req: NextRequest) {
     || (await ensureCompanyFor({ email, companyName, createdBy: email })).company;
   const hashed = await bcrypt.hash(password, 10);
 
-  const entRole: EnterpriseRole = invited && !DATA_BUILDING_ONLY ? asEnterpriseRole(existing!.entRole) : "ent_admin";
+  const invitedRole = invited ? asEnterpriseRole(existing!.entRole) : "ent_admin";
+  const entRole: EnterpriseRole = DATA_BUILDING_ONLY && invitedRole === "ae" ? "ent_admin" : invitedRole;
 
   if (existing) {
     existing.name = name;

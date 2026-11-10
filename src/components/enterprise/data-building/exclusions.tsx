@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Ban, FileUp, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { Ban, FileUp, Loader2, Plus, RotateCcw, Search, Trash2, UploadCloud, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, Modal, Pager, PrimaryBtn, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
@@ -14,7 +14,8 @@ type Rule = { id: string; field: string; op: string; value: string; active: bool
 type Resp = Base & { counts: Record<string, number>; total?: number; page?: number; pages?: number; per?: number; items?: Item[]; rules?: Rule[]; fields?: string[]; ops?: string[] };
 
 const TABS = [
-  { key: "customers", label: "Customers", kind: "customer", empty: "Current customers are never recommended again. Add them here or list them in your company profile." },
+  { key: "customers", label: "Active customers", kind: "customer", empty: "Active customers are never recommended again. Add them here or list them in your Company Profile." },
+  { key: "existing", label: "Existing domains", kind: "existing", empty: "Upload the domains you already have, from your CRM, client sheets or past lists. Harvin skips them when it finds new accounts." },
   { key: "opportunities", label: "Active Opportunities", kind: "opportunity", empty: "Companies with an open opportunity are kept out of new lists. Open opportunities show up here automatically." },
   { key: "dnc", label: "DNC", kind: "dnc", empty: "Do Not Contact companies are never recommended or emailed." },
   { key: "competitors", label: "Competitors", kind: "competitor", empty: "Competitors are kept out of every list Harvin builds." },
@@ -72,6 +73,48 @@ function AddModal({ ctx, kind, label, onClose, onDone }: { ctx: Ctx; kind: strin
   );
 }
 
+function DomainDrop({ ctx, compact, onDone }: { ctx: Ctx; compact: boolean; onDone: () => void }) {
+  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState("");
+  const ref = useRef<HTMLInputElement>(null);
+  async function take(f: File | undefined) {
+    if (ref.current) ref.current.value = "";
+    if (!f) return;
+    let list: string[] = [];
+    try { list = await readEntries(f); } catch { ctx.say(false, `Couldn't read ${f.name}. Save it as CSV or Excel and try again.`); return; }
+    if (list.length === 0) { ctx.say(false, `${f.name} has no domains in it.`); return; }
+    let added = 0;
+    for (let i = 0; i < list.length; i += 5000) {
+      setBusy(`Adding ${Math.min(i + 5000, list.length).toLocaleString()} of ${list.length.toLocaleString()} from ${f.name}`);
+      const r = await dbPost(ctx.actor, { action: "addExclusions", kind: "existing", entries: list.slice(i, i + 5000) });
+      if (!r.ok) { setBusy(""); ctx.say(false, String(r.json.error || "Could not upload these domains.")); onDone(); return; }
+      added += Number(r.json.added) || 0;
+    }
+    setBusy("");
+    ctx.say(true, `${added.toLocaleString()} new domain${added === 1 ? "" : "s"} added from ${f.name}.${list.length - added > 0 ? ` ${(list.length - added).toLocaleString()} were already there.` : ""}`);
+    onDone();
+  }
+  return (
+    <div className={cx("p-4", !compact && "pb-2")}>
+      <input ref={ref} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => void take(e.target.files?.[0])} />
+      <button type="button" disabled={!!busy} onClick={() => ref.current?.click()}
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files?.[0]); }}
+        className={cx("w-full flex items-center gap-4 rounded-xl border border-dashed text-left transition-colors disabled:cursor-wait",
+          compact ? "px-4 py-3" : "flex-col sm:flex-row px-6 py-7",
+          over ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-300 bg-slate-50/60 hover:border-slate-400 hover:bg-slate-50")}>
+        <span className={cx("grid place-items-center shrink-0 rounded-xl bg-white border border-slate-200 text-[#C94C1E]", compact ? "w-10 h-10" : "w-14 h-14")}>
+          {busy ? <Loader2 size={compact ? 18 : 24} className="animate-spin" /> : <UploadCloud size={compact ? 18 : 24} />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={cx("block font-semibold text-slate-900", compact ? "text-[13.5px]" : "text-[15px]")}>{busy || (compact ? "Upload more domains" : "Upload the domains you already have")}</span>
+          <span className="block text-[12.5px] text-slate-500 mt-0.5">{busy ? "Keep this page open until it finishes." : "Drop a CSV or Excel file here, or click to choose one. Harvin reads the domain or website column and skips these companies in every new list."}</span>
+        </span>
+        {!busy && <span className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-slate-200 bg-white text-[13px] font-semibold text-slate-700"><FileUp size={15} />Choose file</span>}
+      </button>
+    </div>
+  );
+}
+
 function Rules({ ctx, data, onChange }: { ctx: Ctx; data: Resp | null; onChange: () => void }) {
   const [field, setField] = useState("employees");
   const [op, setOp] = useState("lt");
@@ -96,7 +139,7 @@ function Rules({ ctx, data, onChange }: { ctx: Ctx; data: Resp | null; onChange:
         <input value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} placeholder={field === "employees" ? "10" : field === "domain" ? ".gov" : "Government"} className={cx(sel, "w-48")} />
         <Btn variant="primary" onClick={() => void add()} busy={busy} disabled={!value.trim()} icon={<Plus size={15} />} className="h-10">Add rule</Btn>
       </div>
-      {rules.length === 0 ? <p className="px-1 py-10 text-center text-[13.5px] text-slate-500">{TABS[5].empty}</p> : (
+      {rules.length === 0 ? <p className="px-1 py-10 text-center text-[13.5px] text-slate-500">{TABS.find((t) => t.key === "rules")!.empty}</p> : (
         <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
           {rules.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -153,21 +196,22 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
             {t.label} <sup className="tabular-nums opacity-70">{(data?.counts[t.key] || 0).toLocaleString()}</sup>
           </button>
         ))}
-        {meta.kind && <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />} className="ml-auto h-10">Add companies</Btn>}
+        {meta.kind && <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />} className="ml-auto h-10">{tab === "existing" ? "Paste domains" : "Add companies"}</Btn>}
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         {tab === "rules" ? <Rules ctx={ctx} data={data} onChange={() => setV((x) => x + 1)} /> : (
           <>
-            <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
+            {tab === "existing" && data && <DomainDrop ctx={ctx} compact={(data.counts.existing || 0) > 0} onDone={() => setV((x) => x + 1)} />}
+            {!(tab === "existing" && data && !(data.counts.existing || 0)) && <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
               <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[400px] focus-within:border-[#C94C1E]">
                 <Search size={16} className="text-slate-400 shrink-0" />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${meta.label.toLowerCase()}…`} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
                 {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={15} /></button>}
               </label>
               {selected.length > 0 && <Btn variant="primary" busy={busy} onClick={() => restore(selected)} icon={<RotateCcw size={15} />} className="ml-auto">Restore {selected.length}</Btn>}
-            </div>
-            {data && (data.counts[tab] || 0) === 0 ? (
+            </div>}
+            {data && (data.counts[tab] || 0) === 0 && tab === "existing" ? null : data && (data.counts[tab] || 0) === 0 ? (
               <EmptyState icon={<Ban size={26} />} title={`No ${meta.label.toLowerCase()} yet`} body={meta.empty}
                 action={meta.kind ? <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />}>Add companies</Btn> : undefined} />
             ) : (

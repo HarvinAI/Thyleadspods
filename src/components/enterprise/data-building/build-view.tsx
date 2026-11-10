@@ -3,9 +3,12 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Play, Plus, Search, Square, Users, X,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Play, Plus, Search, Square, UserCog, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
+import { CellLoading } from "@/components/enterprise/cell-loading";
+import AssignModal, { type AssignRow } from "@/components/enterprise/data-building/assign-modal";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { LinkedInGlyph, Pager } from "@/components/enterprise/sdr/accounts/ui";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
@@ -30,6 +33,7 @@ export type Run = {
   discover?: { batch: number; exhausted: boolean; totalMatches: number; size: number } | null;
   fields?: { accounts?: string[]; leads?: string[] };
   uploads?: { leads?: { kept?: number } | null };
+  forCompany?: string;
 };
 type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" | "queued" | "untried" };
 type Lead = { key: string; source: string; tier: string; name: string; photo?: string; fields: Record<string, Cell> };
@@ -159,7 +163,7 @@ function fillingKeys(run: Run, accountKeys: string[]): Set<string> {
 }
 
 function Enriching() {
-  return <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500"><Loader2 size={12} className="animate-spin text-[#C94C1E]" />Enriching…</span>;
+  return <CellLoading />;
 }
 
 function CellView({ c, link, k, domain }: { c: Cell | undefined; link?: boolean; k?: string; domain?: string }) {
@@ -227,6 +231,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const [loadedKey, setLoadedKey] = useState("");
   const [picked, setPicked] = useState<Map<string, number>>(new Map());
   const [retrying, setRetrying] = useState(false);
+  const [assign, setAssign] = useState<AssignRow[] | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [allBusy, setAllBusy] = useState(false);
@@ -455,7 +460,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                   <FragmentRow key={a.domain}>
                     <tr className={cx("group border-b border-slate-100 align-middle", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
                       <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-3", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}>{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
-                      <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_var(--color-slate-200)]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} />{a.inTal && <span title="In Target List" className="inline-flex items-center h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">TAL</span>}{a.excluded && <span title={a.excluded} className="inline-flex items-center h-5 px-1.5 rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold shrink-0">Excluded</span>}</span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
+                      <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_var(--color-slate-200)]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} />{a.inTal && !DATA_BUILDING_ONLY && <span title="In Target List" className="inline-flex items-center h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">TAL</span>}{a.excluded && <span title={a.excluded} className="inline-flex items-center h-5 px-1.5 rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold shrink-0">Excluded</span>}</span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
                       <td className="px-4 py-3" style={cw.colStyle("fit")}><ScorePill n={a.score} reason={a.reason || ""} /></td>
                       {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} k={f.key} domain={a.domain} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-4 py-3" style={cw.colStyle("people")}>
@@ -506,6 +511,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
       </div>
 
       {creditExport.modal}
+      {assign && <AssignModal ctx={ctx} rows={assign} onClose={() => setAssign(null)} onDone={() => { setAssign(null); setPicked(new Map()); onReopened(); }} />}
       {leadForm && <LeadDetailsModal run={run} count={picked.size} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
       {filter !== "leads" && picked.size > 0 && (
         <div className="sticky bottom-4 z-30 mt-5 flex justify-center" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
@@ -518,6 +524,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <EnrichCompanies actor={ctx.actor} label="Monitor Signal" companies={Array.from(picked.keys()).map((d) => ({ domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} className="h-10 px-4 text-[13px]" />
+              {DATA_BUILDING_ONLY && <Btn onClick={() => setAssign(Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d })))} icon={<UserCog size={15} />} className="h-10 px-4 text-[13px]">Assign</Btn>}
               <Btn variant="primary" title="Finding leads is free" onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find leads ({picked.size.toLocaleString()})</Btn>
             </div>
           </div>

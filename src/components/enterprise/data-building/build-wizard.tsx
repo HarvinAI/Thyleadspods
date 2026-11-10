@@ -122,6 +122,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [modal, setModal] = useState<"" | "new" | "edit">("");
   const [noCredits, setNoCredits] = useState<{ need: number; balance: number } | null>(null);
   const company = useCompanyContext(ctx.actor, ctxVersion);
+  const [forCompany, setForCompany] = useState("own");
+  const forProfile = company.profiles.find((p) => p.id === forCompany) || company.profiles[0];
   const profilesResp = useDb<Base & { profiles: Array<IcpProfileDto>; summary: Summary }>(ctx.actor, { view: "profiles" }, profilesVersion);
   const health = useHealth(ctx.actor);
   const profiles = useMemo(() => profilesResp.data?.profiles || [], [profilesResp.data]);
@@ -242,7 +244,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         profileFields: { leads: collectLeads, accounts: collectAccts },
         leadCustomFields: leads?.custom || [],
       };
-    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "create", ...body }) }).catch(() => null);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "create", companyProfileId: forProfile?.id || "own", ...body }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
     if (!r?.ok) {
@@ -355,6 +357,24 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-slate-900">{journey === "enrich" ? "Enrich existing data" : "Create a new list"}</h1>
         <p className="text-[13.5px] text-slate-500 mt-1">{journey === "enrich" ? "Upload your companies or people. Harvin fills the gaps, scores each company and finds the right people." : "Describe the companies you want. Harvin finds and scores them, then finds the people you choose."}</p>
       </div>
+      {company.profiles.length > 1 && !runId && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-slate-200 bg-white px-4 py-3">
+          <span className="text-[13px] font-medium text-slate-700">Building this list for</span>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Company this list is for">
+            {company.profiles.map((p) => {
+              const on = forProfile?.id === p.id;
+              return (
+                <button key={p.id} type="button" role="radio" aria-checked={on} onClick={() => setForCompany(p.id)} disabled={!p.context.overview}
+                  title={p.context.overview ? undefined : "Fill in this Company Profile first"}
+                  className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed",
+                    on ? "border-[#C94C1E] bg-[#C94C1E]/10 text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900")}>
+                  {on && <Check size={13} strokeWidth={2.5} />}{p.own ? `${p.name} (you)` : p.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <Stepper steps={steps} step={step} maxStep={maxStep} locked={!!runId} openFrom={journey === "generate" ? 2 : Infinity} onGo={(i) => (runId ? (setStep(i), window.scrollTo({ top: 0, behavior: "smooth" })) : goTo(i))} />
 
@@ -456,7 +476,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     {range(final.storesMin, final.storesMax) && <Row k="Store count" v={range(final.storesMin, final.storesMax)} />}
                     {final.categories.length > 0 && <Row k="Category" v={final.categories.join(", ")} />}
                     {addons.length > 0 && <Row k="Premium columns" v={<>{addonLabels.join(", ")}<br /><span className="text-slate-500 text-[12.5px]">{addons.map((k) => `${ACCOUNT_FIELDS.find((f) => f.key === k)?.label} ${premiumPrice(k)}`).join(" + ")} credit{addons.reduce((n, k) => n + premiumPrice(k), 0) === 1 ? "" : "s"} per account where a value is found.</span></>} />}
-                    <Row k="Your company" v={<>{company.context.overview}<br /><span className="text-slate-500 text-[12.5px]">From your Company Profile.</span></>} />
+                    <Row k={forProfile && !forProfile.own ? "Built for" : "Your company"} v={<>{forProfile && !forProfile.own ? <><span className="font-medium">{forProfile.name}</span><br />{forProfile.context.overview}</> : company.context.overview}<br /><span className="text-slate-500 text-[12.5px]">From the Company Profile.</span></>} />
                   </dl>
                 </Section>
 
@@ -489,7 +509,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                   <>
                     <Row k="Accounts" v="Every company that matches your Target Profile, each scored 0–100. Companies already found by earlier lists for this Target Profile are skipped." />
                     <Row k="Leads" v="None yet. After Harvin finds and scores the accounts, you pick the ones you want and choose the job titles, people location and lead details." />
-                    <Row k="Excluded" v="Current clients, Do Not Contact and your own company" />
+                    <Row k="Excluded" v="Active customers, existing domains, Do Not Contact and your own company" />
                   </>
                 )}
                 <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}${phoneGaps ? `, plus ${CREDIT_RATES.phone} per phone found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `Finding accounts and leads is free. Premium columns cost per account where a value is found: Category, Business Model, MAU and Annual Revenue ${CREDIT_RATES.premiumField} credit; Store Count and Funding Stage ${CREDIT_RATES.premiumFieldHigh} credits. Nothing is charged when nothing is found.` : addons.length ? `Finding accounts and leads is free. Your premium criteria (${addonLabels.join(", ")}) cost credits per account where a value is found. The list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts to start.` : "Finding accounts and leads is free. Add more columns later from the list with Enrich more columns."}</span></>} />

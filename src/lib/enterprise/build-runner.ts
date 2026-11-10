@@ -125,7 +125,7 @@ async function personasFor(run: Run) {
   return personas;
 }
 
-type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string };
+type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string; companyName?: string; domain?: string };
 type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "phones" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
@@ -234,7 +234,8 @@ function icpBody(run: Run, companyName: string) {
   return body;
 }
 
-async function companyMeta(companyId: string) {
+async function companyMeta(companyId: string, ctx?: Ctx) {
+  if (ctx?.companyName) return { name: ctx.companyName, domain: normalizeDomain(ctx.domain || "") };
   const c = await EnterpriseCompany.findOne({ companyId }).select("name domain").lean<{ name?: string; domain?: string } | null>();
   return { name: c?.name || "", domain: normalizeDomain(c?.domain || "") };
 }
@@ -853,7 +854,7 @@ async function analyse(run: Run) {
 
 async function applyExclusions(run: Run) {
   const ctx = run.context || {};
-  const meta = await companyMeta(run.companyId);
+  const meta = await companyMeta(run.companyId, run.context);
   const tokens = (s?: string) => String(s || "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
   const clients = tokens(ctx.clients);
   const dnc = tokens(ctx.dnc);
@@ -870,7 +871,7 @@ async function applyExclusions(run: Run) {
     const nk = nameKey(a.name);
     const f = (k: string) => String(a.input[k] || a.enriched[k] || a.estimated[k] || "");
     const reason = a.domain === meta.domain ? "Your own company"
-      : clientDomains.has(a.domain) || clientNames.has(nk) ? "Current client"
+      : clientDomains.has(a.domain) || clientNames.has(nk) ? "Active customer"
         : dncDomains.has(a.domain) || dncNames.has(nk) ? "Do Not Contact"
           : lists.reasonFor({ domain: a.domain, name: a.name || f("company_name"), industry: f("industry"), country: f("country") || f("location"), employees: f("employee_count"), revenue: f("annual_revenue") });
     if (reason) { ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason } } } }); n += 1; }
@@ -1071,7 +1072,7 @@ export async function advance(runId: string): Promise<void> {
   }
   try {
     if (run.status === "queued") { run.status = "running"; await save(run, { startedAt: new Date() }); }
-    const meta = await companyMeta(run.companyId);
+    const meta = await companyMeta(run.companyId, run.context);
     const stage = run.stages.find((s) => s.status === "pending" || s.status === "running");
     if (!stage) { await finish(run); return; }
 

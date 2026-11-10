@@ -10,7 +10,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
-import { navAllowed } from "@/lib/enterprise/modules";
+import { DATA_BUILDING_ONLY, navAllowed } from "@/lib/enterprise/modules";
+import { DB_SECTIONS, dbHref, dbSectionOf } from "@/lib/enterprise/db-nav";
 import { useSidebar } from "@/lib/sidebar-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
@@ -21,12 +22,16 @@ import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
 import { HARVIN_LOGO } from "@/lib/base-path";
 
 type Sub = { label: string; href: string; match: (path: string, q: URLSearchParams) => boolean };
-type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string) => boolean; subs?: Sub[] };
+type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string, q: URLSearchParams) => boolean; subs?: Sub[]; gate?: string };
 
+const ROLE_LABEL = DATA_BUILDING_ONLY ? "Member" : "SDR";
 const starts = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
-export const SDR_NAV: Item[] = [
+const DB_ITEMS: Item[] = DB_SECTIONS.map((s) => ({ key: `db-${s.tab}`, label: s.label, href: dbHref(s.tab), icon: s.icon, gate: "database", match: (p, q) => dbSectionOf(p, q) === s.tab }));
+
+const ALL_NAV: Item[] = [
   { key: "home", label: "Home", href: "/", icon: Home, match: (p) => p === "/" },
+  ...(DATA_BUILDING_ONLY ? DB_ITEMS : []),
   {
     key: "inbox", label: "Inbox", href: "/inbox", icon: InboxIcon, match: (p) => starts(p, "/inbox"),
     subs: [
@@ -44,7 +49,7 @@ export const SDR_NAV: Item[] = [
     ],
   },
   { key: "tal", label: "Target List", href: "/active-tal", icon: Target, match: (p) => starts(p, "/active-tal") },
-  { key: "intelligence", label: "Intelligence", href: "/signals", icon: Radio, match: (p) => starts(p, "/signals") },
+  { key: "intelligence", label: DATA_BUILDING_ONLY ? "Account Intelligence" : "Intelligence", href: "/signals", icon: Radio, match: (p) => starts(p, "/signals") },
   { key: "tasks", label: "Tasks", href: "/tasks", icon: ClipboardList, match: (p) => starts(p, "/tasks") },
   {
     key: "campaigns", label: "Campaigns", href: "/campaigns", icon: Megaphone, match: (p) => starts(p, "/campaigns"),
@@ -61,6 +66,8 @@ export const SDR_NAV: Item[] = [
   { key: "leaderboard", label: "LeaderBoard", href: "/leaderboard", icon: Trophy, match: (p) => starts(p, "/leaderboard") },
 ];
 
+export const SDR_NAV: Item[] = ALL_NAV.filter((i) => !(DATA_BUILDING_ONLY && i.key === "database"));
+
 function SidebarNav({ collapsed }: { collapsed: boolean }) {
   const modules = useModules();
   const pathname = usePathname() || "/";
@@ -69,9 +76,9 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   return (
     <nav className="flex-1 overflow-y-auto py-2 px-3 space-y-0.5">
       {SDR_NAV.map((item) => {
-        const on = item.match(pathname);
+        const on = item.match(pathname, q);
         const Icon = item.icon;
-        if (!navAllowed(modules, item.key)) return null;
+        if (!navAllowed(modules, item.gate || item.key, "sdr")) return null;
         return (
           <div key={item.key}>
             <Link href={item.href} title={collapsed ? item.label : undefined}
@@ -142,7 +149,7 @@ function Sidebar({ viewing, onExitView }: { viewing: SdrView | null; onExitView:
           {!collapsed && (
             <span className="leading-tight">
               <span className="block text-[20px] font-bold text-white tracking-tight">Harvin</span>
-              <span className="block text-[11px] text-slate-400 -mt-0.5">SDR</span>
+              <span className="block text-[11px] text-slate-400 -mt-0.5">{ROLE_LABEL}</span>
             </span>
           )}
         </Link>
@@ -159,12 +166,12 @@ function Sidebar({ viewing, onExitView }: { viewing: SdrView | null; onExitView:
       )}
       <Suspense fallback={<div className="flex-1" />}><SidebarNav collapsed={collapsed} /></Suspense>
       <div className={cx("border-t border-white/10 py-4 flex items-center", collapsed ? "flex-col gap-2 px-2" : "gap-3 px-4")}>
-        <Link href="/profile" className={cx("flex items-center gap-3 min-w-0", !collapsed && "flex-1")} title={collapsed ? `${shownName} · SDR` : undefined}>
+        <Link href="/profile" className={cx("flex items-center gap-3 min-w-0", !collapsed && "flex-1")} title={collapsed ? `${shownName} · ${ROLE_LABEL}` : undefined}>
           <Avatar name={name} size={collapsed ? 36 : 40} />
           {!collapsed && (
             <span className="min-w-0">
               <span className="block text-[14px] font-semibold text-white truncate">{shownName}</span>
-              <span className="block text-[12px] text-slate-400">SDR</span>
+              <span className="block text-[12px] text-slate-400">{ROLE_LABEL}</span>
             </span>
           )}
         </Link>
@@ -194,13 +201,13 @@ function TopBar() {
   const name = user?.name || user?.email || "";
   return (
     <header className="h-[64px] shrink-0 px-8 flex items-center gap-4">
-      <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/accounts?q=${encodeURIComponent(q.trim())}`); }}
+      {DATA_BUILDING_ONLY ? <span className="flex-1" /> : <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/accounts?q=${encodeURIComponent(q.trim())}`); }}
         className="flex items-center gap-2.5 h-11 w-full max-w-[640px] px-4 rounded-xl border border-slate-200 bg-white">
         <Search size={17} className="text-slate-400" />
         <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for accounts, contacts, campaigns, meetings..."
           className="flex-1 min-w-0 bg-transparent text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
         <kbd className="hidden @min-[700px]:inline text-[11px] text-slate-400 border border-slate-200 rounded px-1.5 py-0.5">⌘ K</kbd>
-      </form>
+      </form>}
       <div className="ml-auto flex items-center gap-3">
         {DATA_PAGE.test(pathname) && <CreditsPill />}
         <NotificationBell />
@@ -250,7 +257,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
       ) : (
         <div className="px-2 pb-3 mb-2 border-b border-slate-200">
           <h1 className="text-[16px] font-bold text-slate-900 tracking-tight truncate" title={viewing.name}>{viewing.name}</h1>
-          <p className="text-[11px] text-slate-400 mt-0.5 truncate">SDR workspace</p>
+          <p className="text-[11px] text-slate-400 mt-0.5 truncate">{DATA_BUILDING_ONLY ? "Member workspace" : "SDR workspace"}</p>
           <div className="mt-2 flex items-center gap-1 flex-wrap">
             <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Handled by</span>
             <span className="inline-flex items-center px-1.5 py-0 bg-violet-50 border border-violet-200 text-violet-700 rounded text-[10px] font-semibold">{user?.name || "You"}</span>
@@ -261,8 +268,8 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
       <nav className="space-y-0.5">
         {SDR_NAV.map((item) => {
           const Icon = item.icon;
-          const on = item.match(pathname);
-          if (!navAllowed(modules, item.key)) return null;
+          const on = item.match(pathname, q);
+          if (!navAllowed(modules, item.gate || item.key, "sdr")) return null;
           if (collapsed) {
             return (
               <Link key={item.key} href={item.href} title={item.label}
@@ -305,7 +312,7 @@ export default function SdrShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname() || "/";
-  const blocked = useModuleGate(pathname, SDR_NAV, "home");
+  const blocked = useModuleGate(pathname, SDR_NAV, "home", user?.entRole === "ae" ? "" : "sdr");
   const viewing = useSdrView(user?.email);
   const moved = useRef(false);
   const asAe = user?.entRole === "ae";

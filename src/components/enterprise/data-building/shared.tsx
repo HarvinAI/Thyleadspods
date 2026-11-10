@@ -20,7 +20,7 @@ export type Summary = {
 };
 
 export type AccountRow = {
-  projectId: string; domain: string; name: string; owner: string; industry: string; location: string; country: string;
+  projectId: string; domain: string; name: string; owner: string; assignedTo?: string; industry: string; location: string; country: string;
   employees: string; revenue: string; tech: string[]; leads: number; stage: string;
   score: number | null; confidence: Confidence | null; status: FitStatus | null; missing: string[]; reason?: string;
   state: "candidate" | "active" | "rejected" | "archived" | null; priority: TalPriority | null;
@@ -164,7 +164,7 @@ export function ScorePill({ n, size = 40, reason }: { n: number | null; size?: n
   const stroke = 3;
   const r = (size - stroke) / 2 - 0.5;
   const c = 2 * Math.PI * r;
-  const tone = v >= 80 ? { ring: "#16A34A", text: "text-emerald-700", bg: "#F0FDF4" } : v >= 60 ? { ring: "#D97706", text: "text-amber-700", bg: "#FFFBEB" } : { ring: "#DC2626", text: "text-rose-700", bg: "#FEF2F2" };
+  const tone = v >= 80 ? { ring: "#16A34A", text: "text-emerald-700" } : v >= 60 ? { ring: "#D97706", text: "text-amber-700" } : { ring: "#DC2626", text: "text-rose-700" };
   return (
     <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }} aria-label={`Fit ${v}`} tabIndex={reason !== undefined ? 0 : undefined}
       onMouseEnter={(e) => { if (reason === undefined) return; const r = e.currentTarget.getBoundingClientRect(); setTip({ x: r.left + r.width / 2, y: r.top, below: r.top < 170 }); }}
@@ -172,7 +172,7 @@ export function ScorePill({ n, size = 40, reason }: { n: number | null; size?: n
       onFocus={(e) => { if (reason === undefined) return; const r = e.currentTarget.getBoundingClientRect(); setTip({ x: r.left + r.width / 2, y: r.top, below: r.top < 170 }); }}
       onBlur={() => setTip(null)}>
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill={tone.bg} stroke="#E2E8F0" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill={tone.ring} fillOpacity={0.12} stroke={tone.ring} strokeOpacity={0.22} strokeWidth={stroke} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={tone.ring} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
       </svg>
       <span className={cx("absolute inset-0 grid place-items-center tabular-nums font-bold tracking-tight", tone.text)} style={{ fontSize: v === 100 ? size * 0.3 : size * 0.34 }}>{v}</span>

@@ -37,11 +37,11 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
 
   const requested = String(body.role || "sdr").trim().toLowerCase();
-  const targetRole: EnterpriseRole = DATA_BUILDING_ONLY ? "ent_admin" : requested === "ae" ? "ae" : "sdr";
+  const targetRole: EnterpriseRole = DATA_BUILDING_ONLY ? (requested === "ent_admin" ? "ent_admin" : "sdr") : requested === "ae" ? "ae" : "sdr";
   const actor = await canInviteToCompany(String(body.actor || "").toLowerCase().trim(), targetRole);
   if (!actor) {
     return NextResponse.json({
-      error: targetRole === "ent_admin"
+      error: targetRole === "ent_admin" || DATA_BUILDING_ONLY
         ? "Only a workspace admin can invite people"
         : targetRole === "ae"
         ? "Only the workspace admin or an SDR can add an account executive"
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Pick account executives from this company" }, { status: 400 });
       }
       reportsToAes = wanted;
-    } else if (!existing) {
+    } else if (!existing && !DATA_BUILDING_ONLY) {
       const anyAe = await UserModel.exists({ companyId: actor.companyId, accountType: "enterprise", entRole: "ae" });
       if (anyAe) return NextResponse.json({ error: "Choose at least one account executive this SDR reports to" }, { status: 400 });
     }
@@ -131,8 +131,8 @@ export async function POST(req: NextRequest) {
       <h1 style="margin:6px 0 0;font-size:22px;font-weight:700">You've been added to the team</h1>
     </div>
     <div style="padding:24px 28px">
-      <p style="margin:0 0 12px">${escapeHtml(actor.name || actor.email)} has added you to <strong>${escapeHtml(companyName)}</strong> on Harvin as ${targetRole === "ent_admin" ? "an admin" : targetRole === "ae" ? "an Account Executive" : "an SDR"}${region && targetRole !== "ent_admin" ? ` for ${escapeHtml(region)}` : ""}.</p>
-      ${monthlyTarget && targetRole !== "ent_admin" ? `<p style="margin:0 0 12px">Your monthly target is <strong>${monthlyTarget}</strong> meetings${region ? ` for <strong>${escapeHtml(region)}</strong>` : ""}.</p>` : ""}
+      <p style="margin:0 0 12px">${escapeHtml(actor.name || actor.email)} has added you to <strong>${escapeHtml(companyName)}</strong> on Harvin as ${targetRole === "ent_admin" ? "an admin" : DATA_BUILDING_ONLY ? "a member" : targetRole === "ae" ? "an Account Executive" : "an SDR"}${region && targetRole !== "ent_admin" && !DATA_BUILDING_ONLY ? ` for ${escapeHtml(region)}` : ""}.</p>
+      ${monthlyTarget && targetRole !== "ent_admin" && !DATA_BUILDING_ONLY ? `<p style="margin:0 0 12px">Your monthly target is <strong>${monthlyTarget}</strong> meetings${region ? ` for <strong>${escapeHtml(region)}</strong>` : ""}.</p>` : ""}
       <p style="margin:0 0 18px"><a href="${url}" style="display:inline-block;background:#C94C1E;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:8px">Set up your account &rarr;</a></p>
       <p style="margin:0;font-size:11px;font-family:ui-monospace,Menlo,monospace;color:#475569;word-break:break-all">${url}</p>
     </div>

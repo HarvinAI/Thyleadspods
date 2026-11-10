@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Briefcase, Building, Check, Globe, Loader2, Pencil, Plus, ShieldBan, Trash2, Trophy, Users } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
-import { Label, Section } from "@/components/enterprise/data-building/icp-form";
+import { Logo } from "@/components/enterprise/head/accounts/data";
+import { fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
 export type CompanyCtx = {
@@ -13,7 +15,9 @@ export type CompanyCtx = {
 };
 export const EMPTY_CTX: CompanyCtx = { overview: "", products: "", won: "", lost: "", clients: "", dnc: "", leadTargets: "", topTitles: "", seniority: "", leadRegions: "", leadAvoid: "", pitch: "" };
 const SENIORITY = ["Founder / Owner", "C-Level", "VP", "Head", "Director", "Manager"];
-export type CtxResp = { context: Partial<CompanyCtx>; company: { name: string; domain: string }; projects: Array<{ id: string; clientName: string }>; head: boolean };
+const SCORED: Array<keyof CompanyCtx> = ["overview", "products", "leadTargets", "topTitles", "seniority", "leadRegions", "leadAvoid", "pitch", "won", "lost"];
+export type CompanyProfileRow = { id: string; own: boolean; name: string; domain: string; context: CompanyCtx; updatedAt: string | null; createdBy: string };
+export type CtxResp = { context: Partial<CompanyCtx>; company: { name: string; domain: string }; projects: Array<{ id: string; clientName: string }>; head: boolean; profiles?: CompanyProfileRow[] };
 
 export function useCompanyContext(actor: string, version = 0) {
   const [data, setData] = useState<CtxResp | null>(null);
@@ -25,73 +29,452 @@ export function useCompanyContext(actor: string, version = 0) {
     return () => { off = true; };
   }, [actor, version]);
   const context: CompanyCtx = { ...EMPTY_CTX, ...(Object.fromEntries(Object.entries(data?.context || {}).filter(([k]) => k in EMPTY_CTX)) as Partial<CompanyCtx>) };
-  return { data, context, ready: !!data, filled: !!context.overview.trim() };
+  return { data, context, ready: !!data, filled: !!context.overview.trim(), profiles: data?.profiles || [] };
 }
 
-function Area({ label, hint, value, onChange, placeholder, rows = 3, required, error }: { label: string; hint?: string; value: string; onChange: (v: string) => void; placeholder: string; rows?: number; required?: boolean; error?: string }) {
+const fieldCls = "w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 disabled:opacity-70";
+
+function Field({ label, hint, required, error, children }: { label: string; hint?: string; required?: boolean; error?: string; children: ReactNode }) {
   return (
     <div>
-      <Label required={required} hint={hint}>{label}</Label>
-      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder}
-        className={cx("w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] resize-y focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15", error ? "border-rose-300" : "border-slate-300")} />
+      <p className="text-[13px] font-medium text-slate-800">{label}{required && <span className="text-rose-500 ml-0.5">*</span>}</p>
+      {hint && <p className="text-[12px] text-slate-500 mt-0.5">{hint}</p>}
+      <div className="mt-2">{children}</div>
       {error && <p className="text-[12.5px] text-rose-600 mt-1.5">{error}</p>}
     </div>
   );
 }
 
-export function CompanyFields({ value, onChange, companyName, error }: { value: CompanyCtx; onChange: (v: CompanyCtx) => void; companyName?: string; error?: string }) {
-  const set = (k: keyof CompanyCtx) => (v: string) => onChange({ ...value, [k]: v });
+function Area({ label, hint, value, onChange, placeholder, rows = 3, required, error, disabled }: { label: string; hint?: string; value: string; onChange: (v: string) => void; placeholder: string; rows?: number; required?: boolean; error?: string; disabled?: boolean }) {
   return (
-    <div className="space-y-5">
-      <Section title="About your company" sub={`This is about your own business${companyName ? ` (${companyName})` : ""}, not the companies you want to sell to.`}>
-        <div className="space-y-5">
-          <Area required label="What does your company do?" hint="Your products or services in a sentence or two." value={value.overview} onChange={set("overview")} error={error}
-            placeholder="We run an outbound sales platform that books meetings for B2B teams." />
-          <Area label="What do you sell, and to whom?" value={value.products} onChange={set("products")} rows={2}
-            placeholder="Managed SDR service and a TAL builder for mid-market SaaS and fintech companies." />
+    <Field label={label} hint={hint} required={required} error={error}>
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder} disabled={disabled}
+        className={cx(fieldCls, "resize-y leading-relaxed", error ? "border-rose-300" : "border-slate-200")} />
+    </Field>
+  );
+}
+
+function Group({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+  return (
+    <section className="grid grid-cols-1 @min-[980px]:grid-cols-[220px_minmax(0,1fr)] gap-x-8 gap-y-3 py-7 border-t border-slate-200 first:border-t-0 first:pt-0">
+      <div>
+        <h3 className="text-[14.5px] font-semibold text-slate-900">{title}</h3>
+        <p className="text-[12.5px] leading-relaxed text-slate-500 mt-1">{sub}</p>
+      </div>
+      <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-5">{children}</div>
+    </section>
+  );
+}
+
+export function CompanyFields({ value, onChange, companyName, error, own = true, disabled }: { value: CompanyCtx; onChange: (v: CompanyCtx) => void; companyName?: string; error?: string; own?: boolean; disabled?: boolean }) {
+  const set = (k: keyof CompanyCtx) => (v: string) => onChange({ ...value, [k]: v });
+  const who = own ? "your company" : companyName || "this company";
+  return (
+    <div>
+      <Group title="The business" sub={own ? `About your own business${companyName ? ` (${companyName})` : ""}, not the companies you sell to.` : `About ${who} itself, not the companies it sells to.`}>
+        <Area required label={`What does ${who} do?`} hint="Products or services in a sentence or two." value={value.overview} onChange={set("overview")} error={error} disabled={disabled}
+          placeholder="We run an outbound sales platform that books meetings for B2B teams." />
+        <Area label="What does it sell, and to whom?" value={value.products} onChange={set("products")} rows={2} disabled={disabled}
+          placeholder="Managed SDR service and a TAL builder for mid-market SaaS and fintech companies." />
+      </Group>
+      <Group title="People to target" sub="Who to reach and who replies. Harvin uses this to pick the right people at every company.">
+        <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
+          <Area label="Who to reach out to" hint="Roles, functions or departments." value={value.leadTargets} onChange={set("leadTargets")} disabled={disabled}
+            placeholder="Heads of Sales and Marketing, Founders, RevOps leaders" />
+          <Area label="Titles that reply most" hint="Best-performing titles, most responsive first." value={value.topTitles} onChange={set("topTitles")} disabled={disabled}
+            placeholder={"VP Sales\nHead of Growth\nFounder"} />
         </div>
-      </Section>
-      <Section title="People you target" sub="Who you reach out to and who responds. Harvin uses this to pick the right people at every company.">
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-5">
-            <Area label="Who do you usually reach out to?" hint="Roles, functions or departments." value={value.leadTargets} onChange={set("leadTargets")}
-              placeholder="Heads of Sales and Marketing, Founders at early-stage companies, RevOps leaders" />
-            <Area label="Which titles reply or book meetings most?" hint="Your best-performing titles, most responsive first." value={value.topTitles} onChange={set("topTitles")}
-              placeholder={"VP Sales\nHead of Growth\nFounder"} />
+        <Field label="Seniority" hint="Pick every level to sell to.">
+          <div className="flex flex-wrap gap-2">
+            {SENIORITY.map((lvl) => {
+              const list = value.seniority.split(",").map((x) => x.trim()).filter(Boolean);
+              const on = list.includes(lvl);
+              return (
+                <button key={lvl} type="button" aria-pressed={on} disabled={disabled} onClick={() => onChange({ ...value, seniority: (on ? list.filter((x) => x !== lvl) : [...list, lvl]).join(", ") })}
+                  className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] font-medium transition-colors disabled:opacity-60",
+                    on ? "border-[#C94C1E] bg-[#C94C1E]/10 text-[#C94C1E]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900")}>
+                  {on && <Check size={13} strokeWidth={2.5} />}{lvl}
+                </button>
+              );
+            })}
           </div>
-          <div>
-            <Label hint="Pick every level you sell to.">Seniority you target</Label>
-            <div className="flex flex-wrap gap-2">
-              {SENIORITY.map((lvl) => {
-                const list = value.seniority.split(",").map((x) => x.trim()).filter(Boolean);
-                const on = list.includes(lvl);
-                return (
-                  <button key={lvl} type="button" aria-pressed={on} onClick={() => onChange({ ...value, seniority: (on ? list.filter((x) => x !== lvl) : [...list, lvl]).join(", ") })}
-                    className={cx("h-9 px-3.5 rounded-lg border text-[13px] font-medium", on ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{lvl}</button>
-                );
-              })}
+        </Field>
+        <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
+          <Area label="Where they're based" hint="Countries or regions." value={value.leadRegions} onChange={set("leadRegions")} rows={2} placeholder="India, United States, Singapore" disabled={disabled} />
+          <Area label="Who to avoid" hint="Titles or roles that never convert." value={value.leadAvoid} onChange={set("leadAvoid")} rows={2} placeholder="Interns, recruiters, junior engineers" disabled={disabled} />
+        </div>
+        <Area label="What gets them to reply" hint="Pain points, offers or messages that work best." value={value.pitch} onChange={set("pitch")} rows={2} disabled={disabled}
+          placeholder="Pipeline coverage before quarter-end; 15+ meetings a month without hiring SDRs" />
+      </Group>
+      <Group title="Deal history" sub="Helps Harvin tell good fits from bad ones.">
+        <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
+          <Area label="Deals won" hint="Customers converted and what they share." value={value.won} onChange={set("won")} disabled={disabled} placeholder="Razorpay, Chargebee: Series B+ SaaS with 200–2,000 staff." />
+          <Area label="Deals lost" hint="Companies that didn't convert, and why." value={value.lost} onChange={set("lost")} disabled={disabled} placeholder="Startups under 20 people; too small for outbound." />
+        </div>
+      </Group>
+      <Group title="Never recommend" sub="Names or domains, one per line. Lists built for this company skip them.">
+        <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
+          <Area label="Active customers" value={value.clients} onChange={set("clients")} rows={4} placeholder={"acme.com\nGlobex"} disabled={disabled} />
+          <Area label="Do Not Contact" value={value.dnc} onChange={set("dnc")} rows={4} placeholder={"competitor.com\nOldPartner Inc"} disabled={disabled} />
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+const filledOf = (c: CompanyCtx) => SCORED.filter((k) => c[k].trim()).length;
+
+async function post(actor: string, body: Record<string, unknown>) {
+  const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }) }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  return { ok: !!r?.ok, json: j as Record<string, unknown> };
+}
+
+type FieldDef = { k: keyof CompanyCtx; label: string; hint?: string; placeholder: string; rows?: number; kind?: "chips" | "list" };
+type SectionDef = { key: string; title: string; sub: string; icon: LucideIcon; wide?: boolean; fields: FieldDef[] };
+
+const SECTIONS: SectionDef[] = [
+  { key: "business", title: "The business", sub: "What the company does and what it sells", icon: Briefcase, wide: true, fields: [
+    { k: "overview", label: "What it does", placeholder: "We run an outbound sales platform that books meetings for B2B teams.", rows: 3 },
+    { k: "products", label: "What it sells, and to whom", placeholder: "Managed SDR service and a TAL builder for mid-market SaaS and fintech companies.", rows: 2 },
+  ] },
+  { key: "people", title: "People to target", sub: "Who Harvin looks for at every company", icon: Users, fields: [
+    { k: "leadTargets", label: "Who to reach out to", hint: "Roles, functions or departments.", placeholder: "Heads of Sales and Marketing, Founders, RevOps leaders" },
+    { k: "topTitles", label: "Titles that reply most", hint: "Most responsive first.", placeholder: "VP Sales\nHead of Growth\nFounder" },
+    { k: "seniority", label: "Seniority", placeholder: "", kind: "chips" },
+    { k: "leadRegions", label: "Where they're based", placeholder: "India, United States, Singapore", rows: 2 },
+    { k: "leadAvoid", label: "Who to avoid", placeholder: "Interns, recruiters, junior engineers", rows: 2 },
+    { k: "pitch", label: "What gets them to reply", placeholder: "Pipeline coverage before quarter-end", rows: 2 },
+  ] },
+  { key: "deals", title: "Deal history", sub: "Helps Harvin tell good fits from bad ones", icon: Trophy, fields: [
+    { k: "won", label: "Deals won", hint: "Customers converted and what they share.", placeholder: "Razorpay, Chargebee: Series B+ SaaS with 200–2,000 staff." },
+    { k: "lost", label: "Deals lost", hint: "Companies that didn't convert, and why.", placeholder: "Startups under 20 people; too small for outbound." },
+  ] },
+  { key: "never", title: "Never recommend", sub: "Lists built for this company skip these", icon: ShieldBan, fields: [
+    { k: "clients", label: "Active customers", placeholder: "acme.com\nGlobex", rows: 4, kind: "list" },
+    { k: "dnc", label: "Do Not Contact", placeholder: "competitor.com\nOldPartner Inc", rows: 4, kind: "list" },
+  ] },
+];
+
+const tokensOf = (s: string) => s.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+
+function ValueView({ f, value }: { f: FieldDef; value: string }) {
+  if (!value.trim()) return <p className="text-[13.5px] text-slate-400">Not added yet</p>;
+  if (f.kind === "chips" || f.kind === "list") {
+    const items = tokensOf(value);
+    const shown = items.slice(0, f.kind === "list" ? 8 : 20);
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {shown.map((x) => <span key={x} className="inline-flex items-center h-6 px-2 rounded-md bg-slate-100 text-[12.5px] text-slate-700">{x}</span>)}
+        {items.length > shown.length && <span className="inline-flex items-center h-6 px-2 text-[12.5px] text-slate-500">and {(items.length - shown.length).toLocaleString()} more</span>}
+      </div>
+    );
+  }
+  return <LongText value={value} />;
+}
+
+function LongText({ value }: { value: string }) {
+  const [open, setOpen] = useState(false);
+  const long = value.length > 360 || value.split("\n").length > 6;
+  return (
+    <div>
+      <p className={cx("text-[14px] leading-relaxed text-slate-800 whitespace-pre-line break-words", long && !open && "line-clamp-6")}>{value}</p>
+      {long && <button type="button" onClick={() => setOpen(!open)} className="mt-1.5 text-[12.5px] font-medium text-[#C94C1E] hover:underline">{open ? "Show less" : "Show more"}</button>}
+    </div>
+  );
+}
+
+function FieldEdit({ f, value, onChange, error }: { f: FieldDef; value: string; onChange: (v: string) => void; error?: string }) {
+  if (f.kind === "chips") {
+    const list = tokensOf(value);
+    return (
+      <div className="flex flex-wrap gap-2">
+        {SENIORITY.map((lvl) => {
+          const on = list.includes(lvl);
+          return (
+            <button key={lvl} type="button" aria-pressed={on} onClick={() => onChange((on ? list.filter((x) => x !== lvl) : [...list, lvl]).join(", "))}
+              className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] font-medium transition-colors",
+                on ? "border-[#C94C1E] bg-[#C94C1E]/10 text-[#C94C1E]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900")}>
+              {on && <Check size={13} strokeWidth={2.5} />}{lvl}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <>
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={f.rows || 3} placeholder={f.placeholder}
+        className={cx(fieldCls, "resize-y leading-relaxed", error ? "border-rose-300" : "border-slate-200")} />
+      {error && <p className="text-[12.5px] text-rose-600 mt-1.5">{error}</p>}
+    </>
+  );
+}
+
+function SectionCard({ s, value, editing, readOnly, busy, onEdit, onCancel, onSave }: {
+  s: SectionDef; value: CompanyCtx; editing: boolean; readOnly: boolean; busy: boolean;
+  onEdit: () => void; onCancel: () => void; onSave: (v: CompanyCtx) => void;
+}) {
+  const [draft, setDraft] = useState<CompanyCtx>(value);
+  const [error, setError] = useState("");
+  const Icon = s.icon;
+  const filled = s.fields.filter((f) => value[f.k].trim()).length;
+  return (
+    <section className={cx("bg-white rounded-xl border transition-colors min-w-0", editing ? "border-[#C94C1E]/50 ring-4 ring-[#C94C1E]/[0.06]" : "border-slate-200")}>
+      <header className="flex items-center gap-3 px-5 pt-4 pb-3">
+        <span className="grid place-items-center w-9 h-9 rounded-lg bg-slate-100 text-slate-600 shrink-0"><Icon size={17} strokeWidth={1.8} /></span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[14.5px] font-semibold text-slate-900">{s.title}</h3>
+          <p className="text-[12.5px] text-slate-500 truncate">{s.sub}</p>
+        </div>
+        {!editing && <span className="hidden @min-[560px]:inline text-[12px] text-slate-400 tabular-nums">{filled}/{s.fields.length}</span>}
+        {!editing && !readOnly && (
+          <button type="button" onClick={onEdit}
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"><Pencil size={13} />Edit</button>
+        )}
+      </header>
+      <div className={cx("px-5 pb-5 grid gap-x-8 gap-y-4", s.fields.length > 2 ? "grid-cols-1 @min-[1400px]:grid-cols-2" : s.wide ? "grid-cols-1 @min-[900px]:grid-cols-2" : "grid-cols-1")}>
+        {s.fields.map((f) => (
+          <div key={f.k} className={cx("min-w-0", f.kind === "chips" && "@min-[1400px]:col-span-2", !editing && "pt-3 border-t border-slate-100")}>
+            <p className="text-[12px] font-medium text-slate-500 mb-1.5">{f.label}{editing && f.k === "overview" && <span className="text-rose-500 ml-0.5">*</span>}{editing && f.hint && <span className="font-normal text-slate-400"> · {f.hint}</span>}</p>
+            {editing ? <FieldEdit f={f} value={draft[f.k]} onChange={(v) => { setDraft({ ...draft, [f.k]: v }); if (f.k === "overview" && v.trim()) setError(""); }} error={f.k === "overview" ? error : ""} /> : <ValueView f={f} value={value[f.k]} />}
+          </div>
+        ))}
+      </div>
+      {editing && (
+        <footer className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-100">
+          <button type="button" onClick={onCancel} className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="button" disabled={busy} onClick={() => { if (!draft.overview.trim()) { setError("Say what this company does."); return; } onSave(draft); }}
+            className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
+            {busy && <Loader2 size={14} className="animate-spin" />}Save
+          </button>
+        </footer>
+      )}
+    </section>
+  );
+}
+
+function Ring({ value }: { value: CompanyCtx }) {
+  const n = filledOf(value);
+  const r = 22, c = 2 * Math.PI * r;
+  return (
+    <div className="flex items-center gap-3">
+      <svg width="56" height="56" viewBox="0 0 56 56" className="-rotate-90 shrink-0" aria-hidden>
+        <circle cx="28" cy="28" r={r} fill="none" stroke="currentColor" strokeWidth="5" className="text-slate-100" />
+        <circle cx="28" cy="28" r={r} fill="none" stroke="#C94C1E" strokeWidth="5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - n / SCORED.length)} className="transition-[stroke-dashoffset] duration-500" />
+      </svg>
+      <div>
+        <p className="text-[15px] font-semibold text-slate-900 tabular-nums">{n} of {SCORED.length}</p>
+        <p className="text-[12px] text-slate-500">{n === SCORED.length ? "Profile complete" : "details filled"}</p>
+      </div>
+    </div>
+  );
+}
+
+function Switcher({ list, sel, head, onPick, onAdd }: { list: CompanyProfileRow[]; sel: string; head: boolean; onPick: (id: string) => void; onAdd: () => void }) {
+  return (
+    <div className="flex items-center gap-2 overflow-x-auto pb-1 -mb-1 mb-5" role="tablist" aria-label="Company profiles">
+      {list.map((p) => {
+        const on = p.id === sel;
+        return (
+          <button key={p.id} type="button" role="tab" aria-selected={on} onClick={() => onPick(p.id)}
+            className={cx("shrink-0 inline-flex items-center gap-2.5 h-11 pl-1.5 pr-4 rounded-xl border text-[13.5px] font-medium transition-colors",
+              on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300")}>
+            <Logo domain={p.domain} name={p.name} size={30} rounded="rounded-lg" />
+            <span className="max-w-[180px] truncate">{p.name}</span>
+            {p.own && <span className={cx("text-[11px] font-semibold", on ? "text-white/60" : "text-[#C94C1E]")}>You</span>}
+          </button>
+        );
+      })}
+      {head && (
+        <button type="button" onClick={onAdd}
+          className={cx("shrink-0 inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-dashed text-[13.5px] font-medium transition-colors",
+            sel === "new" ? "border-[#C94C1E] text-[#C94C1E] bg-[#C94C1E]/5" : "border-slate-300 text-slate-600 hover:border-slate-400 hover:text-slate-900")}>
+          <Plus size={15} />Add a client company
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Identity({ ctx, p, head, companyName, onSaved, onDeleted }: { ctx: Ctx; p: CompanyProfileRow; head: boolean; companyName: string; onSaved: () => void; onDeleted: () => void }) {
+  const [edit, setEdit] = useState(false);
+  const [name, setName] = useState(p.name);
+  const [domain, setDomain] = useState(p.domain);
+  const [busy, setBusy] = useState<"" | "save" | "delete">("");
+  const [confirmDel, setConfirmDel] = useState(false);
+  const title = p.own ? companyName || p.name : p.name;
+  async function save() {
+    if (!name.trim()) { ctx.say(false, "Give this company a name."); return; }
+    setBusy("save");
+    const r = await post(ctx.actor, { action: "saveContext", profileId: p.id, name, domain, context: p.context });
+    setBusy("");
+    ctx.say(r.ok, String(r.json.message || r.json.error || ""));
+    if (r.ok) { setEdit(false); onSaved(); }
+  }
+  async function remove() {
+    setBusy("delete");
+    const r = await post(ctx.actor, { action: "deleteCompanyProfile", profileId: p.id });
+    setBusy("");
+    setConfirmDel(false);
+    ctx.say(r.ok, String(r.json.message || r.json.error || ""));
+    if (r.ok) onDeleted();
+  }
+  const site = p.domain ? `https://${p.domain}` : "";
+  return (
+    <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white mb-5">
+      <div aria-hidden className="absolute inset-x-0 top-0 h-16 bg-[linear-gradient(90deg,rgba(201,76,30,0.10),rgba(201,76,30,0.02)_60%,transparent)]" />
+      <div className="relative flex flex-wrap items-center gap-x-6 gap-y-4 px-6 pt-6 pb-5">
+        <div className="rounded-2xl ring-4 ring-white bg-white"><Logo domain={p.domain} name={title} size={64} rounded="rounded-2xl" /></div>
+        <div className="min-w-0 flex-1">
+          {edit ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Company name" aria-label="Company name" className={cx(fieldCls, "h-9 py-0 w-56 border-slate-200")} />
+              <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="acme.com" aria-label="Website" className={cx(fieldCls, "h-9 py-0 w-48 border-slate-200")} />
+              <button type="button" onClick={() => { setEdit(false); setName(p.name); setDomain(p.domain); }} className="h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+              <button type="button" onClick={() => void save()} disabled={busy === "save"} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">{busy === "save" && <Loader2 size={13} className="animate-spin" />}Save</button>
             </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-[22px] font-semibold tracking-tight text-slate-900 truncate">{title}</h2>
+                <span className={cx("shrink-0 px-2 py-0.5 rounded-md text-[11.5px] font-medium", p.own ? "bg-[#C94C1E]/10 text-[#C94C1E]" : "bg-slate-100 text-slate-600")}>{p.own ? "Your company" : "Client"}</span>
+              </div>
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-500">
+                {site ? <a href={site} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-slate-900"><Globe size={13} />{p.domain}</a> : <span>No website added</span>}
+                {p.updatedAt && <span>Updated {fmtAgo(p.updatedAt)}</span>}
+                {!p.own && p.createdBy && <span>Added by {p.createdBy}</span>}
+              </p>
+            </>
+          )}
+        </div>
+        <Ring value={p.context} />
+        {!p.own && head && !edit && (
+          <div className="flex items-center gap-1.5">
+            {confirmDel ? (
+              <>
+                <span className="text-[12.5px] text-slate-600 mr-1">Delete this profile?</span>
+                <button type="button" onClick={() => setConfirmDel(false)} className="h-8 px-3 rounded-md border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">Keep</button>
+                <button type="button" onClick={() => void remove()} disabled={busy === "delete"} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-rose-600 text-white text-[12.5px] font-semibold hover:bg-rose-700 disabled:opacity-60">{busy === "delete" && <Loader2 size={13} className="animate-spin" />}Delete</button>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={() => setEdit(true)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"><Pencil size={13} />Rename</button>
+                <button type="button" onClick={() => setConfirmDel(true)} title="Delete this company profile" aria-label="Delete this company profile" className="grid place-items-center w-8 h-8 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={15} /></button>
+              </>
+            )}
           </div>
-          <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-5">
-            <Area label="Where are they based?" hint="Countries or regions." value={value.leadRegions} onChange={set("leadRegions")} rows={2} placeholder="India, United States, Singapore" />
-            <Area label="Who should Harvin avoid?" hint="Titles or roles that never convert." value={value.leadAvoid} onChange={set("leadAvoid")} rows={2} placeholder="Interns, recruiters, junior engineers" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NewCompany({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (id: string) => void; onCancel: () => void }) {
+  const [name, setName] = useState("");
+  const [domain, setDomain] = useState("");
+  const [context, setContext] = useState<CompanyCtx>({ ...EMPTY_CTX });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (!name.trim()) { setError("name"); return; }
+    if (!context.overview.trim()) { setError("overview"); return; }
+    setBusy(true);
+    const r = await post(ctx.actor, { action: "saveContext", profileId: "new", name, domain, context });
+    setBusy(false);
+    ctx.say(r.ok, String(r.json.message || r.json.error || ""));
+    if (r.ok) onSaved(String(r.json.id || ""));
+  }
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-5 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-5 mb-5">
+        <span className="grid place-items-center w-16 h-16 rounded-2xl bg-slate-100 text-slate-400"><Building size={26} /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[19px] font-semibold tracking-tight text-slate-900">Add a client company</h2>
+          <p className="text-[13px] text-slate-500 mt-0.5">Build lists for a client with their own customers, targets and exclusions.</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full @min-[1100px]:w-auto">
+          <div>
+            <input value={name} onChange={(e) => { setName(e.target.value); if (error === "name") setError(""); }} placeholder="Company name" aria-label="Company name" className={cx(fieldCls, "h-10 py-0 @min-[1100px]:w-56", error === "name" ? "border-rose-300" : "border-slate-200")} />
+            {error === "name" && <p className="text-[12px] text-rose-600 mt-1">Give this company a name.</p>}
           </div>
-          <Area label="What gets them to reply?" hint="Pain points, offers or messages that work best." value={value.pitch} onChange={set("pitch")} rows={2}
-            placeholder="Pipeline coverage before quarter-end; booking 15+ meetings a month without hiring SDRs" />
+          <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="Website, e.g. acme.com" aria-label="Website" className={cx(fieldCls, "h-10 py-0 @min-[1100px]:w-56 border-slate-200")} />
         </div>
-      </Section>
-      <Section title="Deal history" sub="Helps Harvin recognise good and bad fits.">
-        <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-5">
-          <Area label="Deals won" hint="Customers you converted and what they have in common." value={value.won} onChange={set("won")} placeholder="Razorpay, Chargebee: Series B+ SaaS with 200–2,000 staff." />
-          <Area label="Deals lost" hint="Companies that didn't convert, and why." value={value.lost} onChange={set("lost")} placeholder="Startups under 20 people; too small for outbound." />
-        </div>
-      </Section>
-      <Section title="Exclusions" sub="These companies are never recommended. One per line or comma separated; names or domains.">
-        <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-5">
-          <Area label="Current clients" value={value.clients} onChange={set("clients")} rows={4} placeholder={"acme.com\nGlobex"} />
-          <Area label="Do Not Contact" value={value.dnc} onChange={set("dnc")} rows={4} placeholder={"competitor.com\nOldPartner Inc"} />
-        </div>
-      </Section>
+      </div>
+      <CompanyFields value={context} own={false} companyName={name} onChange={(c) => { setContext(c); if (error === "overview" && c.overview.trim()) setError(""); }} error={error === "overview" ? "Say what this company does." : ""} />
+      <div className="sticky bottom-4 z-10 mt-6 flex items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.12)]">
+        <span className="text-[13px] text-slate-500">New client company</span>
+        <span className="flex items-center gap-2">
+          <button type="button" onClick={onCancel} className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="button" onClick={() => void save()} disabled={busy} className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">{busy && <Loader2 size={14} className="animate-spin" />}Add company</button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ProfilesWorkspace({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
+  const [v, setV] = useState(0);
+  const { data, profiles, ready } = useCompanyContext(ctx.actor, v);
+  const [sel, setSel] = useState("own");
+  const [editing, setEditing] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<Record<string, CompanyCtx>>({});
+  const head = !!data?.head;
+  const p = profiles.find((x) => x.id === sel) || null;
+
+  if (!ready) {
+    return <div className="space-y-4" aria-busy><div className="h-11 w-80 rounded-xl skln" /><div className="h-28 rounded-xl skln" /><div className="grid grid-cols-1 @min-[1100px]:grid-cols-2 gap-4"><div className="h-48 rounded-xl skln @min-[1100px]:col-span-2" /><div className="h-64 rounded-xl skln" /><div className="h-64 rounded-xl skln" /></div></div>;
+  }
+  const pick = (id: string) => { setSel(id); setEditing(""); };
+  const refresh = () => { setV((x) => x + 1); onDone(); };
+  const value: CompanyCtx | null = p ? { ...EMPTY_CTX, ...p.context, ...(saved[p.id] || {}) } : null;
+
+  async function saveSection(next: CompanyCtx) {
+    if (!p) return;
+    setBusy(true);
+    const r = await post(ctx.actor, { action: "saveContext", profileId: p.id, name: p.name, domain: p.domain, context: next });
+    setBusy(false);
+    if (!r.ok) { ctx.say(false, String(r.json.error || "Could not save.")); return; }
+    ctx.say(true, String(r.json.message || "Saved."));
+    setSaved((m) => ({ ...m, [p.id]: next }));
+    setEditing("");
+    refresh();
+  }
+
+  return (
+    <div className="max-w-[1320px]">
+      <Switcher list={profiles} sel={sel} head={head} onPick={pick} onAdd={() => pick("new")} />
+      {sel === "new" ? (
+        <NewCompany ctx={ctx} onCancel={() => pick("own")} onSaved={(id) => { refresh(); pick(id || "own"); }} />
+      ) : p && value ? (
+        <>
+          <Identity key={`${p.id}|${p.name}|${p.domain}`} ctx={ctx} p={{ ...p, context: value }} head={head} companyName={data?.company.name || ""} onSaved={refresh} onDeleted={() => { pick("own"); refresh(); }} />
+          {!p.own && !head && <p className="mb-5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[13px] text-slate-600">Only an admin can change this company profile. You can still pick it when you create a list.</p>}
+          {!value.overview.trim() && !editing && (
+            <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3.5">
+              <p className="flex-1 min-w-[220px] text-[13.5px] text-amber-800">Harvin needs to know what {p.own ? "your company" : p.name} does before it can build lists for it.</p>
+              {(p.own || head) && <button type="button" onClick={() => setEditing("business")} className="h-8 px-3 rounded-lg bg-amber-600 text-white text-[12.5px] font-semibold hover:bg-amber-700">Fill it in</button>}
+            </div>
+          )}
+          {(() => {
+            const card = (key: string) => {
+              const sec = SECTIONS.find((x) => x.key === key)!;
+              return <SectionCard key={`${p.id}|${key}|${editing === key ? "edit" : "view"}`} s={sec} value={value} editing={editing === key} readOnly={!p.own && !head} busy={busy && editing === key}
+                onEdit={() => setEditing(key)} onCancel={() => setEditing("")} onSave={(next) => void saveSection(next)} />;
+            };
+            return (
+              <div className="space-y-4">
+                {card("business")}
+                <div className="grid grid-cols-1 @min-[1100px]:grid-cols-2 gap-4 items-start">
+                  {card("people")}
+                  <div className="space-y-4 min-w-0">{card("deals")}{card("never")}</div>
+                </div>
+              </div>
+            );
+          })()}
+        </>
+      ) : null}
     </div>
   );
 }
@@ -103,46 +486,39 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
   const [busy, setBusy] = useState(false);
   if (ready && !draft) setDraft(context);
 
+  if (embedded && !first) return <ProfilesWorkspace ctx={ctx} onDone={onDone} />;
+
   async function save() {
     if (!draft) return;
     if (!draft.overview.trim()) { setError("Tell us what your company does."); return; }
     setBusy(true);
-    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "saveContext", context: draft }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => ({})) : {};
+    const r = await post(ctx.actor, { action: "saveContext", profileId: "own", context: draft });
     setBusy(false);
-    if (!r?.ok) { ctx.say(false, j.error || "Could not save your Company Profile."); return; }
+    if (!r.ok) { ctx.say(false, String(r.json.error || "Could not save your Company Profile.")); return; }
     ctx.say(true, "Company Profile saved.");
     onDone();
   }
 
   return (
     <div className="max-w-[1180px]">
-      {!embedded && (
-        <>
-          <div className="flex items-center justify-between gap-4 mb-3">
-            <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button>
-            <HeadCorner />
-          </div>
-          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{first ? "First, tell Harvin about your company" : "Company Profile"}</h1>
-        </>
-      )}
-      <p className={cx("text-[14px] text-slate-500 mb-6", !embedded && "mt-1")}>{first ? "You fill this in once. Harvin uses it for every list, and it stays saved until you change it." : "Your business and the people you sell to. Harvin uses this for every list it builds; changes apply to new lists."}</p>
-      {!draft ? <div className="h-96 rounded-xl bg-slate-100 animate-pulse" /> : (
+      <div className="flex items-center justify-between gap-4 mb-3">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button>
+        <HeadCorner />
+      </div>
+      <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{first ? "First, tell Harvin about your company" : "Company Profile"}</h1>
+      <p className="text-[14px] text-slate-500 mt-1 mb-7">{first ? "You fill this in once. Harvin uses it for every list, and it stays saved until you change it." : "Your business and the people you sell to. Harvin uses this for every list it builds; changes apply to new lists."}</p>
+      {!draft ? <div className="h-96 rounded-xl skln" /> : (
         <>
           <CompanyFields value={draft} onChange={(v) => { setDraft(v); if (v.overview.trim()) setError(""); }} companyName={data?.company.name} error={error} />
-          <Footer>
-            {embedded ? <span /> : <button type="button" onClick={onBack} className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>}
+          <div className="sticky bottom-4 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
+            <button type="button" onClick={onBack} className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
             <button type="button" onClick={() => void save()} disabled={busy}
-              className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
-              {busy && <Loader2 size={15} className="animate-spin" />}{first ? "Save and continue" : "Save Company Profile"}
+              className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
+              {busy && <Loader2 size={14} className="animate-spin" />}{first ? "Save and continue" : "Save Company Profile"}
             </button>
-          </Footer>
+          </div>
         </>
       )}
     </div>
   );
-}
-
-function Footer({ children }: { children: ReactNode }) {
-  return <div className="mt-5 flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3.5">{children}</div>;
 }

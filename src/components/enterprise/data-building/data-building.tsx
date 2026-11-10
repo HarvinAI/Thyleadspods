@@ -19,6 +19,8 @@ import JourneyPicker from "@/components/enterprise/data-building/journeys";
 import ProfileEditor from "@/components/enterprise/data-building/profile-editor";
 import CompanyProfile from "@/components/enterprise/data-building/company-profile";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { DB_SECTIONS } from "@/lib/enterprise/db-nav";
 
 export type Tab = "overview" | "builds" | "exclusions" | "activity" | "company" | "candidates" | "tal" | "leads";
 
@@ -119,6 +121,8 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   };
 
   const s = ov.data?.summary;
+  const sec = DATA_BUILDING_ONLY && section === "building" ? DB_SECTIONS.find((x) => x.tab === tab) : undefined;
+  const heading = sec ? { title: sec.label, sub: sec.sub } : TITLE[section];
   const focused = section === "building" && (mode === "start" || mode === "enrich" || mode === "generate" || mode === "company" || !!buildId || !!editId);
 
   return (
@@ -133,8 +137,8 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
         <>
           <header className="flex flex-wrap @min-[900px]:flex-nowrap items-start justify-between gap-x-6 gap-y-3 pt-2 mb-5">
             <div className="min-w-0 flex-1">
-              <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-slate-900">{TITLE[section].title}</h1>
-              <p className="text-[14px] text-slate-500 mt-1">{TITLE[section].sub}</p>
+              <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-slate-900">{heading.title}</h1>
+              <p className="text-[14px] text-slate-500 mt-1">{heading.sub}</p>
             </div>
             <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-end gap-3 shrink-0">
               <div ref={setHeaderSlot} className="flex flex-wrap items-center gap-2.5 empty:hidden" />
@@ -155,7 +159,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
                 );
               })}
             </div>
-          ) : (
+          ) : sec ? null : (
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-slate-200 mb-6">
             <nav className="flex items-end gap-0.5 overflow-x-auto overflow-y-hidden -mb-px" aria-label={`${TITLE[section].title} sections`}>
               {tabs.map((t) => {

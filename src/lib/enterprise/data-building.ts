@@ -39,6 +39,7 @@ export type TalDoc = {
   confidence?: "High" | "Medium" | "Low"; status?: "relevant" | "review" | "not_relevant"; outcomes?: FitResult["outcomes"];
   missing?: string[]; state?: TalState; priority?: "high" | "medium" | "low"; source?: string;
   addedToTalAt?: Date | null; addedToTalBy?: string; stateNote?: string; scoredAt?: Date | null; createdAt?: Date; updatedAt?: Date;
+  ownerName?: string; ownerEmail?: string; assignedAt?: Date | null;
 };
 
 export const keyOf = (projectId: string, domain: string) => `${projectId}|${normalizeDomain(domain)}`;

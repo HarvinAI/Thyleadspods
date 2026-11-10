@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Coins, Copy, Loader2, Lock, Mail, Phone } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { CellLoading } from "@/components/enterprise/cell-loading";
 import { cx } from "@/components/enterprise/head/kit";
 import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 import { contactKeyOf, costLabel, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
@@ -61,7 +62,7 @@ export function CreditsPill({ compact }: { compact?: boolean } = {}) {
   }
   return (
     <div title={`A verified email costs ${CREDIT_RATES.verifiedEmail} credits, a phone ${CREDIT_RATES.phone}. Nothing is charged when nothing is found.${w.topupLeft ? ` Includes ${w.topupLeft.toLocaleString()} top-up credits.` : ""}`}
-      className={cx("flex items-center gap-3 h-11 pl-2 pr-4 rounded-xl border shadow-sm", low ? "border-amber-300 bg-amber-50" : "border-[#F3C3AE] bg-gradient-to-r from-[#FEF3EE] to-white")}>
+      className={cx("flex items-center gap-3 h-11 pl-2 pr-4 rounded-xl border shadow-sm", low ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white")}>
       <span className={cx("w-8 h-8 rounded-lg grid place-items-center shrink-0", low ? "bg-amber-500 text-white" : "bg-[#C94C1E] text-white")}><Coins size={16} /></span>
       <span className="leading-tight">
         <span className={cx("block text-[16px] font-bold tabular-nums", low ? "text-amber-800" : "text-slate-900")}>{w.balance.toLocaleString()} <span className="text-[12px] font-semibold text-slate-500">credits</span></span>
@@ -242,13 +243,13 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
   if (st.status === "loading") return <WaterfallBuffer kind={kind} className={className} />;
 
   if (st.status === "queued") {
-    return <span className={cx("inline-flex items-center gap-1.5 text-[12px] text-slate-500", className)}><Loader2 size={12} className="animate-spin text-[#C94C1E]" />Enriching…</span>;
+    return <CellLoading className={className} steps={kind === "email" ? ["Finding the email", "Checking sources", "Verifying it"] : ["Finding the number", "Checking sources", "Verifying it"]} />;
   }
 
   if (st.status === "pending") {
     return (
-      <span className={cx("inline-flex items-center gap-1.5 text-[12px] text-slate-500", className)} title="Still searching deeper. If it turns up, it appears here and only then are credits charged.">
-        <Loader2 size={12} className="animate-spin text-[#C94C1E]" />Searching deeper…
+      <span title="Still searching deeper. If it turns up, it appears here and only then are credits charged.">
+        <CellLoading className={className} steps={["Searching deeper", "Checking more sources", "Only charged if found"]} />
       </span>
     );
   }

@@ -9,6 +9,7 @@ import { GhostBtn, Modal, fmtAgo } from "@/components/enterprise/sdr/accounts/ui
 import type { Base, ProfileOption, Summary } from "@/components/enterprise/data-building/shared";
 import { summary, useRuns } from "@/components/enterprise/data-building/builds-list";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import type { Run } from "@/components/enterprise/data-building/build-view";
 
 export type Activity = { kind: string; title: string; detail: string; actor: string; at: string | null };
@@ -104,7 +105,7 @@ function Pipeline({ stages }: { stages: Array<{ key: string; label: string; valu
   return (
     <section>
       <Heading>Data pipeline</Heading>
-      <div className={cx(BOX, "grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1100px]:grid-cols-6 overflow-hidden")}>
+      <div className={cx(BOX, "grid grid-cols-2 @min-[760px]:grid-cols-3 overflow-hidden", stages.length > 3 && "@min-[1100px]:grid-cols-6")}>
         {stages.map((x, i) => {
           const prev = i > 0 ? stages[i - 1].value : null;
           const conv = prev && x.value !== null && x.value <= prev ? Math.round((x.value / prev) * 100) : null;
@@ -150,7 +151,7 @@ function ListsTable({ runs, ctx }: { runs: Run[] | null; ctx: Ctx }) {
             <th className={cx(th, "hidden @min-[820px]:table-cell")}>Created</th>
             <th className={cx(th, "text-right")}>Companies</th>
             <th className={cx(th, "text-right hidden @min-[700px]:table-cell")}>People</th>
-            <th className={cx(th, "text-right")}>In Target List</th>
+            {!DATA_BUILDING_ONLY && <th className={cx(th, "text-right")}>In Target List</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -177,7 +178,7 @@ function ListsTable({ runs, ctx }: { runs: Run[] | null; ctx: Ctx }) {
                 </td>
                 <td className="px-4 py-3 text-right text-[13.5px] text-slate-900 tabular-nums">{s.stats[0].value.toLocaleString()}</td>
                 <td className="px-4 py-3 text-right text-[13.5px] text-slate-900 tabular-nums hidden @min-[700px]:table-cell">{s.stats[1].value.toLocaleString()}</td>
-                <td className="px-4 py-3 text-right text-[13.5px] text-slate-900 tabular-nums">{s.stats[2].value.toLocaleString()}</td>
+                {!DATA_BUILDING_ONLY && <td className="px-4 py-3 text-right text-[13.5px] text-slate-900 tabular-nums">{s.stats[2].value.toLocaleString()}</td>}
               </tr>
             );
           })}
@@ -260,7 +261,7 @@ export default function Overview({ ctx, data, error, onStart }: { ctx: Ctx; data
   const sm = data?.summary;
   const empty = !!m && m.active === 0;
 
-  const stages = [
+  const allStages = [
     { key: "db", label: "In your database", value: sm ? sm.accounts : null, onClick: () => ctx.go("candidates") },
     { key: "scored", label: "Scored", value: sm ? sm.scored : null, onClick: () => ctx.go("candidates") },
     { key: "fit", label: "High fit", value: sm ? sm.relevant : null, onClick: () => ctx.go("candidates", { status: "relevant" }) },
@@ -268,12 +269,14 @@ export default function Overview({ ctx, data, error, onStart }: { ctx: Ctx; data
     { key: "people", label: "People mapped", value: m ? m.stakeholders : null, onClick: () => ctx.go("leads") },
     { key: "contact", label: "Contactable", value: m ? m.contactable : null, onClick: () => ctx.go("leads") },
   ];
+  const stages = DATA_BUILDING_ONLY ? allStages.filter((x) => x.key === "db" || x.key === "scored" || x.key === "fit") : allStages;
 
-  const attention = [
+  const allAttention = [
     { key: "recs", count: a?.recommendations || 0, text: "new companies match your Target Profile and are ready for review", none: "No new matches to review", action: "Review matches", onClick: () => ctx.go("candidates", { status: "relevant" }) },
     { key: "review", count: a?.review || 0, text: "Target List companies no longer meet your criteria or are missing key data", none: empty ? "No companies in your Target List yet" : "Target List companies are up to date", action: "Review companies", onClick: () => ctx.go("tal", { card: "review" }) },
     { key: "people", count: a?.noStakeholders || 0, text: "Target List companies have no relevant people mapped", none: empty ? "People are mapped once companies are in your Target List" : "Every Target List company has people mapped", action: "Find people", onClick: () => ctx.go("tal", { card: "nostake" }) },
   ];
+  const attention = DATA_BUILDING_ONLY ? allAttention.filter((x) => x.key === "recs") : allAttention;
 
   return (
     <div className="space-y-8">

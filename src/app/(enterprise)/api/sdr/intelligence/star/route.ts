@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import Watchlist from "@/lib/models/watchlist";
 import { DEMO_INTEL_PROJECT } from "@/lib/enterprise/sdr-demo-intel";
 import { parseRef, resolveRefs } from "../../watchlists/shared";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const me = await sdrIdentity(String(body.actor || ""), { allowAe: true });
+  const me = await sdrIdentity(String(body.actor || ""), { allowAe: true, allowHead: DATA_BUILDING_ONLY });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   const ref = String(body.ref || "");
   const p = parseRef(ref);

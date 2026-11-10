@@ -17,10 +17,12 @@ import { LinkedinGlyph, SunriseArt } from "@/components/enterprise/sdr/home/glyp
 import { todayKey, shiftDay, dayKeyToDate } from "@/lib/day-key";
 import {
   DEMO_HOME_ACCOUNTS, DEMO_HOME_ACTIVITY, DEMO_HOME_KPIS, demoScheduleFor,
-  type ActivityKind, type ChipTone, type HomeAccount, type HomePayload, type HomeScheduleItem, type HomeTag, type ReasonKind, type ScheduleKind,
+  type ActivityKind, type ChipTone, type HomeAccount, type HomePayload, type MemberSignal, type HomeScheduleItem, type HomeTag, type ReasonKind, type ScheduleKind,
 } from "@/lib/enterprise/sdr-demo-home";
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import CoachingPlans from "@/components/enterprise/coaching/coaching-plans";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { SIGNAL_META } from "@/components/enterprise/reveal-signals";
 
 const CACHE: { key: string; data: HomePayload | null } = { key: "", data: null };
 
@@ -80,6 +82,7 @@ const TAG_STYLE: Record<HomeTag, { cls: string; icon: LucideIcon }> = {
   "Intent Signal": { cls: "bg-violet-50 text-violet-700", icon: Crosshair },
   "Engagement Spike": { cls: "bg-orange-50 text-orange-600", icon: Star },
   "Harvin Priority": { cls: "bg-orange-50 text-orange-600", icon: Star },
+  "Assigned to you": { cls: "bg-sky-50 text-sky-700", icon: User },
 };
 
 const REASON_ICON: Record<ReasonKind, { icon: LucideIcon; cls: string }> = {
@@ -191,6 +194,17 @@ function AccountRow({ a, live, onPriority, say }: {
       </div>
 
       <div className="order-2 @min-[860px]:order-3 flex items-center gap-1.5 justify-end">
+        {DATA_BUILDING_ONLY ? (
+          <>
+            <Link href={href} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13px] font-semibold shadow-sm whitespace-nowrap">
+              View account <ArrowRight size={14} />
+            </Link>
+            <button type="button" onClick={() => navigator.clipboard?.writeText(a.domain).then(() => say(true, "Domain copied."), () => say(false, "Could not copy the domain."))}
+              aria-label={`Copy ${a.domain}`} title="Copy domain" className="w-9 h-10 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+              <Copy size={16} />
+            </button>
+          </>
+        ) : (<>
         <div ref={outRef} className="relative">
           <button type="button" onClick={() => setOutreach((o) => !o)}
             className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13px] font-semibold shadow-sm whitespace-nowrap">
@@ -224,6 +238,7 @@ function AccountRow({ a, live, onPriority, say }: {
             )}
           </Menu>
         </div>
+        </>)}
       </div>
     </div>
   );
@@ -344,6 +359,41 @@ const EMPTY_KPIS: HomePayload["kpis"] = {
   meetingsToday: 0, meetingsTodaySub: "Nothing booked today", callsRemaining: 0, callsOnTrack: true, meetingsBooked: 0, meetingsBookedDelta: 0,
 };
 
+function signalAgo(iso: string): string {
+  const t = Date.parse(iso || "");
+  if (!Number.isFinite(t)) return "";
+  const days = Math.floor((Date.now() - t) / 86_400_000);
+  return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 30 ? `${days}d ago` : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function LatestSignals({ items }: { items: MemberSignal[] }) {
+  return (
+    <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-5 pt-4 pb-3">
+      <header className="flex items-center justify-between gap-3 mb-2">
+        <h3 className="text-[18px] font-bold text-slate-900">Latest signals</h3>
+        <Link href="/signals" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700">View all <ArrowRight size={14} /></Link>
+      </header>
+      {items.length === 0 && (
+        <p className="py-6 text-center text-[13px] text-slate-500">No signals yet. Funding, hiring, M&amp;A and expansion news on your companies shows up here.</p>
+      )}
+      <ul className="divide-y divide-slate-100">
+        {items.map((it, i) => {
+          const m = SIGNAL_META[it.type] || { label: "News", chip: "bg-slate-50 text-slate-600 border-slate-200", dot: "bg-slate-400" };
+          return (
+            <li key={`${it.url}-${i}`} className="py-2.5 flex items-start gap-3 min-w-0">
+              <span className={cx("shrink-0 mt-0.5 inline-flex h-6 items-center rounded-md border px-2 text-[11px] font-semibold whitespace-nowrap", m.chip)}>{m.label}</span>
+              <span className="min-w-0 flex-1">
+                <a href={it.url} target="_blank" rel="noreferrer" className="block text-[13px] font-medium text-slate-900 line-clamp-2 hover:text-[#C94C1E]">{it.title}</a>
+                <span className="block text-[12px] text-slate-500 truncate mt-0.5">{[it.company, it.source, signalAgo(it.at)].filter(Boolean).join(" · ")}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function RecentActivity({ items }: { items: HomePayload["activity"] }) {
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-5 pt-4 pb-3">
@@ -391,6 +441,7 @@ export default function SdrHome() {
   const [schedule, setSchedule] = useState<{ day: string; items: HomeScheduleItem[] } | null>(null);
   const [scheduleLoading, setScheduleLoading] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const say = useCallback((ok: boolean, text: string) => {
@@ -451,20 +502,29 @@ export default function SdrHome() {
   const activity = data?.activity || (demo ? DEMO_HOME_ACTIVITY : []);
   const sched = schedule && schedule.day === day ? schedule.items : day === today ? (data ? data.schedule.items : demo ? demoScheduleFor(today, today) : []) : [];
   const firstName = String(data?.name || user?.name || "").trim().split(/\s+/)[0] || "there";
+  const member = DATA_BUILDING_ONLY ? data?.member || null : null;
   if (!loaded) return <div className="px-8 pt-6 pb-10 max-w-[1680px]"><PageLoader variant="cards" /></div>;
   const up = (n: number) => (n >= 0 ? <ArrowUp size={12} strokeWidth={2.6} /> : <ArrowUp size={12} strokeWidth={2.6} className="rotate-180" />);
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
       <div className="relative">
-        <SunriseArt className="pointer-events-none select-none absolute -top-2 right-0 h-[190px] w-[min(640px,62%)] opacity-90" />
+        {!member && <SunriseArt className="pointer-events-none select-none absolute -top-2 right-0 h-[190px] w-[min(640px,62%)] opacity-90" />}
         <div className="relative pt-3 pb-5">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">
             {greeting()}, {firstName}! <span className="inline-block">👋</span>
           </h1>
-          <p className="text-[15px] text-slate-500 mt-1">Focus on what matters. We&apos;ve prioritized your day for you!</p>
+          <p className="text-[15px] text-slate-500 mt-1">{member ? "Here are the companies assigned to you, with the latest news on each." : <>Focus on what matters. We&apos;ve prioritized your day for you!</>}</p>
         </div>
 
+        {member ? (
+          <div className="relative grid grid-cols-2 @min-[1100px]:grid-cols-4 gap-4 mb-6">
+            <KpiCard icon={Target} iconCls="bg-rose-50 text-rose-500" value={member.assigned} label="Assigned to you" href="/" pillTone="blue" pill={`${member.newThisWeek} new this week`} />
+            <KpiCard icon={Crosshair} iconCls="bg-violet-50 text-violet-600" value={member.withSignals} label="With signals" href="/signals" pillTone="green" pill="Funding, hiring, M&A" />
+            <KpiCard icon={BarChart3} iconCls="bg-emerald-50 text-emerald-600" value={member.strongFit} label="Strong fit" href="/" pillTone="green" pill="Fit 70 and up" />
+            <KpiCard icon={Flame} iconCls="bg-orange-50 text-orange-500" value={member.signals.length} label="Recent news" href="/signals" pillTone="orange" pill="Latest 8" />
+          </div>
+        ) : (
         <div className="relative grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1320px]:grid-cols-6 gap-4 mb-6">
           <KpiCard icon={Mail} iconCls="bg-blue-50 text-blue-600" value={k.newReplies} label="New Replies" href="/inbox"
             pillTone={k.newRepliesDelta >= 0 ? "green" : "rose"} pill={<>{up(k.newRepliesDelta)}{Math.abs(k.newRepliesDelta)}% from last week</>} />
@@ -479,26 +539,41 @@ export default function SdrHome() {
           <KpiCard icon={BarChart3} iconCls="bg-blue-50 text-blue-600" value={k.meetingsBooked} label="Meetings Booked" href="/meetings"
             pillTone={k.meetingsBookedDelta >= 0 ? "green" : "rose"} pill={<>{up(k.meetingsBookedDelta)}{Math.abs(k.meetingsBookedDelta)}% from last month</>} />
         </div>
+        )}
       </div>
 
-      <CoachingPlans mode="member" title="Your coaching plan" hideWhenEmpty limit={3} className="mb-5" />
+      {!member && <CoachingPlans mode="member" title="Your coaching plan" hideWhenEmpty limit={3} className="mb-5" />}
       <div className="grid gap-5 items-start @min-[1180px]:grid-cols-[minmax(0,1fr)_360px] @min-[1450px]:grid-cols-[minmax(0,1fr)_400px]">
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-4 pt-4 pb-4 min-w-0">
           <header className="flex items-start justify-between gap-3 px-1 mb-3 flex-wrap">
             <div className="min-w-0">
               <h3 className="text-[19px] font-bold text-slate-900 flex items-center gap-2">
-                Your Priority Accounts
-                <span title="Ranked by SDR Head priority, intent signals and recent engagement" className="text-slate-400 cursor-help"><Info size={16} /></span>
+                {member ? "Your assigned companies" : "Your Priority Accounts"}
+                {!member && <span title="Ranked by SDR Head priority, intent signals and recent engagement" className="text-slate-400 cursor-help"><Info size={16} /></span>}
               </h3>
-              <p className="text-[13.5px] text-slate-500 mt-0.5">Based on intent signals, recent engagement and your SDR Head&apos;s priorities.</p>
+              <p className="text-[13.5px] text-slate-500 mt-0.5">{member ? "Newest assignments first. Companies with fresh news are marked Intent Signal." : <>Based on intent signals, recent engagement and your SDR Head&apos;s priorities.</>}</p>
             </div>
-            <Link href="/accounts" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap mt-1">View All Accounts <ArrowRight size={14} /></Link>
+            {member
+              ? <Link href="/signals" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap mt-1">Account Intelligence <ArrowRight size={14} /></Link>
+              : <Link href="/accounts" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap mt-1">View All Accounts <ArrowRight size={14} /></Link>}
           </header>
           <div className="@container space-y-2.5">
-            {accounts.map((a) => (
+            {(member && !showAll ? accounts.slice(0, 10) : accounts).map((a) => (
               <AccountRow key={`${a.projectId}|${a.domain}`} a={a} live={!!data?.live.priority} onPriority={setPriority} say={say} />
             ))}
-            {accounts.length === 0 && (
+            {member && !showAll && accounts.length > 10 && (
+              <button type="button" onClick={() => setShowAll(true)} className="w-full h-10 rounded-xl border border-dashed border-slate-300 text-[13px] font-semibold text-slate-600 hover:border-slate-400 hover:text-slate-900">
+                Show all {accounts.length.toLocaleString()} companies
+              </button>
+            )}
+            {member && accounts.length === 0 && (
+              <div className="py-10 text-center text-[13px] text-slate-500">
+                <BookOpen size={22} className="mx-auto text-slate-300 mb-2" />
+                <p className="font-semibold text-slate-700">Nothing assigned to you yet</p>
+                <p className="mt-0.5">When an admin assigns you companies, they appear here.</p>
+              </div>
+            )}
+            {!member && accounts.length === 0 && (
               <div className="py-10 text-center text-[13px] text-slate-500">
                 <BookOpen size={22} className="mx-auto text-slate-300 mb-2" />
                 <p className="font-semibold text-slate-700">No priority accounts yet</p>
@@ -510,8 +585,10 @@ export default function SdrHome() {
         </section>
 
         <div className="space-y-5 min-w-0">
+          {member ? <LatestSignals items={member.signals} /> : (<>
           <Schedule day={day} items={sched} loading={scheduleLoading} onDay={changeDay} />
           <RecentActivity items={activity} />
+          </>)}
         </div>
       </div>
 

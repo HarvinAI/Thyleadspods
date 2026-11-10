@@ -1,4 +1,4 @@
-export type HomeTag = "Prioritized by SDR Head" | "High Intent" | "Intent Signal" | "Engagement Spike" | "Harvin Priority";
+export type HomeTag = "Prioritized by SDR Head" | "High Intent" | "Intent Signal" | "Engagement Spike" | "Harvin Priority" | "Assigned to you";
 
 export type ReasonKind = "hiring" | "leader" | "pricing" | "content" | "funding" | "expansion" | "team" | "stack" | "launch" | "traffic" | "contacts" | "fit";
 
@@ -62,7 +62,11 @@ export type HomePayload = {
   priority: HomeAccount[];
   schedule: { day: string; items: HomeScheduleItem[] };
   activity: HomeActivity[];
+  member?: MemberHome;
 };
+
+export type MemberSignal = { title: string; url: string; source: string; at: string; type: string; company: string; domain: string; projectId: string };
+export type MemberHome = { assigned: number; newThisWeek: number; withSignals: number; strongFit: number; signals: MemberSignal[] };
 
 export const DEMO_HOME_KPIS: HomeKpis = {
   newReplies: 7,

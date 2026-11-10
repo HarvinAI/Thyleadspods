@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import { BuildAccount, BuildContext, BuildLead, BuildRun } from "@/lib/models/build-run";
+import { BuildAccount, BuildContext, BuildLead, BuildRun, ClientCompanyProfile } from "@/lib/models/build-run";
 import IcpProfile from "@/lib/models/icp-profile";
 import TalAccount from "@/lib/models/tal-account";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
-import { logActivity } from "@/lib/enterprise/data-building";
+import { inScope, logActivity, talScope } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
@@ -23,7 +23,7 @@ import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
 import { chargeExport, chargeLeadExport, fromBuildLead } from "@/lib/enterprise/export-credits";
 import { nameParts } from "@/lib/enterprise/person-name";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
-import { ensurePoolProject } from "@/lib/enterprise/enterprise";
+import { ensurePoolProject, ensureSdrProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, accountFilterQuery, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
 
@@ -33,6 +33,22 @@ export const maxDuration = 120;
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 const str = (v: unknown, max = 4000) => String(v ?? "").trim().slice(0, max);
+
+const CTX_KEYS = ["overview", "products", "won", "lost", "clients", "dnc", "leadTargets", "topTitles", "seniority", "leadRegions", "leadAvoid", "pitch"] as const;
+type ProfileRow = Record<string, unknown> & { id?: string; name?: string; domain?: string; updatedAt?: Date; createdBy?: string };
+const ctxOf = (d: ProfileRow | null | undefined) => Object.fromEntries(CTX_KEYS.map((k) => [k, String(d?.[k] || "")])) as Record<(typeof CTX_KEYS)[number], string>;
+
+async function companyProfiles(companyId: string) {
+  const [own, company, others] = await Promise.all([
+    BuildContext.findOne({ companyId }).lean<ProfileRow | null>(),
+    EnterpriseCompany.findOne({ companyId }).select("name domain").lean<{ name?: string; domain?: string } | null>(),
+    ClientCompanyProfile.find({ companyId }).sort({ createdAt: 1 }).lean<ProfileRow[]>(),
+  ]);
+  return [
+    { id: "own", own: true, name: company?.name || "Your company", domain: normDomain(company?.domain || ""), context: ctxOf(own), updatedAt: own?.updatedAt ? new Date(own.updatedAt).toISOString() : null, createdBy: "" },
+    ...others.map((p) => ({ id: String(p.id), own: false, name: p.name || "Untitled company", domain: p.domain || "", context: ctxOf(p), updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString() : null, createdBy: p.createdBy || "" })),
+  ];
+}
 const list = (v: unknown, max = 50) => (Array.isArray(v) ? v.map((x) => str(x, 120)).filter(Boolean).slice(0, max) : []);
 const escRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const buildValuePaths = (k: FieldKey) => [`input.${k}`, `enriched.${k}`, `estimated.${k}`];
@@ -140,7 +156,7 @@ function runOut(r: RunDoc, workspace: string) {
   return {
     id: r.id, name: r.name, journey: r.journey, status: r.status, stages: r.stages, counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
     message: (r.message || "").replace(/^(\d[\d,]*) steps? could not finish; results include everything else\.$/, (_, n: string) => `${n} research step${n === "1" ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.`), errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
-    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [], fields: r.fields || {},
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [], fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""),
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
     discover: r.journey === "generate" ? { batch: r.batches || 1, exhausted: !!r.discoverExhausted, totalMatches: r.discoverTotal || 0, size: DISCOVER_BATCH } : null,
   };
@@ -177,7 +193,7 @@ export async function GET(req: NextRequest) {
       BuildContext.findOne({ companyId: m.companyId }).lean<Record<string, string> | null>(),
       EnterpriseCompany.findOne({ companyId: m.companyId }).select("name domain").lean<{ name?: string; domain?: string } | null>(),
     ]);
-    return NextResponse.json({ context: ctx || {}, company: { name: company?.name || "", domain: company?.domain || "" }, projects: m.projects, head: !!m.head });
+    return NextResponse.json({ context: ctx || {}, company: { name: company?.name || "", domain: company?.domain || "" }, projects: m.projects, head: !!m.head, profiles: await companyProfiles(m.companyId) });
   }
 
   if (view === "health") {
@@ -490,15 +506,38 @@ async function handlePost(req: NextRequest) {
       overview: str(c.overview), products: str(c.products), won: str(c.won), lost: str(c.lost), clients: str(c.clients, 20000), dnc: str(c.dnc, 20000),
       leadTargets: str(c.leadTargets), topTitles: str(c.topTitles), seniority: str(c.seniority, 300), leadRegions: str(c.leadRegions, 1000), leadAvoid: str(c.leadAvoid), pitch: str(c.pitch),
     };
-    if (!context.overview) return bad("Tell us what your company does.");
-    await BuildContext.updateOne({ companyId: m.companyId }, { $set: { ...context, updatedBy: m.email } }, { upsert: true });
-    await logActivity(m, "icp", "Company Profile updated", context.overview.slice(0, 120));
-    return NextResponse.json({ ok: true, context, message: "Company Profile saved." });
+    if (!context.overview) return bad("Tell us what the company does.");
+    const pid = str(body.profileId, 60) || "own";
+    if (pid === "own") {
+      await BuildContext.updateOne({ companyId: m.companyId }, { $set: { ...context, updatedBy: m.email } }, { upsert: true });
+      await logActivity(m, "icp", "Company Profile updated", context.overview.slice(0, 120));
+      return NextResponse.json({ ok: true, id: "own", context, message: "Company Profile saved." });
+    }
+    if (!m.head) return bad("Only an admin can add or change other company profiles.", 403);
+    const name = str(body.name, 120);
+    if (!name) return bad("Give this company a name.");
+    const domain = normDomain(str(body.domain, 300));
+    const id = pid === "new" ? `cp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` : pid;
+    if (pid !== "new" && !(await ClientCompanyProfile.exists({ id, companyId: m.companyId }))) return bad("That company profile no longer exists.", 404);
+    if (pid === "new" && (await ClientCompanyProfile.countDocuments({ companyId: m.companyId })) >= 50) return bad("You can keep up to 50 company profiles. Delete one you no longer use.");
+    await ClientCompanyProfile.updateOne({ id, companyId: m.companyId }, { $set: { ...context, name, domain, updatedBy: m.email }, $setOnInsert: { id, companyId: m.companyId, createdBy: m.name || m.email } }, { upsert: true });
+    await logActivity(m, "icp", `Company profile ${pid === "new" ? "added" : "updated"}: ${name}`, context.overview.slice(0, 120));
+    return NextResponse.json({ ok: true, id, context, message: `${name} saved.` });
+  }
+
+  if (action === "deleteCompanyProfile") {
+    if (!m.head) return bad("Only an admin can delete company profiles.", 403);
+    const id = str(body.profileId, 60);
+    if (!id || id === "own") return bad("Your own Company Profile can't be deleted.");
+    const doc = await ClientCompanyProfile.findOneAndDelete({ id, companyId: m.companyId }).lean<ProfileRow | null>();
+    if (!doc) return bad("That company profile no longer exists.", 404);
+    await logActivity(m, "icp", `Company profile deleted: ${doc.name || id}`, "");
+    return NextResponse.json({ ok: true, message: `${doc.name || "Company profile"} deleted.` });
   }
 
   if (action === "create") {
     const journey = body.journey === "generate" ? "generate" : "enrich";
-    const projectId = m.head ? await ensurePoolProject(m.companyId) : (m.projectIds.includes(str(body.projectId, 120)) ? str(body.projectId, 120) : m.projectIds[0] || "");
+    const projectId = m.head ? await ensurePoolProject(m.companyId) : (m.projectIds.includes(str(body.projectId, 120)) ? str(body.projectId, 120) : m.projectIds[0] || await ensureSdrProject({ companyId: m.companyId, email: m.email, name: m.name }).catch(() => ""));
     if (!projectId) return bad("Your workspace isn't set up yet.");
     const icpIn = (body.icp || {}) as Record<string, unknown>;
     const icp = {
@@ -549,12 +588,12 @@ async function handlePost(req: NextRequest) {
     if (journey === "enrich" && !icp.name) icp.name = str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName || (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 120).replace(/\.(csv|xlsx|xls)$/i, "") || "Enrichment";
     if (icp.titles.length === 0 && !(journey === "enrich" && body.leadMode === "none") && !(journey === "generate" && body.leadMode === "selected")) return bad("Add at least one lead title, e.g. CEO.");
 
-    const saved = await BuildContext.findOne({ companyId: m.companyId }).lean<Record<string, string> | null>();
-    const context = {
-      overview: saved?.overview || "", products: saved?.products || "", won: saved?.won || "", lost: saved?.lost || "", clients: saved?.clients || "", dnc: saved?.dnc || "",
-      leadTargets: saved?.leadTargets || "", topTitles: saved?.topTitles || "", seniority: saved?.seniority || "", leadRegions: saved?.leadRegions || "", leadAvoid: saved?.leadAvoid || "", pitch: saved?.pitch || "",
-    };
-    if (!context.overview) return bad("Fill in your customer profile first. Harvin uses it for every list."); 
+    const forId = str(body.companyProfileId, 60) || "own";
+    const chosen = forId === "own" ? null : await ClientCompanyProfile.findOne({ id: forId, companyId: m.companyId }).lean<ProfileRow | null>();
+    if (forId !== "own" && !chosen) return bad("That company profile no longer exists. Pick another one.");
+    const saved = chosen || await BuildContext.findOne({ companyId: m.companyId }).lean<ProfileRow | null>();
+    const context = { ...ctxOf(saved), ...(chosen ? { companyProfileId: forId, companyName: String(chosen.name || ""), domain: String(chosen.domain || "") } : {}) };
+    if (!context.overview) return bad(chosen ? `Fill in what ${chosen.name || "this company"} does in its Company Profile first.` : "Fill in your customer profile first. Harvin uses it for every list.");
 
     const accounts = journey === "enrich" ? cleanRows(body.accounts, [...ACCOUNT_FIELDS, ...customFields], 5000) : [];
     const leads = journey === "enrich" ? cleanRows(body.leads, [...LEAD_FIELDS, ...leadCustomFields], 10000) : [];
@@ -640,10 +679,11 @@ async function handlePost(req: NextRequest) {
     if (columns.length === 0) return bad("Pick at least one column to enrich.");
     const raw =Array.isArray(body.items) ? (body.items as Array<Record<string, unknown>>).slice(0, ENRICH_COLUMN_MAX_ACCOUNTS) : [];
     const byProject = new Map<string, Map<string, Record<string, string>>>();
+    const scope = m.head ? null : await talScope(m);
     for (const it of raw) {
       const projectId = m.head && !str(it?.projectId, 120) ? m.projectIds[0] || "" : str(it?.projectId, 120);
       const domain = normDomain(str(it?.domain, 300));
-      if (!domain || !m.projectIds.includes(projectId)) continue;
+      if (!domain || !(m.projectIds.includes(projectId) || (scope && inScope(scope, projectId, domain)))) continue;
       const input: Record<string, string> = { domain, company_name: cleanCompanyName(str(it.name, 200)) || domain };
       for (const k of ["industry", "country"]) { const v = str(it[k], 200); if (v) input[k] = v; }
       const group = byProject.get(projectId) || new Map<string, Record<string, string>>();

@@ -131,6 +131,27 @@ const BuildContextSchema = new Schema({
   updatedBy: { type: String, default: "" },
 }, { timestamps: true });
 
+const ClientCompanyProfileSchema = new Schema({
+  id: { type: String, required: true, unique: true },
+  companyId: { type: String, required: true, index: true },
+  name: { type: String, default: "" },
+  domain: { type: String, default: "" },
+  overview: { type: String, default: "" },
+  products: { type: String, default: "" },
+  won: { type: String, default: "" },
+  lost: { type: String, default: "" },
+  clients: { type: String, default: "" },
+  dnc: { type: String, default: "" },
+  leadTargets: { type: String, default: "" },
+  topTitles: { type: String, default: "" },
+  seniority: { type: String, default: "" },
+  leadRegions: { type: String, default: "" },
+  leadAvoid: { type: String, default: "" },
+  pitch: { type: String, default: "" },
+  createdBy: { type: String, default: "" },
+  updatedBy: { type: String, default: "" },
+}, { timestamps: true });
+
 function model(name: string, schema: Schema) {
   if (mongoose.models[name]) delete mongoose.models[name];
   const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };
@@ -142,3 +163,4 @@ export const BuildRun = model("BuildRun", BuildRunSchema);
 export const BuildAccount = model("BuildAccount", BuildAccountSchema);
 export const BuildLead = model("BuildLead", BuildLeadSchema);
 export const BuildContext = model("BuildContext", BuildContextSchema);
+export const ClientCompanyProfile = model("ClientCompanyProfile", ClientCompanyProfileSchema);

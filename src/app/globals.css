@@ -164,3 +164,22 @@ body {
 }
 
 .head-main .grid > *, .head-main .flex > .flex-1 { min-width: 0; }
+
+@keyframes cellLoadSweep {
+  0% { background-position: 150% 0; }
+  100% { background-position: -50% 0; }
+}
+@keyframes cellLoadCaption {
+  0% { opacity: 0; transform: translateY(2px); }
+  12%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-2px); }
+}
+.cell-load-bar {
+  background: linear-gradient(90deg, rgba(201, 76, 30, 0.16) 0%, rgba(201, 76, 30, 0.16) 30%, rgba(229, 107, 44, 0.85) 50%, rgba(201, 76, 30, 0.16) 70%, rgba(201, 76, 30, 0.16) 100%);
+  background-size: 250% 100%;
+  animation: cellLoadSweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.cell-load-caption { animation: cellLoadCaption 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .cell-load-bar, .cell-load-caption { animation: none; }
+}

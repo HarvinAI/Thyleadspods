@@ -8,6 +8,10 @@ import ProjectAccount from "@/lib/models/project-account";
 import InboxThread from "@/lib/models/inbox-thread";
 import DialerCallOwner from "@/lib/models/dialer-call-owner";
 import { dayKey, shiftDay, todayKey } from "@/lib/day-key";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import TalAccount from "@/lib/models/tal-account";
+import { SignalReveal } from "@/lib/enterprise/signal-reveal";
+import type { SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { minutesOfDay } from "@/lib/enterprise/command-center";
 import {
   DEMO_HOME_ACCOUNTS,
@@ -20,6 +24,7 @@ import {
   type HomePayload,
   type HomeScheduleItem,
   type HomeTag,
+  type MemberSignal,
   type ReasonKind,
 } from "@/lib/enterprise/sdr-demo-home";
 
@@ -166,9 +171,67 @@ function demoPayload(name: string, day: string, today: string): HomePayload {
   };
 }
 
+const SIGNAL_KIND: Record<string, ReasonKind> = { funding: "funding", hiring: "hiring", scaling: "expansion", acquisition: "launch", layoff: "team" };
+
+async function memberPayload(me: SdrIdentity, day: string): Promise<HomePayload> {
+  await connectDB();
+  const tal = await TalAccount.find({ companyId: me.companyId, ownerEmail: me.email }).sort({ assignedAt: -1 }).limit(500)
+    .select("projectId domain name score assignedAt").lean<Array<{ projectId: string; domain: string; name?: string; score?: number; assignedAt?: Date | null }>>();
+  const domains = Array.from(new Set(tal.map((t) => t.domain)));
+  const [pas, reveals] = await Promise.all([
+    domains.length ? ProjectAccount.find({ projectId: { $in: Array.from(new Set(tal.map((t) => t.projectId))) }, domain: { $in: domains } }).select("projectId domain company extras").lean<AccountDoc[]>() : Promise.resolve([] as AccountDoc[]),
+    domains.length ? SignalReveal.find({ companyId: me.companyId, domain: { $in: domains } }).select("domain signals").lean<Array<{ domain: string; signals?: Array<{ type?: string; title?: string; url?: string; source?: string; publishedAt?: string }> }>>() : Promise.resolve([]),
+  ]);
+  const paBy = new Map(pas.map((p) => [`${p.projectId}|${p.domain}`, p]));
+  const sigBy = new Map(reveals.map((r) => [r.domain, (r.signals || []).filter((x) => x.title)]));
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  const priority: HomeAccount[] = tal.map((t) => {
+    const pa = paBy.get(`${t.projectId}|${t.domain}`);
+    const ex = (pa?.extras || {}) as Record<string, unknown>;
+    const emp = pick(ex, ["employees", "employeecount", "companysize", "size", "headcount", "numberofemployees"]);
+    const sigs = sigBy.get(t.domain) || [];
+    const reasons = sigs.slice(0, 2).map((x) => {
+      const text = String(x.title || "").replace(/\s+/g, " ").trim();
+      return { kind: SIGNAL_KIND[x.type || ""] || ("content" as ReasonKind), text: text.length > 60 ? `${text.slice(0, 59)}…` : text };
+    });
+    if (reasons.length === 0) reasons.push({ kind: "fit", text: "Matches your Target Profile" });
+    return {
+      domain: t.domain, projectId: t.projectId, name: pa?.company || t.name || t.domain,
+      industry: pick(ex, ["industry", "category", "sector", "vertical"]) || "—",
+      employees: emp ? (/emp/i.test(emp) ? emp : `${emp} emp.`) : "",
+      tag: sigs.length ? "Intent Signal" : "Assigned to you",
+      reasons,
+      fit: Math.max(0, Math.min(100, Math.round(Number(t.score || 0)))),
+      lastActivity: "Assigned to you",
+      lastActivityAgo: agoLong(t.assignedAt),
+    };
+  });
+  const nameBy = new Map(priority.map((p) => [p.domain, p]));
+  const signals: MemberSignal[] = reveals.flatMap((r) => (r.signals || []).filter((x) => x.title).map((x) => ({
+    title: String(x.title), url: String(x.url || ""), source: String(x.source || ""), at: String(x.publishedAt || ""), type: String(x.type || ""),
+    company: nameBy.get(r.domain)?.name || r.domain, domain: r.domain, projectId: nameBy.get(r.domain)?.projectId || "",
+  }))).sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0)).slice(0, 8);
+  return {
+    name: me.name,
+    live: { kpis: true, priority: true, schedule: false, activity: false },
+    kpis: { newReplies: 0, newRepliesDelta: 0, priorityAccounts: tal.length, priorityFromHead: tal.length, followUpsDue: 0, followUpsHigh: 0, meetingsToday: 0, meetingsTodaySub: "", callsRemaining: 0, callsOnTrack: true, meetingsBooked: 0, meetingsBookedDelta: 0 },
+    priority,
+    schedule: { day, items: [] },
+    activity: [],
+    member: {
+      assigned: tal.length,
+      newThisWeek: tal.filter((t) => t.assignedAt && new Date(t.assignedAt).getTime() >= weekAgo).length,
+      withSignals: priority.filter((p) => (sigBy.get(p.domain) || []).length > 0).length,
+      strongFit: priority.filter((p) => p.fit >= 70).length,
+      signals,
+    },
+  };
+}
+
 export async function GET(req: NextRequest) {
   const me = await sdrIdentity(req.nextUrl.searchParams.get("actor") || "");
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
+  if (DATA_BUILDING_ONLY) return NextResponse.json(await memberPayload(me, dayKey(req.nextUrl.searchParams.get("day") || "") || todayKey()));
 
   const today = todayKey();
   const day = dayKey(req.nextUrl.searchParams.get("day") || "") || today;

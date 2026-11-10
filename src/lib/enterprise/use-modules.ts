@@ -11,11 +11,11 @@ export function useModules(): CompanyModules | null {
   return user.company?.modules || null;
 }
 
-export function useModuleGate(pathname: string, nav: Array<{ key: string; href: string }>, homeKey = "") {
+export function useModuleGate(pathname: string, nav: Array<{ key: string; href: string }>, homeKey = "", role = "") {
   const modules = useModules();
   const router = useRouter();
-  const blocked = !!modules && (!pathAllowed(modules, pathname) || (!!homeKey && pathname === "/" && !navAllowed(modules, homeKey)));
-  const fallback = nav.find((n) => navAllowed(modules, n.key) && n.href !== pathname)?.href || "/members";
+  const blocked = !!modules && (!pathAllowed(modules, pathname, role) || (!!homeKey && pathname === "/" && !navAllowed(modules, homeKey, role)));
+  const fallback = nav.find((n) => navAllowed(modules, n.key, role) && n.href !== pathname)?.href || "/members";
   useEffect(() => {
     if (blocked) router.replace(fallback);
   }, [blocked, fallback, router]);

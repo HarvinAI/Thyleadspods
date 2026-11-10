@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth-context";
 import { SelectPill, cx } from "@/components/enterprise/head/kit";
 import AddToWatchlistModal from "@/components/enterprise/sdr/watchlists/add-to-watchlist-modal";
 import { Checkbox, Kebab, Logo, Pager, Popover, SortHead, ago, readError, useToast } from "@/components/enterprise/sdr/watchlists/ui";
+import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 type Cat = "funding" | "hiring" | "scaling" | "ma" | "firing" | "product" | "news";
 type Row = {
@@ -205,6 +206,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
             <button type="button" disabled={loading} onClick={() => void load(true)} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-70">
               <RefreshCw size={16} className={loading ? "animate-spin" : ""} />Refresh Now
             </button>
+            <HeadCorner />
           </div>
           <span className="text-[12px] text-slate-500" title={collectedAt ? `Signals last collected ${new Date(collectedAt).toLocaleString("en-GB")}` : undefined}>
             Last updated: {fetchedAt ? fetchedAt.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) : "—"}

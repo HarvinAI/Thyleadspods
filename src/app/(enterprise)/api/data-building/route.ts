@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { connectDB } from "@/lib/mongodb";
 import { chargeExport, chargeLeadExport } from "@/lib/enterprise/export-credits";
 import { nameParts } from "@/lib/enterprise/person-name";
@@ -39,7 +40,7 @@ import {
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-type Item = { projectId: string; domain: string };
+type Item = { projectId: string; domain: string; name?: string };
 
 function bad(error: string, status = 400) {
   return NextResponse.json({ error }, { status });
@@ -74,7 +75,8 @@ function cleanItems(raw: unknown, me: SdrIdentity): Item[] {
     const k = keyOf(projectId, domain);
     if (seen.has(k)) continue;
     seen.add(k);
-    out.push({ projectId, domain });
+    const name = String(it?.name || "").trim().slice(0, 200);
+    out.push(name ? { projectId, domain, name } : { projectId, domain });
   }
   return out;
 }
@@ -162,6 +164,7 @@ function rowOut(u: UniverseEntry, r: TalDoc | undefined, profileName: Map<string
     domain: u.row.domain,
     name: u.row.name,
     owner: u.row.clientName,
+    assignedTo: r?.ownerName || "",
     industry: u.row.industry,
     location: u.row.location,
     country: u.row.country,
@@ -594,7 +597,8 @@ async function buildCandidateBase(me: SdrIdentity, universe: Map<string, Univers
     companyOwners(me),
   ]);
   const since = lists.since;
-  const isNewAcct = (r: TalDoc) => !!since && !!r.createdAt && new Date(r.createdAt) >= since;
+  const handedTo = (r: TalDoc) => !me.head && !!r.assignedAt && r.ownerEmail === me.email && (!since || new Date(r.assignedAt) >= since);
+  const isNewAcct = (r: TalDoc) => (!!since && !!r.createdAt && new Date(r.createdAt) >= since) || handedTo(r);
   const hiddenBy = new Map<string, boolean>();
   const hidden = (u: UniverseEntry) => {
     let h = hiddenBy.get(u.key);
@@ -766,7 +770,9 @@ export async function GET(req: NextRequest) {
   const me = await identity(sp.get("actor") || "", sp.get("workspace") || "");
   if (!me) return runGet(req);
   noteActive(sp.get("actor") || "", sp.get("workspace") || "");
-  return sharedResponse(me.companyId, sp, () => runGet(req));
+  const keyed = new URLSearchParams(sp);
+  keyed.set("who", me.email);
+  return sharedResponse(me.companyId, keyed, () => runGet(req));
 }
 
 async function handleGet(req: NextRequest) {
@@ -777,6 +783,11 @@ async function handleGet(req: NextRequest) {
   await connectDB();
   const scope = await talScope(me0);
   const me = scope.me;
+  const seen = me.head ? {} : { projectIds: { $in: scope.base.projectIds } };
+  const leadBook = async (f: boolean, light?: boolean) => {
+    const b = await loadLeadBook(me, f, light);
+    return me.head ? b : { ...b, rows: b.rows.filter((l) => inScope(scope, l.projectId, normalizeDomain(l.accountDomain))) };
+  };
   const view = sp.get("view") || "overview";
   const fresh = sp.get("fresh") === "1";
   const q = (sp.get("q") || "").trim();
@@ -784,7 +795,7 @@ async function handleGet(req: NextRequest) {
   const page = Math.max(1, Number(sp.get("page")) || 1);
 
   if (view === "titles") {
-    const book = await loadLeadBook(me, false, true);
+    const book = await leadBook(false, true);
     return NextResponse.json({ items: titleSuggestions(book.rows.map((l) => l.title), q) });
   }
 
@@ -796,7 +807,7 @@ async function handleGet(req: NextRequest) {
   if (view === "overview") {
     const [s, activity, tal, changes, recs] = await Promise.all([
       cachedSummary(me, universe),
-      DataBuildingActivity.find({ companyId: me.companyId, ...(me.head ? {} : { projectIds: { $in: me.projectIds } }) }).sort({ createdAt: -1 }).limit(6).lean<Array<{ kind: string; title: string; detail?: string; actorName?: string; createdAt?: Date }>>(),
+      DataBuildingActivity.find({ companyId: me.companyId, ...seen }).sort({ createdAt: -1 }).limit(6).lean<Array<{ kind: string; title: string; detail?: string; actorName?: string; createdAt?: Date }>>(),
       buildTal(me, universe, profileName, fresh, true),
       monthlyChanges(me),
       TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "candidate", status: "relevant" }).select("projectId domain").lean<Item[]>(),
@@ -885,6 +896,7 @@ async function handleGet(req: NextRequest) {
     const fromProfile = (t?: string, label = "Company profile"): X[] => tokens(t).map((v, i) => { const k = entryKey(v); return { id: `p${i}`, domain: k?.domain || "", name: k?.domain ? v : v, source: label, note: "Edit in Company profile", at: null, removable: false }; });
     const lists: Record<string, X[]> = {
       customers: [...manual("customer"), ...fromProfile(ctxDoc?.clients)],
+      existing: manual("existing"),
       opportunities: [...manual("opportunity"), ...opps.map((o, i) => ({ id: `o${i}`, domain: normalizeDomain(o.domain || ""), name: cleanCompanyName(o.company || "") || o.domain || "", source: `Opportunity · ${String(o.stage || "").replace(/_/g, " ")}`, note: "", at: iso(o.updatedAt), removable: false }))],
       dnc: [...manual("dnc"), ...fromProfile(ctxDoc?.dnc), ...dnc.map((d) => ({ id: `w${d.projectId}|${d.domain}`, domain: d.domain, name: cleanCompanyName(d.company || "") || d.domain, source: d.dnc ? `Workspace DNC${me.head ? ` · ${ws.get(d.projectId) || ""}` : ""}` : "Junk", note: "", at: iso(d.updatedAt), removable: false }))],
       competitors: manual("competitor"),
@@ -971,7 +983,7 @@ async function handleGet(req: NextRequest) {
     });
   }
 
-  const lists = view === "candidates" || view === "dbleads" ? await listScope(me, sp.get("build") || "") : null;
+  const lists = view === "candidates" || view === "dbleads" ? await listScope(scope.base, sp.get("build") || "") : null;
 
   if (view === "candidates") {
     const status = fitParam(sp.get("status") || "");
@@ -1041,7 +1053,8 @@ async function handleGet(req: NextRequest) {
         const cols = accountExtraCols(formatCols);
         const previews = pageRows.map(({ r }) => cb.peopleBy.get(keyOf(r.projectId, r.domain)) || []);
         const [extras, outcomes, photos] = await Promise.all([accountExtras(me.companyId, pageRows.map((x) => x.u), cols), outcomesFor(me.companyId, pageRows.map((x) => x.r)), photosFor(previews.flat().map((p) => p.linkedin))]);
-        return pageRows.map(({ u, r }, i) => ({ ...rowOut(u, { ...r, outcomes: outcomes.get(keyOf(r.projectId, r.domain)) || [] }, profileName), people: previews[i].map((p) => ({ name: p.name, photo: photoOf(photos, p.linkedin) })), fields: fieldsOf(u.raw, formatCols), extra: extras.get(keyOf(u.row.projectId, u.row.domain)) || {}, metrics: metricsOf(rowOf(r)), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" }));
+        const ownerBy = new Map(cb.talRows.map((t) => [keyOf(t.projectId, t.domain), t.ownerName]));
+        return pageRows.map(({ u, r }, i) => ({ ...rowOut(u, { ...r, outcomes: outcomes.get(keyOf(r.projectId, r.domain)) || [] }, profileName), assignedTo: ownerBy.get(keyOf(r.projectId, r.domain)) || "", people: previews[i].map((p) => ({ name: p.name, photo: photoOf(photos, p.linkedin) })), fields: fieldsOf(u.raw, formatCols), extra: extras.get(keyOf(u.row.projectId, u.row.domain)) || {}, metrics: metricsOf(rowOf(r)), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" }));
       })(),
       unscored: Math.max(0, universe.size - recsInUniverse),
     });
@@ -1053,7 +1066,7 @@ async function handleGet(req: NextRequest) {
     const u = universe.get(keyOf(projectId, domain));
     if (!u) return bad("Account not found in your database", 404);
     const r = await TalAccount.findOne({ companyId: me.companyId, projectId, domain }).lean<TalDoc | null>();
-    const leads = await loadLeadBook(me, false);
+    const leads = await leadBook(false);
     const stakeholders = leads.rows.filter((l) => l.projectId === projectId && l.accountDomain === domain).slice(0, 50)
       .map((l) => ({ id: l.id, name: l.name, title: l.title, email: l.email, linkedin: l.linkedin, phone: l.phone, status: l.status }));
     const similar = Array.from(universe.values()).filter((x) => x.key !== u.key && x.row.industry && x.row.industry === u.row.industry
@@ -1085,7 +1098,7 @@ async function handleGet(req: NextRequest) {
   if (view === "dbleads") {
     const recs = await leadRecs(me, fresh);
     const stateBy = new Map(recs.map((r) => [keyOf(r.projectId, r.domain), r.state || "candidate"]));
-    const book = await loadLeadBook(me, fresh, true);
+    const book = await leadBook(fresh, true);
     const seg = sp.get("segment") || "all";
     const owner = sp.get("owner") || "";
     const contact = sp.get("contact") || "";
@@ -1135,7 +1148,7 @@ async function handleGet(req: NextRequest) {
   if (view === "leads") {
     const actives = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).select("projectId domain profileId score status").lean<Array<Item & { profileId?: string; score?: number; status?: string }>>();
     const activeKeys = new Map(actives.map((a) => [keyOf(a.projectId, a.domain), a.profileId || ""]));
-    const book = await loadLeadBook(me, fresh, true);
+    const book = await leadBook(fresh, true);
     const ownerRecs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active", ownerEmail: { $ne: "" }, stakeholdersFollow: { $ne: false } }).select("projectId domain ownerName ownerEmail").lean<Array<Item & { ownerName?: string; ownerEmail?: string }>>();
     const ownerByKey = new Map(ownerRecs.map((o) => [keyOf(o.projectId, o.domain), o.ownerName || o.ownerEmail || ""]));
     const status = sp.get("status") || "";
@@ -1187,7 +1200,7 @@ async function handleGet(req: NextRequest) {
   }
 
   if (view === "activity") {
-    const filter = { companyId: me.companyId, ...(me.head ? {} : { projectIds: { $in: me.projectIds } }) };
+    const filter = { companyId: me.companyId, ...seen };
     const total = await DataBuildingActivity.countDocuments(filter);
     const { pages, page: p, from } = clampPage(total, page, per);
     const items = await DataBuildingActivity.find(filter).sort({ createdAt: -1 }).skip(from).limit(per).lean<Array<{ kind: string; title: string; detail?: string; actorName?: string; createdAt?: Date }>>();
@@ -1274,7 +1287,7 @@ async function handlePost(req: NextRequest) {
     if (docs.size === 0) return bad("Add at least one company name or domain.");
     const ops = Array.from(docs.entries()).map(([key, d]) => ({ updateOne: { filter: { companyId: me.companyId, kind, key }, update: { $set: { domain: d.domain, name: d.name }, $setOnInsert: { companyId: me.companyId, kind, key, addedBy: me.name || me.email } }, upsert: true } }));
     const res = await Exclusion.bulkWrite(ops as Parameters<typeof Exclusion.bulkWrite>[0], { ordered: false });
-    const label = { customer: "Customers", opportunity: "Active Opportunities", dnc: "Do Not Contact", competitor: "Competitors" }[kind];
+    const label = { customer: "Active customers", existing: "Existing domains", opportunity: "Active Opportunities", dnc: "Do Not Contact", competitor: "Competitors" }[kind];
     await logActivity(me, "dnc", `${plural(docs.size)} added to ${label}`, Array.from(docs.values()).slice(0, 3).map((d) => d.domain || d.name).join(", "));
     return NextResponse.json({ ok: true, added: res.upsertedCount || 0, message: `${plural(res.upsertedCount || 0)} added to ${label}.${docs.size - (res.upsertedCount || 0) ? ` ${docs.size - (res.upsertedCount || 0)} were already there.` : ""}` });
   }
@@ -1471,9 +1484,9 @@ async function handlePost(req: NextRequest) {
     const mode = body.mode === "distribute" ? "distribute" : "one";
     const pickEmails = (Array.isArray(body.sdrs) ? (body.sdrs as unknown[]).map((x) => String(x).toLowerCase()) : []).filter((e) => owners.some((o) => o.email === e));
     const target = String(body.sdr || "").toLowerCase();
-    if (mode === "one" && target !== "unassigned" && !owners.some((o) => o.email === target)) return bad("Choose an SDR.");
+    if (mode === "one" && target !== "unassigned" && !owners.some((o) => o.email === target)) return bad("Choose a member.");
     const pool = mode === "distribute" ? (pickEmails.length ? owners.filter((o) => pickEmails.includes(o.email)) : owners) : [];
-    if (mode === "distribute" && pool.length === 0) return bad("There are no SDRs on your team yet.");
+    if (mode === "distribute" && pool.length === 0) return bad("There are no members on your team yet. Invite them from Team Settings.");
     const follow = body.stakeholders !== false;
     const plan: Array<{ item: Item; owner: { email: string; name: string } | null }> = [];
     if (mode === "one") {
@@ -1495,7 +1508,8 @@ async function handlePost(req: NextRequest) {
     await TalAccount.bulkWrite(plan.map(({ item, owner }) => ({
       updateOne: {
         filter: { companyId: me.companyId, projectId: item.projectId, domain: item.domain },
-        update: { $set: { ownerEmail: owner?.email || "", ownerName: owner?.name || "", ownerCleared: !owner, stakeholdersFollow: follow, assignedAt: now } },
+        update: { $set: { ownerEmail: owner?.email || "", ownerName: owner?.name || "", ownerCleared: !owner, stakeholdersFollow: follow, assignedAt: now }, $setOnInsert: { name: item.name || item.domain, source: "manual" } },
+        upsert: !!owner,
       },
     })) as Parameters<typeof TalAccount.bulkWrite>[0], { ordered: false });
     const per = new Map<string, number>();
@@ -1504,7 +1518,7 @@ async function handlePost(req: NextRequest) {
       for (const [email, count] of per) {
         await Notification.create({
           forRole: "pod", forPodId: "__assigned__", forUserEmail: email, kind: "tal_assign",
-          message: `${me.name} assigned you ${plural(count)} in the Target List.`, actionLabel: "Open Target List", actionUrl: "/data-building?tab=tal&mine=1",
+          message: DATA_BUILDING_ONLY ? `${me.name} assigned you ${plural(count)}.` : `${me.name} assigned you ${plural(count)} in the Target List.`, actionLabel: DATA_BUILDING_ONLY ? "Open Home" : "Open Target List", actionUrl: DATA_BUILDING_ONLY ? "/" : "/data-building?tab=tal&mine=1",
         }).catch(() => null);
       }
     }

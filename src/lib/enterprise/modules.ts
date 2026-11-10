@@ -6,7 +6,8 @@ export type CompanyModules = Record<ModuleKey, boolean> & { target_features: Rec
 const CORE_TABS = new Set(["database", "intelligence", "tal", "settings", "billing", "calendar"]);
 
 export const DATA_BUILDING_ONLY = true;
-const DATA_BUILDING_TABS = new Set(["database", "intelligence", "tal", "settings", "billing"]);
+const DATA_BUILDING_TABS = new Set(["database", "intelligence", "settings", "billing"]);
+const MEMBER_TABS = new Set(["home", "database", "intelligence"]);
 
 export const MODULES: Array<{ key: ModuleKey; number: number; label: string }> = [
   { key: "data_building", number: 1, label: "Data Building" },
@@ -83,8 +84,9 @@ const NAV_RULES: Record<string, (m: CompanyModules) => boolean> = {
   aePerformance: (m) => feature(m, "meetings"),
 };
 
-export function navAllowed(m: CompanyModules | null | undefined, key: string): boolean {
+export function navAllowed(m: CompanyModules | null | undefined, key: string, role = ""): boolean {
   if (!m) return true;
+  if (DATA_BUILDING_ONLY && role === "sdr") return MEMBER_TABS.has(key);
   if (DATA_BUILDING_ONLY && !DATA_BUILDING_TABS.has(key)) return false;
   if (!m.all_tabs && !CORE_TABS.has(key)) return false;
   const rule = NAV_RULES[key];
@@ -109,18 +111,20 @@ const PATH_RULES: Array<{ prefixes: string[]; key: string; exact?: boolean }> = 
   { prefixes: ["/active-tal"], key: "tal" },
   { prefixes: ["/inbox", "/ae/inbox"], key: "inbox" },
   { prefixes: ["/inbound"], key: "inbound" },
-  { prefixes: ["/data-building", "/accounts", "/leads", "/watchlists", "/signals"], key: "database" },
+  { prefixes: ["/signals"], key: "intelligence" },
+  { prefixes: ["/data-building", "/accounts", "/leads", "/watchlists"], key: "database" },
   { prefixes: ["/dialer", "/ae/dialer"], key: "dialer" },
   { prefixes: ["/calling", "/ae/calling"], key: "calling" },
 ];
 
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
-export function pathAllowed(m: CompanyModules | null | undefined, pathname: string): boolean {
+export function pathAllowed(m: CompanyModules | null | undefined, pathname: string, role = ""): boolean {
   if (!m) return true;
   const path = (pathname || "/").split("?")[0];
+  if (DATA_BUILDING_ONLY && role === "sdr" && path.startsWith("/accounts/")) return true;
   for (const rule of PATH_RULES) {
-    if (rule.prefixes.some((p) => (rule.exact ? path === p : under(path, p)))) return navAllowed(m, rule.key);
+    if (rule.prefixes.some((p) => (rule.exact ? path === p : under(path, p)))) return navAllowed(m, rule.key, role);
   }
   return true;
 }

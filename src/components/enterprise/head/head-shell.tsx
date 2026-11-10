@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Building2, CalendarDays, CreditCard, Globe2, Target, FileText, LogOut, Mail, Megaphone, Phone,
-  Monitor, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
+  Monitor, Moon, PanelLeftClose, PanelLeftOpen, Radio, Settings, Sun, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
-import { navAllowed } from "@/lib/enterprise/modules";
+import { DATA_BUILDING_ONLY, navAllowed } from "@/lib/enterprise/modules";
+import { DB_SECTIONS, dbHref, dbSectionOf } from "@/lib/enterprise/db-nav";
 import { useSidebar } from "@/lib/sidebar-context";
 import { DEFAULT_PRESET, resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise/command-center";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
@@ -29,8 +30,9 @@ export const HEAD_NAV: HeadNavItem[] = [
   { key: "inbox", href: "/inbox", label: "Inbox", icon: InboxIcon, match: ["/inbox"] },
   { key: "inbound", href: "/inbound", label: "Inbound", icon: Workflow, match: ["/inbound"] },
   {
-    key: "database", href: "/data-building", label: "Data Building", icon: Building2, match: ["/data-building", "/accounts", "/leads", "/signals"],
+    key: "database", href: "/data-building", label: "Data Building", icon: Building2, match: ["/data-building", "/accounts", "/leads"],
   },
+  { key: "intelligence", href: "/signals", label: "Account Intelligence", icon: Radio, match: ["/signals"] },
   { key: "tal", href: "/active-tal", label: "Target List", icon: Target, match: ["/active-tal"] },
   { key: "campaigns", href: "/campaigns", label: "Campaigns", icon: Megaphone, match: ["/campaigns"] },
   { key: "templates", href: "/templates", label: "Templates", icon: FileText, match: ["/templates"] },
@@ -67,14 +69,20 @@ function active(pathname: string, item: HeadNavItem): boolean {
   return matchesPath(pathname, item.match);
 }
 
-const NAV_GROUPS: Array<{ label: string; keys: string[] }> = [
+const DB_ITEMS: HeadNavItem[] = DB_SECTIONS.map((s) => ({ key: `db-${s.tab}`, href: dbHref(s.tab), label: s.label, icon: s.icon, match: [] }));
+
+const NAV_GROUPS: Array<{ label: string; keys: string[] }> = DATA_BUILDING_ONLY ? [
+  { label: "Data Building", keys: DB_ITEMS.map((i) => i.key) },
+  { label: "Accounts", keys: ["intelligence"] },
+] : [
   { label: "", keys: ["command", "inbox"] },
-  { label: "Prospect", keys: ["database", "tal", "inbound"] },
+  { label: "Prospect", keys: ["database", "intelligence", "tal", "inbound"] },
   { label: "Engage", keys: ["campaigns", "templates", "mailboxes", "dialer", "calling"] },
   { label: "Team", keys: ["team", "meetings", "leaderboard"] },
 ];
 const FOOTER_KEYS = ["settings", "billing"];
-const NAV_BY_KEY = new Map(HEAD_NAV.map((i) => [i.key, i]));
+const NAV_BY_KEY = new Map([...HEAD_NAV, ...DB_ITEMS].map((i) => [i.key, i]));
+const gateOf = (key: string) => (key.startsWith("db-") ? "database" : key);
 
 function NavLink({ item, on, collapsed }: { item: HeadNavItem; on: boolean; collapsed: boolean }) {
   const Icon = item.icon;
@@ -131,6 +139,9 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
 function Sidebar() {
   const modules = useModules();
   const pathname = usePathname() || "/";
+  const params = useSearchParams();
+  const section = dbSectionOf(pathname, params);
+  const isOn = (item: HeadNavItem) => (item.key.startsWith("db-") ? section === item.key.slice(3) : active(pathname, item));
   const { user, logout } = useAuth();
   const { collapsed, toggle } = useSidebar();
   const name = user?.name || user?.email || "";
@@ -151,7 +162,7 @@ function Sidebar() {
 
   const pick = (keys: string[]) => keys
     .map((k) => NAV_BY_KEY.get(k))
-    .filter((i): i is HeadNavItem => !!i && navAllowed(modules, i.key));
+    .filter((i): i is HeadNavItem => !!i && navAllowed(modules, gateOf(i.key)));
   const groups = NAV_GROUPS.map((g) => ({ label: g.label, items: pick(g.keys) })).filter((g) => g.items.length > 0);
   const footer = pick(FOOTER_KEYS);
 
@@ -180,13 +191,13 @@ function Sidebar() {
           <div key={g.label || gi} className={cx(gi > 0 && (collapsed ? "mt-2 pt-2 border-t border-white/[0.06]" : "mt-5"))}>
             {g.label && !collapsed && <div className="px-2.5 mb-1 text-[11.5px] font-medium text-slate-500">{g.label}</div>}
             <div className="space-y-0.5">
-              {g.items.map((item) => <NavLink key={item.key} item={item} on={active(pathname, item)} collapsed={collapsed} />)}
+              {g.items.map((item) => <NavLink key={item.key} item={item} on={isOn(item)} collapsed={collapsed} />)}
             </div>
           </div>
         ))}
       </nav>
       <div className="px-2.5 py-2 space-y-0.5 border-t border-white/[0.06]">
-        {footer.map((item) => <NavLink key={item.key} item={item} on={active(pathname, item)} collapsed={collapsed} />)}
+        {footer.map((item) => <NavLink key={item.key} item={item} on={isOn(item)} collapsed={collapsed} />)}
         <ThemeSwitch collapsed={collapsed} />
       </div>
       <div className={cx("border-t border-white/[0.06] p-2.5 flex items-center", collapsed ? "flex-col gap-1.5" : "gap-2.5")}>

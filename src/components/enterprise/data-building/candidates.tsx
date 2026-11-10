@@ -4,10 +4,13 @@ import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Archive, Ban, ChevronDown, Download, Eye, Loader2, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Target, X,
+  Archive, Ban, ChevronDown, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Target, UserCog, X,
 } from "lucide-react";
 import DbLeads from "@/components/enterprise/data-building/db-leads";
-import { cx } from "@/components/enterprise/head/kit";
+import { Avatar, cx } from "@/components/enterprise/head/kit";
+import AssignModal from "@/components/enterprise/data-building/assign-modal";
+import { CellLoading } from "@/components/enterprise/cell-loading";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
@@ -154,7 +157,7 @@ export function MetricCell({ value, numeric, retry }: { value?: string; numeric?
     const t = window.setTimeout(() => setBusy(false), 180_000);
     return () => window.clearTimeout(t);
   }, [busy]);
-  if (!value && busy) return <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500 whitespace-nowrap"><Loader2 size={12} className="animate-spin text-[#C94C1E]" />Enriching…</span>;
+  if (!value && busy) return <CellLoading />;
   if (!value) {
     return (
       <span className="inline-flex items-center gap-1.5 text-[12.5px] text-slate-400 whitespace-nowrap">
@@ -256,6 +259,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   const key = (r: AccountRow) => `${r.projectId}|${r.domain}`;
   const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
   const selected = Array.from(checked.values());
+  const [assign, setAssign] = useState<AccountRow[] | null>(null);
   const setV = (k: keyof View, v: string) => { setView((x) => ({ ...x, [k]: v })); setPage(1); };
   const anyFilter = !!(debQ || view.status || build || Object.keys(panel).length || fParam);
 
@@ -336,8 +340,8 @@ function Accounts({ ctx }: { ctx: Ctx }) {
           extra={[
             ...(profiles.length ? [{ id: "profile", title: "Target Profile", count: profile ? 1 : 0, onClear: () => setPanelKey("profile", ""),
               body: <div className="-mx-1 px-1">{profiles.map((p) => <OptionRow key={p.id} label={p.name} on={profile === p.id} onToggle={() => setPanelKey("profile", profile === p.id ? "" : p.id)} />)}</div> }] : []),
-            ...(data?.head && (data.options.owners || []).length ? [{ id: "owner", title: "Owner", count: panel.owner ? 1 : 0, onClear: () => setPanelKey("owner", ""),
-              body: <div className="-mx-1 px-1">{(data.options.owners || []).map((o) => <OptionRow key={o.email} label={o.name} on={panel.owner === o.email} onToggle={() => setPanelKey("owner", panel.owner === o.email ? "" : o.email)} />)}</div> }] : []),
+            ...(data?.head && (DATA_BUILDING_ONLY || (data.options.owners || []).length) ? [{ id: "owner", title: "Owner", count: panel.owner ? 1 : 0, onClear: () => setPanelKey("owner", ""),
+              body: <div className="-mx-1 px-1">{[...(data.options.owners || []).map((o) => ({ value: o.email, label: o.name })), ...(DATA_BUILDING_ONLY ? [{ value: "unassigned", label: "Not assigned" }] : [])].map((o) => <OptionRow key={o.value} label={o.label} on={panel.owner === o.value} onToggle={() => setPanelKey("owner", panel.owner === o.value ? "" : o.value)} />)}</div> }] : []),
           ]} />
       )}
       <section className="flex-1 min-w-0 bg-white rounded-lg border border-slate-200">
@@ -346,7 +350,9 @@ function Accounts({ ctx }: { ctx: Ctx }) {
         {selected.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 bg-slate-50 min-h-[53px]">
             <span className="text-[13px] font-semibold text-slate-900 mr-2 tabular-nums">{selected.length.toLocaleString()} selected</span>
-            <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} size="sm">Add to Target List</Btn>
+            {DATA_BUILDING_ONLY
+              ? data?.head && <Btn variant="primary" onClick={() => setAssign(selected)} icon={<UserCog size={14} />} size="sm">Assign</Btn>
+              : <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} size="sm">Add to Target List</Btn>}
             <EnrichCompanies actor={ctx.actor} size="sm" label="Enrich Signal" companies={selected.map((r) => ({ domain: r.domain, name: r.name }))} />
             <EnrichColumnsButton size="sm" added={[]} accounts={selected.length} scope="the accounts you selected" onEnrich={enrichColumns} />
             <Btn onClick={() => bulk("rejected", selected)} busy={busy === "rejected"} icon={<Ban size={14} />} size="sm">Reject</Btn>
@@ -415,7 +421,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                   {extraShown.map((c) => <th key={c.key} className={thCls} style={cw.colStyle(`x:${c.key}`)}>{c.label}<ColResizer {...cw.handle(`x:${c.key}`)} /></th>)}
                   {show("leads") && <th className={thCls} style={cw.colStyle("leads")}><SortLabel label="People" sortKey="leads" sort={sort} onSort={sortBy} numeric /><ColResizer {...cw.handle("leads")} /></th>}
                   {show("signals") && <th className={thCls} style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>}
-                  {show("owner") && <th className={thCls} style={cw.colStyle("owner")}>{data?.head ? <SortLabel label="Owner" sortKey="owner" sort={sort} onSort={sortBy} /> : "Stage"}<ColResizer {...cw.handle("owner")} /></th>}
+                  {show("owner") && <th className={thCls} style={cw.colStyle("owner")}>{DATA_BUILDING_ONLY ? "Owner" : data?.head ? <SortLabel label="Owner" sortKey="owner" sort={sort} onSort={sortBy} /> : "Stage"}<ColResizer {...cw.handle("owner")} /></th>}
                   <th className={cx(thCls, "w-12")} />
                 </tr>
               </thead>
@@ -468,12 +474,13 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                       <td className={tdCls} style={cw.colStyle("signals")} onClick={(e) => e.stopPropagation()}><RevealSignalsCell domain={r.domain} name={r.name} /></td>
                       )}
                       {show("owner") && (
-                      <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")} style={cw.colStyle("owner")}>{data?.head ? r.owner : r.stage}</td>
+                      <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")} style={cw.colStyle("owner")}>{DATA_BUILDING_ONLY ? (r.assignedTo ? <span className="inline-flex items-center gap-2"><Avatar name={r.assignedTo} size={22} />{r.assignedTo}</span> : <span className="text-slate-400">Not assigned</span>) : data?.head ? r.owner : r.stage}</td>
                       )}
                       <td className={tdCls} onClick={(e) => e.stopPropagation()}>
                         <KebabMenu trigger={<MoreVertical size={17} />} items={[
                           { label: "View details", icon: Eye, onClick: () => ctx.openAccount(r) },
-                          { label: "Add to Target List", icon: Plus, onClick: () => changeState(ctx, [r], "active"), hidden: inTal },
+                          { label: r.assignedTo ? "Reassign" : "Assign", icon: UserCog, onClick: () => setAssign([r]), hidden: !DATA_BUILDING_ONLY || !data?.head },
+                          { label: "Add to Target List", icon: Plus, onClick: () => changeState(ctx, [r], "active"), hidden: inTal || DATA_BUILDING_ONLY },
                           { label: "Restore to Net New", icon: RefreshCw, onClick: () => changeState(ctx, [r], "candidate"), hidden: r.state !== "rejected" && r.state !== "archived" },
                           { label: "Reject", icon: Ban, onClick: () => changeState(ctx, [r], "rejected"), hidden: r.state === "rejected" },
                           { label: "Archive", icon: Archive, onClick: () => changeState(ctx, [r], "archived"), hidden: r.state === "archived" },
@@ -496,6 +503,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
       </div>
 
       {exportOpen && <ExportAccountsModal total={data?.total || 0} selected={selected.length} onExport={exportAccounts} onClose={() => setExportOpen(false)} />}
+      {assign && <AssignModal ctx={ctx} rows={assign} onClose={() => setAssign(null)} onDone={() => { setAssign(null); setChecked(new Map()); ctx.refresh(); }} />}
       {creditExport.modal}
     </div>
   );

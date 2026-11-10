@@ -7,7 +7,7 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 export type Facts = { domain: string; name?: string; industry?: string; country?: string; employees?: string | number; revenue?: string | number };
 export type Rule = { id: string; field: string; op: string; value: string; active: boolean };
 
-export const KIND_LABEL: Record<ExclusionKind, string> = { customer: "Current customer", opportunity: "Active opportunity", dnc: "Do Not Contact", competitor: "Competitor" };
+export const KIND_LABEL: Record<ExclusionKind, string> = { customer: "Active customer", existing: "Already in your data", opportunity: "Active opportunity", dnc: "Do Not Contact", competitor: "Competitor" };
 
 export const nameKey = (s: string) => String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ")
   .replace(/\b(private|pvt|limited|ltd|inc|llc|llp|corp|corporation|co|company|technologies|technology|solutions|services)\b/g, " ").replace(/\s+/g, " ").trim();

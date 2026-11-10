@@ -6,6 +6,10 @@ import ProjectAccount from "@/lib/models/project-account";
 import AccountNews from "@/lib/models/account-news";
 import Watchlist from "@/lib/models/watchlist";
 import { DEMO_INTEL_ACCOUNTS, DEMO_INTEL_PROJECT } from "@/lib/enterprise/sdr-demo-intel";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { SignalMonitor, SignalReveal } from "@/lib/enterprise/signal-reveal";
+import TalAccount from "@/lib/models/tal-account";
+import Project from "@/lib/models/project";
 import { cityOf, countryOf, employeesOf, industryOf, refOf, type PaDoc } from "../watchlists/shared";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +26,44 @@ function when(publishedAt: string, fallback: number): number {
   return Number.isFinite(t) ? t : fallback;
 }
 
+const REVEAL_CAT: Record<string, Cat> = { funding: "funding", hiring: "hiring", scaling: "scaling", acquisition: "ma", layoff: "firing" };
+
+async function revealedAccounts(companyId: string, member: string): Promise<{ accs: Acc[]; lastUpdated: string | null }> {
+  let domains: string[] | null = null;
+  if (member) {
+    const [owned, started] = await Promise.all([
+      TalAccount.find({ companyId, ownerEmail: member }).select("domain").lean<Array<{ domain: string }>>(),
+      SignalMonitor.find({ companyId, startedBy: member }).select("domain").lean<Array<{ domain: string }>>(),
+    ]);
+    domains = Array.from(new Set([...owned, ...started].map((d) => d.domain)));
+    if (domains.length === 0) return { accs: [], lastUpdated: null };
+  }
+  const reveals = await SignalReveal.find({ companyId, ...(domains ? { domain: { $in: domains } } : {}) })
+    .select("domain name signals revealedAt").lean<Array<{ domain: string; name?: string; signals?: Array<{ type?: string; title?: string; url?: string; source?: string; publishedAt?: string }>; revealedAt?: Date | null }>>();
+  if (reveals.length === 0) return { accs: [], lastUpdated: null };
+  const projectIds = (await Project.find({ companyId }).select("id").lean<Array<{ id: string }>>()).map((p) => p.id);
+  const pas = await ProjectAccount.find({ projectId: { $in: projectIds }, domain: { $in: reveals.map((r) => r.domain) } }).select("projectId domain acctKey company extras").lean<PaDoc[]>();
+  const paBy = new Map<string, PaDoc>();
+  for (const pa of pas) if (!paBy.has(pa.domain)) paBy.set(pa.domain, pa);
+  let latest = 0;
+  const accs = reveals.map((r) => {
+    const pa = paBy.get(r.domain);
+    const ex = (pa?.extras || {}) as Record<string, unknown>;
+    const at = r.revealedAt ? new Date(r.revealedAt).getTime() : Date.now();
+    if (at > latest) latest = at;
+    const city = cityOf(ex), country = countryOf(ex);
+    return {
+      ref: refOf(pa?.projectId || "", pa?.acctKey || r.domain), projectId: pa?.projectId || "", domain: r.domain, company: pa?.company || r.name || r.domain,
+      industry: industryOf(ex), location: city && country && city !== country ? `${city}, ${country}` : city || country, employees: employeesOf(ex),
+      items: (r.signals || []).map((it) => ({ title: it.title || "", url: it.url || "", source: it.source || "", at: when(it.publishedAt || "", at), cat: REVEAL_CAT[it.type || ""] || "news" })),
+    };
+  });
+  return { accs, lastUpdated: latest ? new Date(latest).toISOString() : null };
+}
+
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const me = await sdrIdentity(sp.get("actor") || "", { allowAe: true });
+  const me = await sdrIdentity(sp.get("actor") || "", { allowAe: true, allowHead: DATA_BUILDING_ONLY });
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
   const days = [7, 30, 90, 180].includes(Number(sp.get("days"))) ? Number(sp.get("days")) : 30;
   const since = Date.now() - days * 86_400_000;
@@ -36,7 +75,11 @@ export async function GET(req: NextRequest) {
   const starredDoc = await Watchlist.findOne({ kind: "starred", companyId: me.companyId, ownerEmail: me.email }).select("items").lean<{ items?: Array<{ projectId: string; acctKey: string }> } | null>();
   const starred = new Set((starredDoc?.items || []).map((i) => refOf(i.projectId, i.acctKey)));
 
-  if (me.projectIds.length > 0) {
+  if (DATA_BUILDING_ONLY) {
+    const revealed = await revealedAccounts(me.companyId, me.head ? "" : me.email);
+    accs = revealed.accs;
+    lastUpdated = revealed.lastUpdated;
+  } else if (me.projectIds.length > 0) {
     const [pas, news] = await Promise.all([
       ProjectAccount.find({ projectId: { $in: me.projectIds }, junk: { $ne: true } }).select("projectId domain acctKey company extras").lean<PaDoc[]>(),
       AccountNews.find({ projectId: { $in: me.projectIds } }).select("projectId domain company items fetchedAt").lean<Array<{ projectId: string; domain: string; company?: string; items?: Array<{ title?: string; url?: string; source?: string; publishedAt?: string; category?: string }>; fetchedAt?: Date | null }>>(),

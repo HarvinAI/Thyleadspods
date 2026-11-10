@@ -10,6 +10,13 @@ import CreditsPanel from "./credits-panel";
 type Member = { id: string; name: string; email: string; role: string; status: string; verified: boolean; accountType?: string; entRole?: string; rosterOnly?: boolean };
 type Pending = { id: string; name: string; email: string; createdAt?: string };
 
+const ROLES: Array<{ value: "sdr" | "ent_admin"; label: string; sub: string }> = [
+  { value: "sdr", label: "Member", sub: "Sees the companies you assign them, with their signals" },
+  { value: "ent_admin", label: "Admin", sub: "Builds lists, assigns companies and manages the team" },
+];
+const roleOf = (m: Member): "sdr" | "ent_admin" => (m.entRole === "ent_admin" ? "ent_admin" : "sdr");
+const legacy = (m: Member) => m.entRole === "ae";
+
 const isActive = (m: Member) => m.status !== "rejected" && (m.verified || m.status === "Active");
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -34,7 +41,7 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState<{ kind: "good" | "error"; text: string } | null>(null);
   const [invite, setInvite] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "" });
+  const [form, setForm] = useState<{ name: string; email: string; role: "sdr" | "ent_admin" }>({ name: "", email: "", role: "sdr" });
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteErr, setInviteErr] = useState("");
   const [confirm, setConfirm] = useState<Member | null>(null);
@@ -60,7 +67,7 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
   }, [load]);
 
   async function sendInvite(again?: Member) {
-    const payload = { actor: actorEmail, role: "ent_admin", name: (again ? again.name : form.name).trim(), email: (again ? again.email : form.email).trim().toLowerCase() };
+    const payload = { actor: actorEmail, role: again ? roleOf(again) : form.role, name: (again ? again.name : form.name).trim(), email: (again ? again.email : form.email).trim().toLowerCase() };
     if (!payload.email) { setInviteErr("Enter an email address"); return; }
     if (again) setBusy(again.id); else setInviteBusy(true);
     setInviteErr("");
@@ -69,10 +76,22 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { if (again) flash("error", j.error || "Couldn't resend the invite"); else setInviteErr(j.error || "Couldn't send the invite"); return; }
       flash("good", again ? `Invite sent again to ${payload.email}` : `Invite sent to ${payload.email}`);
-      if (!again) { setInvite(false); setForm({ name: "", email: "" }); }
+      if (!again) { setInvite(false); setForm({ name: "", email: "", role: "sdr" }); }
       void load();
     } catch { if (again) flash("error", "Network error, try again"); else setInviteErr("Network error, try again"); }
     finally { setBusy(""); setInviteBusy(false); }
+  }
+
+  async function changeRole(m: Member, entRole: "sdr" | "ent_admin") {
+    if (!legacy(m) && roleOf(m) === entRole) return;
+    setBusy(m.id);
+    try {
+      const r = await fetch("/api/enterprise/invite", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, email: m.email, entRole }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { flash("error", j.error || "Couldn't change their role"); return; }
+      setMembers((prev) => (prev || []).map((x) => (x.id === m.id ? { ...x, entRole } : x)));
+      flash("good", `${m.name || m.email} is now ${entRole === "ent_admin" ? "an Admin" : "a Member"}`);
+    } catch { flash("error", "Network error, try again"); } finally { setBusy(""); }
   }
 
   async function decide(p: Pending, action: "approve" | "reject") {
@@ -112,10 +131,10 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
         <div className="flex items-start justify-between gap-4 flex-wrap pb-2">
           <div className="min-w-0">
             <h1 className="text-[22px] leading-tight font-semibold text-slate-900 tracking-tight">Team Settings</h1>
-            <p className="text-[13px] text-slate-500 mt-1">Everyone in your workspace is an admin with full access to Data Building and the Target List</p>
+            <p className="text-[13px] text-slate-500 mt-1">Admins build lists and assign companies. Members work the companies assigned to them.</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <button type="button" onClick={() => { setInviteErr(""); setInvite(true); }} className={BTN_PRIMARY}><Plus size={13} />Invite admin</button>
+            <button type="button" onClick={() => { setInviteErr(""); setInvite(true); }} className={BTN_PRIMARY}><Plus size={13} />Invite people</button>
             <HeadCorner />
           </div>
         </div>
@@ -174,7 +193,16 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
                             </span>
                           </span>
                         </td>
-                        <td className="px-3 text-slate-700">Admin</td>
+                        <td className="px-3 text-slate-700">
+                          {self ? "Admin" : (
+                            <select value={legacy(m) ? "ae" : roleOf(m)} disabled={busy === m.id} onChange={(e) => void changeRole(m, e.target.value as "sdr" | "ent_admin")}
+                              aria-label={`Role for ${m.name || m.email}`} title={legacy(m) ? "Account Executive is an old role. Pick Member or Admin to give them access." : undefined}
+                              className={cx(FIELD, "h-8 pr-7", legacy(m) && "text-amber-700")}>
+                              {legacy(m) && <option value="ae" disabled>Account Executive (old role)</option>}
+                              {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                            </select>
+                          )}
+                        </td>
                         <td className="px-3 whitespace-nowrap">
                           <span className="inline-flex items-center gap-2 text-slate-700"><Dot className={on ? "bg-emerald-500" : "bg-amber-500"} />{on ? "Active" : "Invited"}</span>
                         </td>
@@ -197,7 +225,7 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
       </div>
 
       {invite && (
-        <Modal title="Invite an admin" onClose={() => setInvite(false)}>
+        <Modal title="Invite people" onClose={() => setInvite(false)}>
           <div className="space-y-3">
             <label className="block">
               <span className="block text-[12.5px] text-slate-600 mb-1">Work email</span>
@@ -207,7 +235,19 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
               <span className="block text-[12.5px] text-slate-600 mb-1">Name <span className="text-slate-400">(optional)</span></span>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={cx(FIELD, "w-full h-9")} />
             </label>
-            <p className="text-[12.5px] text-slate-500">They get an email with a link to set up their account, and full access to your workspace.</p>
+            <fieldset>
+              <legend className="block text-[12.5px] text-slate-600 mb-1">Role</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {ROLES.map((r) => (
+                  <label key={r.value} className={cx("rounded-md border px-3 py-2 cursor-pointer", form.role === r.value ? "border-[var(--primary)] bg-slate-50" : "border-slate-200 hover:border-slate-300")}>
+                    <input type="radio" name="role" value={r.value} checked={form.role === r.value} onChange={() => setForm({ ...form, role: r.value })} className="sr-only" />
+                    <span className="block text-[13px] font-medium text-slate-900">{r.label}</span>
+                    <span className="block text-[12px] text-slate-500 leading-snug mt-0.5">{r.sub}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <p className="text-[12.5px] text-slate-500">They get an email with a link to set up their account.</p>
             {inviteErr && <Notice tone="error">{inviteErr}</Notice>}
           </div>
           <div className="mt-5 flex justify-end gap-2">
