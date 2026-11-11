@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Building2, CalendarDays, CreditCard, Eye, Globe2, Target, FileText, LogOut, Mail, Megaphone, Phone,
-  Monitor, Moon, PanelLeftClose, PanelLeftOpen, Radio, Settings, Sun, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
+  PanelLeftClose, PanelLeftOpen, Radio, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -19,7 +19,8 @@ import WorkspaceBanner from "@/components/workspace-banner";
 import { HeadCornerProvider } from "@/components/enterprise/head/head-corner";
 import { HARVIN_LOGO } from "@/lib/base-path";
 import { UpgradeHost } from "@/components/enterprise/upgrade-gate";
-import { useDefaultTheme, useTheme, type ThemeMode } from "@/lib/theme";
+import { useDefaultTheme } from "@/lib/theme";
+import ThemeSwitch from "@/components/theme-switch";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
 export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[]; subs?: HeadNavSub[] };
@@ -96,45 +97,6 @@ function NavLink({ item, on, collapsed }: { item: HeadNavItem; on: boolean; coll
       <Icon size={17} strokeWidth={1.75} className={cx("shrink-0", on && "text-[#F08A55]")} />
       {!collapsed && <span className="truncate">{item.label}</span>}
     </Link>
-  );
-}
-
-const THEME_OPTIONS: Array<{ mode: ThemeMode; label: string; icon: LucideIcon }> = [
-  { mode: "light", label: "Light", icon: Sun },
-  { mode: "dark", label: "Dark", icon: Moon },
-  { mode: "system", label: "System", icon: Monitor },
-];
-
-function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
-  const { mode, setMode } = useTheme();
-  if (collapsed) {
-    const i = THEME_OPTIONS.findIndex((o) => o.mode === mode);
-    const cur = THEME_OPTIONS[i] ?? THEME_OPTIONS[0];
-    const next = THEME_OPTIONS[(i + 1) % THEME_OPTIONS.length];
-    const Icon = cur.icon;
-    return (
-      <button type="button" onClick={() => setMode(next.mode)} title={`Theme: ${cur.label} (switch to ${next.label})`}
-        className="grid place-items-center w-10 h-9 mx-auto rounded-md text-slate-400 hover:bg-white/[0.05] hover:text-slate-100">
-        <Icon size={17} strokeWidth={1.75} />
-      </button>
-    );
-  }
-  return (
-    <div className="flex items-center justify-between h-9 pl-2.5 pr-0.5">
-      <span className="text-[13.5px] text-slate-400">Theme</span>
-      <div role="radiogroup" aria-label="Theme" className="flex items-center gap-0.5 p-0.5 rounded-md bg-white/[0.05]">
-        {THEME_OPTIONS.map((o) => {
-          const Icon = o.icon;
-          const on = mode === o.mode;
-          return (
-            <button key={o.mode} type="button" role="radio" aria-checked={on} onClick={() => setMode(o.mode)} title={o.label}
-              className={cx("grid place-items-center w-7 h-6 rounded transition-colors", on ? "bg-white/[0.12] text-white" : "text-slate-500 hover:text-slate-200")}>
-              <Icon size={14} strokeWidth={1.9} />
-            </button>
-          );
-        })}
-      </div>
-    </div>
   );
 }
 

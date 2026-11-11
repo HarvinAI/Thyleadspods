@@ -12,6 +12,8 @@ import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
 import { SDR_SECTIONS, sdrWorkspaceId } from "@/lib/enterprise/sdr-workspace";
 import { HARVIN_LOGO } from "@/lib/base-path";
+import { useDefaultTheme } from "@/lib/theme";
+import ThemeSwitch from "@/components/theme-switch";
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -67,6 +69,7 @@ export default function Sidebar() {
   const isPod = user?.role === "pod";
   const [pendingCount, setPendingCount] = useState(0);
   const { collapsed, toggle } = useSidebar();
+  useDefaultTheme("dark");
   const [podsOpen, setPodsOpen] = useState(false);
 
   useEffect(() => {
@@ -181,7 +184,7 @@ export default function Sidebar() {
 
   if (collapsed) {
     return (
-      <aside className="w-16 bg-[#0D0D0C] text-slate-300 h-screen max-h-screen overflow-y-auto overflow-x-hidden [scrollbar-width:none] flex flex-col items-center border-r border-neutral-800 py-3 shrink-0 z-10 transition-all duration-200">
+      <aside className="theme-static w-16 bg-[#0D0D0C] text-slate-300 h-screen max-h-screen overflow-y-auto overflow-x-hidden [scrollbar-width:none] flex flex-col items-center border-r border-neutral-800 py-3 shrink-0 z-10 transition-all duration-200">
         <img src={HARVIN_LOGO} alt="Harvin" width={36} height={36} className="mb-2" />
 
         <button onClick={toggle} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/5 transition-colors mb-2" title="Expand sidebar">
@@ -208,6 +211,7 @@ export default function Sidebar() {
         <div className="flex-1" />
 
         <div className="space-y-2 flex flex-col items-center">
+          <ThemeSwitch collapsed />
           <UserAvatar src={user?.avatarUrl} name={user?.name} size={32} />
           <button onClick={logout} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Sign out">
             <LogOut size={18} />
@@ -218,7 +222,7 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="w-64 bg-[#0D0D0C] text-slate-300 h-screen max-h-screen overflow-hidden flex flex-col border-r border-neutral-800 font-sans z-10 transition-all duration-200 shrink-0">
+    <aside className="theme-static w-64 bg-[#0D0D0C] text-slate-300 h-screen max-h-screen overflow-hidden flex flex-col border-r border-neutral-800 font-sans z-10 transition-all duration-200 shrink-0">
       <div className="p-4 flex items-center gap-3 border-b border-neutral-800 shrink-0">
         <img src={HARVIN_LOGO} alt="Harvin" width={32} height={32} />
         <div className="flex-1 min-w-0">
@@ -303,6 +307,9 @@ export default function Sidebar() {
         )}
       </div>
 
+      <div className="px-3 py-2 border-t border-neutral-800 shrink-0">
+        <ThemeSwitch collapsed={false} />
+      </div>
       <div className="p-3 border-t border-neutral-800 shrink-0">
         <div className="flex items-center gap-3 px-2 py-1.5">
           <UserAvatar src={user?.avatarUrl} name={user?.name} size={32} />
