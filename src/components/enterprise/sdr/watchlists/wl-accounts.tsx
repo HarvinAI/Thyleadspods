@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronRight, Download, Eye, Filter, Info, Loader2, Pencil, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Download, Eye, Filter, Info, Loader2, Pencil, Search, Trash2, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { SelectPill, cx } from "@/components/enterprise/head/kit";
 import EditWatchlistModal from "./edit-watchlist-modal";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import {
   Checkbox, FitPill, Kebab, Logo, Pager, Popover, SortHead, WlTitle, downloadCsv, fmtDate, readError, readSession, selKey, useToast, writeSession,
 } from "./ui";
@@ -207,6 +208,12 @@ export default function WatchlistAccounts({ id }: { id: string }) {
             className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50">
             <Pencil size={15} />Edit Watchlist
           </button>
+          {DATA_BUILDING_ONLY ? (
+            <Link href={`/watchlists/${encodeURIComponent(id)}?step=makers`} aria-disabled={!meta || meta.count === 0}
+              className={cx("inline-flex items-center gap-2 h-11 pl-5 pr-4 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm", (!meta || meta.count === 0) && "opacity-50 pointer-events-none")}>
+              <Users size={17} />View people<ChevronRight size={18} />
+            </Link>
+          ) : (
           <div className="flex flex-col items-end">
             <button type="button" disabled={!meta || meta.count === 0} onClick={continueToIcp}
               className="inline-flex items-center gap-1.5 h-11 pl-5 pr-4 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-50">
@@ -214,6 +221,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
             </button>
             <span className="text-[12px] text-slate-600 mt-1.5">{selected.size > 0 ? `${selected.size} selected for Target Profile setup` : "select accounts for Target Profile setup"}</span>
           </div>
+          )}
         </div>
       </div>
 

@@ -57,8 +57,9 @@ export async function loadContactSet(me: SdrIdentity, id: string, override?: unk
     const refSet = new Set(icp.refs);
     const domains = refSet.size > 0 ? d.domains.filter((dom) => refSet.has(refOf(DEMO_WL_PROJECT, dom))) : d.domains;
     const contacts: Contact[] = [];
+    const demoHasIcp = icp.titles.length > 0 || icp.categories.length > 0;
     for (const c of demoContactsFor(domains)) {
-      if (!matchesIcp(c.title, icp)) continue;
+      if (demoHasIcp && !matchesIcp(c.title, icp)) continue;
       const a = DEMO_WL_ACCOUNTS.find((x) => x.domain === c.domain)!;
       const seniority = seniorityOf(c.title);
       const [firstName, ...rest] = c.name.split(" ");

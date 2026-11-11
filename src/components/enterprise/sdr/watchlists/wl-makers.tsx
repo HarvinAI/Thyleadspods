@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Avatar, SelectPill, cx } from "@/components/enterprise/head/kit";
 import type { Icp } from "@/lib/enterprise/sdr-watchlist-icp";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import {
   Checkbox, FitPill, Kebab, LinkedInGlyph, Logo, Pager, Popover, SortHead, Stepper, WlTitle, downloadCsv, icpKey, readError, readSession, useToast,
 } from "./ui";
@@ -75,7 +76,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
   const post = useCallback(async (extra: Record<string, unknown>) => {
     const r = await fetch(`/api/sdr/watchlists/${encodeURIComponent(id)}/makers`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor, icp: icpOverride || undefined, ...filters, ...extra }),
+      body: JSON.stringify({ actor, icp: DATA_BUILDING_ONLY ? {} : icpOverride || undefined, ...filters, ...extra }),
     });
     if (!r.ok) throw Object.assign(new Error(await readError(r, "Couldn't load decision makers")), { status: r.status });
     return r.json();
@@ -199,7 +200,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
     } catch (e) { toast(false, e instanceof Error ? e.message : "Couldn't select contacts"); }
   }
 
-  const noIcp = !!icp && icp.titles.length === 0 && icp.categories.length === 0;
+  const noIcp = !DATA_BUILDING_ONLY && !!icp && icp.titles.length === 0 && icp.categories.length === 0;
   const moreCount = (withEmail ? 1 : 0) + (withLinkedin ? 1 : 0) + (minFit ? 1 : 0) + (signal ? 1 : 0);
   const th = "px-3 py-3.5 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap";
   const opts = (all: string, f: Facet) => [all, ...f.map((x) => x.value)];
@@ -207,7 +208,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
       <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
-      <Stepper step={4} watchlistId={id} />
+      {!DATA_BUILDING_ONLY && <Stepper step={4} watchlistId={id} />}
       <Link href={`/watchlists/${encodeURIComponent(id)}`} className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-3"><ArrowLeft size={16} />Back to Watchlist</Link>
 
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 mb-5">
@@ -218,13 +219,14 @@ export default function WatchlistMakers({ id }: { id: string }) {
             void fetch(`/api/sdr/watchlists/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, starred: next }) })
               .then(async (r) => { if (!r.ok) { setMeta((m) => (m ? { ...m, starred: !next } : m)); toast(false, await readError(r, "Couldn't update the star")); } });
           }} /> : <div className="h-10" />}
-          <p className="text-[15px] text-slate-500 mt-1.5">{loading && !meta ? "Finding decision makers…" : `${matched.toLocaleString("en-US")} decision maker${matched === 1 ? "" : "s"} match your Target Profile. Select and add to a campaign.`}</p>
+          <p className="text-[15px] text-slate-500 mt-1.5">{loading && !meta ? (DATA_BUILDING_ONLY ? "Finding people…" : "Finding decision makers…") : DATA_BUILDING_ONLY ? `${matched.toLocaleString("en-US")} ${matched === 1 ? "person" : "people"} at the accounts in this watchlist.` : `${matched.toLocaleString("en-US")} decision maker${matched === 1 ? "" : "s"} match your Target Profile. Select and add to a campaign.`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Link href={`/watchlists/${encodeURIComponent(id)}?step=icp`} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={15} />Edit Target Profile</Link>
+          {!DATA_BUILDING_ONLY && <Link href={`/watchlists/${encodeURIComponent(id)}?step=icp`} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={15} />Edit Target Profile</Link>}
           <button type="button" disabled={exporting} onClick={() => void exportCsv()} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
             {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}Export
           </button>
+          {!DATA_BUILDING_ONLY && <>
           <div className="relative">
             <button type="button" onClick={() => void openCampaigns()} disabled={!!pushing}
               className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-[#C94C1E] bg-white text-[14px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE] disabled:opacity-60">
@@ -246,14 +248,15 @@ export default function WatchlistMakers({ id }: { id: string }) {
             </Popover>
           </div>
           <button type="button" onClick={startNewCampaign} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm"><Send size={16} />Start New Campaign</button>
+          </>}
         </div>
       </div>
 
-      {demo && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">Sample contacts from a sample watchlist — build a watchlist from your own accounts to reach real decision makers.</div>}
+      {demo && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">Sample contacts from a sample watchlist — build a watchlist from your own accounts to see their real people.</div>}
 
       <div className="border-b border-slate-200 mb-4">
         <span className="relative inline-block px-5 pb-3 text-[15px] font-semibold text-[#C94C1E]">
-          Decision Makers ({matched.toLocaleString("en-US")})
+          {DATA_BUILDING_ONLY ? "People" : "Decision Makers"} ({matched.toLocaleString("en-US")})
           <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E] rounded" />
         </span>
       </div>
