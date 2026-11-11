@@ -3,6 +3,7 @@
 import { withBase } from "@/lib/base-path";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronDown, Loader2, Pencil, Plus } from "lucide-react";
+import Link from "next/link";
 import { cx } from "@/components/enterprise/head/kit";
 import { dbPost, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
 import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, icpErrors, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
@@ -359,7 +360,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
         <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-slate-900">{journey === "enrich" ? "Enrich existing data" : "Create a new list"}</h1>
         <p className="text-[13.5px] text-slate-500 mt-1">{journey === "enrich" ? "Upload your companies or people. Harvin fills the gaps, scores each company and finds the right people." : "Describe the companies you want. Harvin finds and scores them, then finds the people you choose."}</p>
       </div>
-      {company.profiles.length > 1 && !runId && (
+      {company.profiles.length > 0 && !runId && (
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-slate-200 bg-white px-4 py-3">
           <span className="text-[13px] font-medium text-slate-700">Building this list for</span>
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Company this list is for">
@@ -374,6 +375,11 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                 </button>
               );
             })}
+            {company.data?.head && (
+              <Link href="/data-building?tab=company" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-slate-300 text-[13px] font-medium text-slate-600 hover:border-[#C94C1E] hover:text-[#C94C1E]">
+                <Plus size={13} />Add a company profile
+              </Link>
+            )}
           </div>
         </div>
       )}
