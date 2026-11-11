@@ -12,20 +12,40 @@ const list = (v: unknown, max = 60) => (Array.isArray(v) ? v.map((x) => String(x
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
 const clampTarget = (v: unknown) => Math.max(50, Math.min(MAX_TARGET, Math.round(Number(v) || DEFAULT_TARGET)));
 
+const COUNT_TTL = 120_000;
+let counts: { at: number; key: string; value: Record<string, number> } | null = null;
+let counting: Promise<Record<string, number>> | null = null;
+
+function categoryCounts(labels: string[]): Promise<Record<string, number>> {
+  const key = labels.join("|");
+  if (counts && counts.key === key && Date.now() - counts.at < COUNT_TTL) return Promise.resolve(counts.value);
+  if (counting) return counting;
+  counting = (async () => {
+    const out: Record<string, number> = {};
+    for (const label of labels) {
+      out[label] = await MasterCompany.countDocuments({ categories: label }).maxTimeMS(60_000).catch(() => counts?.value[label] ?? 0);
+    }
+    counts = { at: Date.now(), key, value: out };
+    return out;
+  })().finally(() => { counting = null; });
+  return counting;
+}
+
 export async function GET(req: NextRequest) {
   if ((await actorRole(req.nextUrl.searchParams.get("actor") || "")) !== "superadmin") return bad("Forbidden", 403);
   await connectDB();
   const jobs = await HarvestJob.find({}).select("-_id -__v -leaseUntil").sort({ key: 1 }).lean<Array<Record<string, unknown> & { label: string }>>();
-  const [total, perCategory] = await Promise.all([
-    MasterCompany.estimatedDocumentCount(),
-    Promise.all(jobs.map(async (j) => [j.label, await MasterCompany.countDocuments({ categories: j.label })] as const)),
-  ]);
+  const labels = jobs.map((j) => j.label);
+  const fresh = counts && counts.key === labels.join("|") ? counts.value : null;
+  const total = await MasterCompany.estimatedDocumentCount();
+  const perCategory = fresh ?? Object.fromEntries(labels.map((l) => [l, 0]));
+  void categoryCounts(labels).catch(() => undefined);
   return NextResponse.json({
     workerEnabled: (process.env.BLITZ_HARVEST || "on").toLowerCase() !== "off",
     keyConfigured: !!(process.env.BLITZ_API_KEY || "").trim(),
     slices: SLICES.length,
     maxTarget: MAX_TARGET,
-    master: { total, perCategory: Object.fromEntries(perCategory) },
+    master: { total, perCategory },
     jobs,
   });
 }

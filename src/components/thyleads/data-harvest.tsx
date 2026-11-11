@@ -71,8 +71,11 @@ export default function DataHarvest() {
   const live = !!data?.jobs.some((j) => j.status === "running");
   useEffect(() => {
     if (!live) return;
-    const t = window.setInterval(() => { void load(); }, 5000);
-    return () => window.clearInterval(t);
+    let stop = false;
+    let t = 0;
+    const tick = async () => { await load(); if (!stop) t = window.setTimeout(tick, 15000); };
+    t = window.setTimeout(tick, 15000);
+    return () => { stop = true; window.clearTimeout(t); };
   }, [live, load]);
 
   async function act(tag: string, body: Record<string, unknown>, done?: (j: Record<string, unknown>) => string) {
