@@ -381,12 +381,16 @@ export function matchesFilters(row: FilterRow, input: AccountFilters): boolean {
     const t = f.q.toLowerCase();
     if (!String(row.name || "").toLowerCase().includes(t) && !String(row.domain || "").toLowerCase().includes(t)) return false;
   }
-  const exact: [keyof AccountFilters, FieldKey][] = [["industry", "industry"], ["country", "country"], ["category", "category"], ["businessModel", "business_type"]];
+  const exact: [keyof AccountFilters, FieldKey][] = [["industry", "industry"], ["country", "country"], ["category", "category"]];
   for (const [fk, key] of exact) {
     const vals = f[fk] as string[] | undefined;
     if (!vals?.length) continue;
     const v = flat(row[key]);
     if (!v || !vals.some((x) => x.toLowerCase() === v)) return false;
+  }
+  if (f.businessModel?.length) {
+    const have = new Set(splitList(row.business_type).map((x) => x.toLowerCase()));
+    if (!f.businessModel.some((x) => have.has(x.toLowerCase()))) return false;
   }
   if (f.location) {
     const t = f.location.toLowerCase();
@@ -459,11 +463,15 @@ export function accountFilterQuery(input: AccountFilters, opts: FilterQueryOpts)
   const and: Q[] = [];
   const vp = opts.valuePaths;
   if (f.q && opts.namePaths.length) and.push(anyPath(opts.namePaths, { $regex: escapeRegex(f.q), $options: "i" }));
-  const exact: [keyof AccountFilters, FieldKey][] = [["industry", "industry"], ["country", "country"], ["category", "category"], ["businessModel", "business_type"]];
+  const exact: [keyof AccountFilters, FieldKey][] = [["industry", "industry"], ["country", "country"], ["category", "category"]];
   for (const [fk, key] of exact) {
     const vals = f[fk] as string[] | undefined;
     const paths = vp(key);
     if (vals?.length && paths.length) and.push(anyPath(paths, { $regex: exactAny(vals) }));
+  }
+  if (f.businessModel?.length) {
+    const paths = vp("business_type");
+    if (paths.length) and.push(anyPath(paths, { $regex: listAny(f.businessModel) }));
   }
   if (f.location) {
     const paths = [...vp("location"), ...vp("country")];
@@ -573,7 +581,7 @@ export function facetsFrom(rows: FacetRow[], keys: FacetKey[] = FACET_KEYS, limi
       if (want.has("state")) bump(maps.state, pl.state);
     }
     if (want.has("category")) bump(maps.category, one(r.category));
-    if (want.has("businessModel")) bump(maps.businessModel, one(r.business_type));
+    if (want.has("businessModel")) for (const m of splitList(r.business_type)) bump(maps.businessModel, m);
     if (want.has("tech")) for (const t of splitList(r.technologies)) bump(maps.tech, t);
     if (want.has("funding")) { const s = fundingStageOf(r.funding_stage); if (s) bump(maps.funding, s); }
     for (const x of NUM_FILTERS) {

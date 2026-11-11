@@ -227,7 +227,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   const profile = panel.profile && !panel.profile.includes("|") ? panel.profile : "";
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
-  const [view, setView] = useState<View>({ ...NO_VIEW, status: FIT_ALIAS[params.get("status") || ""] || "" });
+  const [view, setView] = useState<View>({ ...NO_VIEW, state: "all", status: FIT_ALIAS[params.get("status") || ""] || "" });
   const [sort, setSort] = useState("-score");
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(25);
@@ -346,7 +346,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
       )}
       <section className="flex-1 min-w-0 bg-white rounded-lg border border-slate-200">
         <ViewTabs value={view.state === "all" ? "all" : view.state === "" ? "new" : "other"} onChange={(k) => { if (k === "all") setV("state", "all"); else if (k === "new") setV("state", ""); }}
-          tabs={[{ key: "new", label: "Net new", count: st?.netNew }, { key: "all", label: "All companies", count: st?.all }]} />
+          tabs={[{ key: "all", label: "All companies", count: st?.all }, { key: "new", label: "Net new", count: st?.netNew }]} />
         {selected.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 bg-slate-50 min-h-[53px]">
             <span className="text-[13px] font-semibold text-slate-900 mr-2 tabular-nums">{selected.length.toLocaleString()} selected</span>
