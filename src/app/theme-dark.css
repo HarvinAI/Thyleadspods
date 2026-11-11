@@ -489,6 +489,10 @@ html[data-theme="dark"] .theme-static {
 .hover\:border-\[\#E9B8A3\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #C94C1E 44%, #16181d); }
 .border-\[\#CFC4B4\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #3a3f49; }
 .hover\:border-\[\#CFC4B4\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: #3a3f49; }
+.bg-\[\#F0F0F3\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #1b1e24; }
+.hover\:bg-\[\#F0F0F3\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #1b1e24; }
+.bg-\[\#F7F7F9\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #22252c; }
+.hover\:bg-\[\#F7F7F9\]:hover:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: #22252c; }
 html[data-theme="dark"] :is(.bg-slate-700, .bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-neutral-800, .bg-neutral-900, .bg-\[\#1A1714\]):not(.theme-static *).text-white, html[data-theme="dark"] :is(.bg-slate-700, .bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-neutral-800, .bg-neutral-900, .bg-\[\#1A1714\]):not(.theme-static *) .text-white:not(:is(.bg-slate-700, .bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-neutral-800, .bg-neutral-900, .bg-\[\#1A1714\]) :is(.bg-\[\#C94C1E\], [class*="bg-orange-"], [class*="bg-emerald-"]) *) { color: #0f1114; }
 html[data-theme="dark"] :is(.bg-slate-700, .bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-neutral-800, .bg-neutral-900, .bg-\[\#1A1714\]):not(.theme-static *) [class*="text-white/"] { color: rgb(15 17 20 / 70%); }
 }
@@ -499,3 +503,5 @@ html[data-theme="dark"] *::-webkit-scrollbar-thumb:hover { background-color: #6e
 html[data-theme="dark"] .skln { background: linear-gradient(90deg, #1b1e24 25%, #262a31 37%, #1b1e24 63%); background-size: 200% 100%; }
 html[data-theme="dark"] .tpl-body-editor:empty::before { color: #6e7683; }
 html[data-theme="dark"] .reply-editor a { color: #EC7A45; }
+html[data-theme="dark"] input:-webkit-autofill, html[data-theme="dark"] input:-webkit-autofill:hover, html[data-theme="dark"] input:-webkit-autofill:focus { -webkit-text-fill-color: #eceef2; -webkit-box-shadow: 0 0 0 1000px #22252c inset; caret-color: #eceef2; transition: background-color 9999s ease-out 0s; }
+html[data-theme="dark"] .gsi-icon-fix { color-scheme: light; }

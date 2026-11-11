@@ -9,6 +9,7 @@ import {
 import DbLeads from "@/components/enterprise/data-building/db-leads";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import AssignModal from "@/components/enterprise/data-building/assign-modal";
+import WatchlistButton from "@/components/enterprise/data-building/watchlist-button";
 import { CellLoading } from "@/components/enterprise/cell-loading";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { Logo } from "@/components/enterprise/head/accounts/data";
@@ -353,6 +354,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
             {DATA_BUILDING_ONLY
               ? data?.head && <Btn variant="primary" onClick={() => setAssign(selected)} icon={<UserCog size={14} />} size="sm">Assign</Btn>
               : <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} size="sm">Add to Target List</Btn>}
+            <WatchlistButton actor={ctx.actor} rows={selected} onDone={(text) => { setChecked(new Map()); ctx.say(true, text); }} />
             <EnrichCompanies actor={ctx.actor} size="sm" label="Enrich Signal" companies={selected.map((r) => ({ domain: r.domain, name: r.name }))} />
             <EnrichColumnsButton size="sm" added={[]} accounts={selected.length} scope="the accounts you selected" onEnrich={enrichColumns} />
             <Btn onClick={() => bulk("rejected", selected)} busy={busy === "rejected"} icon={<Ban size={14} />} size="sm">Reject</Btn>

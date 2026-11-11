@@ -6,6 +6,7 @@ import OtpModel from "@/lib/models/otp";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendOtpEmail } from "@/lib/mailer";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { normalizeDomain } from "@/lib/accounts-domain";
 import { companyById, ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole, ensureSdrProject, asEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise/enterprise";
 
 export const maxDuration = 30;
@@ -18,9 +19,13 @@ export async function POST(req: NextRequest) {
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
   const companyName = String(body.companyName || "").trim();
+  const website = normalizeDomain(String(body.website || ""));
 
-  if (!name || !email || !password || !companyName) {
-    return NextResponse.json({ error: "Name, work email, company and password are all required" }, { status: 400 });
+  if (!name || !email || !password || !companyName || !website) {
+    return NextResponse.json({ error: "Name, work email, company, company website and password are all required" }, { status: 400 });
+  }
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(website)) {
+    return NextResponse.json({ error: "Please enter your company website, like abc.com" }, { status: 400 });
   }
   if (body.agreed !== true) {
     return NextResponse.json({ error: "Please agree to the Terms of Use and Privacy Policy to continue" }, { status: 400 });
@@ -48,7 +53,7 @@ export async function POST(req: NextRequest) {
   const invited = !!existing && !!String(existing.inviteToken || "").trim() && !!String(existing.companyId || "").trim();
   const prior = existing?.companyId ? await companyById(String(existing.companyId)) : null;
   const company = (prior && (invited || prior.ownerEmail === email) ? prior : null)
-    || (await ensureCompanyFor({ email, companyName, createdBy: email })).company;
+    || (await ensureCompanyFor({ email, companyName, domain: website, createdBy: email })).company;
   const hashed = await bcrypt.hash(password, 10);
 
   const invitedRole = invited ? asEnterpriseRole(existing!.entRole) : "ent_admin";

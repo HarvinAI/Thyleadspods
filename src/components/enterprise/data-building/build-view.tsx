@@ -12,6 +12,7 @@ import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { LinkedInGlyph, Pager } from "@/components/enterprise/sdr/accounts/ui";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
+import WatchlistButton from "@/components/enterprise/data-building/watchlist-button";
 import { Btn, Checkbox, ColResizer, EnrichColumnsButton, SortLabel, EnrichCompanies, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
@@ -523,6 +524,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <EnrichCompanies actor={ctx.actor} label="Monitor Signal" companies={Array.from(picked.keys()).map((d) => ({ domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} className="h-10 px-4 text-[13px]" />
+              <WatchlistButton actor={ctx.actor} size="md" className="h-10 px-4 text-[13px] rounded-md" rows={Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} onDone={(text) => { setPicked(new Map()); ctx.say(true, text); }} />
               {DATA_BUILDING_ONLY && <Btn onClick={() => setAssign(Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d })))} icon={<UserCog size={15} />} className="h-10 px-4 text-[13px]">Assign</Btn>}
               <Btn variant="primary" title="Finding leads is free" onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find leads ({picked.size.toLocaleString()})</Btn>
             </div>

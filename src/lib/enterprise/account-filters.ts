@@ -97,7 +97,7 @@ export const FUNDING_STAGES: FundingStage[] = [
 const FUNDING_PRIORITY = ["acquired", "ipo", "series_d", "series_c", "series_b", "series_a", "seed", "pre_seed", "bootstrapped"];
 
 export const FIT_BUCKETS: { id: FitBucket; label: string }[] = [
-  { id: "strong", label: "Strong" },
+  { id: "strong", label: "High" },
   { id: "medium", label: "Medium" },
   { id: "low", label: "Low" },
 ];

@@ -3,8 +3,19 @@ import { isDemoIdentity } from "@/lib/enterprise/demo-company";
 import { narrowToWorkspace, sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { ACCOUNT_STAGES, SIZE_ORDER, countBy, csvOf, loadAccountBook, type SdrAccountRow } from "@/lib/enterprise/sdr-book";
 import { DEMO_SDR_ACCOUNTS } from "@/lib/enterprise/sdr-demo-accounts";
+import { connectDB } from "@/lib/mongodb";
+import ProjectAccount from "@/lib/models/project-account";
+import { cellsOf, extraColsOf, extraValues, headOf, takenSlugs, type Col } from "@/lib/enterprise/export-columns";
 
 export const dynamic = "force-dynamic";
+
+const ACCOUNT_COLS: Col[] = [
+  { key: "company_name", label: "Account" }, { key: "domain", label: "Domain" }, { key: "industry", label: "Industry" }, { key: "employee_count", label: "Employees" },
+  { key: "size", label: "Company Size" }, { key: "annual_revenue", label: "Revenue" }, { key: "location", label: "Location" }, { key: "country", label: "Country" },
+  { key: "technologies", label: "Tech" }, { key: "fit", label: "Fit Score" }, { key: "stage", label: "Stage" }, { key: "activity", label: "Recent Activity" },
+  { key: "activity_at", label: "Last Activity" }, { key: "leads", label: "Leads" }, { key: "priority", label: "Priority" }, { key: "verified", label: "Verified" },
+  { key: "added_at", label: "Date Added" }, { key: "engaged_at", label: "Engaged At" }, { key: "client", label: "Client" },
+];
 
 const ALL = "All";
 const DAY = 86_400_000;
@@ -70,10 +81,21 @@ export async function GET(req: NextRequest) {
   if (sp.get("format") === "csv") {
     const pick = new Set((sp.get("domains") || "").split(",").map((d) => d.trim().toLowerCase()).filter(Boolean));
     const out = pick.size > 0 ? rows.filter((a) => pick.has(a.domain)) : filtered;
-    const csv = csvOf(
-      ["Account", "Domain", "Industry", "Location", "Employees", "Revenue", "Tech", "Fit Score", "Stage", "Recent Activity", "Leads", "Priority", "Client"],
-      out.map((a) => [a.name, a.domain, a.industry, a.location, a.employees, a.revenue, a.tech.join("; "), a.fit, a.stage, a.activity.text, a.leads, a.priority ? "Yes" : "", a.clientName]),
-    );
+    const raws = new Map<string, Record<string, unknown>>();
+    if (live && out.length > 0) {
+      await connectDB();
+      const docs = await ProjectAccount.find({ projectId: { $in: Array.from(new Set(out.map((a) => a.projectId))) }, domain: { $in: out.map((a) => a.domain) } })
+        .select("projectId domain extras").lean<Array<{ projectId: string; domain: string; extras?: Record<string, unknown> }>>();
+      for (const d of docs) raws.set(`${d.projectId}|${d.domain}`, d.extras || {});
+    }
+    const extra = extraColsOf(out.map((a) => raws.get(`${a.projectId}|${a.domain}`)), takenSlugs(ACCOUNT_COLS), "a:");
+    const all = [...ACCOUNT_COLS, ...extra];
+    const csv = csvOf(headOf(all), out.map((a) => cellsOf(all, {
+      ...extraValues(raws.get(`${a.projectId}|${a.domain}`), "a:"),
+      company_name: a.name, domain: a.domain, industry: a.industry, employee_count: a.employees, size: a.sizeBucket, annual_revenue: a.revenue,
+      location: a.location, country: a.country, technologies: a.tech, fit: a.fit ?? "", stage: a.stage, activity: a.activity.text, activity_at: a.activity.at || "",
+      leads: a.leads, priority: a.priority ? "Yes" : "No", verified: a.verified ? "Yes" : "No", added_at: a.addedAt || "", engaged_at: a.engagedAt || "", client: a.clientName,
+    })));
     return new NextResponse(csv, {
       headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="my-accounts.csv"` },
     });

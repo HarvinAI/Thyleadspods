@@ -98,6 +98,7 @@ export default function LoginPage() {
   const [otpType, setOtpType] = useState<"verify" | "reset" | "login">("verify");
   const signupKind: "agency" | "enterprise" = "enterprise";
   const [companyName, setCompanyName] = useState("");
+  const [website, setWebsite] = useState("");
   const [countdown, setCountdown] = useState(0);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -139,6 +140,7 @@ export default function LoginPage() {
     setError("");
     const isEnterprise = signupKind === "enterprise";
     if (isEnterprise && !companyName.trim()) { setError("Please enter your company name"); return; }
+    if (isEnterprise && !/^(https?:\/\/)?(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(website.trim())) { setError("Please enter your company website, like abc.com"); return; }
     if (password !== confirmPassword) { setError("Passwords do not match"); return; }
     if (password.length < minPasswordLen) { setError(`Password must be at least ${minPasswordLen} characters`); return; }
     if (!agreed) { setError("Please agree to the Terms of Use and Privacy Policy to continue"); return; }
@@ -147,7 +149,7 @@ export default function LoginPage() {
       const res = await fetch(isEnterprise ? "/api/auth/enterprise/register" : "/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isEnterprise ? { name, email, password, companyName, agreed } : { name, email, password, agreed }),
+        body: JSON.stringify(isEnterprise ? { name, email, password, companyName, website: website.trim(), agreed } : { name, email, password, agreed }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error); setLoading(false); return; }
@@ -435,6 +437,13 @@ export default function LoginPage() {
                       </div>
                     )}
                   </div>
+
+                  {signupKind === "enterprise" && (
+                    <div className="space-y-1.5">
+                      <label className={labelClass}>Company Website</label>
+                      <input type="text" inputMode="url" autoComplete="url" value={website} onChange={(e) => setWebsite(e.target.value)} className={inputClass} placeholder="abctechnologies.com" required />
+                    </div>
+                  )}
 
                   <div className="space-y-1.5">
                     <label className={labelClass}>

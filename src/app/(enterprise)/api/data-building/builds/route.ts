@@ -16,6 +16,7 @@ import { bumpResponses } from "@/lib/enterprise/db-response-cache";
 import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { csvOf } from "@/lib/enterprise/sdr-book";
+import { ACCOUNT_CORE, ACCOUNT_ENRICH, PERSON_CONTACT, PERSON_CORE, PERSON_PROFILE, PERSON_PROFILE_KEYS, cellsOf, companyLabels, headOf, prefixLabels, type Col, type Rec } from "@/lib/enterprise/export-columns";
 import { spendExactly, walletOf } from "@/lib/enterprise/reveal";
 import { freeGate, isFreePlan, upgradeRequired } from "@/lib/enterprise/free-plan";
 import { FREE_PLAN } from "@/lib/enterprise/pricing";
@@ -146,7 +147,7 @@ type RunDoc = {
   id: string; companyId: string; projectId: string; name: string; journey: string; status: string; stages: Array<Record<string, unknown>>; tasks: Array<{ kind: string; status: string; domains: string[]; columns?: string[] }>;
   counts: Record<string, number>; estimateMinutes: number; message: string; errors: string[]; createdAt: Date; startedAt: Date | null; finishedAt: Date | null;
   icp: Record<string, unknown>; context: Record<string, unknown>; uploads: Record<string, unknown>; scoring: boolean; actorName: string; addedToTal: number; profileId: string; leadMode?: string;
-  fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; followUp?: string[];
+  fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; leadCustomFields?: Array<{ key: string; label: string }>; followUp?: string[];
   profileFields?: { leads?: string[]; accounts?: string[] };
   batches?: number; discoverExhausted?: boolean; discoverTotal?: number;
 };
@@ -179,21 +180,61 @@ function runOut(r: RunDoc, workspace: string) {
 }
 
 type CsvLead = { key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> };
-const LEAD_CSV_SKIP = new Set(["full_name", "first_name", "last_name", "job_title", "email", "phone", "linkedin_url", "company_name", "company_domain"]);
+type CsvAccount = { domain: string; name?: string; source?: string; input?: Record<string, string>; enriched?: Record<string, string>; estimated?: Record<string, string>; score?: number | null; confidence?: string; reason?: string; passed?: boolean | null; excluded?: string; addedToTal?: boolean };
+const CSV_ACCOUNT_SELECT = "domain name source input enriched estimated score confidence reason passed excluded addedToTal";
+const ACCOUNT_SOURCE: Record<string, string> = { uploaded: "Your sheet", from_leads: "From your leads", discovered: "Found by Harvin" };
+const BUILD_ACCOUNT_CORE = ACCOUNT_CORE.filter((c) => c.key !== "website");
+const BUILD_ACCOUNT_META: Col[] = [
+  { key: "fit_score", label: "Fit Score" }, { key: "fit", label: "Fit" }, { key: "confidence", label: "Confidence" }, { key: "fit_reason", label: "Fit Reason" },
+  { key: "account_source", label: "Account Source" }, { key: "added_to_tal", label: "Added to Target List" }, { key: "excluded", label: "Excluded" },
+];
 
-async function buildLeadsCsv(run: RunDoc, actor: string, rows: CsvLead[], names: Map<string, string>, partial: boolean, fileName: string): Promise<NextResponse> {
+function buildFit(a: Pick<CsvAccount, "passed" | "score">): string {
+  if (a.passed) return "High";
+  if (a.score === null || a.score === undefined) return "";
+  return a.score < 40 ? "Low" : "Medium";
+}
+
+function buildAccountRec(a: CsvAccount | undefined, custom: Col[]): Rec {
+  if (!a) return {};
+  const val = (k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
+  const out: Rec = { company_name: cleanCompanyName(a.name || val("company_name")) || a.domain, domain: a.domain };
+  for (const c of ACCOUNT_ENRICH) out[c.key] = val(c.key);
+  out.company_linkedin_url = val("company_linkedin_url");
+  for (const c of custom) out[c.key] = val(c.key.slice(2));
+  return {
+    ...out, fit_score: a.score ?? "", fit: buildFit(a), confidence: a.confidence || "", fit_reason: a.reason || "",
+    account_source: ACCOUNT_SOURCE[a.source || ""] || "", added_to_tal: a.addedToTal ? "Yes" : "No", excluded: a.excluded || "",
+  };
+}
+
+const LEAD_SOURCE: Record<string, string> = { found: "Found by Harvin", uploaded: "Your sheet" };
+const BUILD_LEAD_META: Col[] = [{ key: "lead_source", label: "Source" }];
+
+async function buildLeadsCsv(run: RunDoc, actor: string, rows: CsvLead[], accounts: Map<string, CsvAccount>, partial: boolean, fileName: string): Promise<NextResponse> {
   if (rows.length === 0) return bad("There are no leads to export.");
   const paid = await chargeLeadExport(run.companyId, actor, rows.map(fromBuildLead), { partial });
   if (paid.denied) return paid.denied;
   const exportable = paid.skipped ? rows.filter((_, i) => paid.keep[i]) : rows;
   const v = (l: CsvLead, k: string) => String(l.input?.[k] || l.enriched?.[k] || "").trim();
-  const extra = LEAD_FIELDS.filter((f) => !LEAD_CSV_SKIP.has(f.key) && exportable.some((l) => v(l, f.key)));
-  const body = csvOf(["Full Name", "First Name", "Last Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", ...extra.map((f) => f.label), "Source"],
-    exportable.map((l) => {
-      const n = nameParts(cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "first_name"), v(l, "last_name"));
-      return [n.full, n.first, n.last, v(l, "job_title"), v(l, "email"), v(l, "phone"), v(l, "linkedin_url"), cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")), l.accountDomain, ...extra.map((f) => v(l, f.key)), l.source === "found" ? "Found by Harvin" : "Your sheet"];
-    }));
-  return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "X-Export-Count": String(exportable.length), "X-Export-Total": String(rows.length) } });
+  const leadCustom: Col[] = (run.leadCustomFields || []).filter((f) => !LEAD_FIELDS.some((x) => x.key === f.key)).map((f) => ({ key: `l:${f.key}`, label: f.label }));
+  const acctCustom: Col[] = (run.customFields || []).filter((f) => !ACCOUNT_FIELDS.some((x) => x.key === f.key)).map((f) => ({ key: `c:${f.key}`, label: f.label }));
+  const cols = [...PERSON_CORE, ...PERSON_CONTACT, ...BUILD_ACCOUNT_CORE, ...PERSON_PROFILE, ...BUILD_LEAD_META, ...companyLabels(ACCOUNT_ENRICH), ...prefixLabels(BUILD_ACCOUNT_META, "Account", ["fit_score", "fit", "confidence", "fit_reason"]), ...leadCustom, ...companyLabels(acctCustom)];
+  const body = exportable.map((l) => {
+    const n = nameParts(cleanPersonName(v(l, "full_name") || `${v(l, "first_name")} ${v(l, "last_name")}`.trim()), v(l, "first_name"), v(l, "last_name"));
+    const a = accounts.get(l.accountDomain);
+    const rec: Rec = {
+      ...buildAccountRec(a, acctCustom),
+      company_name: cleanCompanyName(a?.name || a?.input?.company_name || v(l, "company_name")) || l.accountDomain, domain: l.accountDomain,
+      full_name: n.full, first_name: n.first, last_name: n.last, job_title: v(l, "job_title"), seniority: seniorityOf(v(l, "job_title")),
+      email: v(l, "email"), phone: v(l, "phone"), linkedin_url: v(l, "linkedin_url"),
+      lead_source: LEAD_SOURCE[l.source] || "Your sheet",
+    };
+    for (const k of PERSON_PROFILE_KEYS) rec[k] = v(l, k);
+    for (const c of leadCustom) rec[c.key] = v(l, c.key.slice(2));
+    return cellsOf(cols, rec);
+  });
+  return new NextResponse(csvOf(headOf(cols), body), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "X-Export-Count": String(exportable.length), "X-Export-Total": String(rows.length) } });
 }
 
 export async function GET(req: NextRequest) {
@@ -267,9 +308,9 @@ export async function GET(req: NextRequest) {
     if (lf.keys) base.key = { $in: lf.keys };
     if (sp.get("all") === "1" || sp.get("format") === "csv") {
       const allRows = await BuildLead.find(base).sort({ accountDomain: 1, key: 1 }).limit(20000).lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> }>>();
-      const names = new Map((await BuildAccount.find({ runId: id }).select("domain name").lean<Array<{ domain: string; name?: string }>>()).map((a) => [a.domain, a.name || a.domain]));
       const v = (l: (typeof allRows)[number], k: string) => String(l.input?.[k] || l.enriched?.[k] || "").trim();
       if (sp.get("all") === "1") {
+        const names = new Map((await BuildAccount.find({ runId: id }).select("domain name").lean<Array<{ domain: string; name?: string }>>()).map((a) => [a.domain, a.name || a.domain]));
         const cellOf = (val: string) => (val ? { value: val, state: "enriched" } : { value: "", state: "missing" });
         return NextResponse.json({ total: allRows.length, items: allRows.map((l) => ({
           key: l.key, source: l.source, tier: "", accountDomain: l.accountDomain, accountName: cleanCompanyName(names.get(l.accountDomain) || v(l, "company_name")) || l.accountDomain, accountEmployees: "",
@@ -277,7 +318,8 @@ export async function GET(req: NextRequest) {
           fields: { job_title: cellOf(v(l, "job_title")), linkedin_url: cellOf(v(l, "linkedin_url")), email: cellOf(v(l, "email")), phone: cellOf(v(l, "phone")) },
         })) });
       }
-      return buildLeadsCsv(run, m.email, allRows, names, sp.get("partial") === "1", `${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads.csv`);
+      const accounts = new Map((await BuildAccount.find({ runId: id, domain: { $in: Array.from(new Set(allRows.map((l) => l.accountDomain))) } }).select(CSV_ACCOUNT_SELECT).lean<CsvAccount[]>()).map((a) => [a.domain, a]));
+      return buildLeadsCsv(run, m.email, allRows, accounts, sp.get("partial") === "1", `${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads.csv`);
     }
     const total = await BuildLead.countDocuments(base);
     const pages = Math.max(1, Math.ceil(total / per));
@@ -356,19 +398,18 @@ export async function GET(req: NextRequest) {
     if (and.length) base.$and = and;
     const countClauses = qClause ? [...colClauses, qClause] : colClauses;
     if (sp.get("all") === "1" || sp.get("format") === "csv") {
-      const allAccts = await BuildAccount.find(base).sort({ score: -1, name: 1 }).limit(20000).lean<Array<{ domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; excluded: string }>>();
+      const allAccts = await BuildAccount.find(base).sort({ score: -1, name: 1 }).limit(20000).lean<Array<CsvAccount & { name: string; excluded: string }>>();
       const leadCounts = new Map((await BuildLead.aggregate<{ _id: string; n: number }>([{ $match: { runId: id } }, { $group: { _id: "$accountDomain", n: { $sum: 1 } } }])).map((x) => [x._id, x.n]));
       if (sp.get("all") === "1") return NextResponse.json({ items: allAccts.filter((a) => !a.excluded).map((a) => ({ domain: a.domain, leads: leadCounts.get(a.domain) || 0 })), total: allAccts.length });
-      const fields = runAccountFields(run).filter((f) => f.key !== "company_name" && f.key !== "domain");
-      const val = (a: (typeof allAccts)[number], k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
       const pick = new Set((sp.get("domains") || "").split(",").map((d) => d.trim()).filter(Boolean));
       const chosen = pick.size ? allAccts.filter((a) => pick.has(a.domain)) : allAccts;
       if (chosen.length === 0) return bad("There are no accounts to export.");
       const paid = await chargeExport(run.companyId, m.email, chosen.map((a) => ({ domain: a.domain, company: a.name, leads: [] })), { partial: sp.get("partial") === "1" });
       if (paid.denied) return paid.denied;
       const exported = chosen.filter((_, i) => paid.keepAccount[i]);
-      const body = csvOf(["Company", "Domain", "Fit Score", ...fields.map((f) => f.label), "Leads", "Excluded"],
-        exported.map((a) => [cleanCompanyName(a.name || val(a, "company_name")) || a.domain, a.domain, a.score ?? "", ...fields.map((f) => val(a, f.key)), leadCounts.get(a.domain) || 0, a.excluded || ""]));
+      const custom: Col[] = (run.customFields || []).filter((f) => !ACCOUNT_FIELDS.some((x) => x.key === f.key)).map((f) => ({ key: `c:${f.key}`, label: f.label }));
+      const cols = [...BUILD_ACCOUNT_CORE, ...ACCOUNT_ENRICH, ...BUILD_ACCOUNT_META.slice(0, 4), { key: "leads", label: "Leads" }, ...BUILD_ACCOUNT_META.slice(4), ...custom];
+      const body = csvOf(headOf(cols), exported.map((a) => cellsOf(cols, { ...buildAccountRec(a, custom), leads: leadCounts.get(a.domain) || 0 })));
       return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${(run.name || "build").replace(/[^\w.-]+/g, "_")}-accounts.csv"`, "X-Export-Count": String(exported.length), "X-Export-Total": String(chosen.length) } });
     }
     const total = await BuildAccount.countDocuments(base);
@@ -529,8 +570,8 @@ async function handlePost(req: NextRequest) {
     const want = new Set(picks);
     const keys = Array.from(new Set(picks.map((k) => k.slice(k.indexOf(":") + 1))));
     const rows = (await BuildLead.find({ runId: id, key: { $in: keys } }).sort({ accountDomain: 1, key: 1 }).lean<CsvLead[]>()).filter((l) => want.has(`${l.accountDomain}:${l.key}`));
-    const names = new Map((await BuildAccount.find({ runId: id, domain: { $in: Array.from(new Set(rows.map((l) => l.accountDomain))) } }).select("domain name").lean<Array<{ domain: string; name?: string }>>()).map((a) => [a.domain, a.name || a.domain]));
-    return buildLeadsCsv(run, m.email, rows, names, body.partial === true, `${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads-selected.csv`);
+    const accounts = new Map((await BuildAccount.find({ runId: id, domain: { $in: Array.from(new Set(rows.map((l) => l.accountDomain))) } }).select(CSV_ACCOUNT_SELECT).lean<CsvAccount[]>()).map((a) => [a.domain, a]));
+    return buildLeadsCsv(run, m.email, rows, accounts, body.partial === true, `${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads-selected.csv`);
   }
 
   if (action === "saveContext") {

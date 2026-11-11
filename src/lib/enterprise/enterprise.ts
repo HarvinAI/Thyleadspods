@@ -77,11 +77,12 @@ export type CompanyDoc = {
 export async function ensureCompanyFor(input: {
   email: string;
   companyName: string;
+  domain?: string;
   createdBy?: string;
 }): Promise<{ company: CompanyDoc; created: boolean }> {
   await connectDB();
   const email = String(input.email || "").trim().toLowerCase();
-  const domain = domainFromEmail(email);
+  const domain = String(input.domain || "").trim().toLowerCase() || domainFromEmail(email);
   const name = String(input.companyName || "").trim();
 
   const company = await EnterpriseCompany.create({

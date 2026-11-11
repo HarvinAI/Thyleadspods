@@ -1,5 +1,6 @@
 "use client";
 
+import WatchlistButton from "@/components/enterprise/data-building/watchlist-button";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
@@ -269,26 +270,20 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
 
 function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx: Ctx; total: number; filtered: number; selected: Row[]; filters: Filters; onClose: () => void }) {
   const [scope, setScope] = useState<"all" | "filtered" | "selected">(selected.length ? "selected" : "filtered");
-  const [inc, setInc] = useState({ account: true, icp: true, scores: true, signals: false, owner: false, fields: false, stakeholders: true, emails: true, phones: false, engagement: false });
+  const [withPeople, setWithPeople] = useState(true);
   const [format, setFormat] = useState<"csv" | "xlsx">("xlsx");
   const [busy, setBusy] = useState(false);
   const creditExport = useCreditExport(ctx.actor, ctx.say);
-  const box = (k: keyof typeof inc, label: string) => (
-    <label key={k} className="flex items-center gap-2.5 text-[13.5px] text-slate-700 cursor-pointer">
-      <Checkbox label={label} checked={inc[k]} onChange={() => setInc((x) => ({ ...x, [k]: !x[k] }))} />{label}
-    </label>
-  );
   async function go() {
     setBusy(true);
     const ok = await creditExport.run((partial) => fetch("/api/data-building", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor: ctx.actor, action: "export", scope, filters, include: inc, format, items: selected.map(itemOf), partial }),
+      body: JSON.stringify({ actor: ctx.actor, action: "export", scope, filters, include: { stakeholders: withPeople }, format, items: selected.map(itemOf), partial }),
     }), format === "xlsx" ? "active-tal.xlsx" : "active-tal.csv");
     setBusy(false);
     if (ok) onClose();
   }
   const cost = scope === "all" ? total : scope === "filtered" ? filtered : selected.length;
-  const withPeople = inc.stakeholders || inc.emails || inc.phones;
   const radio = (v: typeof scope, label: string, disabled = false) => (
     <label className={cx("flex items-center gap-3 text-[14px] cursor-pointer", disabled ? "text-slate-300" : "text-slate-700")}>
       <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[#C94C1E]" />{label}
@@ -308,18 +303,17 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
             {radio("selected", `Selected accounts (${selected.length.toLocaleString()} accounts)`, selected.length === 0)}
           </div>
           <div>
-            <p className="text-[14px] font-bold text-slate-900 mb-2.5">Include in export</p>
-            <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 gap-x-4 gap-y-2.5">
-              {box("account", "Account information")}{box("icp", "Target Profile information")}{box("scores", "Fit & priority scores")}{box("signals", "Signals")}
-              {box("owner", DATA_BUILDING_ONLY ? "Territory" : "Owner & territory")}{box("fields", "Uploaded sheet fields")}
-            </div>
+            <p className="text-[14px] font-bold text-slate-900 mb-2.5">Included in export</p>
+            <p className="text-[13px] text-slate-600">Every column we hold for these accounts: company details, every enriched field, Target Profile, fit and priority, signals, territory, engagement and your uploaded sheet fields.</p>
           </div>
         </div>
         <div className="space-y-5 @min-[600px]:border-l @min-[600px]:border-slate-100 @min-[600px]:pl-6">
           <div className="space-y-2.5">
             <p className="text-[14px] font-bold text-slate-900">Export structure</p>
-            {box("stakeholders", "Leads (basic info)")}{box("emails", "Email addresses")}{box("phones", "Phone numbers")}{box("engagement", "Engagement activity")}
-            <p className="text-[12px] text-slate-500">With people, emails or phones ticked you get one row per person. Leads with a revealed email or phone, and leads you exported before, are free.</p>
+            <label className="flex items-center gap-2.5 text-[13.5px] text-slate-700 cursor-pointer">
+              <Checkbox label="Include people" checked={withPeople} onChange={() => setWithPeople((v) => !v)} />Include people
+            </label>
+            <p className="text-[12px] text-slate-500">With people included you get one row per person, with every person field (name, title, email, phone, LinkedIn and profile details) next to the account columns. Leads with a revealed email or phone, and leads you exported before, are free.</p>
           </div>
           <div>
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Format</p>
@@ -490,6 +484,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
             {head && <Btn variant="primary" onClick={() => { setTarget(selected); setModal("assign"); }} icon={<UserCog size={14} />} size="sm">Assign</Btn>}
             <KebabMenu width={150} trigger={<span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"><Flag size={13} />Priority</span>}
               items={(["high", "medium", "low"] as TalPriority[]).map((p) => ({ label: p[0].toUpperCase() + p.slice(1), icon: Flag, onClick: () => setPrio(selected, p) }))} />
+            <WatchlistButton actor={ctx.actor} rows={selected} onDone={(text) => { setChecked(new Map()); ctx.say(true, text); }} />
             <Btn onClick={() => { setTarget(selected); setModal("move"); }} icon={<Shuffle size={14} />} size="sm">Move to Target Profile</Btn>
             <Btn onClick={() => { setTarget(selected); setModal("replace"); }} icon={<Repeat size={14} />} size="sm">Replace</Btn>
             <Btn onClick={() => setModal("export")} icon={<Download size={14} />} size="sm" title="1 credit per account · 1 credit per lead without an email or phone">Export</Btn>

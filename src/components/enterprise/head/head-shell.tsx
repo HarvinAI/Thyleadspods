@@ -21,6 +21,7 @@ import { HARVIN_LOGO } from "@/lib/base-path";
 import { UpgradeHost } from "@/components/enterprise/upgrade-gate";
 import { useDefaultTheme } from "@/lib/theme";
 import ThemeSwitch from "@/components/theme-switch";
+import ProductTour from "@/components/enterprise/product-tour";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
 export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[]; subs?: HeadNavSub[] };
@@ -90,7 +91,7 @@ const gateOf = (key: string) => (key.startsWith("db-") || key === "watchlists" ?
 function NavLink({ item, on, collapsed }: { item: HeadNavItem; on: boolean; collapsed: boolean }) {
   const Icon = item.icon;
   return (
-    <Link href={item.href} title={collapsed ? item.label : undefined} aria-current={on ? "page" : undefined}
+    <Link href={item.href} title={collapsed ? item.label : undefined} aria-current={on ? "page" : undefined} data-tour={`nav-${item.key}`}
       className={cx("flex items-center h-9 rounded-md text-[13.5px] transition-colors",
         collapsed ? "justify-center w-10 mx-auto" : "gap-3 px-2.5",
         on ? "bg-white/[0.09] text-white font-medium" : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100")}>
@@ -181,6 +182,7 @@ function Sidebar() {
 
 export default function HeadShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
+  const { user } = useAuth();
   const blocked = useModuleGate(pathname, HEAD_NAV, "command");
   const [preset, setPreset] = useState<RangePreset>(DEFAULT_PRESET);
   const [range, setRange] = useState<DateRange>(() => resolveRange(DEFAULT_PRESET));
@@ -194,6 +196,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
           <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{blocked ? null : children}</HeadCornerProvider><UpgradeHost canBuy /></main>
+          <ProductTour role="admin" auto={isHeadUser(user)} />
         </div>
       </div>
     </HeadRangeContext.Provider>

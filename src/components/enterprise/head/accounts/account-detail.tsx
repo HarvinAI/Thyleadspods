@@ -1,5 +1,6 @@
 "use client";
 
+import WatchlistButton from "@/components/enterprise/data-building/watchlist-button";
 import { RevealSignalsPanel } from "@/components/enterprise/reveal-signals";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -578,6 +579,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
               </div>
             )}
           </div>}
+          {!ae && user?.email && pid && <WatchlistButton actor={user.email} size="md" rows={[{ projectId: pid, domain, name: v.name }]} onDone={(text) => say(true, text)} />}
           <button type="button" onClick={() => void togglePriority()} disabled={busy === "priority"}
             className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-[14px] font-semibold disabled:opacity-60",
               priority ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700")}>

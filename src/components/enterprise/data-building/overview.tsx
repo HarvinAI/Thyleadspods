@@ -88,7 +88,7 @@ function StartPanel({ onStart }: { onStart: (j: "enrich" | "generate") => void }
             ))}
           </ol>
           <div className="mt-6">
-            <button type="button" onClick={() => onStart(j.key)}
+            <button type="button" onClick={() => onStart(j.key)} data-tour={j.key === "generate" ? "tour-create-list" : "tour-enrich"}
               className={cx("h-9 px-4 rounded-md text-[13.5px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C94C1E]/40",
                 j.primary ? "bg-[#C94C1E] text-white hover:bg-[#A93D18]" : "bg-white text-slate-800 border border-slate-300 hover:bg-slate-50")}>
               {j.cta}

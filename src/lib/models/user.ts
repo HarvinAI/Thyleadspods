@@ -53,6 +53,7 @@ const UserSchema = new Schema({
   orgRole: { type: String, enum: ["", "org_admin", "member"], default: "" },
   memberTarget: { type: Number, default: 0 },
   lastLoginAt: { type: Date, default: undefined },
+  tourCompletedAt: { type: Date, default: undefined },
   createdAt: { type: Date, default: Date.now },
 }, { strict: false });
 

@@ -83,12 +83,10 @@ export function FacetList({ options, selected, onChange, searchable, placeholder
     const extra = selected.filter((s) => !seen.has(s.toLowerCase())).map((value) => ({ value, count: 0 }));
     const all = [...extra, ...options];
     const t = term.trim().toLowerCase();
-    const hit = t ? all.filter((o) => o.value.toLowerCase().includes(t)) : all;
-    const sel = new Set(selected.map((s) => s.toLowerCase()));
-    return [...hit.filter((o) => sel.has(o.value.toLowerCase())), ...hit.filter((o) => !sel.has(o.value.toLowerCase()))];
+    return t ? all.filter((o) => o.value.toLowerCase().includes(t)) : all;
   }, [options, selected, term]);
-  const limit = more || term ? rows.length : 8;
   const sel = new Set(selected.map((s) => s.toLowerCase()));
+  const shown = more || term ? rows : rows.filter((o, i) => i < 8 || sel.has(o.value.toLowerCase()));
   const toggle = (v: string) => onChange(sel.has(v.toLowerCase()) ? selected.filter((s) => s.toLowerCase() !== v.toLowerCase()) : [...selected, v]);
   return (
     <div className="space-y-2">
@@ -99,7 +97,7 @@ export function FacetList({ options, selected, onChange, searchable, placeholder
         <p className="px-2 py-1.5 text-[12.5px] text-slate-400">{term ? "No matches" : empty || "No values yet"}</p>
       ) : (
         <div className="max-h-64 overflow-y-auto -mx-1 px-1">
-          {rows.slice(0, limit).map((o) => <OptionRow key={o.value} label={o.value} count={o.count} on={sel.has(o.value.toLowerCase())} onToggle={() => toggle(o.value)} />)}
+          {shown.map((o) => <OptionRow key={o.value} label={o.value} count={o.count} on={sel.has(o.value.toLowerCase())} onToggle={() => toggle(o.value)} />)}
         </div>
       )}
       {!term && rows.length > 8 && (

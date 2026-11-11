@@ -473,6 +473,28 @@ export function loadLeadBook(identity: SdrIdentity, fresh = false, stale = false
   }, stale);
 }
 
+export async function leadSheetExtras(rows: Array<{ id: string; projectId: string }>): Promise<Map<string, Record<string, unknown>>> {
+  const out = new Map<string, Record<string, unknown>>();
+  const byProject = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const i = r.id.indexOf(":");
+    if (i <= 0) continue;
+    const ids = byProject.get(r.projectId) || new Set<string>();
+    ids.add(r.id.slice(i + 1));
+    byProject.set(r.projectId, ids);
+  }
+  if (byProject.size === 0) return out;
+  await connectDB();
+  for (const [projectId, ids] of byProject) {
+    const sheets = await LeadsSheet.find({ projectId }).select("projectId rows.id rows.extras").lean<Array<{ projectId: string; rows?: Array<{ id: string; extras?: Record<string, unknown> }> }>>();
+    for (const sheet of sheets) for (const r of sheet.rows || []) {
+      const k = `${projectId}:${r.id}`;
+      if (ids.has(r.id) && !out.has(k)) out.set(k, r.extras || {});
+    }
+  }
+  return out;
+}
+
 export function csvOf(head: string[], rows: Array<Array<string | number | null | undefined>>): string {
   const esc = (v: string | number | null | undefined) => {
     const s = v == null ? "" : String(v);

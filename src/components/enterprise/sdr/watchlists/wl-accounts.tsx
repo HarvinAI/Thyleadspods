@@ -16,6 +16,7 @@ import {
 type Row = {
   ref: string; projectId: string; domain: string; company: string; industry: string; country: string;
   employees: string; employeesNum: number; leads: number; fit: number; status: "In Progress" | "Not Started"; addedAt: string | null;
+  fields?: Record<string, string | number>;
 };
 type Meta = { id: string; name: string; description: string; starred: boolean; count: number; mine: boolean };
 
@@ -129,11 +130,15 @@ export default function WatchlistAccounts({ id }: { id: string }) {
   async function exportCsv() {
     setExporting(true);
     try {
-      let all = await fetchAll();
+      const r0 = await fetch(query("&all=1"), { cache: "no-store" });
+      if (!r0.ok) throw new Error(await readError(r0, "Couldn't load accounts"));
+      const j = await r0.json();
+      const columns: Array<{ key: string; label: string }> = j.columns || [];
+      let all: Row[] = j.rows || [];
       if (selected.size > 0) all = all.filter((r) => selected.has(r.ref));
       downloadCsv(`${(meta?.name || "watchlist").replace(/[^\w-]+/g, "_")}-accounts.csv`,
-        ["Account", "Domain", "Industry / Segment", "Country", "Employee Count", "Total Leads", "Fit Score", "Status", "Date Added"],
-        all.map((r) => [r.company, r.domain, r.industry, r.country, r.employees, r.leads, r.fit, r.status, fmtDate(r.addedAt)]));
+        ["Account", "Domain", "Industry / Segment", "Country", "Employee Count", "Total Leads", "Fit Score", "Status", "Date Added", ...columns.map((c) => c.label)],
+        all.map((r) => [r.company, r.domain, r.industry, r.country, r.employees, r.leads, r.fit, r.status, fmtDate(r.addedAt), ...columns.map((c) => r.fields?.[c.key] ?? "")]));
       toast(true, `Exported ${all.length} account${all.length === 1 ? "" : "s"}`);
     } catch (e) {
       toast(false, e instanceof Error ? e.message : "Export failed");

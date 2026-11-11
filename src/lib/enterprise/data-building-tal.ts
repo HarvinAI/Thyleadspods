@@ -1,11 +1,9 @@
-import * as XLSX from "xlsx";
 import Project from "@/lib/models/project";
 import UserModel from "@/lib/models/user";
 import TalAccount from "@/lib/models/tal-account";
-import { csvOf, loadLeadBook, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
+import { loadLeadBook, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
 import type { SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { keyOf, outreachOf, type TalDoc, type UniverseEntry } from "@/lib/enterprise/data-building";
-import { nameParts } from "@/lib/enterprise/person-name";
 
 export type TalOwner = { email: string; name: string };
 
@@ -217,67 +215,4 @@ export function talOptions(rows: TalRow[]) {
     funding: count(rows.map((r) => r.funding)),
     territories: count(rows.map((r) => r.territory)),
   };
-}
-
-export type ExportSpec = {
-  include: { account?: boolean; icp?: boolean; scores?: boolean; signals?: boolean; owner?: boolean; fields?: boolean; stakeholders?: boolean; emails?: boolean; phones?: boolean; engagement?: boolean };
-  format: "csv" | "xlsx";
-};
-
-export function exportTal(rows: TalRow[], leadsByKey: Map<string, SdrLeadRow[]>, spec: ExportSpec, raw: Map<string, Record<string, unknown>>): { body: Buffer | string; type: string; name: string } {
-  const inc = spec.include;
-  const head: string[] = [];
-  const acct = (r: TalRow): Array<string | number> => {
-    const out: Array<string | number> = [];
-    if (inc.account !== false) out.push(r.name, r.domain, r.industry, r.category, r.hq, r.country, r.employees, r.revenue, r.tech.join("; "));
-    if (inc.icp) out.push(r.profileName, r.status, r.missing.join("; "));
-    if (inc.scores) out.push(r.score, r.confidence, r.priority);
-    if (inc.signals) out.push(r.signals);
-    if (inc.owner) out.push(r.ownerName, r.territory, r.workspace);
-    if (inc.engagement) out.push(r.outreach, r.lastActivity || "", r.lastActivityText);
-    return out;
-  };
-  if (inc.account !== false) head.push("Company", "Domain", "Industry", "Category", "Headquarters", "Country", "Employees", "Revenue", "Technologies");
-  if (inc.icp) head.push("Target Profile", "Fit Status", "Missing Info");
-  if (inc.scores) head.push("Fit Score", "Confidence", "Priority");
-  if (inc.signals) head.push("Signals");
-  if (inc.owner) head.push("Owner", "Territory", "Workspace");
-  if (inc.engagement) head.push("Outreach", "Last Activity", "Last Activity Detail");
-  const fieldKeys: string[] = [];
-  if (inc.fields) {
-    const seen = new Set<string>();
-    for (const r of rows) for (const k of Object.keys(raw.get(keyOf(r.projectId, r.domain)) || {})) if (!seen.has(k) && !/^score(reason|confidence|dat)/i.test(k)) { seen.add(k); fieldKeys.push(k); }
-    head.push(...fieldKeys);
-  }
-  const fields = (r: TalRow) => fieldKeys.map((k) => String((raw.get(keyOf(r.projectId, r.domain)) || {})[k] ?? ""));
-  const withPeople = !!(inc.stakeholders || inc.emails || inc.phones);
-  if (withPeople) {
-    if (inc.stakeholders) head.push("Full Name", "First Name", "Last Name", "Title", "LinkedIn", "Status");
-    if (inc.emails) head.push("Email");
-    if (inc.phones) head.push("Phone");
-  } else {
-    head.push("Stakeholders", "Contactable");
-  }
-  const body: Array<Array<string | number>> = [];
-  for (const r of rows) {
-    const base = [...acct(r), ...fields(r)];
-    if (!withPeople) { body.push([...base, r.stakeholders, r.contactable]); continue; }
-    const people = leadsByKey.get(keyOf(r.projectId, r.domain)) || [];
-    if (people.length === 0) { body.push([...base, ...new Array(head.length - base.length).fill("")]); continue; }
-    for (const p of people) {
-      const extra: Array<string | number> = [];
-      if (inc.stakeholders) { const n = nameParts(p.name); extra.push(n.full, n.first, n.last, p.title, p.linkedin, p.status); }
-      if (inc.emails) extra.push(p.email);
-      if (inc.phones) extra.push(p.phone);
-      body.push([...base, ...extra]);
-    }
-  }
-  if (spec.format === "xlsx") {
-    const ws = XLSX.utils.aoa_to_sheet([head, ...body]);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Target List");
-    const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
-    return { body: buf, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: "active-tal.xlsx" };
-  }
-  return { body: csvOf(head, body), type: "text/csv; charset=utf-8", name: "active-tal.csv" };
 }

@@ -24,6 +24,7 @@ export type ContactSet = {
   icp: Icp;
   scopeCount: number;
   contacts: Contact[];
+  raw?: Map<string, { lead: Record<string, unknown>; account: Record<string, unknown> }>;
 };
 
 const SEN_BONUS: Record<string, number> = { "C-Level": 30, VP: 26, Head: 24, Director: 20, Manager: 14, Other: 8 };
@@ -94,6 +95,7 @@ export async function loadContactSet(me: SdrIdentity, id: string, override?: unk
   }
 
   const contacts: Contact[] = [];
+  const raw = new Map<string, { lead: Record<string, unknown>; account: Record<string, unknown> }>();
   const hasIcp = icp.titles.length > 0 || icp.categories.length > 0;
   await Promise.all(Array.from(byProject.entries()).map(async ([projectId, g]) => {
     const domains = Array.from(g.domains);
@@ -133,6 +135,7 @@ export async function loadContactSet(me: SdrIdentity, id: string, override?: unk
       if (techOf(pa?.extras)) sig.add("Tech stack");
       for (const s of newsByDomain.get(domain) || []) sig.add(s);
       const order = ["Hiring", "Funding", "Tech stack", "Expansion", "News"];
+      raw.set(refOf(projectId, l.leadId || ""), { lead: extras, account: (pa?.extras || {}) as Record<string, unknown> });
       contacts.push({
         key: refOf(projectId, l.leadId || ""), projectId, leadId: l.leadId || "",
         name: full || [firstName, lastName].filter(Boolean).join(" ") || (l.email || "").split("@")[0] || "Unknown",
@@ -153,6 +156,6 @@ export async function loadContactSet(me: SdrIdentity, id: string, override?: unk
   return {
     demo: false,
     watchlist: { id: String(w._id), name: wlName(w), description: w.description || "", starred: !!w.starred, count: all.length },
-    icp, scopeCount: items.length, contacts,
+    icp, scopeCount: items.length, contacts, raw,
   };
 }

@@ -16,16 +16,17 @@ import TalAccount from "@/lib/models/tal-account";
 import DataBuildingActivity from "@/lib/models/data-building-activity";
 import ProjectAccount from "@/lib/models/project-account";
 import { sdrIdentity, narrowToWorkspace, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
-import { cachedBook, csvOf, countBy, invalidateSdrBook, loadLeadBook, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
+import { cachedBook, csvOf, countBy, invalidateSdrBook, leadSheetExtras, loadLeadBook, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
+import { ACCOUNT_CORE, ACCOUNT_ENRICH, PERSON_CONTACT, PERSON_CORE, PERSON_PROFILE, cellOf, cellsOf, companyLabels, exportFile, extraColsOf, extraValues, headOf, prefixLabels, takenSlugs, type Cell, type Col, type Rec } from "@/lib/enterprise/export-columns";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { freeGate, upgradeRequired } from "@/lib/enterprise/free-plan";
 import { addDomainsToDnc } from "@/lib/account-dnc";
 import { requiredFormatColumns } from "@/lib/lead-format-columns";
 import {
-  TAL_CHANGE_LIMIT, generateForProfile, inScope, keyOf, loadUniverse, logActivity, monthlyChanges, rescoreActiveProfiles, talScope, toProfileDto,
+  TAL_CHANGE_LIMIT, generateForProfile, inScope, keyOf, loadUniverse, logActivity, monthlyChanges, outreachOf, rescoreActiveProfiles, talScope, toProfileDto,
   type ProfileDoc, type TalDoc, type UniverseEntry,
 } from "@/lib/enterprise/data-building";
-import { buildTal, companyOwners, exportTal, filterTal, fitReasonOf, sortTal, talKpis, talOptions, talRowOf, type TalFilters } from "@/lib/enterprise/data-building-tal";
+import { buildTal, companyOwners, filterTal, fitReasonOf, sortTal, talKpis, talOptions, talRowOf, type TalFilters } from "@/lib/enterprise/data-building-tal";
 import Notification from "@/lib/models/notification";
 import { BuildAccount, BuildContext, BuildLead, BuildRun } from "@/lib/models/build-run";
 import { EXCLUSION_KINDS, Exclusion, ExclusionRule, RULE_FIELDS, RULE_OPS, type ExclusionKind } from "@/lib/models/exclusion";
@@ -666,18 +667,135 @@ async function buildCandidateBase(me: SdrIdentity, universe: Map<string, Univers
 
 const NO_LEADS_TO_EXPORT = "There are no leads to export.";
 
-async function leadsExportCsv(me: SdrIdentity, rows: SdrLeadRow[], inTal: (l: SdrLeadRow) => boolean, partial: boolean, fileName: string, employeesOf?: (l: SdrLeadRow) => string) {
+const STATUS_LABEL: Record<string, string> = { relevant: "Relevant", review: "Review", not_relevant: "Not Relevant" };
+const STATE_LABEL: Record<string, string> = { candidate: "Candidate", active: "In Target List", rejected: "Rejected", archived: "Archived" };
+const FIT_LABEL: Record<FitBucket, string> = { strong: "High", medium: "Medium", low: "Low" };
+
+const ACCOUNT_META: Col[] = [
+  { key: "territory", label: "Territory" }, { key: "signals", label: "Signals" }, { key: "target_profile", label: "Target Profile" },
+  { key: "fit_score", label: "Fit Score" }, { key: "fit", label: "Fit" }, { key: "confidence", label: "Confidence" }, { key: "fit_reason", label: "Fit Reason" },
+  { key: "priority", label: "Priority" }, { key: "fit_status", label: "Status" }, { key: "list_stage", label: "Target List Stage" }, { key: "missing_info", label: "Missing Info" },
+  { key: "people", label: "People" }, { key: "contactable", label: "Contactable People" }, { key: "sdr", label: "SDR" }, { key: "account_owner", label: "Owner" },
+  { key: "outreach", label: "Outreach" }, { key: "last_activity", label: "Last Activity" }, { key: "last_activity_detail", label: "Last Activity Detail" },
+  { key: "date_added", label: "Date Added" }, { key: "added_to_tal", label: "Added to Target List" },
+];
+const PEOPLE_META: Col[] = [
+  { key: "status", label: "Status" }, { key: "owner", label: "Owner" }, { key: "source", label: "Source" }, { key: "in_campaign", label: "In Campaign" },
+  { key: "in_tal", label: "In Target List" }, { key: "added_at", label: "Date Added" },
+];
+const PEOPLE_FIT: Col[] = [{ key: "account_fit_score", label: "Account Fit Score" }, { key: "account_fit", label: "Account Fit" }];
+const LEAD_IN_ACCOUNT: Col[] = prefixLabels([...PERSON_CORE, ...PERSON_CONTACT], "Lead", ["full_name", "first_name", "last_name", "linkedin_url"]);
+const LEAD_META_IN_ACCOUNT: Col[] = [
+  { key: "status", label: "Lead Status" }, { key: "owner", label: "Lead Owner" }, { key: "source", label: "Lead Source" },
+  { key: "in_campaign", label: "In Campaign" }, { key: "added_at", label: "Lead Added" },
+];
+const ACCT_EXTRA_KEYS = new Set(ACCT_EXTRA.map((f) => f.key));
+
+type AccountCtx = { extras: Map<string, Record<string, string>>; dv: Map<string, Record<string, string>>; custom: Col[] };
+
+async function accountCtx(me: SdrIdentity, us: UniverseEntry[]): Promise<AccountCtx> {
+  const all = accountExtraCols(await formatColumnsFor(me));
+  const [extras, dv] = await Promise.all([accountExtras(me.companyId, us, all), discoverValues(me.companyId, us)]);
+  const taken = takenSlugs(ACCOUNT_CORE, ACCOUNT_ENRICH);
+  return { extras, dv, custom: all.filter((c) => !ACCT_EXTRA_KEYS.has(c.key) && !taken.has(slug(c.key)) && !taken.has(slug(c.label))).map((c) => ({ key: `c:${c.key}`, label: c.label })) };
+}
+
+function accountRec(u: UniverseEntry | undefined, ctx: AccountCtx): Rec {
+  if (!u) return {};
+  const x = ctx.extras.get(u.key) || {};
+  const d = ctx.dv.get(u.key) || {};
+  const first = (...v: Array<string | undefined>) => v.find((s) => !!String(s || "").trim()) || "";
+  const out: Rec = {};
+  for (const [k, v] of Object.entries(x)) out[ACCT_EXTRA_KEYS.has(k) ? k : `c:${k}`] = v;
+  return {
+    ...out,
+    company_name: u.row.name, domain: u.row.domain,
+    website: u.extra.website && u.extra.website !== u.row.domain ? u.extra.website : "",
+    company_linkedin_url: first(u.extra.linkedin, x.company_linkedin_url, x.linkedin, x.linkedin_url, x.company_linkedin),
+    industry: first(u.row.industry, x.industry), category: first(u.category, d.category, x.category), business_type: first(d.business_type, x.business_type),
+    employee_count: first(u.row.employees, x.employee_count), annual_revenue: first(u.row.revenue, x.annual_revenue),
+    location: first(u.hq, u.row.location, x.location), country: first(u.row.country, x.country),
+    technologies: u.row.tech.length ? u.row.tech.join("; ") : x.technologies || "",
+    funding_stage: first(u.funding, d.funding_stage, x.funding_stage), mau: first(d.mau, x.mau), store_count: first(d.store_count, x.store_count),
+    description: first(x.description, u.extra.description), founded_year: first(x.founded_year, u.extra.founded),
+  };
+}
+
+function leadRec(l: SdrLeadRow, e: Record<string, string>): Rec {
+  const n = nameParts(l.name);
+  return {
+    ...e,
+    full_name: n.full, first_name: n.first, last_name: n.last, job_title: l.title, seniority: seniorityOf(l.title || ""),
+    email: l.email, phone: l.phone, linkedin_url: l.linkedin,
+    person_location: e.person_location || l.location || l.country, person_country: e.person_country || l.country,
+    status: l.status, owner: l.owner, source: cellOf(l.source, true), in_campaign: l.inCampaign ? "Yes" : "No", added_at: l.addedAt || "",
+  };
+}
+
+type LeadExportCtx = {
+  inTal: (l: SdrLeadRow) => boolean;
+  accountOf: (l: SdrLeadRow) => UniverseEntry | undefined;
+  recOf: (l: SdrLeadRow) => { score?: number | null; status?: string | null } | undefined;
+};
+
+async function leadsExportCsv(me: SdrIdentity, rows: SdrLeadRow[], ctx: LeadExportCtx, partial: boolean, fileName: string) {
   if (rows.length === 0) return bad(NO_LEADS_TO_EXPORT);
   const paid = await chargeLeadExport(me.companyId, me.email, rows.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })), { partial });
   if (paid.denied) return paid.denied;
   const out = paid.skipped ? rows.filter((_, i) => paid.keep[i]) : rows;
-  const extras = await leadExtras(me.companyId, out);
-  const body = csvOf(["Full Name", "First Name", "Last Name", "Title", "Email", "Phone", "LinkedIn", "Company", "Domain", "Employees", "Location", "Status", "Owner", "In Target List", ...LEAD_EXTRA.map((f) => f.label)],
-    out.map((l) => { const e = extras.get(l.id) || {}; const n = nameParts(l.name); return [n.full, n.first, n.last, l.title, l.email, l.phone, l.linkedin, l.accountName, l.accountDomain, employeesOf?.(l) || "", l.location || l.country, l.status, l.owner, inTal(l) ? "Yes" : "No", ...LEAD_EXTRA.map((f) => e[f.key] || "")]; }));
-  return new NextResponse(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "X-Export-Count": String(out.length), "X-Export-Total": String(rows.length) } });
+  const accts = Array.from(new Map(out.map((l) => ctx.accountOf(l)).filter((u): u is UniverseEntry => !!u).map((u) => [u.key, u])).values());
+  const [extras, ac, raws] = await Promise.all([leadExtras(me.companyId, out), accountCtx(me, accts), leadSheetExtras(out)]);
+  const acctTaken = takenSlugs(ACCOUNT_CORE, ACCOUNT_ENRICH, ac.custom);
+  const leadRaw = extraColsOf(out.map((l) => raws.get(l.id)), takenSlugs(PERSON_CORE, PERSON_CONTACT, PERSON_PROFILE, ACCOUNT_CORE, ACCOUNT_ENRICH, ac.custom, PEOPLE_META, PEOPLE_FIT), "l:");
+  const acctRaw = companyLabels(extraColsOf(accts.map((u) => u.raw), acctTaken, "a:"));
+  const cols = [...PERSON_CORE, ...PERSON_CONTACT, ...ACCOUNT_CORE, ...PERSON_PROFILE, ...PEOPLE_META, ...companyLabels(ACCOUNT_ENRICH), ...PEOPLE_FIT, ...leadRaw, ...companyLabels(ac.custom), ...acctRaw];
+  const body = out.map((l) => {
+    const u = ctx.accountOf(l);
+    const r = ctx.recOf(l);
+    return cellsOf(cols, {
+      ...(u ? extraValues(u.raw, "a:") : {}), ...accountRec(u, ac),
+      company_name: u?.row.name || l.accountName, domain: u?.row.domain || l.accountDomain,
+      ...extraValues(raws.get(l.id), "l:"), ...leadRec(l, extras.get(l.id) || {}),
+      in_tal: ctx.inTal(l) ? "Yes" : "No",
+      account_fit_score: r?.score ?? "", account_fit: r ? FIT_LABEL[fitBucketOf(r)] : "",
+    });
+  });
+  return new NextResponse(csvOf(headOf(cols), body), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "X-Export-Count": String(out.length), "X-Export-Total": String(rows.length) } });
 }
 
-const EXPORT_BASE_DUPES = new Set(["industry", "employee_count", "annual_revenue", "location", "country", "store_count", "mau", "funding_stage", "business_type", "category"]);
+type AccountExportRow = { u: UniverseEntry; r: TalDoc; leads: SdrLeadRow[]; reason?: string; owner?: string; contactable?: number };
+
+async function accountsSheet(me: SdrIdentity, rows: AccountExportRow[], profileName: Map<string, string>, withLeads: boolean): Promise<{ head: string[]; body: Cell[][] }> {
+  const us = rows.map((x) => x.u);
+  const leads = withLeads ? rows.flatMap((x) => x.leads) : [];
+  const [ac, lx, raws] = await Promise.all([
+    accountCtx(me, us),
+    withLeads ? leadExtras(me.companyId, leads) : Promise.resolve(new Map<string, Record<string, string>>()),
+    withLeads ? leadSheetExtras(leads) : Promise.resolve(new Map<string, Record<string, unknown>>()),
+  ]);
+  const meta = rows.some((x) => x.contactable !== undefined) ? ACCOUNT_META : ACCOUNT_META.filter((c) => c.key !== "contactable");
+  const acctRaw = extraColsOf(us.map((u) => u.raw), takenSlugs(ACCOUNT_CORE, ACCOUNT_ENRICH, ac.custom, meta), "a:");
+  const acols = [...ACCOUNT_CORE, ...ACCOUNT_ENRICH, ...meta, ...ac.custom, ...acctRaw];
+  const lbase = [...LEAD_IN_ACCOUNT, ...PERSON_PROFILE, ...LEAD_META_IN_ACCOUNT];
+  const lcols = withLeads ? [...lbase, ...extraColsOf(leads.map((l) => raws.get(l.id)), takenSlugs(acols, lbase), "l:")] : [];
+  const body: Cell[][] = [];
+  for (const { u, r, leads: people, reason, owner, contactable } of rows) {
+    const acct = cellsOf(acols, {
+      ...extraValues(u.raw, "a:"), ...accountRec(u, ac),
+      territory: u.territory, signals: u.signals, target_profile: r.profileId ? profileName.get(r.profileId) || "" : "",
+      fit_score: r.score ?? "", fit: FIT_LABEL[fitBucketOf(r)], confidence: r.confidence || "", fit_reason: reason ?? fitReasonOf(u, r),
+      priority: r.priority ? r.priority.charAt(0).toUpperCase() + r.priority.slice(1) : "", fit_status: STATUS_LABEL[r.status || ""] || r.status || "",
+      list_stage: STATE_LABEL[r.state || ""] || "", missing_info: (r.missing || []).join("; "),
+      people: u.row.leads, contactable: contactable ?? "", sdr: u.row.clientName, account_owner: owner ?? r.ownerName ?? "",
+      outreach: outreachOf(u.row.stage), last_activity: u.row.activity.at || "", last_activity_detail: u.row.activity.text || "",
+      date_added: u.row.addedAt || "", added_to_tal: iso(r.addedToTalAt) || "",
+    });
+    if (!withLeads) { body.push(acct); continue; }
+    if (people.length === 0) { body.push([...acct, ...lcols.map(() => "")]); continue; }
+    for (const l of people) body.push([...acct, ...cellsOf(lcols, { ...extraValues(raws.get(l.id), "l:"), ...leadRec(l, lx.get(l.id) || {}) })]);
+  }
+  return { head: [...headOf(acols), ...headOf(lcols)], body };
+}
 
 async function accountsExport(me: SdrIdentity, rows: Array<{ u: UniverseEntry; r: TalDoc }>, profileName: Map<string, string>, opts: { withLeads: boolean; partial: boolean; fileName: string }): Promise<NextResponse> {
   if (rows.length === 0) return bad("There are no accounts to export.");
@@ -690,37 +808,9 @@ async function accountsExport(me: SdrIdentity, rows: Array<{ u: UniverseEntry; r
   const paid = await chargeExport(me.companyId, me.email, groups.map((g) => ({ domain: g.u.row.domain, company: g.u.row.name, leads: g.leads.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: opts.partial, withLeads: opts.withLeads });
   if (paid.denied) return paid.denied;
   const kept = rows.map((x, i) => ({ ...x, leads: groups[i].leads.filter((_, j) => paid.keepLead[i][j]) })).filter((_, i) => paid.keepAccount[i]);
-  const us = kept.map((x) => x.u);
-  const cols = accountExtraCols(await formatColumnsFor(me)).filter((c) => !EXPORT_BASE_DUPES.has(c.key));
-  const [extras, dv, lx] = await Promise.all([
-    accountExtras(me.companyId, us, cols),
-    discoverValues(me.companyId, us),
-    opts.withLeads ? leadExtras(me.companyId, kept.flatMap((x) => x.leads)) : Promise.resolve(new Map<string, Record<string, string>>()),
-  ]);
-  const head = ["Company", "Domain", "Company LinkedIn", "Target Profile", "Fit Score", "Fit", "Confidence", "Industry", "Employees", "Revenue", ...METRIC_EXPORT.map((m) => m.label), "Headquarters", "Country", ...cols.map((c) => c.label), "People", "SDR", "Status", "Missing Info"];
-  const leadHead = opts.withLeads ? ["Lead Full Name", "Lead First Name", "Lead Last Name", "Title", "Email", "Phone", "Lead LinkedIn", "Lead Location", "Lead Status", ...LEAD_EXTRA.map((f) => f.label)] : [];
-  const body: Array<Array<string | number>> = [];
-  for (const { u, r, leads } of kept) {
-    const m = metricsOf(accountFilterRow(u, dv.get(u.key) || {}, fitBucketOf(r)));
-    const x = extras.get(u.key) || {};
-    const acct: Array<string | number> = [u.row.name, u.row.domain, u.extra.linkedin || "", r.profileId ? profileName.get(r.profileId) || "" : "", r.score ?? "", fitBucketOf(r), r.confidence || "",
-      u.row.industry, u.row.employees, u.row.revenue, ...METRIC_EXPORT.map((c) => m[c.field] || ""), u.hq || u.row.location, u.row.country, ...cols.map((c) => x[c.key] || ""),
-      u.row.leads, u.row.clientName, r.status || "", (r.missing || []).join("; ")];
-    if (!opts.withLeads) { body.push(acct); continue; }
-    if (leads.length === 0) { body.push([...acct, ...leadHead.map(() => "")]); continue; }
-    for (const l of leads) {
-      const e = lx.get(l.id) || {};
-      const n = nameParts(l.name);
-      body.push([...acct, n.full, n.first, n.last, l.title, l.email, l.phone, l.linkedin, l.location || l.country, l.status, ...LEAD_EXTRA.map((f) => e[f.key] || "")]);
-    }
-  }
-  return new NextResponse(csvOf([...head, ...leadHead], body), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${opts.fileName}"`, "X-Export-Count": String(kept.length), "X-Export-Total": String(rows.length) } });
+  const sheet = await accountsSheet(me, kept, profileName, opts.withLeads);
+  return new NextResponse(csvOf(sheet.head, sheet.body), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${opts.fileName}"`, "X-Export-Count": String(kept.length), "X-Export-Total": String(rows.length) } });
 }
-
-const METRIC_EXPORT: Array<{ label: string; field: keyof ReturnType<typeof metricsOf> }> = [
-  { label: "Store count", field: "store_count" }, { label: "MAU", field: "mau" }, { label: "Funding stage", field: "funding_stage" },
-  { label: "Business model", field: "business_type" }, { label: "Category", field: "category" },
-];
 
 function matchesQ(u: UniverseEntry, q: string): boolean {
   if (!q) return true;
@@ -1149,7 +1239,8 @@ async function handleGet(req: NextRequest) {
     });
     if (sp.get("all") === "1") return NextResponse.json({ items: unlocked(filtered, (l) => l.accountDomain, 0, 10000, true).map(leadOut), total: filtered.length });
     if (sp.get("format") === "csv") {
-      return leadsExportCsv(me, filtered, inTal, sp.get("partial") === "1", "leads.csv", (l) => universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "");
+      const recBy = new Map(recs.map((r) => [keyOf(r.projectId, r.domain), r]));
+      return leadsExportCsv(me, filtered, { inTal, accountOf: (l) => universe.get(keyOf(l.projectId, l.accountDomain)), recOf: (l) => recBy.get(keyOf(l.projectId, l.accountDomain)) }, sp.get("partial") === "1", "leads.csv");
     }
     const { pages, page: p, from } = clampPage(filtered.length, page, per);
     return NextResponse.json({
@@ -1569,8 +1660,18 @@ async function handlePost(req: NextRequest) {
     const leadsByKey = new Map(tal.leadsByKey);
     if (withPeople) rows.forEach((r, i) => leadsByKey.set(keyOf(r.projectId, r.domain), peopleOf(r).filter((_, j) => paid.keepLead[i][j])));
     rows = rows.filter((_, i) => paid.keepAccount[i]);
-    const raw = new Map(Array.from(universe.values()).map((u) => [u.key, u.raw]));
-    const file = exportTal(rows, leadsByKey, { include, format: body.format === "xlsx" ? "xlsx" : "csv" }, raw);
+    const sheetRows = rows.flatMap((t) => {
+      const u = universe.get(keyOf(t.projectId, t.domain));
+      if (!u) return [];
+      const r: TalDoc = {
+        companyId: me.companyId, projectId: t.projectId, domain: t.domain, name: t.name, profileId: t.profileId, score: t.score,
+        confidence: (t.confidence || undefined) as TalDoc["confidence"], status: (t.status || undefined) as TalDoc["status"], priority: (t.priority || undefined) as TalDoc["priority"],
+        missing: t.missing, state: "active", addedToTalAt: t.addedAt ? new Date(t.addedAt) : null, ownerName: t.ownerName,
+      };
+      return [{ u, r, leads: withPeople ? leadsByKey.get(keyOf(t.projectId, t.domain)) || [] : [], reason: t.reason || "", owner: t.ownerName, contactable: t.contactable }];
+    });
+    const sheet = await accountsSheet(me, sheetRows, new Map(profiles.map((p) => [p.id, p.name])), withPeople);
+    const file = exportFile(sheet.head, sheet.body, body.format === "xlsx" ? "xlsx" : "csv", "active-tal", "Target List");
     return new NextResponse(file.body as BodyInit, { headers: { "Content-Type": file.type, "Content-Disposition": `attachment; filename="${file.name}"`, "X-Export-Count": String(rows.length), "X-Export-Total": String(paid.keepAccount.length) } });
   }
 
@@ -1579,11 +1680,15 @@ async function handlePost(req: NextRequest) {
     if (ids.size === 0) return bad("Select leads to export.");
     const book = await loadLeadBook(me, false, true);
     const rows = book.rows.filter((l) => ids.has(`${l.projectId}:${l.id}`));
-    const actives = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).select("projectId domain").lean<Item[]>();
-    const activeKeys = new Set(actives.map((a) => keyOf(a.projectId, a.domain)));
+    const recs = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, domain: { $in: Array.from(new Set(rows.map((l) => l.accountDomain))) } }).select("projectId domain state score status").lean<LeadRec[]>();
+    const recBy = new Map(recs.map((r) => [keyOf(r.projectId, r.domain), r]));
     const scopeL = await talScope(me0);
     const uni = await loadUniverse(me, false, { only: (p, d) => inScope(scopeL, p, d), stale: true });
-    return leadsExportCsv(me, rows, (l) => activeKeys.has(keyOf(l.projectId, l.accountDomain)), body.partial === true, "leads-selected.csv", (l) => uni.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "");
+    return leadsExportCsv(me, rows, {
+      inTal: (l) => recBy.get(keyOf(l.projectId, l.accountDomain))?.state === "active",
+      accountOf: (l) => uni.get(keyOf(l.projectId, l.accountDomain)),
+      recOf: (l) => recBy.get(keyOf(l.projectId, l.accountDomain)),
+    }, body.partial === true, "leads-selected.csv");
   }
 
   if (action === "exportAccounts") {

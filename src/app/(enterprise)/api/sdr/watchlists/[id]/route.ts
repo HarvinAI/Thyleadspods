@@ -6,12 +6,18 @@ import Watchlist from "@/lib/models/watchlist";
 import { accountDemoScore } from "@/lib/account-score";
 import { DEMO_WATCHLISTS, DEMO_WL_ACCOUNTS, DEMO_WL_PROJECT, isDemoWatchlistId } from "@/lib/enterprise/sdr-demo-watchlists";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { extraColsOf, extraValues, takenSlugs, type Col } from "@/lib/enterprise/export-columns";
 import {
   countryOf, employeesNum, employeesOf, industryOf, inScope, iso, itemsOf, itemsUpdate, loadAccounts, mergeItems,
   pageArgs, parseRef, pick, refOf, resolveRefs, wlName, type WlDoc, type WlItem,
 } from "../shared";
 
 export const dynamic = "force-dynamic";
+
+const WL_ACCOUNT_COLS: Col[] = [
+  { key: "company", label: "Account" }, { key: "domain", label: "Domain" }, { key: "industry", label: "Industry / Segment" }, { key: "country", label: "Country" },
+  { key: "employees", label: "Employee Count" }, { key: "leads", label: "Total Leads" }, { key: "fit", label: "Fit Score" }, { key: "status", label: "Status" }, { key: "added", label: "Date Added" },
+];
 
 type Row = {
   ref: string; projectId: string; domain: string; company: string; industry: string; country: string;
@@ -61,6 +67,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let demo = false;
   let meta: { id: string; name: string; description: string; starred: boolean; count: number; icp: unknown; mine: boolean; createdAt: string | null };
   let rows: Row[];
+  const rawBy = new Map<string, Record<string, unknown>>();
   if (isDemoWatchlistId(id)) {
     const d = isDemoIdentity(me) ? demoDetail(id) : null;
     if (!d) return NextResponse.json({ error: "Watchlist not found" }, { status: 404 });
@@ -80,6 +87,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       const leads = Number(pa?.leadCount || 0);
       const fit = Math.round(Number(pa?.score ?? pa?.signalScore ?? NaN));
       const emp = employeesOf(ex);
+      rawBy.set(refOf(it.projectId, it.acctKey), ex);
       rows.push({
         ref: refOf(it.projectId, it.acctKey),
         projectId: it.projectId,
@@ -116,7 +124,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   });
   shown = sortRows(shown, sp.get("sort") || "fit", sp.get("dir") === "asc" ? 1 : -1);
   const total = shown.length;
-  if (sp.get("all") === "1") return NextResponse.json({ demo, watchlist: meta, total, rows: shown.slice(0, 5000), facets: { countries, industries } });
+  if (sp.get("all") === "1") {
+    const list = shown.slice(0, 5000);
+    const columns = extraColsOf(list.map((r) => rawBy.get(r.ref)), takenSlugs(WL_ACCOUNT_COLS), "");
+    const withFields = list.map((r) => { const v = extraValues(rawBy.get(r.ref), ""); return { ...r, fields: Object.fromEntries(columns.map((c) => [c.key, v[c.key] ?? ""])) }; });
+    return NextResponse.json({ demo, watchlist: meta, total, rows: withFields, columns, facets: { countries, industries } });
+  }
   const { page, limit } = pageArgs(sp);
   return NextResponse.json({ demo, watchlist: meta, total, page, limit, rows: shown.slice((page - 1) * limit, page * limit), facets: { countries, industries } });
 }

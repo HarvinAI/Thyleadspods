@@ -17,6 +17,7 @@ type Contact = {
   key: string; projectId: string; leadId: string; name: string; firstName: string; lastName: string; title: string;
   email: string; linkedin: string; location: string; domain: string; company: string; accountRef: string;
   seniority: string; fit: number; signals: string[];
+  fields?: Record<string, string | number>;
 };
 type Facet = Array<{ value: string; count: number }>;
 type Campaign = { id: string; name: string; status: string; projectId: string; client: string };
@@ -112,10 +113,13 @@ export default function WatchlistMakers({ id }: { id: string }) {
   async function exportCsv() {
     setExporting(true);
     try {
-      const list = selected.size > 0 ? Array.from(selected.values()) : await fetchAll();
+      const j = await post({ all: true });
+      const columns: Array<{ key: string; label: string }> = j.columns || [];
+      const every: Contact[] = j.rows || [];
+      const list = selected.size > 0 ? every.filter((c) => selected.has(c.key)) : every;
       downloadCsv(`${(meta?.name || "watchlist").replace(/[^\w-]+/g, "_")}-decision-makers.csv`,
-        ["Name", "Title", "Seniority", "Company", "Domain", "Email", "Location", "LinkedIn", "Fit Score", "Signals"],
-        list.map((c) => [c.name, c.title, c.seniority, c.company, c.domain, c.email, c.location, c.linkedin, c.fit, c.signals.join("; ")]));
+        ["Name", "First Name", "Last Name", "Title", "Seniority", "Company", "Domain", "Email", "Location", "LinkedIn", "Fit Score", "Signals", ...columns.map((c) => c.label)],
+        list.map((c) => [c.name, c.firstName, c.lastName, c.title, c.seniority, c.company, c.domain, c.email, c.location, c.linkedin, c.fit, c.signals.join("; "), ...columns.map((k) => c.fields?.[k.key] ?? "")]));
       toast(true, `Exported ${list.length} contact${list.length === 1 ? "" : "s"}`);
     } catch (e) {
       toast(false, e instanceof Error ? e.message : "Export failed");

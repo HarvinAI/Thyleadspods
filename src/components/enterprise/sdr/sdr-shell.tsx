@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, BarChart3, Building2, CalendarDays, CircleHelp, ClipboardList, Eye, FileText, Home, LogOut, Mail, Megaphone,
+  ArrowLeft, BarChart3, Building2, CalendarDays, CircleHelp, ClipboardList, Eye, FileText, Home, LogOut, Mail, Megaphone, Map as MapIcon,
   PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Target, Trophy, User, Inbox as InboxIcon, Globe2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -21,6 +21,7 @@ import { exitSdrView, useSdrView, type SdrView } from "@/lib/enterprise/sdr-view
 import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
 import { UpgradeHost } from "@/components/enterprise/upgrade-gate";
 import { HARVIN_LOGO } from "@/lib/base-path";
+import ProductTour, { startTour } from "@/components/enterprise/product-tour";
 
 type Sub = { label: string; href: string; match: (path: string, q: URLSearchParams) => boolean };
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string, q: URLSearchParams) => boolean; subs?: Sub[]; gate?: string };
@@ -83,7 +84,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
         if (!navAllowed(modules, item.gate || item.key, "sdr")) return null;
         return (
           <div key={item.key}>
-            <Link href={item.href} title={collapsed ? item.label : undefined}
+            <Link href={item.href} title={collapsed ? item.label : undefined} data-tour={`nav-${item.key}`}
               className={cx("relative flex items-center h-11 rounded-xl text-[15px] transition-colors",
                 collapsed ? "justify-center px-0" : "gap-3.5 px-4",
                 on ? "bg-[#7A4A3A]/70 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
@@ -219,6 +220,7 @@ function TopBar() {
           {menu && (
             <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40">
               <Link href="/profile" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><User size={15} /> Profile Settings</Link>
+              <button type="button" onClick={() => { setMenu(false); startTour(); }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><MapIcon size={15} /> Take the tour</button>
               <button type="button" onClick={logout} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-rose-600 hover:bg-rose-50"><LogOut size={15} /> Sign out</button>
             </div>
           )}
@@ -341,6 +343,7 @@ export default function SdrShell({ children }: { children: ReactNode }) {
         <TopBar />
         <div className="flex-1 min-h-0">{blocked ? null : children}<UpgradeHost canBuy={false} /></div>
       </main>
+      <ProductTour role="member" auto={!viewing && user?.accountType === "enterprise" && user?.entRole === "sdr"} />
     </div>
   );
 }

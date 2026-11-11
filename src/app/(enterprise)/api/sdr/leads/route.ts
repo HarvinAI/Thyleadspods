@@ -1,13 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isDemoIdentity } from "@/lib/enterprise/demo-company";
 import { narrowToWorkspace, sdrIdentity } from "@/lib/enterprise/sdr-scope";
-import { LEAD_STATUSES, countBy, csvOf, loadLeadBook, type LeadStatus, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
+import { LEAD_STATUSES, countBy, csvOf, leadSheetExtras, loadAccountBook, loadLeadBook, type LeadStatus, type SdrAccountRow, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
+import { PERSON_CONTACT, PERSON_CORE, cellOf, cellsOf, extraColsOf, extraValues, headOf, takenSlugs, type Col } from "@/lib/enterprise/export-columns";
+import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import { DEMO_SDR_LEADS } from "@/lib/enterprise/sdr-demo-accounts";
 import { chargeLeadExport } from "@/lib/enterprise/export-credits";
 import { freeGate, upgradeRequired } from "@/lib/enterprise/free-plan";
 import { nameParts } from "@/lib/enterprise/person-name";
 
 export const dynamic = "force-dynamic";
+
+const LEAD_META: Col[] = [
+  { key: "status", label: "Status" }, { key: "status_at", label: "Status Since" }, { key: "owner", label: "Owner" }, { key: "source", label: "Source" },
+  { key: "in_campaign", label: "In Campaign" }, { key: "added_at", label: "Date Added" },
+];
+const ACCOUNT_COLS: Col[] = [
+  { key: "industry", label: "Industry" }, { key: "employee_count", label: "Company Employee Count" }, { key: "annual_revenue", label: "Company Annual Revenue" },
+  { key: "location", label: "Company Headquarters" }, { key: "country", label: "Company Country" }, { key: "technologies", label: "Company Technologies" },
+  { key: "account_fit", label: "Account Fit Score" }, { key: "account_stage", label: "Account Stage" }, { key: "account_priority", label: "Priority Account" },
+];
 
 const ALL = "All";
 const DAY = 86_400_000;
@@ -94,10 +106,29 @@ export async function GET(req: NextRequest) {
       if (paid.denied) return paid.denied;
       if (paid.skipped) out = out.filter((_, i) => paid.keep[i]);
     }
-    const csv = csvOf(
-      ["Full Name", "First Name", "Last Name", "Email", "Title", "Account", "Domain", "Industry", "Location", "LinkedIn", "Phone", "Status", "Owner", "Source"],
-      out.map((l) => { const n = nameParts(l.name); return [n.full, n.first, n.last, l.email, l.title, l.accountName, l.accountDomain, l.industry, l.location, l.linkedin, l.phone, l.status, l.owner, l.source]; }),
-    );
+    const scoped = narrowToWorkspace(me, sp.get("workspace") || "");
+    const [acctBook, raws] = live ? await Promise.all([loadAccountBook(scoped, false, true), leadSheetExtras(out)]) : [{ rows: [] as SdrAccountRow[] }, new Map<string, Record<string, unknown>>()];
+    const acctBy = new Map(acctBook.rows.map((a) => [`${a.projectId}|${a.domain}`, a]));
+    const cols: Col[] = [
+      ...PERSON_CORE, ...PERSON_CONTACT, { key: "company_name", label: "Company" }, { key: "domain", label: "Domain" },
+      { key: "person_location", label: "Lead Location" }, { key: "person_country", label: "Lead Country" },
+      ...LEAD_META, ...ACCOUNT_COLS,
+    ];
+    const extra = extraColsOf(out.map((l) => raws.get(l.id)), takenSlugs(cols), "l:");
+    const all = [...cols, ...extra];
+    const csv = csvOf(headOf(all), out.map((l) => {
+      const n = nameParts(l.name);
+      const a = acctBy.get(`${l.projectId}|${l.accountDomain}`);
+      return cellsOf(all, {
+        ...extraValues(raws.get(l.id), "l:"),
+        full_name: n.full, first_name: n.first, last_name: n.last, job_title: l.title, seniority: seniorityOf(l.title || ""),
+        email: l.email, phone: l.phone, linkedin_url: l.linkedin, company_name: l.accountName, domain: l.accountDomain,
+        person_location: l.location, person_country: l.country,
+        status: l.status, status_at: l.statusAt || "", owner: l.owner, source: cellOf(l.source, true), in_campaign: l.inCampaign ? "Yes" : "No", added_at: l.addedAt || "",
+        industry: l.industry || a?.industry || "", employee_count: a?.employees || "", annual_revenue: a?.revenue || "", location: a?.location || "", country: a?.country || "",
+        technologies: a?.tech || [], account_fit: a?.fit ?? "", account_stage: a?.stage || "", account_priority: a ? (a.priority ? "Yes" : "No") : "",
+      });
+    }));
     return new NextResponse(csv, {
       headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="leads.csv"`, "X-Export-Count": String(out.length), "X-Export-Total": String(total) },
     });
