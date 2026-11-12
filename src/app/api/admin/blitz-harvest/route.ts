@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/mongodb";
 import { actorRole } from "@/lib/execution/access";
-import HarvestJob from "@/lib/models/harvest-job";
-import MasterCompany from "@/lib/models/master-company";
+import { harvestJobs } from "@/lib/models/harvest-job";
+import { masterCompanies } from "@/lib/models/master-company";
+import { harvestDbConfigured } from "@/lib/harvest-db";
 import { BLITZ_SEARCH_CAP, DEFAULT_CATEGORIES, DEFAULT_TARGET, MAX_TARGET, SLICES, blitzSearch, filtersFor } from "@/lib/enterprise/blitz-harvest";
 
 export const dynamic = "force-dynamic";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
+const NO_DB = "Data Harvest has no database configured yet. Set HARVEST_MONGO_URI on the server and restart.";
 const list = (v: unknown, max = 60) => (Array.isArray(v) ? v.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, max) : []);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
 const clampTarget = (v: unknown) => Math.max(50, Math.min(MAX_TARGET, Math.round(Number(v) || DEFAULT_TARGET)));
@@ -23,7 +24,7 @@ function categoryCounts(labels: string[]): Promise<Record<string, number>> {
   counting = (async () => {
     const out: Record<string, number> = {};
     for (const label of labels) {
-      out[label] = await MasterCompany.countDocuments({ categories: label }).maxTimeMS(60_000).catch(() => counts?.value[label] ?? 0);
+      out[label] = await (await masterCompanies()).countDocuments({ categories: label }).maxTimeMS(60_000).catch(() => counts?.value[label] ?? 0);
     }
     counts = { at: Date.now(), key, value: out };
     return out;
@@ -33,7 +34,9 @@ function categoryCounts(labels: string[]): Promise<Record<string, number>> {
 
 export async function GET(req: NextRequest) {
   if ((await actorRole(req.nextUrl.searchParams.get("actor") || "")) !== "superadmin") return bad("Forbidden", 403);
-  await connectDB();
+  if (!harvestDbConfigured()) return bad(NO_DB, 503);
+  const HarvestJob = await harvestJobs();
+  const MasterCompany = await masterCompanies();
   const jobs = await HarvestJob.find({}).select("-_id -__v -leaseUntil").sort({ key: 1 }).lean<Array<Record<string, unknown> & { label: string }>>();
   const labels = jobs.map((j) => j.label);
   const fresh = counts && counts.key === labels.join("|") ? counts.value : null;
@@ -54,7 +57,8 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const actor = String(body.actor || "");
   if ((await actorRole(actor)) !== "superadmin") return bad("Forbidden", 403);
-  await connectDB();
+  if (!harvestDbConfigured()) return bad(NO_DB, 503);
+  const HarvestJob = await harvestJobs();
   const action = String(body.action || "");
   const key = slug(String(body.key || ""));
   const keys = body.all === true ? (await HarvestJob.find({}).select("key").lean<Array<{ key: string }>>()).map((j) => j.key) : key ? [key] : [];

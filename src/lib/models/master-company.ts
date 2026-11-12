@@ -1,4 +1,5 @@
-import mongoose, { Schema } from "mongoose";
+import { Schema, type InferSchemaType, type Model } from "mongoose";
+import { connectHarvestDB } from "@/lib/harvest-db";
 
 const modelName = "MasterCompany";
 
@@ -35,8 +36,12 @@ MasterCompanySchema.index({ categories: 1, "hq.countryCode": 1, size: 1 });
 MasterCompanySchema.index({ industry: 1 });
 MasterCompanySchema.index({ name: 1 });
 
-if (mongoose.models[modelName]) delete mongoose.models[modelName];
-const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };
-if (schemas.modelSchemas?.[modelName]) delete schemas.modelSchemas[modelName];
+let bound: Model<InferSchemaType<typeof MasterCompanySchema>> | null = null;
 
-export default mongoose.model(modelName, MasterCompanySchema);
+export async function masterCompanies() {
+  if (bound) return bound;
+  const conn = await connectHarvestDB();
+  if (conn.models[modelName]) conn.deleteModel(modelName);
+  bound = conn.model(modelName, MasterCompanySchema);
+  return bound;
+}

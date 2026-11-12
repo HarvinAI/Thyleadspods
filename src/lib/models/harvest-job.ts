@@ -1,4 +1,5 @@
-import mongoose, { Schema } from "mongoose";
+import { Schema, type InferSchemaType, type Model } from "mongoose";
+import { connectHarvestDB } from "@/lib/harvest-db";
 
 const modelName = "HarvestJob";
 
@@ -26,8 +27,12 @@ const HarvestJobSchema = new Schema({
   updatedBy: { type: String, default: "" },
 }, { timestamps: true, collection: "blitz_harvest_jobs" });
 
-if (mongoose.models[modelName]) delete mongoose.models[modelName];
-const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };
-if (schemas.modelSchemas?.[modelName]) delete schemas.modelSchemas[modelName];
+let bound: Model<InferSchemaType<typeof HarvestJobSchema>> | null = null;
 
-export default mongoose.model(modelName, HarvestJobSchema);
+export async function harvestJobs() {
+  if (bound) return bound;
+  const conn = await connectHarvestDB();
+  if (conn.models[modelName]) conn.deleteModel(modelName);
+  bound = conn.model(modelName, HarvestJobSchema);
+  return bound;
+}

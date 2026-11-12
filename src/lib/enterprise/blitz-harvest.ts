@@ -1,6 +1,6 @@
-import { connectDB } from "@/lib/mongodb";
-import MasterCompany from "@/lib/models/master-company";
-import HarvestJob from "@/lib/models/harvest-job";
+import { harvestDbConfigured } from "@/lib/harvest-db";
+import { masterCompanies } from "@/lib/models/master-company";
+import { harvestJobs } from "@/lib/models/harvest-job";
 import { normalizeDomain } from "@/lib/accounts-domain";
 
 // Bulk company harvest from Blitz Company Search into the global `master_companies` collection.
@@ -145,6 +145,7 @@ export async function storeCompanies(rows: BlitzCompany[], category: string): Pr
     });
   }
   if (ops.length === 0) return { upserted: 0, skipped };
+  const MasterCompany = await masterCompanies();
   const res = await MasterCompany.bulkWrite(ops as Parameters<typeof MasterCompany.bulkWrite>[0], { ordered: false });
   return { upserted: res.upsertedCount || 0, skipped };
 }
@@ -153,11 +154,13 @@ export async function storeCompanies(rows: BlitzCompany[], category: string): Pr
 type JobDoc = { key: string; label: string; filters: Record<string, unknown>; target: number; status: string; cursor: string | null; fetched: number; inserted: number; pages: number; consecutiveErrors: number; totalResults?: number | null; slice?: number; sliceFetched?: number };
 
 async function pauseAllForQuota(message: string) {
+  const HarvestJob = await harvestJobs();
   await HarvestJob.updateMany({ status: "running" }, { $set: { status: "quota", error: message } });
 }
 
 // Fetches exactly one page for one job. Returns how long the caller should wait before the next request.
 export async function harvestStep(job: JobDoc): Promise<number> {
+  const HarvestJob = await harvestJobs();
   const wait = 1000 / rps();
   const finish = { status: "done", finishedAt: new Date(), cursor: null };
   const slice = typeof job.slice === "number" ? job.slice : job.cursor ? -1 : 0;
@@ -208,6 +211,7 @@ export async function harvestStep(job: JobDoc): Promise<number> {
 }
 
 async function claimNext(): Promise<JobDoc | null> {
+  const HarvestJob = await harvestJobs();
   const now = new Date();
   // Round-robin across running categories: the one that fetched least recently goes next.
   return HarvestJob.findOneAndUpdate(
@@ -227,11 +231,10 @@ export function startHarvestWorker() {
     for (;;) {
       let wait = IDLE_MS;
       try {
-        if (!apiKey()) { await sleep(IDLE_MS * 4); continue; }
-        await connectDB();
+        if (!apiKey() || !harvestDbConfigured()) { await sleep(IDLE_MS * 4); continue; }
         const job = await claimNext();
         if (job) {
-          try { wait = await harvestStep(job); } finally { await HarvestJob.updateOne({ key: job.key }, { $set: { leaseUntil: null } }); }
+          try { wait = await harvestStep(job); } finally { await (await harvestJobs()).updateOne({ key: job.key }, { $set: { leaseUntil: null } }); }
         }
       } catch (e) {
         console.error("[blitz-harvest]", e instanceof Error ? e.message : e);
