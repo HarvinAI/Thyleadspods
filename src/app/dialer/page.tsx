@@ -128,6 +128,8 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
     return (known.includes(wanted) ? wanted : "dashboard") as SubTab;
   });
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [statusFailed, setStatusFailed] = useState(false);
+  const [statusTry, setStatusTry] = useState(0);
   const [viewing, setViewing] = useState<{ seat: string; name: string; canCall?: boolean } | null>(null);
   const [callingResult, setCallingResult] = useState<{ status: string; why: string } | null>(null);
   useEffect(() => {
@@ -171,12 +173,13 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
   useEffect(() => {
     let off = false;
     const clientQs = client ? `&client=${encodeURIComponent(client)}` : "";
+    setStatusFailed(false);
     fetch(`/api/dialer/status?actor=${encodeURIComponent(actorEmail)}${clientQs}`, { cache: "no-store" })
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((j) => { if (!off) { setConfigured(!!j.configured); setViewing(j.viewing || null); } })
-      .catch(() => { if (!off) setConfigured(false); });
+      .catch(() => { if (!off) setStatusFailed(true); });
     return () => { off = true; };
-  }, [actorEmail, client]);
+  }, [actorEmail, client, statusTry]);
 
   const mayCall = canCall && (!viewing || !!viewing.canCall);
 
@@ -285,6 +288,7 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
         )}
 
         <main className={head ? "px-8 pt-5 pb-10 max-w-[1680px] space-y-4" : "flex-1 min-w-0 overflow-y-auto px-8 py-6 space-y-5"}>
+      {statusFailed && <StatusUnavailable onRetry={() => setStatusTry((n) => n + 1)} />}
       {configured === false && !(head && (tab === "dashboard" || tab === "calls" || tab === "users" || tab === "numbers")) && <NotConnected head={head} />}
 
       {viewMember && (
@@ -377,6 +381,16 @@ function NotConnected({ head }: { head?: boolean }) {
         <p className="font-bold">Calling isn&apos;t connected yet.</p>
         <p className="mt-0.5">Add the calling credential to the server environment as <code className="font-mono text-[11.5px] bg-amber-100 px-1 py-0.5 rounded">DIALER_API_KEY</code> and restart. Everything here fills in once it&apos;s set.</p>
       </div>
+    </div>
+  );
+}
+
+function StatusUnavailable({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex items-center gap-2.5 text-[12.5px] text-rose-800">
+      <AlertTriangle size={15} className="shrink-0" />
+      <p className="flex-1"><span className="font-bold">Couldn&apos;t reach the server.</span> Calling details will appear once it responds.</p>
+      <button type="button" onClick={onRetry} className="shrink-0 rounded-md border border-rose-300 bg-white px-2.5 py-1 text-[12px] font-semibold text-rose-700 hover:bg-rose-100">Try again</button>
     </div>
   );
 }
