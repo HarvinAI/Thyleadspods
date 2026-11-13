@@ -119,6 +119,8 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
   const sub = data.subscription;
   const st = sub ? STATUS[sub.status] || { label: sub.status, tone: "bg-slate-50 text-slate-600 border-slate-200" } : null;
   const canPay = data.configured;
+  const rates = new Set(data.packs.map((p) => (p.credits ? Math.round((p.price / p.credits) * 10000) : 0)));
+  const flatRate = rates.size === 1 && data.packs[0]?.credits ? Math.round((data.packs[0].price / data.packs[0].credits) * 100) / 100 : 0;
 
   return (
     <div className="pb-6">
@@ -205,27 +207,38 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
       {plans.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-slate-300 px-5 py-8 text-center text-[13.5px] text-slate-500">No plans are available yet. Raise a billing ticket from the help widget to talk to our team.</p>
       ) : (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((p) => {
             const current = sub?.planId === p.id;
             const blocked = !!sub && !current;
+            const features = p.features.filter((f) => !/credits?\s+(every|per|a)\s+month|email sends/i.test(f));
             return (
-              <section key={p.id} className={cx("relative rounded-2xl border bg-white p-5 flex flex-col", p.highlight ? "border-slate-900 shadow-[0_8px_30px_rgba(15,23,42,0.08)]" : "border-slate-200")}>
-                {p.highlight && <span className="absolute -top-2.5 left-5 rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">Most popular</span>}
-                <p className="text-[16px] font-semibold text-slate-900">{p.name}</p>
-                {p.description && <p className="mt-1 text-[13px] text-slate-500">{p.description}</p>}
-                <p className="mt-3 text-[28px] font-semibold text-slate-900 tabular-nums">{money(p.price)}<span className="text-[13.5px] font-medium text-slate-500"> / {p.interval === "yearly" ? "year" : "month"}</span></p>
-                <ul className="mt-4 space-y-2 text-[13.5px] text-slate-700 flex-1">
-                  <li className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-slate-900" />{p.credits.toLocaleString()} credits every month</li>
-                  {p.seats > 0 && <li className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-slate-900" />{p.seats.toLocaleString()} seats</li>}
-                  {p.features.filter((f) => !/credits?\s+(every|per|a)\s+month|email sends/i.test(f)).map((f) => <li key={f} className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-slate-900" />{f}</li>)}
+              <section key={p.id} className={cx("relative flex flex-col rounded-2xl border bg-white p-6 transition-colors",
+                current ? "border-emerald-400" : p.highlight ? "border-[var(--primary)] ring-1 ring-[var(--primary)]" : "border-slate-200 hover:border-slate-300")}>
+                {p.highlight && !current && <span className="absolute -top-3 left-6 rounded-full bg-[var(--primary)] px-3 py-1 text-[11px] font-semibold text-white">Most popular</span>}
+                {current && <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white"><Check size={12} />Your plan</span>}
+                <p className="text-[15px] font-semibold text-slate-900">{p.name}</p>
+                {p.description && <p className="mt-1 text-[13px] leading-snug text-slate-500">{p.description}</p>}
+                <p className="mt-4 flex items-baseline gap-1 tabular-nums">
+                  <span className="text-[34px] font-bold leading-none tracking-tight text-slate-900">{money(p.price)}</span>
+                  <span className="text-[13.5px] font-medium text-slate-500">/ {p.interval === "yearly" ? "year" : "month"}</span>
+                </p>
+                <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-lg bg-[var(--primary-light)] px-2.5 py-1 text-[13px] font-semibold text-[var(--primary)] tabular-nums">
+                  <Coins size={14} />{p.credits.toLocaleString()} credits / month
+                </p>
+                <ul className="mt-5 flex-1 space-y-2.5 border-t border-slate-100 pt-5 text-[13.5px] text-slate-700">
+                  {p.seats > 0 && <li className="flex gap-2.5"><Check size={15} className="mt-0.5 shrink-0 text-[var(--primary)]" />{p.seats.toLocaleString()} seats</li>}
+                  {features.map((f) => <li key={f} className="flex gap-2.5"><Check size={15} className="mt-0.5 shrink-0 text-[var(--primary)]" />{f}</li>)}
+                  {p.seats <= 0 && features.length === 0 && <li className="flex gap-2.5"><Check size={15} className="mt-0.5 shrink-0 text-[var(--primary)]" />Unused monthly credits reset on the 1st</li>}
                 </ul>
                 <button type="button" disabled={!canPay || current || blocked || !!busy} onClick={() => void subscribe(p)}
                   title={blocked ? "Cancel your current plan to switch" : undefined}
-                  className={cx("mt-5 h-10 rounded-lg text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed",
-                    current ? "border border-slate-300 bg-slate-50 text-slate-600" : p.highlight ? "bg-slate-900 text-white hover:bg-black disabled:opacity-40" : "border border-slate-900 text-slate-900 hover:bg-slate-50 disabled:opacity-40")}>
+                  className={cx("mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold transition disabled:cursor-not-allowed",
+                    current ? "border border-emerald-300 bg-emerald-50 text-emerald-700"
+                      : p.highlight ? "bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-40"
+                        : "border border-slate-300 text-slate-900 hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:text-slate-900")}>
                   {busy === `plan:${p.id}` && <Loader2 size={14} className="animate-spin" />}
-                  {current ? "Current plan" : "Choose plan"}
+                  {current ? "Current plan" : `Choose ${p.name}`}
                 </button>
               </section>
             );
@@ -234,22 +247,25 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
       )}
       {sub && plans.some((p) => p.id !== sub.planId) && <p className="mt-3 text-[12.5px] text-slate-500">To switch plans, cancel your current plan first. You keep it until the end of the period.</p>}
 
-      <div className="mt-10">
+      <div className="mt-12">
         <h2 className="text-[18px] font-semibold text-slate-900">Buy credits</h2>
-        <p className="text-[13.5px] text-slate-500">One-time top-ups. Purchased credits never expire and are used after your monthly credits.</p>
+        <p className="text-[13.5px] text-slate-500">One-time top-ups{flatRate ? ` at ${money(flatRate)} per credit` : ""}. Purchased credits never expire and are used after your monthly credits.</p>
       </div>
       {data.packs.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-slate-300 px-5 py-8 text-center text-[13.5px] text-slate-500">No credit packs are available yet.</p>
       ) : (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {data.packs.map((p) => (
-            <section key={p.id} className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col">
-              {p.name && !/^[\d,.\s]+credits?$/i.test(p.name.trim()) && <p className="mb-1 text-[13px] font-semibold text-slate-500">{p.name}</p>}
-              <p className="text-[24px] font-semibold text-slate-900 tabular-nums">{p.credits.toLocaleString()} <span className="text-[13px] font-medium text-slate-500">credits</span></p>
-              <p className="text-[13.5px] text-slate-700 tabular-nums">{money(p.price)} <span className="text-slate-400">· {money(Math.round((p.price / p.credits) * 100) / 100)} per credit</span></p>
+            <section key={p.id} className="group flex flex-col rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-[var(--primary)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-light)] text-[var(--primary)]"><Coins size={17} /></span>
+                {p.name && !/^[\d,.\s]+credits?$/i.test(p.name.trim()) && <span className="truncate text-[12px] font-semibold text-slate-500">{p.name}</span>}
+              </div>
+              <p className="mt-4 text-[26px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">{p.credits.toLocaleString()}</p>
+              <p className="mt-1 text-[13px] text-slate-500">credits{flatRate ? "" : ` · ${money(Math.round((p.price / p.credits) * 100) / 100)} per credit`}</p>
               <button type="button" disabled={!canPay || !!busy} onClick={() => void buyPack(p)}
-                className="mt-4 h-9 rounded-lg bg-slate-900 text-white text-[13px] font-semibold hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
-                {busy === `pack:${p.id}` && <Loader2 size={14} className="animate-spin" />}Buy
+                className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 text-[13.5px] font-semibold text-slate-900 transition hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:bg-transparent disabled:hover:text-slate-900">
+                {busy === `pack:${p.id}` && <Loader2 size={14} className="animate-spin" />}Buy · {money(p.price)}
               </button>
             </section>
           ))}

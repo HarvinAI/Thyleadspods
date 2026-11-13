@@ -82,7 +82,7 @@ export async function catalog(activeOnly: boolean) {
 
 export async function liveSubscription(companyId: string): Promise<SubDoc | null> {
   await connectDB();
-  return BillingSubscription.findOne({ companyId, status: { $in: LIVE_STATUSES } }).sort({ createdAt: -1 }).lean<SubDoc | null>();
+  return BillingSubscription.findOne({ companyId, mode: rzpKeys().mode, status: { $in: LIVE_STATUSES } }).sort({ createdAt: -1 }).lean<SubDoc | null>();
 }
 
 export async function summaryFor(companyId: string) {
@@ -180,7 +180,7 @@ export async function startSubscription(companyId: string, actor: string, planId
   if (paise(plan.price) < 100) throw new BillingError("This plan's price is too low to charge.");
   const live = await liveSubscription(companyId);
   if (live) throw new BillingError(live.planId === planId ? "You are already on this plan." : "Cancel your current plan before switching to another one.", 409);
-  const stale = await BillingSubscription.find({ companyId, status: "created" }).lean<SubDoc[]>();
+  const stale = await BillingSubscription.find({ companyId, mode: rzpKeys().mode, status: "created" }).lean<SubDoc[]>();
   for (const s of stale) {
     await rzp.cancelSubscription(s.rzpSubscriptionId, false).catch(() => null);
     await BillingSubscription.updateOne({ id: s.id }, { $set: { status: "cancelled", endedAt: new Date() } });
