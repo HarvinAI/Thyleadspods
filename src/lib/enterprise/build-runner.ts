@@ -354,6 +354,8 @@ function customAsFields(run: Run) {
 
 const TECH_SCAN_SLOTS = 10;
 let techScansRunning = 0;
+// Live Data Building lists come first: the harvest tech finder waits while any build is scanning.
+export const buildTechScansActive = () => techScansRunning;
 const techScanQueue: Array<() => void> = [];
 
 async function withTechSlot<T>(fn: () => Promise<T>, hardMs: number): Promise<T | null> {

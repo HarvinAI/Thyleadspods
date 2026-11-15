@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Database, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, Sprout, Trash2, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
+import TechFinderPanel from "@/components/thyleads/tech-finder-panel";
 
 type Filters = { company?: { industry?: { include?: string[] }; keywords?: { include?: string[] }; hq?: { country_code?: string[] } } };
 type Job = {
@@ -171,6 +172,8 @@ export default function DataHarvest() {
           <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss"><X size={14} /></button>
         </div>
       )}
+
+      <TechFinderPanel actor={actor} />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
