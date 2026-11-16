@@ -10,7 +10,9 @@ import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-imp
 import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { businessModels, priorityFor, withoutAny } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
-import { contactKeyOf, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
+import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
+import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { gemini, geminiReady } from "@/lib/enterprise/gemini";
 import { titleMatches } from "@/lib/enterprise/title-match";
@@ -62,8 +64,8 @@ const LEAD_RETRY_MS = 60 * 60_000;
 const MAX_LEAD_RETRIES = 36;
 const PAUSED_DETAIL = "Paused: the lead provider's daily limit was reached. Harvin retries every hour and adds leads here automatically.";
 const istClock = (d: Date) => d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
-const LEADS_PER_ACCOUNT = 5;
-export const MAX_LEADS_PER_ACCOUNT = 10;
+const LEADS_PER_ACCOUNT = FREE_LEADS_PER_COMPANY;
+export const MAX_LEADS_PER_ACCOUNT = FREE_LEADS_PER_COMPANY;
 export function leadsPerAccount(icp: { leadsPerAccount?: number } | undefined): number {
   const n = Math.round(Number(icp?.leadsPerAccount) || LEADS_PER_ACCOUNT);
   return Math.max(1, Math.min(MAX_LEADS_PER_ACCOUNT, n));
@@ -134,7 +136,7 @@ type Run = {
   startedAt: Date | null; uploads: Record<string, unknown>; leadsBlocked?: boolean; leadRetries?: number; leadMode?: "" | "all" | "selected" | "none";
   fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; leadCustomFields?: Array<{ key: string; label: string }>;
   profileFields?: { leads?: string[]; accounts?: string[] };
-  batches?: number; discoverState?: Record<string, unknown> | null; discoverExhausted?: boolean; discoverTotal?: number;
+  batches?: number; batchesRequested?: number; discoverState?: Record<string, unknown> | null; discoverExhausted?: boolean; discoverTotal?: number;
 };
 
 const wantedPerson = (run: Run, p: LeadgenContact) => {
@@ -152,6 +154,8 @@ export const RESEARCH_FIELDS: Array<{ key: string; label: string; hint: string }
   { key: "funding_stage", label: "Funding Stage", hint: "Latest funding stage and total funding raised to date, e.g. Series B · $45M raised in total; 'Bootstrapped' if they never raised" },
   { key: "category", label: "Category", hint: "The specific product category or segment the company is in, e.g. Skincare brand, Quick commerce, Payroll software" },
   { key: "business_type", label: "Business Model", hint: "Who they sell to: B2B, B2C or B2B2C" },
+  { key: "location_count", label: "Location Count", hint: "Number of offices, branches, plants, warehouses or other sites the company operates, e.g. 14. Use the most recent figure from the company or credible press" },
+  { key: "countries_served", label: "Countries Served", hint: "Countries where the company sells or operates, comma separated, or a count if they list many, e.g. India, UAE, Singapore or 40+ countries" },
 ];
 function leadResearchFields(run: Run) {
   return (run.leadCustomFields || []).filter((f) => run.fields?.leads?.includes(f.key));
@@ -174,7 +178,7 @@ const isJunkDomain = (d: string) => !d || JUNK_DOMAINS.has(d) || /\.(myshopify|w
 const SENIOR_TITLE = /\b(chief|c[a-z]o|founder|co-?founder|owner|proprietor|partner|president|director|head|vp|vice president|general manager|gm|managing director|md)\b/i;
 const JUNIOR_TITLE = /\b(as+is?tant|shop owner|store owner|intern|trainee|stylist|designer|executive assistant|apprentice|student|freelance|consultant to)\b/i;
 const seniorPerson = (title: string) => SENIOR_TITLE.test(title) && !JUNIOR_TITLE.test(title);
-const SONNET_RESEARCH = new Set(["store_count", "funding_stage"]);
+const SONNET_RESEARCH = new Set(["store_count", "funding_stage", "location_count", "countries_served"]);
 const GEMINI_RESEARCH: Record<string, string> = { business_type: "gemini-3.5-flash-lite", funding_stage: "gemini-3.8-flash" };
 const cleanValue = (v: unknown) => (v == null ? "" : String(v).replace(/<\/?cite\b[^>]*>/gi, "").replace(/\s+/g, " ").trim());
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -309,32 +313,58 @@ async function markTried(runId: string, domains: string[], keys: string[]) {
   await BuildAccount.updateMany({ runId, domain: { $in: domains } }, { $addToSet: { tried: { $each: keys } } });
 }
 
-async function chargePremium(run: Run, accts: AcctDoc[]) {
-  const due: Array<{ a: AcctDoc; key: string }> = [];
+const RESEARCH_KEY = "research";
+
+async function keepDiscovering(run: Run): Promise<boolean> {
+  const found = run.counts.discovered || 0;
+  if (await isFreePlan(run.companyId)) return found < FREE_PLAN.discoverAccounts;
+  if (found >= DISCOVER_BATCH * Math.max(1, (run.batchesRequested || 1))) return false;
+  return (await walletOf(run.companyId, run.actor || "")).balance >= CREDIT_RATES.companyResearch;
+}
+
+export async function chargePremium(run: Run, accts: AcctDoc[]) {
+  const free = await isFreePlan(run.companyId);
+  const due: Array<{ a: AcctDoc; key: string; price: number }> = [];
+  const touched = new Set<AcctDoc>();
+  let previewLeft = Math.max(0, PREVIEW_COMPANIES - (run.counts.previewed || 0));
+  let previewed = 0;
   for (const a of accts) {
     const paid = new Set(a.premiumCharged || []);
+    if (typeof a.score === "number" && !paid.has(RESEARCH_KEY)) {
+      if (free || previewLeft > 0) {
+        a.premiumCharged = [...(a.premiumCharged || []), RESEARCH_KEY];
+        touched.add(a);
+        if (!free) { previewLeft -= 1; previewed += 1; }
+      } else due.push({ a, key: RESEARCH_KEY, price: CREDIT_RATES.companyResearch });
+    }
     for (const key of PREMIUM_KEYS) {
       if (paid.has(key) || String(a.input[key] || "").trim()) continue;
-      if (String(a.enriched[key] || a.estimated[key] || "").trim()) due.push({ a, key });
+      if (String(a.enriched[key] || a.estimated[key] || "").trim()) due.push({ a, key, price: premiumPrice(key) });
     }
   }
-  if (due.length === 0) return 0;
-  const fits = (budget: number) => { let used = 0, k = 0; for (const d of due) { const p = premiumPrice(d.key); if (used + p > budget + 1e-9) break; used += p; k += 1; } return { used, k }; };
-  const want = fits((await walletOf(run.companyId, run.actor || "")).balance);
-  const paid = want.used > 0 ? await spendUpTo(run.companyId, want.used, run.actor || "") : 0;
-  const { used, k: n } = fits(paid);
-  const ops: Array<Record<string, unknown>> = [];
+  run.counts.previewed = (run.counts.previewed || 0) + previewed;
+  if (due.length === 0 && touched.size === 0) return 0;
+  const fits = (budget: number) => { let used = 0, k = 0; for (const d of due) { if (used + d.price > budget + 1e-9) break; used += d.price; k += 1; } return { used, k }; };
+  const want = due.length ? fits((await walletOf(run.companyId, run.actor || "")).balance) : { used: 0, k: 0 };
+  const paidCredits = want.used > 0 ? await spendUpTo(run.companyId, want.used, run.actor || "") : 0;
+  const { used, k: n } = fits(paidCredits);
+  if (paidCredits > used) await refundCredits(run.companyId, 0, paidCredits - used, run.actor || "");
+  let researchPaid = 0, researchShort = 0;
   due.forEach(({ a, key }, i) => {
-    if (i < n) { a.premiumCharged = [...(a.premiumCharged || []), key]; return; }
+    touched.add(a);
+    if (i < n) { a.premiumCharged = [...(a.premiumCharged || []), key]; if (key === RESEARCH_KEY) researchPaid += 1; return; }
+    if (key === RESEARCH_KEY) { a.score = null; a.passed = null; a.reason = ""; a.confidence = ""; researchShort += 1; return; }
     delete a.enriched[key];
     delete a.estimated[key];
   });
-  for (const a of new Set(due.slice(0, n).map((d) => d.a))) ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { premiumCharged: a.premiumCharged } } } });
+  const ops = Array.from(touched).map((a) => ({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { premiumCharged: a.premiumCharged || [], score: a.score, passed: a.passed, reason: a.reason, confidence: a.confidence } } } }));
   if (ops.length) await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
   run.counts.creditsUsed = (run.counts.creditsUsed || 0) + used;
-  run.counts.premiumValues = (run.counts.premiumValues || 0) + n;
-  if (n < due.length) run.counts.premiumShort = (run.counts.premiumShort || 0) + (due.length - n);
-  return n;
+  run.counts.researchCharged = (run.counts.researchCharged || 0) + researchPaid;
+  run.counts.premiumValues = (run.counts.premiumValues || 0) + n - researchPaid;
+  if (researchShort) run.counts.researchShort = (run.counts.researchShort || 0) + researchShort;
+  if (n < due.length) run.counts.premiumShort = (run.counts.premiumShort || 0) + (due.length - n - researchShort);
+  return touched.size;
 }
 
 async function affordable(run: Run, t: Task): Promise<string[] | null> {
@@ -393,7 +423,7 @@ async function research(run: Run, t: Task) {
   const scanning = scanTech(run, accts, want).catch(() => 0);
   const settleScan = async () => {
     const scanned = await scanning;
-    if (scanned) { await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + scanned; }
+    if (scanned) { await chargePremium(run, accts); await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + scanned; }
   };
   if (wantAcct(run, "annual_revenue") && want("annual_revenue") && blitzReady()) {
     let got = 0;
@@ -661,7 +691,8 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
     const same = await BuildRun.find({ companyId: run.companyId, journey: "generate", $or: [...(run.profileId ? [{ profileId: run.profileId }] : []), { name: run.name }] }).select("id").lean<Array<{ id: string }>>();
     const known = (await BuildAccount.distinct("domain", { runId: { $in: Array.from(new Set([run.id, ...same.map((x) => x.id)])) } })).map(String).filter(Boolean).slice(0, 50000);
     const first = (run.batches || 1) === 1 && !run.discoverState && (run.counts.discovered || 0) === 0;
-    const limit = Math.max(1, testLimits().discover_limit ?? (first ? FIRST_CHUNK : DISCOVER_BATCH));
+    const room = await isFreePlan(run.companyId) ? Math.max(1, FREE_PLAN.discoverAccounts - (run.counts.discovered || 0)) : DISCOVER_BATCH;
+    const limit = Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : DISCOVER_BATCH)));
     return {
       flow: "discover",
       body: {
@@ -729,7 +760,8 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     }
     if (results.length && results.every((c) => c.contact_status === BLOCKED)) run.leadsBlocked = true;
     const charged = await loadAccts(run.id, docs.map((a) => a.domain));
-    if (await chargePremium(run, charged)) await saveAccts(run.id, charged);
+    await chargePremium(run, charged);
+    await saveAccts(run.id, charged);
     const kept = results.map((c) => ({ ...c, contacts: (c.contacts || []).filter((p) => wantedPerson(run, p)) }));
     const leads = kept.flatMap((c) => c.contacts.map((p) => contactLead(normalizeDomain(c.domain || ""), String(c.company_name || ""), p)).filter(Boolean) as LeadDoc[]);
     const n = await addFoundLeads(run, leads);
@@ -1030,7 +1062,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: run.discoverState, discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
   }
   await applyResults(run, t, res.json.results || [], res.json.companies || []);
-  if (t.kind === "fresh" && !run.discoverExhausted && (run.batches || 1) < MAX_DISCOVER_BATCHES) {
+  if (t.kind === "fresh" && !run.discoverExhausted && (run.batches || 1) < MAX_DISCOVER_BATCHES && await keepDiscovering(run)) {
     run.batches = (run.batches || 1) + 1;
     await BuildRun.updateOne({ id: run.id }, { $set: { batches: run.batches } });
     run.tasks.push({ id: uid(), kind: "fresh", domains: [], jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
@@ -1214,7 +1246,7 @@ export async function requestMoreAccounts(runId: string): Promise<{ ok: boolean;
   const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
   const tasks = [...(doc.tasks || []), { id: uid(), kind: "fresh" as const, domains: [], jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }];
   const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
-    $set: { stages, tasks, status: "running", batches: batch, leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null, followUp: [], "counts.creditsShort": 0, "counts.leadsShort": 0, "counts.premiumShort": 0 },
+    $set: { stages, tasks, status: "running", batches: batch, batchesRequested: (doc.batchesRequested || 1) + 1, leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null, followUp: [], "counts.creditsShort": 0, "counts.leadsShort": 0, "counts.premiumShort": 0 },
   });
   if (r.modifiedCount !== 1) return { ok: false, batch: 0, error: "This list is already being updated." };
   return { ok: true, batch };

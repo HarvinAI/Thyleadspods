@@ -17,9 +17,9 @@ import { runOnce } from "@/lib/background-sync";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { csvOf } from "@/lib/enterprise/sdr-book";
 import { ACCOUNT_CORE, ACCOUNT_ENRICH, PERSON_CONTACT, PERSON_CORE, PERSON_PROFILE, PERSON_PROFILE_KEYS, cellsOf, companyLabels, headOf, prefixLabels, type Col, type Rec } from "@/lib/enterprise/export-columns";
-import { spendExactly, walletOf } from "@/lib/enterprise/reveal";
-import { freeGate, isFreePlan, upgradeRequired } from "@/lib/enterprise/free-plan";
-import { FREE_PLAN } from "@/lib/enterprise/pricing";
+import { walletOf } from "@/lib/enterprise/reveal";
+import { freeGate, isFreePlan, requireFeature, tierFor, upgradeRequired } from "@/lib/enterprise/free-plan";
+import { FREE_PLAN, PREVIEW_COMPANIES, tierOfKey } from "@/lib/enterprise/pricing";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
@@ -250,8 +250,9 @@ export async function GET(req: NextRequest) {
       BuildContext.findOne({ companyId: m.companyId }).lean<Record<string, string> | null>(),
       EnterpriseCompany.findOne({ companyId: m.companyId }).select("name domain").lean<{ name?: string; domain?: string } | null>(),
     ]);
-    const free = await isFreePlan(m.companyId);
-    const plan = free ? { free: true, runCredits: FREE_PLAN.runCredits, preview: FREE_PLAN.previewAccounts, balance: (await walletOf(m.companyId, m.email)).balance } : { free: false };
+    const tier = tierOfKey(await tierFor(m.companyId));
+    const wallet = await walletOf(m.companyId, m.email);
+    const plan = { tier: tier.key, name: tier.name, free: tier.key === "free", preview: PREVIEW_COMPANIES, features: tier.features, profiles: tier.profiles, balance: wallet.balance, freeReveals: wallet.freeReveals, discoverAccounts: FREE_PLAN.discoverAccounts };
     return NextResponse.json({ context: ctx || {}, company: { name: company?.name || "", domain: company?.domain || "" }, projects: m.projects, head: !!m.head, profiles: await companyProfiles(m.companyId), plan });
   }
 
@@ -593,7 +594,14 @@ async function handlePost(req: NextRequest) {
     const domain = normDomain(str(body.domain, 300));
     const id = pid === "new" ? `cp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` : pid;
     if (pid !== "new" && !(await ClientCompanyProfile.exists({ id, companyId: m.companyId }))) return bad("That company profile no longer exists.", 404);
-    if (pid === "new" && (await ClientCompanyProfile.countDocuments({ companyId: m.companyId })) >= 50) return bad("You can keep up to 50 company profiles. Delete one you no longer use.");
+    if (pid === "new") {
+      const tier = tierOfKey(await tierFor(m.companyId));
+      const extra = tier.profiles === null ? 50 : Math.max(0, tier.profiles - 1);
+      if ((await ClientCompanyProfile.countDocuments({ companyId: m.companyId })) >= extra) {
+        if (tier.profiles === null) return bad("You can keep up to 50 company profiles. Delete one you no longer use.");
+        return NextResponse.json({ error: tier.profiles === 1 ? `The ${tier.name} plan includes one Company Profile. Upgrade to Growth for 3, or Enterprise for unlimited.` : `The ${tier.name} plan includes ${tier.profiles} Company Profiles. Delete one, or talk to sales about Enterprise for unlimited.`, code: "upgrade_required" }, { status: 402 });
+      }
+    }
     await ClientCompanyProfile.updateOne({ id, companyId: m.companyId }, { $set: { ...context, name, domain, updatedBy: m.email }, $setOnInsert: { id, companyId: m.companyId, createdBy: m.name || m.email } }, { upsert: true });
     await logActivity(m, "icp", `Company profile ${pid === "new" ? "added" : "updated"}: ${name}`, context.overview.slice(0, 120));
     return NextResponse.json({ ok: true, id, context, message: `${name} saved.` });
@@ -629,6 +637,11 @@ async function handlePost(req: NextRequest) {
       leads: list(fieldsIn.leads, 30).filter((k) => LEAD_FIELDS.some((f) => f.key === k) || leadCustomFields.some((f) => f.key === k)),
     };
     const scoringOn = body.scoring !== false;
+    if (journey === "enrich") { const locked = await requireFeature(m.companyId, "dataEnrichment"); if (locked) return locked; }
+    if (fields.accounts.some((k) => ACCOUNT_FIELDS.some((f) => f.key === k && f.premium)) || customFields.some((f) => fields.accounts.includes(f.key)) || leadCustomFields.some((f) => fields.leads.includes(f.key))) {
+      const locked = await requireFeature(m.companyId, "researchFields");
+      if (locked) return locked;
+    }
     const pfIn = (body.profileFields || {}) as Record<string, unknown>;
     const collect = {
       leads: list(pfIn.leads, 20).filter((k) => LEAD_FIELDS.some((f) => f.key === k && f.profile)),
@@ -723,10 +736,7 @@ async function handlePost(req: NextRequest) {
     const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
     const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });
-    const planCredits = (await isFreePlan(m.companyId)) ? FREE_PLAN.runCredits : 0;
-    if (planCredits && !(await spendExactly(m.companyId, planCredits, m.email)).ok) {
-      return upgradeRequired(`A list on the free plan uses ${FREE_PLAN.runCredits} credits and you don't have enough left. Upgrade your plan to build more lists.`);
-    }
+    const planCredits = 0;
     await BuildRun.create({
       id, companyId: m.companyId, planCredits, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
       uploads: {
@@ -753,6 +763,8 @@ async function handlePost(req: NextRequest) {
   }
 
   if (action === "enrichAccounts") {
+    const locked = await requireFeature(m.companyId, "enrichColumn");
+    if (locked) return locked;
     const columns = list(body.columns, 20).filter((k) => ENRICH_COLUMN_KEYS.includes(k));
     if (columns.length === 0) return bad("Pick at least one column to enrich.");
     const raw =Array.isArray(body.items) ? (body.items as Array<Record<string, unknown>>).slice(0, ENRICH_COLUMN_MAX_ACCOUNTS) : [];
@@ -818,6 +830,7 @@ async function handlePost(req: NextRequest) {
   }
 
   if (action === "findMore") {
+    if (await isFreePlan(m.companyId)) return upgradeRequired(`The free plan previews ${PREVIEW_COMPANIES} companies per search. Upgrade your plan to find more accounts.`);
     const r = await requestMoreAccounts(id);
     if (!r.ok) return bad(r.error || "Could not start the search.");
     runOnce(`build:${id}`, 3000, () => advance(id));
@@ -832,6 +845,8 @@ async function handlePost(req: NextRequest) {
   }
 
   if (action === "addColumns") {
+    const locked = await requireFeature(m.companyId, "enrichColumn");
+    if (locked) return locked;
     const columns = list(body.columns, 20).filter((k) => ENRICH_COLUMN_KEYS.includes(k));
     if (columns.length === 0) return bad("Pick at least one column to enrich.");
     const only = Array.isArray(body.domains) ? Array.from(new Set((body.domains as unknown[]).map((d) => normDomain(String(d || ""))).filter(Boolean))).slice(0, ENRICH_COLUMN_MAX_ACCOUNTS) : null;

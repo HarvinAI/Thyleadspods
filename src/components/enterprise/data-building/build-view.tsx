@@ -1,5 +1,6 @@
 "use client";
 
+import { FREE_LEADS_PER_COMPANY } from "@/lib/enterprise/pricing";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -757,7 +758,7 @@ type LeadDetails = { titles: string[]; leadLocations: string[]; leadsPerAccount:
 function LeadDetailsModal({ run, count, onClose, onSubmit }: { run: Run; count: number; onClose: () => void; onSubmit: (lead: LeadDetails) => void }) {
   const icp = (run.icp || {}) as { titles?: string[]; leadsPerAccount?: number; leadLocations?: string[] };
   const [titles, setTitles] = useState<string[]>(icp.titles?.length ? icp.titles : DEFAULT_TITLES);
-  const [per, setPer] = useState(Number(icp.leadsPerAccount) || 5);
+  const [per, setPer] = useState(Math.min(FREE_LEADS_PER_COMPANY, Number(icp.leadsPerAccount) || FREE_LEADS_PER_COMPANY));
   const [places, setPlaces] = useState<string[]>((icp.leadLocations || []).map((c) => COUNTRIES.find((x) => x.code === c)?.name || c));
   const [collect, setCollect] = useState<string[]>(LEAD_FIELDS.filter((f) => f.profile).map((f) => f.key));
   const [err, setErr] = useState("");
@@ -786,7 +787,7 @@ function LeadDetailsModal({ run, count, onClose, onSubmit }: { run: Run; count: 
             <label className="block">
               <span className="text-[13.5px] font-semibold text-slate-800">People per company</span>
               <select value={per} onChange={(e) => setPer(Number(e.target.value))} className="mt-1.5 h-10 w-full px-3 rounded-lg border border-slate-300 bg-white text-[14px]">
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
+                {Array.from({ length: FREE_LEADS_PER_COMPANY }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
               </select>
             </label>
             <div>

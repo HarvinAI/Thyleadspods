@@ -13,6 +13,7 @@ const PlanSchema = new Schema({
   active: { type: Boolean, default: true },
   sort: { type: Number, default: 0 },
   rzpPlans: { type: [{ mode: String, price: Number, planId: String, currency: String }], default: [] },
+  tier: { type: String, default: "" },
 }, { timestamps: true });
 
 const PackSchema = new Schema({
@@ -22,6 +23,7 @@ const PackSchema = new Schema({
   price: { type: Number, required: true },
   active: { type: Boolean, default: true },
   sort: { type: Number, default: 0 },
+  months: { type: Number, default: 12 },
 }, { timestamps: true });
 
 const SubscriptionSchema = new Schema({
@@ -38,6 +40,9 @@ const SubscriptionSchema = new Schema({
   shortUrl: { type: String, default: "" },
   createdBy: { type: String, default: "", lowercase: true },
   endedAt: { type: Date, default: null },
+  pendingPlanId: { type: String, default: "" },
+  pendingRzpPlanId: { type: String, default: "" },
+  pendingPlan: { type: Schema.Types.Mixed, default: null },
 }, { timestamps: true });
 
 SubscriptionSchema.index({ companyId: 1, createdAt: -1 });
@@ -81,6 +86,13 @@ const ProfileSchema = new Schema({
   country: { type: String, default: "India" },
 }, { timestamps: true });
 
+const FxRateSchema = new Schema({
+  pair: { type: String, required: true, unique: true },
+  rate: { type: Number, required: true },
+  source: { type: String, default: "" },
+  fetchedAt: { type: Date, default: Date.now },
+}, { timestamps: true });
+
 const EventSchema = new Schema({
   eventId: { type: String, required: true, unique: true },
   type: { type: String, default: "" },
@@ -97,3 +109,4 @@ export const BillingSubscription = model("BillingSubscription", SubscriptionSche
 export const BillingPayment = model("BillingPayment", PaymentSchema);
 export const BillingEvent = model("BillingEvent", EventSchema);
 export const BillingProfile = model("BillingProfile", ProfileSchema);
+export const FxRate = model("FxRate", FxRateSchema);

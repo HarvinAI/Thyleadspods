@@ -56,15 +56,17 @@ export type RzpSubscription = { id: string; plan_id: string; status: string; cur
 export type RzpPlan = { id: string };
 
 export const rzp = {
-  createOrder: (amount: number, receipt: string, notes: Record<string, string>) =>
-    call<RzpOrder>("POST", "/orders", { amount, currency: BILLING_CURRENCY, receipt: receipt.slice(0, 40), notes }),
+  createOrder: (amount: number, receipt: string, notes: Record<string, string>, currency: string = BILLING_CURRENCY) =>
+    call<RzpOrder>("POST", "/orders", { amount, currency, receipt: receipt.slice(0, 40), notes }),
   payment: (id: string) => call<RzpPayment>("GET", `/payments/${encodeURIComponent(id)}?expand[]=card`),
-  capture: (id: string, amount: number) => call<RzpPayment>("POST", `/payments/${encodeURIComponent(id)}/capture`, { amount, currency: BILLING_CURRENCY }),
-  createPlan: (period: "monthly" | "yearly", name: string, amount: number, description: string) =>
-    call<RzpPlan>("POST", "/plans", { period, interval: 1, item: { name: name.slice(0, 80), amount, currency: BILLING_CURRENCY, description: description.slice(0, 200) } }),
+  capture: (id: string, amount: number, currency: string = BILLING_CURRENCY) => call<RzpPayment>("POST", `/payments/${encodeURIComponent(id)}/capture`, { amount, currency }),
+  createPlan: (period: "monthly" | "yearly", name: string, amount: number, description: string, currency: string = BILLING_CURRENCY) =>
+    call<RzpPlan>("POST", "/plans", { period, interval: 1, item: { name: name.slice(0, 80), amount, currency, description: description.slice(0, 200) } }),
   createSubscription: (planId: string, totalCount: number, notes: Record<string, string>) =>
     call<RzpSubscription>("POST", "/subscriptions", { plan_id: planId, total_count: totalCount, quantity: 1, customer_notify: 1, notes }),
   subscription: (id: string) => call<RzpSubscription>("GET", `/subscriptions/${encodeURIComponent(id)}`),
+  changePlan: (id: string, planId: string) =>
+    call<RzpSubscription>("PATCH", `/subscriptions/${encodeURIComponent(id)}`, { plan_id: planId, schedule_change_at: "cycle_end", customer_notify: 1 }),
   cancelSubscription: (id: string, atCycleEnd: boolean) =>
     call<RzpSubscription>("POST", `/subscriptions/${encodeURIComponent(id)}/cancel`, { cancel_at_cycle_end: atCycleEnd ? 1 : 0 }),
 };

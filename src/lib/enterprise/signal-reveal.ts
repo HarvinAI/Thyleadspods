@@ -3,7 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import { isSerpApiConfigured, searchCompanyNews, searchCompanyNewsSerp, type NewsItem } from "@/lib/news-search";
 import { normDomain } from "@/lib/enterprise/build-fields";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
-import { CREDIT_RATES } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, minTierFor } from "@/lib/enterprise/pricing";
+import { canUse } from "@/lib/enterprise/free-plan";
 import { refundCredits, spendExactly, walletOf } from "@/lib/enterprise/reveal";
 
 export const SIGNAL_CREDIT = CREDIT_RATES.signalMonitorMonth;
@@ -139,6 +140,7 @@ export async function startMonitoring(opts: { companyId: string; actor: string; 
   const fail = (status: "no_credits" | "error", message: string, balance: number, credits = 0): SignalResult =>
     ({ ok: false, status, signals: [], credits, balance, message, monitoring: { active: false, renewsOn: "", stopReason: "" } });
   if (!domain) return fail("error", "Signal monitoring needs the company's website domain.", wallet.balance);
+  if (!(await canUse(opts.companyId, "signals"))) return fail("error", `Signals are included from the ${minTierFor("signals").name} plan. Upgrade your plan to monitor companies.`, wallet.balance);
   if (!isSerpApiConfigured()) return fail("error", "Signals aren't available on this server right now. No credits used.", wallet.balance);
   const period = monthKey();
   const prior = await SignalMonitor.findOne({ companyId: opts.companyId, domain }).lean<MonitorDoc | null>();
@@ -155,7 +157,7 @@ export async function startMonitoring(opts: { companyId: string; actor: string; 
       { upsert: true },
     ).catch(() => ({ modifiedCount: 0, upsertedCount: 0 }));
     if ((res.modifiedCount || 0) + (res.upsertedCount || 0) === 0) {
-      await refundCredits(opts.companyId, paid.fromAllowance, paid.fromTopup, opts.actor);
+      await refundCredits(opts.companyId, paid.fromAllowance, paid.fromTopup, opts.actor, paid.parts);
       await SignalMonitor.updateOne({ companyId: opts.companyId, domain }, { $set: { active: true, stoppedAt: null, stopReason: "" } });
     } else credits = SIGNAL_CREDIT;
   }
@@ -187,6 +189,10 @@ export async function renewMonitors(limit = 200): Promise<number> {
   const due = await SignalMonitor.find({ active: true, paidPeriod: { $ne: period } }).limit(limit).lean<MonitorDoc[]>();
   let renewed = 0;
   for (const m of due) {
+    if (!(await canUse(m.companyId, "signals"))) {
+      await SignalMonitor.updateOne({ companyId: m.companyId, domain: m.domain, active: true }, { $set: { active: false, stoppedAt: new Date(), stopReason: "plan" } });
+      continue;
+    }
     const paid = await spendExactly(m.companyId, SIGNAL_CREDIT, m.startedBy || "");
     if (!paid.ok) {
       await SignalMonitor.updateOne({ companyId: m.companyId, domain: m.domain, active: true, paidPeriod: m.paidPeriod }, { $set: { active: false, stoppedAt: new Date(), stopReason: "no_credits" } });
@@ -194,7 +200,7 @@ export async function renewMonitors(limit = 200): Promise<number> {
     }
     const res = await SignalMonitor.updateOne({ companyId: m.companyId, domain: m.domain, active: true, paidPeriod: m.paidPeriod }, { $set: { paidPeriod: period }, $inc: { credits: SIGNAL_CREDIT } });
     if (res.modifiedCount === 1) renewed += 1;
-    else await refundCredits(m.companyId, paid.fromAllowance, paid.fromTopup, m.startedBy || "");
+    else await refundCredits(m.companyId, paid.fromAllowance, paid.fromTopup, m.startedBy || "", paid.parts);
   }
   return renewed;
 }

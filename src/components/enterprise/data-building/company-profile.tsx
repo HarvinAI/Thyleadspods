@@ -17,7 +17,7 @@ export const EMPTY_CTX: CompanyCtx = { overview: "", products: "", won: "", lost
 const SENIORITY = ["Founder / Owner", "C-Level", "VP", "Head", "Director", "Manager"];
 const SCORED: Array<keyof CompanyCtx> = ["overview", "products", "leadTargets", "topTitles", "seniority", "leadRegions", "leadAvoid", "pitch", "won", "lost"];
 export type CompanyProfileRow = { id: string; own: boolean; name: string; domain: string; context: CompanyCtx; updatedAt: string | null; createdBy: string };
-export type CtxResp = { context: Partial<CompanyCtx>; company: { name: string; domain: string }; projects: Array<{ id: string; clientName: string }>; head: boolean; profiles?: CompanyProfileRow[]; plan?: { free: boolean; runCredits?: number; preview?: number; balance?: number } };
+export type CtxResp = { context: Partial<CompanyCtx>; company: { name: string; domain: string }; projects: Array<{ id: string; clientName: string }>; head: boolean; profiles?: CompanyProfileRow[]; plan?: { free: boolean; tier?: string; name?: string; features?: string[]; profiles?: number | null; preview?: number; balance?: number; freeReveals?: number } };
 
 export function useCompanyContext(actor: string, version = 0) {
   const [data, setData] = useState<CtxResp | null>(null);

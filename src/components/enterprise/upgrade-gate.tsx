@@ -24,12 +24,12 @@ export function UpgradeHost({ canBuy }: { canBuy: boolean }) {
       <div className="space-y-4 text-[14px] leading-relaxed text-slate-700">
         <div className="flex items-start gap-3">
           <span className="grid place-items-center w-10 h-10 shrink-0 rounded-xl bg-[#FEF3EE] text-[#C94C1E]"><Lock size={18} /></span>
-          <p>{open || `You're on the free plan, which shows the first ${FREE_PLAN.previewAccounts} accounts and their leads.`}</p>
+          <p>{open || `You're on the free plan, which shows the top ${FREE_PLAN.previewAccounts} companies of each search and their leads.`}</p>
         </div>
         <ul className="space-y-1.5 rounded-xl bg-slate-50 px-4 py-3 text-[13px] text-slate-600">
-          <li>See every account and lead your list found</li>
-          <li>Export accounts and leads</li>
-          <li>Build more lists every month</li>
+          <li>See every company and lead your searches find</li>
+          <li>Research fields, Data Enrichment and CSV export</li>
+          <li>Unlimited seats, with monthly credits that roll over</li>
         </ul>
         {!canBuy && <p className="text-[13px] text-slate-500">Ask an admin on your team to upgrade the plan.</p>}
       </div>

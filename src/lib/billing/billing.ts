@@ -1,11 +1,15 @@
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import { BillingEvent, BillingPayment, BillingPlan, BillingProfile, BillingSubscription, CreditPack } from "@/lib/models/billing";
-import { CreditGrant, CreditWallet } from "@/lib/models/reveal-credits";
+import { CreditWallet } from "@/lib/models/reveal-credits";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
-import { DEFAULT_ALLOWANCE, walletOf } from "@/lib/enterprise/reveal";
+import { walletOf } from "@/lib/enterprise/reveal";
+import { addLot, setBillingAllowance, setCalendarAllowance } from "@/lib/enterprise/wallet";
+import { CREDIT_PACK, PAID_TIERS, PLAN_TIERS, type TierKey } from "@/lib/enterprise/pricing";
 import { BILLING_CURRENCY } from "@/lib/billing/currency";
-import { markPaid } from "@/lib/enterprise/free-plan";
+import { cleanGstin, isGstin, stateFromGstin } from "@/lib/billing/gstin";
+import { inrFromUsd, usdToInr } from "@/lib/billing/fx";
+import { canUse, setTier, tierFor } from "@/lib/enterprise/free-plan";
 import { RazorpayError, rzp, rzpKeys, validOrderSignature, validSubscriptionSignature, type RzpPayment, type RzpSubscription } from "@/lib/billing/razorpay";
 
 export const newBillingId = (p: string) => `${p}_${crypto.randomBytes(8).toString("hex")}`;
@@ -13,13 +17,14 @@ export const paise = (rupees: number) => Math.round(Number(rupees || 0) * 100);
 
 export type PlanDoc = {
   id: string; name: string; description: string; interval: "monthly" | "yearly"; price: number; credits: number; seats: number;
-  features: string[]; highlight: boolean; active: boolean; sort: number; rzpPlans: Array<{ mode: string; price: number; planId: string; currency?: string }>;
+  features: string[]; highlight: boolean; active: boolean; sort: number; rzpPlans: Array<{ mode: string; price: number; planId: string; currency?: string }>; tier?: string;
 };
-export type PackDoc = { id: string; name: string; credits: number; price: number; active: boolean; sort: number };
-export type PlanSnapshot = { name: string; interval: "monthly" | "yearly"; price: number; credits: number; seats: number };
+export type PackDoc = { id: string; name: string; credits: number; price: number; active: boolean; sort: number; months?: number };
+export type PlanSnapshot = { name: string; interval: "monthly" | "yearly"; price: number; credits: number; seats: number; currency?: string; usdPrice?: number; tier?: string };
 type SubDoc = {
   id: string; companyId: string; mode: string; planId: string; plan: PlanSnapshot; rzpSubscriptionId: string; status: string;
   currentStart: Date | null; currentEnd: Date | null; cancelAtEnd: boolean; shortUrl: string; createdBy: string; endedAt: Date | null; createdAt?: Date;
+  pendingPlanId?: string; pendingRzpPlanId?: string; pendingPlan?: PlanSnapshot | null;
 };
 type PaymentDoc = {
   id: string; companyId: string; mode: string; kind: "pack" | "subscription"; status: string; amount: number; currency: string; credits: number;
@@ -50,10 +55,10 @@ const LIVE_STATUSES = ["authenticated", "active", "pending", "halted"];
 const ENDED_STATUSES = ["cancelled", "completed", "expired"];
 
 export function planOut(p: PlanDoc) {
-  return { id: p.id, name: p.name, description: p.description, interval: p.interval, price: p.price, credits: p.credits, seats: p.seats, features: p.features || [], highlight: !!p.highlight, active: p.active, sort: p.sort };
+  return { id: p.id, name: p.name, description: p.description, interval: p.interval, price: p.price, credits: p.credits, seats: p.seats, features: p.features || [], highlight: !!p.highlight, active: p.active, sort: p.sort, tier: p.tier || "" };
 }
 export function packOut(p: PackDoc) {
-  return { id: p.id, name: p.name, credits: p.credits, price: p.price, active: p.active, sort: p.sort };
+  return { id: p.id, name: p.name, credits: p.credits, price: p.price, active: p.active, sort: p.sort, months: p.months ?? CREDIT_PACK.months };
 }
 export function subOut(s: SubDoc | null) {
   if (!s) return null;
@@ -61,6 +66,7 @@ export function subOut(s: SubDoc | null) {
     id: s.id, planId: s.planId, plan: s.plan, status: s.status, mode: s.mode, cancelAtEnd: !!s.cancelAtEnd,
     currentStart: s.currentStart ? new Date(s.currentStart).toISOString() : null, currentEnd: s.currentEnd ? new Date(s.currentEnd).toISOString() : null,
     endedAt: s.endedAt ? new Date(s.endedAt).toISOString() : null,
+    pendingPlanId: s.pendingPlanId || "", pendingPlan: s.pendingPlan || null,
   };
 }
 export function paymentOut(p: PaymentDoc) {
@@ -70,8 +76,31 @@ export function paymentOut(p: PaymentDoc) {
   };
 }
 
+const CATALOG_VERSION = "catalog:harvin-2026-11-16";
+let catalogReady: Promise<void> | null = null;
+
+export function ensureCatalog(): Promise<void> {
+  if (!catalogReady) catalogReady = syncCatalog().catch((e) => { catalogReady = null; throw e; });
+  return catalogReady;
+}
+
+async function syncCatalog() {
+  await connectDB();
+  if (await BillingEvent.exists({ eventId: CATALOG_VERSION })) return;
+  const plans = PAID_TIERS.flatMap((t, i) => [
+    { id: `plan_${t.key}_monthly`, name: t.name, tier: t.key, interval: "monthly", price: t.monthlyUsd || 0, credits: t.credits || 0, sort: i * 2 },
+    { id: `plan_${t.key}_yearly`, name: t.name, tier: t.key, interval: "yearly", price: (t.annualUsd || 0) * 12, credits: (t.credits || 0) * 12, sort: i * 2 + 1 },
+  ].map((p) => ({ ...p, description: t.blurb, features: t.inclusions, highlight: !!t.highlight, seats: 0, active: true })));
+  for (const p of plans) await BillingPlan.updateOne({ id: p.id }, { $set: p, $setOnInsert: { rzpPlans: [] } }, { upsert: true });
+  await BillingPlan.updateMany({ id: { $nin: plans.map((p) => p.id) } }, { $set: { active: false } });
+  await CreditPack.updateOne({ id: CREDIT_PACK.id }, { $set: { name: CREDIT_PACK.name, credits: CREDIT_PACK.credits, price: CREDIT_PACK.priceUsd, months: CREDIT_PACK.months, active: true, sort: 0 } }, { upsert: true });
+  await CreditPack.updateMany({ id: { $ne: CREDIT_PACK.id } }, { $set: { active: false } });
+  await BillingEvent.create({ eventId: CATALOG_VERSION, type: "catalog", mode: "" }).catch(() => null);
+}
+
 export async function catalog(activeOnly: boolean) {
   await connectDB();
+  await ensureCatalog().catch(() => undefined);
   const q = activeOnly ? { active: true } : {};
   const [plans, packs] = await Promise.all([
     BillingPlan.find(q).sort({ sort: 1, price: 1 }).lean<PlanDoc[]>(),
@@ -84,6 +113,24 @@ export async function liveSubscription(companyId: string): Promise<SubDoc | null
   await connectDB();
   return BillingSubscription.findOne({ companyId, mode: rzpKeys().mode, status: { $in: LIVE_STATUSES } }).sort({ createdAt: -1 }).lean<SubDoc | null>();
 }
+
+export type PriceCtx = { currency: "USD" | "INR"; rate: number; rateAt: string | null };
+
+export const isIndiaCountry = (c: unknown) => /^india$/i.test(String(c ?? "").trim());
+
+export async function pricingFor(companyId: string): Promise<PriceCtx> {
+  await connectDB();
+  const prof = await BillingProfile.findOne({ companyId }).select("country").lean<{ country?: string } | null>();
+  if (!prof || !isIndiaCountry(prof.country)) return { currency: "USD", rate: 1, rateAt: null };
+  try {
+    const r = await usdToInr();
+    return { currency: "INR", rate: r.rate, rateAt: r.at.toISOString() };
+  } catch (e) {
+    throw new BillingError(e instanceof Error ? e.message : "The rupee exchange rate isn't available right now.", 503);
+  }
+}
+
+export const localPrice = (usd: number, ctx: PriceCtx) => (ctx.currency === "INR" ? inrFromUsd(usd, ctx.rate) : usd);
 
 export async function summaryFor(companyId: string) {
   await connectDB();
@@ -98,26 +145,31 @@ export async function summaryFor(companyId: string) {
   ]);
   const current = sub ? await BillingPlan.findOne({ id: sub.planId }).lean<PlanDoc | null>() : null;
   const k = rzpKeys();
+  const ctx = await pricingFor(companyId).catch(() => ({ currency: "USD", rate: 1, rateAt: null }) as PriceCtx);
   return {
-    configured: k.configured, mode: k.mode, keyId: k.configured ? k.keyId : "", currency: BILLING_CURRENCY,
+    configured: k.configured, mode: k.mode, keyId: k.configured ? k.keyId : "", currency: ctx.currency, fx: ctx.currency === "INR" ? { rate: ctx.rate, at: ctx.rateAt } : null,
     wallet, seats: company?.seats ?? 0, companyName: company?.name || "",
-    subscription: subOut(sub), payments: payments.map(paymentOut), ...cat,
+    subscription: subOut(sub), payments: payments.map(paymentOut),
+    plans: cat.plans.map((p) => ({ ...p, price: localPrice(p.price, ctx), usdPrice: p.price })),
+    packs: cat.packs.map((p) => ({ ...p, price: localPrice(p.price, ctx), usdPrice: p.price })),
     currentPlan: current ? planOut(current) : null,
+    tier: await tierFor(companyId),
     address: address ? Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, address[k] || ""])) as AddressDoc : null,
     paymentMethod: lastPaid?.instrument ? { ...lastPaid.instrument, usedFor: lastPaid.kind, at: lastPaid.paidAt ? new Date(lastPaid.paidAt).toISOString() : null } : null,
   };
 }
 
-async function rzpPlanIdFor(plan: PlanDoc): Promise<string> {
+async function rzpPlanIdFor(plan: PlanDoc, ctx: PriceCtx): Promise<string> {
   const mode = rzpKeys().mode;
-  const hit = (plan.rzpPlans || []).find((r) => r.mode === mode && r.price === plan.price && (r.currency || "INR") === BILLING_CURRENCY && r.planId);
+  const price = localPrice(plan.price, ctx);
+  const hit = (plan.rzpPlans || []).find((r) => r.mode === mode && r.price === price && (r.currency || "INR") === ctx.currency && r.planId);
   if (hit) return hit.planId;
-  const created = await rzp.createPlan(plan.interval, `Harvin ${plan.name}`, paise(plan.price), plan.description || `${plan.credits.toLocaleString()} credits per month`)
+  const created = await rzp.createPlan(plan.interval, `Harvin ${plan.name}`, paise(price), plan.description || `${plan.credits.toLocaleString()} credits per month`, ctx.currency)
     .catch((e: unknown) => {
-      if (e instanceof RazorpayError && /currency/i.test(e.message)) throw new BillingError(`Monthly plans can't be paid in ${BILLING_CURRENCY} yet. You can still buy credit packs, or contact Harvin to start this plan.`, 409);
+      if (e instanceof RazorpayError && /currency/i.test(e.message)) throw new BillingError(`Monthly plans can't be paid in ${ctx.currency} yet. You can still buy credit packs, or contact Harvin to start this plan.`, 409);
       throw e;
     });
-  await BillingPlan.updateOne({ id: plan.id }, { $push: { rzpPlans: { mode, price: plan.price, planId: created.id, currency: BILLING_CURRENCY } } });
+  await BillingPlan.updateOne({ id: plan.id }, { $push: { rzpPlans: { mode, price, planId: created.id, currency: ctx.currency } } });
   return created.id;
 }
 
@@ -125,21 +177,23 @@ export async function createPackOrder(companyId: string, actor: string, packId: 
   await connectDB();
   const pack = await CreditPack.findOne({ id: packId, active: true }).lean<PackDoc | null>();
   if (!pack) throw new BillingError("That credit pack is no longer available.", 404);
+  if (!(await canUse(companyId, "creditPacks"))) throw new BillingError("Credit packs are available on paid plans. Choose a plan first, then top up any time.", 403);
+  const ctx = await pricingFor(companyId);
   const id = newBillingId("pay");
-  const amount = paise(pack.price);
+  const amount = paise(localPrice(pack.price, ctx));
   if (amount < 100) throw new BillingError("This pack's price is too low to charge.");
-  const order = await rzp.createOrder(amount, id, { companyId, packId: pack.id, billingId: id, kind: "pack" });
+  const order = await rzp.createOrder(amount, id, { companyId, packId: pack.id, billingId: id, kind: "pack", usdPrice: String(pack.price), fxRate: String(ctx.rate) }, ctx.currency);
   await BillingPayment.create({
-    id, companyId, mode: rzpKeys().mode, kind: "pack", status: "created", amount, currency: BILLING_CURRENCY, credits: pack.credits, packId: pack.id,
+    id, companyId, mode: rzpKeys().mode, kind: "pack", status: "created", amount, currency: ctx.currency, credits: pack.credits, packId: pack.id,
     label: `${pack.name} · ${pack.credits.toLocaleString()} credits`, rzpOrderId: order.id, by: actor,
   });
-  return { orderId: order.id, amount, currency: order.currency || BILLING_CURRENCY, label: `${pack.credits.toLocaleString()} credits` };
+  return { orderId: order.id, amount, currency: order.currency || ctx.currency, label: `${pack.credits.toLocaleString()} credits` };
 }
 
-async function addTopup(companyId: string, credits: number, note: string, by: string) {
-  await walletOf(companyId);
-  await CreditWallet.updateOne({ companyId }, { $inc: { topupLeft: credits } });
-  await CreditGrant.create({ companyId, amount: credits, note, by });
+async function addTopup(companyId: string, credits: number, note: string, by: string, months: number = CREDIT_PACK.months) {
+  const expiresAt = new Date();
+  expiresAt.setMonth(expiresAt.getMonth() + Math.max(1, months || CREDIT_PACK.months));
+  await addLot(companyId, { source: "pack", credits, expiresAt, note, by });
 }
 
 async function settleOrder(orderId: string, payment: RzpPayment): Promise<{ applied: boolean; status: string }> {
@@ -148,7 +202,7 @@ async function settleOrder(orderId: string, payment: RzpPayment): Promise<{ appl
   if (!doc) return { applied: false, status: "unknown" };
   if (doc.status === "paid") return { applied: false, status: "paid" };
   let p = payment;
-  if (p.status === "authorized") p = await rzp.capture(p.id, doc.amount).catch(() => p);
+  if (p.status === "authorized") p = await rzp.capture(p.id, doc.amount, doc.currency || BILLING_CURRENCY).catch(() => p);
   if (p.status !== "captured") {
     if (p.status === "failed") await BillingPayment.updateOne({ id: doc.id, status: "created" }, { $set: { status: "failed", error: p.error_description || "Payment failed", rzpPaymentId: p.id } });
     return { applied: false, status: p.status };
@@ -160,7 +214,8 @@ async function settleOrder(orderId: string, payment: RzpPayment): Promise<{ appl
     { new: true },
   ).lean<PaymentDoc | null>();
   if (!claimed) return { applied: false, status: "paid" };
-  await addTopup(doc.companyId, doc.credits, `Purchased: ${doc.label} (${p.id})`, doc.by || "razorpay");
+  const pack = doc.packId ? await CreditPack.findOne({ id: doc.packId }).select("months").lean<{ months?: number } | null>() : null;
+  await addTopup(doc.companyId, doc.credits, `Purchased: ${doc.label} (${p.id})`, doc.by || "razorpay", pack?.months ?? CREDIT_PACK.months);
   return { applied: true, status: "paid" };
 }
 
@@ -177,36 +232,65 @@ export async function startSubscription(companyId: string, actor: string, planId
   await connectDB();
   const plan = await BillingPlan.findOne({ id: planId, active: true }).lean<PlanDoc | null>();
   if (!plan) throw new BillingError("That plan is no longer available.", 404);
-  if (paise(plan.price) < 100) throw new BillingError("This plan's price is too low to charge.");
+  const ctx = await pricingFor(companyId);
+  if (paise(localPrice(plan.price, ctx)) < 100) throw new BillingError("This plan's price is too low to charge.");
   const live = await liveSubscription(companyId);
-  if (live) throw new BillingError(live.planId === planId ? "You are already on this plan." : "Cancel your current plan before switching to another one.", 409);
+  if (live) {
+    if (live.planId === planId) throw new BillingError("You are already on this plan.", 409);
+    return schedulePlanChange(live, plan, ctx);
+  }
   const stale = await BillingSubscription.find({ companyId, mode: rzpKeys().mode, status: "created" }).lean<SubDoc[]>();
   for (const s of stale) {
     await rzp.cancelSubscription(s.rzpSubscriptionId, false).catch(() => null);
     await BillingSubscription.updateOne({ id: s.id }, { $set: { status: "cancelled", endedAt: new Date() } });
   }
-  const rzpPlanId = await rzpPlanIdFor(plan);
+  const rzpPlanId = await rzpPlanIdFor(plan, ctx);
   const id = newBillingId("sub");
-  const snapshot: PlanSnapshot = { name: plan.name, interval: plan.interval, price: plan.price, credits: plan.credits, seats: plan.seats };
+  const snapshot = snapshotOf(plan, ctx);
   const sub = await rzp.createSubscription(rzpPlanId, plan.interval === "yearly" ? 10 : 120, { companyId, planId: plan.id, billingId: id });
   await BillingSubscription.create({
     id, companyId, mode: rzpKeys().mode, planId: plan.id, plan: snapshot, rzpSubscriptionId: sub.id, status: sub.status || "created",
     shortUrl: sub.short_url || "", createdBy: actor,
   });
-  return { subscriptionId: sub.id, label: `${plan.name} plan` };
+  return { subscriptionId: sub.id, label: `${plan.name} plan`, scheduled: false as const };
 }
 
-async function applyPlan(companyId: string, plan: PlanSnapshot) {
-  const w = await walletOf(companyId);
-  await CreditWallet.updateOne({ companyId }, { $set: { monthlyAllowance: plan.credits, allowanceLeft: plan.credits, periodKey: w.periodKey } });
+const tierKeyOf = (t?: string): TierKey => (PLAN_TIERS.some((x) => x.key === t) ? t as TierKey : "enterprise");
+
+function snapshotOf(plan: PlanDoc, ctx: PriceCtx): PlanSnapshot {
+  return { name: plan.name, interval: plan.interval, price: localPrice(plan.price, ctx), credits: plan.credits, seats: plan.seats, currency: ctx.currency, usdPrice: plan.price, tier: tierKeyOf(plan.tier) };
+}
+
+async function schedulePlanChange(live: SubDoc, plan: PlanDoc, ctx: PriceCtx) {
+  if (live.status !== "active") throw new BillingError("Your current plan isn't active yet. Try again once its first payment has gone through.", 409);
+  if (live.cancelAtEnd) throw new BillingError("Your current plan is set to cancel. Choose a new plan after it ends.", 409);
+  const rzpPlanId = await rzpPlanIdFor(plan, ctx);
+  await rzp.changePlan(live.rzpSubscriptionId, rzpPlanId).catch((e: unknown) => {
+    if (e instanceof RazorpayError) throw new BillingError(`We couldn't switch your plan automatically (${e.message}). Cancel your current plan and choose the new one once it ends, or contact support.`, 409);
+    throw e;
+  });
+  const snapshot = snapshotOf(plan, ctx);
+  await BillingSubscription.updateOne({ id: live.id }, { $set: { pendingPlanId: plan.id, pendingRzpPlanId: rzpPlanId, pendingPlan: snapshot } });
+  return { subscriptionId: live.rzpSubscriptionId, label: `${plan.name} plan`, scheduled: true as const, effectiveAt: live.currentEnd ? new Date(live.currentEnd).toISOString() : null };
+}
+
+export async function applyPlan(companyId: string, plan: PlanSnapshot) {
+  if (plan.interval === "yearly") {
+    await setBillingAllowance(companyId, 0);
+    const expiresAt = new Date(Date.now() + 366 * 86_400_000);
+    await addLot(companyId, { source: "annual", credits: plan.credits, expiresAt, note: `${plan.name} plan · annual credits`, by: "razorpay" });
+  } else {
+    await setBillingAllowance(companyId, plan.credits);
+  }
   if (plan.seats > 0) await EnterpriseCompany.updateOne({ companyId }, { $set: { seats: plan.seats } });
-  await markPaid(companyId);
+  await setTier(companyId, tierKeyOf(plan.tier));
 }
 
-async function dropPlan(companyId: string) {
-  if (await BillingSubscription.exists({ companyId, status: { $in: ["active", "authenticated", "pending"] } })) return;
-  const w = await walletOf(companyId);
-  await CreditWallet.updateOne({ companyId }, { $set: { monthlyAllowance: DEFAULT_ALLOWANCE, allowanceLeft: Math.min(w.allowanceLeft, DEFAULT_ALLOWANCE) } });
+export async function dropPlan(companyId: string) {
+  if (await BillingSubscription.exists({ companyId, mode: rzpKeys().mode, status: { $in: ["active", "authenticated", "pending"] } })) return;
+  await setCalendarAllowance(companyId, 0);
+  await CreditWallet.updateOne({ companyId }, { $set: { rolloverLeft: 0 }, $inc: { rev: 1 } });
+  await setTier(companyId, "free");
 }
 
 const toDate = (sec?: number | null) => (sec ? new Date(sec * 1000) : null);
@@ -221,15 +305,23 @@ async function syncSubscription(sub: SubDoc, remote: RzpSubscription) {
   if (ENDED_STATUSES.includes(status) || status === "halted") await dropPlan(sub.companyId);
 }
 
-async function recordCharge(sub: SubDoc, payment: RzpPayment): Promise<boolean> {
+async function recordCharge(given: SubDoc, payment: RzpPayment): Promise<boolean> {
   if (payment.status !== "captured") return false;
+  let sub = given;
+  if (sub.pendingRzpPlanId && sub.pendingPlan) {
+    const remote = await rzp.subscription(sub.rzpSubscriptionId).catch(() => null);
+    if (remote?.plan_id === sub.pendingRzpPlanId) {
+      await BillingSubscription.updateOne({ id: sub.id }, { $set: { planId: sub.pendingPlanId, plan: sub.pendingPlan, pendingPlanId: "", pendingRzpPlanId: "", pendingPlan: null } });
+      sub = { ...sub, planId: sub.pendingPlanId || sub.planId, plan: sub.pendingPlan, pendingPlanId: "", pendingRzpPlanId: "", pendingPlan: null };
+    }
+  }
   try {
     const before = await BillingPayment.findOneAndUpdate(
       { rzpPaymentId: payment.id },
       {
         $setOnInsert: {
           id: newBillingId("pay"), companyId: sub.companyId, mode: sub.mode, kind: "subscription", status: "paid", amount: payment.amount,
-          currency: payment.currency || BILLING_CURRENCY, credits: sub.plan.credits, planId: sub.planId, label: `${sub.plan.name} plan · ${sub.plan.interval}`,
+          currency: payment.currency || sub.plan?.currency || BILLING_CURRENCY, credits: sub.plan.credits, planId: sub.planId, label: `${sub.plan.name} plan · ${sub.plan.interval}`,
           rzpSubscriptionId: sub.rzpSubscriptionId, method: payment.method || "", instrument: instrumentOf(payment), by: sub.createdBy, paidAt: new Date(),
         },
       },
@@ -313,11 +405,26 @@ export function billingErrorResponse(e: unknown): { message: string; status: num
   return { message: "Something went wrong with the payment. Please try again.", status: 500 };
 }
 
+export async function seedBillingProfile(companyId: string, seed: Partial<AddressDoc>) {
+  await connectDB();
+  const existing = await BillingProfile.findOne({ companyId }).lean<AddressDoc | null>();
+  const fill: Record<string, string> = {};
+  for (const k of ADDRESS_FIELDS) {
+    const v = String(seed[k] ?? "").trim();
+    if (v && !String(existing?.[k] ?? "").trim()) fill[k] = v.slice(0, 80);
+  }
+  if (existing && seed.country && existing.country === "India" && !existing.line1 && !existing.gstin) fill.country = seed.country;
+  if (!Object.keys(fill).length) return;
+  await BillingProfile.updateOne({ companyId }, { $set: fill, $setOnInsert: { companyId } }, { upsert: true });
+}
+
 export async function saveAddress(companyId: string, input: Record<string, unknown>) {
   await connectDB();
   const clean = Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, String(input[k] ?? "").trim().slice(0, k === "line1" || k === "line2" ? 160 : 80)])) as AddressDoc;
-  clean.gstin = clean.gstin.toUpperCase().replace(/\s+/g, "");
-  if (clean.gstin && !/^[0-9]{2}[A-Z0-9]{13}$/.test(clean.gstin)) throw new BillingError("That GSTIN doesn't look right. It should be 15 characters.");
+  clean.gstin = cleanGstin(clean.gstin);
+  if (clean.country && !/^india$/i.test(clean.country)) clean.gstin = "";
+  if (clean.gstin && !isGstin(clean.gstin)) throw new BillingError("That GSTIN doesn't look right. It should be 15 characters, like 29ABCDE1234F1Z5.");
+  if (clean.gstin && !clean.state) clean.state = stateFromGstin(clean.gstin);
   if (clean.pincode && !/^[A-Za-z0-9 -]{3,10}$/.test(clean.pincode)) throw new BillingError("Enter a valid PIN code.");
   if (!clean.name || !clean.line1 || !clean.city) throw new BillingError("Name, address and city are required.");
   await BillingProfile.updateOne({ companyId }, { $set: clean, $setOnInsert: { companyId } }, { upsert: true });

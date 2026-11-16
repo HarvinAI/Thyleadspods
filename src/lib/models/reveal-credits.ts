@@ -6,7 +6,21 @@ const CreditWalletSchema = new Schema({
   periodKey: { type: String, default: "" },
   allowanceLeft: { type: Number, default: 0 },
   topupLeft: { type: Number, default: 0 },
+  rolloverLeft: { type: Number, default: 0 },
+  cycle: { type: String, enum: ["calendar", "billing"], default: "calendar" },
+  freeReveals: { type: Number, default: 0 },
+  lots: {
+    type: [new Schema({
+      id: { type: String, required: true },
+      source: { type: String, default: "" },
+      credits: { type: Number, default: 0 },
+      left: { type: Number, default: 0 },
+      expiresAt: { type: Date, required: true },
+    }, { _id: false })],
+    default: [],
+  },
   allocationOn: { type: Boolean, default: false },
+  rev: { type: Number, default: 0 },
 }, { timestamps: true });
 
 const CreditAllocationSchema = new Schema({
@@ -30,7 +44,7 @@ const RevealRecordSchema = new Schema({
   companyId: { type: String, required: true },
   contactKey: { type: String, required: true },
   kind: { type: String, enum: ["email", "phone"], required: true },
-  status: { type: String, enum: ["revealed", "not_found", "pending", "refunded"], default: "revealed" },
+  status: { type: String, enum: ["revealed", "not_found", "pending", "refunded", "invalid"], default: "revealed" },
   value: { type: String, default: "" },
   credits: { type: Number, default: 0 },
   fromAllowance: { type: Number, default: 0 },
@@ -46,11 +60,15 @@ const RevealRecordSchema = new Schema({
   token: { type: String, default: "" },
   apolloRequestId: { type: String, default: "" },
   providerId: { type: String, default: "" },
+  freeReveal: { type: Boolean, default: false },
+  parts: { type: Schema.Types.Mixed, default: null },
+  refundedAt: { type: Date, default: null },
 }, { timestamps: true });
 
 RevealRecordSchema.index({ companyId: 1, contactKey: 1, kind: 1 }, { unique: true });
 RevealRecordSchema.index({ companyId: 1, createdAt: -1 });
 RevealRecordSchema.index({ status: 1, createdAt: 1 });
+RevealRecordSchema.index({ kind: 1, value: 1 });
 
 const CreditGrantSchema = new Schema({
   companyId: { type: String, required: true, index: true },

@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { Coins, Loader2 } from "lucide-react";
+import { PLAN_TIERS } from "@/lib/enterprise/pricing";
 
-export type CompanyWallet = { companyId: string; monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number };
+export type CompanyWallet = { companyId: string; monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; tier?: string; rolloverLeft?: number };
 
 export default function CompanyCredits({ actor, wallet, onSaved }: { actor: string; wallet: CompanyWallet | undefined; onSaved: (w: CompanyWallet) => void }) {
   const [allowance, setAllowance] = useState(String(wallet?.monthlyAllowance ?? 500));
@@ -19,7 +20,7 @@ export default function CompanyCredits({ actor, wallet, onSaved }: { actor: stri
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy("");
     if (!r?.ok) { setErr(j.error || "Could not save"); return; }
-    onSaved({ ...j.wallet, companyId: wallet.companyId });
+    onSaved({ ...j.wallet, companyId: wallet.companyId, tier: j.tier || wallet.tier });
     if (which === "add") setAdd("");
   }
 
@@ -29,6 +30,15 @@ export default function CompanyCredits({ actor, wallet, onSaved }: { actor: stri
         <p className="text-[12px] font-semibold text-slate-700 flex items-center gap-1.5"><Coins size={13} className="text-[#C94C1E]" /> Reveal credits</p>
         <p className="text-[13px] font-bold text-slate-900 tabular-nums">{wallet.balance.toLocaleString()} left</p>
       </div>
+      <label className="mt-2 flex items-center justify-between gap-2 text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Plan
+        <span className="flex items-center gap-1.5">
+          {busy === "tier" && <Loader2 size={12} className="animate-spin text-slate-400" />}
+          <select value={wallet.tier || "enterprise"} disabled={!!busy} onChange={(e) => void save({ tier: e.target.value }, "tier")}
+            className="h-8 px-2 rounded-md border border-slate-200 bg-white text-[12.5px] font-normal text-slate-800 normal-case tracking-normal focus:outline-none focus:border-[#C94C1E]">
+            {PLAN_TIERS.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
+          </select>
+        </span>
+      </label>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <label className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Monthly allowance
           <span className="mt-1 flex gap-1">
@@ -47,7 +57,7 @@ export default function CompanyCredits({ actor, wallet, onSaved }: { actor: stri
           </span>
         </label>
       </div>
-      <p className="mt-1.5 text-[11px] text-slate-400 tabular-nums">{wallet.allowanceLeft.toLocaleString()} of {wallet.monthlyAllowance.toLocaleString()} monthly left · {wallet.topupLeft.toLocaleString()} top-up</p>
+      <p className="mt-1.5 text-[11px] text-slate-400 tabular-nums">{wallet.allowanceLeft.toLocaleString()} of {wallet.monthlyAllowance.toLocaleString()} monthly left{wallet.rolloverLeft ? ` · ${wallet.rolloverLeft.toLocaleString()} rolled over` : ""} · {wallet.topupLeft.toLocaleString()} purchased</p>
       {err && <p className="mt-1 text-[11.5px] text-rose-600">{err}</p>}
     </div>
   );

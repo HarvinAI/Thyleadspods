@@ -11,7 +11,9 @@ import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProbl
 import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
-import { CREDIT_RATES } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
+
+const DISCOVER_BATCH_SIZE = 1000;
 
 const LEAD_PROFILE = LEAD_FIELDS.filter((f) => f.profile);
 const ACCOUNT_PROFILE = ACCOUNT_FIELDS.filter((f) => f.profile);
@@ -110,7 +112,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const [titlesTouched, setTitlesTouched] = useState(false);
   const [leadMode] = useState<"all" | "selected">("all");
   const [leadPlaces, setLeadPlaces] = useState<string[]>([]);
-  const [perAccount, setPerAccount] = useState(5);
+  const [perAccount, setPerAccount] = useState(FREE_LEADS_PER_COMPANY);
   const [targetSource, setTargetSource] = useState<"" | "new" | "saved">("");
   const [uploadKind, setUploadKind] = useState<"accounts" | "leads">("accounts");
   const [collectLeads, setCollectLeads] = useState<string[]>(LEAD_PROFILE.map((f) => f.key));
@@ -186,6 +188,7 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
   const findsLeads = journey === "enrich" && !leadsOnly && !pickMode;
   const premiumPerAccount = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium).reduce((n, f) => n + premiumPrice(f.key), 0) : 0;
   const creditCap = premiumPerAccount * allAccounts;
+  const researchCap = scoring ? Math.max(0, allAccounts - PREVIEW_COMPANIES) * CREDIT_RATES.companyResearch : 0;
   const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps + phoneGaps, scoring: true });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
@@ -275,10 +278,10 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
     setErrors({});
   };
   const perAccountBlock = (
-    <Section title="People per company" sub="How many people Harvin finds at each company, following your job title order.">
+    <Section title="People per company" sub={`How many people Harvin finds at each company, following your job title order. Up to ${FREE_LEADS_PER_COMPANY} per company are free.`}>
       <select value={perAccount} onChange={(e) => setPerAccount(Number(e.target.value))} aria-label="People per company"
         className="h-9 w-[180px] px-2.5 rounded-md border border-slate-200 bg-white text-[13.5px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-200 focus:border-slate-400">
-        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
+        {Array.from({ length: FREE_LEADS_PER_COMPANY }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
       </select>
     </Section>
   );
@@ -520,8 +523,8 @@ export default function BuildWizard({ ctx, journey, onExit, onStarted }: { ctx: 
                     <Row k="Excluded" v="Active customers, existing domains, Do Not Contact and your own company" />
                   </>
                 )}
-                {company.plan.free && <Row k="Free plan" v={<>This list uses {(company.plan.runCredits || 0).toLocaleString()} of your free credits. You have {(company.plan.balance || 0).toLocaleString()}.<br /><span className="text-slate-500 text-[12.5px]">You&apos;ll see the first {company.plan.preview || 0} accounts and their leads. Upgrade your plan to see everything and export it. Credits left after the list can be used for emails, phone numbers and signals.</span></>} />}
-                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${creditCap.toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}${phoneGaps ? `, plus ${CREDIT_RATES.phone} per phone found` : ""}` : "Depends on how many leads are found"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `Finding accounts and leads is free. Premium columns cost per account where a value is found: Category, Business Model, MAU and Annual Revenue ${CREDIT_RATES.premiumField} credit; Store Count and Funding Stage ${CREDIT_RATES.premiumFieldHigh} credits. Nothing is charged when nothing is found.` : addons.length ? `Finding accounts and leads is free. Your premium criteria (${addonLabels.join(", ")}) cost credits per account where a value is found. The list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts to start.` : "Finding accounts and leads is free. Add more columns later from the list with Enrich more columns."}</span></>} />
+                {company.plan.free && <Row k="Free plan" v={<>Searches are free on the free plan. You&apos;ll see the top {company.plan.preview || PREVIEW_COMPANIES} companies of each search with the reasons they fit, and their leads.<br /><span className="text-slate-500 text-[12.5px]">You have {(company.plan.balance || 0).toLocaleString()} credits{company.plan.freeReveals ? ` and ${company.plan.freeReveals} free contact reveals` : ""} for emails and phone numbers. Upgrade to see every company and export.</span></>} />}
+                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${(creditCap + researchCap).toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}${phoneGaps ? `, plus ${CREDIT_RATES.phone} per phone found` : ""}` : company.plan.free ? "Free preview" : `${CREDIT_RATES.companyResearch} credits per company researched and scored, after the first ${PREVIEW_COMPANIES}`}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `${scoring ? `Each company scored uses ${CREDIT_RATES.companyResearch} credits (the first ${PREVIEW_COMPANIES} are free). ` : ""}Standard research columns use ${CREDIT_RATES.standardField} credit per company and deep-research columns (store count, MAU, location count, countries served) ${CREDIT_RATES.deepField}, only where a value is found. Up to ${FREE_LEADS_PER_COMPANY} decision-makers per company are free.` : `Harvin researches up to ${DISCOVER_BATCH_SIZE.toLocaleString()} companies per batch and stops when your credits run out. Up to ${FREE_LEADS_PER_COMPANY} decision-makers per company are free.${addons.length ? ` Your research criteria (${addonLabels.join(", ")}) also use credits per company where a value is found; the list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} companies to start.` : ""}`}</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding; the job starts when it's back." : ""}`} />
               </dl>
             </Section>

@@ -6,6 +6,13 @@ export type SuppressionReason =
 
 const norm = (e: string): string => String(e || "").trim().toLowerCase();
 
+function refundBounced(emails: string[]) {
+  if (!emails.length) return;
+  void import("@/lib/enterprise/reveal")
+    .then(async (m) => { for (const value of emails) await m.refundInvalidContact({ kind: "email", value, reason: "hard_bounce" }).catch(() => 0); })
+    .catch(() => undefined);
+}
+
 export async function suppress(input: {
   email: string;
   projectId?: string;
@@ -32,6 +39,7 @@ export async function suppress(input: {
     },
     { upsert: true },
   );
+  if (input.reason === "hard_bounce") refundBounced([email]);
   return true;
 }
 
@@ -59,6 +67,7 @@ export async function suppressMany(
   if (!ops.length) return 0;
   await connectDB();
   const res = await Suppression.bulkWrite(ops, { ordered: false }).catch(() => null);
+  refundBounced(rows.filter((r) => r.reason === "hard_bounce").map((r) => norm(r.email)).filter((e) => e.includes("@")));
   return res ? (res.upsertedCount || 0) + (res.modifiedCount || 0) : 0;
 }
 

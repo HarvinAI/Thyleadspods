@@ -13,10 +13,12 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "location", label: "Headquarters", enrichable: true, aliases: ["location", "headquarters", "hq", "city", "address", "hq location"] },
   { key: "country", label: "Country", enrichable: true, aliases: ["country", "geo", "geography", "region"] },
   { key: "company_linkedin_url", label: "Company LinkedIn URL", enrichable: true, aliases: ["company linkedin", "linkedin", "company linkedin url", "linkedin url", "linkedin page"] },
-  { key: "technologies", label: "Technologies", enrichable: true, optional: true, aliases: ["technologies", "tech stack", "tech", "tools"] },
+  { key: "technologies", label: "Technologies", enrichable: true, optional: true, premium: true, aliases: ["technologies", "tech stack", "tech", "tools"] },
   { key: "funding_stage", label: "Funding Stage", enrichable: true, optional: true, premium: true, aliases: ["funding", "funding stage", "stage", "series"] },
   { key: "mau", label: "MAU", enrichable: true, optional: true, premium: true, aliases: ["mau", "monthly active users", "active users", "monthly users", "monthly visits"] },
   { key: "store_count", label: "Store Count", enrichable: true, optional: true, premium: true, aliases: ["store count", "stores", "number of stores", "outlets", "offline stores"] },
+  { key: "location_count", label: "Location Count", enrichable: true, optional: true, premium: true, aliases: ["location count", "locations", "number of locations", "offices", "branches", "sites"] },
+  { key: "countries_served", label: "Countries Served", enrichable: true, optional: true, premium: true, aliases: ["countries served", "countries", "markets served", "markets", "countries of operation"] },
   { key: "description", label: "About", enrichable: true, optional: true, profile: true, aliases: ["about", "description", "company description", "overview"] },
   { key: "company_type", label: "Company Type", enrichable: true, optional: true, profile: true, aliases: ["company type", "ownership", "organization type"] },
   { key: "founded_year", label: "Founded", enrichable: true, optional: true, profile: true, aliases: ["founded", "founded year", "year founded"] },
@@ -25,9 +27,11 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "specialties", label: "Specialties", enrichable: true, optional: true, profile: true, aliases: ["specialties", "specialities"] },
 ];
 
-export const PREMIUM_KEYS = ["category", "business_type", "mau", "store_count", "funding_stage", "annual_revenue"] as const;
-export const PREMIUM_CREDIT = CREDIT_RATES.premiumField;
-export const PREMIUM_PRICE: Record<(typeof PREMIUM_KEYS)[number], number> = Object.fromEntries(PREMIUM_KEYS.map((k) => [k, k === "store_count" || k === "funding_stage" ? CREDIT_RATES.premiumFieldHigh : PREMIUM_CREDIT])) as Record<(typeof PREMIUM_KEYS)[number], number>;
+export const STANDARD_KEYS = ["category", "business_type", "funding_stage", "technologies", "annual_revenue"] as const;
+export const DEEP_KEYS = ["store_count", "mau", "location_count", "countries_served"] as const;
+export const PREMIUM_KEYS = [...STANDARD_KEYS, ...DEEP_KEYS] as const;
+export const PREMIUM_CREDIT = CREDIT_RATES.standardField;
+export const PREMIUM_PRICE: Record<(typeof PREMIUM_KEYS)[number], number> = Object.fromEntries(PREMIUM_KEYS.map((k) => [k, (DEEP_KEYS as readonly string[]).includes(k) ? CREDIT_RATES.deepField : CREDIT_RATES.standardField])) as Record<(typeof PREMIUM_KEYS)[number], number>;
 export const premiumPrice = (key: string) => PREMIUM_PRICE[key as keyof typeof PREMIUM_PRICE] ?? PREMIUM_CREDIT;
 export const PREMIUM_CHECK_ACCOUNTS = 1000;
 export const premiumCreditsNeeded = (keys: string[]) => Array.from(new Set(keys)).filter((k) => k in PREMIUM_PRICE).reduce((sum, k) => sum + premiumPrice(k), 0) * PREMIUM_CHECK_ACCOUNTS;
@@ -37,6 +41,8 @@ const ENRICH_COLUMN_INFO: Array<{ key: string; label: string; hint: string }> = 
   { key: "business_type", label: "Business model", hint: "Whether they sell B2B, B2C or B2B2C" },
   { key: "mau", label: "MAU (monthly visits)", hint: "Monthly visits to their website" },
   { key: "store_count", label: "Store count", hint: "Own or franchised offline stores" },
+  { key: "location_count", label: "Location count", hint: "Offices, branches, plants or sites they operate" },
+  { key: "countries_served", label: "Countries served", hint: "Countries where they sell or operate" },
   { key: "funding_stage", label: "Funding stage", hint: "Latest round and total raised to date" },
   { key: "technologies", label: "Technologies", hint: "Tools and platforms found on their website" },
   { key: "annual_revenue", label: "Annual revenue", hint: "Estimated yearly revenue" },
@@ -45,8 +51,6 @@ export const ENRICH_COLUMNS: Array<{ key: string; label: string; hint: string; p
   .filter((c) => ACCOUNT_FIELDS.some((f) => f.key === c.key && f.enrichable))
   .map((c) => ({ ...c, price: ACCOUNT_FIELDS.some((f) => f.key === c.key && f.premium) ? premiumPrice(c.key) : 0 }));
 export const ENRICH_COLUMN_KEYS = ENRICH_COLUMNS.map((c) => c.key);
-export const LEAD_CREDIT = CREDIT_RATES.findLeads;
-export const ICP_CREDIT = CREDIT_RATES.targetProfile;
 
 export const LEAD_FIELDS: BuildField[] = [
   { key: "full_name", label: "Full Name", aliases: ["name", "full name", "contact name", "lead name", "contact"] },

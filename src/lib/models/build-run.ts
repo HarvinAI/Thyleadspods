@@ -60,6 +60,7 @@ const BuildRunSchema = new Schema({
   leadRetryAt: { type: Date, default: null, index: true },
   leadRetries: { type: Number, default: 0 },
   batches: { type: Number, default: 1 },
+  batchesRequested: { type: Number, default: 1 },
   discoverState: { type: Schema.Types.Mixed, default: null },
   discoverExhausted: { type: Boolean, default: false },
   discoverTotal: { type: Number, default: 0 },

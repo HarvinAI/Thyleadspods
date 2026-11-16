@@ -7,6 +7,8 @@ import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendOtpEmail } from "@/lib/mailer";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { normalizeDomain } from "@/lib/accounts-domain";
+import { cleanGstin, isGstin, stateFromGstin } from "@/lib/billing/gstin";
+import { seedBillingProfile } from "@/lib/billing/billing";
 import { companyById, ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole, ensureSdrProject, asEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise/enterprise";
 
 export const maxDuration = 30;
@@ -20,6 +22,9 @@ export async function POST(req: NextRequest) {
   const password = String(body.password || "");
   const companyName = String(body.companyName || "").trim();
   const website = normalizeDomain(String(body.website || ""));
+  const market = body.market === "international" ? "international" : "domestic";
+  const gstin = market === "domestic" ? cleanGstin(String(body.gstin || "")) : "";
+  const country = market === "domestic" ? "India" : String(body.country || "").trim().slice(0, 80);
 
   if (!name || !email || !password || !companyName || !website) {
     return NextResponse.json({ error: "Name, work email, company, company website and password are all required" }, { status: 400 });
@@ -51,6 +56,14 @@ export async function POST(req: NextRequest) {
   }
 
   const invited = !!existing && !!String(existing.inviteToken || "").trim() && !!String(existing.companyId || "").trim();
+  if (!invited) {
+    if (market === "domestic" && !isGstin(gstin)) {
+      return NextResponse.json({ error: "Please enter a valid 15-character GST number, like 29ABCDE1234F1Z5" }, { status: 400 });
+    }
+    if (market === "international" && (!country || /^india$/i.test(country))) {
+      return NextResponse.json({ error: country ? "For a company in India, choose the India sign-up so we can add your GST number" : "Please enter your country" }, { status: 400 });
+    }
+  }
   const prior = existing?.companyId ? await companyById(String(existing.companyId)) : null;
   const company = (prior && (invited || prior.ownerEmail === email) ? prior : null)
     || (await ensureCompanyFor({ email, companyName, domain: website, createdBy: email })).company;
@@ -86,6 +99,10 @@ export async function POST(req: NextRequest) {
       approverId: "",
       termsAcceptedAt: new Date(),
     });
+  }
+
+  if (!invited) {
+    await seedBillingProfile(company.companyId, { name, company: companyName, email, gstin, country, state: gstin ? stateFromGstin(gstin) : "" }).catch(() => undefined);
   }
 
   if (entRole === "sdr") {

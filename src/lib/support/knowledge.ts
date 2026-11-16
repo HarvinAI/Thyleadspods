@@ -1,4 +1,5 @@
 import type { Audience } from "@/lib/support/core";
+import { CREDIT_PACK, CREDIT_RATES, CREDIT_RULES_TEXT, FREE_PLAN, PAID_TIERS, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
 
 export type Place = { label: string; href: string; what: string };
 
@@ -72,18 +73,19 @@ export function placesFor(a: Audience): Place[] {
 }
 
 export const FACTS = `
-- Credits: one shared balance for the whole team. Finding companies and leads is free, and so is saving a Target Profile. Premium company columns (Category, Business Model, MAU, Store Count, Funding Stage, Annual Revenue) cost 1 credit per field per company, only when a value is found. A verified email costs 3 credits and a direct/mobile phone 20, only when found. Data you already bought can be reused and re-exported free. Exporting companies is free; exporting a lead that has no purchased email or phone costs 1 credit, once per lead. Calling (the dialer) is billed separately from credits.
-- Creating a list from scratch finds every company that matches the Target Profile (in batches, up to 10,000) and scores each one. Lists from the same Target Profile never repeat companies. If a list stops before it finishes it is saved as a Draft; open it and click Resume.
+- Credits: one shared balance for the whole team. ${CREDIT_RULES_TEXT.join(" ")} Data you already bought can be reused and re-exported free. Calling (the dialer) is billed separately from credits.
+- Creating a list from scratch finds companies that match the Target Profile, up to 1,000 per batch (click Find more accounts for another batch), and scores each one. It stops when the team runs out of credits. Lists from the same Target Profile never repeat companies. If a list stops before it finishes it is saved as a Draft; open it and click Resume.
 - Builds run in the background; you can leave the page. Results appear under Data Building > Lists.
 - Job titles are searched in rank order. If a company has nobody with a title, Harvin finds the closest person who handles that job (e.g. a CTO or VP Engineering for Head of Technology).
 - "Not scored" means no fit score yet; "Not available" means Harvin found nothing for that field.
 - Exclusions apply to every build and to Discover.
-- Signals: on a company (Target List Signals column, or the company page) click Monitor to track hiring, layoff, M&A, funding and expansion news. Harvin checks it every day. It costs 20 credits per company per month however many signals are found, renews on the 1st, and can be stopped any time; signals already found stay visible after stopping. If the team runs out of credits at renewal, monitoring pauses.
+- Signals (Growth plan and above): on a company (Target List Signals column, or the company page) click Monitor to track hiring, layoff, M&A, funding and expansion news. Harvin checks it every day. It costs ${CREDIT_RATES.signalMonitorMonth} credits per company per month however many signals are found, renews on the 1st, and can be stopped any time; signals already found stay visible after stopping. If the team runs out of credits at renewal, monitoring pauses.
 - Email and phone reveals search Harvin's own database first, then verified sources, then a deep search. A reveal can show 'Searching deeper' for up to a few minutes; you're only charged if it's found.
 - To find people for one company that a build missed, open the build, tick the company and click Find people.
 - To get LinkedIn details (headline, past company, education, job change) for an older build, open it and click Get LinkedIn details.
 - Calls with the Harvin team are requested by raising a ticket (Request a call). The team emails a meeting link to the user's login email and posts it on the ticket.
-- Plans and credit packs are bought from Account & Billing (sidebar) > Manage Subscription (SDR head only). Monthly plan credits reset on the 1st; purchased credits never expire and are used after monthly credits. To switch plans, cancel the current one first.
+- Plans: Free (${FREE_PLAN.credits} credits once, ${PREVIEW_COMPANIES} companies previewed per search, ${FREE_PLAN.freeReveals} free contact reveals, 1 seat, no export); ${PAID_TIERS.map((t) => `${t.name} at $${t.monthlyUsd}/month, or $${t.annualUsd}/month billed yearly, with ${(t.credits || 0).toLocaleString()} credits a month`).join("; ")}; and Enterprise (talk to sales). Every paid plan has unlimited seats. Growth adds 3 Company Profiles, Enrich Column and Signals. Annual plans get all credits up front.
+- Plans and credit packs are bought from Account & Billing (sidebar) > Manage Subscription (SDR head only). Monthly plan credits roll over for one month, then expire. Credit packs (${CREDIT_PACK.credits.toLocaleString()} credits for $${CREDIT_PACK.priceUsd}) are for paid plans and last ${CREDIT_PACK.months} months. Plan changes apply from the next billing date; cancelling moves the workspace to Free at the end of the period.
 - Tickets (Request a call, Report a problem, Billing) are tracked in the Tickets tab of this chat window.
 - Never mention Smartlead, Instantly, Apollo, Blitz or other vendors by name; Harvin does it in-house.
 `;

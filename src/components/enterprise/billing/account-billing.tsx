@@ -2,6 +2,7 @@
 
 import { withBase } from "@/lib/base-path";
 import { money } from "@/lib/billing/currency";
+import { tierOfKey } from "@/lib/enterprise/pricing";
 import { useEffect, useState } from "react";
 import { BarChart3, CheckCircle2, CreditCard, FileText, Loader2, MapPin, Receipt, Settings, Smartphone, Wallet, Landmark } from "lucide-react";
 import { Button, Card, cx } from "@/components/enterprise/head/kit";
@@ -12,9 +13,10 @@ type Instrument = { method: string; last4: string; network: string; type: string
 type Address = { name: string; company: string; email: string; gstin: string; line1: string; line2: string; city: string; state: string; pincode: string; country: string };
 type Payment = { id: string; status: string; amount: number; currency?: string; label: string; at: string; mode: string; error: string };
 type Summary = {
-  configured: boolean; mode: string; seats: number; companyName: string;
-  wallet: { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number };
-  subscription: { planId: string; plan: { name: string; interval: string; price: number; credits: number; seats: number }; status: string; cancelAtEnd: boolean; currentEnd: string | null } | null;
+  configured: boolean; mode: string; seats: number; companyName: string; currency?: string;
+  wallet: { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; rolloverLeft?: number; packsLeft?: number; permanentLeft?: number; lots?: Array<{ id: string; left: number; expiresAt: string; source: string }>; freeReveals?: number };
+  tier?: string;
+  subscription: { planId: string; plan: { name: string; interval: string; price: number; credits: number; seats: number; currency?: string }; status: string; cancelAtEnd: boolean; currentEnd: string | null } | null;
   currentPlan: { name: string; description: string; features: string[]; credits: number; seats: number } | null;
   payments: Payment[]; address: Address | null; paymentMethod: Instrument | null; payer: { name: string; email: string };
 };
@@ -22,6 +24,7 @@ type Usage = { loading: boolean; error: string; total: number; active: number; e
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
 const nextReset = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 1).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
+const isIndia = (c: string) => /^india$/i.test(String(c || "").trim());
 const EMPTY_ADDRESS: Address = { name: "", company: "", email: "", gstin: "", line1: "", line2: "", city: "", state: "", pincode: "", country: "India" };
 const inputCls = "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:outline-none focus:border-[#C94C1E]";
 
@@ -141,19 +144,23 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
 
   const sub = data.subscription;
   const w = data.wallet;
-  const planName = sub ? sub.plan.name : "Free";
-  const blurb = sub ? data.currentPlan?.description || "" : "Get started with Harvin. Upgrade any time for more credits.";
-  const status = !sub ? { tone: "slate" as const, text: "Free" }
+  const tier = tierOfKey(data.tier);
+  const planName = sub ? sub.plan.name : tier.name;
+  const blurb = sub ? data.currentPlan?.description || "" : tier.key === "free" ? "Get started with Harvin. Upgrade any time to see every company and export." : tier.blurb;
+  const status = !sub ? { tone: "slate" as const, text: tier.key === "free" ? "Free" : "Custom" }
     : sub.cancelAtEnd ? { tone: "amber" as const, text: "Cancels at period end" }
     : sub.status === "active" ? { tone: "green" as const, text: "Active" }
     : sub.status === "authenticated" ? { tone: "blue" as const, text: "Starting" }
     : sub.status === "pending" ? { tone: "amber" as const, text: "Payment due" }
     : { tone: "red" as const, text: "Payment failed" };
   const includes = [
-    `${(sub ? sub.plan.credits : w.monthlyAllowance).toLocaleString()} credits every month`,
-    `${(sub && sub.plan.seats ? sub.plan.seats : data.seats).toLocaleString()} team seats`,
-    ...(sub ? data.currentPlan?.features || [] : []),
-  ];
+    sub ? (sub.plan.interval === "yearly" ? `${sub.plan.credits.toLocaleString()} credits a year, all up front` : `${sub.plan.credits.toLocaleString()} credits every month`)
+      : tier.key === "free" ? `${tier.credits?.toLocaleString()} credits, once` : `${w.monthlyAllowance.toLocaleString()} credits every month`,
+    tier.seats === null ? "Unlimited seats" : `${tier.seats} seat`,
+    ...(sub ? data.currentPlan?.features || [] : tier.inclusions),
+  ].filter((f, i, all) => all.indexOf(f) === i);
+  const lotsLeft = w.packsLeft ?? 0;
+  const soonest = (w.lots || [])[0];
   const used = Math.max(0, w.monthlyAllowance - w.allowanceLeft);
   const usedPct = w.monthlyAllowance ? Math.round((used / w.monthlyAllowance) * 100) : 0;
   const paid = data.payments;
@@ -202,7 +209,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                 <p className="text-[12px] font-medium uppercase tracking-wide text-slate-500">Current plan</p>
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h4 className="text-[26px] leading-tight font-bold text-slate-900">{planName}</h4>
-                  <p className="whitespace-nowrap text-[18px] font-semibold text-slate-900 tabular-nums">{money(sub ? sub.plan.price : 0)}<span className="text-[13px] font-medium text-slate-500"> / {per}</span></p>
+                  <p className="whitespace-nowrap text-[18px] font-semibold text-slate-900 tabular-nums">{money(sub ? sub.plan.price : 0, sub?.plan.currency || data.currency || "USD")}<span className="text-[13px] font-medium text-slate-500"> / {per}</span></p>
                 </div>
                 {blurb && <p className="mt-1 text-[13.5px] text-slate-500">{blurb}</p>}
               </div>
@@ -250,8 +257,8 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
               </div>
               <div className="mt-4 grid grid-cols-1 @min-[480px]:grid-cols-3 gap-2.5">
                 {stat("Monthly left", w.allowanceLeft.toLocaleString(), `${100 - Math.min(100, usedPct)}% remaining`)}
-                {stat("Purchased", w.topupLeft.toLocaleString(), "Never expire")}
-                {stat("Included", w.monthlyAllowance.toLocaleString(), `per ${per}`)}
+                {w.rolloverLeft ? stat("Rolled over", w.rolloverLeft.toLocaleString(), "Used first, expire this month") : stat("Included", w.monthlyAllowance.toLocaleString(), `per ${per}`)}
+                {stat("Packs & annual", lotsLeft.toLocaleString(), soonest ? `Next expiry ${new Date(soonest.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : (w.permanentLeft ? `${w.permanentLeft.toLocaleString()} bonus, never expire` : "Packs last 12 months"))}
               </div>
               <div className="mt-auto pt-5"><Button icon={Settings} onClick={openPlans}>Buy Credits</Button></div>
             </>
@@ -336,8 +343,8 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
               <div className="space-y-3">
                 <p className="text-[14px] font-semibold text-slate-900 flex items-center gap-2"><MapPin size={16} className="text-slate-500" />Billing Address</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {([["name", "Full name"], ["company", "Company name"], ["email", "Billing email"], ["gstin", "GSTIN (optional)"]] as const).map(([k, l]) => (
-                    <input key={k} aria-label={l} placeholder={l} className={inputCls} value={editAddr[k]} onChange={(e) => setEditAddr({ ...editAddr, [k]: e.target.value })} />
+                  {([["name", "Full name"], ["company", "Company name"], ["email", "Billing email"], ["gstin", "GSTIN"]] as const).filter(([k]) => k !== "gstin" || isIndia(editAddr.country)).map(([k, l]) => (
+                    <input key={k} aria-label={l} placeholder={l} className={cx(inputCls, k === "gstin" && "uppercase", k === "email" && !isIndia(editAddr.country) && "sm:col-span-2")} value={editAddr[k]} onChange={(e) => setEditAddr({ ...editAddr, [k]: k === "gstin" ? e.target.value.toUpperCase() : e.target.value })} />
                   ))}
                   <input aria-label="Address line 1" placeholder="Address line 1" className={cx(inputCls, "sm:col-span-2")} value={editAddr.line1} onChange={(e) => setEditAddr({ ...editAddr, line1: e.target.value })} />
                   <input aria-label="Address line 2" placeholder="Address line 2 (optional)" className={cx(inputCls, "sm:col-span-2")} value={editAddr.line2} onChange={(e) => setEditAddr({ ...editAddr, line2: e.target.value })} />
@@ -355,13 +362,17 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
               <div className="flex items-start gap-3">
                 <MapPin size={18} className="text-slate-500 mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[14px] font-semibold text-slate-900">Billing Address</p>
+                  <p className="text-[14px] font-semibold text-slate-900 flex flex-wrap items-center gap-2">Billing Address
+                    {a && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{isIndia(a.country) ? "India · GST" : "International"}</span>}
+                  </p>
                   {a ? (
                     <p className="mt-0.5 text-[13px] text-slate-600 leading-relaxed">
                       {a.name}{a.company && <span className="block">{a.company}</span>}
-                      <span className="block">{[a.line1, a.line2].filter(Boolean).join(", ")}</span>
-                      <span className="block">{[a.city, a.state].filter(Boolean).join(", ")}{a.pincode ? ` – ${a.pincode}` : ""}{a.country ? `, ${a.country}` : ""}</span>
+                      {a.email && <span className="block">{a.email}</span>}
+                      {(a.line1 || a.line2) && <span className="block">{[a.line1, a.line2].filter(Boolean).join(", ")}</span>}
+                      {[a.city, a.state, a.pincode, a.country].some(Boolean) && <span className="block">{[a.city, a.state].filter(Boolean).join(", ")}{a.pincode ? ` – ${a.pincode}` : ""}{a.country ? `${a.city || a.state || a.pincode ? ", " : ""}${a.country}` : ""}</span>}
                       {a.gstin && <span className="block">GSTIN {a.gstin}</span>}
+                      {!a.line1 && <span className="mt-1 block text-[12.5px] text-amber-700">Add your street address so it shows on receipts.</span>}
                     </p>
                   ) : (
                     <p className="mt-0.5 text-[13px] text-slate-500">Add your address and GSTIN to show them on receipts.</p>

@@ -1,28 +1,95 @@
 export const CREDIT_RATES = {
   findCompanies: 0,
   findLeads: 0,
-  leadExport: 1,
-  accountExport: 1,
-  premiumField: 1,
-  premiumFieldHigh: 2,
+  targetProfile: 0,
+  companyResearch: 2,
+  standardField: 1,
+  deepField: 3,
   verifiedEmail: 3,
   phone: 20,
-  signalMonitorMonth: 20,
-  targetProfile: 0,
+  leadExport: 1,
+  accountExport: 0,
+  signalMonitorMonth: 5,
 } as const;
 
-export const FREE_PLAN = { credits: 180, runCredits: 150, previewAccounts: 25 } as const;
+export const PREVIEW_COMPANIES = 25;
+export const FREE_LEADS_PER_COMPANY = 3;
 
-export type PlanTier = { key: "basic" | "growth" | "scale"; name: string; priceUsd: number; credits: number; emailSends: number; recommended?: boolean; audience: string };
+export const FREE_PLAN = { credits: 250, previewAccounts: PREVIEW_COMPANIES, freeReveals: 10, seats: 1, discoverAccounts: 150 } as const;
+
+export const CREDIT_PACK = { id: "pack_2500", name: "2,500 credits", credits: 2_500, priceUsd: 59, months: 12 } as const;
+
+export type TierKey = "free" | "starter" | "growth" | "enterprise";
+
+export type Feature =
+  | "researchFields"
+  | "enrichColumn"
+  | "dataEnrichment"
+  | "csvExport"
+  | "signals"
+  | "crmSync"
+  | "clientWorkspaces"
+  | "perPersonLimits"
+  | "sso"
+  | "creditPacks";
+
+export type PlanTier = {
+  key: TierKey; name: string; monthlyUsd: number | null; annualUsd: number | null; credits: number | null;
+  profiles: number | null; seats: number | null; features: Feature[]; highlight?: boolean; blurb: string; bestFor: string; inclusions: string[];
+};
+
+const STARTER: Feature[] = ["researchFields", "dataEnrichment", "csvExport", "perPersonLimits", "creditPacks"];
+const GROWTH: Feature[] = [...STARTER, "enrichColumn", "signals", "crmSync"];
+const ENTERPRISE: Feature[] = [...GROWTH, "clientWorkspaces", "sso"];
 
 export const PLAN_TIERS: PlanTier[] = [
-  { key: "basic", name: "Basic", priceUsd: 99, credits: 250, emailSends: 10_000, audience: "Small teams starting with Harvin" },
-  { key: "growth", name: "Growth", priceUsd: 249, credits: 750, emailSends: 50_000, recommended: true, audience: "Teams building larger sales pipelines" },
-  { key: "scale", name: "Scale", priceUsd: 499, credits: 1_500, emailSends: 150_000, audience: "Higher-volume sales development" },
+  {
+    key: "free", name: "Free", monthlyUsd: 0, annualUsd: 0, credits: FREE_PLAN.credits, profiles: 1, seats: FREE_PLAN.seats, features: [],
+    blurb: `See ${PREVIEW_COMPANIES} companies your database misses, with the reasons each one fits.`, bestFor: "Seeing what Harvin AI finds",
+    inclusions: ["Company Profile", `Discovery previews (${PREVIEW_COMPANIES} companies per search)`, `${FREE_PLAN.freeReveals} free contact reveals`, "No CSV export"],
+  },
+  {
+    key: "starter", name: "Starter", monthlyUsd: 99, annualUsd: 79, credits: 5_000, profiles: 1, seats: null, features: STARTER,
+    blurb: "Everything one person needs to build and work a list each month.", bestFor: "One SDR or founder, or a small team working one market",
+    inclusions: ["Unlimited seats", "Full research and Company Fit", "People Search & Contacts", "Data Enrichment (upload lists)", "CSV export"],
+  },
+  {
+    key: "growth", name: "Growth", monthlyUsd: 349, annualUsd: 279, credits: 20_000, profiles: 3, seats: null, features: GROWTH, highlight: true,
+    blurb: "Shared lists, CRM and sequencer sync, and room to research more.", bestFor: "A sales team with a CRM and sequencer",
+    inclusions: ["Everything in Starter", "3 Company Profiles", "Enrich Column", "Signals", "CRM and sequencer sync"],
+  },
+  {
+    key: "enterprise", name: "Enterprise", monthlyUsd: null, annualUsd: null, credits: null, profiles: null, seats: null, features: ENTERPRISE,
+    blurb: "Custom credits, unlimited Company Profiles, SSO, onboarding and your first list built with you.", bestFor: "Larger teams, agencies and annual commitments",
+    inclusions: ["Everything in Growth", "Custom credits", "Unlimited Company Profiles", "Client workspaces", "SSO", "Guided onboarding", "First list built with you"],
+  },
 ];
 
+export const PAID_TIERS = PLAN_TIERS.filter((t) => t.monthlyUsd);
+
+export const tierOfKey = (k: string | undefined | null): PlanTier => PLAN_TIERS.find((t) => t.key === k) || PLAN_TIERS[PLAN_TIERS.length - 1];
+
+export const hasFeature = (tier: TierKey, f: Feature) => tierOfKey(tier).features.includes(f);
+
+export const minTierFor = (f: Feature): PlanTier => PLAN_TIERS.find((t) => t.features.includes(f)) || PLAN_TIERS[PLAN_TIERS.length - 1];
+
+export const FEATURE_LABEL: Record<Feature, string> = {
+  researchFields: "Research fields",
+  enrichColumn: "Enrich Column",
+  dataEnrichment: "Data Enrichment (upload lists)",
+  csvExport: "CSV export",
+  signals: "Signals",
+  crmSync: "CRM and sequencer sync",
+  clientWorkspaces: "Client workspaces",
+  perPersonLimits: "Per-person credit limits",
+  sso: "SSO",
+  creditPacks: "Credit packs",
+};
+
 export const CREDIT_RULES_TEXT = [
-  "Finding companies and leads is included.",
-  `Credits are used only when Harvin returns paid data or monitoring: ${CREDIT_RATES.verifiedEmail} for a verified email, ${CREDIT_RATES.phone} for a direct/mobile phone, ${CREDIT_RATES.premiumField} per premium company field (${CREDIT_RATES.premiumFieldHigh} for store count and funding stage), ${CREDIT_RATES.accountExport} per exported company, ${CREDIT_RATES.leadExport} per exported lead without purchased contact data, and ${CREDIT_RATES.signalMonitorMonth} per company/month for signal monitoring.`,
-  "Failed lookups and re-exports are not charged.",
+  `Discovery previews (up to ${PREVIEW_COMPANIES} companies per search, with fit reasons) and up to ${FREE_LEADS_PER_COMPANY} decision-makers per company are free.`,
+  `A company researched and scored for Company Fit uses ${CREDIT_RATES.companyResearch} credits. A standard research field (category, business model, funding, tech stack, revenue estimate) uses ${CREDIT_RATES.standardField} per company, and a deep-research field (store count, monthly active users, location count, countries served) ${CREDIT_RATES.deepField}.`,
+  `A work email found uses ${CREDIT_RATES.verifiedEmail} credits and a phone number ${CREDIT_RATES.phone}, only when found. Invalid contacts are refunded automatically.`,
+  `Researched companies, and people with a revealed email or phone, export free. A person exported without a revealed contact uses ${CREDIT_RATES.leadExport} credit, once. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,
+  "Monthly plan credits roll over for one month, then expire. Annual plans receive all credits up front. Credit packs last 12 months.",
 ];

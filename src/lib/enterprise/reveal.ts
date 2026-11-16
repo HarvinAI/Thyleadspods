@@ -1,8 +1,8 @@
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import ContactDirectory from "@/lib/models/contact-directory";
-import { CreditWallet, RevealRecord } from "@/lib/models/reveal-credits";
-import { availableFor, recordSpend, releaseFor, reserveFor } from "@/lib/enterprise/credit-allocation";
+import { RevealRecord } from "@/lib/models/reveal-credits";
+import { DEFAULT_ALLOWANCE, refundCredits, refundParts, returnFreeReveal, spend, spendExactly, spendUpTo, takeFreeReveal, walletOf, type Parts } from "@/lib/enterprise/wallet";
 import { normDomain } from "@/lib/enterprise/build-fields";
 import { pipecornReady, pipecornResult, pipecornStart } from "@/lib/enterprise/pipecorn";
 import { signalhireFind, signalhireReady } from "@/lib/enterprise/signalhire";
@@ -10,6 +10,7 @@ import { signalhireFind, signalhireReady } from "@/lib/enterprise/signalhire";
 import { contactKeyOf, costOf, linkedinKey, nameKey, splitName, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
 export { contactKeyOf, costOf, linkedinKey, nameKey, splitName };
+export { DEFAULT_ALLOWANCE, refundCredits, spendExactly, spendUpTo, walletOf };
 export type { RevealInput, RevealKind };
 
 export type RevealResult = {
@@ -17,81 +18,35 @@ export type RevealResult = {
   value: string; credits: number; balance: number; message: string; source?: string;
 };
 
-export const DEFAULT_ALLOWANCE = 500;
 const NOT_FOUND_TTL = 30 * 86_400_000;
 const PHONE_PENDING_TTL = 60 * 60_000;
 const PHONE_INLINE_WAIT = 40_000;
 const EMAIL_INLINE_WAIT = 30_000;
-const periodKey = () => new Date().toISOString().slice(0, 7);
 
-export async function walletOf(companyId: string, actor = "") {
+type Paid = { freeReveal?: boolean; parts?: Parts | null; fromAllowance?: number; fromTopup?: number };
+
+async function giveBack(companyId: string, paid: Paid, actor = "") {
+  if (paid.freeReveal) { await returnFreeReveal(companyId); return; }
+  await refundParts(companyId, paid.parts, { fromAllowance: paid.fromAllowance || 0, fromTopup: paid.fromTopup || 0 }, actor);
+}
+
+export async function refundInvalidContact(opts: { kind: RevealKind; value: string; companyId?: string; reason: string }): Promise<number> {
   await connectDB();
-  const key = periodKey();
-  let w = await CreditWallet.findOne({ companyId }).lean<{ monthlyAllowance: number; periodKey: string; allowanceLeft: number; topupLeft: number } | null>();
-  if (!w) {
-    await CreditWallet.updateOne({ companyId }, { $setOnInsert: { companyId, monthlyAllowance: DEFAULT_ALLOWANCE, periodKey: key, allowanceLeft: DEFAULT_ALLOWANCE, topupLeft: 0 } }, { upsert: true });
-    w = await CreditWallet.findOne({ companyId }).lean();
-  } else if (w.periodKey !== key) {
-    await CreditWallet.updateOne({ companyId, periodKey: w.periodKey }, { $set: { periodKey: key, allowanceLeft: w.monthlyAllowance } });
-    w = await CreditWallet.findOne({ companyId }).lean();
+  const value = opts.kind === "email" ? String(opts.value || "").toLowerCase().trim() : String(opts.value || "").trim();
+  if (!value) return 0;
+  const q: Record<string, unknown> = { kind: opts.kind, value, status: "revealed" };
+  if (opts.companyId) q.companyId = opts.companyId;
+  const recs = await RevealRecord.find(q).limit(50).lean<Array<{ _id: unknown; companyId: string; contactKey: string; credits: number; fromAllowance: number; fromTopup: number; parts?: Parts | null; freeReveal?: boolean; actor?: string }>>();
+  let n = 0;
+  for (const r of recs) {
+    const claimed = await RevealRecord.updateOne({ _id: r._id, status: "revealed" }, { $set: { status: "invalid", refundedAt: new Date(), token: "" } });
+    if (claimed.modifiedCount !== 1) continue;
+    if (r.credits > 0 || r.freeReveal) await giveBack(r.companyId, r, r.actor || "");
+    n += 1;
   }
-  const allowance = w?.monthlyAllowance ?? DEFAULT_ALLOWANCE;
-  const allowanceLeft = w?.allowanceLeft ?? 0;
-  const topupLeft = w?.topupLeft ?? 0;
-  const teamBalance = allowanceLeft + topupLeft;
-  const balance = actor ? await availableFor(companyId, actor, teamBalance) : teamBalance;
-  return { monthlyAllowance: allowance, allowanceLeft, topupLeft, balance, teamBalance, periodKey: key };
-}
-
-async function spend(companyId: string, amount: number, actor = ""): Promise<{ ok: boolean; fromAllowance: number; fromTopup: number }> {
-  const none = { ok: false, fromAllowance: 0, fromTopup: 0 };
-  if (!(await reserveFor(companyId, actor, amount, (await walletOf(companyId)).teamBalance))) return none;
-  const paid = await spendTeam(companyId, amount);
-  if (!paid.ok) await releaseFor(companyId, actor, amount);
-  else await recordSpend(companyId, actor, amount, periodKey());
-  return paid;
-}
-
-async function spendTeam(companyId: string, amount: number): Promise<{ ok: boolean; fromAllowance: number; fromTopup: number }> {
-  for (let i = 0; i < 4; i++) {
-    const w = await walletOf(companyId);
-    if (w.balance < amount) return { ok: false, fromAllowance: 0, fromTopup: 0 };
-    const fromAllowance = Math.min(w.allowanceLeft, amount);
-    const fromTopup = amount - fromAllowance;
-    const r = await CreditWallet.updateOne(
-      { companyId, periodKey: w.periodKey, allowanceLeft: w.allowanceLeft, topupLeft: w.topupLeft },
-      { $inc: { allowanceLeft: -fromAllowance, topupLeft: -fromTopup } },
-    );
-    if (r.modifiedCount === 1) return { ok: true, fromAllowance, fromTopup };
-  }
-  return { ok: false, fromAllowance: 0, fromTopup: 0 };
-}
-
-export async function spendUpTo(companyId: string, amount: number, actor = ""): Promise<number> {
-  if (amount <= 0) return 0;
-  for (let i = 0; i < 4; i++) {
-    const w = await walletOf(companyId, actor);
-    const n = Math.min(amount, w.balance);
-    if (n <= 0) return 0;
-    const s = await spend(companyId, n, actor);
-    if (s.ok) return n;
-  }
-  return 0;
-}
-
-async function refund(companyId: string, fromAllowance: number, fromTopup: number, actor = "") {
-  await CreditWallet.updateOne({ companyId }, { $inc: { allowanceLeft: fromAllowance, topupLeft: fromTopup } });
-  await releaseFor(companyId, actor, fromAllowance + fromTopup);
-  await recordSpend(companyId, actor, -(fromAllowance + fromTopup), periodKey());
-}
-
-export async function spendExactly(companyId: string, amount: number, actor = ""): Promise<{ ok: boolean; fromAllowance: number; fromTopup: number }> {
-  if (amount <= 0) return { ok: true, fromAllowance: 0, fromTopup: 0 };
-  return spend(companyId, amount, actor);
-}
-
-export async function refundCredits(companyId: string, fromAllowance: number, fromTopup: number, actor = "") {
-  if (fromAllowance > 0 || fromTopup > 0) await refund(companyId, fromAllowance, fromTopup, actor);
+  if (opts.kind === "email") await ContactDirectory.updateMany({ email: value }, { $set: { emailStatus: "invalid", emailNotFoundAt: null } });
+  else await ContactDirectory.updateMany({ phone: value }, { $set: { phone: "", phoneNotFoundAt: new Date() } });
+  return n;
 }
 
 type DirDoc = { key: string; email?: string; emailStatus?: string; phone?: string; title?: string; employeeCount?: string; emailNotFoundAt?: Date | null; phoneNotFoundAt?: Date | null; company?: string };
@@ -209,11 +164,16 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   const employees = input.employeeCount || hit?.employeeCount || dir.find((d) => d.employeeCount)?.employeeCount || "";
 
   const charge = async (value: string, source: string) => {
-    const credits = costOf(kind);
-    const s = await spend(companyId, credits, actor);
-    if (!s.ok) return out("no_credits", "", credits, `This needs ${credits} credits and you have ${(await walletOf(companyId, actor)).balance} left this month.`, (await walletOf(companyId, actor)).balance);
-    await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "revealed", value, credits, fromAllowance: s.fromAllowance, fromTopup: s.fromTopup, source, token: "" } }, { upsert: true });
-    return out("revealed", value, credits, "", (await walletOf(companyId, actor)).balance, source);
+    const price = costOf(kind);
+    if (prior?.status === "invalid" && String(prior.value || "").toLowerCase() === value.toLowerCase()) {
+      return out("not_found", "", 0, kind === "email" ? "The only email found for this person bounced before. No credits used." : "The only phone number found for this person was invalid. No credits used.", (await walletOf(companyId, actor)).balance);
+    }
+    const free = await takeFreeReveal(companyId);
+    const s = free ? null : await spend(companyId, price, actor);
+    if (s && !s.ok) return out("no_credits", "", price, `This needs ${price} credits and you have ${(await walletOf(companyId, actor)).balance} left.`, (await walletOf(companyId, actor)).balance);
+    const credits = free ? 0 : price;
+    await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "revealed", value, credits, fromAllowance: s?.fromAllowance || 0, fromTopup: s?.fromTopup || 0, parts: s?.parts || null, freeReveal: free, source, token: "" } }, { upsert: true });
+    return out("revealed", value, credits, free ? "Used one of your free reveals." : "", (await walletOf(companyId, actor)).balance, source);
   };
 
   if (hit) return charge(kind === "email" ? String(hit.email) : String(hit.phone), "database");
@@ -224,7 +184,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   }
 
   const estimate = costOf(kind);
-  if (wallet.balance < estimate) return out("no_credits", "", estimate, `This needs ${estimate} credits and you have ${wallet.balance} left this month.`, wallet.balance);
+  if (wallet.balance < estimate && wallet.freeReveals <= 0) return out("no_credits", "", estimate, `This needs ${estimate} credits and you have ${wallet.balance} left.`, wallet.balance);
 
   const blitz = kind === "email" ? await blitzEmail(input.linkedin || "") : await blitzPhone(input.linkedin || "");
   const blitzValue = "email" in blitz ? blitz.email : blitz.phone;
@@ -245,20 +205,21 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     return charge(sh.value, "signalhire");
   };
   if (!pipecornReady()) return lastLayer();
-  const held = await spend(companyId, estimate, actor);
-  if (!held.ok) return out("no_credits", "", estimate, `This needs ${estimate} credits and you have ${(await walletOf(companyId, actor)).balance} left this month.`, (await walletOf(companyId, actor)).balance);
+  const heldFree = await takeFreeReveal(companyId);
+  const held = heldFree ? { ok: true, fromAllowance: 0, fromTopup: 0, parts: null as Parts | null } : await spend(companyId, estimate, actor);
+  if (!held.ok) return out("no_credits", "", estimate, `This needs ${estimate} credits and you have ${(await walletOf(companyId, actor)).balance} left.`, (await walletOf(companyId, actor)).balance);
   const { first, last } = splitName(input);
   const job = await pipecornStart(kind, { first, last, domain: normDomain(input.domain || ""), company: input.company || "", linkedin: input.linkedin || "" });
   if (!job.id) {
-    await refund(companyId, held.fromAllowance, held.fromTopup, actor);
+    await giveBack(companyId, { freeReveal: heldFree, parts: held.parts, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup }, actor);
     return job.error === "not enough to search" || signalhireReady() ? lastLayer() : out("error", "", 0, "The lookup service didn't respond. Try again in a minute; no credits used.", (await walletOf(companyId, actor)).balance);
   }
   const token = crypto.randomBytes(18).toString("hex");
-  await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "pending", value: "", credits: estimate, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup, source: "pipecorn", token, providerId: job.id } }, { upsert: true });
+  await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "pending", value: "", credits: heldFree ? 0 : estimate, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup, parts: held.parts, freeReveal: heldFree, source: "pipecorn", token, providerId: job.id } }, { upsert: true });
   const settled = await awaitProvider(token, kind, job.id, opts.wait ?? (kind === "email" ? EMAIL_INLINE_WAIT : PHONE_INLINE_WAIT));
   if (settled === "found") {
     const rec = await RevealRecord.findOne({ companyId, contactKey: key, kind }).select("value").lean<{ value?: string } | null>();
-    return out("revealed", rec?.value || "", estimate, "", (await walletOf(companyId, actor)).balance, "pipecorn");
+    return out("revealed", rec?.value || "", heldFree ? 0 : estimate, heldFree ? "Used one of your free reveals." : "", (await walletOf(companyId, actor)).balance, "pipecorn");
   }
   if (settled === "not_found") return out("not_found", "", 0, kind === "email" ? "No email found for this person. No credits used." : "No phone number found. No credits used.", (await walletOf(companyId, actor)).balance);
   return out("pending", "", estimate, "Still checking. It shows here if it's found, and you're only charged then.", (await walletOf(companyId, actor)).balance);
@@ -280,7 +241,7 @@ async function settleProvider(token: string, kind: RevealKind, id: string): Prom
   const none: RevealCompletion = { handled: false, companyId: "", projectId: "", kind, value: "", input: {} };
   const res = await pipecornResult(id, kind);
   if (res.status === "pending" || res.status === "error") return none;
-  const rec = await RevealRecord.findOne({ token, kind, status: "pending" }).lean<{ companyId: string; projectId: string; contactKey: string; fromAllowance: number; fromTopup: number; name: string; title: string; company: string; domain: string; linkedin: string; actor?: string } | null>();
+  const rec = await RevealRecord.findOne({ token, kind, status: "pending" }).lean<{ companyId: string; projectId: string; contactKey: string; fromAllowance: number; fromTopup: number; parts?: Parts | null; freeReveal?: boolean; name: string; title: string; company: string; domain: string; linkedin: string; actor?: string } | null>();
   if (!rec) return none;
   const input: RevealInput = { name: rec.name, title: rec.title, company: rec.company, domain: rec.domain, linkedin: rec.linkedin };
   if (res.status === "not_found") {
@@ -296,7 +257,7 @@ async function settleProvider(token: string, kind: RevealKind, id: string): Prom
   }
   const claimed = await RevealRecord.updateOne({ token, status: "pending" }, { $set: { status: "not_found", credits: 0, token: "" } });
   if (claimed.modifiedCount !== 1) return none;
-  await refund(rec.companyId, rec.fromAllowance, rec.fromTopup, rec.actor || "");
+  await giveBack(rec.companyId, rec, rec.actor || "");
   await ContactDirectory.updateOne({ key: rec.contactKey }, { $set: kind === "email" ? { emailNotFoundAt: new Date(), emailCheckedAt: new Date() } : { phoneNotFoundAt: new Date(), phoneCheckedAt: new Date() } });
   return { handled: true, companyId: rec.companyId, projectId: rec.projectId, kind, value: "", input };
 }
@@ -325,10 +286,10 @@ export async function pollPendingPhones(): Promise<number> {
 export async function expirePendingPhones(): Promise<number> {
   await connectDB();
   const stale = await RevealRecord.find({ status: "pending", updatedAt: { $lt: new Date(Date.now() - PHONE_PENDING_TTL) } })
-    .limit(50).lean<Array<{ _id: unknown; companyId: string; contactKey: string; fromAllowance: number; fromTopup: number; actor?: string }>>();
+    .limit(50).lean<Array<{ _id: unknown; companyId: string; contactKey: string; fromAllowance: number; fromTopup: number; parts?: Parts | null; freeReveal?: boolean; actor?: string }>>();
   for (const r of stale) {
     const res = await RevealRecord.updateOne({ _id: r._id, status: "pending" }, { $set: { status: "refunded", credits: 0, token: "" } });
-    if (res.modifiedCount === 1) await refund(r.companyId, r.fromAllowance, r.fromTopup, r.actor || "");
+    if (res.modifiedCount === 1) await giveBack(r.companyId, r, r.actor || "");
   }
   return stale.length;
 }

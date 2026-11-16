@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isFreePlan } from "@/lib/enterprise/free-plan";
+import { FREE_PLAN } from "@/lib/enterprise/pricing";
 import MemberTarget from "@/lib/models/member-target";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { monthKeyOf } from "@/lib/enterprise/member-targets";
@@ -64,6 +66,9 @@ export async function POST(req: NextRequest) {
 
   await connectDB();
   const existing = await UserModel.findOne({ email }).lean<{ email: string; companyId?: string; accountType?: string; role?: string } | null>();
+  if (!(existing && existing.companyId === actor.companyId) && await isFreePlan(actor.companyId)) {
+    return NextResponse.json({ error: `The free plan includes ${FREE_PLAN.seats} seat. Upgrade to any paid plan for unlimited seats.`, code: "upgrade_required" }, { status: 402 });
+  }
   if (existing && existing.companyId && existing.companyId !== actor.companyId) {
     return NextResponse.json({ error: "That person already belongs to another workspace" }, { status: 409 });
   }
