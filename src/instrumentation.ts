@@ -29,6 +29,10 @@ export async function register() {
     const { startHarvestWorker } = await import("@/lib/enterprise/blitz-harvest");
     startHarvestWorker();
   }
+  if ((process.env.TECH_FINDER || "on").toLowerCase() !== "off") {
+    const { startTechFinderWorker } = await import("@/lib/enterprise/tech-finder");
+    startTechFinderWorker();
+  }
   const { startSignalMonitor } = await import("@/lib/enterprise/signal-reveal");
   startSignalMonitor();
   const { startTelephonyWorker } = await import("@/lib/telephony/service");
