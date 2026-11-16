@@ -266,6 +266,16 @@ export default function DataHarvest() {
                         {canStart && <Btn tone="primary" busy={busy === `start:${j.key}`} onClick={() => void act(`start:${j.key}`, { action: "start", key: j.key })}><Play size={12} />{j.status === "idle" ? "Start" : "Resume"}</Btn>}
                         {canPause && <Btn busy={busy === `pause:${j.key}`} onClick={() => void act(`pause:${j.key}`, { action: "pause", key: j.key })}><Pause size={12} />Pause</Btn>}
                         <Btn busy={busy === `probe:${j.key}`} onClick={() => void probe({ key: j.key }, `probe:${j.key}`)} title="Costs at most 1 Blitz record"><Search size={12} />Count</Btn>
+                        <Btn busy={busy === `target:${j.key}`} title={`Change how many companies ${j.label} aims for (max ${n(data.maxTarget)})`}
+                          onClick={() => {
+                            const raw = window.prompt(`New target for ${j.label} (currently ${n(j.target)}, max ${n(data.maxTarget)}):`, String(j.target));
+                            if (raw == null) return;
+                            const t = Math.round(Number(raw.replace(/[,_\s]/g, "")));
+                            if (!Number.isFinite(t) || t < 50 || t > data.maxTarget) { setNotice({ ok: false, text: `Enter a number between 50 and ${n(data.maxTarget)}.` }); return; }
+                            void act(`target:${j.key}`, { action: "target", key: j.key, target: t }, (r) => `${j.label} target set to ${n(Number(r.target))}.${Number(r.reopened) ? " It was finished, so it's now Paused: click Resume to continue." : ""}`);
+                          }}>
+                          Target
+                        </Btn>
                         {j.fetched === 0 && j.status !== "running" && <Btn onClick={() => edit(j)}><Pencil size={12} />Edit</Btn>}
                         {j.status !== "running" && j.fetched > 0 && (
                           <Btn busy={busy === `reset:${j.key}`} onClick={() => { if (window.confirm(`Start ${j.label} over from the first page? Companies already stored stay, but fetching them again uses Blitz records again.`)) void act(`reset:${j.key}`, { action: "reset", key: j.key }, () => `${j.label} reset.`); }}><RotateCcw size={12} />Reset</Btn>
