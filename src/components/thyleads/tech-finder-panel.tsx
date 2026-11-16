@@ -54,7 +54,22 @@ export default function TechFinderPanel({ actor }: { actor: string }) {
     } catch { setErr("Network error"); } finally { setBusy(""); }
   }
 
-  if (!s) return err ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-700">{err}</div> : null;
+  // Always visible: a loading card while the status loads, and the reason if it can't.
+  if (!s) {
+    return (
+      <section className={`rounded-xl border px-4 py-3.5 flex items-start gap-3 ${err ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-white"}`}>
+        <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Cpu size={16} /></span>
+        <div className="flex-1 min-w-0">
+          <p className="text-[14px] font-bold text-slate-900">Tech &amp; keyword finder</p>
+          {err ? (
+            <p className="text-[12.5px] text-rose-700 break-words">{err} <button type="button" onClick={() => void load()} className="ml-1 font-semibold underline">Try again</button></p>
+          ) : (
+            <p className="text-[12.5px] text-slate-500 inline-flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" />Loading…</p>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   const st = s.state;
   const rb = st.rebuild;
