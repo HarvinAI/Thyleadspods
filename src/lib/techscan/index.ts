@@ -82,6 +82,8 @@ export type TechScanOutcome = {
   status: "found" | "none" | "blocked" | "dead" | "failed";
   items: Array<{ name: string; category: string }>;
   error?: string;
+  // Homepage text for keyword enrichment (site-text.js); null when the page couldn't be read.
+  site?: import("./detect-pool").SiteText | null;
 };
 
 const BLOCKED_RE = /vercel security checkpoint|just a moment|checking your browser|captcha|cf-error-details|you have been blocked|attention required/i;
@@ -111,8 +113,11 @@ export async function scanTechDetailed(domain: string): Promise<TechScanOutcome>
   const bodyAt = html.search(/<body[\s>]/i);
   const head = m ? m[0] : bodyAt > 0 ? html.slice(0, bodyAt) : html;
   let techs: Array<{ name?: string; category?: string }>;
+  let site: import("./detect-pool").SiteText | null = null;
   try {
-    techs = await detectInThread({ html: head, headers: resp.headers || {}, scriptSrcs: extractScriptSrcs(head), metaMap: extractMetaMap(head), cookies: "", jsGlobals: {}, networkUrls: [] });
+    const r = await detectInThread({ html: head, headers: resp.headers || {}, scriptSrcs: extractScriptSrcs(head), metaMap: extractMetaMap(head), cookies: "", jsGlobals: {}, networkUrls: [] }, html);
+    techs = r.techs;
+    site = r.site;
   } catch (e) {
     return { status: "failed", items: [], error: (e instanceof Error ? e.message : "detection failed").slice(0, 120) };
   }
@@ -124,5 +129,5 @@ export async function scanTechDetailed(domain: string): Promise<TechScanOutcome>
     seen.add(name.toLowerCase());
     items.push({ name, category: String(t.category || "") });
   }
-  return { status: items.length ? "found" : "none", items: items.slice(0, 60) };
+  return { status: items.length ? "found" : "none", items: items.slice(0, 60), site };
 }

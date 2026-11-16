@@ -9,8 +9,12 @@ import path from "node:path";
 // page) has its thread terminated and replaced.
 
 type Input = { html: string; headers: Record<string, string>; scriptSrcs: string[]; metaMap: Record<string, string>; cookies: string; jsGlobals: Record<string, boolean>; networkUrls: string[] };
-type Out = Array<{ name?: string; category?: string }>;
-type Job = { id: number; input: Input; resolve: (v: Out) => void; reject: (e: Error) => void };
+export type SiteText = {
+  title: string; description: string; ogTitle: string; ogDescription: string; siteName: string; metaKeywords: string[]; lang: string;
+  h1: string[]; h2: string[]; h3: string[]; nav: string[]; ldDescription: string; ldNames: string[]; ldTypes: string[]; ldTopics: string[]; parked: boolean;
+};
+type Out = { techs: Array<{ name?: string; category?: string }>; site: SiteText | null };
+type Job = { id: number; input: Input; html?: string; resolve: (v: Out) => void; reject: (e: Error) => void };
 type Slot = { w: Worker; job: Job | null; timer: ReturnType<typeof setTimeout> | null };
 
 const DETECT_MS = 15_000;
@@ -34,7 +38,7 @@ function spawn(pool: Pool): Slot {
   slot.w.unref();
   slot.w.on("message", (m: { id: number; out?: Out; error?: string }) => {
     if (!slot.job || slot.job.id !== m.id) return;
-    finish(pool, slot, (j) => (m.error ? j.reject(new Error(m.error)) : j.resolve(m.out || [])));
+    finish(pool, slot, (j) => (m.error ? j.reject(new Error(m.error)) : j.resolve(m.out || { techs: [], site: null })));
   });
   const replace = (why: string) => {
     const i = pool.slots.indexOf(slot);
@@ -57,7 +61,7 @@ function next(pool: Pool) {
     const job = pool.queue.shift()!;
     slot.job = job;
     slot.timer = setTimeout(() => (slot as Slot & { replace?: (why: string) => void }).replace?.("detection took too long"), DETECT_MS);
-    slot.w.postMessage({ id: job.id, input: job.input });
+    slot.w.postMessage({ id: job.id, input: job.input, html: job.html });
   }
 }
 
@@ -68,10 +72,11 @@ function pool(): Pool {
   return p;
 }
 
-export function detectInThread(input: Input): Promise<Out> {
+// Detects technologies from input; when the full page html is passed, also extracts its site text (site-text.js).
+export function detectInThread(input: Input, html?: string): Promise<Out> {
   const p = pool();
   return new Promise<Out>((resolve, reject) => {
-    p.queue.push({ id: ++p.seq, input, resolve, reject });
+    p.queue.push({ id: ++p.seq, input, html, resolve, reject });
     next(p);
   });
 }

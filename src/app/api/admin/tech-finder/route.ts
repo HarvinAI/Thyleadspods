@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { actorRole } from "@/lib/execution/access";
 import { harvestDbConfigured } from "@/lib/harvest-db";
-import { pauseTechFinder, setTechFinderConcurrency, startTechFinder, techFinderEnabled, techFinderStatus } from "@/lib/enterprise/tech-finder";
+import { pauseTechFinder, setTechFinderConcurrency, startKeywordRebuild, startTechFinder, techFinderEnabled, techFinderStatus } from "@/lib/enterprise/tech-finder";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(await techFinderStatus());
 }
 
-// { actor, action: "start" | "pause" | "concurrency", concurrency? }
+// { actor, action: "start" | "pause" | "concurrency" | "rebuild", concurrency? }
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const actor = String(body.actor || "");
@@ -26,6 +26,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, note: techFinderEnabled() ? "" : "TECH_FINDER=off is set on the server, so nothing will run until it's removed." });
   }
   if (action === "pause") { await pauseTechFinder(actor); return NextResponse.json({ ok: true }); }
+  if (action === "rebuild") {
+    const r = await startKeywordRebuild(actor);
+    return r.ok ? NextResponse.json({ ok: true }) : bad(r.error || "Couldn't start the rebuild.", 409);
+  }
   if (action === "concurrency") return NextResponse.json({ ok: true, concurrency: await setTechFinderConcurrency(actor, body.concurrency) });
   return bad("Unknown action");
 }
