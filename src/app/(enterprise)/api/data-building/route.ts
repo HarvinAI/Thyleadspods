@@ -674,20 +674,20 @@ const FIT_LABEL: Record<FitBucket, string> = { strong: "High", medium: "Medium",
 const ACCOUNT_META: Col[] = [
   { key: "territory", label: "Territory" }, { key: "signals", label: "Signals" }, { key: "target_profile", label: "Target Profile" },
   { key: "fit_score", label: "Fit Score" }, { key: "fit", label: "Fit" }, { key: "confidence", label: "Confidence" }, { key: "fit_reason", label: "Fit Reason" },
-  { key: "priority", label: "Priority" }, { key: "fit_status", label: "Status" }, { key: "list_stage", label: "Target List Stage" }, { key: "missing_info", label: "Missing Info" },
+  { key: "priority", label: "Priority" }, { key: "fit_status", label: "Status" }, { key: "missing_info", label: "Missing Info" },
   { key: "people", label: "People" }, { key: "contactable", label: "Contactable People" }, { key: "sdr", label: "SDR" }, { key: "account_owner", label: "Owner" },
-  { key: "outreach", label: "Outreach" }, { key: "last_activity", label: "Last Activity" }, { key: "last_activity_detail", label: "Last Activity Detail" },
+  { key: "last_activity", label: "Last Activity" }, { key: "last_activity_detail", label: "Last Activity Detail" },
   { key: "date_added", label: "Date Added" }, { key: "added_to_tal", label: "Added to Target List" },
 ];
 const PEOPLE_META: Col[] = [
-  { key: "status", label: "Status" }, { key: "owner", label: "Owner" }, { key: "source", label: "Source" }, { key: "in_campaign", label: "In Campaign" },
+  { key: "status", label: "Status" }, { key: "owner", label: "Owner" }, { key: "source", label: "Source" },
   { key: "in_tal", label: "In Target List" }, { key: "added_at", label: "Date Added" },
 ];
 const PEOPLE_FIT: Col[] = [{ key: "account_fit_score", label: "Account Fit Score" }, { key: "account_fit", label: "Account Fit" }];
 const LEAD_IN_ACCOUNT: Col[] = prefixLabels([...PERSON_CORE, ...PERSON_CONTACT], "Lead", ["full_name", "first_name", "last_name", "linkedin_url"]);
 const LEAD_META_IN_ACCOUNT: Col[] = [
   { key: "status", label: "Lead Status" }, { key: "owner", label: "Lead Owner" }, { key: "source", label: "Lead Source" },
-  { key: "in_campaign", label: "In Campaign" }, { key: "added_at", label: "Lead Added" },
+  { key: "added_at", label: "Lead Added" },
 ];
 const ACCT_EXTRA_KEYS = new Set(ACCT_EXTRA.map((f) => f.key));
 
@@ -1392,19 +1392,22 @@ async function handlePost(req: NextRequest) {
     if (!EXCLUSION_KINDS.includes(kind)) return bad("Choose where to add these accounts.");
     const raw = (Array.isArray(body.entries) ? body.entries : []).map((x) => String(x || "")).slice(0, 5000);
     const docs = new Map<string, { domain: string; name: string; note: string }>();
+    let noDomain = 0;
     for (const line of raw) {
-      const [first, ...rest] = line.split(/\t|,(?=\s*\S)/).map((x) => x.trim());
-      const k = entryKey(first || "");
+      const cells = line.split(/\t|,(?=\s*\S)/).map((x) => x.trim()).filter(Boolean);
+      const domain = cells.map((x) => entryKey(x)?.domain || "").find(Boolean) || "";
+      if (!domain) { if (cells.length) noDomain += 1; continue; }
+      const k = entryKey(domain);
       if (!k || docs.has(k.key)) continue;
-      const second = rest.find((x) => entryKey(x)?.domain);
-      docs.set(k.key, { domain: k.domain || normalizeDomain(second || ""), name: k.name || (rest[0] && !entryKey(rest[0])?.domain ? rest[0] : ""), note: "" });
+      const name = cells.find((x) => !entryKey(x)?.domain) || "";
+      docs.set(k.key, { domain, name, note: "" });
     }
-    if (docs.size === 0) return bad("Add at least one company name or domain.");
+    if (docs.size === 0) return bad(noDomain ? "Add company domains (e.g. acme.com), not names. The same name can belong to many companies." : "Add at least one company domain.");
     const ops = Array.from(docs.entries()).map(([key, d]) => ({ updateOne: { filter: { companyId: me.companyId, kind, key }, update: { $set: { domain: d.domain, name: d.name }, $setOnInsert: { companyId: me.companyId, kind, key, addedBy: me.name || me.email } }, upsert: true } }));
     const res = await Exclusion.bulkWrite(ops as Parameters<typeof Exclusion.bulkWrite>[0], { ordered: false });
     const label = { customer: "Active customers", existing: "Existing domains", opportunity: "Active Opportunities", dnc: "Do Not Contact", competitor: "Competitors" }[kind];
     await logActivity(me, "dnc", `${plural(docs.size)} added to ${label}`, Array.from(docs.values()).slice(0, 3).map((d) => d.domain || d.name).join(", "));
-    return NextResponse.json({ ok: true, added: res.upsertedCount || 0, message: `${plural(res.upsertedCount || 0)} added to ${label}.${docs.size - (res.upsertedCount || 0) ? ` ${docs.size - (res.upsertedCount || 0)} were already there.` : ""}` });
+    return NextResponse.json({ ok: true, added: res.upsertedCount || 0, message: `${plural(res.upsertedCount || 0)} added to ${label}.${docs.size - (res.upsertedCount || 0) ? ` ${docs.size - (res.upsertedCount || 0)} were already there.` : ""}${noDomain ? ` ${noDomain} line${noDomain === 1 ? "" : "s"} without a domain skipped.` : ""}` });
   }
 
   if (action === "removeExclusion") {

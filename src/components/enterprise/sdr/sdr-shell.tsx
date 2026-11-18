@@ -1,5 +1,6 @@
 "use client";
 
+import { softClick } from "@/lib/enterprise/soft-nav";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
@@ -84,7 +85,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
         if (!navAllowed(modules, item.gate || item.key, "sdr")) return null;
         return (
           <div key={item.key}>
-            <Link href={item.href} title={collapsed ? item.label : undefined} data-tour={`nav-${item.key}`}
+            <Link href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))} title={collapsed ? item.label : undefined} data-tour={`nav-${item.key}`}
               className={cx("relative flex items-center h-11 rounded-xl text-[15px] transition-colors",
                 collapsed ? "justify-center px-0" : "gap-3.5 px-4",
                 on ? "bg-[#7A4A3A]/70 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
@@ -276,7 +277,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
           if (!navAllowed(modules, item.gate || item.key, "sdr")) return null;
           if (collapsed) {
             return (
-              <Link key={item.key} href={item.href} title={item.label}
+              <Link key={item.key} href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))} title={item.label}
                 className={cx("w-full p-2 rounded-lg flex items-center justify-center transition-colors", on ? "bg-[#C94C1E] text-white shadow-sm" : "text-slate-700 hover:bg-slate-100")}>
                 <Icon size={16} />
               </Link>
@@ -284,7 +285,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
           }
           return (
             <div key={item.key}>
-              <Link href={item.href}
+              <Link href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))}
                 className={cx("w-full px-2.5 py-2 rounded-lg text-[13px] flex items-center gap-2 transition-colors",
                   on && !item.subs ? "bg-[#C94C1E] text-white font-semibold shadow-sm" : on ? "text-[#C94C1E] font-semibold" : "text-slate-700 hover:bg-slate-100")}>
                 <Icon size={14} className="shrink-0" /><span className="truncate">{item.label}</span>

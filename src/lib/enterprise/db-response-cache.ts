@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getRedis } from "@/lib/redis";
 
-const FRESH_MS = 60_000;
+const FRESH_MS = 180_000;
 const KEEP_S = 6 * 60 * 60;
 const LOCK_MS = 90_000;
 const MAX_BYTES = 3_000_000;

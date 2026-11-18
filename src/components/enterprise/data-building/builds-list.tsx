@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, FileSpreadsheet, Pencil, Plus, Search, Wand2, X } from "lucide-react";
+import { ChevronRight, FileSpreadsheet, Pencil, Plus, Search, Trash2, Wand2, X } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
-import { fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
+import { Modal, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, EmptyState } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
@@ -23,22 +23,29 @@ const STATUS: Record<string, { label: string }> = {
 
 const keyOpen = (onOpen: () => void) => (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } };
 
+const RUNS_CACHE = new Map<string, Run[]>();
+
 export function useRuns(actor: string, version: number, limit = 20) {
-  const [runs, setRuns] = useState<Run[] | null>(null);
+  const key = `${actor}|${limit}`;
+  const [runs, setRuns] = useState<Run[] | null>(() => RUNS_CACHE.get(key) || (limit < 50 ? RUNS_CACHE.get(`${actor}|50`)?.slice(0, limit) : undefined) || null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!actor) return;
     let off = false;
     fetch(`/api/data-building/builds?view=list&limit=${limit}&actor=${encodeURIComponent(actor)}`, { cache: "no-store" })
-      .then((r) => r.json()).then((j: { runs?: Run[] }) => { if (!off) setRuns(j.runs || []); }).catch(() => { if (!off) setRuns([]); });
+      .then((r) => r.json()).then((j: { runs?: Run[] }) => { if (off) return; const list = j.runs || []; RUNS_CACHE.set(key, list); setRuns(list); }).catch(() => { if (!off) setRuns((r) => r || []); });
     return () => { off = true; };
-  }, [actor, version, limit, tick]);
+  }, [actor, version, limit, tick, key]);
   useEffect(() => {
     if (!runs?.some((r) => r.status === "queued" || r.status === "running")) return;
     const t = window.setTimeout(() => setTick((x) => x + 1), 6000);
     return () => window.clearTimeout(t);
   }, [runs]);
   return runs;
+}
+
+export function forgetRun(id: string) {
+  for (const [k, list] of RUNS_CACHE) RUNS_CACHE.set(k, list.filter((r) => r.id !== id));
 }
 
 const arr = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : []);
@@ -107,7 +114,20 @@ function Criteria({ run }: { run: Run }) {
 }
 
 export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "enrich" | "generate") => void }) {
-  const runs = useRuns(ctx.actor, ctx.version, 50);
+  const fetched = useRuns(ctx.actor, ctx.version, 50);
+  const [gone, setGone] = useState<string[]>([]);
+  const runs = fetched ? fetched.filter((r) => !gone.includes(r.id)) : null;
+  const [doomed, setDoomed] = useState<Run | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  async function remove() {
+    if (!doomed) return;
+    setDeleting(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "delete", id: doomed.id }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setDeleting(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Could not delete this list.");
+    if (r?.ok) { forgetRun(doomed.id); setGone((g) => [...g, doomed.id]); setDoomed(null); ctx.refresh(true); }
+  }
   const [kind, setKind] = useState<Kind>("all");
   const [state, setState] = useState("");
   const [owner, setOwner] = useState("");
@@ -175,15 +195,21 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
       ) : (
         <div className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-4">
           {runs === null && Array.from({ length: 6 }, (_, i) => <div key={i} className="h-[200px] rounded-xl skln" />)}
-          {rows.map((r) => <ListCard key={r.id} run={r} onOpen={() => open(r.id)} onEditProfile={r.profileId ? () => ctx.editProfile(r.profileId!) : undefined} />)}
+          {rows.map((r) => <ListCard key={r.id} run={r} onOpen={() => open(r.id)} onEditProfile={r.profileId ? () => ctx.editProfile(r.profileId!) : undefined} onDelete={r.status === "queued" || r.status === "running" ? undefined : () => setDoomed(r)} />)}
         </div>
       )}
       {runs && runs.length >= 50 && <p className="mt-4 text-[12px] text-slate-500">Showing your 50 most recent lists.</p>}
+      {doomed && (
+        <Modal title="Delete this list?" subtitle={doomed.name} onClose={() => setDoomed(null)} width={480}
+          footer={<><Btn onClick={() => setDoomed(null)}>Cancel</Btn><Btn variant="danger" onClick={() => void remove()} busy={deleting} icon={<Trash2 size={14} />}>Delete list</Btn></>}>
+          <p className="text-[13.5px] text-slate-700">The list and its companies and people are removed from Lists. Companies already added to your Target List stay there. This can&apos;t be undone.</p>
+        </Modal>
+      )}
     </div>
   );
 }
 
-function ListCard({ run, onOpen, onEditProfile }: { run: Run; onOpen: () => void; onEditProfile?: () => void }) {
+function ListCard({ run, onOpen, onEditProfile, onDelete }: { run: Run; onOpen: () => void; onEditProfile?: () => void; onDelete?: () => void }) {
   const s = summary(run);
   const enrich = run.journey === "enrich";
   const Icon = enrich ? FileSpreadsheet : Wand2;
@@ -212,6 +238,10 @@ function ListCard({ run, onOpen, onEditProfile }: { run: Run; onOpen: () => void
         {onEditProfile && (
           <button type="button" onClick={(e) => { e.stopPropagation(); onEditProfile(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit Target Profile" aria-label="Edit Target Profile"
             className="grid place-items-center w-7 h-7 rounded-md text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-slate-900 hover:bg-slate-100 transition-opacity"><Pencil size={14} /></button>
+        )}
+        {onDelete && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); onDelete(); }} onKeyDown={(e) => e.stopPropagation()} title="Delete list" aria-label={`Delete ${run.name}`}
+            className="grid place-items-center w-7 h-7 rounded-md text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-rose-600 hover:bg-rose-50 transition-opacity"><Trash2 size={14} /></button>
         )}
         <span className={cx("inline-flex items-center gap-0.5 text-[12.5px] font-medium", draft ? "text-[#C94C1E]" : "text-slate-500 group-hover:text-slate-900")}>{draft ? "Resume" : "Open"}<ChevronRight size={14} /></span>
       </div>

@@ -255,7 +255,8 @@ function ActivityList({ items, onAll }: { items: Activity[]; onAll: () => void }
 }
 
 export default function Overview({ ctx, data, error, onStart }: { ctx: Ctx; data: OverviewResp | null; loading: boolean; error: string; onStart: (j?: "enrich" | "generate") => void }) {
-  const runs = useRuns(ctx.actor, ctx.version, 6);
+  const allRuns = useRuns(ctx.actor, ctx.version, 50);
+  const runs = allRuns ? allRuns.slice(0, 6) : null;
   const m = data?.metrics;
   const a = data?.attention;
   const sm = data?.summary;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Coins, Copy, Flag, Loader2, Lock, Mail, Phone } from "lucide-react";
+import { Check, Clock, Coins, Copy, Flag, Loader2, Lock, Mail, Phone } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { CellLoading } from "@/components/enterprise/cell-loading";
 import { cx } from "@/components/enterprise/head/kit";
@@ -268,8 +268,9 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
 
   if (st.status === "pending") {
     return (
-      <span title="Still searching deeper. If it turns up, it appears here and only then are credits charged.">
-        <CellLoading className={className} steps={["Searching deeper", "Checking more sources", "Only charged if found"]} />
+      <span title="Harvin is still searching for this. It can take up to an hour. If it turns up it appears here, and only then are credits charged."
+        className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-slate-200 bg-slate-50 text-[12px] text-slate-500 whitespace-nowrap", className)}>
+        <Clock size={12} className="text-slate-400" />Still searching · not charged yet
       </span>
     );
   }

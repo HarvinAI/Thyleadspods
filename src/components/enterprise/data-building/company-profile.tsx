@@ -19,13 +19,15 @@ const SCORED: Array<keyof CompanyCtx> = ["overview", "products", "leadTargets", 
 export type CompanyProfileRow = { id: string; own: boolean; name: string; domain: string; context: CompanyCtx; updatedAt: string | null; createdBy: string };
 export type CtxResp = { context: Partial<CompanyCtx>; company: { name: string; domain: string }; projects: Array<{ id: string; clientName: string }>; head: boolean; profiles?: CompanyProfileRow[]; plan?: { free: boolean; tier?: string; name?: string; features?: string[]; profiles?: number | null; preview?: number; balance?: number; freeReveals?: number } };
 
+const CTX_CACHE = new Map<string, CtxResp>();
+
 export function useCompanyContext(actor: string, version = 0) {
-  const [data, setData] = useState<CtxResp | null>(null);
+  const [data, setData] = useState<CtxResp | null>(() => CTX_CACHE.get(actor) || null);
   useEffect(() => {
     if (!actor) return;
     let off = false;
     fetch(`/api/data-building/builds?view=context&actor=${encodeURIComponent(actor)}`, { cache: "no-store" })
-      .then((r) => r.json()).then((j: CtxResp) => { if (!off) setData(j); }).catch(() => null);
+      .then((r) => r.json()).then((j: CtxResp) => { if (off) return; if (j && !(j as { error?: string }).error) CTX_CACHE.set(actor, j); setData(j); }).catch(() => null);
     return () => { off = true; };
   }, [actor, version]);
   const context: CompanyCtx = { ...EMPTY_CTX, ...(Object.fromEntries(Object.entries(data?.context || {}).filter(([k]) => k in EMPTY_CTX)) as Partial<CompanyCtx>) };
@@ -114,8 +116,8 @@ export function CompanyFields({ value, onChange, companyName, error, own = true,
       </Group>
       <Group title="Never recommend" sub="Names or domains, one per line. Lists built for this company skip them.">
         <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
-          <Area label="Active customers" value={value.clients} onChange={set("clients")} rows={4} placeholder={"acme.com\nGlobex"} disabled={disabled} />
-          <Area label="Do Not Contact" value={value.dnc} onChange={set("dnc")} rows={4} placeholder={"competitor.com\nOldPartner Inc"} disabled={disabled} />
+          <Area label="Active customers" hint="Domains only, one per line." value={value.clients} onChange={set("clients")} rows={4} placeholder={"acme.com\nglobex.com"} disabled={disabled} />
+          <Area label="Do Not Contact" hint="Domains only, one per line." value={value.dnc} onChange={set("dnc")} rows={4} placeholder={"competitor.com\noldpartner.com"} disabled={disabled} />
         </div>
       </Group>
     </div>
@@ -151,8 +153,8 @@ const SECTIONS: SectionDef[] = [
     { k: "lost", label: "Deals lost", hint: "Companies that didn't convert, and why.", placeholder: "Startups under 20 people; too small for outbound." },
   ] },
   { key: "never", title: "Never recommend", sub: "Lists built for this company skip these", icon: ShieldBan, fields: [
-    { k: "clients", label: "Active customers", placeholder: "acme.com\nGlobex", rows: 4, kind: "list" },
-    { k: "dnc", label: "Do Not Contact", placeholder: "competitor.com\nOldPartner Inc", rows: 4, kind: "list" },
+    { k: "clients", label: "Active customers", hint: "Company domains only, one per line.", placeholder: "acme.com\nglobex.com", rows: 4, kind: "list" },
+    { k: "dnc", label: "Do Not Contact", hint: "Company domains only, one per line.", placeholder: "competitor.com\noldpartner.com", rows: 4, kind: "list" },
   ] },
 ];
 
@@ -386,13 +388,13 @@ function Identity({ ctx, p, head, companyName, onSaved, onDeleted }: { ctx: Ctx;
 }
 
 function NewCompany({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (id: string) => void; onCancel: () => void }) {
-  const [name, setName] = useState("");
+  const name = "";
   const [domain, setDomain] = useState("");
   const [context, setContext] = useState<CompanyCtx>({ ...EMPTY_CTX });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function save() {
-    if (!name.trim()) { setError("name"); return; }
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(domain.trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").split("/")[0])) { setError("name"); return; }
     if (!context.overview.trim()) { setError("overview"); return; }
     setBusy(true);
     const r = await post(ctx.actor, { action: "saveContext", profileId: "new", name, domain, context });
@@ -408,15 +410,12 @@ function NewCompany({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (id: string
           <h2 className="text-[19px] font-semibold tracking-tight text-slate-900">Add a company profile</h2>
           <p className="text-[13px] text-slate-500 mt-0.5">Build lists for a client with their own customers, targets and exclusions.</p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full @min-[1100px]:w-auto">
-          <div>
-            <input value={name} onChange={(e) => { setName(e.target.value); if (error === "name") setError(""); }} placeholder="Company name" aria-label="Company name" className={cx(fieldCls, "h-10 py-0 @min-[1100px]:w-56", error === "name" ? "border-rose-300" : "border-slate-200")} />
-            {error === "name" && <p className="text-[12px] text-rose-600 mt-1">Give this company a name.</p>}
-          </div>
-          <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="Website, e.g. acme.com" aria-label="Website" className={cx(fieldCls, "h-10 py-0 @min-[1100px]:w-56 border-slate-200")} />
+        <div className="w-full @min-[1100px]:w-auto">
+          <input value={domain} onChange={(e) => { setDomain(e.target.value); if (error === "name") setError(""); }} placeholder="Company domain, e.g. acme.com" aria-label="Company domain" className={cx(fieldCls, "h-10 py-0 w-full @min-[1100px]:w-72", error === "name" ? "border-rose-300" : "border-slate-200")} />
+          {error === "name" && <p className="text-[12px] text-rose-600 mt-1">Add the company&apos;s domain, e.g. acme.com. Names can match many companies.</p>}
         </div>
       </div>
-      <CompanyFields value={context} own={false} companyName={name} onChange={(c) => { setContext(c); if (error === "overview" && c.overview.trim()) setError(""); }} error={error === "overview" ? "Say what this company does." : ""} />
+      <CompanyFields value={context} own={false} companyName={domain.trim()} onChange={(c) => { setContext(c); if (error === "overview" && c.overview.trim()) setError(""); }} error={error === "overview" ? "Say what this company does." : ""} />
       <div className="sticky bottom-4 z-10 mt-6 flex items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.12)]">
         <span className="text-[13px] text-slate-500">New client company</span>
         <span className="flex items-center gap-2">

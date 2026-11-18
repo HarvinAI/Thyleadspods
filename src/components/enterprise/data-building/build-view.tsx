@@ -6,7 +6,7 @@ import { useCompanyContext } from "@/components/enterprise/data-building/company
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, ExternalLink, Loader2, Play, Plus, Search, Square, UserCog, Users, X,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, Loader2, RotateCw, Play, Plus, Search, Square, UserCog, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { CellLoading } from "@/components/enterprise/cell-loading";
@@ -33,7 +33,7 @@ type Stage = { key: string; label: string; status: "pending" | "running" | "done
 export type Run = {
   id: string; name: string; journey: "enrich" | "generate"; status: string; stages: Stage[]; counts: Record<string, number>; estimateMinutes: number;
   message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string; projectId?: string;
-  addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>; leadMode?: string; followUp?: string[];
+  addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>; leadMode?: string; followUp?: string[]; columnsOnly?: boolean;
   discover?: { batch: number; exhausted: boolean; totalMatches: number; size: number } | null;
   fields?: { accounts?: string[]; leads?: string[] };
   uploads?: { leads?: { kept?: number } | null };
@@ -161,7 +161,7 @@ const Filling = createContext<Set<string>>(new Set());
 const RetryCell = createContext<((domain: string, key: string) => void) | null>(null);
 
 function fillingKeys(run: Run, accountKeys: string[]): Set<string> {
-  if (!live(run.status)) return new Set();
+  if (!live(run.status) || run.columnsOnly || run.followUp?.length) return new Set();
   const acct = ACCOUNT_FIELDS.filter((f) => f.enrichable && accountKeys.includes(f.key) && !ENRICH_COLUMN_KEYS.includes(f.key)).map((f) => f.key);
   const lead = LEAD_FIELDS.filter((f) => f.enrichable && (run.fields?.leads || []).includes(f.key)).map((f) => `lead:${f.key}`);
   return new Set([...acct, ...lead]);
@@ -715,13 +715,17 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
             </div>
             <div className="flex items-center gap-2">
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
-              {!running && run.discover && !run.discover.exhausted && run.status !== "cancelled" && (
+              {!running && run.status !== "cancelled" && (run.discover && !run.discover.exhausted ? (
                 <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
-                  title={`Loads the next 1,000 companies that match this Target Profile, skipping every company already in this list. Finding accounts and leads is free.`}>
-                  Load more accounts
+                  title="Finds the next companies that match this Target Profile, skipping every company already in this list.">
+                  Find more accounts
                 </Btn>
-              )}
-              {!running && <Btn onClick={() => ctx.go("candidates")} icon={<ExternalLink size={15} />}>Open Discover</Btn>}
+              ) : (run.profileId || run.journey === "generate") ? (
+                <Btn variant="primary" onClick={() => ctx.go("overview", { mode: "generate", from: run.id })} icon={<RotateCw size={15} />}
+                  title="Starts a new list with the same Target Profile. Companies already found for it are skipped.">
+                  Rerun · find more accounts
+                </Btn>
+              ) : null)}
             </div>
           </div>
           {running && !finding && <ProgressStrip run={run} onCancel={cancel} cancelling={cancelling} showSteps={showProgress} onToggleSteps={() => setShowProgress((s) => !s)} />}

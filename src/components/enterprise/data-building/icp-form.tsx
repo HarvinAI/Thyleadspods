@@ -383,8 +383,11 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
 
       <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it." : "Add only the filters that matter to you. Remove any you don't need."}
         heading={targeting ? (
-          <input value={value.name} onChange={(e) => set("name", e.target.value)} aria-label="Target Profile name" placeholder="Name this Target Profile, e.g. D2C brands in India" maxLength={120}
-            className="w-full max-w-[560px] h-9 -ml-1.5 px-1.5 rounded-md bg-transparent text-[16px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal border border-transparent hover:border-slate-200 focus:border-slate-300 focus:bg-white focus:outline-none" />
+          <label className="block max-w-[560px]">
+            <span className="block text-[12px] font-medium text-[#C94C1E] mb-1">List name</span>
+            <input autoFocus value={value.name} onChange={(e) => set("name", e.target.value)} aria-label="Target Profile name" placeholder="Name this Target Profile, e.g. D2C brands in India" maxLength={120}
+              className="w-full h-10 px-3 rounded-md bg-white text-[16px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal border-2 border-[#C94C1E]/60 ring-4 ring-[#C94C1E]/10 focus:border-[#C94C1E] focus:ring-[#C94C1E]/20 focus:outline-none" />
+          </label>
         ) : undefined}
         action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} {...(targeting ? { label: "Add premium criterion" } : {})} /></div>}>
         {targeting && (

@@ -1,16 +1,19 @@
 export type MoreField = { key: string; label: string; multi?: boolean; from?: string[]; buckets?: string[] };
 
-export const TENURE_BUCKETS = ["Less than 1 year", "1 to 2 years", "3 to 5 years", "6 to 10 years", "More than 10 years"];
+export const TENURE_BUCKETS = ["Less than 3 months", "3 to 6 months", "6 to 12 months", "1 to 2 years", "3 to 5 years", "6 to 10 years", "More than 10 years"];
 
 export function tenureBucket(since: string, now = Date.now()): string {
   const t = Date.parse(String(since || "").trim());
   if (!Number.isFinite(t) || t > now) return "";
-  const years = Math.floor((now - t) / (365.25 * 86_400_000));
-  if (years < 1) return TENURE_BUCKETS[0];
-  if (years <= 2) return TENURE_BUCKETS[1];
-  if (years <= 5) return TENURE_BUCKETS[2];
-  if (years <= 10) return TENURE_BUCKETS[3];
-  return TENURE_BUCKETS[4];
+  const months = (now - t) / (30.4375 * 86_400_000);
+  const years = Math.floor(months / 12);
+  if (months < 3) return TENURE_BUCKETS[0];
+  if (months < 6) return TENURE_BUCKETS[1];
+  if (months < 12) return TENURE_BUCKETS[2];
+  if (years <= 2) return TENURE_BUCKETS[3];
+  if (years <= 5) return TENURE_BUCKETS[4];
+  if (years <= 10) return TENURE_BUCKETS[5];
+  return TENURE_BUCKETS[6];
 }
 
 export const LEAD_MORE_FIELDS: MoreField[] = [

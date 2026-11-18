@@ -101,7 +101,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
         )}
         <section className="flex-1 min-w-0 bg-white rounded-lg border border-slate-200">
           <ViewTabs value={segment} onChange={(k) => { setSegment(k); setPage(1); }}
-            tabs={[{ key: "new", label: "Net new", count: st?.netNew }, { key: "all", label: "All people", count: st?.all }]} />
+            tabs={[{ key: "all", label: "All people", count: st?.all }, { key: "new", label: "Net new", count: st?.netNew }]} />
           {picked.size > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 bg-slate-50 min-h-[53px]">
               <span className="text-[13px] font-semibold text-slate-900 mr-2 tabular-nums">{picked.size.toLocaleString()} selected</span>

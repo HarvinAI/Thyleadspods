@@ -212,7 +212,7 @@ export function Section({ title, count, open, onToggle, onClear, children }: {
 }
 
 const SECTION_TITLE: Record<FilterSection, string> = {
-  name: "Company name / domain", industry: "Industry", location: "Location", size: "Company size", revenue: "Annual revenue",
+  name: "Company name / domain", industry: "Industry", location: "Location", size: "Employee size", revenue: "Annual revenue",
   mau: "MAU / monthly visits", funding: "Funding stage", stores: "Store count", category: "Category", businessModel: "Business model",
   tech: "Technologies", fit: "Fit", leads: "Has leads",
 };
@@ -553,7 +553,7 @@ export function LeadFilterSidebar({ value, onChange, account, onAccountChange, f
   return (
     <FilterSidebar value={account} onChange={onAccountChange} facets={facets} loading={loading} className={className} onClose={onClose} defaultOpen={["title"]}
       sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "fit"]}
-      titles={{ name: "Company name / domain", industry: "Company industry", location: "Company location", size: "Company size" }}
+      titles={{ name: "Company name / domain", industry: "Company industry", location: "Company location", size: "Employee size" }}
       groups={["Person", "Company"]} extra={extra} onResetAll={() => onChange({})}
       extraFooter={<MoreLeadFilters value={value} set={set} clear={clear} options={options?.more} loading={facetsLoading} />} />
   );
@@ -613,7 +613,7 @@ const COMPANY_FILTER_COLS: Array<{ key: string; label: string; on: (f: AccountFi
   { key: "store_count", label: "Store count", on: (f) => !!(f.stores?.length || f.storesRange) },
   { key: "mau", label: "MAU", on: (f) => !!(f.mau?.length || f.mauRange) },
   { key: "annual_revenue", label: "Annual revenue", on: (f) => !!(f.revenue?.length || f.revenueRange) },
-  { key: "employee_count", label: "Company size", on: (f) => !!(f.size?.length || f.sizeRange) },
+  { key: "employee_count", label: "Employee size", on: (f) => !!(f.size?.length || f.sizeRange) },
   { key: "funding_stage", label: "Funding stage", on: (f) => !!f.funding?.length },
   { key: "business_type", label: "Business model", on: (f) => !!f.businessModel?.length },
   { key: "category", label: "Category", on: (f) => !!f.category?.length },

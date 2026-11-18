@@ -28,7 +28,7 @@ import { nameParts } from "@/lib/enterprise/person-name";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { ensurePoolProject, ensureSdrProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
-import { FACET_FILTER_KEYS, accountFilterQuery, placeOf, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
+import { FACET_FILTER_KEYS, accountFilterQuery, placeOf, stateOf, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
 
 const peopleCapFor = async (companyId: string) => ((await isFreePlan(companyId)) ? FREE_LEADS_PER_COMPANY : MAX_LEADS_PER_COMPANY);
 
@@ -100,7 +100,8 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
     const pl = placeOf(v(l, "person_location"), v(l, "person_country"));
     const city = v(l, "person_city");
     const st = v(l, "person_state");
-    return { city: city ? placeOf(city, v(l, "person_country")).city : pl.city, state: st ? placeOf(st, v(l, "person_country")).city : pl.state };
+    const cp = city ? placeOf(city, v(l, "person_country")) : null;
+    return { city: cp ? cp.city || pl.city : pl.city, state: st ? stateOf(st, v(l, "person_country")) || pl.state : pl.state || cp?.state || "" };
   };
   const leadOk = (l: LiteLead) => {
     if (!titleOk(v(l, "job_title"))) return false;
@@ -175,7 +176,7 @@ function runOut(r: RunDoc, workspace: string) {
   return {
     id: r.id, name: r.name, journey: r.journey, status: r.status, stages: currentStages(r.journey, r.stages as Array<{ key: string; label: string; detail?: string }>), counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
     message: (r.message || "").replace(/^(\d[\d,]*) steps? could not finish; results include everything else\.$/, (_, n: string) => `${n} research step${n === "1" ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.`), errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
-    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [], fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""), forCompanyId: String((r.context as { companyProfileId?: string } | undefined)?.companyProfileId || "own"),
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [], columnsOnly: (r.tasks || []).some((t) => !!t.columns?.length) && !(r.tasks || []).some((t) => !t.columns?.length && (t.status === "pending" || t.status === "running")), fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""), forCompanyId: String((r.context as { companyProfileId?: string } | undefined)?.companyProfileId || "own"),
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
     discover: r.journey === "generate" ? { batch: r.batches || 1, exhausted: !!r.discoverExhausted, totalMatches: r.discoverTotal || 0, size: DISCOVER_BATCH } : null,
   };
@@ -248,14 +249,16 @@ export async function GET(req: NextRequest) {
   const ws = new Map(m.projects.map((p) => [p.id, p.clientName]));
 
   if (view === "context") {
-    const [ctx, company] = await Promise.all([
+    const [ctx, company, tierKey, wallet, profilesOut] = await Promise.all([
       BuildContext.findOne({ companyId: m.companyId }).lean<Record<string, string> | null>(),
       EnterpriseCompany.findOne({ companyId: m.companyId }).select("name domain").lean<{ name?: string; domain?: string } | null>(),
+      tierFor(m.companyId),
+      walletOf(m.companyId, m.email),
+      companyProfiles(m.companyId),
     ]);
-    const tier = tierOfKey(await tierFor(m.companyId));
-    const wallet = await walletOf(m.companyId, m.email);
+    const tier = tierOfKey(tierKey);
     const plan = { tier: tier.key, name: tier.name, free: tier.key === "free", preview: PREVIEW_COMPANIES, features: tier.features, profiles: tier.profiles, balance: wallet.balance, freeReveals: wallet.freeReveals, discoverAccounts: FREE_PLAN.discoverAccounts };
-    return NextResponse.json({ context: ctx || {}, company: { name: company?.name || "", domain: company?.domain || "" }, projects: m.projects, head: !!m.head, profiles: await companyProfiles(m.companyId), plan });
+    return NextResponse.json({ context: ctx || {}, company: { name: company?.name || "", domain: company?.domain || "" }, projects: m.projects, head: !!m.head, profiles: profilesOut, plan });
   }
 
   if (view === "health") {
@@ -264,7 +267,8 @@ export async function GET(req: NextRequest) {
   }
 
   if (view === "list") {
-    const runs = await BuildRun.find({ companyId: m.companyId, projectId: { $in: m.projectIds } }).sort({ createdAt: -1 }).limit(Number(sp.get("limit")) || 20).lean<RunDoc[]>();
+    const runs = await BuildRun.find({ companyId: m.companyId, projectId: { $in: m.projectIds } }).sort({ createdAt: -1 }).limit(Math.min(100, Number(sp.get("limit")) || 20))
+      .select({ "tasks.domains": 0, "tasks.progress": 0, "tasks.error": 0, "uploads.accounts.mapping": 0, "uploads.leads.mapping": 0, errors: 0, profileFields: 0, customFields: 0, leadCustomFields: 0 }).lean<RunDoc[]>();
     return NextResponse.json({ runs: runs.map((r) => runOut(r, ws.get(r.projectId) || "")) });
   }
 
@@ -584,6 +588,8 @@ async function handlePost(req: NextRequest) {
       leadTargets: str(c.leadTargets), topTitles: str(c.topTitles), seniority: str(c.seniority, 300), leadRegions: str(c.leadRegions, 1000), leadAvoid: str(c.leadAvoid), pitch: str(c.pitch),
     };
     if (!context.overview) return bad("Tell us what the company does.");
+    const notDomains = [...context.clients.split(/[\n,;]+/), ...context.dnc.split(/[\n,;]+/)].map((x) => x.trim()).filter((x) => x && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(normDomain(x)));
+    if (notDomains.length) return bad(`Active customers and Do Not Contact take company domains only (e.g. acme.com), so the right company is matched. Replace: ${notDomains.slice(0, 3).join(", ")}${notDomains.length > 3 ? ` and ${notDomains.length - 3} more` : ""}.`);
     const pid = str(body.profileId, 60) || "own";
     if (pid === "own") {
       await BuildContext.updateOne({ companyId: m.companyId }, { $set: { ...context, updatedBy: m.email } }, { upsert: true });
@@ -591,9 +597,10 @@ async function handlePost(req: NextRequest) {
       return NextResponse.json({ ok: true, id: "own", context, message: "Company Profile saved." });
     }
     if (!m.head) return bad("Only an admin can add or change other company profiles.", 403);
-    const name = str(body.name, 120);
-    if (!name) return bad("Give this company a name.");
     const domain = normDomain(str(body.domain, 300));
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(domain)) return bad("Add the company's website domain, e.g. acme.com.");
+    const label = domain.split(".")[0];
+    const name = str(body.name, 120) || label.charAt(0).toUpperCase() + label.slice(1);
     const id = pid === "new" ? `cp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` : pid;
     if (pid !== "new" && !(await ClientCompanyProfile.exists({ id, companyId: m.companyId }))) return bad("That company profile no longer exists.", 404);
     if (pid === "new") {
@@ -811,6 +818,16 @@ async function handlePost(req: NextRequest) {
   const id = str(body.id, 60);
   const run = await BuildRun.findOne({ id }).lean<RunDoc | null>();
   if (!run || !canSee(m, run)) return bad("Build not found", 404);
+
+  if (action === "delete") {
+    if (run.status === "queued" || run.status === "running") return bad("Stop this list before deleting it.");
+    if (!m.head && String((run as { actor?: string }).actor || "").toLowerCase() !== m.email.toLowerCase()) return bad("Only the person who created this list, or an admin, can delete it.", 403);
+    await Promise.all([BuildAccount.deleteMany({ runId: id }), BuildLead.deleteMany({ runId: id })]);
+    await BuildRun.deleteOne({ id });
+    await bumpResponses(m.companyId);
+    await logActivity(m, "upload", `List deleted: ${run.name}`, "");
+    return NextResponse.json({ ok: true, message: "List deleted." });
+  }
 
   if (action === "cancel") {
     if (run.status !== "queued" && run.status !== "running") return bad("This build has already finished.");

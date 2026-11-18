@@ -614,7 +614,6 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
         className={cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[#C94C1E] bg-[#FFFAF7] text-[#C94C1E]" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
         <Sparkles size={size === "sm" ? 14 : 15} className="text-[#C94C1E]" />Enrichment
-        {added.length > 0 && <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#FEF3EE] text-[#C94C1E] text-[11px] font-bold grid place-items-center tabular-nums">{added.length}</span>}
         <ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
       </button>
       {open && (

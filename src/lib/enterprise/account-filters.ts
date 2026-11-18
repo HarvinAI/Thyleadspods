@@ -1,3 +1,5 @@
+import { STATE_NAME_SET } from "@/lib/enterprise/state-names";
+
 export type NumRange = { min?: number; max?: number };
 export type FitBucket = "strong" | "medium" | "low";
 export type NumKind = "employees" | "revenue" | "mau" | "stores";
@@ -108,18 +110,30 @@ const LIST_CAP = 50;
 const TEXT_CAP = 120;
 
 const CITY_ALIAS: Record<string, string> = {
-  bangalore: "Bengaluru", "bengaluru urban": "Bengaluru", "bangalore urban": "Bengaluru", "bangalore urban district": "Bengaluru", "bengaluru urban district": "Bengaluru", gurgaon: "Gurugram", bombay: "Mumbai", "pune city": "Pune", madras: "Chennai", calcutta: "Kolkata",
+  bangalore: "Bengaluru", "bengaluru urban": "Bengaluru", "bangalore urban": "Bengaluru", "bangalore urban district": "Bengaluru", "bengaluru urban district": "Bengaluru", gurgaon: "Gurugram", gurugram: "Gurugram", "gurgaon district": "Gurugram", "gurugram district": "Gurugram", "bengaluru rural": "Bengaluru", "mumbai suburban": "Mumbai", "mumbai metropolitan region": "Mumbai", "delhi ncr": "Delhi", "new delhi district": "New Delhi", "hyderabad district": "Hyderabad", "chennai district": "Chennai", "kolkata district": "Kolkata", "pune district": "Pune", bombay: "Mumbai", "pune city": "Pune", madras: "Chennai", calcutta: "Kolkata",
   "new delhi": "New Delhi", delhi: "Delhi", "greater noida": "Greater Noida", noida: "Noida", "navi mumbai": "Navi Mumbai",
 };
 const COUNTRY_WORDS = new Set(["india", "united states", "usa", "us", "united states of america", "united kingdom", "uk", "england", "uae", "united arab emirates", "singapore", "canada", "australia", "germany", "france", "netherlands", "indonesia", "malaysia", "philippines", "vietnam", "thailand", "japan", "china", "saudi arabia", "ireland", "israel", "spain", "italy", "sweden", "switzerland", "brazil", "mexico", "south africa", "nigeria", "kenya", "egypt", "new zealand", "hong kong", "bangladesh", "sri lanka", "nepal", "pakistan", "qatar", "oman", "kuwait", "bahrain", "in", "ind", "sg", "au", "ca", "de", "fr", "nl", "id", "my", "ph", "jp", "cn", "sa", "ae", "gb", "nz", "hk", "ie", "il", "za", "br"]);
 
+const PLACE_SUFFIX = /\s+(center|centre|coast|urban|rural|district|division|metropolitan region|metropolitan area|metro area|metro|area|region|east|west|north|south|central)$/i;
+
 const tidyPlace = (v: string) => {
-  const t = v.replace(/\s+/g, " ").trim();
+  let t = v.replace(/\s+/g, " ").trim();
   if (!t) return "";
+  if (CITY_ALIAS[t.toLowerCase()]) return CITY_ALIAS[t.toLowerCase()];
+  for (let i = 0; i < 2 && PLACE_SUFFIX.test(t); i++) {
+    const cut = t.replace(PLACE_SUFFIX, "").trim();
+    if (!cut || STATE_NAME_SET.has(t.toLowerCase())) break;
+    t = cut;
+  }
   const alias = CITY_ALIAS[t.toLowerCase()];
   if (alias) return alias;
   return t === t.toUpperCase() || t === t.toLowerCase() ? t.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()) : t;
 };
+
+const isState = (p: string) => STATE_NAME_SET.has(p.toLowerCase());
+
+const STATE_COUNTRIES = new Set(["india", "in", "ind", "united states", "united states of america", "usa", "us"]);
 
 export function placeOf(location: unknown, country?: unknown): { city: string; state: string } {
   const flatText = (v: unknown) => (Array.isArray(v) ? v.join(", ") : String(v ?? ""));
@@ -127,12 +141,29 @@ export function placeOf(location: unknown, country?: unknown): { city: string; s
   const isCountry = (p: string) => { const k = p.toLowerCase(); return k === ctry || COUNTRY_WORDS.has(k); };
   for (const seg of flatText(location).split(" · ")) {
     const parts = seg.split(",").map((x) => x.trim()).filter(Boolean);
-    while (parts.length && isCountry(parts[parts.length - 1])) parts.pop();
+    let popped = "";
+    while (parts.length && isCountry(parts[parts.length - 1])) popped = parts.pop()!.toLowerCase();
     if (parts.length === 0) continue;
-    if (parts.length === 1) return { city: tidyPlace(parts[0]), state: "" };
-    return { city: tidyPlace(parts[parts.length - 2]), state: tidyPlace(parts[parts.length - 1]) };
+    const known = STATE_COUNTRIES.has(ctry) || STATE_COUNTRIES.has(popped) || parts.some(isState);
+    if (!known) {
+      if (parts.length === 1) return { city: tidyPlace(parts[0]), state: "" };
+      return { city: tidyPlace(parts[parts.length - 2]), state: tidyPlace(parts[parts.length - 1]) };
+    }
+    if (parts.length === 1) return isState(parts[0]) ? { city: "", state: tidyPlace(parts[0]) } : { city: tidyPlace(parts[0]), state: "" };
+    const last = parts[parts.length - 1];
+    if (isState(last)) return { city: tidyPlace(parts[parts.length - 2]), state: tidyPlace(last) };
+    const stateBefore = parts.slice(0, -1).reverse().find(isState);
+    return { city: tidyPlace(last), state: stateBefore ? tidyPlace(stateBefore) : "" };
   }
   return { city: "", state: "" };
+}
+
+export function stateOf(text: string, country?: unknown): string {
+  const t = String(text || "").trim();
+  if (!t) return "";
+  const ctry = String(country ?? "").trim().toLowerCase();
+  if (isState(t)) return tidyPlace(t);
+  return STATE_COUNTRIES.has(ctry) ? "" : tidyPlace(t);
 }
 
 export function placeSpellings(value: string): string[] {

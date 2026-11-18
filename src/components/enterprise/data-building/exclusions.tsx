@@ -39,12 +39,16 @@ async function readEntries(file: File): Promise<string[]> {
   return rows.map((r) => [String(r[dom || ""] ?? "").trim(), String(r[name || ""] ?? "").trim()].filter(Boolean).join(", ")).filter(Boolean);
 }
 
+const DOMAIN_RX = /(^|[\s,;@/])(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}(?=$|[\s,;/:?#])/i;
+
 function AddModal({ ctx, kind, label, onClose, onDone }: { ctx: Ctx; kind: string; label: string; onClose: () => void; onDone: () => void }) {
   const [text, setText] = useState("");
   const [file, setFile] = useState("");
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
-  const lines = text.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const all = text.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const lines = all.filter((x) => DOMAIN_RX.test(x));
+  const bad = all.length - lines.length;
   async function take(f: File | undefined) {
     if (!f) return;
     try { const list = await readEntries(f); setText((t) => [t.trim(), ...list].filter(Boolean).join("\n")); setFile(f.name); }
@@ -52,7 +56,7 @@ function AddModal({ ctx, kind, label, onClose, onDone }: { ctx: Ctx; kind: strin
     if (ref.current) ref.current.value = "";
   }
   async function save() {
-    if (lines.length === 0) { ctx.say(false, "Add at least one company name or domain."); return; }
+    if (lines.length === 0) { ctx.say(false, "Add company domains, e.g. acme.com. Names can match many companies."); return; }
     setBusy(true);
     const r = await dbPost(ctx.actor, { action: "addExclusions", kind, entries: lines });
     setBusy(false);
@@ -60,14 +64,14 @@ function AddModal({ ctx, kind, label, onClose, onDone }: { ctx: Ctx; kind: strin
     if (r.ok) onDone();
   }
   return (
-    <Modal title={`Add to ${label}`} subtitle="Paste domains or company names, one per line, or upload a CSV or Excel file." onClose={onClose} width={620}
+    <Modal title={`Add to ${label}`} subtitle="Paste company domains (e.g. acme.com), one per line, or upload a CSV or Excel file. Names aren't accepted, because many companies share a name." onClose={onClose} width={620}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => void save()} disabled={busy || lines.length === 0}>{busy ? "Adding…" : `Add ${lines.length ? lines.length.toLocaleString() : ""} ${lines.length === 1 ? "account" : "accounts"}`}</PrimaryBtn></>}>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} placeholder={"acme.com\nGlobex Corporation\ninitech.io, Initech"}
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} placeholder={"acme.com\nglobex.com\ninitech.io"}
         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] font-mono focus:outline-none focus:border-[#C94C1E]" />
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <input ref={ref} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => void take(e.target.files?.[0])} />
         <button type="button" onClick={() => ref.current?.click()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><FileUp size={15} />Upload a file</button>
-        <span className="text-[12.5px] text-slate-500">{file ? `Read ${file}. ` : ""}{lines.length.toLocaleString()} {lines.length === 1 ? "line" : "lines"}. Domains match exactly; names match without Pvt Ltd, Inc and similar.</span>
+        <span className="text-[12.5px] text-slate-500">{file ? `Read ${file}. ` : ""}{lines.length.toLocaleString()} {lines.length === 1 ? "domain" : "domains"}.{bad > 0 && <span className="text-amber-700"> {bad.toLocaleString()} {bad === 1 ? "line has" : "lines have"} no domain and will be skipped.</span>}</span>
       </div>
     </Modal>
   );

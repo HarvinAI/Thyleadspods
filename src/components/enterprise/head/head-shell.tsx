@@ -1,5 +1,6 @@
 "use client";
 
+import { softClick } from "@/lib/enterprise/soft-nav";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -91,7 +92,7 @@ const gateOf = (key: string) => (key.startsWith("db-") || key === "watchlists" ?
 function NavLink({ item, on, collapsed }: { item: HeadNavItem; on: boolean; collapsed: boolean }) {
   const Icon = item.icon;
   return (
-    <Link href={item.href} title={collapsed ? item.label : undefined} aria-current={on ? "page" : undefined} data-tour={`nav-${item.key}`}
+    <Link href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))} title={collapsed ? item.label : undefined} aria-current={on ? "page" : undefined} data-tour={`nav-${item.key}`}
       className={cx("flex items-center h-9 rounded-md text-[13.5px] transition-colors",
         collapsed ? "justify-center w-10 mx-auto" : "gap-3 px-2.5",
         on ? "bg-white/[0.09] text-white font-medium" : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100")}>
