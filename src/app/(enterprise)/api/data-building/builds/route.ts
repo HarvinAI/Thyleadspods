@@ -19,7 +19,7 @@ import { csvOf } from "@/lib/enterprise/sdr-book";
 import { ACCOUNT_CORE, ACCOUNT_ENRICH, PERSON_CONTACT, PERSON_CORE, PERSON_PROFILE, PERSON_PROFILE_KEYS, cellsOf, companyLabels, headOf, prefixLabels, type Col, type Rec } from "@/lib/enterprise/export-columns";
 import { walletOf } from "@/lib/enterprise/reveal";
 import { freeGate, isFreePlan, requireFeature, tierFor, upgradeRequired } from "@/lib/enterprise/free-plan";
-import { FREE_PLAN, PREVIEW_COMPANIES, tierOfKey } from "@/lib/enterprise/pricing";
+import { FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES, tierOfKey } from "@/lib/enterprise/pricing";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
@@ -29,6 +29,8 @@ import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/ti
 import { ensurePoolProject, ensureSdrProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, accountFilterQuery, placeOf, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
+
+const peopleCapFor = async (companyId: string) => ((await isFreePlan(companyId)) ? FREE_LEADS_PER_COMPANY : MAX_LEADS_PER_COMPANY);
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -173,7 +175,7 @@ function runOut(r: RunDoc, workspace: string) {
   return {
     id: r.id, name: r.name, journey: r.journey, status: r.status, stages: currentStages(r.journey, r.stages as Array<{ key: string; label: string; detail?: string }>), counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
     message: (r.message || "").replace(/^(\d[\d,]*) steps? could not finish; results include everything else\.$/, (_, n: string) => `${n} research step${n === "1" ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.`), errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
-    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [], fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""),
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [], fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""), forCompanyId: String((r.context as { companyProfileId?: string } | undefined)?.companyProfileId || "own"),
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
     discover: r.journey === "generate" ? { batch: r.batches || 1, exhausted: !!r.discoverExhausted, totalMatches: r.discoverTotal || 0, size: DISCOVER_BATCH } : null,
   };
@@ -622,11 +624,12 @@ async function handlePost(req: NextRequest) {
     const projectId = m.head ? await ensurePoolProject(m.companyId) : (m.projectIds.includes(str(body.projectId, 120)) ? str(body.projectId, 120) : m.projectIds[0] || await ensureSdrProject({ companyId: m.companyId, email: m.email, name: m.name }).catch(() => ""));
     if (!projectId) return bad("Your workspace isn't set up yet.");
     const icpIn = (body.icp || {}) as Record<string, unknown>;
+    const peopleCap = await peopleCapFor(m.companyId);
     const icp = {
       name: str(icpIn.name, 120), description: str(icpIn.description, 2000), customerProfile: str(icpIn.customerProfile, 2000),
-      industries: list(icpIn.industries), locations: list(icpIn.locations), technologies: list(icpIn.technologies), fundingStages: list(icpIn.fundingStages),
+      industries: list(icpIn.industries), locations: list(icpIn.locations), technologies: [] as string[], fundingStages: list(icpIn.fundingStages),
       sizeMin: num(icpIn.sizeMin), sizeMax: num(icpIn.sizeMax), revenueMin: num(icpIn.revenueMin), revenueMax: num(icpIn.revenueMax),
-      mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(icpIn.leadsPerAccount) ?? undefined }),
+      mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(icpIn.leadsPerAccount) ?? undefined }, peopleCap),
       businessModel: str(icpIn.businessModel, 20), titles: list(icpIn.titles, 25), categories: list(icpIn.categories, 20),
     };
     const fieldsIn = (body.fields || {}) as Record<string, unknown>;
@@ -655,7 +658,7 @@ async function handlePost(req: NextRequest) {
       const titles = icp.titles.length ? icp.titles : list(prof.titles, 25);
       Object.assign(icp, {
         name: str(prof.name, 120), description: str(prof.description, 2000), customerProfile: str(prof.customerProfile, 2000),
-        industries: list(prof.industries), locations: list(prof.locations), technologies: list(prof.technologies), fundingStages: list(prof.fundingStages),
+        industries: list(prof.industries), locations: list(prof.locations), technologies: [] as string[], fundingStages: list(prof.fundingStages),
         sizeMin: num(prof.sizeMin), sizeMax: num(prof.sizeMax), revenueMin: num(prof.revenueMin), revenueMax: num(prof.revenueMax), mauMin: num(prof.mauMin), mauMax: num(prof.mauMax), storesMin: num(prof.storesMin), storesMax: num(prof.storesMax),
         businessModel: str(prof.businessModel, 20), titles, categories: list(prof.categories, 20),
       });
@@ -717,7 +720,7 @@ async function handlePost(req: NextRequest) {
     let profileId = usesProfile ? str(body.profileId, 60) : "";
     const profileFields = { ...basics, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, mauMin: icp.mauMin, mauMax: icp.mauMax, storesMin: icp.storesMin, storesMax: icp.storesMax, categories: icp.categories, rules: rulesFromBasics(basics) };
     if (profileId) {
-      const upd = await IcpProfile.updateOne({ id: profileId, companyId: m.companyId }, { $set: journey === "enrich" ? { titles: icp.titles } : profileFields });
+      const upd = await IcpProfile.updateOne({ id: profileId, companyId: m.companyId }, { $set: journey === "enrich" ? (icp.titles.length ? { titles: icp.titles } : {}) : profileFields });
       if (upd.matchedCount === 0) profileId = "";
     }
     if (!profileId && usesProfile) {
@@ -868,7 +871,7 @@ async function handlePost(req: NextRequest) {
       const pf = (lead.profileFields || {}) as Record<string, unknown>;
       await BuildRun.updateOne({ id }, {
         $set: {
-          "icp.titles": titles, "icp.leadLocations": list(lead.leadLocations, 30), "icp.leadsPerAccount": leadsPerAccount({ leadsPerAccount: num(lead.leadsPerAccount) ?? undefined }),
+          "icp.titles": titles, "icp.leadLocations": list(lead.leadLocations, 30), "icp.leadsPerAccount": leadsPerAccount({ leadsPerAccount: num(lead.leadsPerAccount) ?? undefined }, await peopleCapFor(m.companyId)),
           "profileFields.leads": list(pf.leads, 20).filter((k) => LEAD_FIELDS.some((f) => f.key === k && f.profile)),
           "profileFields.accounts": list(pf.accounts, 20).filter((k) => ACCOUNT_FIELDS.some((f) => f.key === k && f.profile)),
         },

@@ -7,6 +7,7 @@ import {
   Ban, Building2, CalendarDays, Copy, Download, Ellipsis, Filter, Info, Mail, Phone, Plus, Send, Target, Trash2, Upload, UserCheck, UserRound, Users, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { useCanCampaign } from "@/lib/enterprise/use-modules";
 import { isHeadUser } from "@/components/enterprise/head/head-shell";
 import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
@@ -151,6 +152,7 @@ function MoreFilters({ location, setLocation, locations, hasPhone, setHasPhone, 
 
 export default function SdrLeads() {
   const { user } = useAuth();
+  const canCampaign = useCanCampaign();
   const router = useRouter();
   const actor = user?.email || "";
   const [toastNode, say] = useToast();
@@ -385,7 +387,7 @@ export default function SdrLeads() {
           <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#F3C3AE] bg-[#FFFAF7] px-3.5 py-2">
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
             <EnrichButton leads={selected.map((l) => ({ id: `${l.projectId}:${l.id}`, name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, projectId: l.projectId, email: l.email, phone: l.phone }))} />
-            <BulkBtn icon={Send} onClick={() => openCampaign(selected)}>Add to campaign</BulkBtn>
+            {canCampaign && <BulkBtn icon={Send} onClick={() => openCampaign(selected)}>Add to campaign</BulkBtn>}
             <BulkBtn icon={Download} onClick={() => exportLeads(selected)}>Export</BulkBtn>
             <BulkBtn icon={Trash2} danger onClick={() => askDelete(selected)}>Delete</BulkBtn>
             <button type="button" onClick={() => setChecked(new Map())} className="ml-auto text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear selection</button>
@@ -473,7 +475,7 @@ export default function SdrLeads() {
                       { label: "View account", icon: Building2, onClick: () => router.push(accountHref(l)), hidden: !l.accountDomain },
                       { label: "Email", icon: Mail, onClick: () => { if (l.email) window.location.href = `mailto:${l.email}`; else say(false, "This lead has no email."); } },
                       { label: "Call", icon: Phone, onClick: () => call(l) },
-                      { label: "Add to campaign", icon: Send, onClick: () => openCampaign([l]) },
+                      ...(canCampaign ? [{ label: "Add to campaign", icon: Send, onClick: () => openCampaign([l]) }] : []),
                       { label: "Copy email", icon: Copy, onClick: () => copyEmail(l) },
                       { label: "Delete lead", icon: Trash2, danger: true, onClick: () => askDelete([l]) },
                     ]} />

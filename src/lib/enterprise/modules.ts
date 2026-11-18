@@ -119,6 +119,11 @@ const PATH_RULES: Array<{ prefixes: string[]; key: string; exact?: boolean }> = 
 
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
+export function campaignsAllowed(m: CompanyModules | null | undefined, role = ""): boolean {
+  if (DATA_BUILDING_ONLY) return false;
+  return navAllowed(m, "campaigns", role);
+}
+
 export function pathAllowed(m: CompanyModules | null | undefined, pathname: string, role = ""): boolean {
   if (!m) return true;
   const path = (pathname || "/").split("?")[0];

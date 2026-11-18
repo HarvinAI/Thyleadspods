@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { navAllowed, pathAllowed, type CompanyModules } from "@/lib/enterprise/modules";
+import { campaignsAllowed, navAllowed, pathAllowed, type CompanyModules } from "@/lib/enterprise/modules";
 
 export function useModules(): CompanyModules | null {
   const { user } = useAuth();
@@ -20,4 +20,8 @@ export function useModuleGate(pathname: string, nav: Array<{ key: string; href: 
     if (blocked) router.replace(fallback);
   }, [blocked, fallback, router]);
   return blocked;
+}
+
+export function useCanCampaign(role = ""): boolean {
+  return campaignsAllowed(useModules(), role);
 }

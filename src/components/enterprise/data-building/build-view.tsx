@@ -1,6 +1,8 @@
 "use client";
 
 import { FREE_LEADS_PER_COMPANY } from "@/lib/enterprise/pricing";
+import { PeoplePerCompany, peopleCap } from "@/components/enterprise/data-building/people-per-company";
+import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -36,6 +38,7 @@ export type Run = {
   fields?: { accounts?: string[]; leads?: string[] };
   uploads?: { leads?: { kept?: number } | null };
   forCompany?: string;
+  forCompanyId?: string;
 };
 type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" | "queued" | "untried" };
 type Lead = { key: string; source: string; tier: string; name: string; photo?: string; fields: Record<string, Cell> };
@@ -213,6 +216,7 @@ function PeopleStack({ leads }: { leads: Lead[] }) {
 }
 
 function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx; id: string; run: Run; onReopened: () => void; finding?: Set<string> | null; refresh?: number }) {
+  const companyCtx = useCompanyContext(ctx.actor);
   const cw = useColumnWidths("list-companies");
   const [sort, setSort] = useState("");
   const sortBy = (next: string) => { setSort(next); setPage(1); };
@@ -513,7 +517,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
 
       {creditExport.modal}
       {assign && <AssignModal ctx={ctx} rows={assign} onClose={() => setAssign(null)} onDone={() => { setAssign(null); setPicked(new Map()); onReopened(); }} />}
-      {leadForm && <LeadDetailsModal run={run} count={picked.size} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
+      {leadForm && <LeadDetailsModal run={run} count={picked.size} free={!!companyCtx.plan.free} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
       {filter !== "leads" && picked.size > 0 && (
         <div className="sticky bottom-4 z-30 mt-5 flex justify-center" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
           <div role="toolbar" aria-label="Selected accounts" className="w-full max-w-[880px] flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-[0_10px_30px_rgba(15,23,42,0.12),0_1px_3px_rgba(15,23,42,0.06)]">
@@ -755,10 +759,10 @@ function StepsList({ run }: { run: Run }) {
 
 type LeadDetails = { titles: string[]; leadLocations: string[]; leadsPerAccount: number; profileFields: { leads: string[]; accounts: string[] } };
 
-function LeadDetailsModal({ run, count, onClose, onSubmit }: { run: Run; count: number; onClose: () => void; onSubmit: (lead: LeadDetails) => void }) {
+function LeadDetailsModal({ run, count, free, onClose, onSubmit }: { run: Run; count: number; free: boolean; onClose: () => void; onSubmit: (lead: LeadDetails) => void }) {
   const icp = (run.icp || {}) as { titles?: string[]; leadsPerAccount?: number; leadLocations?: string[] };
   const [titles, setTitles] = useState<string[]>(icp.titles?.length ? icp.titles : DEFAULT_TITLES);
-  const [per, setPer] = useState(Math.min(FREE_LEADS_PER_COMPANY, Number(icp.leadsPerAccount) || FREE_LEADS_PER_COMPANY));
+  const [per, setPer] = useState(Math.min(peopleCap(free), Number(icp.leadsPerAccount) || FREE_LEADS_PER_COMPANY));
   const [places, setPlaces] = useState<string[]>((icp.leadLocations || []).map((c) => COUNTRIES.find((x) => x.code === c)?.name || c));
   const [collect, setCollect] = useState<string[]>(LEAD_FIELDS.filter((f) => f.profile).map((f) => f.key));
   const [err, setErr] = useState("");
@@ -786,9 +790,8 @@ function LeadDetailsModal({ run, count, onClose, onSubmit }: { run: Run; count: 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block">
               <span className="text-[13.5px] font-semibold text-slate-800">People per company</span>
-              <select value={per} onChange={(e) => setPer(Number(e.target.value))} className="mt-1.5 h-10 w-full px-3 rounded-lg border border-slate-300 bg-white text-[14px]">
-                {Array.from({ length: FREE_LEADS_PER_COMPANY }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>)}
-              </select>
+              <PeoplePerCompany value={per} onChange={setPer} free={free} className="mt-1.5 h-10 w-full px-3 rounded-lg border border-slate-300 text-[14px]" />
+              {free && <span className="block text-[12px] text-slate-500 mt-1">Up to {FREE_LEADS_PER_COMPANY} on the Free plan. Upgrade for up to 10.</span>}
             </label>
             <div>
               <span className="text-[13.5px] font-semibold text-slate-800">People location</span>

@@ -19,6 +19,7 @@ import { DEMO_ACCOUNTS, DEMO_DETAIL } from "@/lib/enterprise/head-demo-accounts"
 import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { useCanCampaign } from "@/lib/enterprise/use-modules";
 import { EnrichButton } from "@/components/enterprise/enrich-leads";
 import { useMembers } from "@/components/enterprise/data-building/assign-modal";
 
@@ -305,6 +306,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const [draft, setDraft] = useState("");
   const [priority, setPriority] = useState(false);
   const [campOpen, setCampOpen] = useState(false);
+  const canCampaign = useCanCampaign();
   const [modal, setModal] = useState<ModalKind>(() => (params.get("view") === "contacts" ? "contacts" : ""));
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
@@ -553,7 +555,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
           <button type="button" onClick={exportCsv} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[14px] font-semibold text-slate-700"><Download size={15} /> Export</button>
-          {!ae && <div className="relative" ref={campRef}>
+          {!ae && canCampaign && <div className="relative" ref={campRef}>
             <button type="button" onClick={() => setCampOpen((o) => !o)} disabled={busy === "campaign"}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[14px] font-semibold text-slate-700 disabled:opacity-60">
               {busy === "campaign" ? <Loader2 size={15} className="animate-spin" /> : <Megaphone size={15} />} Add to Campaign <ChevronDown size={15} />
@@ -742,7 +744,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
         <div className="break-inside-avoid mb-4 min-w-0">
           <Card title={`Active Campaigns (${v.campaigns.length})`} icon={<Megaphone size={18} className="text-[#C94C1E]" />} action={v.campaigns.length > 3 ? <ViewAll onClick={() => setModal("campaigns")} /> : undefined}>
             <ul className="space-y-4">
-              {v.campaigns.length === 0 && <li className="text-[13px] text-slate-500">{ae ? "None of this account's contacts are in a campaign yet." : <>None of this account&apos;s contacts are in a campaign yet. Use <span className="font-semibold">Add to Campaign</span> above.</>}</li>}
+              {v.campaigns.length === 0 && <li className="text-[13px] text-slate-500">{ae || !canCampaign ? "None of this account's contacts are in a campaign yet." : <>None of this account&apos;s contacts are in a campaign yet. Use <span className="font-semibold">Add to Campaign</span> above.</>}</li>}
               {v.campaigns.slice(0, 3).map((c) => {
                 const body = (
                   <>

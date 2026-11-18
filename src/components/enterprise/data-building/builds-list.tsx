@@ -9,6 +9,7 @@ import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
 import type { Run } from "@/components/enterprise/data-building/build-view";
 import { fmtCompact } from "@/lib/enterprise/data-building-rules";
+import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 
 const STATUS: Record<string, { label: string }> = {
   queued: { label: "Starting" },
@@ -110,16 +111,24 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
   const [kind, setKind] = useState<Kind>("all");
   const [state, setState] = useState("");
   const [owner, setOwner] = useState("");
+  const [forCo, setForCo] = useState("");
   const [q, setQ] = useState("");
+  const company = useCompanyContext(ctx.actor);
   const open = (id: string) => ctx.go("builds", { build: id });
   const all = runs || [];
   const counts = { all: all.length, enrich: all.filter((r) => r.journey === "enrich").length, generate: all.filter((r) => r.journey !== "enrich").length };
   const needle = q.trim().toLowerCase();
   const ownerOf = (r: Run) => r.actorName || "Unknown";
   const owners = Array.from(new Set(all.map(ownerOf))).sort((a, b) => a.localeCompare(b));
+  const forOf = (r: Run) => r.forCompanyId || "own";
+  const coName = new Map<string, string>(company.profiles.map((p) => [p.id, p.own ? `${p.name || "Your company"} (you)` : p.name]));
+  if (!coName.has("own")) coName.set("own", "Your company");
+  for (const r of all) if (!coName.has(forOf(r))) coName.set(forOf(r), r.forCompany || "Deleted profile");
+  const coOptions = Array.from(coName.entries()).map(([value, label]) => ({ value, label, count: all.filter((r) => forOf(r) === value).length }));
   const rows = all.filter((r) => (kind === "all" || (kind === "enrich" ? r.journey === "enrich" : r.journey !== "enrich"))
     && (!state || stateOf(r) === state)
     && (!owner || ownerOf(r) === owner)
+    && (!forCo || forOf(r) === forCo)
     && (!needle || `${r.name} ${r.actorName || ""} ${summary(r).criteria}`.toLowerCase().includes(needle)));
 
   if (runs && runs.length === 0) {
@@ -149,7 +158,8 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
             options={STATE_FILTERS.map((o) => ({ ...o, count: all.filter((r) => stateOf(r) === o.value).length }))} />
           {owners.length > 1 && <FilterSelect label="Owner" value={owner} onChange={setOwner} allLabel="Anyone" width={190}
             options={owners.map((o) => ({ value: o, label: o, count: all.filter((r) => ownerOf(r) === o).length }))} />}
-          {(q || state || owner) && <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
+          {company.ready && <FilterSelect label="Company profile" value={forCo} onChange={setForCo} allLabel="All companies" width={220} options={coOptions} />}
+          {(q || state || owner || forCo) && <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); setForCo(""); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
           <div className="ml-auto flex items-center gap-1.5">
             <Btn size="sm" onClick={() => onStart("enrich")} icon={<FileSpreadsheet size={14} />}>Enrich my data</Btn>
             <Btn variant="primary" size="sm" onClick={() => onStart("generate")} icon={<Plus size={14} />}>New list</Btn>
@@ -160,7 +170,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
       {runs && rows.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 px-6 py-14 text-center">
           <p className="text-[14px] font-medium text-slate-800">No lists match these filters</p>
-          <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); setKind("all"); }} className="mt-2 text-[13px] font-medium text-[#C94C1E] hover:underline">Show every list</button>
+          <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); setForCo(""); setKind("all"); }} className="mt-2 text-[13px] font-medium text-[#C94C1E] hover:underline">Show every list</button>
         </div>
       ) : (
         <div className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-4">

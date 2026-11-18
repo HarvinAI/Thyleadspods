@@ -30,7 +30,7 @@ export type IcpDraft = {
 
 export const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business", "category"]);
 export const CRITERION_ADDON: Partial<Record<CriterionKey, string>> = { category: "category", business: "business_type", mau: "mau", stores: "store_count", funding: "funding_stage" };
-export const FREE_CRITERIA: CriterionKey[] = ["size", "geography", "revenue", "technologies"];
+export const FREE_CRITERIA: CriterionKey[] = ["size", "geography", "revenue"];
 export const withFreeCriteria = (d: IcpDraft): IcpDraft => ({ ...d, criteria: Array.from(new Set([...FREE_CRITERIA, ...d.criteria.filter((k) => PREMIUM_CRITERIA.has(k))])) });
 const priceLabel = (k: CriterionKey) => { const n = premiumPrice(CRITERION_ADDON[k] || ""); return `${n} credit${n === 1 ? "" : "s"} / account`; };
 
@@ -43,7 +43,6 @@ export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }>
   { key: "geography", label: "Geography", hint: "Countries or regions" },
   { key: "revenue", label: "Annual revenue", hint: "Revenue range" },
   { key: "mau", label: "Monthly active users (MAU)", hint: "Product usage range" },
-  { key: "technologies", label: "Technologies", hint: "Tools they use" },
   { key: "stores", label: "Store count", hint: "Number of offline stores" },
   { key: "funding", label: "Funding stage", hint: "Seed, Series A, …" },
   { key: "business", label: "Business model", hint: "B2B, B2C, B2B2C" },
@@ -69,7 +68,6 @@ export function draftFromProfile(p: ProfileLike): IcpDraft {
   if (d.locations.length) on.push("geography");
   if (d.revenueMin != null || d.revenueMax != null) on.push("revenue");
   if (d.mauMin != null || d.mauMax != null) on.push("mau");
-  if (d.technologies.length) on.push("technologies");
   if (d.storesMin != null || d.storesMax != null) on.push("stores");
   if (d.fundingStages.length) on.push("funding");
   if (d.businessModel) on.push("business");

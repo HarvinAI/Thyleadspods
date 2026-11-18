@@ -8,6 +8,7 @@ import {
   MoreVertical, Phone, Plus, Radio, Reply, Send, Sparkles, Star, StarOff, Target, Trash2, UserPlus, X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { useCanCampaign } from "@/lib/enterprise/use-modules";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import ScoreAccountsModal from "@/components/enterprise/sdr/accounts/score-accounts-modal";
 import { DeleteAccountsModal } from "@/components/enterprise/sdr/accounts/delete-modal";
@@ -113,6 +114,7 @@ const EMPTY: Resp = {
 
 export default function SdrAccounts() {
   const { user } = useAuth();
+  const canCampaign = useCanCampaign();
   const router = useRouter();
   const params = useSearchParams();
   const actor = user?.email || "";
@@ -397,7 +399,7 @@ export default function SdrAccounts() {
         {selected.length > 0 && (
           <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#F3C3AE] bg-[#FFFAF7] px-3.5 py-2">
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
-            <BulkBtn icon={Send} onClick={() => openCampaign(selected)}>Add to campaign</BulkBtn>
+            {canCampaign && <BulkBtn icon={Send} onClick={() => openCampaign(selected)}>Add to campaign</BulkBtn>}
             {head && <BulkBtn icon={UserPlus} onClick={() => openAssign(selected)}>Assign to SDR</BulkBtn>}
             <BulkBtn icon={Star} onClick={() => setPriority(selected, true)}>Mark priority</BulkBtn>
             <BulkBtn icon={StarOff} onClick={() => setPriority(selected, false)}>Remove priority</BulkBtn>
@@ -502,7 +504,7 @@ export default function SdrAccounts() {
                     <td className="px-3 py-3 text-center">
                       <KebabMenu trigger={<MoreVertical size={17} />} items={[
                         { label: "View account", icon: Eye, onClick: () => router.push(detailHref(r)) },
-                        { label: "Add to campaign", icon: Send, onClick: () => openCampaign([r]) },
+                        ...(canCampaign ? [{ label: "Add to campaign", icon: Send, onClick: () => openCampaign([r]) }] : []),
                         ...(head ? [{ label: "Assign to SDR", icon: UserPlus, onClick: () => openAssign([r]) }] : []),
                         { label: r.priority ? "Unmark priority" : "Mark as priority", icon: r.priority ? StarOff : Star, onClick: () => setPriority([r], !r.priority) },
                         { label: "Export", icon: Download, onClick: () => exportRows([r]) },

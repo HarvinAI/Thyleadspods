@@ -11,7 +11,7 @@ import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FI
 import { businessModels, priorityFor, withoutAny } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
-import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { gemini, geminiReady } from "@/lib/enterprise/gemini";
@@ -65,10 +65,10 @@ const MAX_LEAD_RETRIES = 36;
 const PAUSED_DETAIL = "Paused: the lead provider's daily limit was reached. Harvin retries every hour and adds leads here automatically.";
 const istClock = (d: Date) => d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
 const LEADS_PER_ACCOUNT = FREE_LEADS_PER_COMPANY;
-export const MAX_LEADS_PER_ACCOUNT = FREE_LEADS_PER_COMPANY;
-export function leadsPerAccount(icp: { leadsPerAccount?: number } | undefined): number {
+export const MAX_LEADS_PER_ACCOUNT = MAX_LEADS_PER_COMPANY;
+export function leadsPerAccount(icp: { leadsPerAccount?: number } | undefined, cap = MAX_LEADS_PER_ACCOUNT): number {
   const n = Math.round(Number(icp?.leadsPerAccount) || LEADS_PER_ACCOUNT);
-  return Math.max(1, Math.min(MAX_LEADS_PER_ACCOUNT, n));
+  return Math.max(1, Math.min(cap, MAX_LEADS_PER_ACCOUNT, n));
 }
 
 type Icp = {
@@ -1132,7 +1132,7 @@ export async function advance(runId: string): Promise<void> {
         await applyExclusions(run);
         const n = await queueLeadTasks(run);
         if (n === 0 && !run.tasks.some((x) => x.kind === "leads" && (x.status === "pending" || x.status === "running"))) {
-          if (run.leadMode === "none") setStage(run, "find_leads", "skipped", "Your sheet already has the leads");
+          if (run.leadMode === "none") setStage(run, "find_leads", "skipped", run.uploads?.leads ? "Your sheet already has the leads" : "Skipped: you chose not to find people. Tick companies on this list and click Find people any time");
           else if (run.leadMode === "selected" && !run.tasks.some((x) => x.kind === "leads")) setStage(run, "find_leads", "skipped", "Pick accounts on the results page and click Find leads");
           else if (run.leadsBlocked) setStage(run, "find_leads", "paused", PAUSED_DETAIL);
           else setStage(run, "find_leads", "done", run.counts.leadsFound ? `${run.counts.leadsFound} leads found` : "Every account already had a lead search");

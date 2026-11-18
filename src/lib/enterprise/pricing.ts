@@ -14,6 +14,7 @@ export const CREDIT_RATES = {
 
 export const PREVIEW_COMPANIES = 25;
 export const FREE_LEADS_PER_COMPANY = 3;
+export const MAX_LEADS_PER_COMPANY = 10;
 
 export const FREE_PLAN = { credits: 250, previewAccounts: PREVIEW_COMPANIES, freeReveals: 10, seats: 1, discoverAccounts: 150 } as const;
 
@@ -87,7 +88,7 @@ export const FEATURE_LABEL: Record<Feature, string> = {
 };
 
 export const CREDIT_RULES_TEXT = [
-  `Discovery previews (up to ${PREVIEW_COMPANIES} companies per search, with fit reasons) and up to ${FREE_LEADS_PER_COMPANY} decision-makers per company are free.`,
+  `Discovery previews (up to ${PREVIEW_COMPANIES} companies per search, with fit reasons) and finding decision-makers are free: up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and up to ${MAX_LEADS_PER_COMPANY} on paid plans.`,
   `A company researched and scored for Company Fit uses ${CREDIT_RATES.companyResearch} credits. A standard research field (category, business model, funding, tech stack, revenue estimate) uses ${CREDIT_RATES.standardField} per company, and a deep-research field (store count, monthly active users, location count, countries served) ${CREDIT_RATES.deepField}.`,
   `A work email found uses ${CREDIT_RATES.verifiedEmail} credits and a phone number ${CREDIT_RATES.phone}, only when found. Invalid contacts are refunded automatically.`,
   `Researched companies, and people with a revealed email or phone, export free. A person exported without a revealed contact uses ${CREDIT_RATES.leadExport} credit, once. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,
