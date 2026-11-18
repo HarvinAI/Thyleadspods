@@ -63,19 +63,25 @@ const PENDING = { "tech.status": null, domain: { $gt: "" } };
 const BACKFILL = { "tech.status": { $in: ["found", "none", "blocked", "dead"] }, "keywords.builtAt": null };
 const retryDue = (now: Date) => ({ "tech.status": "failed", "tech.retryAt": { $lte: now } });
 
-// The "remaining" count walks the queue index; cached so the page's polling doesn't repeat it every time.
+// The "remaining" count walks the queue index (or the whole collection while that index is still building), so
+// it never holds up the status call: it runs in the background and the page shows the last value (or "—").
 let remainingCache: { at: number; value: number } | null = null;
-async function remaining(): Promise<number | null> {
-  if (remainingCache && Date.now() - remainingCache.at < 120_000) return remainingCache.value;
-  const MC = await masterCompanies();
-  const value = await MC.countDocuments(PENDING).maxTimeMS(30_000).catch(() => null);
-  if (value !== null) remainingCache = { at: Date.now(), value };
-  return value ?? remainingCache?.value ?? null;
+let counting: Promise<void> | null = null;
+function remaining(): number | null {
+  if ((!remainingCache || Date.now() - remainingCache.at > 120_000) && !counting) {
+    counting = (async () => {
+      const MC = await masterCompanies();
+      const value = await MC.countDocuments(PENDING).maxTimeMS(60_000).catch(() => null);
+      if (value !== null) remainingCache = { at: Date.now(), value };
+    })().catch(() => undefined).finally(() => { counting = null; });
+  }
+  return remainingCache?.value ?? null;
 }
 
 export async function techFinderStatus() {
   const MC = await masterCompanies();
-  const [doc, total, left] = await Promise.all([(await meta()).findOne({ _id: META_ID }), MC.estimatedDocumentCount(), remaining()]);
+  const [doc, total] = await Promise.all([(await meta()).findOne({ _id: META_ID }), MC.estimatedDocumentCount()]);
+  const left = remaining();
   const { _id, ...rest } = { ...EMPTY, ...(doc || {}), _id: META_ID };
   void _id;
   const rebuild = rest.rebuild ? { ...rest.rebuild, lastId: undefined } : null;
