@@ -12,6 +12,9 @@ type Input = { html: string; headers: Record<string, string>; scriptSrcs: string
 export type SiteText = {
   title: string; description: string; ogTitle: string; ogDescription: string; siteName: string; metaKeywords: string[]; lang: string;
   h1: string[]; h2: string[]; h3: string[]; nav: string[]; ldDescription: string; ldNames: string[]; ldTypes: string[]; ldTopics: string[]; parked: boolean;
+  // Parent-company signals (corp-links.ts). finalHost is set by scanTechDetailed (where the redirects ended).
+  ldOrgName?: string; ldParents?: Array<{ name: string; url: string }>; ldSubOrgs?: Array<{ name: string; url: string }>;
+  canonicalHost?: string; ogUrlHost?: string; refreshHost?: string; copyright?: string; finalHost?: string;
 };
 type Out = { techs: Array<{ name?: string; category?: string }>; site: SiteText | null };
 type Job = { id: number; input: Input; html?: string; resolve: (v: Out) => void; reject: (e: Error) => void };

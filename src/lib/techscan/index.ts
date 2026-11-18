@@ -94,7 +94,7 @@ const BLOCKED_RE = /vercel security checkpoint|just a moment|checking your brows
 export async function scanTechDetailed(domain: string): Promise<TechScanOutcome> {
   const { detectInThread } = await import("./detect-pool");
   const { fetchWithAxios, extractScriptSrcs, extractMetaMap } = require("./fetch.js");
-  let resp: { data?: unknown; headers?: Record<string, string> };
+  let resp: { data?: unknown; headers?: Record<string, string>; request?: { res?: { responseUrl?: string } } };
   try {
     resp = await fetchWithAxios(/^https?:\/\//i.test(domain) ? domain : `https://${domain}`);
   } catch (e) {
@@ -128,6 +128,11 @@ export async function scanTechDetailed(domain: string): Promise<TechScanOutcome>
     if (!name || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase());
     items.push({ name, category: String(t.category || "") });
+  }
+  // Where the redirects ended: a site that redirects to another company's domain is a parent-company signal.
+  if (site) {
+    const m2 = String(resp.request?.res?.responseUrl || "").match(/^https?:\/\/([^/?#:]+)/i);
+    site.finalHost = m2 ? m2[1].toLowerCase().replace(/^www\d*\./, "") : "";
   }
   return { status: items.length ? "found" : "none", items: items.slice(0, 60), site };
 }
