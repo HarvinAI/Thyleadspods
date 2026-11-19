@@ -10,6 +10,7 @@ import ProjectTable from "@/components/thyleads/project-table";
 import CommandCenter from "@/components/enterprise/command-center/command-center";
 import SdrHome from "@/components/enterprise/sdr/home/sdr-home";
 import { isSdrUser } from "@/components/enterprise/sdr/sdr-user";
+import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import DashboardHeader from "@/components/thyleads/dashboard-header";
 import StatCards from "@/components/stat-cards";
 import PodDashboard from "@/components/thyleads/pod-dashboard";
@@ -67,8 +68,13 @@ export default function Dashboard() {
     if (sdrHome) router.replace(`/client/${sdrHome}?tab=meetings`);
   }, [sdrHome, router]);
 
+  useEffect(() => {
+    if (DATA_BUILDING_ONLY && (isEntSdr || isEntHead)) router.replace("/data-building");
+  }, [isEntSdr, isEntHead, router]);
+
   if (!user) return null;
   if (dashboardHidden) return null;
+  if (DATA_BUILDING_ONLY && (isEntSdr || isEntHead)) return null;
   if (isEntSdr) return <SdrHome />;
   if (isEntHead) return <CommandCenter />;
 

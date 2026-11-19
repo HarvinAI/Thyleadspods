@@ -142,7 +142,7 @@ function Sidebar() {
           </button>
         ) : (
           <>
-            <Link href="/" className="flex items-center gap-2 min-w-0" title="Harvin AI">
+            <Link href={DATA_BUILDING_ONLY ? "/data-building" : "/"} className="flex items-center gap-2 min-w-0" title="Harvin AI">
               <img src={HARVIN_LOGO} alt="" width={24} height={24} />
               <span className="text-[17px] font-semibold text-white tracking-tight">Harvin AI</span>
             </Link>

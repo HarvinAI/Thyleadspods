@@ -70,7 +70,7 @@ const ALL_NAV: Item[] = [
   { key: "leaderboard", label: "LeaderBoard", href: "/leaderboard", icon: Trophy, match: (p) => starts(p, "/leaderboard") },
 ];
 
-export const SDR_NAV: Item[] = ALL_NAV.filter((i) => !(DATA_BUILDING_ONLY && i.key === "database"));
+export const SDR_NAV: Item[] = ALL_NAV.filter((i) => !(DATA_BUILDING_ONLY && (i.key === "database" || i.key === "home")));
 
 function SidebarNav({ collapsed }: { collapsed: boolean }) {
   const modules = useModules();
@@ -148,7 +148,7 @@ function Sidebar({ viewing, onExitView }: { viewing: SdrView | null; onExitView:
   return (
     <aside className={cx("shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[240px]")}>
       <div className={cx("flex items-center h-[68px] shrink-0", collapsed ? "flex-col justify-center gap-1 px-2" : "justify-between pl-6 pr-3")}>
-        <Link href="/" className="flex items-center gap-2.5 min-w-0" title="Harvin AI">
+        <Link href={DATA_BUILDING_ONLY ? "/data-building" : "/"} className="flex items-center gap-2.5 min-w-0" title="Harvin AI">
           <img src={HARVIN_LOGO} alt="" width={collapsed ? 28 : 30} height={collapsed ? 28 : 30} />
           {!collapsed && (
             <span className="leading-tight">

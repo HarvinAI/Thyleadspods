@@ -116,7 +116,6 @@ function Criteria({ run }: { run: Run }) {
 export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "enrich" | "generate") => void }) {
   const fetched = useRuns(ctx.actor, ctx.version, 50);
   const [gone, setGone] = useState<string[]>([]);
-  const runs = fetched ? fetched.filter((r) => !gone.includes(r.id)) : null;
   const [doomed, setDoomed] = useState<Run | null>(null);
   const [deleting, setDeleting] = useState(false);
   async function remove() {
@@ -128,6 +127,24 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
     ctx.say(!!r?.ok, j.message || j.error || "Could not delete this list.");
     if (r?.ok) { forgetRun(doomed.id); setGone((g) => [...g, doomed.id]); setDoomed(null); ctx.refresh(true); }
   }
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<Run | null>(null);
+  const [draftName, setDraftName] = useState("");
+  const [saving, setSaving] = useState(false);
+  function startEdit(r: Run) { setEditing(r); setDraftName(names[r.id] || r.name); }
+  async function rename() {
+    if (!editing) return;
+    const name = draftName.trim();
+    if (!name) return;
+    if (name === (names[editing.id] || editing.name)) { setEditing(null); return; }
+    setSaving(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "rename", id: editing.id, name }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setSaving(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Could not rename this list.");
+    if (r?.ok) { setNames((n) => ({ ...n, [editing.id]: name })); setEditing(null); ctx.refresh(true); }
+  }
+  const runs = fetched ? fetched.filter((r) => !gone.includes(r.id)).map((r) => (names[r.id] ? { ...r, name: names[r.id] } : r)) : null;
   const [kind, setKind] = useState<Kind>("all");
   const [state, setState] = useState("");
   const [owner, setOwner] = useState("");
@@ -195,10 +212,25 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
       ) : (
         <div className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-4">
           {runs === null && Array.from({ length: 6 }, (_, i) => <div key={i} className="h-[200px] rounded-xl skln" />)}
-          {rows.map((r) => <ListCard key={r.id} run={r} onOpen={() => open(r.id)} onEditProfile={r.profileId ? () => ctx.editProfile(r.profileId!) : undefined} onDelete={r.status === "queued" || r.status === "running" ? undefined : () => setDoomed(r)} />)}
+          {rows.map((r) => <ListCard key={r.id} run={r} onOpen={() => open(r.id)} onEdit={() => startEdit(r)} onDelete={r.status === "queued" || r.status === "running" ? undefined : () => setDoomed(r)} />)}
         </div>
       )}
       {runs && runs.length >= 50 && <p className="mt-4 text-[12px] text-slate-500">Showing your 50 most recent lists.</p>}
+      {editing && (
+        <Modal title="Edit list" subtitle={editing.journey === "enrich" ? "Enrichment" : "New list"} onClose={() => setEditing(null)} width={480}
+          footer={<>
+            {editing.profileId && <Btn onClick={() => { const pid = editing.profileId!; setEditing(null); ctx.editProfile(pid); }} icon={<Pencil size={14} />}>Edit Target Profile</Btn>}
+            <span className="flex-1" />
+            <Btn onClick={() => setEditing(null)}>Cancel</Btn>
+            <Btn variant="primary" onClick={() => void rename()} busy={saving} disabled={!draftName.trim()}>Save</Btn>
+          </>}>
+          <form onSubmit={(e) => { e.preventDefault(); void rename(); }}>
+            <label className="block text-[12.5px] font-medium text-slate-700" htmlFor="list-name">List name</label>
+            <input id="list-name" autoFocus value={draftName} onChange={(e) => setDraftName(e.target.value)} maxLength={120}
+              className="mt-1.5 w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-[14px] text-slate-900 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/20" />
+          </form>
+        </Modal>
+      )}
       {doomed && (
         <Modal title="Delete this list?" subtitle={doomed.name} onClose={() => setDoomed(null)} width={480}
           footer={<><Btn onClick={() => setDoomed(null)}>Cancel</Btn><Btn variant="danger" onClick={() => void remove()} busy={deleting} icon={<Trash2 size={14} />}>Delete list</Btn></>}>
@@ -209,7 +241,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
   );
 }
 
-function ListCard({ run, onOpen, onEditProfile, onDelete }: { run: Run; onOpen: () => void; onEditProfile?: () => void; onDelete?: () => void }) {
+function ListCard({ run, onOpen, onEdit, onDelete }: { run: Run; onOpen: () => void; onEdit: () => void; onDelete?: () => void }) {
   const s = summary(run);
   const enrich = run.journey === "enrich";
   const Icon = enrich ? FileSpreadsheet : Wand2;
@@ -220,7 +252,13 @@ function ListCard({ run, onOpen, onEditProfile, onDelete }: { run: Run; onOpen: 
       className="group relative flex flex-col min-w-0 rounded-xl border border-slate-200 bg-white p-4 cursor-pointer transition-[border-color,box-shadow,transform] duration-150 hover:border-slate-300 hover:shadow-[0_6px_20px_rgba(15,23,42,0.08)] hover:-translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/40">
       <div className="flex items-start justify-between gap-3">
         <span className={cx("grid place-items-center w-10 h-10 rounded-lg shrink-0", enrich ? "bg-sky-500/10 text-sky-600" : "bg-[#C94C1E]/10 text-[#C94C1E]")}><Icon size={18} strokeWidth={1.8} /></span>
-        <div className="min-w-0 flex flex-col items-end gap-1 text-[12.5px]"><Status run={run} /></div>
+        <div className="min-w-0 flex items-center gap-2 text-[12.5px]">
+          <Status run={run} />
+          {onDelete && (
+            <button type="button" onClick={(e) => { e.stopPropagation(); onDelete(); }} onKeyDown={(e) => e.stopPropagation()} title="Delete list" aria-label={`Delete ${run.name}`}
+              className="grid place-items-center w-7 h-7 -mr-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"><Trash2 size={14} /></button>
+          )}
+        </div>
       </div>
       <h3 className="mt-3.5 text-[15px] font-semibold leading-snug text-slate-900 line-clamp-2" title={run.name}>{run.name}</h3>
       <div className="mt-1 flex items-center gap-1.5 min-w-0 text-[12px] text-slate-500">
@@ -235,15 +273,9 @@ function ListCard({ run, onOpen, onEditProfile, onDelete }: { run: Run; onOpen: 
       <div className="mt-auto pt-4 flex items-center gap-2.5 min-w-0">
         <Avatar name={owner} size={24} />
         <span className="min-w-0 flex-1 text-[12.5px] text-slate-600 truncate"><span className="font-medium text-slate-800">{owner}</span> · {fmtAgo(run.createdAt)}</span>
-        {onEditProfile && (
-          <button type="button" onClick={(e) => { e.stopPropagation(); onEditProfile(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit Target Profile" aria-label="Edit Target Profile"
-            className="grid place-items-center w-7 h-7 rounded-md text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-slate-900 hover:bg-slate-100 transition-opacity"><Pencil size={14} /></button>
-        )}
-        {onDelete && (
-          <button type="button" onClick={(e) => { e.stopPropagation(); onDelete(); }} onKeyDown={(e) => e.stopPropagation()} title="Delete list" aria-label={`Delete ${run.name}`}
-            className="grid place-items-center w-7 h-7 rounded-md text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-rose-600 hover:bg-rose-50 transition-opacity"><Trash2 size={14} /></button>
-        )}
-        <span className={cx("inline-flex items-center gap-0.5 text-[12.5px] font-medium", draft ? "text-[#C94C1E]" : "text-slate-500 group-hover:text-slate-900")}>{draft ? "Resume" : "Open"}<ChevronRight size={14} /></span>
+        {draft && <span className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-[#C94C1E]">Resume<ChevronRight size={14} /></span>}
+        <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit list" aria-label={`Edit ${run.name}`}
+          className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[12.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"><Pencil size={13} />Edit</button>
       </div>
     </article>
   );

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { campaignsAllowed, navAllowed, pathAllowed, type CompanyModules } from "@/lib/enterprise/modules";
+import { DATA_BUILDING_ONLY, campaignsAllowed, navAllowed, pathAllowed, type CompanyModules } from "@/lib/enterprise/modules";
 
 export function useModules(): CompanyModules | null {
   const { user } = useAuth();
@@ -14,8 +14,9 @@ export function useModules(): CompanyModules | null {
 export function useModuleGate(pathname: string, nav: Array<{ key: string; href: string }>, homeKey = "", role = "") {
   const modules = useModules();
   const router = useRouter();
-  const blocked = !!modules && (!pathAllowed(modules, pathname, role) || (!!homeKey && pathname === "/" && !navAllowed(modules, homeKey, role)));
-  const fallback = nav.find((n) => navAllowed(modules, n.key, role) && n.href !== pathname)?.href || "/members";
+  const home = DATA_BUILDING_ONLY && pathname === "/";
+  const blocked = home || (!!modules && (!pathAllowed(modules, pathname, role) || (!!homeKey && pathname === "/" && !navAllowed(modules, homeKey, role))));
+  const fallback = home ? "/data-building" : nav.find((n) => navAllowed(modules, n.key, role) && n.href !== pathname)?.href || "/members";
   useEffect(() => {
     if (blocked) router.replace(fallback);
   }, [blocked, fallback, router]);

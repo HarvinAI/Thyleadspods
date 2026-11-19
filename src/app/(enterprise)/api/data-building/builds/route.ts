@@ -829,6 +829,15 @@ async function handlePost(req: NextRequest) {
     return NextResponse.json({ ok: true, message: "List deleted." });
   }
 
+  if (action === "rename") {
+    const name = str(body.name, 120).trim();
+    if (!name) return bad("Give the list a name.");
+    if (!m.head && String((run as { actor?: string }).actor || "").toLowerCase() !== m.email.toLowerCase()) return bad("Only the person who created this list, or an admin, can rename it.", 403);
+    await BuildRun.updateOne({ id }, { $set: { name } });
+    await bumpResponses(m.companyId);
+    return NextResponse.json({ ok: true, name, message: "List renamed." });
+  }
+
   if (action === "cancel") {
     if (run.status !== "queued" && run.status !== "running") return bad("This build has already finished.");
     await BuildRun.updateOne({ id }, { $set: { status: "draft", finishedAt: new Date(), message: "Stopped by you. Everything found so far is saved as a draft; click Resume to carry on." } });
