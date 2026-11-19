@@ -8,7 +8,7 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
 import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
-import { businessModels, buyerModelOf, priorityFor, sellsToMismatch, sellsToOf, sellsToSentence, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
+import { businessModels, buyerModelOf, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
@@ -213,8 +213,8 @@ function icpBody(run: Run, companyName: string) {
   const icp = run.icp;
   const ctx = run.context || {};
   const profile = [
-    icp.customerProfile || icp.description || "",
-    sellsToSentence(sellsToOf(ctx.sellsTo)),
+    icp.customerProfile || icp.description || "Score each company on how good a customer it would be for us, using what we do, what we sell, who we sell to and the deals we have won and lost",
+    sellsToSentence(ctx.sellsTo),
     ctx.overview ? `About us: ${ctx.overview}` : "",
     ctx.products ? `What we sell: ${ctx.products}` : "",
     ctx.won ? `Companies we have won as customers: ${ctx.won}` : "",
@@ -237,7 +237,7 @@ function icpBody(run: Run, companyName: string) {
   if (icp.sizeMin) body.headcount_min = icp.sizeMin;
   if (icp.sizeMax) body.headcount_max = icp.sizeMax;
   if (icp.fundingStages?.length) body.funding_stage = icp.fundingStages;
-  const avoid = [sellsToOf(ctx.sellsTo) === "B2B" ? "Avoid consumer-facing B2C companies" : sellsToOf(ctx.sellsTo) === "B2C" ? "Avoid companies that sell only to businesses" : "", ctx.lost ? `Avoid companies like the deals we lost: ${ctx.lost}` : "", ctx.leadAvoid ? `People who never convert: ${ctx.leadAvoid}` : ""].filter(Boolean).join(". ");
+  const avoid = [sellsToSentence(ctx.sellsTo) ? `Avoid companies that are not ${sellsToList(ctx.sellsTo).join(" or ")}` : "", ctx.lost ? `Avoid companies like the deals we lost: ${ctx.lost}` : "", ctx.leadAvoid ? `People who never convert: ${ctx.leadAvoid}` : ""].filter(Boolean).join(". ");
   if (avoid) body.pain_points = avoid;
   if (withoutAny(icp.locations).length) body.region = withoutAny(icp.locations).join(", ");
   if (icp.leadLocations?.length) body.region = icp.leadLocations.join(", ");
@@ -733,10 +733,10 @@ const BUYER_CHUNK = 40;
 async function classifyBuyers(list: AcctDoc[]): Promise<Map<string, BuyerModel>> {
   const out = new Map<string, BuyerModel>();
   if (list.length === 0 || (!geminiReady() && !isLlmLive())) return out;
-  const system = "You classify companies by who their main paying customers are. Answer B2B when the company mainly sells to businesses, B2C when it mainly sells to consumers, Both only when businesses and consumers are each a major customer group, and Unknown when you do not recognise the company. Consumer apps are B2C even when they also take payments from merchants or run ads: payment wallets and UPI apps (PhonePe, Paytm, Google Pay), consumer lending and investing apps, neobanks for individuals, D2C and retail brands, e-commerce marketplaces for shoppers, food and grocery delivery, travel booking, gaming, media and streaming. Payment gateways, SaaS, IT services, B2B marketplaces, wholesalers and agencies are B2B. Return only JSON.";
+  const system = "You classify companies by who their main paying customers are. Answer B2B when the company mainly sells to businesses, B2C when it mainly sells to consumers, B2B2C when it mainly reaches consumers through business partners (embedded insurance, white-label lending, co-branded cards, loyalty programmes run for brands), and Unknown when you do not recognise the company. Consumer apps are B2C even when they also take payments from merchants or run ads: payment wallets and UPI apps (PhonePe, Paytm, Google Pay), consumer lending and investing apps, neobanks for individuals, D2C and retail brands, e-commerce marketplaces for shoppers, food and grocery delivery, travel booking, gaming, media and streaming. Payment gateways, SaaS, IT services, B2B marketplaces, wholesalers and agencies are B2B. Return only JSON.";
   await Promise.all(chunks(list, BUYER_CHUNK).map(async (part) => {
     const companies = part.map((a) => ({ domain: a.domain, name: a.name || a.input.company_name || a.domain, industry: a.input.industry || a.enriched.industry || "", about: String(a.reason || "").slice(0, 200) }));
-    const user = `Companies:\n${JSON.stringify(companies)}\n\nReturn {"results":[{"domain":"...","buyer":"B2B|B2C|Both|Unknown"}]} with one entry per company.`;
+    const user = `Companies:\n${JSON.stringify(companies)}\n\nReturn {"results":[{"domain":"...","buyer":"B2B|B2C|B2B2C|Unknown"}]} with one entry per company.`;
     let res: { text: string; error?: string } = geminiReady() ? await gemini({ system, user, search: false, json: true, maxTokens: 3000, model: "gemini-3.5-flash-lite" }) : { text: "", error: "no gemini" };
     if ((res.error || !res.text.includes("{")) && isLlmLive()) res = await llm({ model: "haiku", maxTokens: 3000, jsonOnly: true, mockOutput: "{\"results\":[]}", system, user });
     if (res.error) return;
@@ -752,18 +752,18 @@ async function classifyBuyers(list: AcctDoc[]): Promise<Map<string, BuyerModel>>
 }
 
 export async function guardSellsTo(run: Run, accts: AcctDoc[]): Promise<string[]> {
-  const sellsTo = sellsToOf(run.context?.sellsTo);
-  if (!sellsTo || sellsTo === "Both") return [];
+  const sellsTo = sellsToList(run.context?.sellsTo);
+  if (sellsTo.length === 0 || sellsTo.length === 3) return [];
   const scored = accts.filter((a) => typeof a.score === "number" && !a.excluded);
   const known = (a: AcctDoc) => buyerModelOf(a.buyer || a.input.business_type || a.enriched.business_type || a.estimated.business_type);
-  const ask = scored.filter((a) => a.passed !== false && !a.buyer && (!known(a) || known(a) === "Both"));
+  const ask = scored.filter((a) => a.passed !== false && !a.buyer && (!known(a) || known(a) === "B2B2C"));
   const found = await classifyBuyers(ask).catch(() => new Map<string, BuyerModel>());
   const dropped: string[] = [];
   for (const a of scored) {
     const model = found.get(a.domain) || known(a) || "";
     if (model) a.buyer = model;
     if (!sellsToMismatch(sellsTo, model)) continue;
-    const note = sellsTo === "B2B" ? "Sells to consumers (B2C); you sell to businesses." : "Sells only to businesses (B2B); you sell to consumer brands.";
+    const note = `${model} company; you sell to ${sellsTo.join(" and ")} companies.`;
     if (!String(a.reason || "").startsWith(note)) a.reason = `${note} ${a.reason || ""}`.trim();
     a.score = Math.min(a.score as number, 35);
     a.passed = false;

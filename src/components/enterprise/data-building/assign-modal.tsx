@@ -1,8 +1,9 @@
 "use client";
 
+import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useState } from "react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
-import { GhostBtn, Modal, PrimaryBtn, inputCls } from "@/components/enterprise/sdr/accounts/ui";
+import { GhostBtn, Modal, PrimaryBtn } from "@/components/enterprise/sdr/accounts/ui";
 import { dbPost } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
@@ -65,10 +66,7 @@ export default function AssignModal({ ctx, rows, onClose, onDone }: { ctx: Ctx; 
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_220px] gap-x-5 gap-y-3 items-center">
             <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-[18px] h-[18px] accent-[#C94C1E]" /><span className="text-[14px] font-medium text-slate-800">{rows.length === 1 ? "Assign to" : "Give them all to one member"}</span></label>
-            <select value={owner} onChange={(e) => setPick(e.target.value)} disabled={mode !== "one"} className={cx(inputCls, "disabled:opacity-50")} aria-label="Member">
-              {members.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
-              <option value="unassigned">Nobody (unassign)</option>
-            </select>
+            <Dropdown value={owner} onChange={setPick} disabled={mode !== "one"} ariaLabel="Member" className="rounded-xl" options={[...members.map((m) => ({ value: m.email, label: m.name })), { value: "unassigned", label: "Nobody (unassign)" }]} />
             {rows.length > 1 && <label className="flex items-start gap-3 cursor-pointer sm:col-span-2"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-[18px] h-[18px] mt-0.5 accent-[#C94C1E]" />
               <span><span className="block text-[14px] font-medium text-slate-800">Share them between members</span><span className="block text-[12.5px] text-slate-500">Whoever has fewest companies gets the next one</span></span></label>}
           </div>

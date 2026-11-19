@@ -1,5 +1,6 @@
 "use client";
 
+import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { FREE_LEADS_PER_COMPANY } from "@/lib/enterprise/pricing";
 import { PeoplePerCompany, peopleCap } from "@/components/enterprise/data-building/people-per-company";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
@@ -384,14 +385,10 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             const fitVal = FIT_OPTIONS.some(([k]) => k === filter) ? filter : "all";
             const count: Record<string, number | undefined> = { all: c?.all, strong: c?.fit, medium: c?.medium, low: c?.low };
             return (
-              <label className={cx("relative inline-flex items-center h-10 rounded-xl border bg-white text-[13px] w-[200px]", fitVal !== "all" ? "border-[#E9B8A3] bg-[#FFFAF7]" : "border-slate-200 hover:border-slate-300")}>
-                <span className="pl-3 pr-1 text-slate-500 whitespace-nowrap">Fit:</span>
-                <select value={fitVal} onChange={(e) => pick(e.target.value)} aria-label="Fit"
-                  className={cx("appearance-none bg-transparent pr-8 pl-0.5 h-full min-w-0 w-full flex-1 truncate font-semibold focus:outline-none cursor-pointer", fitVal !== "all" ? "text-[#C94C1E]" : "text-slate-800")}>
-                  {FIT_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}{count[k] != null ? ` (${(count[k] || 0).toLocaleString()})` : ""}</option>)}
-                </select>
-                <ChevronDown size={14} className="absolute right-2.5 text-slate-400 pointer-events-none" />
-              </label>
+              <Dropdown variant="custom" value={fitVal} onChange={pick} ariaLabel="Fit" searchable={false}
+                prefix={<span className="pr-1 font-normal text-slate-500 whitespace-nowrap">Fit:</span>}
+                className={cx("h-10 w-[200px] pl-3 rounded-xl text-[13px] font-semibold", fitVal !== "all" ? "!border-[#E9B8A3] !bg-[#FFFAF7] text-[#C94C1E]" : "")}
+                options={FIT_OPTIONS.map(([k, l]) => ({ value: k, label: l, count: count[k] ?? null }))} />
             );
           })()}
           {filledLabel && (

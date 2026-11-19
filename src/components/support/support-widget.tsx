@@ -61,6 +61,10 @@ function Shell({ title, onClose, onBack, children, footer }: { title: ReactNode;
   );
 }
 
+const FAB_KEY = "harvin.supportFab";
+const FAB_SIZE = 52;
+const FAB_GAP = 12;
+
 export default function SupportWidget() {
   const { user } = useAuth();
   const actor = user?.email || "";
@@ -81,6 +85,60 @@ export default function SupportWidget() {
   const [saving, setSaving] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
+  const [pos, setPos] = useState<{ right: number; bottom: number } | null>(null);
+  const [vw, setVw] = useState({ w: 0, h: 0 });
+  const drag = useRef<{ x: number; y: number; right: number; bottom: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+  useEffect(() => {
+    const measure = () => setVw({ w: window.innerWidth, h: window.innerHeight });
+    const frame = requestAnimationFrame(() => {
+      measure();
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(FAB_KEY) || "null") as { right?: number; bottom?: number } | null;
+        if (saved && typeof saved.right === "number" && typeof saved.bottom === "number") setPos({ right: saved.right, bottom: saved.bottom });
+      } catch {}
+    });
+    window.addEventListener("resize", measure);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", measure); };
+  }, []);
+  const clampPos = useCallback((p: { right: number; bottom: number }) => ({
+    right: Math.round(Math.min(Math.max(p.right, FAB_GAP), Math.max(FAB_GAP, (vw.w || window.innerWidth) - FAB_SIZE - FAB_GAP))),
+    bottom: Math.round(Math.min(Math.max(p.bottom, FAB_GAP), Math.max(FAB_GAP, (vw.h || window.innerHeight) - FAB_SIZE - FAB_GAP))),
+  }), [vw]);
+  const fab = pos ? clampPos(pos) : null;
+  function onFabDown(e: React.PointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    drag.current = { x: e.clientX, y: e.clientY, right: window.innerWidth - r.right, bottom: window.innerHeight - r.bottom, moved: false };
+    dragged.current = false;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function onFabMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 5) return;
+    d.moved = true;
+    setPos(clampPos({ right: d.right - dx, bottom: d.bottom - dy }));
+  }
+  function onFabUp(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = drag.current;
+    drag.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (!d?.moved) return;
+    dragged.current = true;
+    const next = clampPos({ right: d.right - (e.clientX - d.x), bottom: d.bottom - (e.clientY - d.y) });
+    setPos(next);
+    try { window.localStorage.setItem(FAB_KEY, JSON.stringify(next)); } catch {}
+  }
+  const wide = vw.w >= 640;
+  const panelStyle = wide && fab ? (() => {
+    const h = Math.min(640, vw.h - 120);
+    const right = Math.min(Math.max(fab.right, FAB_GAP), Math.max(FAB_GAP, vw.w - 392 - FAB_GAP));
+    const above = fab.bottom + FAB_SIZE + 16;
+    const bottom = above + h + FAB_GAP <= vw.h ? above : Math.max(FAB_GAP, fab.bottom - h - 16 > FAB_GAP ? fab.bottom - h - 16 : FAB_GAP);
+    return { right, bottom, height: h } as React.CSSProperties;
+  })() : undefined;
   const lastAt = msgs.length ? msgs[msgs.length - 1].at : "";
   const convId = conv?.id || "";
 
@@ -425,14 +483,16 @@ export default function SupportWidget() {
   return (
     <>
       {open && (
-        <div role="dialog" aria-label="Harvin support"
+        <div role="dialog" aria-label="Harvin support" style={panelStyle}
           className="fixed z-[80] bottom-0 right-0 sm:bottom-24 sm:right-6 w-full sm:w-[392px] h-[100dvh] sm:h-[640px] sm:max-h-[calc(100dvh-120px)] bg-white sm:rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.20)] border border-neutral-200 flex flex-col overflow-hidden">
           {body}
         </div>
       )}
-      <button type="button" onClick={() => { setOpen((o) => !o); if (!open) void loadHome(); }} aria-label={open ? "Close support" : "Open support"}
-        className="print:hidden fixed z-[80] bottom-5 right-5 sm:bottom-6 sm:right-6 w-[52px] h-[52px] rounded-full bg-[#C94C1E] text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)] grid place-items-center hover:bg-[#A93D18] transition-colors"
-        style={{ marginBottom: "env(safe-area-inset-bottom, 0px)" }}>
+      <button type="button" onClick={() => { if (dragged.current) { dragged.current = false; return; } setOpen((o) => !o); if (!open) void loadHome(); }} aria-label={open ? "Close support" : "Open support"}
+        title={open ? undefined : "Support. Drag to move"}
+        onPointerDown={onFabDown} onPointerMove={onFabMove} onPointerUp={onFabUp} onPointerCancel={() => { drag.current = null; }}
+        className={cx("print:hidden fixed z-[80] w-[52px] h-[52px] rounded-full bg-[#C94C1E] text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)] grid place-items-center hover:bg-[#A93D18] transition-colors touch-none select-none cursor-grab active:cursor-grabbing", !fab && "bottom-5 right-5 sm:bottom-6 sm:right-6")}
+        style={fab ? { right: fab.right, bottom: fab.bottom } : { marginBottom: "env(safe-area-inset-bottom, 0px)" }}>
         {open ? <X size={22} /> : <MessageSquare size={21} />}
         {!open && (unread > 0 || ticketDot) && <span className="absolute -top-0.5 -right-0.5 min-w-[19px] h-[19px] px-1 rounded-full bg-neutral-900 text-white ring-2 ring-[#C94C1E] text-[10.5px] font-bold grid place-items-center">{unread || "•"}</span>}
       </button>

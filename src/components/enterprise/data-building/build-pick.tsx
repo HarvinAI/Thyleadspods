@@ -1,5 +1,6 @@
 "use client";
 
+import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Loader2, Search, Users, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
@@ -167,13 +168,10 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
             <input value={q} onChange={(e) => { setQ(e.target.value); setShown(100); }} placeholder="Search companies or industry" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
           </label>
-          <span className="relative">
-            <select value={funding} onChange={(e) => { setFunding(e.target.value); setShown(100); }} aria-label="Funding"
-              className="appearance-none h-10 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700 focus:outline-none focus:border-[#C94C1E]">
-              <option value="">Funding: Any</option>
-              {fundings.map(([f, n]) => <option key={f} value={f}>{f === NO_FUNDING ? "Not available" : f} ({n.toLocaleString()})</option>)}
-            </select>
-          </span>
+          <Dropdown variant="custom" value={funding} onChange={(v) => { setFunding(v); setShown(100); }} ariaLabel="Funding" menuWidth={240}
+            prefix={<span className="pr-1 text-slate-500 whitespace-nowrap">Funding:</span>}
+            className="h-10 min-w-[180px] pl-3 rounded-lg text-[13px]"
+            options={[{ value: "", label: "Any" }, ...fundings.map(([f, n]) => ({ value: f, label: f === NO_FUNDING ? "Not available" : f, count: n }))]} />
           <span className="ml-auto text-[12.5px] text-slate-500">{list.length.toLocaleString()} shown</span>
         </div>
         <div className="overflow-auto max-h-[calc(100vh-280px)]">

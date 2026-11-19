@@ -8,7 +8,7 @@ import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import { SELLS_TO, sellsToOf } from "@/lib/enterprise/data-building-rules";
+import { SELLS_TO, sellsToList, sellsToOf } from "@/lib/enterprise/data-building-rules";
 
 export type CompanyCtx = {
   overview: string; products: string; won: string; lost: string; clients: string; dnc: string;
@@ -58,17 +58,20 @@ function Area({ label, hint, value, onChange, placeholder, rows = 3, required, e
 }
 
 export function SellsToPicker({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
-  const cur = sellsToOf(value);
+  const cur = sellsToList(value);
   return (
-    <div className="grid grid-cols-1 @min-[700px]:grid-cols-3 gap-2" role="radiogroup" aria-label="Who the customers are">
+    <div className="grid grid-cols-1 @min-[700px]:grid-cols-3 gap-2" role="group" aria-label="Who the customers are">
       {SELLS_TO.map((o) => {
-        const on = cur === o.value;
+        const on = cur.includes(o.value);
         return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} disabled={disabled} onClick={() => onChange(o.value)}
-            className={cx("text-left rounded-lg border px-3.5 py-2.5 transition-colors disabled:opacity-60",
+          <button key={o.value} type="button" aria-pressed={on} disabled={disabled} onClick={() => onChange(sellsToOf((on ? cur.filter((x) => x !== o.value) : [...cur, o.value]).join(",")))}
+            className={cx("flex items-start gap-2.5 text-left rounded-lg border px-3.5 py-2.5 transition-colors disabled:opacity-60",
               on ? "border-[#C94C1E] bg-[#C94C1E]/[0.06] ring-2 ring-[#C94C1E]/15" : "border-slate-200 bg-white hover:border-slate-300")}>
-            <span className={cx("flex items-center gap-1.5 text-[13.5px] font-semibold", on ? "text-[#C94C1E]" : "text-slate-800")}>{on && <Check size={14} strokeWidth={2.5} />}{o.label}</span>
-            <span className="block text-[12px] text-slate-500 mt-0.5">{o.hint}</span>
+            <span className={cx("mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border", on ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
+            <span className="min-w-0">
+              <span className={cx("block text-[13.5px] font-semibold", on ? "text-[#C94C1E]" : "text-slate-800")}>{o.label}</span>
+              <span className="block text-[12px] text-slate-500 mt-0.5">{o.hint}</span>
+            </span>
           </button>
         );
       })}
@@ -76,7 +79,7 @@ export function SellsToPicker({ value, onChange, disabled }: { value: string; on
   );
 }
 
-const SELLS_TO_HINT = "Harvin never recommends the other kind. For example, if you sell to B2B companies, consumer apps like PhonePe or Paytm are left out.";
+const SELLS_TO_HINT = "Pick every kind that buys from you. Harvin scores companies against this and leaves out the rest; for example, if you sell only to B2B companies, consumer apps like PhonePe or Paytm are left out.";
 
 function Group({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
@@ -98,7 +101,7 @@ export function CompanyFields({ value, onChange, companyName, error, sellsToErro
       <Group title="The business" sub={own ? `About your own business${companyName ? ` (${companyName})` : ""}, not the companies you sell to.` : `About ${who} itself, not the companies it sells to.`}>
         <Area required label={`What does ${who} do?`} hint="Products or services in a sentence or two." value={value.overview} onChange={set("overview")} error={error} disabled={disabled}
           placeholder="We run an outbound sales platform that books meetings for B2B teams." />
-        <Field required label={`Who are ${own ? "your" : "its"} customers?`} hint={SELLS_TO_HINT} error={sellsToError}>
+        <Field required label={`Who are ${own ? "your" : "its"} customers? Select all that apply`} hint={SELLS_TO_HINT} error={sellsToError}>
           <SellsToPicker value={value.sellsTo} onChange={set("sellsTo")} disabled={disabled} />
         </Field>
         <Area label="What does it sell, and to whom?" value={value.products} onChange={set("products")} rows={2} disabled={disabled}
@@ -163,7 +166,7 @@ type SectionDef = { key: string; title: string; sub: string; icon: LucideIcon; w
 const SECTIONS: SectionDef[] = [
   { key: "business", title: "The business", sub: "What the company does and what it sells", icon: Briefcase, wide: true, fields: [
     { k: "overview", label: "What it does", placeholder: "We run an outbound sales platform that books meetings for B2B teams.", rows: 3 },
-    { k: "sellsTo", label: "Who its customers are", hint: "Harvin never recommends the other kind.", placeholder: "", kind: "choice" },
+    { k: "sellsTo", label: "Who its customers are", hint: "Select all that apply. Harvin leaves out the rest.", placeholder: "", kind: "choice" },
     { k: "products", label: "What it sells, and to whom", placeholder: "Managed SDR service and a TAL builder for mid-market SaaS and fintech companies.", rows: 2 },
   ] },
   { key: "people", title: "People to target", sub: "Who Harvin looks for at every company", icon: Users, fields: [
@@ -189,7 +192,7 @@ const tokensOf = (s: string) => s.split(/[\n,;]+/).map((x) => x.trim()).filter(B
 function ValueView({ f, value }: { f: FieldDef; value: string }) {
   if (f.kind === "choice" && !sellsToOf(value)) return <p className="text-[13.5px] font-medium text-amber-700">Not set yet. Edit to choose, so lists leave out the wrong kind of company.</p>;
   if (!value.trim()) return <p className="text-[13.5px] text-slate-400">Not added yet</p>;
-  if (f.kind === "choice") return <p className="text-[14px] font-medium text-slate-800">{SELLS_TO.find((o) => o.value === sellsToOf(value))?.label}</p>;
+  if (f.kind === "choice") return <div className="flex flex-wrap gap-1.5">{sellsToList(value).map((x) => <span key={x} className="inline-flex items-center h-7 px-2.5 rounded-md border border-[#C94C1E]/30 bg-[#C94C1E]/[0.06] text-[12.5px] font-semibold text-[#A93D18]">{x}</span>)}</div>;
   if (f.kind === "chips" || f.kind === "list") {
     const items = tokensOf(value);
     const shown = items.slice(0, f.kind === "list" ? 8 : 20);

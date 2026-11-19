@@ -1,5 +1,6 @@
 "use client";
 
+import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import WatchlistButton from "@/components/enterprise/data-building/watchlist-button";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -83,10 +84,7 @@ export function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v
 
 export function Range({ label, min, max, onMin, onMax, steps, fmt }: { label: string; min: string; max: string; onMin: (v: string) => void; onMax: (v: string) => void; steps: number[]; fmt: (n: number) => string }) {
   const sel = (v: string, set: (v: string) => void, ph: string) => (
-    <select value={v} onChange={(e) => set(e.target.value)} className={cx(inputCls, "h-[52px]")} aria-label={`${label} ${ph}`}>
-      <option value="">{ph}</option>
-      {steps.map((n) => <option key={n} value={n}>{fmt(n)}</option>)}
-    </select>
+    <Dropdown variant="tall" value={v} onChange={set} ariaLabel={`${label} ${ph}`} placeholder={ph} searchable={false} options={[{ value: "", label: ph }, ...steps.map((n) => ({ value: String(n), label: fmt(n) }))]} />
   );
   return (
     <div>
@@ -113,7 +111,7 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
   const multi = (k: string, opts: string[], ph: string) => <TagInput value={split(f[k])} onChange={(v) => set(k, join(v))} options={opts} placeholder={ph} addLabel="Filter by" />;
   const pick = (k: string, opts: Array<[string, string]>, ph = "Any") => (
-    <select value={f[k] || ""} onChange={(e) => set(k, e.target.value)} className={cx(inputCls, "h-[52px]")}><option value="">{ph}</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+    <Dropdown variant="tall" value={f[k] || ""} onChange={(v) => set(k, v)} ariaLabel={ph} placeholder={ph} options={[{ value: "", label: ph }, ...opts.map(([v, l]) => ({ value: v, label: l }))]} />
   );
   const o = options;
   const SECTIONS: Array<{ key: string; label: string; icon: React.ComponentType<{ size?: number }> }> = [
@@ -236,16 +234,10 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
           <p className="text-[14px] font-bold text-slate-900">Assignment Options</p>
           <div className="grid grid-cols-1 @min-[480px]:grid-cols-[minmax(0,1fr)_240px] gap-x-5 gap-y-4 items-center">
             <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-5 h-5 accent-[#C94C1E]" /><span className="text-[14px] font-semibold text-slate-800">Assign all to one SDR</span></label>
-            <select value={sdr} onChange={(e) => setSdr(e.target.value)} disabled={mode !== "one"} className={cx(inputCls, "disabled:opacity-50")} aria-label="Select SDR">
-              {owners.map((o) => <option key={o.email} value={o.email}>{o.name}</option>)}
-              <option value="unassigned">Unassigned</option>
-            </select>
+            <Dropdown value={sdr} onChange={setSdr} disabled={mode !== "one"} ariaLabel="Select SDR" className="rounded-xl" options={[...owners.map((o) => ({ value: o.email, label: o.name })), { value: "unassigned", label: "Unassigned" }]} />
             <label className="flex items-start gap-3 cursor-pointer"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-5 h-5 mt-0.5 accent-[#C94C1E]" />
               <span><span className="block text-[14px] font-semibold text-slate-800">Distribute across team</span><span className="block text-[12.5px] text-slate-500">Automatically distribute companies</span></span></label>
-            <select value={strategy} onChange={(e) => setStrategy(e.target.value as "even" | "balance")} disabled={mode !== "distribute"} className={cx(inputCls, "disabled:opacity-50")} aria-label="Distribution">
-              <option value="even">Evenly</option>
-              <option value="balance">Balance by current load</option>
-            </select>
+            <Dropdown value={strategy} onChange={(v) => setStrategy(v as "even" | "balance")} disabled={mode !== "distribute"} ariaLabel="Distribution" className="rounded-xl" options={[{ value: "even", label: "Evenly" }, { value: "balance", label: "Balance by current load" }]} />
           </div>
           {mode === "distribute" && (
             <div className="flex flex-wrap gap-2">

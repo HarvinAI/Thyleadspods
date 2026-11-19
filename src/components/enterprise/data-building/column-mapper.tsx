@@ -1,7 +1,8 @@
 "use client";
 
+import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, CircleAlert, FileSpreadsheet, Loader2, Plus, Sparkles, Trash2, Users, Building2, X } from "lucide-react";
+import { CheckCircle2, CircleAlert, FileSpreadsheet, Loader2, Plus, Sparkles, Trash2, Users, Building2, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, autoMap, normDomain, resolveColumn, type BuildField, type Mapping } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES } from "@/lib/enterprise/pricing";
@@ -105,15 +106,10 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
       </td>
       <td className="px-4 py-2 align-middle">
         <div className="flex flex-col gap-1.5 min-w-[200px]">
-          <span className="relative">
-            <select value={sel} aria-label={`Column for ${f.label}`}
-              onChange={(e) => { const v = e.target.value; onPick(v === NONE ? undefined : { column: v }); }}
-              className={cx("appearance-none w-full h-8 pl-2.5 pr-8 rounded-md border bg-white text-[13px] focus:outline-none focus:border-slate-400", cov.column ? "border-slate-200 text-slate-800" : "border-dashed border-slate-300 text-slate-500")}>
-              <option value={NONE}>Enrich with Harvin</option>
-              {u.headers.map((h) => <option key={h} value={h}>{h}</option>)}
-            </select>
-            <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          </span>
+          <Dropdown variant="compact" value={sel} ariaLabel={`Column for ${f.label}`} menuWidth={260}
+            onChange={(v) => onPick(v === NONE ? undefined : { column: v })}
+            className={cx("w-full", !cov.column && "!border-dashed text-slate-500")}
+            options={[{ value: NONE, label: "Enrich with Harvin", hint: "Leave it to Harvin to fill" }, ...u.headers.map((h) => ({ value: h, label: h }))]} />
         </div>
       </td>
       <td className="px-4 py-2 align-middle text-[12.5px] text-slate-500 max-w-[220px] truncate" title={sample}>{sample || <span className="text-slate-300">—</span>}</td>

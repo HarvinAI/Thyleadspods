@@ -1,11 +1,12 @@
 "use client";
 
+import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, GripVertical, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, GripVertical, Plus, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { BUSINESS_MODELS, MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, businessModels, fmtCompact, isAny, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
-import { STANDARD_INDUSTRIES } from "@/lib/enterprise/industries";
+import { INDUSTRY_OPTIONS } from "@/lib/enterprise/industries";
 import { COUNTRIES } from "@/lib/enterprise/countries";
 import { KNOWN_TECHNOLOGIES } from "@/lib/techscan/tech-icons";
 
@@ -105,7 +106,6 @@ export function icpErrors(d: IcpDraft): Record<string, string> {
   return e;
 }
 
-const INDUSTRIES = ["FinTech", "Payments", "SaaS", "Financial Services", "E-commerce", "D2C", "Healthcare", "EdTech", "Logistics", "Manufacturing", "Retail", "Insurance", "Banking", "IT Services", "Telecom", "Media", "Martech", "Real Estate", "Travel", "Gaming", "Cybersecurity", "AI / ML", "Beauty", "Consumer Goods", "Automotive", "Energy"];
 const LOCATIONS = ["India", "United States", "United Kingdom", "Singapore", "United Arab Emirates", "Germany", "Canada", "Australia", "Europe", "Southeast Asia", "Middle East"];
 const TECH = ["AWS", "Google Cloud", "Azure", "Stripe", "Razorpay", "MongoDB", "PostgreSQL", "Salesforce", "HubSpot", "Shopify", "Snowflake", "Kubernetes", "Segment", "Zendesk"];
 const CATEGORY_SUGGESTIONS = ["Skincare brand", "Beauty brand", "Fashion brand", "Food & beverage brand", "Quick commerce", "Marketplace", "Fintech app", "B2B SaaS", "Consumer electronics", "Home & furniture", "Health & wellness", "EdTech platform"];
@@ -136,14 +136,8 @@ const inputCls = "w-full h-9 px-3 rounded-md border bg-white text-[13.5px] text-
 
 function NumSelect({ value, onChange, steps, money, placeholder }: { value: number | null; onChange: (v: number | null) => void; steps: number[]; money?: boolean; placeholder: string }) {
   return (
-    <span className="relative block">
-      <select value={value ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} aria-label={placeholder}
-        className={cx(inputCls, "appearance-none pr-9 border-slate-200")}>
-        <option value="">{placeholder}</option>
-        {steps.map((n) => <option key={n} value={n}>{fmtCompact(n, money)}</option>)}
-      </select>
-      <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-    </span>
+    <Dropdown variant="custom" className="w-full h-9 pl-3 rounded-md text-[13.5px]" value={value == null ? "" : String(value)} onChange={(v) => onChange(v === "" ? null : Number(v))} ariaLabel={placeholder} placeholder={placeholder} searchable={false}
+      options={[{ value: "", label: placeholder }, ...steps.map((n) => ({ value: String(n), label: fmtCompact(n, money) }))]} />
   );
 }
 
@@ -351,14 +345,8 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
     <div className="space-y-5">
       {!targeting && <Section title="Profile" sub="Name this Target Profile and describe who you want as customers."
         action={profiles && profiles.length > 0 && onPickProfile ? (
-          <span className="relative">
-            <select value={value.profileId} onChange={(e) => onPickProfile(e.target.value)} aria-label="Saved Target Profile"
-              className="appearance-none h-8 pl-2.5 pr-8 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 focus:outline-none focus:border-slate-400">
-              <option value="">Start from a saved profile…</option>
-              {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          </span>
+          <Dropdown variant="compact" value={value.profileId} onChange={onPickProfile} ariaLabel="Saved Target Profile" placeholder="Start from a saved profile…" className="min-w-[220px] font-medium" menuWidth={260}
+            options={profiles.map((p) => ({ value: p.id, label: p.name }))} />
         ) : undefined}>
         <div className="grid grid-cols-1 gap-4">
           <div className="max-w-[560px]">
@@ -375,7 +363,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
           </div>
           <div>
             <Label required>Industries</Label>
-            <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRIES, ...STANDARD_INDUSTRIES])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
+            <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
             {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.industries}</p>}
           </div>
         </div>
@@ -394,7 +382,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
           <div className="grid grid-cols-1 @min-[760px]:grid-cols-[180px_minmax(0,1fr)_auto] gap-x-5 gap-y-1.5 pb-3">
             <p className="text-[13px] font-medium text-slate-800 pt-2">Industries<span className="text-rose-500 ml-0.5">*</span></p>
             <div className="min-w-0">
-              <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRIES, ...STANDARD_INDUSTRIES])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
+              <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
               {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.industries}</p>}
             </div>
             <span />

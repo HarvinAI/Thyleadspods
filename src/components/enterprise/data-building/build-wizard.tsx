@@ -2,11 +2,11 @@
 
 import { withBase } from "@/lib/base-path";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronDown, Loader2, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Plus } from "lucide-react";
 import Link from "next/link";
 import { cx } from "@/components/enterprise/head/kit";
-import { dbPost, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
-import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, icpErrors, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
+import { useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
+import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
 import CompanyProfile, { SellsToPicker, useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { sellsToOf } from "@/lib/enterprise/data-building-rules";
@@ -77,28 +77,6 @@ function Stepper({ steps, step, maxStep, locked, onGo, openFrom = Infinity }: { 
   );
 }
 
-function ProfileModal({ ctx, profile, onClose, onSaved }: { ctx: Ctx; profile: IcpProfileDto | null; onClose: () => void; onSaved: (id: string) => void }) {
-  const [draft, setDraft] = useState<IcpDraft>(profile ? draftFromProfile(profile) : { ...EMPTY_ICP, criteria: ["size", "geography", "business"] });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  async function save() {
-    const e = icpErrors(draft);
-    setErrors(e);
-    if (Object.keys(e).length) return;
-    setBusy(true);
-    const r = await dbPost(ctx.actor, { action: "saveProfile", profile: { ...(profile || {}), ...draft, id: profile?.id || "", description: draft.customerProfile, rules: [] } });
-    setBusy(false);
-    if (!r.ok) { ctx.say(false, String(r.json.error || "Could not save the Target Profile.")); return; }
-    ctx.say(true, profile ? "Target Profile updated." : "Target Profile created.");
-    onSaved(String((r.json.profile as { id?: string } | undefined)?.id || profile?.id || ""));
-  }
-  return (
-    <Modal title={profile ? `Edit Target Profile: ${profile.name}` : "New Target Profile"} subtitle="What a good company looks like. Harvin scores every company 0–100 against this." onClose={onClose} width={980}
-      footer={<><SecondaryButton onClick={onClose}>Cancel</SecondaryButton><PrimaryButton onClick={() => void save()} busy={busy}>{profile ? "Save Target Profile" : "Create Target Profile"}</PrimaryButton></>}>
-      <IcpForm value={draft} onChange={setDraft} errors={errors} />
-    </Modal>
-  );
-}
 
 export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStarted }: { ctx: Ctx; journey: "enrich" | "generate"; fromRun?: string; onExit: () => void; onStarted: (id: string) => void }) {
   const [step, setStep] = useState(0);
@@ -108,9 +86,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   const [leads, setLeads] = useState<SheetUpload | null>(null);
   const scoring = true;
   const [skipLeads, setSkipLeads] = useState(false);
-  const [pickedProfile, setProfileId] = useState("");
   const [ownTitles, setTitles] = useState<string[]>(DEFAULT_TITLES);
-  const [titlesTouched, setTitlesTouched] = useState(false);
   const [leadMode] = useState<"all" | "selected">("all");
   const [leadPlaces, setLeadPlaces] = useState<string[]>([]);
   const [perAccount, setPerAccount] = useState(FREE_LEADS_PER_COMPANY);
@@ -122,8 +98,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [ctxVersion, setCtxVersion] = useState(0);
-  const [profilesVersion, setProfilesVersion] = useState(0);
-  const [modal, setModal] = useState<"" | "new" | "edit">("");
   const [noCredits, setNoCredits] = useState<{ need: number; balance: number } | null>(null);
   const company = useCompanyContext(ctx.actor, ctxVersion);
   const [forCompany, setForCompany] = useState("own");
@@ -131,12 +105,10 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   const [askedSellsTo, setAskedSellsTo] = useState<Record<string, string>>({});
   const needSellsTo = !!forProfile && !sellsToOf(forProfile.context.sellsTo);
   const pickedSellsTo = forProfile ? sellsToOf(askedSellsTo[forProfile.id]) : "";
-  const profilesResp = useDb<Base & { profiles: Array<IcpProfileDto>; summary: Summary }>(ctx.actor, { view: "profiles" }, profilesVersion);
+  const profilesResp = useDb<Base & { profiles: Array<IcpProfileDto>; summary: Summary }>(ctx.actor, { view: "profiles" }, 0);
   const health = useHealth(ctx.actor);
   const profiles = useMemo(() => profilesResp.data?.profiles || [], [profilesResp.data]);
-  const profileId = pickedProfile === "-" ? "" : pickedProfile || profiles[0]?.id || "";
-  const profile = profiles.find((p) => p.id === profileId) || null;
-  const titles = titlesTouched ? ownTitles : scoring && profile?.titles?.length ? profile.titles : ownTitles;
+  const titles = ownTitles;
   const [seeded, setSeeded] = useState("");
   useEffect(() => {
     if (journey !== "generate" || !fromRun || seeded === fromRun || !profilesResp.data) return;
@@ -216,7 +188,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
       if (!accounts && !leads) e.upload = "Upload an accounts sheet, a leads sheet, or both.";
       const probs = [...(accounts ? uploadProblems("accounts", accounts) : []), ...(leads ? uploadProblems("leads", leads) : [])];
       if (probs.length) e.upload = probs[0];
-      if (scoring && !profileId) e.profile = "Choose the Target Profile to score these companies against.";
     }
     if (key === "titles" && titles.length === 0) e.titles = "Add at least one lead title.";
     if (key === "target") Object.assign(e, targetingErrors(withFreeCriteria(icp)));
@@ -257,7 +228,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
     const body = journey === "generate"
       ? { journey, scoring: true, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
       : {
-        journey, scoring, profileId: scoring ? profileId : "", leadMode: noPeople ? "none" : scoring ? leadMode : "all",
+        journey, scoring, profileId: "", leadMode: noPeople ? "none" : scoring ? leadMode : "all",
         icp: { titles: noPeople ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
         accounts: accounts ? acctRows : accountsFromLeads, leads: leadRows, uploads: { accounts: mapOut(accounts, "accounts"), leads: mapOut(leads, "leads") },
         fields: {
@@ -334,29 +305,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
     ? journey === "generate" ? (runId ? "Back to companies" : "Find companies") : noPeople ? (skipLeads ? "Score companies" : "Start enrichment") : pickMode ? (runId ? "Back to company picker" : "Score companies") : "Start enrichment"
     : "Continue";
 
-  const scoreBlock = (
-    <section className="rounded-lg border border-slate-200 px-4 py-3">
-      <p className="text-[13.5px] font-medium text-slate-900">Target Profile</p>
-      <p className="text-[12.5px] text-slate-500">Every company is scored 0–100 against this profile, and its details are filled.</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {profiles.length > 0 ? (
-          <span className="relative">
-            <select value={profileId} onChange={(e) => { setProfileId(e.target.value || "-"); setTitlesTouched(false); }} aria-label="Target Profile to score against"
-              className={cx("appearance-none h-8 min-w-[240px] pl-2.5 pr-8 rounded-md border bg-white text-[13px] text-slate-800 focus:outline-none focus:border-slate-400", errors.profile ? "border-rose-300" : "border-slate-200")}>
-              <option value="">Choose a Target Profile…</option>
-              {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-            <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          </span>
-        ) : <span className="text-[13px] text-slate-600">You don&apos;t have a Target Profile yet.</span>}
-        {profile && <button type="button" onClick={() => setModal("edit")} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"><Pencil size={13} />Edit</button>}
-        <button type="button" onClick={() => setModal("new")} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"><Plus size={14} />New profile</button>
-        {profile && <span className="w-full text-[12px] text-slate-500">{[profile.industries.slice(0, 3).join(", "), profile.locations.slice(0, 2).join(", "), range(profile.sizeMin, profile.sizeMax, false, " employees")].filter(Boolean).join(" · ")}</span>}
-        {errors.profile && <p className="w-full text-[12.5px] text-rose-600">{errors.profile}</p>}
-      </div>
-    </section>
-  );
-
   const peopleBlock = (
     <section className={cx("rounded-lg border px-4 py-3 flex flex-wrap items-center gap-3", skipLeads ? "border-[#C94C1E]/40 bg-[#C94C1E]/5" : "border-slate-200")}>
       <span className="min-w-0 flex-1">
@@ -406,7 +354,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
       {needSellsTo && !runId && forProfile && (
         <div className="mb-4 rounded-lg border border-[#C94C1E]/40 bg-[#C94C1E]/[0.04] px-4 py-3.5">
           <p className="text-[13.5px] font-semibold text-slate-900">Who are {forProfile.own ? "your" : `${forProfile.name}'s`} customers?<span className="text-rose-500 ml-0.5">*</span></p>
-          <p className="text-[12.5px] text-slate-500 mt-0.5 mb-3">Asked once and saved to the Company Profile. Harvin never recommends the other kind, so a B2B seller won&apos;t get consumer apps like PhonePe or Paytm.</p>
+          <p className="text-[12.5px] text-slate-500 mt-0.5 mb-3">Select all that apply. Asked once and saved to the Company Profile. Harvin scores every company against it and leaves out the rest, so a B2B-only seller won&apos;t get consumer apps like PhonePe or Paytm.</p>
           <SellsToPicker value={pickedSellsTo} onChange={(v) => setAskedSellsTo((a) => ({ ...a, [forProfile.id]: v }))} />
         </div>
       )}
@@ -429,10 +377,8 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
               <div className="space-y-4">
                 {(accounts || (!leads && uploadKind === "accounts")) && <SheetCard kind="accounts" value={accounts} onChange={setAccounts} onError={(m) => ctx.say(false, m)} />}
                 {(leads || (!accounts && uploadKind === "leads")) && <SheetCard kind="leads" value={leads} onChange={setLeads} onError={(m) => ctx.say(false, m)} />}
-                {accounts && scoreBlock}
                 {accounts && peopleBlock}
                 {!accounts && !leads && (profilesResp.data?.summary?.accounts || 0) > 0 && <p className="text-[12px] text-slate-500">Your workspace has {(profilesResp.data?.summary.accounts || 0).toLocaleString()} companies. Matching companies are updated, not duplicated.</p>}
-                {leadsOnly && scoreBlock}
                 {leadsOnly && <p className="text-[12.5px] text-slate-500">Harvin fills each lead&apos;s account details from its company domain{fromLeads ? ` (${fromLeads.toLocaleString()} companies)` : ""}.</p>}
                 {errors.upload && <p className="text-[13px] text-rose-600">{errors.upload}</p>}
               </div>
@@ -443,7 +389,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
         {cur === "titles" && (
           <>
             <Section title="Job titles" sub="Rank the roles to find at each company. Harvin searches in this order and stops once it has the number of people you choose below, so put the most important role first.">
-              <TitlesField value={titles} onChange={(v) => { setTitles(v); setTitlesTouched(true); }} error={errors.titles} />
+              <TitlesField value={titles} onChange={setTitles} error={errors.titles} />
             </Section>
             {perAccountBlock}
             {leadLocationBlock}
@@ -462,7 +408,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
         {cur === "leads" && runId && (
           <>
             <Section title="Job titles" sub={`Rank the roles to find at each of the ${chosen.length.toLocaleString()} accounts you picked. Harvin searches in this order; if a title isn't at a company, it finds the closest person who handles it.`}>
-              <TitlesField value={titles} onChange={(v) => { setTitles(v); setTitlesTouched(true); }} error={errors.titles} />
+              <TitlesField value={titles} onChange={setTitles} error={errors.titles} />
             </Section>
             {perAccountBlock}
             {leadLocationBlock}
@@ -502,7 +448,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
                   {accounts && <Row k="Accounts sheet" v={<>{accounts.fileName} · {acctRows.length.toLocaleString()} accounts<br /><span className="text-slate-500 text-[12.5px]">{acctCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
                   {leads && <Row k="Leads sheet" v={<>{leads.fileName} · {leadRows.length.toLocaleString()} leads{fromLeads ? ` (${fromLeads} companies from leads)` : ""}<br /><span className="text-slate-500 text-[12.5px]">{leadCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
                   <Row k="Fields to fill" v={gaps.length ? gaps.map((c) => `${c.kind} ${c.label.toLowerCase()} (${c.column ? `${100 - c.pct}% empty` : "missing"})`).join(", ") : "None"} />
-                  <Row k="Scoring" v={`Against ${profile?.name || "your Target Profile"}`} />
+                  <Row k="Scoring" v={`Against ${forProfile && !forProfile.own ? `${forProfile.name}'s` : "your"} Company Profile`} />
                   {!noPeople && <Row k="Job titles" v={titles.map((t, i) => `${i + 1}. ${t}`).join("  ")} />}
                   {!noPeople && <Row k="People per company" v={pickMode ? `Up to ${perAccount} at each company you pick` : `Up to ${perAccount}`} />}
                   {!noPeople && <Row k="Lead location" v={leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"} />}
@@ -516,7 +462,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
               <dl>
                 {journey === "enrich" ? (
                   <>
-                    <Row k="Accounts" v={`${allAccounts.toLocaleString()}, details filled${scoring ? " and each scored against your Target Profile" : ""}`} />
+                    <Row k="Accounts" v={`${allAccounts.toLocaleString()}, details filled${scoring ? " and each scored against your Company Profile" : ""}`} />
                     {!leadsOnly && <Row k="Leads" v={skipLeads ? "None. You chose to skip finding people" : pickMode ? "None yet. You pick the accounts after scoring" : `Up to ${perAccount} per account, following your title order`} />}
                     {leads && <Row k="Your leads" v={[`${leadRows.length.toLocaleString()} linked to their accounts`, liGaps ? `LinkedIn searched for ${liGaps.toLocaleString()}` : "", emailGaps ? `emails searched for ${emailGaps.toLocaleString()}` : "", phoneGaps ? `phone numbers searched for ${phoneGaps.toLocaleString()}` : ""].filter(Boolean).join("; ")} />}
                   </>
@@ -556,10 +502,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
             <p className="text-slate-500 text-[12.5px]">Add credits from Account &amp; Billing, then try again.</p>
           </div>
         </Modal>
-      )}
-      {modal && (
-        <ProfileModal ctx={ctx} profile={modal === "edit" ? profile : null} onClose={() => setModal("")}
-          onSaved={(id) => { setModal(""); setProfilesVersion((v) => v + 1); if (id) { setProfileId(id); setTitlesTouched(false); } }} />
       )}
     </div>
   );

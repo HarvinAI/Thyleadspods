@@ -1,5 +1,6 @@
 "use client";
 
+import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useRef, useState } from "react";
 import { Ban, FileUp, Loader2, Plus, RotateCcw, Search, Trash2, UploadCloud, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
@@ -133,13 +134,13 @@ function Rules({ ctx, data, onChange }: { ctx: Ctx; data: Resp | null; onChange:
     if (r.ok) { setValue(""); onChange(); }
   }
   async function call(body: Record<string, unknown>) { const r = await dbPost(ctx.actor, body); if (!r.ok) ctx.say(false, String(r.json.error || "")); onChange(); }
-  const sel = "h-10 px-3 rounded-lg border border-slate-200 bg-white text-[13.5px] focus:outline-none focus:border-[#C94C1E]";
+  const sel = "h-10 min-w-[150px] pl-3 rounded-lg text-[13.5px]";
   return (
     <div className="p-4">
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
         <span className="text-[13px] font-semibold text-slate-700 mr-1">Exclude companies where</span>
-        <select value={field} onChange={(e) => setField(e.target.value)} className={sel} aria-label="Field">{(data?.fields || Object.keys(FIELD_LABEL)).map((f) => <option key={f} value={f}>{FIELD_LABEL[f] || f}</option>)}</select>
-        <select value={op} onChange={(e) => setOp(e.target.value)} className={sel} aria-label="Condition">{(data?.ops || Object.keys(OP_LABEL)).filter((o) => (field === "employees" || field === "revenue") ? ["lt", "gt", "equals"].includes(o) : !["lt", "gt"].includes(o)).map((o) => <option key={o} value={o}>{OP_LABEL[o] || o}</option>)}</select>
+        <Dropdown variant="custom" value={field} onChange={setField} ariaLabel="Field" className={sel} searchable={false} options={(data?.fields || Object.keys(FIELD_LABEL)).map((f) => ({ value: f, label: FIELD_LABEL[f] || f }))} />
+        <Dropdown variant="custom" value={op} onChange={setOp} ariaLabel="Condition" className={sel} searchable={false} options={(data?.ops || Object.keys(OP_LABEL)).filter((o) => (field === "employees" || field === "revenue") ? ["lt", "gt", "equals"].includes(o) : !["lt", "gt"].includes(o)).map((o) => ({ value: o, label: OP_LABEL[o] || o }))} />
         <input value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} placeholder={field === "employees" ? "10" : field === "domain" ? ".gov" : "Government"} className={cx(sel, "w-48")} />
         <Btn variant="primary" onClick={() => void add()} busy={busy} disabled={!value.trim()} icon={<Plus size={15} />} className="h-10">Add rule</Btn>
       </div>

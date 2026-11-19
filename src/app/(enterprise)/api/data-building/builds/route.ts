@@ -658,9 +658,8 @@ async function handlePost(req: NextRequest) {
       leads: list(pfIn.leads, 20).filter((k) => LEAD_FIELDS.some((f) => f.key === k && f.profile)),
       accounts: list(pfIn.accounts, 20).filter((k) => ACCOUNT_FIELDS.some((f) => f.key === k && f.profile)),
     };
-    const usesProfile = journey === "generate" || scoringOn;
-    if (usesProfile && journey === "enrich" && !str(body.profileId, 60)) return bad("Choose the Target Profile to score against, or untick scoring.");
-    if (journey === "enrich" && scoringOn) {
+    const usesProfile = journey === "generate" || (scoringOn && !!str(body.profileId, 60));
+    if (journey === "enrich" && usesProfile) {
       const prof = await IcpProfile.findOne({ id: str(body.profileId, 60), companyId: m.companyId }).lean<Record<string, unknown> | null>();
       if (!prof) return bad("That Target Profile no longer exists. Choose another one.");
       const titles = icp.titles.length ? icp.titles : list(prof.titles, 25);

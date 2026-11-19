@@ -1,5 +1,6 @@
 "use client";
 
+import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useState } from "react";
 import { FileSpreadsheet, Plus, Search } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
@@ -68,9 +69,7 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
           </form>
           {(base?.profileOptions || []).length > 0 && (
             <label className="flex items-center gap-2 text-[12.5px] text-slate-500 mb-3">Score against
-              <select value={profile || res.data?.profileId || ""} onChange={(e) => setProfile(e.target.value)} className="h-8 px-2 rounded-lg border border-slate-200 text-[12.5px] text-slate-700">
-                {(base?.profileOptions || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
+              <Dropdown variant="compact" value={profile || res.data?.profileId || ""} onChange={setProfile} ariaLabel="Score against" className="min-w-[200px]" options={(base?.profileOptions || []).map((p) => ({ value: p.id, label: p.name }))} />
             </label>
           )}
           <div className="rounded-xl border border-slate-200 overflow-hidden">

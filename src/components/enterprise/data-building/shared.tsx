@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Globe, Plus, Radar, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Globe, Plus, Radar, Search, Sparkles, X } from "lucide-react";
+import { useFloating } from "@/components/enterprise/data-building/dropdown";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
 import { ENRICH_COLUMNS } from "@/lib/enterprise/build-fields";
@@ -235,58 +236,94 @@ export function Checkbox({ checked, onChange, label, indeterminate }: { checked:
   );
 }
 
-export function TagInput({ value, onChange, options = [], placeholder = "Add", invalid, addLabel }: {
-  value: string[]; onChange: (v: string[]) => void; options?: string[]; placeholder?: string; invalid?: boolean; addLabel?: string;
+export function TagInput({ value, onChange, options = [], placeholder = "Add", invalid, addLabel, counts }: {
+  value: string[]; onChange: (v: string[]) => void; options?: string[]; placeholder?: string; invalid?: boolean; addLabel?: string; counts?: Record<string, number>;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [active, setActive] = useState(0);
   const wrap = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const style = useFloating(open, wrap, 260, 340);
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false); };
+    const onDown = (e: MouseEvent) => { const t = e.target as Node; if (wrap.current?.contains(t) || menu.current?.contains(t)) return; setOpen(false); setQ(""); };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
-  const add = (v: string) => {
-    const t = v.trim();
+  const has = (o: string) => value.some((v) => v.toLowerCase() === o.toLowerCase());
+  const toggle = (o: string) => {
+    const t = o.trim();
     if (!t) return;
-    if (!value.some((x) => x.toLowerCase() === t.toLowerCase())) onChange([...value, t]);
+    onChange(has(t) ? value.filter((v) => v.toLowerCase() !== t.toLowerCase()) : [...value, t]);
     setQ("");
+    input.current?.focus();
   };
   const needle = q.trim().toLowerCase();
-  const list = options.filter((o) => !value.some((v) => v.toLowerCase() === o.toLowerCase()) && (!needle || o.toLowerCase().includes(needle))).slice(0, 30);
+  const list = options.filter((o) => !needle || o.toLowerCase().includes(needle)).slice(0, 400);
+  const canAdd = !!needle && !options.some((o) => o.toLowerCase() === needle) && !has(q);
+  const rows = (canAdd ? 1 : 0) + list.length;
+  useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active, open]);
+  const pickActive = () => { if (canAdd && active === 0) toggle(q); else { const o = list[active - (canAdd ? 1 : 0)]; if (o) toggle(o); } };
   return (
     <div ref={wrap} className="relative">
-      <div onClick={() => setOpen(true)}
-        className={cx("min-h-[40px] w-full flex flex-wrap items-center gap-1.5 pl-2 pr-9 py-1.5 rounded-md border bg-white cursor-text transition-colors",
-          open ? "border-slate-400 ring-2 ring-slate-200" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
+      <div onClick={() => { setOpen(true); input.current?.focus(); }}
+        className={cx("min-h-[40px] w-full flex flex-wrap items-center gap-1.5 pl-2 pr-9 py-1.5 rounded-lg border bg-white cursor-text transition-colors",
+          open ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
         {value.map((v) => (
-          <span key={v} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded bg-slate-100 text-slate-800 text-[12.5px] font-medium">
+          <span key={v} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-[#C94C1E]/10 text-[#A93D18] text-[12.5px] font-medium">
             {v}
-            <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((x) => x !== v)); }} className="p-0.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200"><X size={12} /></button>
+            <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((x) => x !== v)); }} className="p-0.5 rounded text-[#C94C1E]/70 hover:text-[#A93D18] hover:bg-[#C94C1E]/15"><X size={12} /></button>
           </span>
         ))}
-        <input value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
+        <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }} onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
-            if ((e.key === "Enter" || e.key === ",") && q.trim()) { e.preventDefault(); add(q); }
-            if (e.key === "Backspace" && !q && value.length) onChange(value.slice(0, -1));
-            if (e.key === "Escape") setOpen(false);
+            if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((i) => Math.min(rows - 1, i + 1)); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
+            else if (e.key === "Enter") { e.preventDefault(); if (open && rows) pickActive(); else if (q.trim()) toggle(q); }
+            else if (e.key === "," && q.trim()) { e.preventDefault(); toggle(q); }
+            else if (e.key === "Backspace" && !q && value.length) onChange(value.slice(0, -1));
+            else if (e.key === "Escape") { setOpen(false); setQ(""); }
           }}
-          placeholder={value.length ? "" : placeholder}
+          placeholder={value.length ? "" : placeholder} aria-label={placeholder}
           className="flex-1 min-w-[110px] h-6 px-1 text-[13px] bg-transparent focus:outline-none placeholder:text-slate-400" />
-        <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        <ChevronDown size={15} className={cx("absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none transition-transform duration-150", open && "rotate-180")} />
       </div>
-      {open && (list.length > 0 || q.trim()) && (
-        <div className="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-md shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1 max-h-64 overflow-auto">
-          {q.trim() && !options.some((o) => o.toLowerCase() === needle) && (
-            <button type="button" onClick={() => add(q)} className="w-full flex items-center gap-2 px-3.5 py-2 text-[13px] text-[#C94C1E] font-semibold hover:bg-slate-50 text-left">
-              <Plus size={14} />{addLabel || "Add"} “{q.trim()}”
-            </button>
-          )}
-          {list.map((o) => (
-            <button key={o} type="button" onClick={() => add(o)} className="w-full px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left">{o}</button>
-          ))}
-        </div>
+      {open && typeof document !== "undefined" && createPortal(
+        <div ref={menu} style={style} onMouseDown={(e) => e.preventDefault()}
+          className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.16)] animate-[ddIn_120ms_ease-out]">
+          <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 py-2 text-[12px] text-slate-500">
+            <Search size={13} className="text-slate-400" />
+            <span className="min-w-0 flex-1 truncate">{needle ? `${list.length.toLocaleString()} match${list.length === 1 ? "" : "es"} for “${q.trim()}”` : `${options.length.toLocaleString()} options · type to search`}</span>
+            {value.length > 0 && <button type="button" onClick={() => onChange([])} className="shrink-0 font-medium text-[#C94C1E] hover:underline">Clear {value.length}</button>}
+          </div>
+          <div role="listbox" aria-multiselectable className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
+            {canAdd && (
+              <button type="button" data-i={0} onMouseEnter={() => setActive(0)} onClick={() => toggle(q)}
+                className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold text-[#C94C1E]", active === 0 && "bg-slate-100")}>
+                <Plus size={14} />{addLabel || "Add"} “{q.trim()}”
+              </button>
+            )}
+            {list.length === 0 && !canAdd && <p className="px-3 py-6 text-center text-[12.5px] text-slate-400">No matches</p>}
+            {list.map((o, j) => {
+              const i = j + (canAdd ? 1 : 0);
+              const on = has(o);
+              const at = needle ? o.toLowerCase().indexOf(needle) : -1;
+              return (
+                <button key={o} type="button" role="option" aria-selected={on} data-i={i} onMouseEnter={() => setActive(i)} onClick={() => toggle(o)}
+                  className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors", i === active ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
+                  <span className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", on ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
+                  <span className={cx("min-w-0 flex-1 truncate", on && "font-medium text-slate-900")} title={o}>
+                    {at >= 0 ? <>{o.slice(0, at)}<mark className="bg-transparent text-[#C94C1E] font-semibold">{o.slice(at, at + needle.length)}</mark>{o.slice(at + needle.length)}</> : o}
+                  </span>
+                  {counts?.[o] != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{counts[o].toLocaleString()}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

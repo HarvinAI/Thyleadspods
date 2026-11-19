@@ -343,39 +343,54 @@ export function normalizeBusinessModel(raw: string): string {
   return "";
 }
 
-export type SellsTo = "B2B" | "B2C" | "Both";
+export type SellsTo = "B2B" | "B2C" | "B2B2C";
 export const SELLS_TO: Array<{ value: SellsTo; label: string; hint: string }> = [
-  { value: "B2B", label: "Businesses (B2B)", hint: "Companies that sell to other businesses" },
-  { value: "B2C", label: "Consumer brands (B2C)", hint: "Companies that sell to consumers" },
-  { value: "Both", label: "Both", hint: "Either kind is a fit" },
+  { value: "B2B", label: "B2B", hint: "Companies that sell to other businesses" },
+  { value: "B2C", label: "B2C", hint: "Companies that sell to consumers" },
+  { value: "B2B2C", label: "B2B2C", hint: "Companies that reach consumers through business partners" },
 ];
+const SELLS_ORDER: SellsTo[] = ["B2B", "B2C", "B2B2C"];
 
-export function sellsToOf(raw: unknown): SellsTo | "" {
-  const s = String(raw || "").trim().toUpperCase();
-  if (s === "B2B") return "B2B";
-  if (s === "B2C") return "B2C";
-  if (s === "BOTH") return "Both";
-  return "";
+export function sellsToList(raw: unknown): SellsTo[] {
+  const parts = String(raw || "").split(/[,|/\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  const out = new Set<SellsTo>();
+  for (const p of parts) {
+    if (p === "BOTH") { out.add("B2B"); out.add("B2C"); out.add("B2B2C"); }
+    else if (p === "B2B" || p === "B2C" || p === "B2B2C") out.add(p);
+  }
+  return SELLS_ORDER.filter((x) => out.has(x));
 }
 
-export type BuyerModel = "B2B" | "B2C" | "Both" | "";
+export function sellsToOf(raw: unknown): string {
+  return sellsToList(raw).join(",");
+}
+
+export type BuyerModel = SellsTo | "";
 
 export function buyerModelOf(raw: unknown): BuyerModel {
   const s = String(raw || "").trim().toUpperCase();
   if (!s || /UNKNOWN|NULL|N\/A/.test(s)) return "";
-  if (s.includes("B2B2C") || s === "BOTH" || (s.includes("B2B") && s.includes("B2C"))) return "Both";
+  if (s.includes("B2B2C") || s === "BOTH" || (s.includes("B2B") && s.includes("B2C"))) return "B2B2C";
   if (s.includes("B2C") || s.includes("CONSUMER")) return "B2C";
   if (s.includes("B2B") || s.includes("BUSINESS")) return "B2B";
   return "";
 }
 
-export function sellsToMismatch(sellsTo: SellsTo | "", model: BuyerModel): boolean {
-  if (!sellsTo || sellsTo === "Both" || !model || model === "Both") return false;
-  return sellsTo !== model;
+export function sellsToMismatch(sellsTo: unknown, model: BuyerModel): boolean {
+  const list = sellsToList(sellsTo);
+  if (list.length === 0 || list.length === SELLS_ORDER.length || !model) return false;
+  return !list.includes(model);
 }
 
-export function sellsToSentence(sellsTo: SellsTo | ""): string {
-  if (sellsTo === "B2B") return "We only sell to B2B companies, meaning companies whose customers are other businesses. Consumer-facing B2C companies (consumer apps, payment wallets, consumer fintech, D2C brands, e-commerce stores, food delivery, gaming, media) are not a fit and must score below 40, however well they match on industry or size";
-  if (sellsTo === "B2C") return "We only sell to B2C companies, meaning companies whose customers are consumers. Companies that sell only to other businesses (B2B SaaS, enterprise software, IT services, agencies, wholesalers) are not a fit and must score below 40, however well they match on industry or size";
-  return "";
+const SELLS_DESC: Record<SellsTo, string> = {
+  B2B: "B2B companies (their customers are other businesses: SaaS, IT services, payment gateways, B2B marketplaces, agencies, wholesalers)",
+  B2C: "B2C companies (their customers are consumers: consumer apps, payment wallets, consumer fintech, D2C brands, e-commerce stores, food delivery, gaming, media)",
+  B2B2C: "B2B2C companies (they reach consumers through business partners, e.g. embedded insurance, white-label lending, loyalty platforms)",
+};
+
+export function sellsToSentence(sellsTo: unknown): string {
+  const list = sellsToList(sellsTo);
+  if (list.length === 0 || list.length === SELLS_ORDER.length) return "";
+  const others = SELLS_ORDER.filter((x) => !list.includes(x));
+  return `We only sell to ${list.map((x) => SELLS_DESC[x]).join(" and ")}. ${others.map((x) => SELLS_DESC[x]).join(" and ")} are not a fit and must score below 40, however well they match on industry or size`;
 }

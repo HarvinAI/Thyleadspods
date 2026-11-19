@@ -1,10 +1,11 @@
 "use client";
 
+import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Archive, Ban, ChevronDown, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Target, UserCog, X,
+  Archive, Ban, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Target, UserCog, X,
 } from "lucide-react";
 import DbLeads from "@/components/enterprise/data-building/db-leads";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
@@ -13,7 +14,7 @@ import WatchlistButton from "@/components/enterprise/data-building/watchlist-but
 import { CellLoading } from "@/components/enterprise/cell-loading";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, inputCls, type Option } from "@/components/enterprise/sdr/accounts/ui";
+import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
   Btn, Checkbox, ColResizer, CompanyLinks, PeopleStack, SortLabel, EnrichColumnsButton, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
@@ -60,9 +61,7 @@ export function MoveModal({ ctx, profiles, rows, onClose, onDone }: { ctx: Ctx; 
       }}>Move & re-score</PrimaryBtn></>}>
       {profiles.length === 0 ? <p className="text-[13.5px] text-slate-500">Create a Target Profile first.</p> : (
         <Field label="Target Profile">
-          <select value={id} onChange={(e) => setId(e.target.value)} className={inputCls}>
-            {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}{p.status === "paused" ? " (paused)" : ""}</option>)}
-          </select>
+          <Dropdown value={id} onChange={setId} ariaLabel="Target Profile" className="rounded-xl" options={profiles.map((p) => ({ value: p.id, label: p.name, hint: p.status === "paused" ? "Paused" : undefined }))} />
         </Field>
       )}
     </Modal>
@@ -86,14 +85,12 @@ export async function addDnc(ctx: Ctx, rows: Array<{ projectId: string; domain: 
 export function FilterSelect({ label, value, onChange, options, allLabel, width }: { label: string; value: string; onChange: (v: string) => void; options: Array<{ value: string; label?: string; count?: number }>; allLabel: string; width?: number }) {
   const on = !!value;
   return (
-    <label className={cx("relative inline-flex items-center h-8 rounded-md border bg-white text-[13px] transition-colors", on ? "border-slate-400" : "border-slate-200 hover:border-slate-300")} style={{ width: width || 176 }}>
-      <span className="pl-2.5 pr-1 text-slate-500 whitespace-nowrap">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={cx("appearance-none bg-transparent pr-7 pl-0.5 h-full min-w-0 w-full flex-1 truncate font-medium focus:outline-none cursor-pointer", on ? "text-slate-900" : "text-slate-800")}>
-        <option value="">{allLabel}</option>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label || o.value}{o.count != null ? ` (${o.count.toLocaleString()})` : ""}</option>)}
-      </select>
-      <ChevronDown size={14} className="absolute right-2 text-slate-400 pointer-events-none" />
-    </label>
+    <span className="inline-flex" style={{ width: width || 176 }}>
+      <Dropdown variant="custom" value={value} onChange={onChange} ariaLabel={label} menuWidth={Math.max(240, width || 176)}
+        prefix={<span className="pr-1 font-normal text-slate-500 whitespace-nowrap">{label}</span>}
+        className={cx("h-8 w-full pl-2.5 rounded-md text-[13px] font-medium", on && "!border-slate-400 text-slate-900")}
+        options={[{ value: "", label: allLabel }, ...options.map((o) => ({ value: o.value, label: o.label || o.value, count: o.count ?? null }))]} />
+    </span>
   );
 }
 
