@@ -8,13 +8,14 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
 import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
-import { businessModels, buyerModelOf, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
+import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { gemini, geminiReady } from "@/lib/enterprise/gemini";
+import { rangeOf, type NumKind } from "@/lib/enterprise/account-filters";
 import { titleMatches } from "@/lib/enterprise/title-match";
 import { loadExclusions } from "@/lib/enterprise/exclusions";
 import { detectTechnologies } from "@/lib/techscan";
@@ -40,7 +41,7 @@ export const GENERATE_STAGES: Array<{ key: StageKey; label: string }> = [
   { key: "extras", label: "Filling the add-on columns" },
   { key: "find_leads", label: "Finding relevant leads for those accounts" },
   { key: "enrich_leads", label: "Enriching account and lead information" },
-  { key: "exclusions", label: "Applying exclusions (active customers and DNC)" },
+  { key: "exclusions", label: "Applying exclusions (active customers, DNC and Target Profile ranges)" },
   { key: "score", label: "Scoring the results" },
   { key: "prepare", label: "Preparing the final results" },
 ];
@@ -330,6 +331,7 @@ export async function chargePremium(run: Run, accts: AcctDoc[]) {
   let previewLeft = Math.max(0, PREVIEW_COMPANIES - (run.counts.previewed || 0));
   let previewed = 0;
   for (const a of accts) {
+    if (a.excluded) continue;
     const paid = new Set(a.premiumCharged || []);
     if (typeof a.score === "number" && !paid.has(RESEARCH_KEY)) {
       if (free || previewLeft > 0) {
@@ -435,6 +437,7 @@ async function research(run: Run, t: Task) {
       if (c?.annual_revenue) { a.enriched.annual_revenue = c.annual_revenue; got += 1; }
       if (c?.company_linkedin_url && !a.input.company_linkedin_url && !a.enriched.company_linkedin_url) a.enriched.company_linkedin_url = c.company_linkedin_url;
     });
+    gateRanges(run, accts);
     if (got) { await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + got; }
     await markTried(run.id, accts.filter((a) => !a.excluded).map((a) => a.domain), ["annual_revenue"]);
   }
@@ -485,6 +488,7 @@ async function research(run: Run, t: Task) {
   }));
   const n = results.reduce((sum, r) => sum + (r.status === "fulfilled" ? r.value : 0), 0);
   const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  gateRanges(run, Array.from(byDomain.values()));
   await chargePremium(run, Array.from(byDomain.values()));
   await saveAccts(run.id, Array.from(byDomain.values()));
   run.counts.researched = (run.counts.researched || 0) + n;
@@ -772,7 +776,47 @@ export async function guardSellsTo(run: Run, accts: AcctDoc[]): Promise<string[]
   return dropped;
 }
 
-async function applyResults(run: Run, t: Task, results: LeadgenCompany[], companies: LeadgenCompany[]) {
+const RANGE_CRITERIA: Array<{ key: string; kind: NumKind; label: string; min: (i: Icp) => number | null | undefined; max: (i: Icp) => number | null | undefined; money?: boolean; unit?: string }> = [
+  { key: "annual_revenue", kind: "revenue", label: "Annual revenue", min: (i) => i.revenueMin, max: (i) => i.revenueMax, money: true },
+  { key: "employee_count", kind: "employees", label: "Employee size", min: (i) => i.sizeMin, max: (i) => i.sizeMax, unit: " employees" },
+  { key: "mau", kind: "mau", label: "MAU", min: (i) => i.mauMin, max: (i) => i.mauMax },
+  { key: "store_count", kind: "stores", label: "Store count", min: (i) => i.storesMin, max: (i) => i.storesMax, unit: " stores" },
+];
+
+export function outOfRange(icp: Icp | undefined, a: Pick<AcctDoc, "input" | "enriched" | "estimated">): string {
+  if (!icp) return "";
+  for (const c of RANGE_CRITERIA) {
+    const min = c.min(icp) ?? null, max = c.max(icp) ?? null;
+    if (min == null && max == null) continue;
+    const text = String(a.input?.[c.key] || a.enriched?.[c.key] || a.estimated?.[c.key] || "").trim();
+    const r = text ? rangeOf(text, c.kind) : null;
+    if (!r) continue;
+    const lo = min ?? 0, hi = max ?? Infinity;
+    const above = r.lo > hi || (r.lo === hi && r.hi > hi);
+    const below = r.hi < lo || (r.hi === lo && r.lo < lo);
+    if (!above && !below) continue;
+    const fmt = (n: number) => `${fmtCompact(n, c.money) || n.toLocaleString("en-US")}${c.money ? "" : c.unit || ""}`;
+    const want = min != null && max != null ? `${fmt(min)} to ${fmt(max)}` : min != null ? `${fmt(min)} or more` : `up to ${fmt(max as number)}`;
+    return `${c.label} ${text} is outside your Target Profile (${want})`;
+  }
+  return "";
+}
+
+function gateRanges(run: Run, accts: AcctDoc[]): string[] {
+  if (run.journey !== "generate") return [];
+  const out: string[] = [];
+  for (const a of accts) {
+    if (a.excluded) continue;
+    const why = outOfRange(run.icp, a);
+    if (!why) continue;
+    a.excluded = why;
+    a.passed = false;
+    out.push(a.domain);
+  }
+  return out;
+}
+
+export async function applyResults(run: Run, t: Task, results: LeadgenCompany[], companies: LeadgenCompany[]) {
   if (t.kind === "mau") {
     const accts = await loadAccts(run.id, t.domains);
     const byDomain = new Map(accts.map((a) => [a.domain, a]));
@@ -783,6 +827,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
       a.estimated.mau = `${compact(c.monthly_visits)} monthly visits`;
       n += 1;
     }
+    gateRanges(run, accts);
     await chargePremium(run, accts);
     await saveAccts(run.id, accts);
     await markTried(run.id, t.domains, ["mau"]);
@@ -800,10 +845,10 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
       applyCompany(a, c, run);
       docs.push(a);
     }
-    const dropped = new Set(await guardSellsTo(run, docs));
+    const dropped = new Set([...gateRanges(run, docs), ...(await guardSellsTo(run, docs))]);
     if (docs.length) {
       await BuildAccount.bulkWrite(docs.map((a) => ({
-        updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input, batch: run.batches || 1 }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched, buyer: a.buyer || "" } }, upsert: true },
+        updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input, batch: run.batches || 1 }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched, buyer: a.buyer || "", ...(a.excluded ? { excluded: a.excluded } : {}) } }, upsert: true },
       })) as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
     }
     if (results.length && results.every((c) => c.contact_status === BLOCKED)) run.leadsBlocked = true;
@@ -815,7 +860,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     const n = await addFoundLeads(run, leads);
     run.counts.discovered = (run.counts.discovered || 0) + docs.length;
     const fresh = docs.filter((a) => !before.has(a.domain));
-    queueColumnTasks(run, fresh.map((a) => a.domain), fresh.filter((a) => a.passed).map((a) => a.domain));
+    queueColumnTasks(run, fresh.filter((a) => !a.excluded).map((a) => a.domain), fresh.filter((a) => a.passed && !a.excluded).map((a) => a.domain));
     run.counts.leadsFound = (run.counts.leadsFound || 0) + n;
     return;
   }
@@ -869,7 +914,7 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
     if (t.kind === "leads" && !t.relaxed && kept === 0 && c.contact_status !== BLOCKED) empty.push(d);
   }
   if (t.kind === "score") {
-    const dropped = new Set(await guardSellsTo(run, Array.from(byDomain.values())));
+    const dropped = new Set([...gateRanges(run, Array.from(byDomain.values())), ...(await guardSellsTo(run, Array.from(byDomain.values())))]);
     if (dropped.size) for (let i = found.length - 1; i >= 0; i -= 1) if (dropped.has(found[i].accountDomain)) found.splice(i, 1);
   }
   if (empty.length) for (const c of chunks(empty, CHUNK)) run.tasks.push({ id: uid(), kind: "leads", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null, relaxed: true });
@@ -963,8 +1008,9 @@ async function applyExclusions(run: Run) {
     const reason = a.domain === meta.domain ? "Your own company"
       : clientDomains.has(a.domain) || clientNames.has(nk) ? "Active customer"
         : dncDomains.has(a.domain) || dncNames.has(nk) ? "Do Not Contact"
-          : lists.reasonFor({ domain: a.domain, name: a.name || f("company_name"), industry: f("industry"), country: f("country") || f("location"), employees: f("employee_count"), revenue: f("annual_revenue") });
-    if (reason) { ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason } } } }); n += 1; }
+          : lists.reasonFor({ domain: a.domain, name: a.name || f("company_name"), industry: f("industry"), country: f("country") || f("location"), employees: f("employee_count"), revenue: f("annual_revenue") })
+            || (run.journey === "generate" ? outOfRange(run.icp, a) : "");
+    if (reason) { ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason, ...(reason.includes("outside your Target Profile") ? { passed: false } : {}) } } } }); n += 1; }
   }
   if (ops.length) await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
   run.counts.excluded = n;
@@ -1222,7 +1268,7 @@ export async function advance(runId: string): Promise<void> {
       stage.detail = taskDetail(run, t.kind);
       await save(run); return;
     }
-    if (stage.key === "exclusions") { setStage(run, "exclusions", "running"); const n = await applyExclusions(run); setStage(run, "exclusions", "done", n ? `${n} accounts removed (active customers, DNC or your own company)` : "Nothing to exclude"); await save(run); return; }
+    if (stage.key === "exclusions") { setStage(run, "exclusions", "running"); const n = await applyExclusions(run); setStage(run, "exclusions", "done", n ? `${n} accounts removed (active customers, DNC, your own company or outside your Target Profile ranges)` : "Nothing to exclude"); await save(run); return; }
     if (stage.key === "fill") { setStage(run, "fill", "running"); await save(run); const r = await fill(run); setStage(run, "fill", "done", `${r.fieldsFilled.toLocaleString()} fields filled across ${r.accounts.toLocaleString()} accounts; ${r.leads.toLocaleString()} leads saved`); await save(run); return; }
     if (stage.key === "score") {
       setStage(run, "score", "running"); await save(run);
@@ -1394,9 +1440,32 @@ export function fairOrder<T extends { companyId: string; lastBackendAt?: Date | 
     .map((x) => x.r);
 }
 
+export async function sweepRanges(runId: string): Promise<number> {
+  const run = await BuildRun.findOne({ id: runId }).select("id journey icp counts").lean<Pick<Run, "id" | "journey" | "icp" | "counts"> | null>();
+  if (!run || run.journey !== "generate") return 0;
+  if (!RANGE_CRITERIA.some((c) => c.min(run.icp) != null || c.max(run.icp) != null)) return 0;
+  const accts = (await BuildAccount.find({ runId, excluded: "" }).select("domain input enriched estimated").lean<AcctDoc[]>()).map(fixAcct);
+  const ops = accts.map((a) => ({ a, why: outOfRange(run.icp, a) })).filter((x) => x.why)
+    .map(({ a, why }) => ({ updateOne: { filter: { runId, domain: a.domain, excluded: "" }, update: { $set: { excluded: why, passed: false } } } }));
+  if (ops.length === 0) return 0;
+  await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
+  const passed = await BuildAccount.countDocuments({ runId, excluded: "", passed: true });
+  await BuildRun.updateOne({ id: runId }, { $set: { "counts.passed": passed }, $inc: { "counts.excluded": ops.length } });
+  return ops.length;
+}
+
+async function backfillRanges() {
+  const runs = await BuildRun.find({ journey: "generate", status: { $nin: ["queued", "running"] }, $or: [
+    { "icp.revenueMin": { $ne: null } }, { "icp.revenueMax": { $ne: null } }, { "icp.sizeMin": { $ne: null } }, { "icp.sizeMax": { $ne: null } },
+    { "icp.mauMin": { $ne: null } }, { "icp.mauMax": { $ne: null } }, { "icp.storesMin": { $ne: null } }, { "icp.storesMax": { $ne: null } },
+  ] }).select("id").limit(2000).lean<Array<{ id: string }>>();
+  for (const r of runs) await sweepRanges(r.id).catch(() => 0);
+}
+
 export function startBuildWorker() {
   if (started) return;
   started = true;
+  setTimeout(() => { void connectDB().then(backfillRanges).catch(() => undefined); }, 15_000);
   let busy = false;
   const inFlight = new Set<string>();
   const tick = async () => {
