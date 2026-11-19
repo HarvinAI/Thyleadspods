@@ -8,7 +8,8 @@ import { cx } from "@/components/enterprise/head/kit";
 import { dbPost, useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
 import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, icpErrors, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
-import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
+import CompanyProfile, { SellsToPicker, useCompanyContext } from "@/components/enterprise/data-building/company-profile";
+import { sellsToOf } from "@/lib/enterprise/data-building-rules";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
@@ -127,6 +128,9 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   const company = useCompanyContext(ctx.actor, ctxVersion);
   const [forCompany, setForCompany] = useState("own");
   const forProfile = company.profiles.find((p) => p.id === forCompany) || company.profiles[0];
+  const [askedSellsTo, setAskedSellsTo] = useState<Record<string, string>>({});
+  const needSellsTo = !!forProfile && !sellsToOf(forProfile.context.sellsTo);
+  const pickedSellsTo = forProfile ? sellsToOf(askedSellsTo[forProfile.id]) : "";
   const profilesResp = useDb<Base & { profiles: Array<IcpProfileDto>; summary: Summary }>(ctx.actor, { view: "profiles" }, profilesVersion);
   const health = useHealth(ctx.actor);
   const profiles = useMemo(() => profilesResp.data?.profiles || [], [profilesResp.data]);
@@ -243,6 +247,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   async function submit() {
     if (runId) { setStep(steps.length - 1); return; }
     for (let i = 0; i < steps.length - 1; i++) if (!validate(steps[i].key)) { setStep(i); return; }
+    if (needSellsTo && !pickedSellsTo) { ctx.say(false, `Pick who ${forProfile?.own ? "your" : `${forProfile?.name || "this company"}'s`} customers are, at the top of this page.`); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     setBusy(true);
     const mapOut = (u: SheetUpload | null, kind: "accounts" | "leads") => u ? {
       fileName: u.fileName,
@@ -263,7 +268,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
         profileFields: { leads: collectLeads, accounts: collectAccts },
         leadCustomFields: leads?.custom || [],
       };
-    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "create", companyProfileId: forProfile?.id || "own", ...body }) }).catch(() => null);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "create", companyProfileId: forProfile?.id || "own", ...(needSellsTo && pickedSellsTo ? { sellsTo: pickedSellsTo } : {}), ...body }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
     if (!r?.ok) {
@@ -273,6 +278,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
       return;
     }
     ctx.refresh();
+    if (needSellsTo) setCtxVersion((v) => v + 1);
     if (pickMode) { setRunId(String(j.id)); setStep(3); setMaxStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     if (journey === "generate") { setRunId(String(j.id)); setStep(2); setMaxStep(2); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     onStarted(String(j.id));
@@ -394,6 +400,14 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
               </Link>
             )}
           </div>
+        </div>
+      )}
+
+      {needSellsTo && !runId && forProfile && (
+        <div className="mb-4 rounded-lg border border-[#C94C1E]/40 bg-[#C94C1E]/[0.04] px-4 py-3.5">
+          <p className="text-[13.5px] font-semibold text-slate-900">Who are {forProfile.own ? "your" : `${forProfile.name}'s`} customers?<span className="text-rose-500 ml-0.5">*</span></p>
+          <p className="text-[12.5px] text-slate-500 mt-0.5 mb-3">Asked once and saved to the Company Profile. Harvin never recommends the other kind, so a B2B seller won&apos;t get consumer apps like PhonePe or Paytm.</p>
+          <SellsToPicker value={pickedSellsTo} onChange={(v) => setAskedSellsTo((a) => ({ ...a, [forProfile.id]: v }))} />
         </div>
       )}
 

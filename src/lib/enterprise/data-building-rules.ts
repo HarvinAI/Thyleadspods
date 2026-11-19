@@ -342,3 +342,40 @@ export function normalizeBusinessModel(raw: string): string {
   if (b2c) return "B2C";
   return "";
 }
+
+export type SellsTo = "B2B" | "B2C" | "Both";
+export const SELLS_TO: Array<{ value: SellsTo; label: string; hint: string }> = [
+  { value: "B2B", label: "Businesses (B2B)", hint: "Companies that sell to other businesses" },
+  { value: "B2C", label: "Consumer brands (B2C)", hint: "Companies that sell to consumers" },
+  { value: "Both", label: "Both", hint: "Either kind is a fit" },
+];
+
+export function sellsToOf(raw: unknown): SellsTo | "" {
+  const s = String(raw || "").trim().toUpperCase();
+  if (s === "B2B") return "B2B";
+  if (s === "B2C") return "B2C";
+  if (s === "BOTH") return "Both";
+  return "";
+}
+
+export type BuyerModel = "B2B" | "B2C" | "Both" | "";
+
+export function buyerModelOf(raw: unknown): BuyerModel {
+  const s = String(raw || "").trim().toUpperCase();
+  if (!s || /UNKNOWN|NULL|N\/A/.test(s)) return "";
+  if (s.includes("B2B2C") || s === "BOTH" || (s.includes("B2B") && s.includes("B2C"))) return "Both";
+  if (s.includes("B2C") || s.includes("CONSUMER")) return "B2C";
+  if (s.includes("B2B") || s.includes("BUSINESS")) return "B2B";
+  return "";
+}
+
+export function sellsToMismatch(sellsTo: SellsTo | "", model: BuyerModel): boolean {
+  if (!sellsTo || sellsTo === "Both" || !model || model === "Both") return false;
+  return sellsTo !== model;
+}
+
+export function sellsToSentence(sellsTo: SellsTo | ""): string {
+  if (sellsTo === "B2B") return "We only sell to B2B companies, meaning companies whose customers are other businesses. Consumer-facing B2C companies (consumer apps, payment wallets, consumer fintech, D2C brands, e-commerce stores, food delivery, gaming, media) are not a fit and must score below 40, however well they match on industry or size";
+  if (sellsTo === "B2C") return "We only sell to B2C companies, meaning companies whose customers are consumers. Companies that sell only to other businesses (B2B SaaS, enterprise software, IT services, agencies, wholesalers) are not a fit and must score below 40, however well they match on industry or size";
+  return "";
+}

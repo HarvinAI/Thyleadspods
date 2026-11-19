@@ -8,7 +8,7 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
 import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
-import { businessModels, priorityFor, withoutAny } from "@/lib/enterprise/data-building-rules";
+import { businessModels, buyerModelOf, priorityFor, sellsToMismatch, sellsToOf, sellsToSentence, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
@@ -127,7 +127,7 @@ async function personasFor(run: Run) {
   return personas;
 }
 
-type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string; companyName?: string; domain?: string };
+type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string; sellsTo?: string; companyName?: string; domain?: string };
 type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "phones" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean; columns?: string[] };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
@@ -170,7 +170,7 @@ function researchFields(run: Run) {
 }
 
 const onlyPassed = (run: Run) => run.leadMode !== "all" && (run.scoring || run.journey === "generate");
-type AcctDoc = { domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; passed: boolean | null; contactStatus: string; leadSearched: boolean; excluded: string; source: string; confidence: string; reason: string; premiumCharged?: string[] };
+type AcctDoc = { domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; passed: boolean | null; contactStatus: string; leadSearched: boolean; excluded: string; source: string; confidence: string; reason: string; premiumCharged?: string[]; buyer?: string };
 type LeadDoc = { key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> };
 
 const JUNK_DOMAINS = new Set(["google.com", "linkedin.com", "facebook.com", "instagram.com", "youtube.com", "twitter.com", "x.com", "linktr.ee", "bit.ly", "wikipedia.org", "amazon.com", "amazon.in", "flipkart.com", "myntra.com", "shopify.com", "myshopify.com", "wordpress.com", "blogspot.com", "wixsite.com", "medium.com", "crunchbase.com", "tracxn.com", "zaubacorp.com", "justdial.com", "indiamart.com"]);
@@ -214,6 +214,7 @@ function icpBody(run: Run, companyName: string) {
   const ctx = run.context || {};
   const profile = [
     icp.customerProfile || icp.description || "",
+    sellsToSentence(sellsToOf(ctx.sellsTo)),
     ctx.overview ? `About us: ${ctx.overview}` : "",
     ctx.products ? `What we sell: ${ctx.products}` : "",
     ctx.won ? `Companies we have won as customers: ${ctx.won}` : "",
@@ -236,7 +237,7 @@ function icpBody(run: Run, companyName: string) {
   if (icp.sizeMin) body.headcount_min = icp.sizeMin;
   if (icp.sizeMax) body.headcount_max = icp.sizeMax;
   if (icp.fundingStages?.length) body.funding_stage = icp.fundingStages;
-  const avoid = [ctx.lost ? `Avoid companies like the deals we lost: ${ctx.lost}` : "", ctx.leadAvoid ? `People who never convert: ${ctx.leadAvoid}` : ""].filter(Boolean).join(". ");
+  const avoid = [sellsToOf(ctx.sellsTo) === "B2B" ? "Avoid consumer-facing B2C companies" : sellsToOf(ctx.sellsTo) === "B2C" ? "Avoid companies that sell only to businesses" : "", ctx.lost ? `Avoid companies like the deals we lost: ${ctx.lost}` : "", ctx.leadAvoid ? `People who never convert: ${ctx.leadAvoid}` : ""].filter(Boolean).join(". ");
   if (avoid) body.pain_points = avoid;
   if (withoutAny(icp.locations).length) body.region = withoutAny(icp.locations).join(", ");
   if (icp.leadLocations?.length) body.region = icp.leadLocations.join(", ");
@@ -303,7 +304,7 @@ async function saveAccts(runId: string, list: AcctDoc[]) {
   await BuildAccount.bulkWrite(list.map((a) => ({
     updateOne: {
       filter: { runId, domain: a.domain },
-      update: { $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched, excluded: a.excluded } },
+      update: { $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched, excluded: a.excluded, ...(a.buyer ? { buyer: a.buyer } : {}) } },
     },
   })) as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
 }
@@ -727,6 +728,50 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
 
 const compact = (n: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 
+const BUYER_CHUNK = 40;
+
+async function classifyBuyers(list: AcctDoc[]): Promise<Map<string, BuyerModel>> {
+  const out = new Map<string, BuyerModel>();
+  if (list.length === 0 || (!geminiReady() && !isLlmLive())) return out;
+  const system = "You classify companies by who their main paying customers are. Answer B2B when the company mainly sells to businesses, B2C when it mainly sells to consumers, Both only when businesses and consumers are each a major customer group, and Unknown when you do not recognise the company. Consumer apps are B2C even when they also take payments from merchants or run ads: payment wallets and UPI apps (PhonePe, Paytm, Google Pay), consumer lending and investing apps, neobanks for individuals, D2C and retail brands, e-commerce marketplaces for shoppers, food and grocery delivery, travel booking, gaming, media and streaming. Payment gateways, SaaS, IT services, B2B marketplaces, wholesalers and agencies are B2B. Return only JSON.";
+  await Promise.all(chunks(list, BUYER_CHUNK).map(async (part) => {
+    const companies = part.map((a) => ({ domain: a.domain, name: a.name || a.input.company_name || a.domain, industry: a.input.industry || a.enriched.industry || "", about: String(a.reason || "").slice(0, 200) }));
+    const user = `Companies:\n${JSON.stringify(companies)}\n\nReturn {"results":[{"domain":"...","buyer":"B2B|B2C|Both|Unknown"}]} with one entry per company.`;
+    let res: { text: string; error?: string } = geminiReady() ? await gemini({ system, user, search: false, json: true, maxTokens: 3000, model: "gemini-3.5-flash-lite" }) : { text: "", error: "no gemini" };
+    if ((res.error || !res.text.includes("{")) && isLlmLive()) res = await llm({ model: "haiku", maxTokens: 3000, jsonOnly: true, mockOutput: "{\"results\":[]}", system, user });
+    if (res.error) return;
+    try {
+      const text = res.text.slice(res.text.indexOf("{"), res.text.lastIndexOf("}") + 1);
+      for (const r of (JSON.parse(text || "{}") as { results?: Array<{ domain?: string; buyer?: string }> }).results || []) {
+        const d = normalizeDomain(String(r.domain || ""));
+        if (d) out.set(d, buyerModelOf(r.buyer));
+      }
+    } catch { return; }
+  }));
+  return out;
+}
+
+export async function guardSellsTo(run: Run, accts: AcctDoc[]): Promise<string[]> {
+  const sellsTo = sellsToOf(run.context?.sellsTo);
+  if (!sellsTo || sellsTo === "Both") return [];
+  const scored = accts.filter((a) => typeof a.score === "number" && !a.excluded);
+  const known = (a: AcctDoc) => buyerModelOf(a.buyer || a.input.business_type || a.enriched.business_type || a.estimated.business_type);
+  const ask = scored.filter((a) => a.passed !== false && !a.buyer && (!known(a) || known(a) === "Both"));
+  const found = await classifyBuyers(ask).catch(() => new Map<string, BuyerModel>());
+  const dropped: string[] = [];
+  for (const a of scored) {
+    const model = found.get(a.domain) || known(a) || "";
+    if (model) a.buyer = model;
+    if (!sellsToMismatch(sellsTo, model)) continue;
+    const note = sellsTo === "B2B" ? "Sells to consumers (B2C); you sell to businesses." : "Sells only to businesses (B2B); you sell to consumer brands.";
+    if (!String(a.reason || "").startsWith(note)) a.reason = `${note} ${a.reason || ""}`.trim();
+    a.score = Math.min(a.score as number, 35);
+    a.passed = false;
+    dropped.push(a.domain);
+  }
+  return dropped;
+}
+
 async function applyResults(run: Run, t: Task, results: LeadgenCompany[], companies: LeadgenCompany[]) {
   if (t.kind === "mau") {
     const accts = await loadAccts(run.id, t.domains);
@@ -755,16 +800,17 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
       applyCompany(a, c, run);
       docs.push(a);
     }
+    const dropped = new Set(await guardSellsTo(run, docs));
     if (docs.length) {
       await BuildAccount.bulkWrite(docs.map((a) => ({
-        updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input, batch: run.batches || 1 }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched } }, upsert: true },
+        updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input, batch: run.batches || 1 }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched, buyer: a.buyer || "" } }, upsert: true },
       })) as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
     }
     if (results.length && results.every((c) => c.contact_status === BLOCKED)) run.leadsBlocked = true;
     const charged = await loadAccts(run.id, docs.map((a) => a.domain));
     await chargePremium(run, charged);
     await saveAccts(run.id, charged);
-    const kept = results.map((c) => ({ ...c, contacts: (c.contacts || []).filter((p) => wantedPerson(run, p)) }));
+    const kept = results.map((c) => ({ ...c, contacts: dropped.has(normalizeDomain(c.domain || "")) ? [] : (c.contacts || []).filter((p) => wantedPerson(run, p)) }));
     const leads = kept.flatMap((c) => c.contacts.map((p) => contactLead(normalizeDomain(c.domain || ""), String(c.company_name || ""), p)).filter(Boolean) as LeadDoc[]);
     const n = await addFoundLeads(run, leads);
     run.counts.discovered = (run.counts.discovered || 0) + docs.length;
@@ -821,6 +867,10 @@ async function applyResults(run: Run, t: Task, results: LeadgenCompany[], compan
       if (l) { found.push(l); kept += 1; }
     }
     if (t.kind === "leads" && !t.relaxed && kept === 0 && c.contact_status !== BLOCKED) empty.push(d);
+  }
+  if (t.kind === "score") {
+    const dropped = new Set(await guardSellsTo(run, Array.from(byDomain.values())));
+    if (dropped.size) for (let i = found.length - 1; i >= 0; i -= 1) if (dropped.has(found[i].accountDomain)) found.splice(i, 1);
   }
   if (empty.length) for (const c of chunks(empty, CHUNK)) run.tasks.push({ id: uid(), kind: "leads", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null, relaxed: true });
   if (t.kind === "leads") {

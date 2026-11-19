@@ -93,6 +93,7 @@ const BuildAccountSchema = new Schema({
   batch: { type: Number, default: 1 },
   premiumCharged: { type: [String], default: [] },
   tried: { type: [String], default: undefined },
+  buyer: { type: String, default: "" },
 }, { timestamps: true, minimize: false });
 
 BuildAccountSchema.index({ runId: 1, domain: 1 }, { unique: true });
@@ -131,6 +132,7 @@ const BuildContextSchema = new Schema({
   leadRegions: { type: String, default: "" },
   leadAvoid: { type: String, default: "" },
   pitch: { type: String, default: "" },
+  sellsTo: { type: String, default: "" },
   updatedBy: { type: String, default: "" },
 }, { timestamps: true });
 
@@ -151,6 +153,7 @@ const ClientCompanyProfileSchema = new Schema({
   leadRegions: { type: String, default: "" },
   leadAvoid: { type: String, default: "" },
   pitch: { type: String, default: "" },
+  sellsTo: { type: String, default: "" },
   createdBy: { type: String, default: "" },
   updatedBy: { type: String, default: "" },
 }, { timestamps: true });

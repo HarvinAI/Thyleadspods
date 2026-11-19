@@ -7,7 +7,7 @@ import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
 import { inScope, logActivity, talScope } from "@/lib/enterprise/data-building";
-import { businessModels, rulesFromBasics, type IcpBasics } from "@/lib/enterprise/data-building-rules";
+import { businessModels, rulesFromBasics, sellsToOf, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
 import { DISCOVER_BATCH, advance, currentStages, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, stagesFor } from "@/lib/enterprise/build-runner";
@@ -39,7 +39,7 @@ const bad = (error: string, status = 400) => NextResponse.json({ error }, { stat
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 const str = (v: unknown, max = 4000) => String(v ?? "").trim().slice(0, max);
 
-const CTX_KEYS = ["overview", "products", "won", "lost", "clients", "dnc", "leadTargets", "topTitles", "seniority", "leadRegions", "leadAvoid", "pitch"] as const;
+const CTX_KEYS = ["overview", "products", "won", "lost", "clients", "dnc", "leadTargets", "topTitles", "seniority", "leadRegions", "leadAvoid", "pitch", "sellsTo"] as const;
 type ProfileRow = Record<string, unknown> & { id?: string; name?: string; domain?: string; updatedAt?: Date; createdBy?: string };
 const ctxOf = (d: ProfileRow | null | undefined) => Object.fromEntries(CTX_KEYS.map((k) => [k, String(d?.[k] || "")])) as Record<(typeof CTX_KEYS)[number], string>;
 
@@ -585,9 +585,10 @@ async function handlePost(req: NextRequest) {
     const c = (body.context || {}) as Record<string, unknown>;
     const context = {
       overview: str(c.overview), products: str(c.products), won: str(c.won), lost: str(c.lost), clients: str(c.clients, 20000), dnc: str(c.dnc, 20000),
-      leadTargets: str(c.leadTargets), topTitles: str(c.topTitles), seniority: str(c.seniority, 300), leadRegions: str(c.leadRegions, 1000), leadAvoid: str(c.leadAvoid), pitch: str(c.pitch),
+      leadTargets: str(c.leadTargets), topTitles: str(c.topTitles), seniority: str(c.seniority, 300), leadRegions: str(c.leadRegions, 1000), leadAvoid: str(c.leadAvoid), pitch: str(c.pitch), sellsTo: sellsToOf(c.sellsTo),
     };
     if (!context.overview) return bad("Tell us what the company does.");
+    if (!context.sellsTo && body.requireSellsTo) return bad("Tell us who the customers are: businesses (B2B), consumer brands (B2C) or both.");
     const notDomains = [...context.clients.split(/[\n,;]+/), ...context.dnc.split(/[\n,;]+/)].map((x) => x.trim()).filter((x) => x && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(normDomain(x)));
     if (notDomains.length) return bad(`Active customers and Do Not Contact take company domains only (e.g. acme.com), so the right company is matched. Replace: ${notDomains.slice(0, 3).join(", ")}${notDomains.length > 3 ? ` and ${notDomains.length - 3} more` : ""}.`);
     const pid = str(body.profileId, 60) || "own";
@@ -691,6 +692,13 @@ async function handlePost(req: NextRequest) {
     const saved = chosen || await BuildContext.findOne({ companyId: m.companyId }).lean<ProfileRow | null>();
     const context = { ...ctxOf(saved), ...(chosen ? { companyProfileId: forId, companyName: String(chosen.name || ""), domain: String(chosen.domain || "") } : {}) };
     if (!context.overview) return bad(chosen ? `Fill in what ${chosen.name || "this company"} does in its Company Profile first.` : "Fill in your customer profile first. Harvin uses it for every list.");
+    if (!context.sellsTo) {
+      const picked = sellsToOf(body.sellsTo);
+      if (!picked) return bad(`Tell us who ${chosen ? chosen.name || "this company" : "your company"} sells to: businesses (B2B), consumer brands (B2C) or both.`);
+      context.sellsTo = picked;
+      if (chosen) await ClientCompanyProfile.updateOne({ id: forId, companyId: m.companyId }, { $set: { sellsTo: picked } });
+      else await BuildContext.updateOne({ companyId: m.companyId }, { $set: { sellsTo: picked } }, { upsert: true });
+    }
 
     const accounts = journey === "enrich" ? cleanRows(body.accounts, [...ACCOUNT_FIELDS, ...customFields], 5000) : [];
     const leads = journey === "enrich" ? cleanRows(body.leads, [...LEAD_FIELDS, ...leadCustomFields], 10000) : [];
