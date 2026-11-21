@@ -25,6 +25,16 @@ const HarvestJobSchema = new Schema({
   lastPageAt: { type: Date, default: null },
   finishedAt: { type: Date, default: null },
   updatedBy: { type: String, default: "" },
+  // Country harvest (lib/enterprise/country-harvest.ts): every company headquartered in `country`, cut into
+  // slices that each fit Blitz's 50,000-per-search limit. Absent on category jobs.
+  mode: { type: String, enum: ["category", "country"], default: undefined },
+  country: { type: String, default: undefined },
+  minEmployees: { type: Number, default: undefined },
+  dailyCap: { type: Number, default: undefined }, // most Blitz records per UTC day
+  day: { type: String, default: undefined },
+  usedToday: { type: Number, default: undefined },
+  sleepUntil: { type: Date, default: null }, // daily limit reached: the worker skips the job until then
+  slices: { type: [Schema.Types.Mixed], default: undefined },
 }, { timestamps: true, collection: "blitz_harvest_jobs" });
 
 let bound: Model<InferSchemaType<typeof HarvestJobSchema>> | null = null;
