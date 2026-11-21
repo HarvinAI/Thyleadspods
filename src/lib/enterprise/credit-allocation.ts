@@ -9,8 +9,12 @@ const leftOf = (a: Allocation) => Math.max(0, (a.allocated || 0) - (a.used || 0)
 export async function allocationState(companyId: string): Promise<AllocationState> {
   const w = await CreditWallet.findOne({ companyId }).select("allocationOn").lean<{ allocationOn?: boolean } | null>();
   if (!w?.allocationOn) return { on: false, allocs: [] };
-  const allocs = await CreditAllocation.find({ companyId }).select("email allocated used").lean<Allocation[]>();
-  return { on: true, allocs };
+  const [allocs, members] = await Promise.all([
+    CreditAllocation.find({ companyId }).select("email allocated used").lean<Allocation[]>(),
+    UserModel.find({ companyId, accountType: "enterprise", entRole: { $ne: "ent_admin" } }).select("email").lean<Array<{ email: string }>>(),
+  ]);
+  const current = new Set(members.map((u) => String(u.email || "").toLowerCase()));
+  return { on: true, allocs: allocs.filter((a) => current.has(String(a.email || "").toLowerCase())) };
 }
 
 export function reservedOf(state: AllocationState): number {

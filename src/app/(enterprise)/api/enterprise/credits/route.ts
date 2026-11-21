@@ -18,7 +18,7 @@ async function teamOf(companyId: string, periodKey: string, teamBalance: number)
     CreditAllocation.find({ companyId }).select("email allocated used").lean<Array<{ email: string; allocated: number; used: number }>>(),
   ]);
   const allocBy = new Map(allocs.map((a) => [a.email, a]));
-  const reserved = reservedOf({ on: true, allocs });
+  const reserved = reservedOf({ on: true, allocs: allocs.filter((a) => members.some((m) => m.email.toLowerCase() === a.email && m.entRole !== "ent_admin")) });
   const rows = members.map((m) => {
     const email = m.email.toLowerCase();
     const a = allocBy.get(email);
