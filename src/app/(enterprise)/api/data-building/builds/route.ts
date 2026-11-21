@@ -639,7 +639,7 @@ async function handlePost(req: NextRequest) {
       industries: list(icpIn.industries), locations: list(icpIn.locations), technologies: [] as string[], fundingStages: list(icpIn.fundingStages),
       sizeMin: num(icpIn.sizeMin), sizeMax: num(icpIn.sizeMax), revenueMin: num(icpIn.revenueMin), revenueMax: num(icpIn.revenueMax),
       mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(icpIn.leadsPerAccount) ?? undefined }, peopleCap),
-      businessModel: str(icpIn.businessModel, 20), titles: list(icpIn.titles, 25), categories: list(icpIn.categories, 20),
+      businessModel: "", titles: list(icpIn.titles, 25), categories: list(icpIn.categories, 20),
     };
     const fieldsIn = (body.fields || {}) as Record<string, unknown>;
     const customFields = (Array.isArray(body.customFields) ? (body.customFields as Array<Record<string, unknown>>) : []).map((f) => ({ label: str(f.label, 60) })).filter((f) => f.label).slice(0, 10).map((f) => ({ key: customKey(f.label), label: f.label }));
@@ -668,7 +668,7 @@ async function handlePost(req: NextRequest) {
         name: str(prof.name, 120), description: str(prof.description, 2000), customerProfile: str(prof.customerProfile, 2000),
         industries: list(prof.industries), locations: list(prof.locations), technologies: [] as string[], fundingStages: list(prof.fundingStages),
         sizeMin: num(prof.sizeMin), sizeMax: num(prof.sizeMax), revenueMin: num(prof.revenueMin), revenueMax: num(prof.revenueMax), mauMin: num(prof.mauMin), mauMax: num(prof.mauMax), storesMin: num(prof.storesMin), storesMax: num(prof.storesMax),
-        businessModel: str(prof.businessModel, 20), titles, categories: list(prof.categories, 20),
+        businessModel: "", titles, categories: list(prof.categories, 20),
       });
     }
     if (journey === "generate") {
@@ -680,7 +680,7 @@ async function handlePost(req: NextRequest) {
       }
       if (!icp.name) icp.name = [icp.industries.slice(0, 2).join(" & "), icp.locations.slice(0, 2).join(", ")].filter(Boolean).join(" · ").slice(0, 120);
       if (!icp.customerProfile && !icp.description) {
-        icp.customerProfile = [`Companies in ${icp.industries.join(", ")}`, icp.locations.length ? `based in ${icp.locations.join(", ")}` : "", icp.sizeMin || icp.sizeMax ? `with ${icp.sizeMin ?? "any"} to ${icp.sizeMax ?? "any"} employees` : "", icp.businessModel ? `selling ${icp.businessModel}` : ""].filter(Boolean).join(" ");
+        icp.customerProfile = [`Companies in ${icp.industries.join(", ")}`, icp.locations.length ? `based in ${icp.locations.join(", ")}` : "", icp.sizeMin || icp.sizeMax ? `with ${icp.sizeMin ?? "any"} to ${icp.sizeMax ?? "any"} employees` : ""].filter(Boolean).join(" ");
       }
     }
     if (journey === "enrich" && !icp.name) icp.name = str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName || (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 120).replace(/\.(csv|xlsx|xls)$/i, "") || "Enrichment";

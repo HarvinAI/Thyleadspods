@@ -224,7 +224,6 @@ function icpBody(run: Run, companyName: string) {
     ctx.pitch ? `What resonates with them: ${ctx.pitch}` : "",
     icp.technologies?.length ? `Ideally they use: ${icp.technologies.join(", ")}` : "",
     icp.categories?.length ? `Category: ${icp.categories.join(" or ")}` : "",
-    businessModels(icp.businessModel).length ? `Business model: ${businessModels(icp.businessModel).join(" or ")}` : "",
     icp.storesMin || icp.storesMax ? `Offline stores between ${icp.storesMin ?? "any"} and ${icp.storesMax ?? "any"}` : "",
     icp.revenueMin || icp.revenueMax ? `Annual revenue between ${icp.revenueMin ? `$${icp.revenueMin.toLocaleString()}` : "any"} and ${icp.revenueMax ? `$${icp.revenueMax.toLocaleString()}` : "any"}` : "",
     icp.mauMin || icp.mauMax ? `Monthly active users between ${icp.mauMin ? icp.mauMin.toLocaleString() : "any"} and ${icp.mauMax ? icp.mauMax.toLocaleString() : "any"}` : "",
@@ -758,24 +757,20 @@ async function classifyBuyers(list: AcctDoc[]): Promise<Map<string, BuyerModel>>
   return out;
 }
 
-const wantModels = (run: Pick<Run, "journey" | "icp">) => {
-  const want = run.journey === "generate" ? businessModels(run.icp?.businessModel) : [];
-  return want.length > 0 && want.length < 3 ? want : [];
-};
+const restrictsModel = (sellsTo: unknown) => { const l = sellsToList(sellsTo); return l.length > 0 && l.length < 3; };
 
 export async function guardSellsTo(run: Run, accts: AcctDoc[]): Promise<string[]> {
   const sellsTo = sellsToList(run.context?.sellsTo);
-  const restrictSells = sellsTo.length > 0 && sellsTo.length < 3;
-  if (!restrictSells && wantModels(run).length === 0) return [];
+  if (!restrictsModel(sellsTo)) return [];
   const scored = accts.filter((a) => typeof a.score === "number" && !a.excluded);
   const known = (a: AcctDoc) => buyerModelOf(a.buyer || a.input.business_type || a.enriched.business_type || a.estimated.business_type);
-  const ask = scored.filter((a) => a.passed !== false && !a.buyer && (!known(a) || known(a) === "B2B2C"));
+  const ask = scored.filter((a) => (run.journey === "generate" || a.passed !== false) && !a.buyer && (!known(a) || known(a) === "B2B2C"));
   const found = await classifyBuyers(ask).catch(() => new Map<string, BuyerModel>());
   const dropped: string[] = [];
   for (const a of scored) {
     const model = found.get(a.domain) || known(a) || "";
     if (model) a.buyer = model;
-    if (!restrictSells || !sellsToMismatch(sellsTo, model)) continue;
+    if (run.journey === "generate" || !sellsToMismatch(sellsTo, model)) continue;
     const note = `${model} company; you sell to ${sellsTo.join(" and ")} companies.`;
     if (!String(a.reason || "").startsWith(note)) a.reason = `${note} ${a.reason || ""}`.trim();
     a.score = Math.min(a.score as number, 35);
@@ -792,7 +787,12 @@ const RANGE_CRITERIA: Array<{ key: string; kind: NumKind; label: string; min: (i
   { key: "store_count", kind: "stores", label: "Store count", min: (i) => i.storesMin, max: (i) => i.storesMax, unit: " stores" },
 ];
 
-export function outOfRange(icp: Icp | undefined, a: Pick<AcctDoc, "input" | "enriched" | "estimated"> & { buyer?: string }): string {
+export function outOfRange(icp: Icp | undefined, a: Pick<AcctDoc, "input" | "enriched" | "estimated"> & { buyer?: string }, sellsTo?: unknown): string {
+  if (restrictsModel(sellsTo)) {
+    const researched = businessModels(a.input?.business_type || a.enriched?.business_type || a.estimated?.business_type);
+    const model = researched.length ? buyerModelOf(researched.join(",")) : buyerModelOf(a.buyer);
+    if (sellsToMismatch(sellsTo, model)) return `Business model ${model} does not match your Company Profile (you sell to ${sellsToList(sellsTo).join(" and ")} companies)`;
+  }
   if (!icp) return "";
   for (const c of RANGE_CRITERIA) {
     const min = c.min(icp) ?? null, max = c.max(icp) ?? null;
@@ -808,13 +808,6 @@ export function outOfRange(icp: Icp | undefined, a: Pick<AcctDoc, "input" | "enr
     const want = min != null && max != null ? `${fmt(min)} to ${fmt(max)}` : min != null ? `${fmt(min)} or more` : `up to ${fmt(max as number)}`;
     return `${c.label} ${text} is outside your Target Profile (${want})`;
   }
-  const models = businessModels(icp.businessModel);
-  if (models.length > 0 && models.length < 3) {
-    const researched = businessModels(a.input?.business_type || a.enriched?.business_type || a.estimated?.business_type);
-    const buyer = buyerModelOf(a.buyer);
-    const have = researched.length ? researched : buyer ? [buyer] : [];
-    if (have.length && !have.some((m) => models.includes(m))) return `Business model ${have.join(", ")} is outside your Target Profile (${models.join(" or ")})`;
-  }
   return "";
 }
 
@@ -823,7 +816,7 @@ function gateRanges(run: Run, accts: AcctDoc[]): string[] {
   const out: string[] = [];
   for (const a of accts) {
     if (a.excluded) continue;
-    const why = outOfRange(run.icp, a);
+    const why = outOfRange(run.icp, a, run.context?.sellsTo);
     if (!why) continue;
     a.excluded = why;
     a.passed = false;
@@ -1027,8 +1020,8 @@ async function applyExclusions(run: Run) {
       : clientDomains.has(a.domain) || clientNames.has(nk) ? "Active customer"
         : dncDomains.has(a.domain) || dncNames.has(nk) ? "Do Not Contact"
           : lists.reasonFor({ domain: a.domain, name: a.name || f("company_name"), industry: f("industry"), country: f("country") || f("location"), employees: f("employee_count"), revenue: f("annual_revenue") })
-            || (run.journey === "generate" ? outOfRange(run.icp, a) : "");
-    if (reason) { ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason, ...(reason.includes("outside your Target Profile") ? { passed: false } : {}) } } } }); n += 1; }
+            || (run.journey === "generate" ? outOfRange(run.icp, a, run.context?.sellsTo) : "");
+    if (reason) { ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason, ...(/outside your Target Profile|does not match your Company Profile/.test(reason) ? { passed: false } : {}) } } } }); n += 1; }
   }
   if (ops.length) await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
   run.counts.excluded = n;
@@ -1460,11 +1453,11 @@ export function fairOrder<T extends { companyId: string; lastBackendAt?: Date | 
 }
 
 export async function sweepRanges(runId: string): Promise<number> {
-  const run = await BuildRun.findOne({ id: runId }).select("id journey icp counts").lean<Pick<Run, "id" | "journey" | "icp" | "counts"> | null>();
+  const run = await BuildRun.findOne({ id: runId }).select("id journey icp counts context").lean<Pick<Run, "id" | "journey" | "icp" | "counts" | "context"> | null>();
   if (!run || run.journey !== "generate") return 0;
-  if (!RANGE_CRITERIA.some((c) => c.min(run.icp) != null || c.max(run.icp) != null) && wantModels(run).length === 0) return 0;
+  if (!RANGE_CRITERIA.some((c) => c.min(run.icp) != null || c.max(run.icp) != null) && !restrictsModel(run.context?.sellsTo)) return 0;
   const accts = (await BuildAccount.find({ runId, excluded: "" }).select("domain input enriched estimated buyer").lean<AcctDoc[]>()).map(fixAcct);
-  const ops = accts.map((a) => ({ a, why: outOfRange(run.icp, a) })).filter((x) => x.why)
+  const ops = accts.map((a) => ({ a, why: outOfRange(run.icp, a, run.context?.sellsTo) })).filter((x) => x.why)
     .map(({ a, why }) => ({ updateOne: { filter: { runId, domain: a.domain, excluded: "" }, update: { $set: { excluded: why, passed: false } } } }));
   if (ops.length === 0) return 0;
   await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
@@ -1477,7 +1470,7 @@ async function backfillRanges() {
   const runs = await BuildRun.find({ journey: "generate", status: { $nin: ["queued", "running"] }, $or: [
     { "icp.revenueMin": { $ne: null } }, { "icp.revenueMax": { $ne: null } }, { "icp.sizeMin": { $ne: null } }, { "icp.sizeMax": { $ne: null } },
     { "icp.mauMin": { $ne: null } }, { "icp.mauMax": { $ne: null } }, { "icp.storesMin": { $ne: null } }, { "icp.storesMax": { $ne: null } },
-    { "icp.businessModel": { $nin: [null, ""] } },
+    { "context.sellsTo": { $nin: [null, "", "B2B,B2C,B2B2C"] } },
   ] }).select("id").limit(2000).lean<Array<{ id: string }>>();
   for (const r of runs) await sweepRanges(r.id).catch(() => 0);
 }

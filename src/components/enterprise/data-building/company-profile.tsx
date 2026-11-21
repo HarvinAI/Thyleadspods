@@ -79,7 +79,7 @@ export function SellsToPicker({ value, onChange, disabled }: { value: string; on
   );
 }
 
-const SELLS_TO_HINT = "Pick every kind that buys from you. Harvin scores companies against this and leaves out the rest; for example, if you sell only to B2B companies, consumer apps like PhonePe or Paytm are left out.";
+const SELLS_TO_HINT = "Pick every kind that buys from you. New lists only include companies with these business models; for example, if you sell only to B2B companies, consumer apps like PhonePe or Paytm are left out.";
 
 function Group({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
@@ -101,7 +101,7 @@ export function CompanyFields({ value, onChange, companyName, error, sellsToErro
       <Group title="The business" sub={own ? `About your own business${companyName ? ` (${companyName})` : ""}, not the companies you sell to.` : `About ${who} itself, not the companies it sells to.`}>
         <Area required label={`What does ${who} do?`} hint="Products or services in a sentence or two." value={value.overview} onChange={set("overview")} error={error} disabled={disabled}
           placeholder="We run an outbound sales platform that books meetings for B2B teams." />
-        <Field required label={`Who are ${own ? "your" : "its"} customers? Select all that apply`} hint={SELLS_TO_HINT} error={sellsToError}>
+        <Field required label={`Business model: who are ${own ? "your" : "its"} customers? Select all that apply`} hint={SELLS_TO_HINT} error={sellsToError}>
           <SellsToPicker value={value.sellsTo} onChange={set("sellsTo")} disabled={disabled} />
         </Field>
         <Area label="What does it sell, and to whom?" value={value.products} onChange={set("products")} rows={2} disabled={disabled}
@@ -166,7 +166,7 @@ type SectionDef = { key: string; title: string; sub: string; icon: LucideIcon; w
 const SECTIONS: SectionDef[] = [
   { key: "business", title: "The business", sub: "What the company does and what it sells", icon: Briefcase, wide: true, fields: [
     { k: "overview", label: "What it does", placeholder: "We run an outbound sales platform that books meetings for B2B teams.", rows: 3 },
-    { k: "sellsTo", label: "Who its customers are", hint: "Select all that apply. Harvin leaves out the rest.", placeholder: "", kind: "choice" },
+    { k: "sellsTo", label: "Business model (who its customers are)", hint: "Select all that apply. New lists only include these.", placeholder: "", kind: "choice" },
     { k: "products", label: "What it sells, and to whom", placeholder: "Managed SDR service and a TAL builder for mid-market SaaS and fintech companies.", rows: 2 },
   ] },
   { key: "people", title: "People to target", sub: "Who Harvin looks for at every company", icon: Users, fields: [

@@ -2,10 +2,10 @@
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Check, GripVertical, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { TagInput } from "@/components/enterprise/data-building/shared";
-import { BUSINESS_MODELS, MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, businessModels, fmtCompact, isAny, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
+import { MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, fmtCompact, isAny, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
 import { INDUSTRY_OPTIONS } from "@/lib/enterprise/industries";
 import { COUNTRIES } from "@/lib/enterprise/countries";
 import { KNOWN_TECHNOLOGIES } from "@/lib/techscan/tech-icons";
@@ -46,14 +46,13 @@ export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }>
   { key: "mau", label: "Monthly active users (MAU)", hint: "Product usage range" },
   { key: "stores", label: "Store count", hint: "Number of offline stores" },
   { key: "funding", label: "Funding stage", hint: "Seed, Series A, …" },
-  { key: "business", label: "Business model", hint: "B2B, B2C, B2B2C" },
   { key: "category", label: "Category", hint: "e.g. Skincare brand, Quick commerce" },
 ];
 
 export const EMPTY_ICP: IcpDraft = {
   profileId: "", name: "", customerProfile: "", industries: [], locations: [], sizeMin: null, sizeMax: null, revenueMin: null, revenueMax: null,
-  mauMin: null, mauMax: null, storesMin: null, storesMax: null, technologies: [], businessModel: "B2B", fundingStages: [], titles: ["CEO", "CTO", "Head of Marketing", "VP of Sales"],
-  criteria: ["size", "geography", "business"], categories: [],
+  mauMin: null, mauMax: null, storesMin: null, storesMax: null, technologies: [], businessModel: "", fundingStages: [], titles: ["CEO", "CTO", "Head of Marketing", "VP of Sales"],
+  criteria: ["size", "geography"], categories: [],
 };
 
 type ProfileLike = IcpProfileDto & { mauMin?: number | null; mauMax?: number | null; storesMin?: number | null; storesMax?: number | null };
@@ -71,7 +70,6 @@ export function draftFromProfile(p: ProfileLike): IcpDraft {
   if (d.mauMin != null || d.mauMax != null) on.push("mau");
   if (d.storesMin != null || d.storesMax != null) on.push("stores");
   if (d.fundingStages.length) on.push("funding");
-  if (d.businessModel) on.push("business");
   if (d.categories.length) on.push("category");
   d.criteria = on;
   return d;
@@ -88,7 +86,7 @@ export function cleanDraft(d: IcpDraft): IcpDraft {
     technologies: on.has("technologies") ? d.technologies : [],
     storesMin: on.has("stores") ? d.storesMin : null, storesMax: on.has("stores") ? d.storesMax : null,
     fundingStages: on.has("funding") ? d.fundingStages : [],
-    businessModel: on.has("business") ? d.businessModel : "",
+    businessModel: "",
     categories: on.has("category") ? d.categories : [],
   };
 }
@@ -325,19 +323,6 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         {key === "stores" && <RangeRow min={value.storesMin} max={value.storesMax} onMin={(v) => set("storesMin", v)} onMax={(v) => set("storesMax", v)} steps={STORE_STEPS} />}
         {key === "category" && <TagInput value={value.categories} onChange={(v) => set("categories", v)} options={CATEGORY_SUGGESTIONS} placeholder="Add categories" addLabel="Add category" />}
         {key === "funding" && <TagInput value={value.fundingStages} onChange={(v) => set("fundingStages", v)} options={FUNDING} placeholder="Add funding stages" addLabel="Add stage" />}
-        {key === "business" && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {BUSINESS_MODELS.map((m) => {
-              const sel = businessModels(value.businessModel);
-              const onM = sel.includes(m);
-              return (
-                <button key={m} type="button" aria-pressed={onM} onClick={() => set("businessModel", (onM ? sel.filter((x) => x !== m) : [...sel, m]).join(","))}
-                  className={cx("h-8 px-3 rounded-md border text-[13px] font-medium inline-flex items-center gap-1.5", onM ? "border-slate-400 bg-slate-100 text-slate-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>{onM && <Check size={13} />}{m}</button>
-              );
-            })}
-            <span className="self-center text-[12px] text-slate-500">Pick one or more.</span>
-          </div>
-        )}
       </>
     );
   };
@@ -395,7 +380,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         )}
         {targeting && <div className="pt-4 border-t border-slate-200"><p className="text-[13px] font-semibold text-slate-900">Premium criteria</p><p className="text-[12px] text-slate-500 mt-0.5">Charged per account where Harvin finds a value.</p></div>}
         {ordered.length === 0 ? (
-          <p className={cx("text-[12.5px] text-slate-400", targeting && "pt-2")}>{targeting ? "None added. Use Add premium criterion for MAU, store count, funding stage, business model or category." : "No extra criteria. Accounts are matched on industry and your description only."}</p>
+          <p className={cx("text-[12.5px] text-slate-400", targeting && "pt-2")}>{targeting ? "None added. Use Add premium criterion for MAU, store count, funding stage or category." : "No extra criteria. Accounts are matched on industry and your description only."}</p>
         ) : (
           <div className={cx(targeting && "pt-3")}>
             {ordered.map((c) => (

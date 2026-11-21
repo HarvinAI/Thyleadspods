@@ -353,7 +353,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
 
       {needSellsTo && !runId && forProfile && (
         <div className="mb-4 rounded-lg border border-[#C94C1E]/40 bg-[#C94C1E]/[0.04] px-4 py-3.5">
-          <p className="text-[13.5px] font-semibold text-slate-900">Who are {forProfile.own ? "your" : `${forProfile.name}'s`} customers?<span className="text-rose-500 ml-0.5">*</span></p>
+          <p className="text-[13.5px] font-semibold text-slate-900">Business model: who are {forProfile.own ? "your" : `${forProfile.name}'s`} customers?<span className="text-rose-500 ml-0.5">*</span></p>
           <p className="text-[12.5px] text-slate-500 mt-0.5 mb-3">Select all that apply. Asked once and saved to the Company Profile. Harvin scores every company against it and leaves out the rest, so a B2B-only seller won&apos;t get consumer apps like PhonePe or Paytm.</p>
           <SellsToPicker value={pickedSellsTo} onChange={(v) => setAskedSellsTo((a) => ({ ...a, [forProfile.id]: v }))} />
         </div>
@@ -433,7 +433,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
                     {range(final.revenueMin, final.revenueMax) && <Row k="Annual revenue" v={range(final.revenueMin, final.revenueMax, true)} />}
                     {range(final.mauMin, final.mauMax) && <Row k="MAU" v={range(final.mauMin, final.mauMax)} />}
                     {final.fundingStages.length > 0 && <Row k="Funding stage" v={final.fundingStages.join(", ")} />}
-                    {final.businessModel && <Row k="Business model" v={final.businessModel} />}
+                    {sellsToOf(pickedSellsTo || forProfile?.context.sellsTo) && <Row k="Business model" v={<>{sellsToOf(pickedSellsTo || forProfile?.context.sellsTo).split(",").join(", ")} companies only<br /><span className="text-slate-500 text-[12.5px]">From the Company Profile. Other business models are moved to Excluded.</span></>} />}
                     {range(final.storesMin, final.storesMax) && <Row k="Store count" v={range(final.storesMin, final.storesMax)} />}
                     {final.categories.length > 0 && <Row k="Category" v={final.categories.join(", ")} />}
                     {addons.length > 0 && <Row k="Premium columns" v={<>{addonLabels.join(", ")}<br /><span className="text-slate-500 text-[12.5px]">{addons.map((k) => `${ACCOUNT_FIELDS.find((f) => f.key === k)?.label} ${premiumPrice(k)}`).join(" + ")} credit{addons.reduce((n, k) => n + premiumPrice(k), 0) === 1 ? "" : "s"} per account where a value is found.</span></>} />}
