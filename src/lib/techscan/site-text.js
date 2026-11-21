@@ -50,6 +50,16 @@ function jsonLd(html) {
   const names = [];
   const types = [];
   const topics = [];
+  const orgNames = [];
+  const parents = [];
+  const subs = [];
+  // parentOrganization / subOrganization: a string name, an object {name, url}, or an array of either.
+  const orgRefs = (v, into) => {
+    for (const x of [].concat(v || [])) {
+      if (typeof x === "string") into.push({ name: clean(x, 120), url: "" });
+      else if (x && typeof x === "object") into.push({ name: clean(typeof x.name === "string" ? x.name : "", 120), url: clean(typeof x.url === "string" ? x.url : typeof x["@id"] === "string" && /^https?:/i.test(x["@id"]) ? x["@id"] : "", 200) });
+    }
+  };
   const visit = (o, depth) => {
     if (!o || typeof o !== "object" || depth > 6) return;
     if (Array.isArray(o)) { for (const x of o) visit(x, depth + 1); return; }
@@ -58,6 +68,11 @@ function jsonLd(html) {
     if (typeof o.description === "string") desc.push(clean(o.description, 400));
     if (typeof o.slogan === "string") desc.push(clean(o.slogan, 200));
     if (/Product|Service|SoftwareApplication|Offer|Course/i.test(t.join(" ")) && typeof o.name === "string") names.push(clean(o.name, 80));
+    if (/Organization|Corporation|LocalBusiness|Company/i.test(t.join(" "))) {
+      if (typeof o.name === "string") orgNames.push(clean(o.name, 120));
+      if (o.parentOrganization) orgRefs(o.parentOrganization, parents);
+      if (o.subOrganization) orgRefs(o.subOrganization, subs);
+    }
     for (const k of ["knowsAbout", "keywords", "serviceType", "category", "applicationCategory"]) {
       const v = o[k];
       if (typeof v === "string") topics.push(...v.split(/[,;|]/).map((x) => clean(x.replace(/([a-z])([A-Z])/g, "$1 $2"), 80)));
@@ -71,7 +86,14 @@ function jsonLd(html) {
   while ((m = rx.exec(html)) && n++ < 10) {
     try { visit(JSON.parse(m[1].trim()), 0); } catch { /* malformed JSON-LD is common; skip it */ }
   }
-  return { ldDescription: uniq(desc.filter(Boolean), 3).join(" | ").slice(0, 600), ldNames: uniq(names, 15), ldTypes: uniq(types, 8), ldTopics: uniq(topics.filter(Boolean), 20) };
+  const refs = (arr, max) => {
+    const seen = new Set();
+    return arr.filter((r) => (r.name || r.url) && !seen.has(`${r.name}|${r.url}`.toLowerCase()) && seen.add(`${r.name}|${r.url}`.toLowerCase())).slice(0, max);
+  };
+  return {
+    ldDescription: uniq(desc.filter(Boolean), 3).join(" | ").slice(0, 600), ldNames: uniq(names, 15), ldTypes: uniq(types, 8), ldTopics: uniq(topics.filter(Boolean), 20),
+    ldOrgName: orgNames.find(Boolean) || "", ldParents: refs(parents, 3), ldSubOrgs: refs(subs, 20),
+  };
 }
 
 // Menu labels say what a company sells and to whom (Products / Solutions / Industries). Taken from <nav> and
@@ -102,6 +124,35 @@ function headings(body) {
   return out;
 }
 
+// Host of an absolute URL, lower-case, without www. "" for relative or invalid URLs.
+function hostOf(u) {
+  const m = String(u || "").trim().match(/^(?:https?:)?\/\/([^/?#:\s]+)/i);
+  return m ? m[1].toLowerCase().replace(/^www\d*\./, "").replace(/\.$/, "") : "";
+}
+
+// The footer copyright line names the legal owner, which for a subsidiary or brand is often the parent
+// ("© 2025 Infosys Limited" on edgeverve.com). Read from the last <footer>, else the end of the page.
+function copyrightLine(body) {
+  const footers = body.match(/<footer\b[\s\S]*?<\/footer>/gi) || [];
+  const zone = footers.length ? footers[footers.length - 1] : body.slice(-60000);
+  const text = clean(zone, 20000);
+  const rx = /(?:(?:©|\(c\)|copyright)\s*){1,3}(?:(?:19|20)\d{2}\s*(?:[-–]\s*(?:(?:19|20)\d{2}|present|today))?)?\s*[,.:]?\s*([^|•·\n©]{2,200})/gi;
+  const tidy = (x) => x
+    .split(/\b(?:designed|developed|powered|made with|website by|site by|privacy|terms|cookie)\b/i)[0]
+    .replace(/(?:19|20)\d{2}\s*(?:[-–]\s*(?:19|20)\d{2})?/g, " ")
+    .replace(/[\s,.;:|-]+$/, "").replace(/^[\s,.;:|-]+/, "").replace(/\s+/g, " ").trim();
+  let m;
+  let n = 0;
+  while ((m = rx.exec(text)) && n++ < 8) {
+    // "© 2026 Acme Ltd. All rights reserved." or "© 2026. All rights reserved. Acme Ltd."
+    const [before, after = ""] = m[1].split(/\ball rights? reserved\b/i);
+    const holder = (tidy(before) || tidy(after)).slice(0, 120);
+    // Skip link labels such as "Copyright Policy" / "Copyright Notice".
+    if (holder && /\p{L}/u.test(holder) && !/^(?:policy|notice|info(?:rmation)?|statement|act|claims?|complaints?|infringement|agent)\b/i.test(holder)) return holder;
+  }
+  return "";
+}
+
 const PARKED = /domain (is )?for sale|buy this domain|this domain (name )?(may be|is) for sale|parked (free|domain)|domain parking|sedo\.com|godaddy\.com\/domainsearch|hugedomains|dan\.com/i;
 
 function extractSite(html) {
@@ -116,6 +167,8 @@ function extractSite(html) {
   const title = clean((head.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) || [])[1], 200);
   const ld = jsonLd(s);
   const hs = headings(body);
+  const canonicalTag = (head.match(/<link\b[^>]*rel\s*=\s*["']?canonical["']?[^>]*>/i) || [""])[0];
+  const refresh = (head.match(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/i) || [""])[0];
   const site = {
     title,
     description: meta.description || "",
@@ -129,6 +182,11 @@ function extractSite(html) {
     h3: uniq(hs.filter((h) => h.level === 3).map((h) => h.text), 15),
     nav: navLabels(body),
     ...ld,
+    // Parent-company signals (lib/enterprise/corp-links.ts).
+    canonicalHost: hostOf(attr(canonicalTag, "href")),
+    ogUrlHost: hostOf(meta["og:url"]),
+    refreshHost: hostOf((attr(refresh, "content").match(/url\s*=\s*['"]?([^'"\s>]+)/i) || [])[1]),
+    copyright: copyrightLine(body),
   };
   site.parked = PARKED.test(`${title} ${site.description} ${site.h1.join(" ")}`) || PARKED.test(s.slice(0, 20000));
   return site;

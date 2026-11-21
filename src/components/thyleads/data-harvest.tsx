@@ -5,6 +5,8 @@ import { AlertTriangle, Database, Loader2, Pause, Pencil, Play, Plus, RotateCcw,
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
 import TechFinderPanel from "@/components/thyleads/tech-finder-panel";
+import CorpLinksPanel from "@/components/thyleads/corp-links-panel";
+import WorkforcePanel from "@/components/thyleads/workforce-panel";
 
 type Filters = { company?: { industry?: { include?: string[] }; keywords?: { include?: string[] }; hq?: { country_code?: string[] } } };
 type Job = {
@@ -174,6 +176,8 @@ export default function DataHarvest() {
       )}
 
       <TechFinderPanel actor={actor} />
+      <CorpLinksPanel actor={actor} />
+      <WorkforcePanel actor={actor} />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[

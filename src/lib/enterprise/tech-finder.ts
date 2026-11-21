@@ -23,7 +23,8 @@ import { KW_VERSION, candidatesFor, finalKeywords, type Candidate } from "@/lib/
 const META = "harvest_meta";
 const META_ID = "tech_finder";
 const DF = "keyword_df";
-const SITE_V = 1;
+// 2: adds parent-company signals (final host, canonical, copyright, parentOrganization) for corp-links.ts.
+export const SITE_V = 2;
 const REBUILD_BATCH = 500;
 const BATCH = 100;
 const MAX_ATTEMPTS = 3;
@@ -44,6 +45,7 @@ export type TechFinderState = {
   updatedBy: string;
   error: string;
   kwDocs: number; // companies counted into keyword_df (the corpus size for IDF)
+  reread?: number; // readable sites read again for newer site fields (SITE_V)
   keywords: number; // companies that got a keyword list
   rebuild: { status: "idle" | "running" | "done"; lastId: unknown; done: number; startedAt: Date | null; finishedAt: Date | null; startedBy: string } | null;
 };
@@ -62,6 +64,9 @@ const PENDING = { "tech.status": null, domain: { $gt: "" } };
 // Scanned before keywords existed: scanned once more so they get site text and keywords.
 const BACKFILL = { "tech.status": { $in: ["found", "none", "blocked", "dead"] }, "keywords.builtAt": null };
 const retryDue = (now: Date) => ({ "tech.status": "failed", "tech.retryAt": { $lte: now } });
+// Readable sites stored with an older site-text version: read once more for the newer fields (lowest priority).
+// Their keywords are kept; a temporary failure leaves the stored tech/site untouched.
+export const RESCAN = { "tech.status": { $in: ["found", "none"] }, "site.v": { $lt: SITE_V } };
 
 // The "remaining" count walks the queue index (or the whole collection while that index is still building), so
 // it never holds up the status call: it runs in the background and the page shows the last value (or "—").
@@ -191,12 +196,14 @@ async function tick(): Promise<number> {
 
   const MC = await masterCompanies();
   const now = new Date();
-  type Row = { _id: unknown; domain: string; name?: string; about?: string; specialties?: string[]; industry?: string; tech?: { attempts?: number }; keywords?: { dfCounted?: boolean } };
-  const fields = "domain name about specialties industry tech.attempts keywords.dfCounted";
+  type Row = { _id: unknown; domain: string; name?: string; about?: string; specialties?: string[]; industry?: string; tech?: { attempts?: number }; keywords?: { dfCounted?: boolean; builtAt?: Date } };
+  const fields = "domain name about specialties industry tech.attempts keywords.dfCounted keywords.builtAt";
   let batch = await MC.find(PENDING).select(fields).limit(BATCH).lean<Row[]>();
   const fromQueue = batch.length > 0;
   if (!fromQueue) batch = await MC.find(retryDue(now)).select(fields).limit(BATCH).lean<Row[]>();
   if (batch.length === 0) batch = await MC.find(BACKFILL).select(fields).limit(BATCH).lean<Row[]>();
+  let rescan = false;
+  if (batch.length === 0) { batch = await MC.find(RESCAN).select(fields).limit(BATCH).lean<Row[]>(); rescan = batch.length > 0; }
   if (batch.length === 0) {
     if (!st.waiting) await m.updateOne({ _id: META_ID }, { $set: { waiting: true, lastBatchAt: now } });
     return 120_000;
@@ -205,8 +212,16 @@ async function tick(): Promise<number> {
   const counts: Partial<Record<Outcome, number>> = {};
   type Done = { c: Row; set: Record<string, unknown>; kw: { candidates: Candidate[]; sources: string[] } | null };
   const done: Done[] = [];
+  let reread = 0;
   await pool(batch, clampConcurrency(st.concurrency), async (c) => {
     const r = await scanOne(c.domain);
+    if (rescan) {
+      // Re-read for newer site fields only: refresh tech/site when the page loaded, otherwise keep what's stored.
+      reread += 1;
+      const ok = (r.status === "found" || r.status === "none") && r.site;
+      done.push({ c, set: ok ? { tech: { status: r.status, items: r.items, scannedAt: new Date(), attempts: 1, retryAt: null, error: "" }, site: { ...r.site, v: SITE_V, fetchedAt: new Date() } } : { "site.v": SITE_V }, kw: null });
+      return;
+    }
     const attempts = (c.tech?.attempts || 0) + 1;
     const retry = r.status === "failed" && attempts < MAX_ATTEMPTS;
     counts[r.status] = (counts[r.status] || 0) + 1;
@@ -233,7 +248,7 @@ async function tick(): Promise<number> {
     d.set.keywords = { list, candidates: d.kw.candidates, sources: d.kw.sources, dfCounted: true, v: KW_VERSION, builtAt: new Date() };
   }
   await MC.bulkWrite(done.map((d) => ({ updateOne: { filter: { _id: d.c._id }, update: { $set: d.set } } })) as Parameters<typeof MC.bulkWrite>[0], { ordered: false });
-  const inc: Record<string, number> = { scanned: batch.length, kwDocs: fresh.length, keywords: built };
+  const inc: Record<string, number> = rescan ? { reread } : { scanned: batch.length, kwDocs: fresh.length, keywords: built };
   for (const [k, v] of Object.entries(counts)) inc[`counts.${k}`] = v || 0;
   await m.updateOne({ _id: META_ID }, { $inc: inc, $set: { waiting: false, lastBatchAt: new Date(), error: "" } });
   if (fromQueue && remainingCache) remainingCache.value = Math.max(0, remainingCache.value - batch.length);

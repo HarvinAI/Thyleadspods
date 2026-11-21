@@ -33,6 +33,14 @@ export async function register() {
     const { startTechFinderWorker } = await import("@/lib/enterprise/tech-finder");
     startTechFinderWorker();
   }
+  if ((process.env.CORP_LINKS || "on").toLowerCase() !== "off") {
+    const { startCorpLinksWorker } = await import("@/lib/enterprise/corp-links");
+    startCorpLinksWorker();
+  }
+  if ((process.env.WORKFORCE_FINDER || "on").toLowerCase() !== "off") {
+    const { startWorkforceWorker } = await import("@/lib/enterprise/workforce-finder");
+    startWorkforceWorker();
+  }
   const { startSignalMonitor } = await import("@/lib/enterprise/signal-reveal");
   startSignalMonitor();
   const { startTelephonyWorker } = await import("@/lib/telephony/service");

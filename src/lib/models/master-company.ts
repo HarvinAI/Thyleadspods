@@ -48,6 +48,11 @@ const MasterCompanySchema = new Schema({
     nav: { type: [String], default: undefined },
     ldDescription: String, ldNames: { type: [String], default: undefined }, ldTypes: { type: [String], default: undefined }, ldTopics: { type: [String], default: undefined },
     parked: { type: Boolean, default: undefined },
+    // Parent-company signals (v2+): where the homepage redirects, canonical/og:url hosts, footer copyright owner,
+    // and schema.org parentOrganization/subOrganization. Read by lib/enterprise/corp-links.ts.
+    finalHost: String, canonicalHost: String, ogUrlHost: String, refreshHost: String, copyright: String, ldOrgName: String,
+    ldParents: { type: [{ _id: false, name: String, url: String }], default: undefined },
+    ldSubOrgs: { type: [{ _id: false, name: String, url: String }], default: undefined },
     fetchedAt: { type: Date, default: undefined },
   },
   // Rule-based keywords (lib/enterprise/keywords.ts) from the site text plus Blitz specialties/about.
@@ -60,6 +65,43 @@ const MasterCompanySchema = new Schema({
     v: { type: Number, default: undefined },
     builtAt: { type: Date, default: undefined },
   },
+  // Parent / subsidiary mapping (lib/enterprise/corp-links.ts).
+  corp: {
+    nameKey: { type: String, default: undefined }, // normalised name ("Infosys Limited" -> "infosys"), for matching parents by name
+    domainKey: { type: String, default: undefined }, // registrable domain ("in.acme.co.uk" -> "acme.co.uk")
+    // linked: parent is another harvested company · external: confident parent we haven't harvested (name/domain only)
+    // candidate: a weak hint only (kept in `candidate`, not `parent`) · none: no signal
+    status: { type: String, enum: ["linked", "external", "candidate", "none"], default: undefined },
+    parent: { type: { _id: false, companyId: Schema.Types.ObjectId, name: String, domain: String, relation: String, confidence: Number, sources: [String] }, default: undefined },
+    candidate: { type: { _id: false, companyId: Schema.Types.ObjectId, name: String, domain: String, relation: String, confidence: Number, sources: [String] }, default: undefined },
+    evidence: { type: [{ _id: false, s: String, t: String, w: Number }], default: undefined },
+    // "k:<nameKey>" / "d:<domain>" of a parent we couldn't match yet; when that company is harvested this one is re-checked.
+    lookup: { type: [String], default: undefined },
+    // Edges found on other companies' pages (a parent listing us as its subOrganization).
+    ext: { type: [{ _id: false, companyId: Schema.Types.ObjectId, name: String, domain: String, s: String }], default: undefined },
+    ultimate: { type: { _id: false, companyId: Schema.Types.ObjectId, name: String, domain: String, depth: Number }, default: undefined },
+    childCount: { type: Number, default: undefined },
+    v: { type: Number, default: undefined },
+    builtAt: { type: Date, default: undefined },
+  },
+  // Where the employees are (Blitz Company Distribution by Country; lib/enterprise/workforce-finder.ts).
+  // Shares are % of employees whose country is known; distribution[].pct is Blitz's % of all employees.
+  workforce: {
+    status: { type: String, enum: ["found", "not_found", "failed"], default: undefined },
+    total: { type: Number, default: undefined },
+    knownTotal: { type: Number, default: undefined },
+    unknownShare: { type: Number, default: undefined },
+    topCountry: { type: String, default: undefined }, // ISO-2 country with the most employees
+    topShare: { type: Number, default: undefined },
+    hqShare: { type: Number, default: undefined }, // % of employees in the HQ country
+    hqMismatch: { type: Boolean, default: undefined }, // most employees are outside the HQ country
+    countries: { type: Number, default: undefined },
+    distribution: { type: [{ _id: false, country: String, count: Number, pct: Number }], default: undefined },
+    fetchedAt: { type: Date, default: undefined },
+    attempts: { type: Number, default: undefined },
+    retryAt: { type: Date, default: undefined },
+    error: { type: String, default: undefined },
+  },
 }, { timestamps: true, collection: "master_companies" });
 
 MasterCompanySchema.index({ categories: 1, "hq.countryCode": 1, size: 1 });
@@ -71,6 +113,20 @@ MasterCompanySchema.index({ "tech.status": 1, domain: 1 });
 MasterCompanySchema.index({ "tech.status": 1, "keywords.builtAt": 1 });
 // Search companies by what they do.
 MasterCompanySchema.index({ "keywords.list": 1 });
+// Re-read queue: sites read before parent-company signals existed (site.v < 2).
+MasterCompanySchema.index({ "tech.status": 1, "site.v": 1 });
+// Parent mapping: name matching, the check queue, status counts / recent links, children, deferred matches.
+MasterCompanySchema.index({ "corp.nameKey": 1 });
+MasterCompanySchema.index({ "corp.builtAt": 1, "tech.status": 1, "site.v": 1 });
+MasterCompanySchema.index({ "corp.status": 1, "corp.builtAt": -1 });
+MasterCompanySchema.index({ "corp.parent.companyId": 1 }, { sparse: true });
+MasterCompanySchema.index({ "corp.ultimate.companyId": 1 }, { sparse: true });
+MasterCompanySchema.index({ "corp.lookup": 1 }, { sparse: true });
+// Workforce: the fetch queue (not fetched yet, by HQ country), retries, and filtering by where staff are.
+MasterCompanySchema.index({ "workforce.fetchedAt": 1, "hq.countryCode": 1 });
+MasterCompanySchema.index({ "workforce.status": 1, "workforce.retryAt": 1 }, { sparse: true });
+MasterCompanySchema.index({ "workforce.hqMismatch": 1, "workforce.fetchedAt": -1 }, { sparse: true });
+MasterCompanySchema.index({ "workforce.topCountry": 1 }, { sparse: true });
 
 let bound: Model<InferSchemaType<typeof MasterCompanySchema>> | null = null;
 
