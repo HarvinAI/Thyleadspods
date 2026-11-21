@@ -50,6 +50,9 @@ export const ENRICH_COLUMNS: Array<{ key: string; label: string; hint: string; p
   .filter((c) => ACCOUNT_FIELDS.some((f) => f.key === c.key && f.enrichable))
   .map((c) => ({ ...c, price: ACCOUNT_FIELDS.some((f) => f.key === c.key && f.premium) ? premiumPrice(c.key) : 0 }));
 export const ENRICH_COLUMN_KEYS = ENRICH_COLUMNS.map((c) => c.key);
+export const LIST_ONLY_COLUMNS = new Set(["business_type"]);
+export const ENRICH_MENU = ENRICH_COLUMNS.filter((c) => !LIST_ONLY_COLUMNS.has(c.key));
+export const ENRICH_MENU_KEYS = ENRICH_MENU.map((c) => c.key);
 
 export const LEAD_FIELDS: BuildField[] = [
   { key: "full_name", label: "Full Name", aliases: ["name", "full name", "contact name", "lead name", "contact"] },

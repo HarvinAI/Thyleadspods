@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { shortMessage } from "@/lib/enterprise/wallet";
 import { connectDB } from "@/lib/mongodb";
 import { BuildAccount, BuildContext, BuildLead, BuildRun, ClientCompanyProfile } from "@/lib/models/build-run";
 import IcpProfile from "@/lib/models/icp-profile";
@@ -8,7 +9,7 @@ import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
 import { inScope, logActivity, talScope } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, sellsToOf, type IcpBasics } from "@/lib/enterprise/data-building-rules";
-import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_MENU_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
 import { DISCOVER_BATCH, advance, currentStages, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
@@ -66,11 +67,11 @@ async function me(actor: string) {
 
 async function columnCreditGate(companyId: string, columns: string[], accounts: number, actor = ""): Promise<NextResponse | null> {
   const per = columns.reduce((n, k) => n + (ENRICH_COLUMNS.find((c) => c.key === k)?.price || 0), 0);
-  if (per === 0) return null;
-  const need = per * accounts;
-  const balance = Math.floor((await walletOf(companyId, actor)).balance);
-  if (balance >= need) return null;
-  return NextResponse.json({ error: `This needs up to ${need.toLocaleString()} credits and your team has ${balance.toLocaleString()}. Select fewer accounts or columns, or add credits from Account & Billing.`, code: "insufficient_credits", need, balance }, { status: 402 });
+  if (per === 0 || accounts === 0) return null;
+  const w = await walletOf(companyId, actor);
+  const balance = Math.floor(w.balance);
+  if (balance >= per) return null;
+  return NextResponse.json({ error: shortMessage(w, per, "Enriching one account"), code: "insufficient_credits", need: per, balance }, { status: 402 });
 }
 
 type LiteLead = { key: string; accountDomain: string; input?: Record<string, string>; enriched?: Record<string, string> };
@@ -782,7 +783,7 @@ async function handlePost(req: NextRequest) {
   if (action === "enrichAccounts") {
     const locked = await requireFeature(m.companyId, "enrichColumn");
     if (locked) return locked;
-    const columns = list(body.columns, 20).filter((k) => ENRICH_COLUMN_KEYS.includes(k));
+    const columns = list(body.columns, 20).filter((k) => ENRICH_MENU_KEYS.includes(k));
     if (columns.length === 0) return bad("Pick at least one column to enrich.");
     const raw =Array.isArray(body.items) ? (body.items as Array<Record<string, unknown>>).slice(0, ENRICH_COLUMN_MAX_ACCOUNTS) : [];
     const byProject = new Map<string, Map<string, Record<string, string>>>();
@@ -883,7 +884,8 @@ async function handlePost(req: NextRequest) {
   if (action === "addColumns") {
     const locked = await requireFeature(m.companyId, "enrichColumn");
     if (locked) return locked;
-    const columns = list(body.columns, 20).filter((k) => ENRICH_COLUMN_KEYS.includes(k));
+    const retrying = Array.isArray(body.domains) && ((run.fields as { accounts?: string[] } | undefined)?.accounts || []);
+    const columns = list(body.columns, 20).filter((k) => ENRICH_MENU_KEYS.includes(k) || (retrying && retrying.includes(k) && ENRICH_COLUMN_KEYS.includes(k)));
     if (columns.length === 0) return bad("Pick at least one column to enrich.");
     const only = Array.isArray(body.domains) ? Array.from(new Set((body.domains as unknown[]).map((d) => normDomain(String(d || ""))).filter(Boolean))).slice(0, ENRICH_COLUMN_MAX_ACCOUNTS) : null;
     const gate = await columnCreditGate(m.companyId, columns, only ? only.length : await BuildAccount.countDocuments({ runId: id, excluded: "" }), m.email);

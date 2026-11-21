@@ -371,9 +371,11 @@ export async function chargePremium(run: Run, accts: AcctDoc[]) {
 }
 
 async function affordable(run: Run, t: Task): Promise<string[] | null> {
-  if (t.kind !== "mau") return t.domains;
+  if (t.kind !== "mau" && t.kind !== "extras") return t.domains;
+  const keys = t.kind === "mau" ? ["mau"] : (t.columns?.length ? t.columns : researchFields(run).map((f) => f.key)).filter((k) => PREMIUM.has(k));
+  if (keys.length === 0 || keys.length < (t.columns?.length || researchFields(run).length)) return t.domains;
   const { balance } = await walletOf(run.companyId, run.actor || "");
-  const need = premiumPrice("mau");
+  const need = Math.min(...keys.map((k) => premiumPrice(k)));
   if (balance >= need) return t.domains;
   run.counts.creditsShort = (run.counts.creditsShort || 0) + t.domains.length;
   return null;
@@ -1105,6 +1107,7 @@ async function finish(run: Run) {
 
 async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
   if (t.kind === "extras" || t.kind === "lead_extras" || t.kind === "emails" || t.kind === "phones" || t.kind === "profiles" || t.kind === "company_profiles") {
+    if (t.kind === "extras" && !(await affordable(run, t))) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; return; }
     t.status = "running"; t.startedAt = t.startedAt || new Date(); t.attempts += 1;
     try {
       if (t.kind === "extras") await research(run, t);

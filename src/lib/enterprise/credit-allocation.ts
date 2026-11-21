@@ -35,6 +35,12 @@ export async function availableFor(companyId: string, actor: string, balance: nu
   return Math.max(0, balance - reservedOf(state));
 }
 
+export async function scopeFor(companyId: string, actor: string): Promise<"member" | "head" | ""> {
+  const state = await allocationState(companyId);
+  if (!state.on || !actor) return "";
+  return (await isMember(companyId, actor)) ? "member" : "head";
+}
+
 export async function reserveFor(companyId: string, actor: string, amount: number, balance: number): Promise<boolean> {
   if (amount <= 0) return true;
   const state = await allocationState(companyId);

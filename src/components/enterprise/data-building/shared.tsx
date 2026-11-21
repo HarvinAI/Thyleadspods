@@ -6,11 +6,11 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coin
 import { useFloating } from "@/components/enterprise/data-building/dropdown";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
-import { ENRICH_COLUMNS } from "@/lib/enterprise/build-fields";
+import { ENRICH_MENU } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 import { withBase } from "@/lib/base-path";
 import { TableLoadingOverlay } from "@/components/enterprise/table-loading";
-import { useCredits } from "@/components/enterprise/reveal-contact";
+import { refreshCredits, useCredits } from "@/components/enterprise/reveal-contact";
 
 export type Project = { id: string; clientName: string };
 export type ProfileOption = { id: string; name: string; status: string };
@@ -538,6 +538,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
   const [phase, setPhase] = useState<"setup" | "running" | "done">("setup");
   const [tally, setTally] = useState<EnrichTally>({ done: 0, found: 0, none: 0, skipped: 0, failed: 0 });
   const [stopped, setStopped] = useState("");
+  const wallet = useCredits();
   const list = companies.filter((c) => c.domain);
   const n = list.length;
 
@@ -573,7 +574,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
   const pct = n ? Math.round((tally.done / n) * 100) : 0;
   return (
     <>
-      <Btn onClick={() => setOpen(true)} disabled={n === 0} icon={<Radar size={14} />} size={size} className={size === "sm" ? className : className || "h-9 px-3 text-[12.5px]"}>{label}</Btn>
+      <Btn onClick={() => { void refreshCredits(actor); setOpen(true); }} disabled={n === 0} icon={<Radar size={14} />} size={size} className={size === "sm" ? className : className || "h-9 px-3 text-[12.5px]"}>{label}</Btn>
       {open && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-[2px] grid place-items-center p-4" onClick={close}>
           <div className="w-full max-w-[520px] rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Enrich ${n} companies`}>
@@ -592,6 +593,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
                     <span className="block text-[14px] font-semibold text-slate-900">Monitor news signals</span>
                     <span className="block text-[12.5px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion news, checked daily. Renews monthly until you stop it.</span>
                     <span className="block text-[12.5px] font-semibold text-[#C94C1E] mt-1.5">Up to {(n * CREDIT_RATES.signalMonitorMonth).toLocaleString()} credits this month · {CREDIT_RATES.signalMonitorMonth} per company per month, however many signals are found · companies already monitored this month are free</span>
+                    {wallet && <span className={cx("block text-[12px] mt-1", wallet.balance < CREDIT_RATES.signalMonitorMonth ? "text-amber-700" : "text-slate-500")}>{Math.floor(wallet.balance).toLocaleString()} credits available{wallet.scoped === "member" ? " (assigned to you by your admin)" : ""}{wallet.balance < n * CREDIT_RATES.signalMonitorMonth && wallet.balance >= CREDIT_RATES.signalMonitorMonth ? `, enough for ${Math.floor(wallet.balance / CREDIT_RATES.signalMonitorMonth).toLocaleString()} of ${n.toLocaleString()} companies` : ""}</span>}
                   </span>
                 </label>
               ) : (
@@ -633,11 +635,13 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const count = accounts;
-  const perAccount = ENRICH_COLUMNS.filter((c) => picked.includes(c.key)).reduce((n, c) => n + c.price, 0);
+  const perAccount = ENRICH_MENU.filter((c) => picked.includes(c.key)).reduce((n, c) => n + c.price, 0);
   const total = perAccount * count;
   const wallet = useCredits();
   const balance = wallet ? Math.floor(wallet.balance) : null;
-  const short = total > 0 && balance != null && balance < total;
+  const short = perAccount > 0 && count > 0 && balance != null && balance < perAccount;
+  const partial = !short && total > 0 && balance != null && balance < total;
+  const reach = perAccount > 0 && balance != null ? Math.floor(balance / perAccount) : 0;
   const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
   async function go() {
     if (picked.length === 0 || busy || short) return;
@@ -648,7 +652,7 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   }
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+      <button type="button" onClick={() => { if (!open) void refreshCredits(); setOpen((o) => !o); }} aria-expanded={open}
         className={cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[#C94C1E] bg-[#FFFAF7] text-[#C94C1E]" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
         <Sparkles size={size === "sm" ? 14 : 15} className="text-[#C94C1E]" />Enrichment
         <ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
@@ -662,7 +666,7 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
               <p className="text-[12.5px] text-slate-500 mt-0.5">Harvin researches these for {scope}.</p>
             </div>
             <div className="max-h-[50vh] overflow-y-auto py-1.5">
-              {ENRICH_COLUMNS.map((c) => {
+              {ENRICH_MENU.map((c) => {
                 const isAdded = added.includes(c.key);
                 const on = picked.includes(c.key);
                 return (
@@ -688,10 +692,15 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
                     : total > 0 ? `Up to ${total.toLocaleString()} credit${total === 1 ? "" : "s"} for ${count.toLocaleString()} account${count === 1 ? "" : "s"} · charged only when a value is found`
                       : `Free for ${count.toLocaleString()} account${count === 1 ? "" : "s"}`}
               </p>
+              {partial && !disabled && (
+                <div className="mb-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12.5px] text-slate-600">
+                  You have {balance!.toLocaleString()} credits, enough for at least {reach.toLocaleString()} of {count.toLocaleString()} accounts. Harvin fills as many as your credits cover and only charges for values it finds.
+                </div>
+              )}
               {short && !disabled && (
                 <div role="alert" className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">
                   <p className="flex items-center gap-1.5 font-semibold"><Coins size={13} />Not enough credits</p>
-                  <p className="mt-0.5">This needs up to {total.toLocaleString()} credits and your team has {balance!.toLocaleString()}. Select fewer accounts or columns, or <a href={withBase("/billing")} className="font-semibold underline underline-offset-2">add credits</a>.</p>
+                  <p className="mt-0.5">One account needs up to {perAccount.toLocaleString()} credit{perAccount === 1 ? "" : "s"} and you have {balance!.toLocaleString()}{wallet?.scoped === "member" ? " of the credits your admin assigned you" : ""}. <a href={withBase("/billing")} className="font-semibold underline underline-offset-2">Add credits</a></p>
                 </div>
               )}
               <div className="flex items-center justify-end gap-2">

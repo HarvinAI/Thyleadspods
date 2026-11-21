@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import ContactDirectory from "@/lib/models/contact-directory";
 import { RevealRecord } from "@/lib/models/reveal-credits";
-import { DEFAULT_ALLOWANCE, refundCredits, refundParts, returnFreeReveal, spend, spendExactly, spendUpTo, takeFreeReveal, walletOf, type Parts } from "@/lib/enterprise/wallet";
+import { DEFAULT_ALLOWANCE, refundCredits, refundParts, returnFreeReveal, shortMessage, spend, spendExactly, spendUpTo, takeFreeReveal, walletOf, type Parts } from "@/lib/enterprise/wallet";
 import { normDomain } from "@/lib/enterprise/build-fields";
 import { pipecornReady, pipecornResult, pipecornStart } from "@/lib/enterprise/pipecorn";
 import { signalhireFind, signalhireReady } from "@/lib/enterprise/signalhire";
@@ -170,7 +170,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     }
     const free = await takeFreeReveal(companyId);
     const s = free ? null : await spend(companyId, price, actor);
-    if (s && !s.ok) return out("no_credits", "", price, `This needs ${price} credits and you have ${(await walletOf(companyId, actor)).balance} left.`, (await walletOf(companyId, actor)).balance);
+    if (s && !s.ok) { const w = await walletOf(companyId, actor); return out("no_credits", "", price, shortMessage(w, price, "This"), w.balance); }
     const credits = free ? 0 : price;
     await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "revealed", value, credits, fromAllowance: s?.fromAllowance || 0, fromTopup: s?.fromTopup || 0, parts: s?.parts || null, freeReveal: free, source, token: "" } }, { upsert: true });
     return out("revealed", value, credits, free ? "Used one of your free reveals." : "", (await walletOf(companyId, actor)).balance, source);
@@ -184,7 +184,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   }
 
   const estimate = costOf(kind);
-  if (wallet.balance < estimate && wallet.freeReveals <= 0) return out("no_credits", "", estimate, `This needs ${estimate} credits and you have ${wallet.balance} left.`, wallet.balance);
+  if (wallet.balance < estimate && wallet.freeReveals <= 0) return out("no_credits", "", estimate, shortMessage(wallet, estimate, "This"), wallet.balance);
 
   const blitz = kind === "email" ? await blitzEmail(input.linkedin || "") : await blitzPhone(input.linkedin || "");
   const blitzValue = "email" in blitz ? blitz.email : blitz.phone;
@@ -207,7 +207,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   if (!pipecornReady()) return lastLayer();
   const heldFree = await takeFreeReveal(companyId);
   const held = heldFree ? { ok: true, fromAllowance: 0, fromTopup: 0, parts: null as Parts | null } : await spend(companyId, estimate, actor);
-  if (!held.ok) return out("no_credits", "", estimate, `This needs ${estimate} credits and you have ${(await walletOf(companyId, actor)).balance} left.`, (await walletOf(companyId, actor)).balance);
+  if (!held.ok) { const w = await walletOf(companyId, actor); return out("no_credits", "", estimate, shortMessage(w, estimate, "This"), w.balance); }
   const { first, last } = splitName(input);
   const job = await pipecornStart(kind, { first, last, domain: normDomain(input.domain || ""), company: input.company || "", linkedin: input.linkedin || "" });
   if (!job.id) {

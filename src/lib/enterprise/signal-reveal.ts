@@ -6,6 +6,7 @@ import { cleanCompanyName } from "@/lib/enterprise/normalize";
 import { CREDIT_RATES, minTierFor } from "@/lib/enterprise/pricing";
 import { canUse } from "@/lib/enterprise/free-plan";
 import { refundCredits, spendExactly, walletOf } from "@/lib/enterprise/reveal";
+import { shortMessage } from "@/lib/enterprise/wallet";
 
 export const SIGNAL_CREDIT = CREDIT_RATES.signalMonitorMonth;
 export const SIGNAL_TYPES = [
@@ -148,7 +149,7 @@ export async function startMonitoring(opts: { companyId: string; actor: string; 
   if (prior?.paidPeriod === period) {
     if (!prior.active) await SignalMonitor.updateOne({ companyId: opts.companyId, domain }, { $set: { active: true, stoppedAt: null, stopReason: "", startedBy: opts.actor } });
   } else {
-    if (wallet.balance < SIGNAL_CREDIT) return fail("no_credits", `Monitoring a company costs ${SIGNAL_CREDIT} credits per month and you have ${Math.floor(wallet.balance)} left.`, wallet.balance, SIGNAL_CREDIT);
+    if (wallet.balance < SIGNAL_CREDIT) return fail("no_credits", shortMessage(wallet, SIGNAL_CREDIT, "Monitoring a company each month"), wallet.balance, SIGNAL_CREDIT);
     const paid = await spendExactly(opts.companyId, SIGNAL_CREDIT, opts.actor);
     if (!paid.ok) return fail("no_credits", `Monitoring a company costs ${SIGNAL_CREDIT} credits per month and you don't have enough left.`, (await walletOf(opts.companyId, opts.actor)).balance, SIGNAL_CREDIT);
     const res = await SignalMonitor.updateOne(
@@ -171,7 +172,7 @@ export async function startMonitoring(opts: { companyId: string; actor: string; 
   };
 }
 
-export async function stopMonitoring(opts: { companyId: string; domain: string }): Promise<SignalResult> {
+export async function stopMonitoring(opts: { companyId: string; domain: string; actor?: string }): Promise<SignalResult> {
   await connectDB();
   const domain = normDomain(opts.domain || "");
   await SignalMonitor.updateOne({ companyId: opts.companyId, domain, active: true }, { $set: { active: false, stoppedAt: new Date(), stopReason: "stopped" } });
@@ -180,7 +181,7 @@ export async function stopMonitoring(opts: { companyId: string; domain: string }
     SignalMonitor.findOne({ companyId: opts.companyId, domain }).lean<MonitorDoc | null>(),
   ]);
   const out = signalOut(doc, mon, domain);
-  return { ok: true, status: out.status, signals: out.signals, credits: 0, balance: (await walletOf(opts.companyId)).balance, message: "Monitoring stopped. No more monthly charges; the signals found so far stay here.", revealedAt: out.revealedAt || undefined, monitoring: out.monitoring };
+  return { ok: true, status: out.status, signals: out.signals, credits: 0, balance: (await walletOf(opts.companyId, opts.actor || "")).balance, message: "Monitoring stopped. No more monthly charges; the signals found so far stay here.", revealedAt: out.revealedAt || undefined, monitoring: out.monitoring };
 }
 
 export async function renewMonitors(limit = 200): Promise<number> {

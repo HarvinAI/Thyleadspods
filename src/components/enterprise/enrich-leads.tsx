@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, Coins, Loader2, Mail, Phone, ScanSearch, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
-import { announceBalance, knownReveal, publishReveal, useCredits } from "@/components/enterprise/reveal-contact";
+import { announceBalance, knownReveal, publishReveal, refreshCredits, useCredits } from "@/components/enterprise/reveal-contact";
 import { contactKeyOf, costOf, isBigSenior, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
 export type EnrichLead = {
@@ -152,6 +152,7 @@ export function EnrichProgressBar() {
 export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead[]; onClose: () => void; onDone?: () => void }) {
   const { user } = useAuth();
   const wallet = useCredits();
+  useEffect(() => { void refreshCredits(user?.email || ""); }, [user?.email]);
   const current = useJob();
   const [email, setEmail] = useState(true);
   const [phone, setPhone] = useState(false);
@@ -236,7 +237,7 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
           <div className="text-[12.5px]">
             <p className="text-slate-500">Total cost</p>
             <p className="text-[16px] font-bold text-slate-900 tabular-nums flex items-center gap-1.5"><Coins size={15} className="text-[#C94C1E]" />{fmtRange(total)} credits</p>
-            {balance != null && <p className={cx("text-[11.5px]", short ? "text-amber-700" : "text-slate-400")}>{short ? `You have ${balance.toLocaleString()}. Lookups stop when credits run out.` : `${balance.toLocaleString()} credits available`}</p>}
+            {balance != null && <p className={cx("text-[11.5px]", short ? "text-amber-700" : "text-slate-400")}>{`${short ? `You have ${balance.toLocaleString()}` : `${balance.toLocaleString()} credits available`}${wallet?.scoped === "member" ? " (assigned to you by your admin)" : ""}${short ? ". Lookups stop when credits run out." : ""}`}</p>}
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>

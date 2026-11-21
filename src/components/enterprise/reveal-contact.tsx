@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Clock, Coins, Copy, Flag, Loader2, Lock, Mail, Phone } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { CellLoading } from "@/components/enterprise/cell-loading";
@@ -8,23 +8,44 @@ import { cx } from "@/components/enterprise/head/kit";
 import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 import { contactKeyOf, costLabel, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
-type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; periodKey: string };
-const EVENT = "harvin:credits";
+type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; teamBalance?: number; scoped?: "member" | "head" | ""; periodKey: string };
+
+const STALE_MS = 15_000;
+const credits: { actor: string; wallet: Wallet | null; at: number; inflight: Promise<void> | null; recheck: ReturnType<typeof setTimeout> | null } = { actor: "", wallet: null, at: 0, inflight: null, recheck: null };
+const creditSubs = new Set<() => void>();
+const emitCredits = () => { for (const f of creditSubs) f(); };
+
+export function refreshCredits(actor = credits.actor): Promise<void> {
+  const who = String(actor || "").trim().toLowerCase();
+  if (!who) return Promise.resolve();
+  if (credits.inflight && credits.actor === who) return credits.inflight;
+  if (credits.actor !== who) { credits.actor = who; credits.wallet = null; emitCredits(); }
+  const p = fetch(`/api/enterprise/credits?actor=${encodeURIComponent(who)}&brief=1`, { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => { if (credits.actor === who && j?.wallet) { credits.wallet = j.wallet as Wallet; credits.at = Date.now(); emitCredits(); } })
+    .catch(() => undefined)
+    .finally(() => { if (credits.inflight === p) credits.inflight = null; });
+  credits.inflight = p;
+  return p;
+}
 
 export function useCredits(): Wallet | null {
   const { user } = useAuth();
-  const [wallet, setWallet] = useState<Wallet | null>(null);
+  const who = String(user?.email || "").toLowerCase();
+  const wallet = useSyncExternalStore(
+    (f) => { creditSubs.add(f); return () => { creditSubs.delete(f); }; },
+    () => (credits.actor === who ? credits.wallet : null),
+    () => null,
+  );
   useEffect(() => {
-    if (!user?.email) return;
-    let off = false;
-    fetch(`/api/enterprise/credits?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (!off && j?.wallet) setWallet(j.wallet); })
-      .catch(() => undefined);
-    const onChange = (e: Event) => { const b = (e as CustomEvent<number>).detail; setWallet((w) => (w ? { ...w, balance: b } : w)); };
-    window.addEventListener(EVENT, onChange);
-    return () => { off = true; window.removeEventListener(EVENT, onChange); };
-  }, [user?.email]);
+    if (!who) return;
+    if (credits.actor !== who || !credits.wallet || Date.now() - credits.at > STALE_MS) void refreshCredits(who);
+    const onFocus = () => { if (document.visibilityState === "visible" && Date.now() - credits.at > STALE_MS) void refreshCredits(who); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    const tick = setInterval(onFocus, 60_000);
+    return () => { window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); clearInterval(tick); };
+  }, [who]);
   return wallet;
 }
 
@@ -162,7 +183,10 @@ export function knownReveal(key: string, kind: RevealKind): { status: string; va
 }
 
 export function announceBalance(balance: number) {
-  window.dispatchEvent(new CustomEvent(EVENT, { detail: balance }));
+  if (!Number.isFinite(balance)) return;
+  if (credits.wallet) { credits.wallet = { ...credits.wallet, balance }; emitCredits(); }
+  if (credits.recheck) clearTimeout(credits.recheck);
+  credits.recheck = setTimeout(() => { credits.recheck = null; credits.at = 0; void refreshCredits(); }, 1500);
 }
 
 export function RevealContact({ kind, value, contact, projectId, className }: {
@@ -189,7 +213,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
       if (!row || row.status === "pending") return;
       if (timer.current) clearInterval(timer.current);
       timer.current = null;
-      if (j?.wallet) window.dispatchEvent(new CustomEvent(EVENT, { detail: j.wallet.balance }));
+      if (j?.wallet) announceBalance(j.wallet.balance);
       remember(key, { kind, status: row.status, value: row.value });
       setSt(row.status === "revealed" ? { status: "revealed", value: row.value, message: "" } : { status: "not_found", value: "", message: `No ${kind === "email" ? "email" : "phone number"} found. Credits refunded.` });
     }, 15_000);
@@ -219,7 +243,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     }).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null;
     if (!j) { setSt({ status: "error", value: "", message: "Network error. Try again." }); return; }
-    if (typeof j.balance === "number") window.dispatchEvent(new CustomEvent(EVENT, { detail: j.balance }));
+    if (typeof j.balance === "number") announceBalance(j.balance);
     if (j.status === "pending") poll();
     if (key && (j.status === "revealed" || j.status === "pending" || j.status === "not_found")) remember(key, { kind, status: j.status, value: j.value || "" });
     setSt({ status: j.status, value: j.value || "", message: j.message || "" });

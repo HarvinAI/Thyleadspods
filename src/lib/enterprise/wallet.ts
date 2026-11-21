@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import { CreditGrant, CreditWallet } from "@/lib/models/reveal-credits";
-import { availableFor, recordSpend, releaseFor, reserveFor } from "@/lib/enterprise/credit-allocation";
+import { availableFor, recordSpend, releaseFor, reserveFor, scopeFor } from "@/lib/enterprise/credit-allocation";
 
 export const DEFAULT_ALLOWANCE = 500;
 
@@ -71,11 +71,11 @@ export async function walletOf(companyId: string, actor = "") {
   const lotsLeft = lots.reduce((n, l) => n + l.left, 0);
   const permanent = w?.topupLeft ?? 0;
   const teamBalance = rolloverLeft + allowanceLeft + lotsLeft + permanent;
-  const balance = actor ? await availableFor(companyId, actor, teamBalance) : teamBalance;
+  const [balance, scoped] = actor ? await Promise.all([availableFor(companyId, actor, teamBalance), scopeFor(companyId, actor)]) : [teamBalance, "" as const];
   return {
     monthlyAllowance: allowance, allowanceLeft, rolloverLeft, topupLeft: lotsLeft + permanent, permanentLeft: permanent, packsLeft: lotsLeft,
     lots: lots.map((l) => ({ id: l.id, source: l.source, credits: l.credits, left: l.left, expiresAt: new Date(l.expiresAt).toISOString() })),
-    freeReveals: w?.freeReveals ?? 0, cycle: w?.cycle || "calendar", balance, teamBalance, periodKey: periodKey(),
+    freeReveals: w?.freeReveals ?? 0, cycle: w?.cycle || "calendar", balance, teamBalance, scoped, periodKey: periodKey(),
   };
 }
 
@@ -110,6 +110,13 @@ export async function spendTeam(companyId: string, amount: number): Promise<Spen
     if (r.modifiedCount === 1) return { ok: true, fromAllowance: p.rollover + p.allowance, fromTopup: p.topup + sumLots(p), parts: p };
   }
   return fail;
+}
+
+export function shortMessage(w: { balance: number; teamBalance: number; scoped: "member" | "head" | "" }, need: number, what: string): string {
+  const have = Math.max(0, Math.floor(w.balance));
+  if (w.scoped === "member") return `${what} needs ${need} credits and you have ${have.toLocaleString()} of the credits your admin assigned you. Ask your admin to assign more in Settings > Credits.`;
+  if (w.scoped === "head" && w.teamBalance > w.balance) return `${what} needs ${need} credits and you have ${have.toLocaleString()} left; the rest of your team's ${Math.floor(w.teamBalance).toLocaleString()} credits are assigned to members. Lower their share in Settings > Credits or buy more.`;
+  return `${what} needs ${need} credits and you have ${have.toLocaleString()} left.`;
 }
 
 export async function spend(companyId: string, amount: number, actor = ""): Promise<SpendResult> {
