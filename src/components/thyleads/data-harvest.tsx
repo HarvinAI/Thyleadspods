@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Database, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, Sprout, Trash2, X } from "lucide-react";
+import { AlertTriangle, Database, Globe2, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, Sprout, Trash2, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
 import TechFinderPanel from "@/components/thyleads/tech-finder-panel";
@@ -13,13 +13,19 @@ type Job = {
   key: string; label: string; filters: Filters; target: number; status: "idle" | "running" | "paused" | "done" | "error" | "quota";
   totalResults: number | null; fetched: number; inserted: number; pages: number; error: string; slice?: number;
   startedAt: string | null; lastPageAt: string | null; finishedAt: string | null;
+  // Country harvest only
+  mode?: "category" | "country"; minEmployees?: number; dailyCap?: number; usedToday?: number; sleepUntil?: string | null;
+  country?: { slices: number; done: number; toCount: number; toWalk: number; split: number; capped: number; countryTotal: number | null; gap: number; unreachable: number; current: string };
 };
 type Data = { workerEnabled: boolean; keyConfigured: boolean; slices: number; maxTarget: number; master: { total: number; perCategory: Record<string, number> }; jobs: Job[] };
 type Draft = { key: string; label: string; industries: string; keywords: string; countries: string; target: string; editing: boolean };
+type CountryDraft = { country: string; label: string; minEmployees: string; dailyCap: string; target: string };
 
 const CAP = 50_000; // Blitz's limit for one search
 const DEFAULT_TARGET = 200_000;
 const EMPTY: Draft = { key: "", label: "", industries: "", keywords: "", countries: "", target: String(DEFAULT_TARGET), editing: false };
+const EMPTY_COUNTRY: CountryDraft = { country: "IN", label: "", minEmployees: "1", dailyCap: "10000", target: "5000000" };
+const MAX_COUNTRY_TARGET = 20_000_000;
 const input = "h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 focus:outline-none focus:border-slate-500";
 const area = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[13px] text-slate-800 focus:outline-none focus:border-slate-500";
 const split = (s: string) => s.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
@@ -59,6 +65,7 @@ export default function DataHarvest() {
   const [seedCountries, setSeedCountries] = useState("");
   const [seedTarget, setSeedTarget] = useState(String(DEFAULT_TARGET));
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [countryDraft, setCountryDraft] = useState<CountryDraft | null>(null);
 
   const load = useCallback(async () => {
     if (!actor) return;
@@ -109,6 +116,15 @@ export default function DataHarvest() {
       countries: split(draft.countries).map((c) => c.toUpperCase()), target: Number(draft.target) || DEFAULT_TARGET,
     }, () => (draft.editing ? "Category updated." : "Category added."));
     if (ok) setDraft(null);
+  }
+
+  async function saveCountry() {
+    if (!countryDraft) return;
+    const ok = await act("country", {
+      action: "country", country: countryDraft.country.trim().toUpperCase(), label: countryDraft.label.trim(),
+      minEmployees: Number(countryDraft.minEmployees) || 1, dailyCap: Number(countryDraft.dailyCap) || 10000, target: Number(countryDraft.target) || 5000000,
+    }, () => "Country harvest added. Click Count to see how many companies match, then Start.");
+    if (ok) setCountryDraft(null);
   }
 
   function edit(j: Job) {
@@ -212,6 +228,7 @@ export default function DataHarvest() {
         <span className="flex-1" />
         <Btn disabled={jobs.length === 0} busy={busy === "probe-all"} onClick={() => void probe({ all: true }, "probe-all")} title="Costs at most 1 Blitz record per category"><Search size={13} />Count matches</Btn>
         <Btn onClick={() => setDraft({ ...EMPTY })}><Plus size={13} />Add category</Btn>
+        <Btn onClick={() => setCountryDraft({ ...EMPTY_COUNTRY })} title="Every company headquartered in one country, any industry"><Globe2 size={13} />Add country harvest</Btn>
       </section>
 
       {jobs.length === 0 ? (
@@ -235,8 +252,12 @@ export default function DataHarvest() {
             <tbody>
               {jobs.map((j) => {
                 const c = j.filters.company || {};
+                const isCountry = j.mode === "country";
+                const cs = j.country;
                 // A match count under the cap is exact; at or above it Blitz may be reporting its cap, so aim for the target.
-                const goal = j.totalResults != null && j.totalResults < CAP ? Math.min(j.target, j.totalResults) : j.target;
+                // A country job's count is the whole country (it's split into slices that each fit), so it's always exact.
+                const goal = isCountry ? (j.totalResults != null ? Math.min(j.target, j.totalResults) : j.target) : j.totalResults != null && j.totalResults < CAP ? Math.min(j.target, j.totalResults) : j.target;
+                const sleeping = isCountry && !!j.sleepUntil && new Date(j.sleepUntil).getTime() > Date.now();
                 const slice = typeof j.slice === "number" ? j.slice : null;
                 const pct = goal > 0 ? Math.min(100, Math.round((j.fetched / goal) * 100)) : j.status === "done" ? 100 : 0;
                 const st = STATUS[j.status] || STATUS.idle;
@@ -246,23 +267,43 @@ export default function DataHarvest() {
                   <tr key={j.key} className="border-b border-slate-100 last:border-b-0 align-top">
                     <td className="px-4 py-3 max-w-[330px]">
                       <p className="font-semibold text-slate-900">{j.label} <span className="text-[11.5px] font-normal text-slate-400">{j.key}</span></p>
-                      <p className="text-[12px] text-slate-500 mt-0.5 line-clamp-2" title={(c.industry?.include || []).join(", ")}>{(c.industry?.include || []).join(", ")}</p>
-                      {!!c.keywords?.include?.length && <p className="text-[12px] text-slate-500 mt-0.5">Keywords: {c.keywords.include.join(", ")}</p>}
-                      <p className="text-[12px] text-slate-500 mt-0.5">{c.hq?.country_code?.length ? `Countries: ${c.hq.country_code.join(", ")}` : "Worldwide"} · Target {n(j.target)}</p>
+                      {isCountry ? (
+                        <>
+                          <p className="text-[12px] text-slate-500 mt-0.5">Country harvest: every company headquartered in <b>{c.hq?.country_code?.join(", ")}</b>, any industry, {n(j.minEmployees)}+ LinkedIn employees.</p>
+                          <p className="text-[12px] text-slate-500 mt-0.5">Records today {n(j.usedToday)} of {n(j.dailyCap)} · Target {n(j.target)}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-[12px] text-slate-500 mt-0.5 line-clamp-2" title={(c.industry?.include || []).join(", ")}>{(c.industry?.include || []).join(", ")}</p>
+                          {!!c.keywords?.include?.length && <p className="text-[12px] text-slate-500 mt-0.5">Keywords: {c.keywords.include.join(", ")}</p>}
+                          <p className="text-[12px] text-slate-500 mt-0.5">{c.hq?.country_code?.length ? `Countries: ${c.hq.country_code.join(", ")}` : "Worldwide"} · Target {n(j.target)}</p>
+                        </>
+                      )}
                       {j.error && <p className="text-[12px] text-rose-600 mt-1 break-words">{j.error}</p>}
                     </td>
                     <td className="px-3 py-3">
                       <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-semibold ${st.cls}`}>
-                        {j.status === "running" && <Loader2 size={11} className="animate-spin" />}{st.label}
+                        {j.status === "running" && !sleeping && <Loader2 size={11} className="animate-spin" />}{sleeping ? "Daily limit reached" : st.label}
                       </span>
+                      {sleeping && <p className="text-[11.5px] text-slate-400 mt-1">Continues {new Date(j.sleepUntil as string).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}
                       {j.lastPageAt && <p className="text-[11.5px] text-slate-400 mt-1">Last page {ago(j.lastPageAt)}</p>}
                     </td>
                     <td className="px-3 py-3">
                       <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${j.status === "done" ? "bg-emerald-500" : "bg-[#C94C1E]"}`} style={{ width: `${pct}%` }} /></div>
                       <p className="text-[12px] text-slate-600 mt-1 tabular-nums">{n(j.fetched)} of {n(goal)} · {pct}% · {n(j.pages)} pages</p>
-                      {slice !== null && j.status !== "done" && <p className="text-[11.5px] text-slate-400 tabular-nums">Slice {Math.min(slice + 1, data.slices)} of {data.slices}</p>}
+                      {!isCountry && slice !== null && j.status !== "done" && <p className="text-[11.5px] text-slate-400 tabular-nums">Slice {Math.min(slice + 1, data.slices)} of {data.slices}</p>}
+                      {isCountry && cs && cs.slices > 0 && (
+                        <>
+                          <p className="text-[11.5px] text-slate-400 tabular-nums" title="Slices are cut by employee count, then industry, then founded year until each fits Blitz's 50,000 limit">
+                            Slices: {n(cs.done)} done · {n(cs.toWalk)} to fetch · {n(cs.toCount)} to count · {n(cs.split)} split
+                          </p>
+                          {cs.current && j.status !== "done" && <p className="text-[11.5px] text-slate-400 truncate" title={cs.current}>Now: {cs.current}</p>}
+                          {cs.gap !== 0 && <p className="text-[11.5px] text-amber-700" title="When a slice is split, its parts should add up to it. A difference means Blitz's range edges behave differently than expected">Split check: {n(Math.abs(cs.gap))} companies {cs.gap > 0 ? "missing between" : "counted twice across"} slices</p>}
+                          {cs.unreachable > 0 && <p className="text-[11.5px] text-slate-400" title="Companies in slices that can't be split further (no founded year on file, or one tiny slice still over 50,000)">Unreachable: {n(cs.unreachable)}</p>}
+                        </>
+                      )}
                     </td>
-                    <td className="px-3 py-3 text-right tabular-nums">{n(j.totalResults)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{n(j.totalResults)}{isCountry && j.totalResults === CAP ? "+" : ""}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{n(j.inserted)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{n(data.master.perCategory[j.label])}</td>
                     <td className="px-4 py-3">
@@ -270,17 +311,30 @@ export default function DataHarvest() {
                         {canStart && <Btn tone="primary" busy={busy === `start:${j.key}`} onClick={() => void act(`start:${j.key}`, { action: "start", key: j.key })}><Play size={12} />{j.status === "idle" ? "Start" : "Resume"}</Btn>}
                         {canPause && <Btn busy={busy === `pause:${j.key}`} onClick={() => void act(`pause:${j.key}`, { action: "pause", key: j.key })}><Pause size={12} />Pause</Btn>}
                         <Btn busy={busy === `probe:${j.key}`} onClick={() => void probe({ key: j.key }, `probe:${j.key}`)} title="Costs at most 1 Blitz record"><Search size={12} />Count</Btn>
-                        <Btn busy={busy === `target:${j.key}`} title={`Change how many companies ${j.label} aims for (max ${n(data.maxTarget)})`}
+                        {isCountry && (
+                          <Btn busy={busy === `cap:${j.key}`} title="Most Blitz records this harvest may spend per day (UTC)"
+                            onClick={() => {
+                              const raw = window.prompt(`Records per day for ${j.label} (currently ${n(j.dailyCap)}):`, String(j.dailyCap || 10000));
+                              if (raw == null) return;
+                              const v = Math.round(Number(raw.replace(/[,_\s]/g, "")));
+                              if (!Number.isFinite(v) || v < 1) { setNotice({ ok: false, text: "Enter a number of records, e.g. 10000." }); return; }
+                              void act(`cap:${j.key}`, { action: "dailyCap", key: j.key, dailyCap: v }, (r) => `${j.label} may now use ${n(Number(r.dailyCap))} records a day.`);
+                            }}>
+                            Daily limit
+                          </Btn>
+                        )}
+                        <Btn busy={busy === `target:${j.key}`} title={`Change how many companies ${j.label} aims for (max ${n(isCountry ? MAX_COUNTRY_TARGET : data.maxTarget)})`}
                           onClick={() => {
-                            const raw = window.prompt(`New target for ${j.label} (currently ${n(j.target)}, max ${n(data.maxTarget)}):`, String(j.target));
+                            const maxT = isCountry ? MAX_COUNTRY_TARGET : data.maxTarget;
+                            const raw = window.prompt(`New target for ${j.label} (currently ${n(j.target)}, max ${n(maxT)}):`, String(j.target));
                             if (raw == null) return;
                             const t = Math.round(Number(raw.replace(/[,_\s]/g, "")));
-                            if (!Number.isFinite(t) || t < 50 || t > data.maxTarget) { setNotice({ ok: false, text: `Enter a number between 50 and ${n(data.maxTarget)}.` }); return; }
+                            if (!Number.isFinite(t) || t < 50 || t > maxT) { setNotice({ ok: false, text: `Enter a number between 50 and ${n(maxT)}.` }); return; }
                             void act(`target:${j.key}`, { action: "target", key: j.key, target: t }, (r) => `${j.label} target set to ${n(Number(r.target))}.${Number(r.reopened) ? " It was finished, so it's now Paused: click Resume to continue." : ""}`);
                           }}>
                           Target
                         </Btn>
-                        {j.fetched === 0 && j.status !== "running" && <Btn onClick={() => edit(j)}><Pencil size={12} />Edit</Btn>}
+                        {!isCountry && j.fetched === 0 && j.status !== "running" && <Btn onClick={() => edit(j)}><Pencil size={12} />Edit</Btn>}
                         {j.status !== "running" && j.fetched > 0 && (
                           <Btn busy={busy === `reset:${j.key}`} onClick={() => { if (window.confirm(`Start ${j.label} over from the first page? Companies already stored stay, but fetching them again uses Blitz records again.`)) void act(`reset:${j.key}`, { action: "reset", key: j.key }, () => `${j.label} reset.`); }}><RotateCcw size={12} />Reset</Btn>
                         )}
@@ -301,6 +355,48 @@ export default function DataHarvest() {
         Blitz returns at most 50,000 companies per search, so each category is walked slice by slice, biggest companies first. When Blitz records run low, every category pauses so live Data Building lists keep working; resume after the monthly reset.
         {live && " This page refreshes every 5 seconds while a category is running."}
       </p>
+
+      {countryDraft && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onClick={() => setCountryDraft(null)}>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-[560px] max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <h2 className="text-[15px] font-bold text-slate-900">Add country harvest</h2>
+              <button type="button" onClick={() => setCountryDraft(null)} aria-label="Close"><X size={16} className="text-slate-500" /></button>
+            </div>
+            <div className="px-5 py-4 space-y-3.5">
+              <p className="text-[12.5px] text-slate-500">Fetches every company headquartered in the country, in any industry. The search is cut into slices (employee count, then industry, then founded year) so each stays under Blitz&apos;s 50,000 limit. Each company costs 1 Blitz record, including ones already stored from other categories.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-[12px] font-semibold text-slate-600">Country code</span>
+                  <input value={countryDraft.country} maxLength={2} onChange={(e) => setCountryDraft({ ...countryDraft, country: e.target.value.toUpperCase() })} placeholder="IN" className={`${input} mt-1 uppercase`} />
+                </label>
+                <label className="block">
+                  <span className="text-[12px] font-semibold text-slate-600">Name (optional)</span>
+                  <input value={countryDraft.label} onChange={(e) => setCountryDraft({ ...countryDraft, label: e.target.value })} placeholder="India (all companies)" className={`${input} mt-1`} />
+                </label>
+                <label className="block">
+                  <span className="text-[12px] font-semibold text-slate-600">Min LinkedIn employees</span>
+                  <input type="number" min={1} value={countryDraft.minEmployees} onChange={(e) => setCountryDraft({ ...countryDraft, minEmployees: e.target.value })} className={`${input} mt-1`} />
+                  <span className="mt-1 block text-[11.5px] text-slate-400">1 = every company. 11 skips the many 1-10 person companies and costs far fewer records.</span>
+                </label>
+                <label className="block">
+                  <span className="text-[12px] font-semibold text-slate-600">Records per day</span>
+                  <input type="number" min={1} value={countryDraft.dailyCap} onChange={(e) => setCountryDraft({ ...countryDraft, dailyCap: e.target.value })} className={`${input} mt-1`} />
+                  <span className="mt-1 block text-[11.5px] text-slate-400">Stops for the day at this many (UTC). Changeable later.</span>
+                </label>
+                <label className="block col-span-2">
+                  <span className="text-[12px] font-semibold text-slate-600">Target (total companies)</span>
+                  <input type="number" min={50} max={MAX_COUNTRY_TARGET} value={countryDraft.target} onChange={(e) => setCountryDraft({ ...countryDraft, target: e.target.value })} className={`${input} mt-1`} />
+                </label>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 px-5 py-4 border-t border-slate-200">
+              <Btn onClick={() => setCountryDraft(null)}>Cancel</Btn>
+              <Btn tone="primary" busy={busy === "country"} disabled={!/^[A-Za-z]{2}$/.test(countryDraft.country.trim())} onClick={() => void saveCountry()}>Add country harvest</Btn>
+            </div>
+          </div>
+        </div>
+      )}
 
       {draft && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onClick={() => setDraft(null)}>
