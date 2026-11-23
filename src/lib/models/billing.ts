@@ -43,15 +43,18 @@ const SubscriptionSchema = new Schema({
   pendingPlanId: { type: String, default: "" },
   pendingRzpPlanId: { type: String, default: "" },
   pendingPlan: { type: Schema.Types.Mixed, default: null },
+  prepaid: { type: Boolean, default: false },
+  reminderSentAt: { type: Date, default: null },
 }, { timestamps: true });
 
 SubscriptionSchema.index({ companyId: 1, createdAt: -1 });
+SubscriptionSchema.index({ prepaid: 1, status: 1, currentEnd: 1 });
 
 const PaymentSchema = new Schema({
   id: { type: String, required: true, unique: true },
   companyId: { type: String, required: true, index: true },
   mode: { type: String, enum: ["test", "live"], default: "test" },
-  kind: { type: String, enum: ["pack", "subscription"], required: true },
+  kind: { type: String, enum: ["pack", "subscription", "plan"], required: true },
   status: { type: String, enum: ["created", "paid", "failed"], default: "created", index: true },
   amount: { type: Number, required: true },
   currency: { type: String, default: "INR" },

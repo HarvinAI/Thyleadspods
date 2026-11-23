@@ -45,6 +45,8 @@ export async function register() {
     const { startSolrSyncWorker } = await import("@/lib/search/solr-sync");
     startSolrSyncWorker();
   }
+  const { startBillingSweep } = await import("@/lib/billing/billing");
+  startBillingSweep();
   const { startSignalMonitor } = await import("@/lib/enterprise/signal-reveal");
   startSignalMonitor();
   const { startTelephonyWorker } = await import("@/lib/telephony/service");

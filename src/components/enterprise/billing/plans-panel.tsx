@@ -12,7 +12,7 @@ import { CREDIT_RULES_TEXT, PLAN_TIERS, PREVIEW_COMPANIES, tierOfKey } from "@/l
 type Plan = { id: string; name: string; description: string; interval: "monthly" | "yearly"; price: number; usdPrice?: number; credits: number; seats: number; features: string[]; highlight: boolean; tier?: string };
 type Pack = { id: string; name: string; credits: number; price: number; months?: number };
 type Snap = { name: string; interval: string; price: number; credits: number; seats: number; currency?: string; tier?: string };
-type Sub = { id: string; planId: string; plan: Snap; status: string; cancelAtEnd: boolean; currentStart: string | null; currentEnd: string | null; pendingPlanId?: string; pendingPlan?: Snap | null };
+type Sub = { id: string; planId: string; plan: Snap; status: string; cancelAtEnd: boolean; currentStart: string | null; currentEnd: string | null; pendingPlanId?: string; pendingPlan?: Snap | null; prepaid?: boolean };
 type Lot = { id: string; source: string; credits: number; left: number; expiresAt: string };
 type Summary = {
   configured: boolean; mode: "test" | "live"; keyId: string; seats: number; companyName: string; currency: string; fx: { rate: number; at: string | null } | null; tier: string;
@@ -95,6 +95,22 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
       void load();
       return;
     }
+    if (s.j.prepaid) {
+      const term = plan.interval === "yearly" ? "1 year" : "1 month";
+      const pay = await openCheckout({
+        key: data.keyId, order_id: String(s.j.orderId), amount: Number(s.j.amount), currency: String(s.j.currency || "USD"),
+        description: `${plan.name} plan · ${term}`, prefill: { name: data.payer.name, email: data.payer.email },
+      }).catch((e: Error) => ({ status: "failed" as const, message: e.message }));
+      if (pay.status === "paid") {
+        const v = await post({ action: "verify_order", orderId: pay.response.razorpay_order_id, paymentId: pay.response.razorpay_payment_id, signature: pay.response.razorpay_signature });
+        if (v.ok) say(true, `You're on the ${plan.name} plan for ${term}. We'll remind you before it ends.`);
+        else if (!v.reached) say(true, "Payment received. Your plan will be active in a minute.");
+        else say(false, String(v.j.error || "We couldn't confirm the payment. If you were charged, your plan will start shortly."));
+      } else if (pay.status === "failed") say(false, pay.message);
+      setBusy("");
+      void load();
+      return;
+    }
     const res = await openCheckout({
       key: data.keyId, subscription_id: String(s.j.subscriptionId),
       description: `${plan.name} plan · ${plan.interval === "yearly" ? "billed yearly" : "billed monthly"}`, prefill: { name: data.payer.name, email: data.payer.email },
@@ -167,13 +183,14 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
               <p className="text-[13.5px] text-slate-500">{money(sub.plan.price, sub.plan.currency || "USD")} / {sub.plan.interval === "yearly" ? "year" : "month"}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {st && <span className={cx("inline-flex h-6 items-center rounded-full border px-2.5 text-[11.5px] font-semibold", st.tone)}>{sub.cancelAtEnd ? "Cancels at period end" : st.label}</span>}
-                {sub.currentEnd && <span className="text-[12.5px] text-slate-500">{sub.cancelAtEnd ? "Ends" : "Renews"} {day(sub.currentEnd)}</span>}
+                {sub.currentEnd && <span className="text-[12.5px] text-slate-500">{sub.cancelAtEnd || sub.prepaid ? "Ends" : "Renews"} {day(sub.currentEnd)}</span>}
               </div>
+              {sub.prepaid && !sub.cancelAtEnd && <p className="mt-2 text-[12.5px] text-slate-600">Paid upfront. It doesn&apos;t renew on its own yet: renew from this page before it ends. We&apos;ll remind you {day(sub.currentEnd) ? "3 days before" : "before it ends"}.</p>}
               {sub.pendingPlan && <p className="mt-2 text-[12.5px] font-medium text-[var(--primary)]">Moves to {sub.pendingPlan.name} ({sub.pendingPlan.interval === "yearly" ? "annual" : "monthly"}) on {day(sub.currentEnd) || "your next billing date"}.</p>}
               {!sub.cancelAtEnd && (
                 confirmCancel ? (
                   <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-[12.5px] text-slate-700">{sub.status === "active" ? "Your plan stays active until the end of this billing period, then moves to Free." : "This cancels the plan now."}</p>
+                    <p className="text-[12.5px] text-slate-700">{sub.prepaid ? "You won't be reminded to renew. The plan stays active until its end date, then moves to Free." : sub.status === "active" ? "Your plan stays active until the end of this billing period, then moves to Free." : "This cancels the plan now."}</p>
                     <div className="mt-2 flex gap-2">
                       <button type="button" disabled={busy === "cancel"} onClick={() => void cancel()} className="h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-[12.5px] font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">{busy === "cancel" && <Loader2 size={13} className="animate-spin" />}Cancel plan</button>
                       <button type="button" onClick={() => setConfirmCancel(false)} className="h-8 px-3 rounded-lg border border-slate-300 text-[12.5px] font-semibold text-slate-700">Keep plan</button>
@@ -229,7 +246,8 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
           const current = sub?.planId === p.id;
           const pending = sub?.pendingPlanId === p.id;
           const switching = !!sub && !current;
-          const blocked = switching && (sub!.status !== "active" || sub!.cancelAtEnd || !!sub!.pendingPlanId);
+          const renew = current && !!sub?.prepaid;
+          const blocked = switching && !sub!.prepaid && (sub!.status !== "active" || sub!.cancelAtEnd || !!sub!.pendingPlanId);
           return (
             <section key={p.id} className={cx("relative flex flex-col rounded-2xl border bg-white p-6 transition-colors",
               current ? "border-emerald-400" : p.highlight ? "border-[var(--primary)] ring-1 ring-[var(--primary)]" : "border-slate-200 hover:border-slate-300")}>
@@ -248,14 +266,15 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
               <ul className="mt-5 flex-1 space-y-2.5 border-t border-slate-100 pt-5 text-[13.5px] text-slate-700">
                 {p.features.map((f) => <li key={f} className="flex gap-2.5"><Check size={15} className="mt-0.5 shrink-0 text-[var(--primary)]" />{f}</li>)}
               </ul>
-              <button type="button" disabled={!canPay || current || pending || blocked || !!busy} onClick={() => void subscribe(p)}
+              <button type="button" disabled={!canPay || (current && !renew) || pending || blocked || !!busy} onClick={() => void subscribe(p)}
                 title={blocked ? "You can switch once your current plan is active and has no other change waiting." : undefined}
                 className={cx("mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold transition disabled:cursor-not-allowed",
-                  current || pending ? "border border-emerald-300 bg-emerald-50 text-emerald-700"
+                  renew ? "bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-40"
+                  : current || pending ? "border border-emerald-300 bg-emerald-50 text-emerald-700"
                     : p.highlight ? "bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-40"
                       : "border border-slate-300 text-slate-900 hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:text-slate-900")}>
                 {busy === `plan:${p.id}` && <Loader2 size={14} className="animate-spin" />}
-                {current ? "Current plan" : pending ? `Starts ${day(sub?.currentEnd) || "next billing date"}` : switching ? `Switch to ${p.name}` : `Start with ${p.name}`}
+                {renew ? `Renew for ${p.interval === "yearly" ? "another year" : "another month"}` : current ? "Current plan" : pending ? `Starts ${day(sub?.currentEnd) || "next billing date"}` : switching ? `Switch to ${p.name}` : `Start with ${p.name}`}
               </button>
             </section>
           );

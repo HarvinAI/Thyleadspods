@@ -10,6 +10,8 @@ import { BILLING_CURRENCY } from "@/lib/billing/currency";
 import { cleanGstin, isGstin, stateFromGstin } from "@/lib/billing/gstin";
 import { inrFromUsd, usdToInr } from "@/lib/billing/fx";
 import { canUse, setTier, tierFor } from "@/lib/enterprise/free-plan";
+import Notification from "@/lib/models/notification";
+import { sendHtmlEmail } from "@/lib/mailer";
 import { RazorpayError, rzp, rzpKeys, validOrderSignature, validSubscriptionSignature, type RzpPayment, type RzpSubscription } from "@/lib/billing/razorpay";
 
 export const newBillingId = (p: string) => `${p}_${crypto.randomBytes(8).toString("hex")}`;
@@ -24,10 +26,10 @@ export type PlanSnapshot = { name: string; interval: "monthly" | "yearly"; price
 type SubDoc = {
   id: string; companyId: string; mode: string; planId: string; plan: PlanSnapshot; rzpSubscriptionId: string; status: string;
   currentStart: Date | null; currentEnd: Date | null; cancelAtEnd: boolean; shortUrl: string; createdBy: string; endedAt: Date | null; createdAt?: Date;
-  pendingPlanId?: string; pendingRzpPlanId?: string; pendingPlan?: PlanSnapshot | null;
+  pendingPlanId?: string; pendingRzpPlanId?: string; pendingPlan?: PlanSnapshot | null; prepaid?: boolean; reminderSentAt?: Date | null;
 };
 type PaymentDoc = {
-  id: string; companyId: string; mode: string; kind: "pack" | "subscription"; status: string; amount: number; currency: string; credits: number;
+  id: string; companyId: string; mode: string; kind: "pack" | "subscription" | "plan"; status: string; amount: number; currency: string; credits: number;
   packId: string; planId: string; label: string; rzpOrderId: string; rzpPaymentId?: string; rzpSubscriptionId: string; method: string; instrument?: Instrument | null; by: string;
   paidAt: Date | null; error: string; createdAt?: Date;
 };
@@ -66,7 +68,7 @@ export function subOut(s: SubDoc | null) {
     id: s.id, planId: s.planId, plan: s.plan, status: s.status, mode: s.mode, cancelAtEnd: !!s.cancelAtEnd,
     currentStart: s.currentStart ? new Date(s.currentStart).toISOString() : null, currentEnd: s.currentEnd ? new Date(s.currentEnd).toISOString() : null,
     endedAt: s.endedAt ? new Date(s.endedAt).toISOString() : null,
-    pendingPlanId: s.pendingPlanId || "", pendingPlan: s.pendingPlan || null,
+    pendingPlanId: s.pendingPlanId || "", pendingPlan: s.pendingPlan || null, prepaid: !!s.prepaid,
   };
 }
 export function paymentOut(p: PaymentDoc) {
@@ -111,7 +113,87 @@ export async function catalog(activeOnly: boolean) {
 
 export async function liveSubscription(companyId: string): Promise<SubDoc | null> {
   await connectDB();
-  return BillingSubscription.findOne({ companyId, mode: rzpKeys().mode, status: { $in: LIVE_STATUSES } }).sort({ createdAt: -1 }).lean<SubDoc | null>();
+  const sub = await BillingSubscription.findOne({ companyId, mode: rzpKeys().mode, status: { $in: LIVE_STATUSES } }).sort({ createdAt: -1 }).lean<SubDoc | null>();
+  if (sub?.prepaid && sub.currentEnd && new Date(sub.currentEnd).getTime() <= Date.now()) {
+    await expirePrepaid(sub);
+    return null;
+  }
+  return sub;
+}
+
+const PREPAID_MONTHS = (interval: string) => (interval === "yearly" ? 12 : 1);
+const addMonths = (from: Date, n: number) => { const d = new Date(from); d.setMonth(d.getMonth() + n); return d; };
+const REMIND_DAYS = 3;
+
+async function expirePrepaid(sub: SubDoc) {
+  const done = await BillingSubscription.updateOne({ id: sub.id, status: "active" }, { $set: { status: "completed", endedAt: new Date() } });
+  if (done.modifiedCount === 1) await dropPlan(sub.companyId);
+}
+
+async function createPlanOrder(companyId: string, actor: string, plan: PlanDoc, ctx: PriceCtx) {
+  const id = newBillingId("pay");
+  const amount = paise(localPrice(plan.price, ctx));
+  const term = plan.interval === "yearly" ? "1 year" : "1 month";
+  const order = await rzp.createOrder(amount, id, { companyId, planId: plan.id, billingId: id, kind: "plan", usdPrice: String(plan.price), fxRate: String(ctx.rate) }, ctx.currency);
+  await BillingPayment.create({
+    id, companyId, mode: rzpKeys().mode, kind: "plan", status: "created", amount, currency: ctx.currency, credits: plan.credits, planId: plan.id,
+    label: `${plan.name} plan · ${term}, paid upfront`, rzpOrderId: order.id, by: actor,
+  });
+  return { orderId: order.id, amount, currency: order.currency || ctx.currency, label: `${plan.name} plan · ${term}`, prepaid: true as const, scheduled: false as const };
+}
+
+async function activatePrepaid(doc: PaymentDoc) {
+  const plan = await BillingPlan.findOne({ id: doc.planId }).lean<PlanDoc | null>();
+  if (!plan) return;
+  const snap: PlanSnapshot = { name: plan.name, interval: plan.interval, price: doc.amount / 100, credits: plan.credits, seats: plan.seats, currency: (doc.currency === "INR" ? "INR" : "USD"), usdPrice: plan.price, tier: tierKeyOf(plan.tier) };
+  const months = PREPAID_MONTHS(plan.interval);
+  const now = new Date();
+  const live = await liveSubscription(doc.companyId);
+  if (live?.prepaid && live.planId === plan.id) {
+    const from = live.currentEnd && new Date(live.currentEnd) > now ? new Date(live.currentEnd) : now;
+    await BillingSubscription.updateOne({ id: live.id }, { $set: { currentEnd: addMonths(from, months), cancelAtEnd: false, reminderSentAt: null, plan: snap } });
+    await BillingPayment.updateOne({ id: doc.id }, { $set: { rzpSubscriptionId: live.rzpSubscriptionId } });
+    await applyPlan(doc.companyId, snap);
+    return;
+  }
+  if (live?.prepaid) await BillingSubscription.updateOne({ id: live.id }, { $set: { status: "completed", endedAt: now } });
+  const subId = newBillingId("sub");
+  await BillingSubscription.create({
+    id: subId, companyId: doc.companyId, mode: doc.mode, planId: plan.id, plan: snap, rzpSubscriptionId: `prepaid_${doc.id}`, status: "active", prepaid: true,
+    currentStart: now, currentEnd: addMonths(now, months), createdBy: doc.by,
+  });
+  await BillingPayment.updateOne({ id: doc.id }, { $set: { rzpSubscriptionId: `prepaid_${doc.id}` } });
+  await applyPlan(doc.companyId, snap);
+}
+
+export async function sweepPrepaid(): Promise<{ expired: number; reminded: number }> {
+  await connectDB();
+  const now = new Date();
+  let expired = 0, reminded = 0;
+  for (const s of await BillingSubscription.find({ prepaid: true, status: "active", currentEnd: { $lte: now } }).limit(200).lean<SubDoc[]>()) {
+    await expirePrepaid(s);
+    expired += 1;
+  }
+  const soon = await BillingSubscription.find({ prepaid: true, status: "active", cancelAtEnd: { $ne: true }, reminderSentAt: null, currentEnd: { $gt: now, $lte: new Date(now.getTime() + REMIND_DAYS * 86_400_000) } }).limit(200).lean<SubDoc[]>();
+  for (const s of soon) {
+    const claimed = await BillingSubscription.updateOne({ id: s.id, reminderSentAt: null }, { $set: { reminderSentAt: now } });
+    if (claimed.modifiedCount !== 1 || !s.createdBy) continue;
+    const ends = new Date(s.currentEnd as Date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    const text = `Your ${s.plan?.name || "Harvin"} plan ends on ${ends}. Renew it on the Billing page to keep your monthly credits and features.`;
+    await Notification.create({ forRole: "pod", forUserEmail: s.createdBy, kind: "plan-renewal", important: true, message: text, actionLabel: "Renew plan", actionUrl: "/billing", meta: { companyId: s.companyId, subscriptionId: s.id } }).catch(() => undefined);
+    await sendHtmlEmail({ to: s.createdBy, subject: `Your Harvin ${s.plan?.name || ""} plan ends on ${ends}`.replace("  ", " "), html: `<p>Hi,</p><p>${text}</p><p>Open Harvin, go to Billing and choose Renew. If you don't renew, the workspace moves to the Free plan on ${ends}.</p><p>Harvin</p>` }).catch(() => undefined);
+    reminded += 1;
+  }
+  return { expired, reminded };
+}
+
+let sweeping = false;
+export function startBillingSweep() {
+  if (sweeping) return;
+  sweeping = true;
+  const run = () => { void sweepPrepaid().catch((e) => console.error("[billing] prepaid sweep failed:", e instanceof Error ? e.message : e)); };
+  setTimeout(run, 30_000).unref?.();
+  setInterval(run, 60 * 60_000).unref?.();
 }
 
 export type PriceCtx = { currency: "USD" | "INR"; rate: number; rateAt: string | null };
@@ -214,6 +296,10 @@ async function settleOrder(orderId: string, payment: RzpPayment): Promise<{ appl
     { new: true },
   ).lean<PaymentDoc | null>();
   if (!claimed) return { applied: false, status: "paid" };
+  if (doc.kind === "plan") {
+    await activatePrepaid(doc);
+    return { applied: true, status: "paid" };
+  }
   const pack = doc.packId ? await CreditPack.findOne({ id: doc.packId }).select("months").lean<{ months?: number } | null>() : null;
   await addTopup(doc.companyId, doc.credits, `Purchased: ${doc.label} (${p.id})`, doc.by || "razorpay", pack?.months ?? CREDIT_PACK.months);
   return { applied: true, status: "paid" };
@@ -235,6 +321,7 @@ export async function startSubscription(companyId: string, actor: string, planId
   const ctx = await pricingFor(companyId);
   if (paise(localPrice(plan.price, ctx)) < 100) throw new BillingError("This plan's price is too low to charge.");
   const live = await liveSubscription(companyId);
+  if (live?.prepaid) return createPlanOrder(companyId, actor, plan, ctx);
   if (live) {
     if (live.planId === planId) throw new BillingError("You are already on this plan.", 409);
     return schedulePlanChange(live, plan, ctx);
@@ -244,7 +331,13 @@ export async function startSubscription(companyId: string, actor: string, planId
     await rzp.cancelSubscription(s.rzpSubscriptionId, false).catch(() => null);
     await BillingSubscription.updateOne({ id: s.id }, { $set: { status: "cancelled", endedAt: new Date() } });
   }
-  const rzpPlanId = await rzpPlanIdFor(plan, ctx);
+  let rzpPlanId: string;
+  try {
+    rzpPlanId = await rzpPlanIdFor(plan, ctx);
+  } catch (e) {
+    if (e instanceof BillingError && e.status === 409 && /can't be paid in/.test(e.message)) return createPlanOrder(companyId, actor, plan, ctx);
+    throw e;
+  }
   const id = newBillingId("sub");
   const snapshot = snapshotOf(plan, ctx);
   const sub = await rzp.createSubscription(rzpPlanId, plan.interval === "yearly" ? 10 : 120, { companyId, planId: plan.id, billingId: id });
@@ -351,6 +444,10 @@ export async function cancelSubscription(companyId: string) {
   await connectDB();
   const sub = await liveSubscription(companyId);
   if (!sub) throw new BillingError("You don't have an active plan.", 404);
+  if (sub.prepaid) {
+    await BillingSubscription.updateOne({ id: sub.id }, { $set: { cancelAtEnd: true } });
+    return { atEnd: true, endsAt: sub.currentEnd ? new Date(sub.currentEnd).toISOString() : null };
+  }
   const atEnd = sub.status === "active";
   const remote = await rzp.cancelSubscription(sub.rzpSubscriptionId, atEnd);
   if (atEnd) await BillingSubscription.updateOne({ id: sub.id }, { $set: { cancelAtEnd: true } });
