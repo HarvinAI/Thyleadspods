@@ -65,7 +65,11 @@ export default function HarvestSearch() {
   async function post(body: Record<string, unknown>) {
     const r = await fetch("/api/admin/harvest-search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(String(j.error || "Something went wrong."));
+    if (!r.ok) {
+      if (j.error) throw new Error(String(j.error));
+      // No JSON body: the request was cut off before the app answered (a proxy/gateway timeout, or a restart).
+      throw new Error(r.status === 502 || r.status === 504 ? `The server took too long to answer (HTTP ${r.status}). Try fewer filters at once, or pick industries or countries.` : `Something went wrong (HTTP ${r.status}).`);
+    }
     return j;
   }
 

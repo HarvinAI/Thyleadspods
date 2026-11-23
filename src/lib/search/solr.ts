@@ -122,8 +122,9 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number): U
   if (c.industries.length) fq.push(terms("industry_s", c.industries));
   if (c.countries.length) fq.push(terms("hq_country_s", c.countries));
   if (c.empMin !== null || c.empMax !== null) fq.push(range("emp_i", c.empMin, c.empMax));
-  if (c.revMin !== null) fq.push(range("rev_max_l", c.revMin, null));
-  if (c.revMax !== null) fq.push(range("rev_min_l", null, c.revMax));
+  // Exclusive ends, like revenueOverlaps: a bucket that only touches the edge ("<$1M" for $1M+) is out.
+  if (c.revMin !== null) fq.push(`rev_max_l:{${c.revMin} TO *]`);
+  if (c.revMax !== null) fq.push(`rev_min_l:[* TO ${c.revMax}}`);
   if (c.tech.length) fq.push(terms("tech_lc_ss", c.tech.map((t) => t.toLowerCase())));
   // One company per website (several LinkedIn pages can share a domain); companies without a domain all stay.
   fq.push("{!collapse field=domain_s nullPolicy=expand sort='emp_i desc'}");

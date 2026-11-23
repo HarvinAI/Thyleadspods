@@ -1,4 +1,5 @@
 import { masterCompanies } from "@/lib/models/master-company";
+import { keywordSearchKeys } from "@/lib/enterprise/keywords";
 import { escapeRegex, parseRevenue, revenueOverlaps, type HarvestCriteria } from "@/lib/search/harvest-criteria";
 
 // Harvest search straight on MongoDB (master_companies), used when Solr isn't configured (no SOLR_URL).
@@ -33,12 +34,17 @@ export function hitFrom(r: Row): HarvestHit {
 
 const FIELDS = "name domain linkedinUrl industry employeesOnLinkedin size revenueRange foundedYear type categories hq.countryCode hq.city tech.items.name keywords.list corp.parent.name workforce.topCountry";
 
-// Distinct revenueRange values (a few dozen), cached: a revenue filter becomes `revenueRange $in [matching values]`.
+// revenueRange values, cached: a revenue filter becomes `revenueRange $in [matching values]`.
+// Not distinct(): revenueRange has no index, so distinct reads all 8M+ companies (over 45 s, which broke every
+// search with a revenue filter). Blitz uses a fixed set of buckets; a small random sample ($sample is cheap)
+// adds any other spelling that exists.
+const KNOWN_REVENUE = ["<$1M", "$1M-$10M", "$10M-$50M", "$50M-$100M", "$100M-$1B", "$1B+"];
 let revCache: { at: number; values: string[] } | null = null;
 async function revenueValues(): Promise<string[]> {
-  if (revCache && Date.now() - revCache.at < 3600_000) return revCache.values;
+  if (revCache && Date.now() - revCache.at < 24 * 3600_000) return revCache.values;
   const MC = await masterCompanies();
-  const values = (await MC.distinct("revenueRange")).filter((v): v is string => typeof v === "string" && !!v.trim());
+  const seen = await MC.aggregate<{ _id: unknown }>([{ $sample: { size: 5000 } }, { $group: { _id: "$revenueRange" } }]).option({ maxTimeMS: 5_000 }).catch(() => []);
+  const values = [...new Set([...KNOWN_REVENUE, ...seen.map((d) => d._id).filter((v): v is string => typeof v === "string" && !!v.trim())])];
   revCache = { at: Date.now(), values };
   return values;
 }
@@ -59,12 +65,12 @@ export async function mongoFilter(c: HarvestCriteria): Promise<Record<string, un
   }
   if (c.tech.length) and.push({ "tech.items.name": { $in: c.tech.map((t) => new RegExp(`^${escapeRegex(t)}$`, "i")) } });
   if (c.terms.length) {
-    const ors: Array<Record<string, unknown>> = [];
-    for (const t of c.terms) {
-      const rx = new RegExp(escapeRegex(t), "i");
-      ors.push({ "keywords.list": rx }, { specialties: rx }, { name: rx }, { "site.title": rx }, { "site.description": rx }, { about: rx });
-    }
-    and.push({ $or: ors });
+    // Category terms are looked up in keywords.list (indexed; lowercase singular phrases built from the site,
+    // specialties and about): exact phrase, or a longer phrase starting with it ("payment gateway" also matches
+    // "payment gateway integration"). A "contains" search over name/about/site text can't use any index and
+    // reads millions of companies, which timed out, so it is not used here (Solr handles full-text matching).
+    const keys = [...new Set(c.terms.flatMap(keywordSearchKeys))];
+    if (keys.length) and.push({ "keywords.list": { $in: keys.flatMap((k) => [k, new RegExp(`^${escapeRegex(k)} `)]) } });
   }
   return and.length ? { $and: and } : {};
 }
@@ -118,14 +124,14 @@ export async function searchMongo(c: HarvestCriteria, offset: number, limit: num
   const filter = await mongoFilter(c);
   // The sort matches the indexes { industry | hq.countryCode | -, employeesOnLinkedin: -1, _id: 1 }, so MongoDB
   // walks the biggest companies first and stops after `limit` (no in-memory sort over millions).
-  const find = MC.find(filter).sort({ employeesOnLinkedin: -1, _id: 1 }).skip(offset).limit(limit).select(FIELDS).lean<Row[]>().maxTimeMS(30_000);
+  const find = MC.find(filter).sort({ employeesOnLinkedin: -1, _id: 1 }).skip(offset).limit(limit).select(FIELDS).lean<Row[]>().maxTimeMS(15_000);
   const count = quickCount(filter);
   try {
     const [rows, cnt] = await Promise.all([find, count]);
     return { engine: "mongo", ...cnt, hits: rows.map(hitFrom), tookMs: Date.now() - t0 };
   } catch (e) {
     if (e instanceof Error && TIMEOUT_RX.test(e.message)) {
-      throw new Error("The harvest database took too long for this search. Its new search indexes may still be building after the deploy (this can take a while on 8M companies); try again in a few minutes. If it keeps happening, narrow the search (pick industries or countries), or use Solr.");
+      throw new Error("The harvest database took more than 15 seconds for this search, so it was stopped. Try fewer filters at once (for example drop revenue or technologies), or pick industries or countries. Right after a deploy the search indexes may still be building; try again in a few minutes.");
     }
     throw e;
   }

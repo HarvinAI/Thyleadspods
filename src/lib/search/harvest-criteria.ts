@@ -87,7 +87,10 @@ export function parseRevenue(s: string | null | undefined): [number, number] | n
 // A company's revenue range overlaps the wanted [min, max] (either side may be open).
 export function revenueOverlaps(range: [number, number] | null, min: number | null, max: number | null): boolean {
   if (!range) return false;
-  return (max === null || range[0] <= max) && (min === null || range[1] >= min);
+  // Buckets that only touch the edge don't count: for $1M-$100M, "<$1M" and "$100M-$1B" are out.
+  // A single value ("$5M") counts when it is inside the range, edges included.
+  if (range[0] === range[1]) return (max === null || range[0] <= max) && (min === null || range[0] >= min);
+  return (max === null || range[0] < max) && (min === null || range[1] > min);
 }
 
 export const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
