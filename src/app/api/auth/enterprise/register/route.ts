@@ -5,6 +5,7 @@ import UserModel from "@/lib/models/user";
 import OtpModel from "@/lib/models/otp";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendOtpEmail } from "@/lib/mailer";
+import { notifySignup } from "@/lib/slack";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { cleanGstin, isGstin, stateFromGstin } from "@/lib/billing/gstin";
@@ -118,6 +119,8 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Couldn't send the verification email. Check SMTP settings." }, { status: 500 });
   }
+
+  notifySignup({ name, email, companyName, website, market, country, gstin, role: entRole === "ent_admin" ? "Admin" : entRole === "sdr" ? "SDR" : entRole === "ae" ? "AE" : entRole, joinedExisting: invited, workspace: company.name || "" });
 
   return NextResponse.json({
     message: "OTP sent to your email",

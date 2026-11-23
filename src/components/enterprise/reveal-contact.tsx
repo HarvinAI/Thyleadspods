@@ -96,7 +96,7 @@ export function CreditsPill({ compact }: { compact?: boolean } = {}) {
   );
 }
 
-type State = { status: "idle" | "queued" | "loading" | "revealed" | "pending" | "not_found" | "no_credits" | "error"; value: string; message: string };
+type State = { status: "idle" | "queued" | "loading" | "revealed" | "pending" | "not_found" | "no_credits" | "error"; value: string; message: string; flag?: string };
 
 export const WATERFALL = ["Harvin database", "Verified sources", "Deep search"];
 const STEP_AT = [0, 1800, 6000];
@@ -122,7 +122,7 @@ export function WaterfallBuffer({ kind, className, since }: { kind: RevealKind |
     </span>
   );
 }
-type Known = { kind: RevealKind; status: string; value: string };
+type Known = { kind: RevealKind; status: string; value: string; flag?: string };
 
 const known = new Map<string, Known[]>();
 const listeners = new Map<string, Set<(rows: Known[]) => void>>();
@@ -141,7 +141,7 @@ function flush() {
         .then((j: { revealed?: Array<{ contactKey: string } & Known> } | null) => {
           const by = new Map<string, Known[]>();
           for (const k of chunk) by.set(k, []);
-          for (const r of j?.revealed || []) by.get(r.contactKey)?.push({ kind: r.kind, status: r.status, value: r.value });
+          for (const r of j?.revealed || []) by.get(r.contactKey)?.push({ kind: r.kind, status: r.status, value: r.value, flag: r.flag || "" });
           for (const [k, rows] of by) { known.set(k, rows); listeners.get(k)?.forEach((fn) => fn(rows)); }
         })
         .catch(() => undefined);
@@ -170,9 +170,9 @@ function remember(key: string, row: Known) {
   known.set(key, rows);
 }
 
-export function publishReveal(key: string, kind: RevealKind, status: string, value: string) {
+export function publishReveal(key: string, kind: RevealKind, status: string, value: string, flag = "") {
   if (!key) return;
-  remember(key, { kind, status, value });
+  remember(key, { kind, status, value, flag });
   const rows = known.get(key) || [];
   listeners.get(key)?.forEach((fn) => fn(rows));
 }
@@ -224,7 +224,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     return watchKey(actor, key, (rows) => {
       const row = rows.find((r) => r.kind === kind);
       if (!row) return;
-      if (row.status === "revealed" && row.value) setSt({ status: "revealed", value: row.value, message: "" });
+      if (row.status === "revealed" && row.value) setSt({ status: "revealed", value: row.value, message: "", flag: row.flag || "" });
       else if (row.status === "pending") { setSt({ status: "pending", value: "", message: "" }); poll(); }
       else if (row.status === "not_found" || row.status === "invalid") setSt({ status: "not_found", value: "", message: row.status === "invalid" ? "Marked invalid. Credits refunded." : "" });
       else if (row.status === "queued") setSt({ status: "queued", value: "", message: "" });
@@ -263,10 +263,9 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     }).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null;
     setReporting(false);
-    if (!r?.ok || !j) { setSt((s) => ({ ...s, message: j?.error || "Couldn't report this contact." })); return; }
-    if (j.wallet?.balance !== undefined) announceBalance(j.wallet.balance);
-    if (key) publishReveal(key, kind, "invalid", "");
-    setSt({ status: "not_found", value: "", message: "Marked invalid. Credits refunded." });
+    if (!r?.ok || !j) { setSt((s) => ({ ...s, message: j?.error || "Couldn't flag this contact." })); return; }
+    if (key) publishReveal(key, kind, "revealed", st.value, "review");
+    setSt((s) => ({ ...s, flag: "review", message: j.message || "" }));
   };
 
   if (st.status === "revealed" && st.value) {
@@ -276,8 +275,12 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
         <Icon size={13} className="text-slate-400 shrink-0" />
         <a href={kind === "email" ? `mailto:${st.value}` : `tel:${st.value.replace(/[^\d+]/g, "")}`} className="truncate text-[12.5px] text-slate-700 hover:text-[#C94C1E] hover:underline" title={st.value}>{st.value}</a>
         <button type="button" onClick={() => void copy()} title="Copy" className="p-0.5 rounded text-slate-400 hover:text-slate-700 shrink-0">{copied ? <Check size={12} /> : <Copy size={12} />}</button>
-        {!value && (
-          <button type="button" onClick={() => void reportInvalid()} disabled={reporting} title={st.message || `Report this ${kind === "email" ? "email" : "number"} as invalid. Credits are refunded.`} aria-label="Report invalid"
+        {!value && st.flag === "review" && (
+          <span title={st.message || `Harvin is checking this ${kind === "email" ? "email" : "number"} and will let you know. If it's wrong, your credits are refunded.`}
+            className="inline-flex items-center gap-1 h-5 px-1.5 rounded-md border border-amber-200 bg-amber-50 text-[11px] font-medium text-amber-700 whitespace-nowrap shrink-0"><Clock size={10} />Under review</span>
+        )}
+        {!value && !st.flag && (
+          <button type="button" onClick={() => void reportInvalid()} disabled={reporting} title={st.message || `Flag this ${kind === "email" ? "email" : "number"} as wrong. Harvin checks it and refunds your credits if it's wrong.`} aria-label="Flag as wrong"
             className="p-0.5 rounded text-slate-300 hover:text-rose-600 shrink-0 disabled:opacity-50">{reporting ? <Loader2 size={12} className="animate-spin" /> : <Flag size={12} />}</button>
         )}
       </span>

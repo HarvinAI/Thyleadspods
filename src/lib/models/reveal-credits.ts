@@ -63,9 +63,16 @@ const RevealRecordSchema = new Schema({
   freeReveal: { type: Boolean, default: false },
   parts: { type: Schema.Types.Mixed, default: null },
   refundedAt: { type: Date, default: null },
+  flagStatus: { type: String, enum: ["", "review", "refunded", "kept"], default: "" },
+  flaggedBy: { type: String, default: "", lowercase: true },
+  flaggedAt: { type: Date, default: null },
+  flagResolvedBy: { type: String, default: "" },
+  flagResolvedAt: { type: Date, default: null },
+  flagNote: { type: String, default: "" },
 }, { timestamps: true });
 
 RevealRecordSchema.index({ companyId: 1, contactKey: 1, kind: 1 }, { unique: true });
+RevealRecordSchema.index({ flagStatus: 1, flaggedAt: -1 });
 RevealRecordSchema.index({ companyId: 1, createdAt: -1 });
 RevealRecordSchema.index({ status: 1, createdAt: 1 });
 RevealRecordSchema.index({ kind: 1, value: 1 });

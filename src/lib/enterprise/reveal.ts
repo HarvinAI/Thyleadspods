@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import ContactDirectory from "@/lib/models/contact-directory";
 import { RevealRecord } from "@/lib/models/reveal-credits";
+import Notification from "@/lib/models/notification";
 import { DEFAULT_ALLOWANCE, refundCredits, refundParts, returnFreeReveal, shortMessage, spend, spendExactly, spendUpTo, takeFreeReveal, walletOf, type Parts } from "@/lib/enterprise/wallet";
 import { normDomain } from "@/lib/enterprise/build-fields";
 import { pipecornReady, pipecornResult, pipecornStart } from "@/lib/enterprise/pipecorn";
@@ -30,18 +31,72 @@ async function giveBack(companyId: string, paid: Paid, actor = "") {
   await refundParts(companyId, paid.parts, { fromAllowance: paid.fromAllowance || 0, fromTopup: paid.fromTopup || 0 }, actor);
 }
 
-export async function refundInvalidContact(opts: { kind: RevealKind; value: string; companyId?: string; reason: string }): Promise<number> {
+type FlagRec = { _id: unknown; companyId: string; contactKey: string; kind: RevealKind; value: string; name?: string; company?: string; credits: number; fromAllowance: number; fromTopup: number; parts?: Parts | null; freeReveal?: boolean; actor?: string; flagStatus?: string; flaggedBy?: string };
+
+const kindWord = (k: RevealKind) => (k === "email" ? "email" : "phone number");
+
+async function tellFlagger(r: FlagRec, outcome: "refunded" | "kept", note: string) {
+  const to = String(r.flaggedBy || r.actor || "").toLowerCase();
+  if (!to) return;
+  const who = [r.name, r.company].filter(Boolean).join(" at ");
+  const what = `The ${kindWord(r.kind)} ${r.value}${who ? ` for ${who}` : ""}`;
+  const credits = r.freeReveal ? "the free reveal" : `${r.credits.toLocaleString()} credit${r.credits === 1 ? "" : "s"}`;
+  const message = outcome === "refunded"
+    ? `${what} you flagged was wrong. Harvin refunded ${credits}.${note ? ` ${note}` : ""}`
+    : `Harvin checked the ${kindWord(r.kind)} ${r.value}${who ? ` for ${who}` : ""} you flagged and it is correct, so no credits were refunded.${note ? ` ${note}` : ""}`;
+  await Notification.create({ forRole: "pod", forUserEmail: to, kind: "contact-flag", message, meta: { companyId: r.companyId, contactKey: r.contactKey, kind: r.kind, outcome } }).catch(() => undefined);
+}
+
+const FLAG_WINDOW_DAYS = 30;
+const FLAGS_PER_MONTH = 25;
+
+export async function flagContact(companyId: string, actor: string, kind: RevealKind, input: RevealInput): Promise<{ ok: boolean; status: number; message: string }> {
+  await connectDB();
+  const key = contactKeyOf(input);
+  const rec = key ? await RevealRecord.findOne({ companyId, contactKey: key, kind }).lean<FlagRec & { status: string; updatedAt: Date } | null>() : null;
+  if (!rec || rec.status !== "revealed" || !rec.value) return { ok: false, status: 400, message: "Only a revealed email or phone can be flagged." };
+  if (rec.flagStatus === "review") return { ok: true, status: 200, message: `This ${kindWord(kind)} is already under review. Harvin will let you know what it finds.` };
+  if (rec.flagStatus === "kept") return { ok: false, status: 400, message: `Harvin already checked this ${kindWord(kind)} and found it correct.` };
+  if (Date.now() - new Date(rec.updatedAt).getTime() > FLAG_WINDOW_DAYS * 86_400_000) return { ok: false, status: 400, message: `Contacts can be flagged within ${FLAG_WINDOW_DAYS} days of being revealed.` };
+  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+  const used = await RevealRecord.countDocuments({ companyId, flaggedAt: { $gte: monthStart } });
+  if (used >= FLAGS_PER_MONTH) return { ok: false, status: 429, message: `You've flagged ${FLAGS_PER_MONTH} contacts this month. Raise a ticket from the help widget for more.` };
+  const set = await RevealRecord.updateOne({ _id: rec._id, status: "revealed", flagStatus: { $in: ["", null] } }, { $set: { flagStatus: "review", flaggedBy: actor, flaggedAt: new Date() } });
+  if (set.modifiedCount === 1) {
+    const who = [rec.name, rec.company].filter(Boolean).join(" at ");
+    await Notification.create({ forRole: "superadmin", kind: "contact-flag-review", important: true, message: `${actor} flagged the ${kindWord(kind)} ${rec.value}${who ? ` for ${who}` : ""} as wrong. Review it.`, actionLabel: "Review", actionUrl: "/contact-flags", meta: { companyId, contactKey: key, kind } }).catch(() => undefined);
+  }
+  return { ok: true, status: 200, message: `Under review. Harvin will check this ${kindWord(kind)} and let you know. If it's wrong, your credits are refunded.` };
+}
+
+export async function resolveFlag(id: string, decision: "refund" | "keep", by: string, note = ""): Promise<{ ok: boolean; message: string }> {
+  await connectDB();
+  const rec = await RevealRecord.findById(id).lean<FlagRec & { status: string } | null>().catch(() => null);
+  if (!rec || rec.flagStatus !== "review") return { ok: false, message: "This flag was already settled." };
+  if (decision === "refund") {
+    const n = await refundInvalidContact({ kind: rec.kind, value: rec.value, companyId: rec.companyId, reason: `flag confirmed by ${by}`, resolvedBy: by, note });
+    if (n === 0) await RevealRecord.updateOne({ _id: rec._id, flagStatus: "review" }, { $set: { flagStatus: "refunded", flagResolvedBy: by, flagResolvedAt: new Date(), flagNote: note } });
+    return { ok: true, message: "Refunded and the user was told." };
+  }
+  const kept = await RevealRecord.updateOne({ _id: rec._id, flagStatus: "review" }, { $set: { flagStatus: "kept", flagResolvedBy: by, flagResolvedAt: new Date(), flagNote: note } });
+  if (kept.modifiedCount === 1) await tellFlagger(rec, "kept", note);
+  return { ok: true, message: "Kept as correct and the user was told." };
+}
+
+export async function refundInvalidContact(opts: { kind: RevealKind; value: string; companyId?: string; reason: string; resolvedBy?: string; note?: string }): Promise<number> {
   await connectDB();
   const value = opts.kind === "email" ? String(opts.value || "").toLowerCase().trim() : String(opts.value || "").trim();
   if (!value) return 0;
   const q: Record<string, unknown> = { kind: opts.kind, value, status: "revealed" };
   if (opts.companyId) q.companyId = opts.companyId;
-  const recs = await RevealRecord.find(q).limit(50).lean<Array<{ _id: unknown; companyId: string; contactKey: string; credits: number; fromAllowance: number; fromTopup: number; parts?: Parts | null; freeReveal?: boolean; actor?: string }>>();
+  const recs = await RevealRecord.find(q).limit(50).lean<Array<FlagRec>>();
   let n = 0;
   for (const r of recs) {
-    const claimed = await RevealRecord.updateOne({ _id: r._id, status: "revealed" }, { $set: { status: "invalid", refundedAt: new Date(), token: "" } });
+    const reviewing = r.flagStatus === "review";
+    const claimed = await RevealRecord.updateOne({ _id: r._id, status: "revealed" }, { $set: { status: "invalid", refundedAt: new Date(), token: "", ...(reviewing ? { flagStatus: "refunded", flagResolvedBy: opts.resolvedBy || "auto", flagResolvedAt: new Date(), flagNote: opts.note || "" } : {}) } });
     if (claimed.modifiedCount !== 1) continue;
     if (r.credits > 0 || r.freeReveal) await giveBack(r.companyId, r, r.actor || "");
+    if (reviewing) await tellFlagger(r, "refunded", opts.note || "");
     n += 1;
   }
   if (opts.kind === "email") await ContactDirectory.updateMany({ email: value }, { $set: { emailStatus: "invalid", emailNotFoundAt: null } });
@@ -141,8 +196,8 @@ function baseRecord(companyId: string, key: string, kind: RevealKind, input: Rev
 export async function revealedFor(companyId: string, keys: string[]) {
   await connectDB();
   const rows = await RevealRecord.find({ companyId, contactKey: { $in: keys } })
-    .select("contactKey kind status value credits").lean<Array<{ contactKey: string; kind: RevealKind; status: string; value: string; credits?: number }>>();
-  return rows;
+    .select("contactKey kind status value credits flagStatus").lean<Array<{ contactKey: string; kind: RevealKind; status: string; value: string; credits?: number; flagStatus?: string }>>();
+  return rows.map((r) => ({ contactKey: r.contactKey, kind: r.kind, status: r.status, value: r.value, credits: r.credits, flag: r.flagStatus || "" }));
 }
 
 export async function reveal(opts: { companyId: string; actor: string; projectId?: string; kind: RevealKind; input: RevealInput; webhookBase?: string; wait?: number; retry?: boolean }): Promise<RevealResult> {
