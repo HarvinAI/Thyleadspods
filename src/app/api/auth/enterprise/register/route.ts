@@ -24,7 +24,8 @@ export async function POST(req: NextRequest) {
   const companyName = String(body.companyName || "").trim();
   const website = normalizeDomain(String(body.website || ""));
   const market = body.market === "international" ? "international" : "domestic";
-  const gstin = market === "domestic" ? cleanGstin(String(body.gstin || "")) : "";
+  const typedGstin = market === "domestic" ? cleanGstin(String(body.gstin || "")) : "";
+  const gstin = isGstin(typedGstin) ? typedGstin : "";
   const country = market === "domestic" ? "India" : String(body.country || "").trim().slice(0, 80);
 
   if (!name || !email || !password || !companyName || !website) {
@@ -58,11 +59,8 @@ export async function POST(req: NextRequest) {
 
   const invited = !!existing && !!String(existing.inviteToken || "").trim() && !!String(existing.companyId || "").trim();
   if (!invited) {
-    if (market === "domestic" && !isGstin(gstin)) {
-      return NextResponse.json({ error: "Please enter a valid 15-character GST number, like 29ABCDE1234F1Z5" }, { status: 400 });
-    }
     if (market === "international" && (!country || /^india$/i.test(country))) {
-      return NextResponse.json({ error: country ? "For a company in India, choose the India sign-up so we can add your GST number" : "Please enter your country" }, { status: 400 });
+      return NextResponse.json({ error: country ? "For a company in India, choose the India sign-up" : "Please enter your country" }, { status: 400 });
     }
   }
   const prior = existing?.companyId ? await companyById(String(existing.companyId)) : null;

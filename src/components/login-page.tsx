@@ -6,7 +6,6 @@ import { AlertCircle, Check, Eye, EyeOff, ArrowLeft, Loader2, CheckCircle2, Mail
 import { useAuth } from "@/lib/auth-context";
 import { GoogleLogin } from "@react-oauth/google";
 import { HARVIN_LOGO } from "@/lib/base-path";
-import { cleanGstin, isGstin, stateFromGstin } from "@/lib/billing/gstin";
 
 const COUNTRIES = ["United States", "United Kingdom", "Canada", "Australia", "Singapore", "United Arab Emirates", "Saudi Arabia", "Germany", "France", "Netherlands", "Ireland", "Spain", "Italy", "Sweden", "Switzerland", "Israel", "Japan", "South Korea", "Indonesia", "Malaysia", "Philippines", "Vietnam", "Thailand", "Hong Kong", "New Zealand", "South Africa", "Nigeria", "Kenya", "Egypt", "Brazil", "Mexico", "Argentina", "Chile", "Colombia", "Bangladesh", "Sri Lanka", "Nepal", "Pakistan", "Qatar", "Kuwait", "Bahrain", "Oman"];
 
@@ -103,7 +102,6 @@ export default function LoginPage() {
   const [companyName, setCompanyName] = useState("");
   const [website, setWebsite] = useState("");
   const [market, setMarket] = useState<"domestic" | "international">("domestic");
-  const [gstin, setGstin] = useState("");
   const [country, setCountry] = useState("");
   const [countdown, setCountdown] = useState(0);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -147,9 +145,8 @@ export default function LoginPage() {
     const isEnterprise = signupKind === "enterprise";
     if (isEnterprise && !companyName.trim()) { setError("Please enter your company name"); return; }
     if (isEnterprise && !/^(https?:\/\/)?(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(website.trim())) { setError("Please enter your company website, like abc.com"); return; }
-    if (isEnterprise && market === "domestic" && !isGstin(gstin)) { setError("Please enter a valid 15-character GST number, like 29ABCDE1234F1Z5"); return; }
     if (isEnterprise && market === "international" && !country.trim()) { setError("Please enter your country"); return; }
-    if (isEnterprise && market === "international" && /^india$/i.test(country.trim())) { setError("For a company in India, choose India above so we can add your GST number"); return; }
+    if (isEnterprise && market === "international" && /^india$/i.test(country.trim())) { setError("For a company in India, choose India above"); return; }
     if (password !== confirmPassword) { setError("Passwords do not match"); return; }
     if (password.length < minPasswordLen) { setError(`Password must be at least ${minPasswordLen} characters`); return; }
     if (!agreed) { setError("Please agree to the Terms of Use and Privacy Policy to continue"); return; }
@@ -158,7 +155,7 @@ export default function LoginPage() {
       const res = await fetch(isEnterprise ? "/api/auth/enterprise/register" : "/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isEnterprise ? { name, email, password, companyName, website: website.trim(), market, gstin: market === "domestic" ? cleanGstin(gstin) : "", country: market === "domestic" ? "India" : country.trim(), agreed } : { name, email, password, agreed }),
+        body: JSON.stringify(isEnterprise ? { name, email, password, companyName, website: website.trim(), market, country: market === "domestic" ? "India" : country.trim(), agreed } : { name, email, password, agreed }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error); setLoading(false); return; }
@@ -435,7 +432,7 @@ export default function LoginPage() {
 
                   {signupKind === "enterprise" && (
                     <div role="radiogroup" aria-label="Where is your company based?" className="grid grid-cols-2 gap-1 rounded-xl bg-[#F7F7F9] p-1">
-                      {([["domestic", "India", "Billed with GST"], ["international", "International", "Outside India"]] as const).map(([k, title, sub]) => (
+                      {([["domestic", "India", "Billed in INR"], ["international", "International", "Outside India"]] as const).map(([k, title, sub]) => (
                         <button key={k} type="button" role="radio" aria-checked={market === k} onClick={() => { setMarket(k); setError(""); }}
                           className={`rounded-lg px-3 py-2 text-left transition-all ${market === k ? "bg-white shadow-sm ring-1 ring-[#C94C1E]/30" : "hover:bg-white/60"}`}>
                           <span className={`block text-[13.5px] font-semibold ${market === k ? "text-[#C94C1E]" : "text-slate-700"}`}>{title}</span>
@@ -463,14 +460,6 @@ export default function LoginPage() {
                     <div className="space-y-1.5">
                       <label className={labelClass}>Company Website</label>
                       <input type="text" inputMode="url" autoComplete="url" value={website} onChange={(e) => setWebsite(e.target.value)} className={inputClass} placeholder="abctechnologies.com" required />
-                    </div>
-                  )}
-
-                  {signupKind === "enterprise" && market === "domestic" && (
-                    <div className="space-y-1.5">
-                      <label className={labelClass}>GST Number</label>
-                      <input type="text" autoCapitalize="characters" spellCheck={false} maxLength={18} value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} className={`${inputClass} uppercase tracking-wide`} placeholder="29ABCDE1234F1Z5" required />
-                      {isGstin(gstin) && stateFromGstin(gstin) && <p className="text-[12px] text-slate-500">Registered in {stateFromGstin(gstin)}</p>}
                     </div>
                   )}
 
