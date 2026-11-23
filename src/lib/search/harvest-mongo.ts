@@ -67,14 +67,24 @@ export async function mongoFilter(c: HarvestCriteria): Promise<Record<string, un
   return and.length ? { $and: and } : {};
 }
 
+const TIMEOUT_RX = /exceeded time limit|MaxTimeMSExpired|operation exceeded/i;
+
 export async function searchMongo(c: HarvestCriteria, offset: number, limit: number): Promise<HarvestResult> {
   const t0 = Date.now();
   const MC = await masterCompanies();
   const filter = await mongoFilter(c);
-  const [rows, total] = await Promise.all([
-    MC.find(filter).sort({ employeesOnLinkedin: -1, _id: 1 }).skip(offset).limit(limit).select(FIELDS).lean<Row[]>().maxTimeMS(30_000),
-    // Counting a broad filter on millions of rows can be slow without Solr; give up after 15 s and show "—".
-    MC.countDocuments(filter).maxTimeMS(15_000).catch(() => null),
-  ]);
-  return { engine: "mongo", total, hits: rows.map(hitFrom), tookMs: Date.now() - t0 };
+  // The sort matches the indexes { industry | hq.countryCode | -, employeesOnLinkedin: -1, _id: 1 }, so MongoDB
+  // walks the biggest companies first and stops after `limit` (no in-memory sort over millions).
+  const find = MC.find(filter).sort({ employeesOnLinkedin: -1, _id: 1 }).skip(offset).limit(limit).select(FIELDS).lean<Row[]>().maxTimeMS(30_000);
+  // An exact count of a broad filter can still take long on 8M+ companies; give up after 10 s and show "—".
+  const count = MC.countDocuments(filter).maxTimeMS(10_000).catch(() => null);
+  try {
+    const [rows, total] = await Promise.all([find, count]);
+    return { engine: "mongo", total, hits: rows.map(hitFrom), tookMs: Date.now() - t0 };
+  } catch (e) {
+    if (e instanceof Error && TIMEOUT_RX.test(e.message)) {
+      throw new Error("The harvest database took too long for this search. Its new search indexes may still be building after the deploy (this can take a while on 8M companies); try again in a few minutes. If it keeps happening, narrow the search (pick industries or countries), or use Solr.");
+    }
+    throw e;
+  }
 }
