@@ -39,3 +39,22 @@ services:
 #
 #volumes:
 #  mongo-data:
+
+# Optional: Apache Solr for Harvest Search (docs/SOLR-SEARCH-PLAN.md). Creates the "companies" core from Solr's
+# built-in _default configset on first start (no schema files needed). Then set in the app's env:
+#   SOLR_URL=http://solr:8983/solr        (SOLR_COLLECTION defaults to "companies")
+# and click "Load all companies" on the Harvest Search page. Keep port 8983 private (bound to localhost here).
+#  solr:
+#    image: solr:9.7.0
+#    container_name: employee-tracking-solr
+#    restart: unless-stopped
+#    command: ["solr-precreate", "companies"]
+#    environment:
+#      SOLR_HEAP: 2g
+#    volumes:
+#      - solr-data:/var/solr
+#    ports:
+#      - "127.0.0.1:8983:8983"
+#
+#volumes:
+#  solr-data:

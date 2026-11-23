@@ -298,10 +298,12 @@ export function targetingErrors(d: IcpDraft): Record<string, string> {
   return e;
 }
 
-export default function IcpForm({ value, onChange, errors, profiles, onPickProfile, options, variant = "full" }: {
+export default function IcpForm({ value, onChange, errors, profiles, onPickProfile, options, variant = "full", noCredits = false }: {
   value: IcpDraft; onChange: (v: IcpDraft) => void; errors: Record<string, string>;
   profiles?: Array<{ id: string; name: string }>; onPickProfile?: (id: string) => void;
   options?: { industries?: string[]; locations?: string[]; tech?: string[] }; variant?: "full" | "targeting";
+  // Harvest Search (superadmin test page): same form, without credit prices or "charged per account" text.
+  noCredits?: boolean;
 }) {
   const set = <K extends keyof IcpDraft>(k: K, v: IcpDraft[K]) => onChange({ ...value, [k]: v });
   const merge = (a: string[] = [], b: string[]) => Array.from(new Set([...a, ...b]));
@@ -362,7 +364,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
               className="w-full h-10 px-3 rounded-md bg-white text-[16px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal border-2 border-[#C94C1E]/60 ring-4 ring-[#C94C1E]/10 focus:border-[#C94C1E] focus:ring-[#C94C1E]/20 focus:outline-none" />
           </label>
         ) : undefined}
-        action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} {...(targeting ? { label: "Add premium criterion" } : {})} /></div>}>
+        action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} {...(targeting ? { label: noCredits ? "Add criterion" : "Add premium criterion" } : {})} /></div>}>
         {targeting && (
           <div className="grid grid-cols-1 @min-[760px]:grid-cols-[180px_minmax(0,1fr)_auto] gap-x-5 gap-y-1.5 pb-3">
             <p className="text-[13px] font-medium text-slate-800 pt-2">Industries<span className="text-rose-500 ml-0.5">*</span></p>
@@ -378,13 +380,13 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
             {fixed.map((c) => <CriterionRow key={c.key} label={c.label} error={errorFor(c.key)}>{control(c.key)}</CriterionRow>)}
           </div>
         )}
-        {targeting && <div className="pt-4 border-t border-slate-200"><p className="text-[13px] font-semibold text-slate-900">Premium criteria</p><p className="text-[12px] text-slate-500 mt-0.5">Charged per account where Harvin finds a value.</p></div>}
+        {targeting && <div className="pt-4 border-t border-slate-200"><p className="text-[13px] font-semibold text-slate-900">{noCredits ? "More criteria" : "Premium criteria"}</p>{!noCredits && <p className="text-[12px] text-slate-500 mt-0.5">Charged per account where Harvin finds a value.</p>}</div>}
         {ordered.length === 0 ? (
-          <p className={cx("text-[12.5px] text-slate-400", targeting && "pt-2")}>{targeting ? "None added. Use Add premium criterion for MAU, store count, funding stage or category." : "No extra criteria. Accounts are matched on industry and your description only."}</p>
+          <p className={cx("text-[12.5px] text-slate-400", targeting && "pt-2")}>{targeting ? (noCredits ? "None added. Use Add criterion for category, MAU, store count or funding stage." : "None added. Use Add premium criterion for MAU, store count, funding stage or category.") : "No extra criteria. Accounts are matched on industry and your description only."}</p>
         ) : (
           <div className={cx(targeting && "pt-3")}>
             {ordered.map((c) => (
-              <CriterionRow key={c.key} label={c.label} premium={PREMIUM_CRITERIA.has(c.key)} price={priceLabel(c.key)} onRemove={() => remove(c.key)} error={errorFor(c.key)}>{control(c.key)}</CriterionRow>
+              <CriterionRow key={c.key} label={c.label} premium={!noCredits && PREMIUM_CRITERIA.has(c.key)} price={priceLabel(c.key)} onRemove={() => remove(c.key)} error={errorFor(c.key)}>{control(c.key)}</CriterionRow>
             ))}
           </div>
         )}
