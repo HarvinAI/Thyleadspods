@@ -11,6 +11,7 @@ import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FI
 import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
+import { scopeFor } from "@/lib/enterprise/credit-allocation";
 import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
@@ -323,6 +324,15 @@ export async function keepDiscovering(run: Run): Promise<boolean> {
   if (await isFreePlan(run.companyId)) return found < FREE_PLAN.discoverAccounts;
   if (found >= BACKGROUND_TARGET + DISCOVER_BATCH * Math.max(0, (run.batchesRequested || 1) - 1)) return false;
   return (await walletOf(run.companyId, run.actor || "")).balance >= CREDIT_RATES.companyResearch;
+}
+
+export async function shortMessageFor(run: Run, n: number): Promise<string> {
+  const what = `${n.toLocaleString()} premium value${n === 1 ? "" : "s"} could not be added`;
+  const scope = await scopeFor(run.companyId, run.actor || "").catch(() => "" as const);
+  const who = run.actorName || run.actor || "The person who created this list";
+  if (scope === "member") return `${who} ran out of the credits assigned to them by your admin, so ${what}. An admin can assign ${who} more credits in Settings, then use Enrich more columns to fill them.`;
+  if (scope === "head") return `The credits not assigned to team members ran out, so ${what}. Credits assigned to members are kept for them. Free up or add credits in Settings, then use Enrich more columns to fill them.`;
+  return `Your team ran out of credits, so ${what}. Add credits, then use Enrich more columns to fill them.`;
 }
 
 export async function chargePremium(run: Run, accts: AcctDoc[]) {
@@ -1104,9 +1114,7 @@ async function finish(run: Run) {
     ? `Accounts are ready. Lead search for ${waiting.toLocaleString()} account${waiting === 1 ? "" : "s"} is paused because the lead provider's daily limit was reached. Harvin retries every hour and adds the leads to this build automatically (next try around ${istClock(retryAt)} IST).`
     : waiting > 0 ? `Lead search for ${waiting.toLocaleString()} account${waiting === 1 ? "" : "s"} could not run because the lead provider's limit was reached. Run the build again to find them.` : "";
   const premiumShort = (run.counts.premiumShort || 0) + (run.counts.creditsShort || 0);
-  const credits = premiumShort
-    ? `Your team ran out of credits, so ${premiumShort.toLocaleString()} premium value${premiumShort === 1 ? "" : "s"} could not be added. Add credits, then use Enrich more columns to fill them.`
-    : "";
+  const credits = premiumShort ? await shortMessageFor(run, premiumShort) : "";
   await save(run, { followUp: [], finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || (failed ? `${failed.toLocaleString()} research step${failed === 1 ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.` : empty) });
   await DataBuildingActivity.create({
     companyId: run.companyId, projectIds: [run.projectId], kind: "generate", actor: run.actor, actorName: run.actorName,
