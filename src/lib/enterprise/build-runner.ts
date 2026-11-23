@@ -57,7 +57,8 @@ function testLimits(): Record<string, number> {
 }
 const MAX_LEAD_ACCOUNTS = 400;
 export const DISCOVER_BATCH = 1000;
-const MAX_DISCOVER_BATCHES = 10;
+const MAX_DISCOVER_BATCHES = 20;
+export const BACKGROUND_TARGET = 6000;
 const MAX_GENERATE_LEAD_ACCOUNTS = 1000;
 const MIN_SCORE = 60;
 const BLOCKED = "api_error";
@@ -317,10 +318,10 @@ async function markTried(runId: string, domains: string[], keys: string[]) {
 
 const RESEARCH_KEY = "research";
 
-async function keepDiscovering(run: Run): Promise<boolean> {
+export async function keepDiscovering(run: Run): Promise<boolean> {
   const found = run.counts.discovered || 0;
   if (await isFreePlan(run.companyId)) return found < FREE_PLAN.discoverAccounts;
-  if (found >= DISCOVER_BATCH * Math.max(1, (run.batchesRequested || 1))) return false;
+  if (found >= BACKGROUND_TARGET + DISCOVER_BATCH * Math.max(0, (run.batchesRequested || 1) - 1)) return false;
   return (await walletOf(run.companyId, run.actor || "")).balance >= CREDIT_RATES.companyResearch;
 }
 
