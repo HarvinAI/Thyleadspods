@@ -40,7 +40,7 @@ const fieldCls = "w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] te
 function Field({ label, hint, required, error, children }: { label: string; hint?: string; required?: boolean; error?: string; children: ReactNode }) {
   return (
     <div>
-      <p className="text-[13px] font-medium text-slate-800">{label}{required && <span className="text-rose-500 ml-0.5">*</span>}</p>
+      <p className="text-[13.5px] font-semibold text-slate-900">{label}{required && <span className="text-rose-500 ml-0.5">*</span>}</p>
       {hint && <p className="text-[12px] text-slate-500 mt-0.5">{hint}</p>}
       <div className="mt-2">{children}</div>
       {error && <p className="text-[12.5px] text-rose-600 mt-1.5">{error}</p>}
@@ -85,8 +85,8 @@ function Group({ title, sub, children }: { title: string; sub: string; children:
   return (
     <section className="grid grid-cols-1 @min-[980px]:grid-cols-[220px_minmax(0,1fr)] gap-x-8 gap-y-3 py-7 border-t border-slate-200 first:border-t-0 first:pt-0">
       <div>
-        <h3 className="text-[14.5px] font-semibold text-slate-900">{title}</h3>
-        <p className="text-[12.5px] leading-relaxed text-slate-500 mt-1">{sub}</p>
+        <h3 className="text-[17px] font-semibold tracking-tight text-slate-900">{title}</h3>
+        <p className="text-[13px] leading-relaxed text-slate-500 mt-1">{sub}</p>
       </div>
       <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-5">{children}</div>
     </section>
@@ -99,13 +99,15 @@ export function CompanyFields({ value, onChange, companyName, error, sellsToErro
   return (
     <div>
       <Group title="The business" sub={own ? `About your own business${companyName ? ` (${companyName})` : ""}, not the companies you sell to.` : `About ${who} itself, not the companies it sells to.`}>
-        <Area required label={`What does ${who} do?`} hint="Products or services in a sentence or two." value={value.overview} onChange={set("overview")} error={error} disabled={disabled}
-          placeholder="We run an outbound sales platform that books meetings for B2B teams." />
+        <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-5">
+          <Area required label={`What does ${who} do?`} hint="Products or services in a sentence or two." value={value.overview} onChange={set("overview")} error={error} disabled={disabled}
+            placeholder="We run an outbound sales platform that books meetings for B2B teams." />
+          <Area label="What does it sell, and to whom?" hint="The offer and the buyer." value={value.products} onChange={set("products")} rows={3} disabled={disabled}
+            placeholder="Managed SDR service and a TAL builder for mid-market SaaS and fintech companies." />
+        </div>
         <Field required label={`Business model: who are ${own ? "your" : "its"} customers? Select all that apply`} hint={SELLS_TO_HINT} error={sellsToError}>
           <SellsToPicker value={value.sellsTo} onChange={set("sellsTo")} disabled={disabled} />
         </Field>
-        <Area label="What does it sell, and to whom?" value={value.products} onChange={set("products")} rows={2} disabled={disabled}
-          placeholder="Managed SDR service and a TAL builder for mid-market SaaS and fintech companies." />
       </Group>
       <Group title="People to target" sub="Who to reach and who replies. Harvin uses this to pick the right people at every company.">
         <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
@@ -160,14 +162,14 @@ async function post(actor: string, body: Record<string, unknown>) {
   return { ok: !!r?.ok, json: j as Record<string, unknown> };
 }
 
-type FieldDef = { k: keyof CompanyCtx; label: string; hint?: string; placeholder: string; rows?: number; kind?: "chips" | "list" | "choice" };
+type FieldDef = { k: keyof CompanyCtx; label: string; hint?: string; placeholder: string; rows?: number; kind?: "chips" | "list" | "choice"; full?: boolean };
 type SectionDef = { key: string; title: string; sub: string; icon: LucideIcon; wide?: boolean; fields: FieldDef[] };
 
 const SECTIONS: SectionDef[] = [
   { key: "business", title: "The business", sub: "What the company does and what it sells", icon: Briefcase, wide: true, fields: [
     { k: "overview", label: "What it does", placeholder: "We run an outbound sales platform that books meetings for B2B teams.", rows: 3 },
-    { k: "sellsTo", label: "Business model (who its customers are)", hint: "Select all that apply. New lists only include these.", placeholder: "", kind: "choice" },
-    { k: "products", label: "What it sells, and to whom", placeholder: "Managed SDR service and a TAL builder for mid-market SaaS and fintech companies.", rows: 2 },
+    { k: "products", label: "What it sells, and to whom", placeholder: "Managed SDR service and a TAL builder for mid-market SaaS and fintech companies.", rows: 3 },
+    { k: "sellsTo", label: "Business model (who its customers are)", hint: "Select all that apply. New lists only include these.", placeholder: "", kind: "choice", full: true },
   ] },
   { key: "people", title: "People to target", sub: "Who Harvin looks for at every company", icon: Users, fields: [
     { k: "leadTargets", label: "Who to reach out to", hint: "Roles, functions or departments.", placeholder: "Heads of Sales and Marketing, Founders, RevOps leaders" },
@@ -189,10 +191,40 @@ const SECTIONS: SectionDef[] = [
 
 const tokensOf = (s: string) => s.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
 
+function ModelView({ value }: { value: string }) {
+  const cur = sellsToList(value);
+  if (cur.length === 0) {
+    return (
+      <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+        <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+        <p className="text-[13.5px] text-amber-800"><span className="font-semibold">Not set yet.</span> Edit this section and choose who the customers are, so new lists leave out the wrong kind of company.</p>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="grid grid-cols-1 @min-[700px]:grid-cols-3 gap-2.5">
+        {SELLS_TO.map((o) => {
+          const on = cur.includes(o.value);
+          return (
+            <div key={o.value} className={cx("flex items-start gap-3 rounded-lg border px-4 py-3", on ? "border-[#C94C1E]/40 bg-[#C94C1E]/[0.05]" : "border-dashed border-slate-200 bg-slate-50/60")}>
+              <span className={cx("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full", on ? "bg-[#C94C1E] text-white" : "border border-slate-300 bg-white")}>{on && <Check size={12} strokeWidth={3} />}</span>
+              <span className="min-w-0">
+                <span className={cx("block text-[15px] font-semibold", on ? "text-slate-900" : "text-slate-400")}>{o.label}</span>
+                <span className={cx("block text-[12.5px] mt-0.5 leading-snug", on ? "text-slate-600" : "text-slate-400")}>{o.hint}</span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2.5 text-[12.5px] text-slate-500">New lists only include {cur.join(", ")} companies. Others are moved to Excluded.</p>
+    </div>
+  );
+}
+
 function ValueView({ f, value }: { f: FieldDef; value: string }) {
-  if (f.kind === "choice" && !sellsToOf(value)) return <p className="text-[13.5px] font-medium text-amber-700">Not set yet. Edit to choose, so lists leave out the wrong kind of company.</p>;
-  if (!value.trim()) return <p className="text-[13.5px] text-slate-400">Not added yet</p>;
-  if (f.kind === "choice") return <div className="flex flex-wrap gap-1.5">{sellsToList(value).map((x) => <span key={x} className="inline-flex items-center h-7 px-2.5 rounded-md border border-[#C94C1E]/30 bg-[#C94C1E]/[0.06] text-[12.5px] font-semibold text-[#A93D18]">{x}</span>)}</div>;
+  if (f.kind === "choice") return <ModelView value={value} />;
+  if (!value.trim()) return <p className="text-[14px] italic text-slate-400">Not added yet</p>;
   if (f.kind === "chips" || f.kind === "list") {
     const items = tokensOf(value);
     const shown = items.slice(0, f.kind === "list" ? 8 : 20);
@@ -211,7 +243,7 @@ function LongText({ value }: { value: string }) {
   const long = value.length > 360 || value.split("\n").length > 6;
   return (
     <div>
-      <p className={cx("text-[14px] leading-[1.7] text-slate-600 whitespace-pre-line break-words", long && !open && "line-clamp-6")}>{value}</p>
+      <p className={cx("text-[14.5px] leading-[1.7] text-slate-800 whitespace-pre-line break-words", long && !open && "line-clamp-6")}>{value}</p>
       {long && <button type="button" onClick={() => setOpen(!open)} className="mt-1.5 text-[12.5px] font-medium text-[#C94C1E] hover:underline">{open ? "Show less" : "Show more"}</button>}
     </div>
   );
@@ -267,11 +299,11 @@ function SectionCard({ s, value, editing, readOnly, busy, onEdit, onCancel, onSa
   const filled = s.fields.filter((f) => value[f.k].trim()).length;
   return (
     <section className={cx("bg-white rounded-xl border transition-colors min-w-0", editing ? "border-[#C94C1E]/50 ring-4 ring-[#C94C1E]/[0.06]" : "border-slate-200")}>
-      <header className="flex items-center gap-3 px-5 pt-4 pb-3">
-        <span className="grid place-items-center w-9 h-9 rounded-lg bg-slate-100 text-slate-600 shrink-0"><Icon size={17} strokeWidth={1.8} /></span>
+      <header className="flex items-center gap-3 px-5 pt-5 pb-4 border-b border-slate-100">
+        <span className="grid place-items-center w-10 h-10 rounded-xl bg-[#C94C1E]/[0.08] text-[#C94C1E] shrink-0"><Icon size={18} strokeWidth={1.9} /></span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-[14.5px] font-semibold text-slate-900">{s.title}</h3>
-          <p className="text-[12.5px] text-slate-500 truncate">{s.sub}</p>
+          <h3 className="text-[17px] font-semibold tracking-tight text-slate-900">{s.title}</h3>
+          <p className="text-[13px] text-slate-500 truncate mt-0.5">{s.sub}</p>
         </div>
         {!editing && <span className="hidden @min-[560px]:inline text-[12px] text-slate-400 tabular-nums">{filled}/{s.fields.length}</span>}
         {!editing && !readOnly && (
@@ -279,12 +311,12 @@ function SectionCard({ s, value, editing, readOnly, busy, onEdit, onCancel, onSa
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"><Pencil size={13} />Edit</button>
         )}
       </header>
-      <div className={cx("px-5 pb-5 grid gap-x-6", s.wide ? "gap-y-4" : "gap-y-3", s.fields.length > 2 ? "grid-cols-1 @min-[1400px]:grid-cols-2" : s.wide ? "grid-cols-1 @min-[900px]:grid-cols-2" : "grid-cols-1")}>
+      <div className={cx("p-5 grid gap-4", s.wide ? "grid-cols-1 @min-[900px]:grid-cols-2" : s.fields.length > 2 ? "grid-cols-1 @min-[1400px]:grid-cols-2" : "grid-cols-1")}>
         {s.fields.map((f) => (
-          <div key={f.k} className={cx("min-w-0", f.kind === "chips" && "@min-[1400px]:col-span-2", !editing && (s.wide ? "pt-3 border-t border-slate-100" : "rounded-lg border border-slate-100 bg-slate-50/70 px-4 py-3.5"))}>
-            <p className={cx("flex items-baseline gap-1.5 mb-2", editing ? "text-[12.5px] font-semibold text-slate-700" : "text-[13px] font-semibold text-slate-900")}>
-              {!editing && <span aria-hidden className="self-center w-1 h-3.5 rounded-full bg-[#C94C1E]/70 shrink-0" />}
-              <span>{f.label}{editing && (f.k === "overview" || f.k === "sellsTo") && <span className="text-rose-500 ml-0.5">*</span>}{editing && f.hint && <span className="font-normal text-slate-400"> · {f.hint}</span>}</span>
+          <div key={f.k} className={cx("min-w-0", (f.full || (f.kind === "chips" && !s.wide)) && "@min-[900px]:col-span-2", !editing && "rounded-lg border border-slate-100 bg-slate-50/60 px-4 py-3.5", !editing && f.kind === "choice" && "bg-white border-slate-200")}>
+            <p className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-slate-500">{f.label}{(f.k === "overview" || f.k === "sellsTo") && editing && <span className="text-rose-500 ml-0.5">*</span>}</span>
+              {editing && f.hint && <span className="text-[12px] text-slate-400">{f.hint}</span>}
             </p>
             {editing ? <FieldEdit f={f} value={draft[f.k]} onChange={(v) => { setDraft({ ...draft, [f.k]: v }); if ((f.k === "overview" || f.k === "sellsTo") && v.trim()) setError(""); }} error={f.k === "overview" && error.startsWith("Say") ? error : f.k === "sellsTo" && !error.startsWith("Say") ? error : ""} /> : <ValueView f={f} value={value[f.k]} />}
           </div>
