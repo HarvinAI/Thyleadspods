@@ -127,6 +127,12 @@ MasterCompanySchema.index({ "workforce.fetchedAt": 1, "hq.countryCode": 1 });
 MasterCompanySchema.index({ "workforce.status": 1, "workforce.retryAt": 1 }, { sparse: true });
 MasterCompanySchema.index({ "workforce.hqMismatch": 1, "workforce.fetchedAt": -1 }, { sparse: true });
 MasterCompanySchema.index({ "workforce.topCountry": 1 }, { sparse: true });
+// Harvest Search on MongoDB (lib/search/harvest-mongo.ts): biggest companies first within the chosen industries,
+// or countries, or overall. With these the query reads ~as many companies as it returns instead of sorting
+// millions in memory (which timed out at 8M companies). _id keeps the order stable for paging.
+MasterCompanySchema.index({ industry: 1, employeesOnLinkedin: -1, _id: 1 });
+MasterCompanySchema.index({ "hq.countryCode": 1, employeesOnLinkedin: -1, _id: 1 });
+MasterCompanySchema.index({ employeesOnLinkedin: -1, _id: 1 });
 
 let bound: Model<InferSchemaType<typeof MasterCompanySchema>> | null = null;
 
