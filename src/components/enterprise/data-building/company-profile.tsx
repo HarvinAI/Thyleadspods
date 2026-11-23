@@ -313,7 +313,7 @@ function SectionCard({ s, value, editing, readOnly, busy, onEdit, onCancel, onSa
       </header>
       <div className={cx("p-5 grid gap-4", s.wide ? "grid-cols-1 @min-[900px]:grid-cols-2" : s.fields.length > 2 ? "grid-cols-1 @min-[1400px]:grid-cols-2" : "grid-cols-1")}>
         {s.fields.map((f) => (
-          <div key={f.k} className={cx("min-w-0", (f.full || (f.kind === "chips" && !s.wide)) && "@min-[900px]:col-span-2", !editing && "rounded-lg border border-slate-100 bg-slate-50/60 px-4 py-3.5", !editing && f.kind === "choice" && "bg-white border-slate-200")}>
+          <div key={f.k} className={cx("min-w-0", (f.full || (f.kind === "chips" && !s.wide)) && (s.wide ? "@min-[900px]:col-span-2" : "@min-[1400px]:col-span-2"), !editing && "rounded-lg border border-slate-100 bg-slate-50/60 px-4 py-3.5", !editing && f.kind === "choice" && "bg-white border-slate-200")}>
             <p className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-slate-500">{f.label}{(f.k === "overview" || f.k === "sellsTo") && editing && <span className="text-rose-500 ml-0.5">*</span>}</span>
               {editing && f.hint && <span className="text-[12px] text-slate-400">{f.hint}</span>}
