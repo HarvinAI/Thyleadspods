@@ -12,7 +12,7 @@ type Hit = {
   id: string; name: string; domain: string; linkedinUrl: string; industry: string; employees: number | null; size: string; revenue: string;
   country: string; city: string; foundedYear: number | null; type: string; tech: string[]; keywords: string[]; parent: string; staffTop: string; categories: string[];
 };
-type Result = { engine: "solr" | "mongo"; total: number | null; hits: Hit[]; tookMs: number; page: number; note?: string; criteria: { ignored: string[]; unknownLocations: string[]; countries: string[] } };
+type Result = { engine: "solr" | "mongo"; total: number | null; atLeast?: number; hits: Hit[]; tookMs: number; page: number; note?: string; criteria: { ignored: string[]; unknownLocations: string[]; countries: string[] } };
 type Sync = {
   configured: boolean; enabled: boolean; mongo: number; solr: number | string | null;
   state: { status: "idle" | "loading" | "live" | "paused" | "error"; loaded: number; liveEvents: number; lastEventAt: string | null; loadStartedAt: string | null; loadFinishedAt: string | null; error: string };
@@ -43,6 +43,8 @@ export default function HarvestSearch() {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [sync, setSync] = useState<Sync | null>(null);
+  // Exact total for MongoDB searches, fetched after the results (broad counts can take a while on 8M companies).
+  const [counting, setCounting] = useState<{ id: number; state: "running" | "done" | "failed"; total?: number | null; error?: string } | null>(null);
 
   const loadSync = useCallback(async () => {
     if (!actor) return;
@@ -74,8 +76,27 @@ export default function HarvestSearch() {
     setBusy(more ? "more" : "search"); setErr("");
     try {
       const j = (await post({ action: "search", icp, offset: more && result ? result.hits.length : 0 })) as Result;
-      setResult(more && result ? { ...j, hits: [...result.hits, ...j.hits] } : j);
+      if (more && result) {
+        // Keep the total already found for this search (exact, or the count still running).
+        setResult({ ...j, total: result.total ?? j.total, atLeast: result.atLeast, hits: [...result.hits, ...j.hits] });
+      } else {
+        setResult(j);
+        if (j.total === null && j.engine === "mongo") void countExact();
+        else setCounting(null);
+      }
     } catch (x) { setErr(x instanceof Error ? x.message : "Search failed"); } finally { setBusy(""); }
+  }
+
+  async function countExact() {
+    const id = Date.now();
+    setCounting({ id, state: "running" });
+    try {
+      const j = (await post({ action: "count", icp })) as { total: number | null; error?: string };
+      setCounting((c) => (c && c.id === id ? { id, state: j.total === null ? "failed" : "done", total: j.total, error: j.error } : c));
+      if (j.total !== null) setResult((r) => (r ? { ...r, total: j.total } : r));
+    } catch (x) {
+      setCounting((c) => (c && c.id === id ? { id, state: "failed", error: x instanceof Error ? x.message : "Count failed" } : c));
+    }
   }
 
   async function syncAction(action: string, confirmText?: string) {
@@ -147,7 +168,10 @@ export default function HarvestSearch() {
         <section className="bg-white border border-slate-200 rounded-xl">
           <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-slate-200">
             <div className="flex-1 min-w-[240px]">
-              <p className="text-[14px] font-bold text-slate-900">{n(result.total)} matching companies <span className="text-[12px] font-normal text-slate-400">· showing {n(result.hits.length)} · {result.engine === "solr" ? "Solr" : "MongoDB"} · {result.tookMs} ms</span></p>
+              <p className="text-[14px] font-bold text-slate-900">{result.total !== null ? n(result.total) : result.atLeast ? `${n(result.atLeast)}+` : "—"} matching companies{" "}
+                {result.total === null && counting?.state === "running" && <span className="text-[12px] font-normal text-indigo-600">(counting the exact total…)</span>}
+                {result.total === null && counting?.state === "failed" && <span className="text-[12px] font-normal text-amber-700">({counting.error || "exact count failed"} <button type="button" className="underline" onClick={() => void countExact()}>Try again</button>)</span>}
+                {" "}<span className="text-[12px] font-normal text-slate-400">· showing {n(result.hits.length)} · {result.engine === "solr" ? "Solr" : "MongoDB"} · {result.tookMs} ms</span></p>
               {result.criteria.ignored.length > 0 && <p className="text-[12px] text-amber-700">Not in the harvest data, so not filtered: {result.criteria.ignored.join(", ")}.</p>}
               {result.criteria.unknownLocations.length > 0 && <p className="text-[12px] text-amber-700">Locations not recognised (skipped): {result.criteria.unknownLocations.join(", ")}.</p>}
               {result.note && <p className="text-[12px] text-amber-700">{result.note}</p>}

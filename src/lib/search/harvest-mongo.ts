@@ -10,7 +10,9 @@ export type HarvestHit = {
   revenue: string; country: string; city: string; foundedYear: number | null; type: string;
   tech: string[]; keywords: string[]; parent: string; staffTop: string; categories: string[];
 };
-export type HarvestResult = { engine: "solr" | "mongo"; total: number | null; hits: HarvestHit[]; tookMs: number };
+// total: exact count, or null when not known yet; atLeast: a lower bound shown as "10,000+" while the exact
+// count runs separately (action "count").
+export type HarvestResult = { engine: "solr" | "mongo"; total: number | null; atLeast?: number; hits: HarvestHit[]; tookMs: number };
 
 type Row = {
   _id: unknown; name?: string; domain?: string; linkedinUrl?: string; industry?: string; employeesOnLinkedin?: number | null; size?: string;
@@ -69,6 +71,47 @@ export async function mongoFilter(c: HarvestCriteria): Promise<Record<string, un
 
 const TIMEOUT_RX = /exceeded time limit|MaxTimeMSExpired|operation exceeded/i;
 
+// Counting every match of a broad filter on 8M+ companies can take minutes (the index alone is > 1 GB, more than
+// MongoDB's cache), so the search only counts up to QUICK_CAP (stops early, fast) and the page asks for the exact
+// total separately (exactCount, up to 2 minutes). Exact totals are cached for an hour per filter.
+const QUICK_CAP = 10_000;
+const exactCache = new Map<string, { at: number; total: number }>();
+const cacheKey = (f: Record<string, unknown>) => JSON.stringify(f, (_k, v) => (v instanceof RegExp ? `/${v.source}/${v.flags}` : v));
+function cachedTotal(f: Record<string, unknown>): number | null {
+  const c = exactCache.get(cacheKey(f));
+  return c && Date.now() - c.at < 3600_000 ? c.total : null;
+}
+
+async function quickCount(filter: Record<string, unknown>): Promise<{ total: number | null; atLeast?: number }> {
+  const MC = await masterCompanies();
+  const cached = cachedTotal(filter);
+  if (cached !== null) return { total: cached };
+  if (Object.keys(filter).length === 0) return { total: await MC.estimatedDocumentCount() };
+  try {
+    const n = await MC.collection.countDocuments(filter, { limit: QUICK_CAP + 1, maxTimeMS: 8_000 });
+    return n > QUICK_CAP ? { total: null, atLeast: QUICK_CAP } : { total: n };
+  } catch {
+    return { total: null };
+  }
+}
+
+export async function exactCount(c: HarvestCriteria): Promise<{ total: number | null; tookMs: number; error?: string }> {
+  const t0 = Date.now();
+  const MC = await masterCompanies();
+  const filter = await mongoFilter(c);
+  const cached = cachedTotal(filter);
+  if (cached !== null) return { total: cached, tookMs: 0 };
+  try {
+    const total = Object.keys(filter).length === 0 ? await MC.estimatedDocumentCount() : await MC.collection.countDocuments(filter, { maxTimeMS: 120_000 });
+    exactCache.set(cacheKey(filter), { at: Date.now(), total });
+    if (exactCache.size > 500) exactCache.delete(exactCache.keys().next().value as string);
+    return { total, tookMs: Date.now() - t0 };
+  } catch (e) {
+    const msg = e instanceof Error && TIMEOUT_RX.test(e.message) ? "Counting took over 2 minutes, so it stopped." : (e instanceof Error ? e.message : "Count failed");
+    return { total: null, tookMs: Date.now() - t0, error: msg };
+  }
+}
+
 export async function searchMongo(c: HarvestCriteria, offset: number, limit: number): Promise<HarvestResult> {
   const t0 = Date.now();
   const MC = await masterCompanies();
@@ -76,11 +119,10 @@ export async function searchMongo(c: HarvestCriteria, offset: number, limit: num
   // The sort matches the indexes { industry | hq.countryCode | -, employeesOnLinkedin: -1, _id: 1 }, so MongoDB
   // walks the biggest companies first and stops after `limit` (no in-memory sort over millions).
   const find = MC.find(filter).sort({ employeesOnLinkedin: -1, _id: 1 }).skip(offset).limit(limit).select(FIELDS).lean<Row[]>().maxTimeMS(30_000);
-  // An exact count of a broad filter can still take long on 8M+ companies; give up after 10 s and show "—".
-  const count = MC.countDocuments(filter).maxTimeMS(10_000).catch(() => null);
+  const count = quickCount(filter);
   try {
-    const [rows, total] = await Promise.all([find, count]);
-    return { engine: "mongo", total, hits: rows.map(hitFrom), tookMs: Date.now() - t0 };
+    const [rows, cnt] = await Promise.all([find, count]);
+    return { engine: "mongo", ...cnt, hits: rows.map(hitFrom), tookMs: Date.now() - t0 };
   } catch (e) {
     if (e instanceof Error && TIMEOUT_RX.test(e.message)) {
       throw new Error("The harvest database took too long for this search. Its new search indexes may still be building after the deploy (this can take a while on 8M companies); try again in a few minutes. If it keeps happening, narrow the search (pick industries or countries), or use Solr.");
