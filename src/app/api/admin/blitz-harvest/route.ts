@@ -3,7 +3,8 @@ import { actorRole } from "@/lib/execution/access";
 import { harvestJobs } from "@/lib/models/harvest-job";
 import { masterCompanies } from "@/lib/models/master-company";
 import { harvestDbConfigured } from "@/lib/harvest-db";
-import { BLITZ_SEARCH_CAP, DEFAULT_CATEGORIES, DEFAULT_TARGET, MAX_TARGET, SLICES, blitzSearch, filtersFor } from "@/lib/enterprise/blitz-harvest";
+import { CATEGORY_ROOTS, summariseCategory, type CategorySlice } from "@/lib/enterprise/category-harvest";
+import { BLITZ_SEARCH_CAP, DEFAULT_CATEGORIES, DEFAULT_TARGET, MAX_TARGET, blitzSearch, filtersFor } from "@/lib/enterprise/blitz-harvest";
 import { DEFAULT_COUNTRY_DAILY_CAP, DEFAULT_COUNTRY_TARGET, MAX_COUNTRY_TARGET, MAX_EMPLOYEES, summarise, type CountrySlice } from "@/lib/enterprise/country-harvest";
 import { countryName } from "@/lib/enterprise/countries";
 
@@ -39,10 +40,12 @@ export async function GET(req: NextRequest) {
   if (!harvestDbConfigured()) return bad(NO_DB, 503);
   const HarvestJob = await harvestJobs();
   const MasterCompany = await masterCompanies();
-  const raw = await HarvestJob.find({}).select("-_id -__v -leaseUntil").sort({ key: 1 }).lean<Array<Record<string, unknown> & { label: string; mode?: string; slices?: CountrySlice[]; day?: string; usedToday?: number }>>();
-  // Country jobs carry their slice list (can be thousands); the page only needs a summary.
+  const raw = await HarvestJob.find({}).select("-_id -__v -leaseUntil").sort({ key: 1 }).lean<Array<Record<string, unknown> & { label: string; mode?: string; slices?: unknown[]; day?: string; usedToday?: number }>>();
+  // Jobs carry their slice list (can be thousands); the page only needs a summary.
   const today = new Date().toISOString().slice(0, 10);
-  const jobs = raw.map(({ slices, ...j }) => (j.mode === "country" ? { ...j, usedToday: j.day === today ? j.usedToday || 0 : 0, country: { ...summarise(slices || []) } } : j));
+  const jobs = raw.map(({ slices, ...j }) => (j.mode === "country"
+    ? { ...j, usedToday: j.day === today ? j.usedToday || 0 : 0, country: { ...summarise((slices || []) as CountrySlice[]) } }
+    : { ...j, category: slices?.length ? summariseCategory(slices as unknown as CategorySlice[], j.totalResults as number | null) : null }));
   const labels = jobs.map((j) => j.label);
   const fresh = counts && counts.key === labels.join("|") ? counts.value : null;
   const total = await MasterCompany.estimatedDocumentCount();
@@ -51,7 +54,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     workerEnabled: (process.env.BLITZ_HARVEST || "on").toLowerCase() !== "off",
     keyConfigured: !!(process.env.BLITZ_API_KEY || "").trim(),
-    slices: SLICES.length,
+    slices: CATEGORY_ROOTS,
     maxTarget: MAX_TARGET,
     master: { total, perCategory },
     jobs,
@@ -139,7 +142,9 @@ export async function POST(req: NextRequest) {
   if (action === "start") {
     // Pipeline update so startedAt keeps the first start ($min can't: a stored null sorts below any date).
     const r = await HarvestJob.updateMany(
-      { key: { $in: keys }, status: { $in: ["idle", "paused", "quota", "error"] } },
+      // "done" too: a job that finished below its target can continue (e.g. after the slicing change); one with
+      // nothing left is marked done again on its first step.
+      { key: { $in: keys }, $or: [{ status: { $in: ["idle", "paused", "quota", "error"] } }, { status: "done", $expr: { $lt: ["$fetched", "$target"] } }] },
       [{ $set: { status: "running", error: "", consecutiveErrors: 0, finishedAt: null, updatedBy: actor, startedAt: { $ifNull: ["$startedAt", "$$NOW"] } } }],
       { updatePipeline: true },
     );
@@ -171,7 +176,7 @@ export async function POST(req: NextRequest) {
   // Start a category over from the first page. Companies already stored stay; re-fetching them spends records again.
   if (action === "reset") {
     const fresh = { status: "idle", cursor: null, sliceFetched: 0, fetched: 0, inserted: 0, pages: 0, totalResults: null, error: "", consecutiveErrors: 0, startedAt: null, finishedAt: null, lastPageAt: null, updatedBy: actor };
-    const a = await HarvestJob.updateMany({ key: { $in: keys }, status: { $ne: "running" }, mode: { $ne: "country" } }, { $set: { ...fresh, slice: 0 } });
+    const a = await HarvestJob.updateMany({ key: { $in: keys }, status: { $ne: "running" }, mode: { $ne: "country" } }, { $set: { ...fresh, slice: 0, slices: [] } });
     const b = await HarvestJob.updateMany({ key: { $in: keys }, status: { $ne: "running" }, mode: "country" }, { $set: { ...fresh, slices: [], usedToday: 0, sleepUntil: null } });
     return NextResponse.json({ ok: true, reset: a.modifiedCount + b.modifiedCount });
   }

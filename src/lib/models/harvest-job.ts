@@ -10,7 +10,8 @@ const HarvestJobSchema = new Schema({
   target: { type: Number, default: 200000 },
   status: { type: String, enum: ["idle", "running", "paused", "done", "error", "quota"], default: "idle", index: true },
   cursor: { type: String, default: null },
-  // Which employee-band × sales-region slice the job is on (see SLICES in blitz-harvest); no default, so jobs
+  // Old fixed-slice progress (index into the 32 band × region slices). Category jobs now keep `slices` instead;
+  // this is only read once, to carry finished work over (category-harvest.ts). No default, so jobs
   // created before slicing are recognisable and finish their original search first.
   slice: { type: Number },
   sliceFetched: { type: Number, default: 0 },
@@ -26,7 +27,7 @@ const HarvestJobSchema = new Schema({
   finishedAt: { type: Date, default: null },
   updatedBy: { type: String, default: "" },
   // Country harvest (lib/enterprise/country-harvest.ts): every company headquartered in `country`, cut into
-  // slices that each fit Blitz's 50,000-per-search limit. Absent on category jobs.
+  // slices that each fit Blitz's 50,000-per-search limit. Absent (= category) on category jobs.
   mode: { type: String, enum: ["category", "country"], default: undefined },
   country: { type: String, default: undefined },
   minEmployees: { type: Number, default: undefined },
@@ -34,6 +35,7 @@ const HarvestJobSchema = new Schema({
   day: { type: String, default: undefined },
   usedToday: { type: Number, default: undefined },
   sleepUntil: { type: Date, default: null }, // daily limit reached: the worker skips the job until then
+  // Slices of a country or category job (see country-harvest.ts / category-harvest.ts).
   slices: { type: [Schema.Types.Mixed], default: undefined },
 }, { timestamps: true, collection: "blitz_harvest_jobs" });
 

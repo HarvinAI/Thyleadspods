@@ -22,8 +22,8 @@ export const ALL_INDUSTRIES = Array.from(new Set([...STANDARD_INDUSTRIES, "Artif
 const INDUSTRY_CHUNK = 50; // Blitz takes at most 50 values in one include
 
 // Employee-count cut points: dense at the small end, where most companies are.
-const EMP_BOUNDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000, 20000, 50000];
-const YEAR_BUCKETS: Array<[number, number]> = [[1, 1989], [1990, 1999], [2000, 2004], [2005, 2009], [2010, 2012], [2013, 2015], [2016, 2017], [2018, 2019], [2020, 2020], [2021, 2021], [2022, 2022], [2023, 2023], [2024, 2024], [2025, 2025], [2026, 9999]];
+export const EMP_BOUNDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000, 20000, 50000];
+export const YEAR_BUCKETS: Array<[number, number]> = [[1, 1989], [1990, 1999], [2000, 2004], [2005, 2009], [2010, 2012], [2013, 2015], [2016, 2017], [2018, 2019], [2020, 2020], [2021, 2021], [2022, 2022], [2023, 2023], [2024, 2024], [2025, 2025], [2026, 9999]];
 
 export type SliceState = "count" | "walk" | "split" | "done";
 export type CountrySlice = {
@@ -63,7 +63,7 @@ export function sliceLabel(s: CountrySlice): string {
   return emp + ind + yr;
 }
 
-function splitRange(lo: number, hi: number, bounds: number[]): Array<[number, number]> {
+export function splitRange(lo: number, hi: number, bounds: number[]): Array<[number, number]> {
   const cuts = Array.from(new Set([lo, ...bounds.filter((b) => b > lo && b <= hi), hi + 1])).sort((a, b) => a - b);
   let parts: Array<[number, number]> = [];
   for (let i = 0; i < cuts.length - 1; i++) parts.push([cuts[i], cuts[i + 1] - 1]);
