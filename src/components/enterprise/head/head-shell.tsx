@@ -193,7 +193,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
   }), [preset, range]);
   return (
     <HeadRangeContext.Provider value={state}>
-      <div className="fixed inset-0 flex bg-white">
+      <div className="ent-canvas fixed inset-0 flex">
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
           <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{blocked ? null : children}</HeadCornerProvider><UpgradeHost canBuy /></main>

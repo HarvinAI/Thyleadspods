@@ -199,3 +199,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tl-tile { animation: none; opacity: 0.9; }
 }
+
+.ent-canvas { background-color: #F8F8F7; }
+html[data-theme="dark"] .ent-canvas { background-color: #16181d; }

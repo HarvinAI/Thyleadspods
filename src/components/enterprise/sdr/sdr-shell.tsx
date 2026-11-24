@@ -334,7 +334,7 @@ export default function SdrShell({ children }: { children: ReactNode }) {
     router.push(href);
   };
   return (
-    <div className="fixed inset-0 flex bg-white">
+    <div className="ent-canvas fixed inset-0 flex">
       {viewing && !asAe && <HeadRail onLeave={leave} />}
       {viewing
         ? <Suspense fallback={<div className="w-60 shrink-0" />}><ViewSections viewing={viewing} onBack={() => leave(home)} /></Suspense>

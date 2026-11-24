@@ -164,7 +164,7 @@ export default function AeShell({ children }: { children: ReactNode }) {
     if (!inWorkspace) router.replace("/ae");
   }, [inWorkspace, router]);
   return (
-    <div className="fixed inset-0 flex bg-white">
+    <div className="ent-canvas fixed inset-0 flex">
       <Sidebar />
       <main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
         <WorkspaceBanner />
