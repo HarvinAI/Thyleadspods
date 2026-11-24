@@ -79,7 +79,7 @@ export function SellsToPicker({ value, onChange, disabled }: { value: string; on
   );
 }
 
-const SELLS_TO_HINT = "Select every type of customer you sell to. New lists only include companies with these business models. For example, if you sell only to B2B companies, consumer apps are excluded.";
+const SELLS_TO_HINT = "Select every customer type you sell to. New lists include only companies with these business models, so if you sell to B2B companies, consumer apps are excluded.";
 
 function Group({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
@@ -100,23 +100,23 @@ export function CompanyFields({ value, onChange, companyName, error, sellsToErro
     <div>
       <Group title="The business" sub={own ? `About your own business${companyName ? ` (${companyName})` : ""}, not the companies you sell to.` : `About ${who} itself, not the companies it sells to.`}>
         <div className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-5">
-          <Area required label={`What does ${who} do?`} hint="Products or services in a sentence or two." value={value.overview} onChange={set("overview")} error={error} disabled={disabled}
+          <Area required label={`What does ${who} do?`} hint="Describe your core product or service in one or two sentences." value={value.overview} onChange={set("overview")} error={error} disabled={disabled}
             placeholder="We run an outbound sales platform that books meetings for B2B teams." />
-          <Area label="What does it sell, and to whom?" hint="The offer and the buyer." value={value.products} onChange={set("products")} rows={3} disabled={disabled}
+          <Area label="What does it sell, and to whom?" hint="Your main offer and the buyers it serves." value={value.products} onChange={set("products")} rows={3} disabled={disabled}
             placeholder="Managed SDR service and a target account list builder for mid-market SaaS and fintech companies." />
         </div>
         <Field required label={`Business model: who are ${own ? "your" : "its"} customers? Select all that apply`} hint={SELLS_TO_HINT} error={sellsToError}>
           <SellsToPicker value={value.sellsTo} onChange={set("sellsTo")} disabled={disabled} />
         </Field>
       </Group>
-      <Group title="People to target" sub="Who to reach and who responds. Harvin uses this to find the right people at every company.">
+      <Group title="People to target" sub="The roles and titles Harvin prioritizes when finding contacts at each account.">
         <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
           <Area label="Who to reach out to" hint="Roles, functions or departments." value={value.leadTargets} onChange={set("leadTargets")} disabled={disabled}
             placeholder="Heads of Sales and Marketing, Founders, RevOps leaders" />
-          <Area label="Titles that reply most" hint="Best-performing titles, most responsive first." value={value.topTitles} onChange={set("topTitles")} disabled={disabled}
+          <Area label="Titles that reply most" hint="Your highest-converting titles, most responsive first." value={value.topTitles} onChange={set("topTitles")} disabled={disabled}
             placeholder={"VP Sales\nHead of Growth\nFounder"} />
         </div>
-        <Field label="Seniority" hint="Select every level you sell to.">
+        <Field label="Seniority" hint="Select every seniority level you sell to.">
           <div className="flex flex-wrap gap-2">
             {SENIORITY.map((lvl) => {
               const list = value.seniority.split(",").map((x) => x.trim()).filter(Boolean);
@@ -135,16 +135,16 @@ export function CompanyFields({ value, onChange, companyName, error, sellsToErro
           <Area label="Where they're based" hint="Countries or regions." value={value.leadRegions} onChange={set("leadRegions")} rows={2} placeholder="India, United States, Singapore" disabled={disabled} />
           <Area label="Who to avoid" hint="Titles or roles that never convert." value={value.leadAvoid} onChange={set("leadAvoid")} rows={2} placeholder="Interns, recruiters, junior engineers" disabled={disabled} />
         </div>
-        <Area label="What gets them to reply" hint="Pain points, offers or messages that work best." value={value.pitch} onChange={set("pitch")} rows={2} disabled={disabled}
+        <Area label="What gets them to reply" hint="The pain points, offers and messages that earn the most replies." value={value.pitch} onChange={set("pitch")} rows={2} disabled={disabled}
           placeholder="Pipeline coverage before quarter-end; 15+ meetings a month without hiring SDRs" />
       </Group>
-      <Group title="Deal history" sub="Helps Harvin tell good fits from bad ones.">
+      <Group title="Deal history" sub="Won and lost deals teach Harvin what a strong fit looks like.">
         <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
           <Area label="Deals won" hint="Customers converted and what they share." value={value.won} onChange={set("won")} disabled={disabled} placeholder="Acme, Globex: Series B+ SaaS with 200–2,000 employees." />
           <Area label="Deals lost" hint="Companies that didn't convert, and why." value={value.lost} onChange={set("lost")} disabled={disabled} placeholder="Startups under 20 people; too small for outbound." />
         </div>
       </Group>
-      <Group title="Never recommend" sub="Domains, one per line. Lists built for this company exclude them.">
+      <Group title="Never recommend" sub="Companies that are always excluded from lists built for this profile. Add one domain per line.">
         <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
           <Area label="Active customers" hint="Domains only, one per line." value={value.clients} onChange={set("clients")} rows={4} placeholder={"acme.com\nglobex.com"} disabled={disabled} />
           <Area label="Do Not Contact" hint="Domains only, one per line." value={value.dnc} onChange={set("dnc")} rows={4} placeholder={"competitor.com\noldpartner.com"} disabled={disabled} />
@@ -166,26 +166,26 @@ type FieldDef = { k: keyof CompanyCtx; label: string; hint?: string; placeholder
 type SectionDef = { key: string; title: string; sub: string; icon: LucideIcon; wide?: boolean; fields: FieldDef[] };
 
 const SECTIONS: SectionDef[] = [
-  { key: "business", title: "The business", sub: "What the company does and what it sells", icon: Briefcase, wide: true, fields: [
+  { key: "business", title: "The business", sub: "What the company does, what it sells and who buys it", icon: Briefcase, wide: true, fields: [
     { k: "overview", label: "What it does", placeholder: "We run an outbound sales platform that books meetings for B2B teams.", rows: 3 },
     { k: "products", label: "What it sells, and to whom", placeholder: "Managed SDR service and a target account list builder for mid-market SaaS and fintech companies.", rows: 3 },
-    { k: "sellsTo", label: "Business model (who its customers are)", hint: "Select all that apply. New lists only include these.", placeholder: "", kind: "choice", full: true },
+    { k: "sellsTo", label: "Business model (who its customers are)", hint: "Select all that apply. New lists include only these.", placeholder: "", kind: "choice", full: true },
   ] },
-  { key: "people", title: "People to target", sub: "Who Harvin looks for at every company", icon: Users, fields: [
+  { key: "people", title: "People to target", sub: "The roles and titles Harvin prioritizes at each account", icon: Users, fields: [
     { k: "leadTargets", label: "Who to reach out to", hint: "Roles, functions or departments.", placeholder: "Heads of Sales and Marketing, Founders, RevOps leaders" },
-    { k: "topTitles", label: "Titles that reply most", hint: "Most responsive first.", placeholder: "VP Sales\nHead of Growth\nFounder" },
+    { k: "topTitles", label: "Titles that reply most", hint: "Highest-converting titles first.", placeholder: "VP Sales\nHead of Growth\nFounder" },
     { k: "seniority", label: "Seniority", placeholder: "", kind: "chips" },
     { k: "leadRegions", label: "Where they're based", placeholder: "India, United States, Singapore", rows: 2 },
     { k: "leadAvoid", label: "Who to avoid", placeholder: "Interns, recruiters, junior engineers", rows: 2 },
     { k: "pitch", label: "What gets them to reply", placeholder: "Pipeline coverage before quarter-end", rows: 2 },
   ] },
-  { key: "deals", title: "Deal history", sub: "Helps Harvin tell good fits from bad ones", icon: Trophy, fields: [
-    { k: "won", label: "Deals won", hint: "Customers converted and what they share.", placeholder: "Acme, Globex: Series B+ SaaS with 200–2,000 employees." },
-    { k: "lost", label: "Deals lost", hint: "Companies that didn't convert, and why.", placeholder: "Startups under 20 people; too small for outbound." },
+  { key: "deals", title: "Deal history", sub: "Won and lost deals that define a strong fit", icon: Trophy, fields: [
+    { k: "won", label: "Deals won", hint: "Customers you closed and what they have in common.", placeholder: "Acme, Globex: Series B+ SaaS with 200–2,000 employees." },
+    { k: "lost", label: "Deals lost", hint: "Companies that didn't close, and why.", placeholder: "Startups under 20 people; too small for outbound." },
   ] },
-  { key: "never", title: "Never recommend", sub: "Lists built for this company exclude these", icon: ShieldBan, fields: [
-    { k: "clients", label: "Active customers", hint: "Company domains only, one per line.", placeholder: "acme.com\nglobex.com", rows: 4, kind: "list" },
-    { k: "dnc", label: "Do Not Contact", hint: "Company domains only, one per line.", placeholder: "competitor.com\noldpartner.com", rows: 4, kind: "list" },
+  { key: "never", title: "Never recommend", sub: "Companies always excluded from this profile's lists", icon: ShieldBan, fields: [
+    { k: "clients", label: "Active customers", hint: "One company domain per line.", placeholder: "acme.com\nglobex.com", rows: 4, kind: "list" },
+    { k: "dnc", label: "Do Not Contact", hint: "One company domain per line.", placeholder: "competitor.com\noldpartner.com", rows: 4, kind: "list" },
   ] },
 ];
 

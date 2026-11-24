@@ -9,13 +9,13 @@ import { useToast } from "@/components/enterprise/sdr/accounts/ui";
 import { openCheckout } from "@/components/billing/razorpay-checkout";
 import { CREDIT_RULES_TEXT, PLAN_TIERS, PREVIEW_COMPANIES, tierOfKey } from "@/lib/enterprise/pricing";
 
-type Plan = { id: string; name: string; description: string; interval: "monthly" | "yearly"; price: number; usdPrice?: number; credits: number; seats: number; features: string[]; highlight: boolean; tier?: string };
-type Pack = { id: string; name: string; credits: number; price: number; months?: number };
-type Snap = { name: string; interval: string; price: number; credits: number; seats: number; currency?: string; tier?: string };
+type Plan = { id: string; name: string; description: string; interval: "monthly" | "yearly"; price: number; usdPrice?: number; chargePrice?: number; credits: number; seats: number; features: string[]; highlight: boolean; tier?: string };
+type Pack = { id: string; name: string; credits: number; price: number; chargePrice?: number; months?: number };
+type Snap = { name: string; interval: string; price: number; credits: number; seats: number; currency?: string; usdPrice?: number; tier?: string };
 type Sub = { id: string; planId: string; plan: Snap; status: string; cancelAtEnd: boolean; currentStart: string | null; currentEnd: string | null; pendingPlanId?: string; pendingPlan?: Snap | null; prepaid?: boolean };
 type Lot = { id: string; source: string; credits: number; left: number; expiresAt: string };
 type Summary = {
-  configured: boolean; mode: "test" | "live"; keyId: string; seats: number; companyName: string; currency: string; fx: { rate: number; at: string | null } | null; tier: string;
+  configured: boolean; mode: "test" | "live"; keyId: string; seats: number; companyName: string; currency: string; chargeCurrency?: string; fx: { rate: number; at: string | null } | null; tier: string;
   wallet: { monthlyAllowance: number; allowanceLeft: number; rolloverLeft?: number; topupLeft: number; permanentLeft?: number; packsLeft?: number; lots?: Lot[]; freeReveals?: number; balance: number };
   subscription: Sub | null; plans: Plan[]; packs: Pack[]; payer: { name: string; email: string };
 };
@@ -143,7 +143,8 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
   const sub = data.subscription;
   const st = sub ? STATUS[sub.status] || { label: sub.status, tone: "bg-slate-50 text-slate-600 border-slate-200" } : null;
   const canPay = data.configured;
-  const cur = data.currency || "USD";
+  const cur = "USD";
+  const inr = data.chargeCurrency === "INR";
   const tier = tierOfKey(data.tier);
   const free = tier.key === "free";
   const w = data.wallet;
@@ -155,7 +156,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="pb-6">
-      <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Account and billing</button>
+      <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Account &amp; billing</button>
       <div className="mb-5">
         <h3 className="text-[24px] font-bold text-slate-900">Plans and credits</h3>
         <p className="text-[14px] text-slate-500 mt-1">Every paid plan includes unlimited seats. You only pay for the data Harvin finds{data.companyName ? `, for ${data.companyName}` : ""}.</p>
@@ -180,7 +181,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
           <p className="mt-2 text-[22px] font-semibold text-slate-900">{sub ? sub.plan.name : tier.name}</p>
           {sub ? (
             <>
-              <p className="text-[13.5px] text-slate-500">{money(sub.plan.price, sub.plan.currency || "USD")} / {sub.plan.interval === "yearly" ? "year" : "month"}</p>
+              <p className="text-[13.5px] text-slate-500">{sub.plan.usdPrice != null ? money(sub.plan.usdPrice, "USD") : money(sub.plan.price, sub.plan.currency || "USD")} / {sub.plan.interval === "yearly" ? "year" : "month"}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {st && <span className={cx("inline-flex h-6 items-center rounded-full border px-2.5 text-[11.5px] font-semibold", st.tone)}>{sub.cancelAtEnd ? "Cancels at period end" : st.label}</span>}
                 {sub.currentEnd && <span className="text-[12.5px] text-slate-500">{sub.cancelAtEnd || sub.prepaid ? "Ends" : "Renews"} {day(sub.currentEnd)}</span>}
@@ -228,7 +229,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
         <div>
           <h2 className="text-[18px] font-semibold text-slate-900">Plans</h2>
           <p className="text-[13.5px] text-slate-500">Monthly credits roll over for one month. Changes apply from your next billing date.</p>
-          {cur === "INR" && data.fx && <p className="mt-1 text-[12.5px] text-slate-500">Prices in Indian rupees, converted from US dollars at today&apos;s rate (US$1 = {money(data.fx.rate, "INR", true)}).</p>}
+          {inr && data.fx && <p className="mt-1 text-[12.5px] text-slate-500">Prices are in US dollars. You pay in Indian rupees at today&apos;s rate (US$1 = {money(data.fx.rate, "INR", true)}), and your invoice is issued in INR.</p>}
         </div>
         {hasYearly && (
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
@@ -259,7 +260,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
                 <span className="text-[34px] font-bold leading-none tracking-tight text-slate-900">{money(Math.round(monthlyOf(p) * 100) / 100, cur)}</span>
                 <span className="text-[13.5px] font-medium text-slate-500">/ month</span>
               </p>
-              <p className="mt-1 text-[12.5px] text-slate-500 tabular-nums">{p.interval === "yearly" ? `${money(p.price, cur)} billed yearly` : "billed monthly"}</p>
+              <p className="mt-1 text-[12.5px] text-slate-500 tabular-nums">{p.interval === "yearly" ? `${money(p.price, cur)} billed yearly` : "billed monthly"}{inr && p.chargePrice ? ` · ${money(p.chargePrice, "INR")} at checkout` : ""}</p>
               <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-lg bg-[var(--primary-light)] px-2.5 py-1 text-[13px] font-semibold text-[var(--primary)] tabular-nums">
                 <Coins size={14} />{creditsLine(p)}
               </p>
@@ -309,6 +310,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-light)] text-[var(--primary)]"><Coins size={17} /></span>
               <p className="mt-4 text-[26px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">{p.credits.toLocaleString()}</p>
               <p className="mt-1 text-[13px] text-slate-500">credits · last {p.months || 12} months</p>
+              {inr && p.chargePrice ? <p className="mt-0.5 text-[12px] text-slate-400 tabular-nums">{money(p.chargePrice, "INR")} at checkout</p> : null}
               <button type="button" disabled={!canPay || !!busy} onClick={() => void buyPack(p)}
                 className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 text-[13.5px] font-semibold text-slate-900 transition hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:bg-transparent disabled:hover:text-slate-900">
                 {busy === `pack:${p.id}` && <Loader2 size={14} className="animate-spin" />}Buy · {money(p.price, cur)}

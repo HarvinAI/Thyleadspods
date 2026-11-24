@@ -123,7 +123,7 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
         <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Users size={15} /></span>
         <div className="flex-1 min-w-[200px]">
           <p className="text-[14px] font-semibold text-slate-900">Team credits</p>
-          <p className="text-[12px] text-slate-500">{on ? "Members can use only the credits you assign. The rest stay with you." : "Everyone draws from the shared team balance."}</p>
+          <p className="text-[12px] text-slate-500">{on ? "Members can spend only the credits you assign them. Admins can use the full team balance." : "Everyone draws from the shared team balance."}</p>
         </div>
         <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 cursor-pointer select-none">
           <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="peer sr-only" />
@@ -136,7 +136,7 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
           <div className="grid grid-cols-3 gap-3 px-4 py-3 border-b border-slate-100 text-[12.5px]">
             <div><p className="text-slate-500">Team total</p><p className="text-[18px] font-bold text-slate-900 tabular-nums">{team.total.toLocaleString()}</p></div>
             <div><p className="text-slate-500">Assigned to members</p><p className="text-[18px] font-bold text-slate-900 tabular-nums">{assigned.toLocaleString()}</p></div>
-            <div><p className="text-slate-500">Yours</p><p className={cx("text-[18px] font-bold tabular-nums", yours < 0 ? "text-rose-600" : "text-[#C94C1E]")}>{yours.toLocaleString()}</p></div>
+            <div><p className="text-slate-500">Unassigned</p><p className={cx("text-[18px] font-bold tabular-nums", yours < 0 ? "text-rose-600" : "text-[#C94C1E]")}>{yours.toLocaleString()}</p></div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] min-w-[520px]">

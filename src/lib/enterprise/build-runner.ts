@@ -331,7 +331,6 @@ export async function shortMessageFor(run: Run, n: number): Promise<string> {
   const scope = await scopeFor(run.companyId, run.actor || "").catch(() => "" as const);
   const who = run.actorName || run.actor || "The person who created this list";
   if (scope === "member") return `${who} ran out of the credits assigned to them by your admin, so ${what}. An admin can assign ${who} more credits in Settings, then use Enrich more columns to fill them.`;
-  if (scope === "head") return `The credits not assigned to team members ran out, so ${what}. Credits assigned to members are kept for them. Free up or add credits in Settings, then use Enrich more columns to fill them.`;
   return `Your team ran out of credits, so ${what}. Add credits, then use Enrich more columns to fill them.`;
 }
 

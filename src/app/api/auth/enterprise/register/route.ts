@@ -23,10 +23,11 @@ export async function POST(req: NextRequest) {
   const password = String(body.password || "");
   const companyName = String(body.companyName || "").trim();
   const website = normalizeDomain(String(body.website || ""));
-  const market = body.market === "international" ? "international" : "domestic";
+  const typedCountry = String(body.country || "").trim().slice(0, 80);
+  const market = /^india$/i.test(typedCountry) || (!typedCountry && body.market !== "international") ? "domestic" : "international";
   const typedGstin = market === "domestic" ? cleanGstin(String(body.gstin || "")) : "";
   const gstin = isGstin(typedGstin) ? typedGstin : "";
-  const country = market === "domestic" ? "India" : String(body.country || "").trim().slice(0, 80);
+  const country = market === "domestic" ? "India" : typedCountry;
 
   if (!name || !email || !password || !companyName || !website) {
     return NextResponse.json({ error: "Name, work email, company, company website and password are all required" }, { status: 400 });
@@ -59,8 +60,8 @@ export async function POST(req: NextRequest) {
 
   const invited = !!existing && !!String(existing.inviteToken || "").trim() && !!String(existing.companyId || "").trim();
   if (!invited) {
-    if (market === "international" && (!country || /^india$/i.test(country))) {
-      return NextResponse.json({ error: country ? "For a company in India, choose the India sign-up" : "Please enter your country" }, { status: 400 });
+    if (market === "international" && !country) {
+      return NextResponse.json({ error: "Select your country" }, { status: 400 });
     }
   }
   const prior = existing?.companyId ? await companyById(String(existing.companyId)) : null;

@@ -2,12 +2,12 @@
 
 import { withBase } from "@/lib/base-path";
 import { useState, useRef, useEffect } from "react";
-import { AlertCircle, Check, Eye, EyeOff, ArrowLeft, Loader2, CheckCircle2, Mail } from "lucide-react";
+import { AlertCircle, Check, Eye, EyeOff, ArrowLeft, Loader2, CheckCircle2, ChevronDown, Mail } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { GoogleLogin } from "@react-oauth/google";
 import { HARVIN_LOGO } from "@/lib/base-path";
 
-const COUNTRIES = ["United States", "United Kingdom", "Canada", "Australia", "Singapore", "United Arab Emirates", "Saudi Arabia", "Germany", "France", "Netherlands", "Ireland", "Spain", "Italy", "Sweden", "Switzerland", "Israel", "Japan", "South Korea", "Indonesia", "Malaysia", "Philippines", "Vietnam", "Thailand", "Hong Kong", "New Zealand", "South Africa", "Nigeria", "Kenya", "Egypt", "Brazil", "Mexico", "Argentina", "Chile", "Colombia", "Bangladesh", "Sri Lanka", "Nepal", "Pakistan", "Qatar", "Kuwait", "Bahrain", "Oman"];
+const COUNTRIES = ["India", "United States", "United Kingdom", "Canada", "Australia", "Singapore", "United Arab Emirates", "Saudi Arabia", "Germany", "France", "Netherlands", "Ireland", "Spain", "Italy", "Sweden", "Switzerland", "Israel", "Japan", "South Korea", "Indonesia", "Malaysia", "Philippines", "Vietnam", "Thailand", "Hong Kong", "New Zealand", "South Africa", "Nigeria", "Kenya", "Egypt", "Brazil", "Mexico", "Argentina", "Chile", "Colombia", "Bangladesh", "Sri Lanka", "Nepal", "Pakistan", "Qatar", "Kuwait", "Bahrain", "Oman", "Other"];
 
 type View = "login" | "register" | "forgot" | "otp" | "reset" | "success";
 
@@ -101,7 +101,6 @@ export default function LoginPage() {
   const signupKind: "agency" | "enterprise" = "enterprise";
   const [companyName, setCompanyName] = useState("");
   const [website, setWebsite] = useState("");
-  const [market, setMarket] = useState<"domestic" | "international">("domestic");
   const [country, setCountry] = useState("");
   const [countdown, setCountdown] = useState(0);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -145,8 +144,7 @@ export default function LoginPage() {
     const isEnterprise = signupKind === "enterprise";
     if (isEnterprise && !companyName.trim()) { setError("Enter your company name."); return; }
     if (isEnterprise && !/^(https?:\/\/)?(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(website.trim())) { setError("Enter a valid company website, such as abc.com."); return; }
-    if (isEnterprise && market === "international" && !country.trim()) { setError("Enter your country."); return; }
-    if (isEnterprise && market === "international" && /^india$/i.test(country.trim())) { setError("For companies based in India, select India above."); return; }
+    if (isEnterprise && !country.trim()) { setError("Select your country."); return; }
     if (password !== confirmPassword) { setError("Passwords don't match."); return; }
     if (password.length < minPasswordLen) { setError(`Password must be at least ${minPasswordLen} characters.`); return; }
     if (!agreed) { setError("Agree to the Terms of Use and Privacy Policy to continue."); return; }
@@ -155,7 +153,7 @@ export default function LoginPage() {
       const res = await fetch(isEnterprise ? "/api/auth/enterprise/register" : "/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isEnterprise ? { name, email, password, companyName, website: website.trim(), market, country: market === "domestic" ? "India" : country.trim(), agreed } : { name, email, password, agreed }),
+        body: JSON.stringify(isEnterprise ? { name, email, password, companyName, website: website.trim(), market: /^india$/i.test(country.trim()) ? "domestic" : "international", country: country.trim(), agreed } : { name, email, password, agreed }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error); setLoading(false); return; }
@@ -430,18 +428,6 @@ export default function LoginPage() {
                     </div>
                   )}
 
-                  {signupKind === "enterprise" && (
-                    <div role="radiogroup" aria-label="Where is your company based?" className="grid grid-cols-2 gap-1 rounded-xl bg-[#F7F7F9] p-1">
-                      {([["domestic", "India", "Billed in INR"], ["international", "International", "Outside India"]] as const).map(([k, title, sub]) => (
-                        <button key={k} type="button" role="radio" aria-checked={market === k} onClick={() => { setMarket(k); setError(""); }}
-                          className={`rounded-lg px-3 py-2 text-left transition-all ${market === k ? "bg-white shadow-sm ring-1 ring-[#C94C1E]/30" : "hover:bg-white/60"}`}>
-                          <span className={`block text-[13.5px] font-semibold ${market === k ? "text-[#C94C1E]" : "text-slate-700"}`}>{title}</span>
-                          <span className="block text-[11.5px] text-slate-500">{sub}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
                   <div className={signupKind === "enterprise" ? "grid grid-cols-2 gap-3" : ""}>
                     <div className="space-y-1.5">
                       <label className={labelClass}>Full name</label>
@@ -458,18 +444,22 @@ export default function LoginPage() {
 
                   {signupKind === "enterprise" && (
                     <div className="space-y-1.5">
-                      <label className={labelClass}>Company website</label>
-                      <input type="text" inputMode="url" autoComplete="url" value={website} onChange={(e) => setWebsite(e.target.value)} className={inputClass} placeholder="abctechnologies.com" required />
+                      <label className={labelClass}>Country</label>
+                      <div className="relative">
+                        <select value={country} onChange={(e) => { setCountry(e.target.value); setError(""); }} autoComplete="country-name" required
+                          className={`${inputClass} appearance-none pr-10 ${country ? "" : "text-slate-400"}`}>
+                          <option value="" disabled>Select your country</option>
+                          {COUNTRIES.map((c) => <option key={c} value={c} className="text-slate-900">{c}</option>)}
+                        </select>
+                        <ChevronDown size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      </div>
                     </div>
                   )}
 
-                  {signupKind === "enterprise" && market === "international" && (
+                  {signupKind === "enterprise" && (
                     <div className="space-y-1.5">
-                      <label className={labelClass}>Country</label>
-                      <input type="text" autoComplete="country-name" list="signup-countries" value={country} onChange={(e) => setCountry(e.target.value)} className={inputClass} placeholder="United States" required />
-                      <datalist id="signup-countries">
-                        {COUNTRIES.map((c) => <option key={c} value={c} />)}
-                      </datalist>
+                      <label className={labelClass}>Company website</label>
+                      <input type="text" inputMode="url" autoComplete="url" value={website} onChange={(e) => setWebsite(e.target.value)} className={inputClass} placeholder="abctechnologies.com" required />
                     </div>
                   )}
 

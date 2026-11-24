@@ -16,7 +16,7 @@ type Summary = {
   configured: boolean; mode: string; seats: number; companyName: string; currency?: string;
   wallet: { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; rolloverLeft?: number; packsLeft?: number; permanentLeft?: number; lots?: Array<{ id: string; left: number; expiresAt: string; source: string }>; freeReveals?: number };
   tier?: string;
-  subscription: { planId: string; plan: { name: string; interval: string; price: number; credits: number; seats: number; currency?: string }; status: string; cancelAtEnd: boolean; currentEnd: string | null } | null;
+  subscription: { planId: string; plan: { name: string; interval: string; price: number; credits: number; seats: number; currency?: string; usdPrice?: number }; status: string; cancelAtEnd: boolean; currentEnd: string | null } | null;
   currentPlan: { name: string; description: string; features: string[]; credits: number; seats: number } | null;
   payments: Payment[]; address: Address | null; paymentMethod: Instrument | null; payer: { name: string; email: string };
 };
@@ -209,7 +209,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                 <p className="text-[12px] font-medium uppercase tracking-wide text-slate-500">Current plan</p>
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h4 className="text-[26px] leading-tight font-bold text-slate-900">{planName}</h4>
-                  <p className="whitespace-nowrap text-[18px] font-semibold text-slate-900 tabular-nums">{money(sub ? sub.plan.price : 0, sub?.plan.currency || data.currency || "USD")}<span className="text-[13px] font-medium text-slate-500"> / {per}</span></p>
+                  <p className="whitespace-nowrap text-[18px] font-semibold text-slate-900 tabular-nums">{!sub ? money(0, "USD") : sub.plan.usdPrice != null ? money(sub.plan.usdPrice, "USD") : money(sub.plan.price, sub.plan.currency || "USD")}<span className="text-[13px] font-medium text-slate-500"> / {per}</span></p>
                 </div>
                 {blurb && <p className="mt-1 text-[13.5px] text-slate-500">{blurb}</p>}
               </div>
@@ -296,7 +296,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                 <div>
                   <span className="mx-auto w-10 h-10 rounded-full bg-slate-100 text-slate-400 grid place-items-center"><FileText size={18} /></span>
                   <p className="mt-2 text-[13.5px] font-medium text-slate-700">No payments yet</p>
-                  <p className="text-[12.5px] text-slate-500">Your receipts will appear here after your first payment.</p>
+                  <p className="text-[12.5px] text-slate-500">Your invoices will appear here after your first payment.</p>
                 </div>
               </div>
             ) : (
@@ -372,10 +372,10 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                       {(a.line1 || a.line2) && <span className="block">{[a.line1, a.line2].filter(Boolean).join(", ")}</span>}
                       {[a.city, a.state, a.pincode, a.country].some(Boolean) && <span className="block">{[a.city, a.state].filter(Boolean).join(", ")}{a.pincode ? ` – ${a.pincode}` : ""}{a.country ? `${a.city || a.state || a.pincode ? ", " : ""}${a.country}` : ""}</span>}
                       {a.gstin && <span className="block">GSTIN {a.gstin}</span>}
-                      {!a.line1 && <span className="mt-1 block text-[12.5px] text-amber-700">Add a street address to show it on your receipts.</span>}
+                      {!a.line1 && <span className="mt-1 block text-[12.5px] text-amber-700">Add a street address to show it on your invoices.</span>}
                     </p>
                   ) : (
-                    <p className="mt-0.5 text-[13px] text-slate-500">Add your address and GSTIN to show them on your receipts.</p>
+                    <p className="mt-0.5 text-[13px] text-slate-500">Add your address and GSTIN to show them on your invoices.</p>
                   )}
                 </div>
                 <button type="button" onClick={() => setEditAddr(a ? { ...EMPTY_ADDRESS, ...a } : { ...EMPTY_ADDRESS, name: data.payer?.name || fallbackName, company: data.companyName, email: data.payer?.email || "" })}

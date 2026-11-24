@@ -95,7 +95,8 @@ const sumLots = (p: Parts) => p.lots.reduce((n, l) => n + l.n, 0);
 
 export async function spendTeam(companyId: string, amount: number): Promise<SpendResult> {
   const fail: SpendResult = { ok: false, fromAllowance: 0, fromTopup: 0, parts: NO_PARTS };
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 25; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 10 + Math.random() * 40 * Math.min(i, 6)));
     const w = await housekeep(companyId);
     if (!w) return fail;
     const p = plan(w, amount);

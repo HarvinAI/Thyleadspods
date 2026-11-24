@@ -36,7 +36,7 @@ export async function availableFor(companyId: string, actor: string, balance: nu
     const a = state.allocs.find((x) => x.email === e);
     return a ? Math.max(0, Math.min(leftOf(a), balance)) : 0;
   }
-  return Math.max(0, balance - reservedOf(state));
+  return balance;
 }
 
 export async function scopeFor(companyId: string, actor: string): Promise<"member" | "head" | ""> {
@@ -57,7 +57,7 @@ export async function reserveFor(companyId: string, actor: string, amount: numbe
     );
     return r.modifiedCount === 1;
   }
-  return balance - reservedOf(state) >= amount;
+  return balance >= amount;
 }
 
 export async function releaseFor(companyId: string, actor: string, amount: number): Promise<void> {

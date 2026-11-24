@@ -52,7 +52,7 @@ export const PLAN_TIERS: PlanTier[] = [
   {
     key: "starter", name: "Starter", monthlyUsd: 99, annualUsd: 79, credits: 5_000, profiles: 1, seats: null, features: STARTER,
     blurb: "Everything one person needs to build and work a list each month.", bestFor: "One SDR or founder, or a small team working one market",
-    inclusions: ["Unlimited seats", "Full research and Company Fit", "People Search & Contacts", "Data Enrichment (upload lists)", "CSV export"],
+    inclusions: ["1 Company Profile", "Unlimited seats", "Full research and Company Fit", "People Search & Contacts", "Data Enrichment (upload lists)", "CSV export"],
   },
   {
     key: "growth", name: "Growth", monthlyUsd: 349, annualUsd: 279, credits: 20_000, profiles: 3, seats: null, features: GROWTH, highlight: true,

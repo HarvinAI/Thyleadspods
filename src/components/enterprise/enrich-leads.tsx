@@ -65,36 +65,52 @@ async function runJob(actor: string, tasks: Task[], startBalance: number | null,
   let i = 0;
   let lastBalance: number | null = startBalance;
   const bump = (fn: (j: Job) => Job) => { if (job) setJob(fn({ ...job, found: { ...job.found } })); };
+  const attempt = async (t: Task): Promise<Outcome> => {
+    try {
+      const r = await fetch("/api/enterprise/reveal", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, kind: t.kind, projectId: t.lead.projectId || "", contact: t.contact }),
+      });
+      const j = await r.json().catch(() => null) as { status?: string; value?: string; balance?: number } | null;
+      if (typeof j?.balance === "number") { lastBalance = j.balance; announceBalance(j.balance); }
+      if (j?.status === "revealed") { publishReveal(t.key, t.kind, "revealed", j.value || ""); return "found"; }
+      if (j?.status === "pending") { publishReveal(t.key, t.kind, "pending", ""); return "pending"; }
+      if (j?.status === "not_found") { publishReveal(t.key, t.kind, "not_found", ""); return "not_found"; }
+      if (j?.status === "no_credits") { publishReveal(t.key, t.kind, "no_credits", ""); return "no_credits"; }
+    } catch { }
+    return "error";
+  };
+  const record = (t: Task, outcome: Outcome) => bump((j) => ({
+    ...j, done: j.done + 1,
+    found: outcome === "found" ? { ...j.found, [t.kind]: j.found[t.kind] + 1 } : j.found,
+    missing: j.missing + (outcome === "not_found" || outcome === "pending" ? 1 : 0),
+    noCredits: j.noCredits + (outcome === "no_credits" ? 1 : 0),
+    skipped: j.skipped + (outcome === "error" ? 1 : 0),
+    spent: startBalance != null && lastBalance != null ? Math.max(0, startBalance - lastBalance) : j.spent,
+  }));
+  const retry: Task[] = [];
   const work = async () => {
     while (i < tasks.length) {
       const t = tasks[i++];
       if (job?.stop) { publishReveal(t.key, t.kind, "idle", ""); bump((j) => ({ ...j, done: j.done + 1, skipped: j.skipped + 1 })); continue; }
-      let outcome: Outcome = "error";
       publishReveal(t.key, t.kind, "loading", "");
-      try {
-        const r = await fetch("/api/enterprise/reveal", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ actor, kind: t.kind, projectId: t.lead.projectId || "", contact: t.contact }),
-        });
-        const j = await r.json().catch(() => null) as { status?: string; value?: string; balance?: number } | null;
-        if (typeof j?.balance === "number") { lastBalance = j.balance; announceBalance(j.balance); }
-        if (j?.status === "revealed") { outcome = "found"; publishReveal(t.key, t.kind, "revealed", j.value || ""); }
-        else if (j?.status === "pending") { outcome = "pending"; publishReveal(t.key, t.kind, "pending", ""); }
-        else if (j?.status === "not_found") { outcome = "not_found"; publishReveal(t.key, t.kind, "not_found", ""); }
-        else if (j?.status === "no_credits") { outcome = "no_credits"; publishReveal(t.key, t.kind, "no_credits", ""); }
-        else publishReveal(t.key, t.kind, "error", "");
-      } catch { publishReveal(t.key, t.kind, "error", ""); }
-      bump((j) => ({
-        ...j, done: j.done + 1,
-        found: outcome === "found" ? { ...j.found, [t.kind]: j.found[t.kind] + 1 } : j.found,
-        missing: j.missing + (outcome === "not_found" || outcome === "pending" ? 1 : 0),
-        noCredits: j.noCredits + (outcome === "no_credits" ? 1 : 0),
-        skipped: j.skipped + (outcome === "error" ? 1 : 0),
-        spent: startBalance != null && lastBalance != null ? Math.max(0, startBalance - lastBalance) : j.spent,
-      }));
+      const outcome = await attempt(t);
+      if (outcome === "error") { publishReveal(t.key, t.kind, "queued", ""); retry.push(t); continue; }
+      record(t, outcome);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, tasks.length) }, work));
+  await Promise.all(Array.from({ length: Math.min(3, tasks.length) }, work));
+  for (const t of retry) {
+    if (job?.stop) { publishReveal(t.key, t.kind, "idle", ""); bump((j) => ({ ...j, done: j.done + 1, skipped: j.skipped + 1 })); continue; }
+    publishReveal(t.key, t.kind, "loading", "");
+    let outcome: Outcome = "error";
+    for (let n = 0; n < 3 && outcome === "error"; n++) {
+      if (n > 0) await new Promise((r) => setTimeout(r, 2000 * n));
+      outcome = await attempt(t);
+    }
+    if (outcome === "error") publishReveal(t.key, t.kind, "error", "");
+    record(t, outcome);
+  }
   bump((j) => ({ ...j, status: "done" }));
   onDone?.();
 }

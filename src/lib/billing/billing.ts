@@ -7,6 +7,7 @@ import { walletOf } from "@/lib/enterprise/reveal";
 import { addLot, setBillingAllowance, setCalendarAllowance } from "@/lib/enterprise/wallet";
 import { CREDIT_PACK, PAID_TIERS, PLAN_TIERS, type TierKey } from "@/lib/enterprise/pricing";
 import { BILLING_CURRENCY } from "@/lib/billing/currency";
+import { sellerFor } from "@/lib/billing/seller";
 import { cleanGstin, isGstin, stateFromGstin } from "@/lib/billing/gstin";
 import { inrFromUsd, usdToInr } from "@/lib/billing/fx";
 import { canUse, setTier, tierFor } from "@/lib/enterprise/free-plan";
@@ -78,7 +79,7 @@ export function paymentOut(p: PaymentDoc) {
   };
 }
 
-const CATALOG_VERSION = "catalog:harvin-2026-11-16";
+const CATALOG_VERSION = "catalog:harvin-2026-11-24";
 let catalogReady: Promise<void> | null = null;
 
 export function ensureCatalog(): Promise<void> {
@@ -229,11 +230,11 @@ export async function summaryFor(companyId: string) {
   const k = rzpKeys();
   const ctx = await pricingFor(companyId).catch(() => ({ currency: "USD", rate: 1, rateAt: null }) as PriceCtx);
   return {
-    configured: k.configured, mode: k.mode, keyId: k.configured ? k.keyId : "", currency: ctx.currency, fx: ctx.currency === "INR" ? { rate: ctx.rate, at: ctx.rateAt } : null,
+    configured: k.configured, mode: k.mode, keyId: k.configured ? k.keyId : "", currency: "USD", chargeCurrency: ctx.currency, fx: ctx.currency === "INR" ? { rate: ctx.rate, at: ctx.rateAt } : null,
     wallet, seats: company?.seats ?? 0, companyName: company?.name || "",
     subscription: subOut(sub), payments: payments.map(paymentOut),
-    plans: cat.plans.map((p) => ({ ...p, price: localPrice(p.price, ctx), usdPrice: p.price })),
-    packs: cat.packs.map((p) => ({ ...p, price: localPrice(p.price, ctx), usdPrice: p.price })),
+    plans: cat.plans.map((p) => ({ ...p, price: p.price, usdPrice: p.price, chargePrice: localPrice(p.price, ctx) })),
+    packs: cat.packs.map((p) => ({ ...p, price: p.price, usdPrice: p.price, chargePrice: localPrice(p.price, ctx) })),
     currentPlan: current ? planOut(current) : null,
     tier: await tierFor(companyId),
     address: address ? Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, address[k] || ""])) as AddressDoc : null,
@@ -542,5 +543,6 @@ export async function receiptFor(companyId: string, id: string) {
     number: `HRV-${year}-${(p.rzpPaymentId || p.id).replace(/^pay_/, "").slice(-8).toUpperCase()}`,
     billedTo: address ? Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, address[k] || ""])) : null,
     companyName: company?.name || "",
+    seller: sellerFor(),
   };
 }

@@ -140,19 +140,41 @@ export async function upsertContact(c: RevealInput & { email?: string; emailStat
   await ContactDirectory.updateOne({ key }, { $set: set, $addToSet: { sources: c.source } }, { upsert: true });
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export const isTransient = (error: string) => /\b(429|5\d\d)\b|unreachable/i.test(String(error || ""));
+
+async function blitzPost(path: string, key: string, profile: string): Promise<{ r: Response | null; error: string }> {
+  let error = "";
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 15_000);
+      const r = await fetch(`https://api.blitz-api.ai${path}`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key },
+        body: JSON.stringify({ person_linkedin_url: profile }), signal: ctrl.signal,
+      }).finally(() => clearTimeout(t));
+      if (r.ok) return { r, error: "" };
+      error = `blitz ${r.status}`;
+      if (r.status !== 429 && r.status < 500) return { r: null, error };
+      const wait = Number(r.headers.get("retry-after")) * 1000;
+      await sleep(Number.isFinite(wait) && wait > 0 ? Math.min(wait, 8000) : 1200 * 2 ** attempt + Math.random() * 400);
+    } catch {
+      error = "blitz unreachable";
+      await sleep(800 * 2 ** attempt);
+    }
+  }
+  return { r: null, error };
+}
+
 async function blitzPhone(linkedin: string): Promise<{ phone: string; error: string }> {
   const key = (process.env.BLITZ_API_KEY || "").trim();
   const url = String(linkedin || "").trim();
   if (!key || !/linkedin\.com\/in\//i.test(url)) return { phone: "", error: "skip" };
   const profile = /^https?:\/\//i.test(url) ? url : `https://${url.replace(/^\/+/, "")}`;
   try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 15_000);
-    const r = await fetch("https://api.blitz-api.ai/v2/enrichment/phone", {
-      method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key },
-      body: JSON.stringify({ person_linkedin_url: profile }), signal: ctrl.signal,
-    }).finally(() => clearTimeout(t));
-    if (!r.ok) return { phone: "", error: `blitz ${r.status}` };
+    const { r, error } = await blitzPost("/v2/enrichment/phone", key, profile);
+    if (!r) return { phone: "", error };
     const j = await r.json().catch(() => ({})) as { found?: boolean; phone?: string | null; phones?: Array<string | { number?: string; phone?: string }> };
     const list = [j.phone, ...(j.phones || []).map((x) => (typeof x === "string" ? x : x?.number || x?.phone))].map((x) => String(x || "").trim());
     const phone = list.find((x) => /\d{6,}/.test(x.replace(/\D/g, ""))) || "";
@@ -168,13 +190,8 @@ async function blitzEmail(linkedin: string): Promise<{ email: string; error: str
   if (!key || !/linkedin\.com\/in\//i.test(url)) return { email: "", error: "skip" };
   const profile = /^https?:\/\//i.test(url) ? url : `https://${url.replace(/^\/+/, "")}`;
   try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 15_000);
-    const r = await fetch("https://api.blitz-api.ai/v2/enrichment/email", {
-      method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key },
-      body: JSON.stringify({ person_linkedin_url: profile }), signal: ctrl.signal,
-    }).finally(() => clearTimeout(t));
-    if (!r.ok) return { email: "", error: `blitz ${r.status}` };
+    const { r, error } = await blitzPost("/v2/enrichment/email", key, profile);
+    if (!r) return { email: "", error };
     const j = await r.json().catch(() => ({})) as { found?: boolean; email?: string | null; all_emails?: Array<{ email?: string; job_order_in_profile?: number }> };
     const first = (j.all_emails || []).slice().sort((a, b) => (a.job_order_in_profile ?? 99) - (b.job_order_in_profile ?? 99)).find((e) => e.email && /@/.test(e.email));
     const email = String(j.email || first?.email || "").trim();
@@ -253,9 +270,10 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     await ContactDirectory.updateOne({ key }, { $set: kind === "email" ? { emailNotFoundAt: new Date(), emailCheckedAt: new Date() } : { phoneNotFoundAt: new Date(), phoneCheckedAt: new Date() } });
     return out("not_found", "", 0, kind === "email" ? "No email found for this person. No credits used." : "No phone number found for this person. No credits used.", (await walletOf(companyId, actor)).balance);
   };
+  const busy = async () => out("error", "", 0, "The lookup service is busy right now. Try again in a minute; no credits used.", (await walletOf(companyId, actor)).balance);
   const lastLayer = async () => {
     const sh = await signalhireFind(kind, input.linkedin || "");
-    if (!sh.value) return missing();
+    if (!sh.value) return isTransient(blitz.error) || isTransient(sh.error) ? busy() : missing();
     await upsertContact({ ...input, ...(kind === "email" ? { email: sh.value, emailStatus: "unknown" } : { phone: sh.value }), source: "signalhire" });
     return charge(sh.value, "signalhire");
   };
