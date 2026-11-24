@@ -82,7 +82,7 @@ export default function InteractionsDrawer({ meeting, actor, all, onClose }: {
           {!items ? (
             <p className="flex items-center gap-2 text-[13px] text-slate-400"><Loader2 size={14} className="animate-spin" /> Loading history…</p>
           ) : items.length === 0 ? (
-            <p className="text-[13px] text-slate-500">No earlier emails, calls or meetings with this prospect yet.</p>
+            <p className="text-[13px] text-slate-500">No previous emails, calls or meetings with this prospect.</p>
           ) : (
             <ol className="relative border-l border-slate-200 ml-4 space-y-5">
               {items.map((it, i) => {

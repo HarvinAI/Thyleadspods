@@ -58,7 +58,7 @@ export function DeleteAccountsModal({ actor, rows, onClose, onDone }: {
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><DangerBtn onClick={() => void run()} busy={busy} disabled={leadCount === null}>Delete {n === 1 ? "account" : `${n} accounts`}</DangerBtn></>}>
       <div className="space-y-4">
         <p className="text-[13.5px] text-slate-700">
-          <b>{what}</b> will be removed from your accounts. Use this for accounts imported by mistake — it can&apos;t be undone, but you can import them again later.
+          <b>{what}</b> will be removed from your accounts. Use this for accounts imported by mistake. This can&apos;t be undone, but you can import them again later.
         </p>
         {leadCount === null ? (
           <p className="text-[12.5px] text-slate-500 inline-flex items-center gap-2"><Loader2 size={13} className="animate-spin" />Checking linked leads…</p>
@@ -67,7 +67,7 @@ export function DeleteAccountsModal({ actor, rows, onClose, onDone }: {
             <input type="checkbox" checked={alsoLeads} onChange={(e) => setAlsoLeads(e.target.checked)} className="mt-0.5 accent-rose-600" />
             <span className="text-[13px] text-slate-700">
               Also delete the <b>{leadCount}</b> lead{leadCount === 1 ? "" : "s"} of {n === 1 ? "this account" : "these accounts"}
-              <span className="block text-[12px] text-slate-500 mt-0.5">Leave unticked to keep the leads.</span>
+              <span className="block text-[12px] text-slate-500 mt-0.5">Leave this unchecked to keep the leads.</span>
             </span>
           </label>
         ) : (
@@ -105,9 +105,9 @@ export function DeleteLeadsModal({ actor, rows, onClose, onDone }: {
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><DangerBtn onClick={() => void run()} busy={busy}>Delete {n === 1 ? "lead" : `${n} leads`}</DangerBtn></>}>
       <div className="space-y-3">
         <p className="text-[13.5px] text-slate-700">
-          <b>{n === 1 ? rows[0].name || "This lead" : `${n} leads`}</b> will be removed from your leads. Use this for leads imported by mistake — it can&apos;t be undone, but you can import them again later.
+          <b>{n === 1 ? rows[0].name || "This lead" : `${n} leads`}</b> will be removed from your leads. Use this for leads imported by mistake. This can&apos;t be undone, but you can import them again later.
         </p>
-        <p className="text-[12.5px] text-slate-500">Their accounts are kept.</p>
+        <p className="text-[12.5px] text-slate-500">Their accounts won&apos;t be affected.</p>
         {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
       </div>
     </Modal>

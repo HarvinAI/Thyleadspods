@@ -62,7 +62,7 @@ export default function ContactPanel({ probe, toast, variant = "email" }: { prob
   if (!probe) return null;
 
   async function act(body: Record<string, unknown>, okMsg: string) {
-    if (!ctx?.key) { toast("This contact has no email or profile to save against", "warn"); return false; }
+    if (!ctx?.key) { toast("Add an email or profile to this contact before saving", "warn"); return false; }
     setBusy(true);
     const r = await aeSend<{ tags: string[]; notes: Ctx["notes"] }>("/api/ae/inbox/context", "POST", actor, { key: ctx.key, name: ctx.contact.name, ...body });
     setBusy(false);
@@ -92,7 +92,7 @@ export default function ContactPanel({ probe, toast, variant = "email" }: { prob
       </div>
       {variant === "linkedin" ? (
         linkedin ? (
-          <a href={linkedinHref(linkedin)} target="_blank" rel="noopener noreferrer" className="self-start inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#FEF3EE] text-[#C94C1E] text-[13.5px] font-semibold hover:bg-[#FCE5D8]">View Profile ↗</a>
+          <a href={linkedinHref(linkedin)} target="_blank" rel="noopener noreferrer" className="self-start inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#FEF3EE] text-[#C94C1E] text-[13.5px] font-semibold hover:bg-[#FCE5D8]">View profile ↗</a>
         ) : null
       ) : c?.domain ? (
         <Link href={`/ae/accounts/${encodeURIComponent(c.domain)}`} className="self-start inline-flex items-center h-10 px-5 rounded-xl border border-slate-200 text-[13.5px] font-medium text-slate-700 hover:bg-slate-50">View in CRM</Link>
@@ -101,7 +101,7 @@ export default function ContactPanel({ probe, toast, variant = "email" }: { prob
       {loading && !ctx ? <Loader2 size={18} className="animate-spin text-slate-300 mx-auto" /> : (
         <>
           <section>
-            <h3 className="text-[14px] font-bold text-slate-900 mb-2">{variant === "linkedin" ? "About" : "Contact Information"}</h3>
+            <h3 className="text-[14px] font-bold text-slate-900 mb-2">{variant === "linkedin" ? "About" : "Contact information"}</h3>
             <ul className="space-y-2 text-[13px] text-slate-600">
               {variant === "linkedin" && title && <li className="flex items-center gap-2.5"><UserRound size={15} className="text-slate-400 shrink-0" />{c?.title || title}</li>}
               {variant === "email" && (c?.email || probe.email) && <li className="flex items-center gap-2.5"><Mail size={15} className="text-slate-400 shrink-0" /><span className="truncate">{c?.email || probe.email}</span></li>}
@@ -110,7 +110,7 @@ export default function ContactPanel({ probe, toast, variant = "email" }: { prob
               {company && <li className="flex items-center gap-2.5"><Building2 size={15} className="text-slate-400 shrink-0" />{company}</li>}
               {linkedin && <li className="flex items-center gap-2.5"><Users size={15} className="text-slate-400 shrink-0" /><a href={linkedinHref(linkedin)} target="_blank" rel="noopener noreferrer" className="truncate hover:text-[#C94C1E]">{linkedin.replace(/^https?:\/\/(www\.)?/, "")}</a></li>}
               {c?.industry && <li className="flex items-center gap-2.5"><Tag size={15} className="text-slate-400 shrink-0" />{c.industry}</li>}
-              {!c?.phone && !c?.location && !company && !linkedin && !(c?.email || probe.email) && <li className="text-slate-400">Nothing on file yet.</li>}
+              {!c?.phone && !c?.location && !company && !linkedin && !(c?.email || probe.email) && <li className="text-slate-400">No contact details yet.</li>}
             </ul>
           </section>
 
@@ -129,7 +129,7 @@ export default function ContactPanel({ probe, toast, variant = "email" }: { prob
           </section>
 
           <section>
-            <h3 className="text-[14px] font-bold text-slate-900 mb-2">Recent Meetings</h3>
+            <h3 className="text-[14px] font-bold text-slate-900 mb-2">Recent meetings</h3>
             {ctx?.meetings.length ? (
               <ul className="space-y-2">
                 {ctx.meetings.map((m) => (
@@ -165,11 +165,11 @@ function TagsBlock({ ctx, tagOpen, setTagOpen, tag, setTag, busy, onAdd, onRemov
     <section>
       <div className="flex items-center justify-between mb-2">
         <h3 className="text-[14px] font-bold text-slate-900">Tags</h3>
-        <button type="button" onClick={() => setTagOpen(!tagOpen)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#2563EB]"><Plus size={13} /> Add Tag</button>
+        <button type="button" onClick={() => setTagOpen(!tagOpen)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#2563EB]"><Plus size={13} /> Add tag</button>
       </div>
       {tagOpen && (
         <form onSubmit={(e) => { e.preventDefault(); onAdd(); }} className="flex gap-2 mb-2">
-          <input autoFocus value={tag} onChange={(e) => setTag(e.target.value)} placeholder="e.g. High Priority" maxLength={40}
+          <input autoFocus value={tag} onChange={(e) => setTag(e.target.value)} placeholder="e.g. High priority" maxLength={40}
             className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#C94C1E]/60" />
           <button type="submit" disabled={busy || !tag.trim()} className="h-9 px-3 rounded-lg bg-[#C94C1E] text-white text-[12.5px] font-semibold disabled:opacity-50">Add</button>
         </form>
@@ -195,11 +195,11 @@ function NotesBlock({ ctx, noteOpen, setNoteOpen, note, setNote, busy, onAdd }: 
     <section>
       <div className="flex items-center justify-between mb-2">
         <h3 className="text-[14px] font-bold text-slate-900">Notes</h3>
-        <button type="button" onClick={() => setNoteOpen(!noteOpen)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#2563EB]"><Plus size={13} /> Add Note</button>
+        <button type="button" onClick={() => setNoteOpen(!noteOpen)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#2563EB]"><Plus size={13} /> Add note</button>
       </div>
       {noteOpen && (
         <div className="mb-2">
-          <textarea autoFocus value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="What did you learn about this contact?"
+          <textarea autoFocus value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Add what you learned about this contact"
             className="w-full px-3 py-2 rounded-lg border border-slate-200 text-[13px] resize-none focus:outline-none focus:border-[#C94C1E]/60" />
           <div className="flex justify-end gap-2 mt-1.5">
             <button type="button" onClick={() => setNoteOpen(false)} className="h-8 px-3 rounded-lg text-[12.5px] text-slate-600 hover:bg-slate-100">Cancel</button>
@@ -212,7 +212,7 @@ function NotesBlock({ ctx, noteOpen, setNoteOpen, note, setNote, busy, onAdd }: 
           {ctx.notes.slice(0, 4).map((n) => (
             <li key={n.id} className="border-l-[3px] border-[#C94C1E] bg-slate-50 rounded-r-lg px-3 py-2.5">
               <p className="text-[13px] text-slate-700 leading-snug whitespace-pre-wrap">{n.text}</p>
-              <p className="mt-1 text-[11.5px] text-slate-400">{fmtDate(n.at)} · By {n.byName}</p>
+              <p className="mt-1 text-[11.5px] text-slate-400">{fmtDate(n.at)} · by {n.byName}</p>
             </li>
           ))}
         </ul>

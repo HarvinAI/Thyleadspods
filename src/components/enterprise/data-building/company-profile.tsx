@@ -79,7 +79,7 @@ export function SellsToPicker({ value, onChange, disabled }: { value: string; on
   );
 }
 
-const SELLS_TO_HINT = "Pick every kind that buys from you. New lists only include companies with these business models; for example, if you sell only to B2B companies, consumer apps like PhonePe or Paytm are left out.";
+const SELLS_TO_HINT = "Select every type of customer you sell to. New lists only include companies with these business models. For example, if you sell only to B2B companies, consumer apps are excluded.";
 
 function Group({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
@@ -103,20 +103,20 @@ export function CompanyFields({ value, onChange, companyName, error, sellsToErro
           <Area required label={`What does ${who} do?`} hint="Products or services in a sentence or two." value={value.overview} onChange={set("overview")} error={error} disabled={disabled}
             placeholder="We run an outbound sales platform that books meetings for B2B teams." />
           <Area label="What does it sell, and to whom?" hint="The offer and the buyer." value={value.products} onChange={set("products")} rows={3} disabled={disabled}
-            placeholder="Managed SDR service and a TAL builder for mid-market SaaS and fintech companies." />
+            placeholder="Managed SDR service and a target account list builder for mid-market SaaS and fintech companies." />
         </div>
         <Field required label={`Business model: who are ${own ? "your" : "its"} customers? Select all that apply`} hint={SELLS_TO_HINT} error={sellsToError}>
           <SellsToPicker value={value.sellsTo} onChange={set("sellsTo")} disabled={disabled} />
         </Field>
       </Group>
-      <Group title="People to target" sub="Who to reach and who replies. Harvin uses this to pick the right people at every company.">
+      <Group title="People to target" sub="Who to reach and who responds. Harvin uses this to find the right people at every company.">
         <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
           <Area label="Who to reach out to" hint="Roles, functions or departments." value={value.leadTargets} onChange={set("leadTargets")} disabled={disabled}
             placeholder="Heads of Sales and Marketing, Founders, RevOps leaders" />
           <Area label="Titles that reply most" hint="Best-performing titles, most responsive first." value={value.topTitles} onChange={set("topTitles")} disabled={disabled}
             placeholder={"VP Sales\nHead of Growth\nFounder"} />
         </div>
-        <Field label="Seniority" hint="Pick every level to sell to.">
+        <Field label="Seniority" hint="Select every level you sell to.">
           <div className="flex flex-wrap gap-2">
             {SENIORITY.map((lvl) => {
               const list = value.seniority.split(",").map((x) => x.trim()).filter(Boolean);
@@ -140,11 +140,11 @@ export function CompanyFields({ value, onChange, companyName, error, sellsToErro
       </Group>
       <Group title="Deal history" sub="Helps Harvin tell good fits from bad ones.">
         <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
-          <Area label="Deals won" hint="Customers converted and what they share." value={value.won} onChange={set("won")} disabled={disabled} placeholder="Razorpay, Chargebee: Series B+ SaaS with 200–2,000 staff." />
+          <Area label="Deals won" hint="Customers converted and what they share." value={value.won} onChange={set("won")} disabled={disabled} placeholder="Acme, Globex: Series B+ SaaS with 200–2,000 employees." />
           <Area label="Deals lost" hint="Companies that didn't convert, and why." value={value.lost} onChange={set("lost")} disabled={disabled} placeholder="Startups under 20 people; too small for outbound." />
         </div>
       </Group>
-      <Group title="Never recommend" sub="Names or domains, one per line. Lists built for this company skip them.">
+      <Group title="Never recommend" sub="Domains, one per line. Lists built for this company exclude them.">
         <div className="grid grid-cols-1 @min-[1200px]:grid-cols-2 gap-5">
           <Area label="Active customers" hint="Domains only, one per line." value={value.clients} onChange={set("clients")} rows={4} placeholder={"acme.com\nglobex.com"} disabled={disabled} />
           <Area label="Do Not Contact" hint="Domains only, one per line." value={value.dnc} onChange={set("dnc")} rows={4} placeholder={"competitor.com\noldpartner.com"} disabled={disabled} />
@@ -168,7 +168,7 @@ type SectionDef = { key: string; title: string; sub: string; icon: LucideIcon; w
 const SECTIONS: SectionDef[] = [
   { key: "business", title: "The business", sub: "What the company does and what it sells", icon: Briefcase, wide: true, fields: [
     { k: "overview", label: "What it does", placeholder: "We run an outbound sales platform that books meetings for B2B teams.", rows: 3 },
-    { k: "products", label: "What it sells, and to whom", placeholder: "Managed SDR service and a TAL builder for mid-market SaaS and fintech companies.", rows: 3 },
+    { k: "products", label: "What it sells, and to whom", placeholder: "Managed SDR service and a target account list builder for mid-market SaaS and fintech companies.", rows: 3 },
     { k: "sellsTo", label: "Business model (who its customers are)", hint: "Select all that apply. New lists only include these.", placeholder: "", kind: "choice", full: true },
   ] },
   { key: "people", title: "People to target", sub: "Who Harvin looks for at every company", icon: Users, fields: [
@@ -180,10 +180,10 @@ const SECTIONS: SectionDef[] = [
     { k: "pitch", label: "What gets them to reply", placeholder: "Pipeline coverage before quarter-end", rows: 2 },
   ] },
   { key: "deals", title: "Deal history", sub: "Helps Harvin tell good fits from bad ones", icon: Trophy, fields: [
-    { k: "won", label: "Deals won", hint: "Customers converted and what they share.", placeholder: "Razorpay, Chargebee: Series B+ SaaS with 200–2,000 staff." },
+    { k: "won", label: "Deals won", hint: "Customers converted and what they share.", placeholder: "Acme, Globex: Series B+ SaaS with 200–2,000 employees." },
     { k: "lost", label: "Deals lost", hint: "Companies that didn't convert, and why.", placeholder: "Startups under 20 people; too small for outbound." },
   ] },
-  { key: "never", title: "Never recommend", sub: "Lists built for this company skip these", icon: ShieldBan, fields: [
+  { key: "never", title: "Never recommend", sub: "Lists built for this company exclude these", icon: ShieldBan, fields: [
     { k: "clients", label: "Active customers", hint: "Company domains only, one per line.", placeholder: "acme.com\nglobex.com", rows: 4, kind: "list" },
     { k: "dnc", label: "Do Not Contact", hint: "Company domains only, one per line.", placeholder: "competitor.com\noldpartner.com", rows: 4, kind: "list" },
   ] },
@@ -197,7 +197,7 @@ function ModelView({ value }: { value: string }) {
     return (
       <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
         <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
-        <p className="text-[13.5px] text-amber-800"><span className="font-semibold">Not set yet.</span> Edit this section and choose who the customers are, so new lists leave out the wrong kind of company.</p>
+        <p className="text-[13.5px] text-amber-800"><span className="font-semibold">Not set yet.</span> Edit this section and select who the customers are, so new lists exclude the wrong kind of company.</p>
       </div>
     );
   }
@@ -325,7 +325,7 @@ function SectionCard({ s, value, editing, readOnly, busy, onEdit, onCancel, onSa
       {editing && (
         <footer className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-100">
           <button type="button" onClick={onCancel} className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="button" disabled={busy} onClick={() => { if (!draft.overview.trim()) { setError("Say what this company does."); return; } if (s.fields.some((f) => f.k === "sellsTo") && !sellsToOf(draft.sellsTo)) { setError("Pick who the customers are."); return; } onSave(draft); }}
+          <button type="button" disabled={busy} onClick={() => { if (!draft.overview.trim()) { setError("Say what this company does."); return; } if (s.fields.some((f) => f.k === "sellsTo") && !sellsToOf(draft.sellsTo)) { setError("Select who the customers are."); return; } onSave(draft); }}
             className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
             {busy && <Loader2 size={14} className="animate-spin" />}Save
           </button>
@@ -386,7 +386,7 @@ function Identity({ ctx, p, head, companyName, onSaved, onDeleted }: { ctx: Ctx;
   const [confirmDel, setConfirmDel] = useState(false);
   const title = p.own ? companyName || p.name : p.name;
   async function save() {
-    if (!name.trim()) { ctx.say(false, "Give this company a name."); return; }
+    if (!name.trim()) { ctx.say(false, "Enter a company name."); return; }
     setBusy("save");
     const r = await post(ctx.actor, { action: "saveContext", profileId: p.id, name, domain, context: p.context });
     setBusy("");
@@ -477,10 +477,10 @@ function NewCompany({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (id: string
         </div>
         <div className="w-full @min-[1100px]:w-auto">
           <input value={domain} onChange={(e) => { setDomain(e.target.value); if (error === "name") setError(""); }} placeholder="Company domain, e.g. acme.com" aria-label="Company domain" className={cx(fieldCls, "h-10 py-0 w-full @min-[1100px]:w-72", error === "name" ? "border-rose-300" : "border-slate-200")} />
-          {error === "name" && <p className="text-[12px] text-rose-600 mt-1">Add the company&apos;s domain, e.g. acme.com. Names can match many companies.</p>}
+          {error === "name" && <p className="text-[12px] text-rose-600 mt-1">Enter the company&apos;s domain, such as acme.com. Company names can match many companies.</p>}
         </div>
       </div>
-      <CompanyFields value={context} own={false} companyName={domain.trim()} onChange={(c) => { setContext(c); if ((error === "overview" && c.overview.trim()) || (error === "sellsTo" && sellsToOf(c.sellsTo))) setError(""); }} error={error === "overview" ? "Say what this company does." : ""} sellsToError={error === "sellsTo" ? "Pick who this company's customers are." : ""} />
+      <CompanyFields value={context} own={false} companyName={domain.trim()} onChange={(c) => { setContext(c); if ((error === "overview" && c.overview.trim()) || (error === "sellsTo" && sellsToOf(c.sellsTo))) setError(""); }} error={error === "overview" ? "Say what this company does." : ""} sellsToError={error === "sellsTo" ? "Select who this company's customers are." : ""} />
       <div className="sticky bottom-4 z-10 mt-6 flex items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.12)]">
         <span className="text-[13px] text-slate-500">New client company</span>
         <span className="flex items-center gap-2">
@@ -514,8 +514,8 @@ function ProfilesWorkspace({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
     setBusy(true);
     const r = await post(ctx.actor, { action: "saveContext", profileId: p.id, name: p.name, domain: p.domain, context: next });
     setBusy(false);
-    if (!r.ok) { ctx.say(false, String(r.json.error || "Could not save.")); return; }
-    ctx.say(true, String(r.json.message || "Saved."));
+    if (!r.ok) { ctx.say(false, String(r.json.error || "Couldn't save your changes. Try again.")); return; }
+    ctx.say(true, String(r.json.message || "Changes saved."));
     setSaved((m) => ({ ...m, [p.id]: next }));
     setEditing("");
     refresh();
@@ -533,7 +533,7 @@ function ProfilesWorkspace({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
           {!value.overview.trim() && !editing && (
             <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3.5">
               <p className="flex-1 min-w-[220px] text-[13.5px] text-amber-800">Harvin needs to know what {p.own ? "your company" : p.name} does before it can build lists for it.</p>
-              {(p.own || head) && <button type="button" onClick={() => setEditing("business")} className="h-8 px-3 rounded-lg bg-amber-600 text-white text-[12.5px] font-semibold hover:bg-amber-700">Fill it in</button>}
+              {(p.own || head) && <button type="button" onClick={() => setEditing("business")} className="h-8 px-3 rounded-lg bg-amber-600 text-white text-[12.5px] font-semibold hover:bg-amber-700">Complete profile</button>}
             </div>
           )}
           {(() => {
@@ -574,7 +574,7 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
     setBusy(true);
     const r = await post(ctx.actor, { action: "saveContext", profileId: "own", context: draft });
     setBusy(false);
-    if (!r.ok) { ctx.say(false, String(r.json.error || "Could not save your Company Profile.")); return; }
+    if (!r.ok) { ctx.say(false, String(r.json.error || "Couldn't save your Company Profile. Try again.")); return; }
     ctx.say(true, "Company Profile saved.");
     onDone();
   }
@@ -586,10 +586,10 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
         <HeadCorner />
       </div>
       <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{first ? "First, tell Harvin about your company" : "Company Profile"}</h1>
-      <p className="text-[14px] text-slate-500 mt-1 mb-7">{first ? "You fill this in once. Harvin uses it for every list, and it stays saved until you change it." : "Your business and the people you sell to. Harvin uses this for every list it builds; changes apply to new lists."}</p>
+      <p className="text-[14px] text-slate-500 mt-1 mb-7">{first ? "Complete this once. Harvin uses it to shape every list you build." : "Your business and the buyers you sell to. Harvin applies it to every new list you build."}</p>
       {!draft ? <div className="h-96 rounded-xl skln" /> : (
         <>
-          <CompanyFields value={draft} onChange={(v) => { setDraft(v); if (error === "sellsTo" ? sellsToOf(v.sellsTo) : v.overview.trim()) setError(""); }} companyName={data?.company.name} error={error === "sellsTo" ? "" : error} sellsToError={error === "sellsTo" ? "Pick who your customers are." : ""} />
+          <CompanyFields value={draft} onChange={(v) => { setDraft(v); if (error === "sellsTo" ? sellsToOf(v.sellsTo) : v.overview.trim()) setError(""); }} companyName={data?.company.name} error={error === "sellsTo" ? "" : error} sellsToError={error === "sellsTo" ? "Select who your customers are." : ""} />
           <div className="sticky bottom-4 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
             <button type="button" onClick={onBack} className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
             <button type="button" onClick={() => void save()} disabled={busy}

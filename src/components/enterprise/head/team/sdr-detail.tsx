@@ -101,7 +101,7 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
           <div className="min-w-0 pt-1">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-[30px] font-bold text-slate-900 tracking-tight leading-tight">{sdr.name}</h1>
-              {sdr.health === "At Risk" && <span className="px-2.5 py-1 rounded-md bg-rose-50 text-rose-600 text-[13px] font-semibold">At Risk</span>}
+              {sdr.health === "At Risk" && <span className="px-2.5 py-1 rounded-md bg-rose-50 text-rose-600 text-[13px] font-semibold">At risk</span>}
               {sdr.health === "Watch" && <span className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-600 text-[13px] font-semibold">Watch</span>}
               {sdr.health === "Healthy" && <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-600 text-[13px] font-semibold">Healthy</span>}
             </div>
@@ -115,16 +115,16 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
               <span className="text-slate-300">|</span>
               <Link href="/meetings" className="inline-flex items-center gap-1.5 text-blue-700 hover:underline"><CalendarDays size={16} />Book 1:1</Link>
               {workspace
-                ? <button type="button" onClick={openWorkspace} className="inline-flex items-center gap-1.5 text-[15px] font-medium text-slate-900 hover:text-[#C94C1E]">open {first} Workspace <ExternalLink size={14} /></button>
-                : <span className="text-[15px] font-medium text-slate-900">open {first} Workspace</span>}
+                ? <button type="button" onClick={openWorkspace} className="inline-flex items-center gap-1.5 text-[15px] font-medium text-slate-900 hover:text-[#C94C1E]">Open {first}&apos;s workspace <ExternalLink size={14} /></button>
+                : <span className="text-[15px] font-medium text-slate-900">Open {first}&apos;s workspace</span>}
             </div>
           </div>
         </div>
         <div className="flex flex-col items-end gap-3">
           <div className="flex items-center gap-2">
-            <Button href={`mailto:${sdr.email}`}>Send Message</Button>
+            <Button href={`mailto:${sdr.email}`}>Send message</Button>
             <button type="button" onClick={onCoaching} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-[13.5px] font-semibold bg-white border border-violet-300 text-violet-700 hover:bg-violet-50">
-              <Sparkles size={15} />Create Coaching Plan
+              <Sparkles size={15} />Create coaching plan
             </button>
             <div className="relative">
               <button type="button" onClick={() => setMenu((m) => !m)} className="w-10 h-10 rounded-xl border border-slate-200 grid place-items-center text-slate-600 hover:bg-slate-50"><MoreHorizontal size={18} /></button>
@@ -161,33 +161,33 @@ function KpiStrip({ p }: { p: SdrProfile }) {
   if (isLive(p)) {
     return (
       <KpiRow cols={4}>
-        <Kpi icon={Target} tone="green" value={`${k.goal}%`} label="Goal Attainment" sub="This month" />
-        <Kpi icon={CalendarDays} tone="blue" value={k.meetings} label="Meetings Booked" sub="This month" />
-        <Kpi icon={Database} tone="purple" value={`₹${k.pipelineL}L`} label="Pipeline Created" sub="This month" />
-        <Kpi icon={Check} tone="green" value="—" label="AE Acceptance" sub="Appears once AEs review meetings" />
+        <Kpi icon={Target} tone="green" value={`${k.goal}%`} label="Goal attainment" sub="This month" />
+        <Kpi icon={CalendarDays} tone="blue" value={k.meetings} label="Meetings booked" sub="This month" />
+        <Kpi icon={Database} tone="purple" value={`₹${k.pipelineL}L`} label="Pipeline created" sub="This month" />
+        <Kpi icon={Check} tone="green" value="—" label="AE acceptance" sub="Appears once AEs review meetings" />
       </KpiRow>
     );
   }
   return (
     <KpiRow cols={6}>
-      <Kpi icon={Target} tone="green" value={`${k.goal}%`} label="Goal Attainment" delta={{ value: k.goalDelta, suffix: "%", plain: "vs last month" }} />
-      <Kpi icon={BarChart3} tone="purple" value={`${k.activity}%`} label="Activity Target" delta={{ value: k.activityVsTeam, suffix: "%", plain: "vs team avg" }} />
-      <Kpi icon={Users} tone="blue" value={`${k.connect}%`} label="Connection Rate" delta={{ value: k.connectDelta, suffix: "%", plain: "vs last month" }} />
-      <Kpi icon={CalendarDays} tone="blue" value={k.meetings} label="Meetings Booked" delta={{ value: k.meetingsDelta, suffix: "%", plain: "vs last month" }} />
-      <Kpi icon={Check} tone="green" value={`${k.accepted}%`} label="AE Acceptance" delta={{ value: k.acceptedVsTeam, suffix: "%", plain: "vs team avg" }} />
-      <Kpi icon={Database} tone="purple" value={`₹${k.pipelineL}L`} label="Pipeline Created" delta={{ value: k.pipelineDelta, suffix: "%", plain: "vs last month" }} />
+      <Kpi icon={Target} tone="green" value={`${k.goal}%`} label="Goal attainment" delta={{ value: k.goalDelta, suffix: "%", plain: "vs. last month" }} />
+      <Kpi icon={BarChart3} tone="purple" value={`${k.activity}%`} label="Activity target" delta={{ value: k.activityVsTeam, suffix: "%", plain: "vs. team avg." }} />
+      <Kpi icon={Users} tone="blue" value={`${k.connect}%`} label="Connection rate" delta={{ value: k.connectDelta, suffix: "%", plain: "vs. last month" }} />
+      <Kpi icon={CalendarDays} tone="blue" value={k.meetings} label="Meetings booked" delta={{ value: k.meetingsDelta, suffix: "%", plain: "vs. last month" }} />
+      <Kpi icon={Check} tone="green" value={`${k.accepted}%`} label="AE acceptance" delta={{ value: k.acceptedVsTeam, suffix: "%", plain: "vs. team avg." }} />
+      <Kpi icon={Database} tone="purple" value={`₹${k.pipelineL}L`} label="Pipeline created" delta={{ value: k.pipelineDelta, suffix: "%", plain: "vs. last month" }} />
     </KpiRow>
   );
 }
 
-function TrendCard({ p, title = "Performance Trend" }: { p: SdrProfile; title?: string }) {
+function TrendCard({ p, title = "Performance trend" }: { p: SdrProfile; title?: string }) {
   return (
     <Card title={title} action={<SelectPill options={["Last 8 Weeks", "Last 4 Weeks", "Last 12 Weeks"]} value="Last 8 Weeks" />}>
       <ChartLegend items={[
-        { label: "Goal Attainment %", color: "#3B82F6" }, { label: "Activity %", color: "#8B5CF6" },
-        { label: "Meetings Booked", color: "#22C55E" }, { label: "AE Acceptance %", color: "#F59E0B" },
+        { label: "Goal attainment %", color: "#3B82F6" }, { label: "Activity %", color: "#8B5CF6" },
+        { label: "Meetings booked", color: "#22C55E" }, { label: "AE acceptance %", color: "#F59E0B" },
       ]} />
-      {isLive(p) ? <Blank text="The weekly trend appears after a few weeks of activity." /> : <div className="mt-2">
+      {isLive(p) ? <Blank text="Weekly trends appear after a few weeks of activity." /> : <div className="mt-2">
         <LineChart labels={TEAM_WEEKS} max={100} unit="%" series={[
           { name: "goal", color: "#3B82F6", values: p.trend.goal },
           { name: "activity", color: "#8B5CF6", values: p.trend.activity },
@@ -201,9 +201,9 @@ function TrendCard({ p, title = "Performance Trend" }: { p: SdrProfile; title?: 
 
 function VsTeamCard({ p, first }: { p: SdrProfile; first: string }) {
   return (
-    <Card title="Performance vs Team" action={<SelectPill options={["This Month", "Last Month", "This Quarter"]} value="This Month" />}>
-      <div className="flex justify-center"><ChartLegend items={[{ label: first, color: "#93C5FD", kind: "square" }, { label: "Team Avg", color: "#CBD5E1", kind: "square" }]} /></div>
-      {p.vsTeam.length === 0 ? <Blank text="Comparison with the team appears once there is activity to compare." /> : <div className="mt-2">
+    <Card title="Performance vs. team" action={<SelectPill options={["This Month", "Last Month", "This Quarter"]} value="This Month" />}>
+      <div className="flex justify-center"><ChartLegend items={[{ label: first, color: "#93C5FD", kind: "square" }, { label: "Team avg.", color: "#CBD5E1", kind: "square" }]} /></div>
+      {p.vsTeam.length === 0 ? <Blank text="A team comparison appears once there is activity to compare." /> : <div className="mt-2">
         <BarChart labels={p.vsTeam.map((v) => v.label)} max={110} ticks={2} valueLabels
           series={[
             { name: first, color: "#93C5FD", values: p.vsTeam.map((v) => v.me) },
@@ -217,21 +217,21 @@ function VsTeamCard({ p, first }: { p: SdrProfile; first: string }) {
 function AiSummary({ p, onCoaching }: { p: SdrProfile; onCoaching: () => void }) {
   if (p.takeaways.length === 0) {
     return (
-      <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />AI Summary</span>}>
-        <Blank text="A summary appears once this SDR has calls, meetings and AE feedback to analyse." />
+      <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />AI summary</span>}>
+        <Blank text="A summary appears once this SDR has calls, meetings and AE feedback to analyze." />
       </Card>
     );
   }
   return (
-    <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />AI Summary</span>}>
+    <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />AI summary</span>}>
       <div className="rounded-xl bg-slate-50/80 p-3.5">
-        <p className="text-[14px] font-semibold text-slate-900 mb-2">Key Takeaways</p>
+        <p className="text-[14px] font-semibold text-slate-900 mb-2">Key takeaways</p>
         <ul className="space-y-1.5">
           {p.takeaways.map((t) => <li key={t} className="flex items-start gap-2 text-[13px] text-slate-600"><span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />{t}</li>)}
         </ul>
       </div>
       <div className="rounded-xl bg-rose-50/70 p-3.5 mt-3">
-        <p className="text-[14px] font-semibold text-slate-900 mb-2 inline-flex items-center gap-2"><RefreshCw size={15} className="text-blue-600" />Recommended Actions</p>
+        <p className="text-[14px] font-semibold text-slate-900 mb-2 inline-flex items-center gap-2"><RefreshCw size={15} className="text-blue-600" />Recommended actions</p>
         <ol className="space-y-2">
           {p.actions.map((a, i) => (
             <li key={a} className="flex items-center gap-2.5 text-[13px] text-slate-700">
@@ -240,14 +240,14 @@ function AiSummary({ p, onCoaching }: { p: SdrProfile; onCoaching: () => void })
           ))}
         </ol>
       </div>
-      <button type="button" onClick={onCoaching} className="mt-3 w-full h-10 rounded-xl border border-violet-300 bg-violet-50/60 text-[13.5px] font-semibold text-violet-700 hover:bg-violet-100">Create Coaching Plan</button>
+      <button type="button" onClick={onCoaching} className="mt-3 w-full h-10 rounded-xl border border-violet-300 bg-violet-50/60 text-[13.5px] font-semibold text-violet-700 hover:bg-violet-100">Create coaching plan</button>
     </Card>
   );
 }
 
 function RecentActivity({ p }: { p: SdrProfile }) {
   return (
-    <Card title="Recent Activity" action={<ViewLink>View All</ViewLink>}>
+    <Card title="Recent activity" action={<ViewLink>View all</ViewLink>}>
       {p.activity.length === 0 && <Blank text="No activity recorded yet." />}
       <ul className="space-y-2.5">
         {p.activity.map((a) => {
@@ -268,12 +268,12 @@ function RecentActivity({ p }: { p: SdrProfile }) {
 
 function MeetingsTable({ p, full = false }: { p: SdrProfile; full?: boolean }) {
   return (
-    <Card title="Recent Meetings" action={full ? undefined : <ViewLink href="/meetings">View All</ViewLink>}>
+    <Card title="Recent meetings" action={full ? undefined : <ViewLink href="/meetings">View all</ViewLink>}>
       <div className="overflow-x-auto -mx-1">
         <table className="w-full text-[12.5px]">
           <thead>
             <tr className="text-left text-[11.5px] font-semibold text-slate-500 border-b border-slate-200 bg-slate-50/60">
-              {(full ? ["Date", "Prospect / Account", "Campaign", "AE", "Outcome", "AE Feedback"] : ["Date", "Prospect / Account", "Outcome", "AE Feedback"]).map((h) => (
+              {(full ? ["Date", "Prospect / account", "Campaign", "AE", "Outcome", "AE feedback"] : ["Date", "Prospect / account", "Outcome", "AE feedback"]).map((h) => (
                 <th key={h} className="px-2 py-2 font-semibold whitespace-nowrap">{h}</th>
               ))}
             </tr>
@@ -299,9 +299,9 @@ function MeetingsTable({ p, full = false }: { p: SdrProfile; full?: boolean }) {
 
 function SkillGaps({ p }: { p: SdrProfile }) {
   return (
-    <Card title={<span>Top Skill Gaps <span className="font-normal text-slate-500 text-[13px]">(from call analysis)</span></span>}>
+    <Card title={<span>Top skill gaps <span className="font-normal text-slate-500 text-[13px]">(from call analysis)</span></span>}>
       {p.skills.length === 0
-        ? <Blank text="Skill gaps appear once calls have been reviewed." />
+        ? <Blank text="Skill gaps appear once calls are reviewed." />
         : <HBars labelWidth={118} valueWidth={40} rows={p.skills.map((s) => ({ label: s.label, value: s.pct, max: 50, display: `${s.pct}%`, color: s.color }))} />}
     </Card>
   );
@@ -309,7 +309,7 @@ function SkillGaps({ p }: { p: SdrProfile }) {
 
 function ManagerNotes({ notes, onAdd }: { notes: Note[]; onAdd: () => void }) {
   return (
-    <Card title="Manager Notes" action={<ViewLink>View All</ViewLink>}>
+    <Card title="Manager notes" action={<ViewLink>View all</ViewLink>}>
       {notes.length === 0 && <Blank text="No notes yet." />}
       <ul className="space-y-3.5">
         {notes.slice(0, 3).map((n, i) => (
@@ -324,7 +324,7 @@ function ManagerNotes({ notes, onAdd }: { notes: Note[]; onAdd: () => void }) {
         ))}
       </ul>
       <div className="flex justify-end mt-3">
-        <button type="button" onClick={onAdd} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><Plus size={14} />Add a Note</button>
+        <button type="button" onClick={onAdd} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><Plus size={14} />Add note</button>
       </div>
     </Card>
   );
@@ -336,7 +336,7 @@ function FeedbackTab({ p, first }: { p: SdrProfile; first: string }) {
     return (
       <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
         <Card title={`Reasons ${first}'s meetings were rejected`}><Blank text="No rejected meetings yet." /></Card>
-        <Card title="AE Feedback"><Blank text="AE feedback on this SDR's meetings will appear here." /></Card>
+        <Card title="AE feedback"><Blank text="AE feedback on this SDR's meetings appears here." /></Card>
       </div>
     );
   }
@@ -347,7 +347,7 @@ function FeedbackTab({ p, first }: { p: SdrProfile; first: string }) {
           label: r.label, value: r.count, display: `${r.count} (${r.pct}%)`, color: ["#EF4444", "#F87171", "#A78BFA", "#C4B5FD", "#CBD5E1", "#CBD5E1"][i],
         }))} />
       </Card>
-      <Card title="AE Feedback">
+      <Card title="AE feedback">
         <ul className="divide-y divide-slate-100">
           {rejected.map((m) => (
             <li key={m.account} className="py-3 flex items-start gap-3">
@@ -399,7 +399,7 @@ export default function SdrDetail({ id }: { id: string }) {
     return (
       <Page>
         <Breadcrumb items={[{ label: "Team", href: "/team" }, { label: "SDR" }]} />
-        <p className="text-[14px] text-slate-500 py-16 text-center">{loading ? "Loading…" : "This SDR is not on your team."}</p>
+        <p className="text-[14px] text-slate-500 py-16 text-center">{loading ? "Loading…" : "This SDR isn't on your team."}</p>
       </Page>
     );
   }
@@ -412,7 +412,7 @@ export default function SdrDetail({ id }: { id: string }) {
       <Header sdr={sdr} profile={profile} onCoaching={() => { setTab("coaching"); setCoaching(true); }} />
       <Tabs className="mb-5" value={tab} onChange={setTab} tabs={[
         { key: "overview", label: "Overview" }, { key: "performance", label: "Performance" }, { key: "activity", label: "Activity" },
-        { key: "calls", label: "Calls & Meetings" }, { key: "feedback", label: "AE Feedback" }, { key: "coaching", label: "Coaching" },
+        { key: "calls", label: "Calls & meetings" }, { key: "feedback", label: "AE feedback" }, { key: "coaching", label: "Coaching" },
       ]} />
 
       {tab === "coaching" && (
@@ -439,7 +439,7 @@ export default function SdrDetail({ id }: { id: string }) {
         <>
           <KpiStrip p={profile} />
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
-            <TrendCard p={profile} title="Performance Trend" />
+            <TrendCard p={profile} title="Performance trend" />
             <VsTeamCard p={profile} first={first} />
             <SkillGaps p={profile} />
             <Card title="Goal progress">

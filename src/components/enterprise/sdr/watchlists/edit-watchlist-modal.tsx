@@ -20,7 +20,7 @@ export default function EditWatchlistModal({ actor, id, name, onClose, onSaved }
     (async () => {
       try {
         const r = await fetch(`/api/sdr/watchlists/${encodeURIComponent(id)}?actor=${encodeURIComponent(actor)}&all=1&sort=name&dir=asc`, { cache: "no-store" });
-        if (!r.ok) throw new Error(await readError(r, "Couldn't load this watchlist"));
+        if (!r.ok) throw new Error(await readError(r, "Couldn't load this watchlist. Try again."));
         const j = await r.json();
         if (cancelled) return;
         const m = new Map<string, Member>();
@@ -28,7 +28,7 @@ export default function EditWatchlistModal({ actor, id, name, onClose, onSaved }
         setMembers(m);
         setInitial(new Set(m.keys()));
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Couldn't load this watchlist");
+        if (!cancelled) setError(e instanceof Error ? e.message : "Couldn't load this watchlist. Try again.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -55,11 +55,11 @@ export default function EditWatchlistModal({ actor, id, name, onClose, onSaved }
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor, add: added, remove: removed }),
       });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't save the watchlist"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't save the watchlist. Try again."));
       const j = await r.json();
       onSaved(Number(j.count) || 0);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't save the watchlist");
+      setError(e instanceof Error ? e.message : "Couldn't save the watchlist. Try again.");
     } finally {
       setSaving(false);
     }
@@ -68,7 +68,7 @@ export default function EditWatchlistModal({ actor, id, name, onClose, onSaved }
   const list = Array.from(members.values());
   return (
     <Modal
-      title="Edit Watchlist"
+      title="Edit watchlist"
       subtitle={`Add or remove accounts in ${name}.`}
       onClose={onClose}
       width={760}
@@ -88,7 +88,7 @@ export default function EditWatchlistModal({ actor, id, name, onClose, onSaved }
           <p className="text-[12.5px] font-semibold text-slate-700 mb-2">In this watchlist ({list.length})</p>
           <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-[400px] overflow-y-auto">
             {loading ? <div className="py-10 grid place-items-center text-slate-400"><Loader2 size={18} className="animate-spin" /></div>
-              : list.length === 0 ? <p className="py-8 text-center text-[13px] text-slate-500">No accounts yet. Pick some below.</p>
+              : list.length === 0 ? <p className="py-8 text-center text-[13px] text-slate-500">No accounts yet. Choose some below.</p>
                 : list.map((a) => (
                   <div key={a.ref} className="flex items-center gap-3 px-3.5 py-2">
                     <Logo domain={a.domain} name={a.company} size={28} rounded="rounded-lg" />

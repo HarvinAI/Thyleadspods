@@ -20,14 +20,14 @@ export default function Activity({ ctx }: { ctx: InCtx }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-1.5">
-        {[["", "Everything"], ["leads", "Lead outcomes"], ["config", "Configuration changes"]].map(([k, l]) => (
+        {[["", "All activity"], ["leads", "Lead outcomes"], ["config", "Configuration changes"]].map(([k, l]) => (
           <button key={k} type="button" onClick={() => { setKind(k); setPage(1); }} className={cx("h-8 px-3 rounded-lg text-[12.5px] font-semibold border", kind === k ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:border-slate-300")}>{l}</button>
         ))}
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
       <div className="bg-white rounded-2xl border border-slate-200/80">
         {loading && !data ? <div className="p-5"><PageLoader /></div> : !data?.items.length ? (
-          <Empty icon={History} title="No activity yet" body="Assignments, reviews, failures and every change to profiles, rules and lead sources are recorded here." />
+          <Empty icon={History} title="No activity yet" body="Assignments, reviews, failures and changes to profiles, rules and lead sources will appear here." />
         ) : (
           <>
             <ul className="divide-y divide-slate-100">
@@ -37,7 +37,7 @@ export default function Activity({ ctx }: { ctx: InCtx }) {
                   <div className="min-w-0 flex-1">
                     <p className="text-[13.5px] font-semibold text-slate-800">{a.title}</p>
                     {a.detail && <p className="text-[12.5px] text-slate-500">{a.detail}</p>}
-                    <p className="text-[11.5px] text-slate-400 mt-0.5">{stamp(a.at)}{a.actor ? ` · ${a.actor}` : " · automatic"}</p>
+                    <p className="text-[11.5px] text-slate-400 mt-0.5">{stamp(a.at)}{a.actor ? ` · ${a.actor}` : " · System"}</p>
                   </div>
                   {a.enquiryId && <button type="button" onClick={() => ctx.go("enquiries", { enquiry: a.enquiryId })} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline shrink-0">Open enquiry</button>}
                 </li>

@@ -46,13 +46,13 @@ export default function RoutingTest({ ctx }: { ctx: InCtx }) {
 
   return (
     <div className="pt-4">
-      <Breadcrumb items={[{ label: "Inbound", href: "/inbound" }, { label: "Routing Rules", href: "/inbound?tab=routing" }, { label: "Test routing" }]} />
+      <Breadcrumb items={[{ label: "Inbound", href: "/inbound" }, { label: "Routing rules", href: "/inbound?tab=routing" }, { label: "Test routing" }]} />
       <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div className="flex items-start gap-3">
           <button type="button" aria-label="Back" onClick={() => ctx.go("routing")} className="mt-1 w-9 h-9 rounded-xl border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50"><ArrowLeft size={16} /></button>
           <div>
             <h1 className="text-[24px] font-semibold text-slate-900">Test routing</h1>
-            <p className="text-[13.5px] text-slate-500 mt-0.5">See which SDR a lead would go to with your active rules. This is a simulation: no counters move, nothing is assigned and no one is notified.</p>
+            <p className="text-[13.5px] text-slate-500 mt-0.5">See which SDR a lead would be routed to with your active rules. Simulations don&apos;t update counters, assign leads or notify anyone.</p>
           </div>
         </div>
       </div>
@@ -72,21 +72,21 @@ export default function RoutingTest({ ctx }: { ctx: InCtx }) {
           {result ? (
             <section className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-5">
               <h3 className="text-[15px] font-bold text-slate-900">Simulation result</h3>
-              {result.lead.region && !lead.region && <Note tone="blue">Region worked out as <b>{result.lead.region}</b> from the country and state.</Note>}
+              {result.lead.region && !lead.region && <Note tone="blue">Region detected as <b>{result.lead.region}</b> from the country and state.</Note>}
               <RoutingView r={result.routing} simulated />
               {result.evaluation ? (
                 <div className="pt-4 border-t border-slate-100">
-                  <p className="text-[12.5px] text-slate-500 mb-3">For reference, how <b>{result.profileName}</b> would score this lead. In live use, only qualified leads are routed.</p>
+                  <p className="text-[12.5px] text-slate-500 mb-3">For reference, this is how <b>{result.profileName}</b> would score this lead. Only qualified leads are routed in live use.</p>
                   <EvaluationView ev={result.evaluation} />
                 </div>
-              ) : <Note tone="amber">No qualification profile is active, so live enquiries currently wait for a manual review before routing.</Note>}
+              ) : <Note tone="amber">No qualification profile is active, so live enquiries wait for manual review before routing.</Note>}
             </section>
           ) : (
             <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
-              <h3 className="text-[15px] font-bold text-slate-900 mb-3">Rules that will be checked, in order</h3>
-              {data.rules.filter((r) => r.status === "enabled").length === 0 ? <p className="text-[13px] text-slate-500">No active rules. Every lead will go to the fallback: {data.settings.fallback === "sdr" ? names.get(data.settings.fallbackSdr) || "the fallback SDR" : "the manager queue"}.</p> : (
+              <h3 className="text-[15px] font-bold text-slate-900 mb-3">Rules checked, in order</h3>
+              {data.rules.filter((r) => r.status === "enabled").length === 0 ? <p className="text-[13px] text-slate-500">No active rules. Every lead goes to the fallback: {data.settings.fallback === "sdr" ? names.get(data.settings.fallbackSdr) || "the fallback SDR" : "the manager queue"}.</p> : (
                 <ol className="space-y-2">
-                  {data.settings.ownerFirst && <li className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-[13px]"><b className="text-slate-800">Existing account owner</b><span className="block text-[12px] text-slate-500">If the company is already in an SDR&apos;s workspace</span></li>}
+                  {data.settings.ownerFirst && <li className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-[13px]"><b className="text-slate-800">Existing account owner</b><span className="block text-[12px] text-slate-500">Used when the company is already in an SDR&apos;s workspace</span></li>}
                   {data.rules.filter((r) => r.status === "enabled").map((r) => (
                     <li key={r.id} className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-[13px]">
                       <div className="flex items-center justify-between gap-2"><b className="text-slate-800">{r.order}. {r.name}</b><StatusBadge status={r.status} /></div>

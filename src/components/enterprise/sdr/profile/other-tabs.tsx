@@ -33,7 +33,7 @@ function Head({ title, sub }: { title: string; sub: string }) {
 }
 
 async function copy(text: string, toast: (k: "ok" | "err", t: string) => void, what: string) {
-  try { await navigator.clipboard.writeText(text); toast("ok", `${what} copied`); } catch { toast("err", "Couldn't copy — your browser blocked clipboard access"); }
+  try { await navigator.clipboard.writeText(text); toast("ok", `${what} copied`); } catch { toast("err", "Couldn't copy. Your browser blocked clipboard access."); }
 }
 
 export function BillingTab({ company, profile, toast }: { company: CompanyData; profile: ProfileData; toast: (k: "ok" | "err", t: string) => void }) {
@@ -43,7 +43,7 @@ export function BillingTab({ company, profile, toast }: { company: CompanyData; 
   return (
     <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 items-start">
       <section className={cx(card, "px-7 py-6")}>
-        <Head title="Billing & Subscription" sub="Your workspace's plan. Billing is handled by your workspace admin." />
+        <Head title="Billing and subscription" sub="Your workspace plan. Billing is managed by your workspace admin." />
         <div className="mt-5 rounded-2xl border border-[#FDDECB] bg-gradient-to-br from-[#FEF3EE] to-white p-6">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-4 min-w-0">
@@ -85,7 +85,7 @@ export function BillingTab({ company, profile, toast }: { company: CompanyData; 
 
       <section className={cx(card, "px-6 py-6")}>
         <h3 className="text-[17px] font-bold text-slate-900">Need a change?</h3>
-        <p className="text-[13.5px] text-slate-500 mt-1 leading-relaxed">Plans, seats, invoices and payment methods are managed by your workspace admin. Contact your admin to change your subscription.</p>
+        <p className="text-[13.5px] text-slate-500 mt-1 leading-relaxed">Plans, seats, invoices and payment methods are managed by your workspace admin. Contact them to change your subscription.</p>
         {company.admin ? (
           <div className="mt-4 rounded-xl border border-slate-200 p-4">
             <p className="text-[12px] text-slate-500">Workspace admin</p>
@@ -145,16 +145,16 @@ export function SecurityTab({ profile, actor, readOnly, toast }: { profile: Prof
   ];
 
   async function change() {
-    if (!pw.current) { toast("err", "Enter your current password"); return; }
-    if (!rules.every((r) => r.ok)) { toast("err", "The new password doesn't meet every requirement yet"); return; }
-    if (pw.next !== pw.confirm) { toast("err", "The two new passwords don't match"); return; }
+    if (!pw.current) { toast("err", "Enter your current password."); return; }
+    if (!rules.every((r) => r.ok)) { toast("err", "Your new password doesn't meet all the requirements yet."); return; }
+    if (pw.next !== pw.confirm) { toast("err", "The new passwords don't match."); return; }
     setBusy(true);
     try {
       const r = await fetch("/api/auth/change-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: profile.email, currentPassword: pw.current, newPassword: pw.next }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) toast("err", j.error || "Couldn't update your password");
-      else { toast("ok", "Password updated"); setPw({ current: "", next: "", confirm: "" }); }
-    } catch { toast("err", "Network error — your password wasn't changed"); } finally { setBusy(false); }
+      if (!r.ok) toast("err", j.error || "Couldn't update your password. Try again.");
+      else { toast("ok", "Password updated."); setPw({ current: "", next: "", confirm: "" }); }
+    } catch { toast("err", "Network error. Your password wasn't changed."); } finally { setBusy(false); }
   }
 
   async function toggle2fa() {
@@ -163,9 +163,9 @@ export function SecurityTab({ profile, actor, readOnly, toast }: { profile: Prof
     try {
       const r = await fetch("/api/account/security", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, twoFactorEnabled: !twoFa }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) toast("err", j.error || "Couldn't change two-factor authentication");
-      else { setTwoFa(!twoFa); toast("ok", !twoFa ? "Two-factor authentication turned on" : "Two-factor authentication turned off"); }
-    } catch { toast("err", "Network error"); } finally { setTwoBusy(false); }
+      if (!r.ok) toast("err", j.error || "Couldn't update two-factor authentication. Try again.");
+      else { setTwoFa(!twoFa); toast("ok", !twoFa ? "Two-factor authentication is on." : "Two-factor authentication is off."); }
+    } catch { toast("err", "Network error. Try again."); } finally { setTwoBusy(false); }
   }
 
   const provider = profile.google ? "Google" : profile.microsoft ? "Microsoft" : "";
@@ -205,7 +205,7 @@ export function SecurityTab({ profile, actor, readOnly, toast }: { profile: Prof
               <p className="text-[14px] font-semibold text-slate-900">{provider ? `Signed in with ${provider}` : "No password set"}</p>
               <p className="text-[13px] text-slate-600 mt-0.5 leading-relaxed">
                 {provider ? `Your account uses ${provider} sign-in, so there's no Harvin password to change. Manage your password and security in your ${provider} account.`
-                  : "You sign in with a link or single sign-on. Use “Forgot password” on the sign-in page if you want to set one."}
+                  : "You sign in with a link or single sign-on. To set one, use Forgot password on the sign-in page."}
               </p>
             </div>
           </div>
@@ -217,7 +217,7 @@ export function SecurityTab({ profile, actor, readOnly, toast }: { profile: Prof
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-[17px] font-bold text-slate-900 flex items-center gap-2"><ShieldCheck size={18} className="text-emerald-600" />Two-factor authentication</h3>
-              <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">Ask for a one-time code by email when you sign in with a password.</p>
+              <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">Require a one-time code by email when you sign in with a password.</p>
             </div>
             <button type="button" role="switch" aria-checked={!!twoFa} disabled={readOnly || twoFa === null || twoBusy} onClick={toggle2fa}
               className={cx("relative w-11 h-6 rounded-full shrink-0 transition-colors disabled:opacity-50", twoFa ? "bg-emerald-500" : "bg-slate-300")}>
@@ -268,15 +268,15 @@ export function NumbersTab({ actor, toast }: { actor: string; toast: (k: "ok" | 
   return (
     <section className={cx(card, "px-7 py-6")}>
       <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="min-w-0"><Head title="My Numbers" sub="Phone numbers you call prospects from in the Dialer." /></div>
-        <Link href="/dialer" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18]"><PhoneCall size={15} />Open Dialer</Link>
+        <div className="min-w-0"><Head title="My numbers" sub="The phone numbers you use to call prospects from the Dialer." /></div>
+        <Link href="/dialer" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18]"><PhoneCall size={15} />Open dialer</Link>
       </div>
       {nums === null ? (
         <div className="mt-5 space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 rounded-lg bg-slate-100 animate-pulse" />)}</div>
       ) : !real && !demo ? (
         <div className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-10 text-center">
           <p className="text-[14px] font-semibold text-slate-700">No dialer number assigned yet</p>
-          <p className="mt-1 text-[13px] text-slate-500">Ask your admin to assign you a number, then it shows up here and in the Dialer.</p>
+          <p className="mt-1 text-[13px] text-slate-500">Ask your admin to assign you a number. It will then appear here and in the Dialer.</p>
         </div>
       ) : (
         <>
@@ -308,7 +308,7 @@ export function NumbersTab({ actor, toast }: { actor: string; toast: (k: "ok" | 
               </tbody>
             </table>
           </div>
-          {!real && <DemoNote>Sample numbers — no dialer number is assigned to you yet. Ask your admin to assign one.</DemoNote>}
+          {!real && <DemoNote>These are sample numbers. No dialer number is assigned to you yet, so ask your admin to assign one.</DemoNote>}
         </>
       )}
     </section>
@@ -320,13 +320,13 @@ export function LinkedinTab({ company, toast }: { company: CompanyData; toast: (
   return (
     <section className={cx(card, "px-7 py-6")}>
       <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="min-w-0"><Head title="My LinkedIn Accounts" sub="LinkedIn profiles your outreach campaigns send from." /></div>
+        <div className="min-w-0"><Head title="My LinkedIn accounts" sub="The LinkedIn profiles your outreach campaigns send from." /></div>
         <Link href="/campaigns?ch=linkedin" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50"><Megaphone size={15} />LinkedIn campaigns</Link>
       </div>
       {!demo && (
         <div className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-10 text-center">
           <p className="text-[14px] font-semibold text-slate-700">No LinkedIn account linked yet</p>
-          <p className="mt-1 text-[13px] text-slate-500">Once your admin connects a LinkedIn sender for you, it appears here with its daily limits.</p>
+          <p className="mt-1 text-[13px] text-slate-500">Once your admin connects a LinkedIn sender for you, it will appear here with its daily limits.</p>
         </div>
       )}
       <div className={cx("mt-5 grid grid-cols-1 @min-[820px]:grid-cols-2 gap-4", !demo && "hidden")}>
@@ -360,7 +360,7 @@ export function LinkedinTab({ company, toast }: { company: CompanyData; toast: (
           {company.admin && <button type="button" onClick={() => copy(company.admin!.email, toast, "Admin email")} className="ml-1.5 font-semibold underline">Copy email</button>}
         </span>
       </div>
-      {demo && <DemoNote>Sample accounts — no LinkedIn sender is linked to your profile yet.</DemoNote>}
+      {demo && <DemoNote>These are sample accounts. No LinkedIn sender is linked to your profile yet.</DemoNote>}
     </section>
   );
 }

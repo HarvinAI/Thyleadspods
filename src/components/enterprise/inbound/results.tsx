@@ -7,7 +7,7 @@ import type { RouteResult } from "@/lib/enterprise/inbound/route";
 
 const VERDICT = {
   qualified: { label: "Qualified", body: "The lead meets the profile's criteria.", cls: "border-emerald-200 bg-emerald-50 text-emerald-800", icon: CheckCircle2 },
-  review: { label: "Needs review", body: "The score is between the review and qualify thresholds, so a person decides.", cls: "border-amber-200 bg-amber-50 text-amber-800", icon: CircleDashed },
+  review: { label: "Needs review", body: "The score falls between the review and qualify thresholds, so it needs a manual decision.", cls: "border-amber-200 bg-amber-50 text-amber-800", icon: CircleDashed },
   disqualified: { label: "Not qualified", body: "The lead does not meet the profile's criteria.", cls: "border-slate-200 bg-slate-50 text-slate-700", icon: XCircle },
   error: { label: "Evaluation error", body: "The lead couldn't be evaluated because data is missing or invalid.", cls: "border-rose-200 bg-rose-50 text-rose-800", icon: AlertOctagon },
 } as const;
@@ -72,7 +72,7 @@ export function RoutingView({ r, simulated }: { r: RouteResult; simulated?: bool
   return (
     <div className="space-y-4">
       <div className={cx("rounded-xl border px-4 py-3.5", r.queue ? "border-amber-200 bg-amber-50" : "border-emerald-200 bg-emerald-50")}>
-        {simulated && <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1">Simulation · nothing was assigned and no one was notified</p>}
+        {simulated && <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1">Simulation · No lead was assigned and no one was notified</p>}
         <div className="flex items-center gap-3">
           <span className={cx("w-10 h-10 rounded-xl grid place-items-center", r.queue ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700")}><Users size={18} /></span>
           <div className="min-w-0">

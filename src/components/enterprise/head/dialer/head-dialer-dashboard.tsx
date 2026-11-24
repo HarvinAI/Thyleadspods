@@ -137,7 +137,7 @@ export function HeadDialerDashboard({ actorEmail, scopeQs }: { actorEmail: strin
         { label: "Calls", value: totals.totalCalls.toLocaleString(), sub: live ? `${byUser.length} ${byUser.length === 1 ? "person" : "people"} dialing` : `${DEMO_DIALER.deltas.totalCalls}% more than last week` },
         { label: "Connected", value: totals.answered.toLocaleString(), sub: `${pct(totals.answered, totals.totalCalls)} connect rate` },
         { label: "Not connected", value: totals.unanswered.toLocaleString(), sub: `${pct(totals.unanswered, totals.totalCalls)} of calls` },
-        { label: "Talk time", value: talk(totals.durationMinutes), sub: totals.answered > 0 ? `${talk(avgTalk)} per connected call` : "Connected calls only" },
+        { label: "Talk time", value: talk(totals.durationMinutes), sub: totals.answered > 0 ? `${talk(avgTalk)} per connected call` : "Based on connected calls" },
       ]} />
 
       <Section title="Call volume" meta={series.length > 0 ? `${dayLabel(from)}${from !== to ? ` to ${dayLabel(to)}` : ""}` : undefined}
@@ -146,7 +146,7 @@ export function HeadDialerDashboard({ actorEmail, scopeQs }: { actorEmail: strin
           <div className="h-[220px] grid place-items-center text-center">
             <div>
               <p className="text-[13.5px] text-slate-700">No calls in this period</p>
-              <p className="mt-1 text-[12.5px] text-slate-500">Volume shows here once your team starts dialing.</p>
+              <p className="mt-1 text-[12.5px] text-slate-500">Call volume appears here once your team starts dialing.</p>
             </div>
           </div>
         ) : (
@@ -183,7 +183,7 @@ export function HeadDialerDashboard({ actorEmail, scopeQs }: { actorEmail: strin
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.length === 0 && (
-                <tr><td colSpan={7} className="px-5 py-12 text-center text-[13px] text-slate-500">{needle ? "Nobody matches that search." : "Nobody made a call in this period."}</td></tr>
+                <tr><td colSpan={7} className="px-5 py-12 text-center text-[13px] text-slate-500">{needle ? "No one matches your search." : "No calls were made in this period."}</td></tr>
               )}
               {rows.map((r) => {
                 const on = userFilter === r.user;

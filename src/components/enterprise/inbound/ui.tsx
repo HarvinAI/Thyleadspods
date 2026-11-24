@@ -35,7 +35,7 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
   enabled: { tone: "green", label: "Active" },
   disabled: { tone: "amber", label: "Inactive" },
   connected: { tone: "green", label: "Connected" },
-  pending: { tone: "amber", label: "Waiting for first event" },
+  pending: { tone: "amber", label: "Awaiting first enquiry" },
   failed: { tone: "red", label: "Failed" },
   paused: { tone: "slate", label: "Paused" },
   received: { tone: "sky", label: "Received" },
@@ -225,8 +225,8 @@ export function LeadForm({ value, onChange, fields = TEST_FIELDS, highlight = []
         return (
           <label key={k} className="block">
             <Label hint={f.hint}>{f.label}{hl && <span className="ml-1 text-[10.5px] font-bold uppercase tracking-wide text-[#C94C1E]">Used by rules</span>}</Label>
-            {k === "region" ? <Select value={value[k] || ""} onChange={(v) => set(k, v)} placeholder="Work it out from country and state" options={REGIONS.map((r) => ({ value: r, label: r }))} />
-              : k === "seniority" ? <Select value={value[k] || ""} onChange={(v) => set(k, v)} placeholder="Work it out from the job title" options={SENIORITY.map((r) => ({ value: r, label: r }))} />
+            {k === "region" ? <Select value={value[k] || ""} onChange={(v) => set(k, v)} placeholder="Detect from country and state" options={REGIONS.map((r) => ({ value: r, label: r }))} />
+              : k === "seniority" ? <Select value={value[k] || ""} onChange={(v) => set(k, v)} placeholder="Detect from job title" options={SENIORITY.map((r) => ({ value: r, label: r }))} />
                 : <Input value={value[k] || ""} onChange={(v) => set(k, v)} type={f.type === "number" ? "text" : "text"} placeholder={f.type === "number" ? "e.g. 250" : ""} />}
           </label>
         );

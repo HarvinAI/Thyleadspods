@@ -46,7 +46,7 @@ function categoryOf(name: string, subject: string, body: string): string {
 
 function authorLabel(email: string): string {
   const e = (email || "").trim();
-  if (!e || /smart\s*lead/i.test(e)) return "Auto Sync";
+  if (!e || /smart\s*lead/i.test(e)) return "Auto-synced";
   const local = e.split("@")[0] || e;
   return local.split(/[._-]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }
@@ -142,7 +142,7 @@ function Preview({ t, onClose }: { t: HeadTemplateRow; onClose: () => void }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-[17px] font-bold text-slate-900">{t.name}</h3>
-            <p className="text-[12.5px] text-slate-500 mt-1">{t.category} · {t.persona} · by {t.author} · updated {fmtDate(t.updatedAt)}</p>
+            <p className="text-[12.5px] text-slate-500 mt-1">{t.category} · {t.persona} · By {t.author} · Updated {fmtDate(t.updatedAt)}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
         </div>
@@ -275,7 +275,7 @@ export default function HeadTemplates() {
     <Page>
       <PageHeader
         title="Templates"
-        subtitle="Create, manage and share templates across your team. Use templates to drive consistent, high-quality outreach."
+        subtitle="Create, manage and share templates so your team sends consistent, high-quality outreach."
         right={<>
           <Button onClick={() => setPicker(true)}>Import templates</Button>
           <Button variant="primary" icon={Plus} onClick={() => setPicker(true)}>Create template</Button>
@@ -286,7 +286,7 @@ export default function HeadTemplates() {
         tabs={[{ key: "email", label: "Email" }, { key: "linkedin", label: "LinkedIn" }]} />
 
       <div className="flex items-center gap-3 flex-wrap mb-5">
-        <SearchBox className="flex-1 min-w-[280px]" placeholder="Search templates by name, subject or content..." value={q} onChange={setQ} />
+        <SearchBox className="flex-1 min-w-[280px]" placeholder="Search by name, subject or content…" value={q} onChange={setQ} />
         <SelectPill width={190} icon={LayoutGrid} options={opts.segments} value={segment} onChange={setSegment} />
         <SelectPill width={190} icon={UserSquare} options={opts.personas} value={persona} onChange={setPersona} />
         <SelectPill width={180} icon={User} options={opts.authors} value={author} onChange={setAuthor} />
@@ -317,8 +317,8 @@ export default function HeadTemplates() {
             <>
               <div className="flex items-end justify-between gap-3 mb-3">
                 <div>
-                  <h2 className="text-[18px] font-bold text-slate-900">Featured Templates</h2>
-                  <p className="text-[13px] text-slate-500 mt-0.5">Quick access to your most used and high-performing templates.</p>
+                  <h2 className="text-[18px] font-bold text-slate-900">Featured templates</h2>
+                  <p className="text-[13px] text-slate-500 mt-0.5">Your most-used and highest-performing templates.</p>
                 </div>
                 <button type="button" onClick={() => { setTool(""); setCategory(""); setSort("Most used"); }} className="text-[14px] font-semibold text-blue-600 hover:text-blue-700">View all</button>
               </div>
@@ -329,7 +329,7 @@ export default function HeadTemplates() {
           )}
 
           <div className="flex items-center justify-between gap-3 mb-3">
-            <h2 className="text-[18px] font-bold text-slate-900">All Templates <span className="font-medium text-slate-500">({filtered.length})</span></h2>
+            <h2 className="text-[18px] font-bold text-slate-900">All templates <span className="font-medium text-slate-500">({filtered.length})</span></h2>
             <div className="flex items-center gap-2">
               <SelectPill width={210} options={["Newest first", "Oldest first", "Most used", "Name"]} value={sort} onChange={setSort} label={`Sort by: ${sort}`} />
               <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
@@ -391,12 +391,12 @@ export default function HeadTemplates() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-[16px] font-bold text-slate-900">Choose a workspace</h3>
-                <p className="text-[12.5px] text-slate-500 mt-1">Templates are created and imported inside an SDR workspace and shared with the team from there.</p>
+                <p className="text-[12.5px] text-slate-500 mt-1">Templates are created and imported in an SDR workspace, then shared with your team.</p>
               </div>
               <button type="button" onClick={() => setPicker(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
             </div>
             <ul className="mt-4 max-h-80 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
-              {projects.length === 0 && <li className="px-4 py-6 text-center text-[13px] text-slate-500">No SDR workspaces yet. Add an SDR in Team Settings first.</li>}
+              {projects.length === 0 && <li className="px-4 py-6 text-center text-[13px] text-slate-500">No SDR workspaces yet. Add an SDR in Team settings first.</li>}
               {projects.map((p) => (
                 <li key={p.id}>
                   <button type="button" onClick={() => { setPicker(false); void openSdrWorkspace({ actor: user?.email || "", projectId: p.id, path: "/templates", navigate: (h) => router.push(h) }); }} className="w-full text-left px-4 py-3 hover:bg-slate-50 flex items-center gap-2.5">

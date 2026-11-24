@@ -86,7 +86,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
           </label>
           <FilterSelect label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} allLabel="All" options={data?.statuses || []} />
           {(debQ || status || lfCount > 0) && <button type="button" onClick={() => { setQ(""); setDebQ(""); setStatus(""); setLf({}); setAf({}); setPage(1); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
-          <button type="button" onClick={() => ctx.go("candidates", { kind: "leads" })} className="ml-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">Open all people<ExternalLink size={13} /></button>
+          <button type="button" onClick={() => ctx.go("candidates", { kind: "leads" })} className="ml-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">View all people<ExternalLink size={13} /></button>
         </div>
         {picked.size > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 bg-slate-50 border-b border-slate-200">
@@ -97,7 +97,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
         )}
 
         {data && data.stats.accounts === 0 ? (
-          <EmptyState icon={<Users size={26} />} title="No Target List yet" body="People here are the people at the companies you're actively targeting. Add companies to your Target List first."
+          <EmptyState icon={<Users size={26} />} title="No Target List yet" body="This view shows people at the companies you're targeting. Add companies to your Target List to get started."
             action={<Btn variant="primary" size="sm" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review companies</Btn>} />
         ) : (
           <TableShell>
@@ -105,7 +105,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
               <thead><tr>
                 <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
                   onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-                <th className={stickyTh(1)} style={cw.colStyle("name")}>{head("Full Name", "name")}<ColResizer {...cw.handle("name")} /></th><th className={thCls} style={cw.colStyle("first")}>First Name<ColResizer {...cw.handle("first")} /></th><th className={thCls} style={cw.colStyle("last")}>Last Name<ColResizer {...cw.handle("last")} /></th><th className={thCls} style={cw.colStyle("title")}>{head("Title", "title")}<ColResizer {...cw.handle("title")} /></th><th className={thCls} style={cw.colStyle("company")}>{head("Company", "company")}<ColResizer {...cw.handle("company")} /></th><th className={thCls} style={cw.colStyle("profile")}>Target Profile<ColResizer {...cw.handle("profile")} /></th>
+                <th className={stickyTh(1)} style={cw.colStyle("name")}>{head("Full name", "name")}<ColResizer {...cw.handle("name")} /></th><th className={thCls} style={cw.colStyle("first")}>First name<ColResizer {...cw.handle("first")} /></th><th className={thCls} style={cw.colStyle("last")}>Last name<ColResizer {...cw.handle("last")} /></th><th className={thCls} style={cw.colStyle("title")}>{head("Title", "title")}<ColResizer {...cw.handle("title")} /></th><th className={thCls} style={cw.colStyle("company")}>{head("Company", "company")}<ColResizer {...cw.handle("company")} /></th><th className={thCls} style={cw.colStyle("profile")}>Target Profile<ColResizer {...cw.handle("profile")} /></th>
                 {fcols.map((c) => <th key={`fc:${c.key}`} className={thCls}>{c.label}</th>)}
                 {mcols.map((c) => <th key={`mc:${c.key}`} className={thCls}>{c.label}</th>)}
                 <th className={thCls} style={cw.colStyle("status")}>{head("Status", "status")}<ColResizer {...cw.handle("status")} /></th>{data?.head && <th className={thCls} style={cw.colStyle("owner")}>{head("Owner", "owner")}<ColResizer {...cw.handle("owner")} /></th>}<th className={thCls} style={cw.colStyle("email")}>{head("Email", "email")}<ColResizer {...cw.handle("email")} /></th><th className={thCls} style={cw.colStyle("phone")}>{head("Phone", "phone")}<ColResizer {...cw.handle("phone")} /></th><th className={thCls} style={cw.colStyle("location")}>{head("Location", "location")}<ColResizer {...cw.handle("location")} /></th>
@@ -113,7 +113,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
               </tr></thead>
               <tbody>
                 {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={13 + fcols.length + mcols.length + xcols.length} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-                {data && data.items.length === 0 && <tr><td colSpan={13 + fcols.length + mcols.length + xcols.length} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{debQ || status || lfCount ? "No leads match these filters." : "None of your Target List companies have people yet. Upload people with these companies' domains."}</td></tr>}
+                {data && data.items.length === 0 && <tr><td colSpan={13 + fcols.length + mcols.length + xcols.length} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{debQ || status || lfCount ? "No people match these filters." : "No people found at your Target List companies yet. Upload contacts that use these companies' domains."}</td></tr>}
                 {rows.map((l) => (
                   <tr key={l.id} className={cx("group", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
                     <td className={stickyTd(0, picked.has(rk(l)))}><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>

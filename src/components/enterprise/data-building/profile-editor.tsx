@@ -27,8 +27,8 @@ export default function ProfileEditor({ ctx, id, onExit }: { ctx: Ctx; id: strin
       profile: { ...data!.profile, ...draft, id, description: draft.customerProfile, rules: [] },
     });
     setBusy("");
-    if (!r.ok) { ctx.say(false, String(r.json.error || "Could not save.")); return; }
-    ctx.say(true, regenerate ? "Saved and re-scored your database against this profile." : "Profile saved.");
+    if (!r.ok) { ctx.say(false, String(r.json.error || "Couldn't save the profile. Try again.")); return; }
+    ctx.say(true, regenerate ? "Profile saved and your database re-scored." : "Profile saved.");
     ctx.refresh();
     onExit();
   }
@@ -40,7 +40,7 @@ export default function ProfileEditor({ ctx, id, onExit }: { ctx: Ctx; id: strin
         <HeadCorner />
       </div>
       <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight mb-1">Edit Target Profile</h1>
-      <p className="text-[14px] text-slate-500 mb-6">Changes apply to new builds straight away. Re-score to update existing recommendations.</p>
+      <p className="text-[14px] text-slate-500 mb-6">Changes apply to new lists immediately. Re-score to refresh existing recommendations.</p>
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{error}</p>}
       {!draft && !error && <div className="h-96 rounded-2xl bg-slate-100 animate-pulse" />}
       {draft && (
@@ -49,8 +49,8 @@ export default function ProfileEditor({ ctx, id, onExit }: { ctx: Ctx; id: strin
           <div className="flex flex-wrap items-center justify-between gap-3 pt-6 mt-6 border-t border-slate-100">
             <Btn onClick={onExit} className="h-12 px-6">Cancel</Btn>
             <div className="flex gap-2">
-              <Btn onClick={() => save(false)} busy={busy === "save"} disabled={!!busy} className="h-12 px-5">Save</Btn>
-              <Btn variant="primary" onClick={() => save(true)} busy={busy === "regen"} disabled={!!busy} icon={<RefreshCw size={16} />} className="h-12 px-6">Save & re-score</Btn>
+              <Btn onClick={() => save(false)} busy={busy === "save"} disabled={!!busy} className="h-12 px-5">Save changes</Btn>
+              <Btn variant="primary" onClick={() => save(true)} busy={busy === "regen"} disabled={!!busy} icon={<RefreshCw size={16} />} className="h-12 px-6">Save and re-score</Btn>
             </div>
           </div>
         </>

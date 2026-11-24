@@ -159,8 +159,8 @@ export default function HeadLiveSignals() {
         <div className="flex items-start gap-4">
           <span className="w-14 h-14 rounded-2xl bg-orange-50 text-[#C94C1E] grid place-items-center"><Radio size={26} /></span>
           <div>
-            <h1 className="text-[28px] font-bold text-slate-900 tracking-tight">Live Signals</h1>
-            <p className="text-[14px] text-slate-500 mt-1">Accounts scored from live signals — funding, hiring, scaling, M&amp;A and layoffs.</p>
+            <h1 className="text-[28px] font-bold text-slate-900 tracking-tight">Live signals</h1>
+            <p className="text-[14px] text-slate-500 mt-1">Accounts scored on live funding, hiring, scaling, M&amp;A and layoff signals.</p>
           </div>
         </div>
         <div className="flex items-center gap-2.5">
@@ -184,7 +184,7 @@ export default function HeadLiveSignals() {
                   <p className={cx("text-[24px] font-bold leading-none", t.score < 0 ? "text-rose-500" : t.cat === "Funding" ? "text-orange-500" : t.cat === "Hiring" ? "text-blue-600" : t.cat === "M&A" ? "text-violet-500" : "text-emerald-600")}>{t.score}</p>
                 </div>
                 <div className="flex items-center justify-between gap-2 mt-1 text-[12.5px]">
-                  <span className="text-slate-500">{t.accounts} accounts · {t.news} news</span>
+                  <span className="text-slate-500">{t.accounts} accounts · {t.news} articles</span>
                   {t.delta !== 0 && <span className={cx("inline-flex items-center gap-0.5 font-semibold", t.delta >= 0 ? "text-emerald-600" : "text-rose-600")}>{t.delta >= 0 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}{Math.abs(t.delta)}%</span>}
                 </div>
               </div>
@@ -194,7 +194,7 @@ export default function HeadLiveSignals() {
       </div>
 
       <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.6fr_1fr] gap-4 mb-5">
-        <Card title={<span>Top News <span className="font-normal text-slate-500">(last 30 days)</span></span>} action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all news <ArrowRight size={13} /></button>}>
+        <Card title={<span>Top news <span className="font-normal text-slate-500">(last 30 days)</span></span>} action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all news <ArrowRight size={13} /></button>}>
           <div className="flex items-center gap-2 flex-wrap mb-3">
             {(["All", ...CATS] as const).map((c) => {
               const n = c === "All" ? model.news.length : model.news.filter((x) => x.cats.includes(c)).length;
@@ -229,9 +229,9 @@ export default function HeadLiveSignals() {
         </Card>
 
         <div className="space-y-4">
-          <Card title="News Mix">
+          <Card title="News mix">
             <div className="flex items-center gap-6">
-              <Donut size={190} thickness={30} center={mixTotal} sub="Total news" segments={model.mix.filter((m) => m.count > 0).map((m) => ({ value: m.count, color: SIGNAL_CAT_COLOR[m.cat] }))} />
+              <Donut size={190} thickness={30} center={mixTotal} sub="Total articles" segments={model.mix.filter((m) => m.count > 0).map((m) => ({ value: m.count, color: SIGNAL_CAT_COLOR[m.cat] }))} />
               <ul className="flex-1 space-y-2.5">
                 {model.mix.map((m) => (
                   <li key={m.cat} className="flex items-center gap-2.5 text-[13px]">
@@ -244,9 +244,9 @@ export default function HeadLiveSignals() {
               </ul>
             </div>
           </Card>
-          <Card title="High Intent Accounts" action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all <ArrowRight size={13} /></button>}>
+          <Card title="High-intent accounts" action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all <ArrowRight size={13} /></button>}>
             <ul className="space-y-3">
-              {model.ranked.length === 0 && <li className="py-6 text-center text-[13px] text-slate-500">No high-intent accounts yet. Signals appear once your accounts have funding, hiring or expansion news.</li>}
+              {model.ranked.length === 0 && <li className="py-6 text-center text-[13px] text-slate-500">No high-intent accounts yet. They appear once your accounts have funding, hiring or expansion news.</li>}
               {model.ranked.slice(0, 5).map((r, i) => (
                 <li key={r.domain} className="flex items-center gap-3">
                   <span className="w-7 h-7 rounded-full border border-slate-200 text-[12px] font-semibold text-slate-600 grid place-items-center shrink-0">{i + 1}</span>
@@ -265,7 +265,7 @@ export default function HeadLiveSignals() {
         <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
           <h3 className="text-[15px] font-bold text-slate-900">Accounts ranked by signals <span className="font-normal text-slate-500">({model.total} accounts)</span></h3>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <SearchBox placeholder="Search accounts..." value={q} onChange={setQ} className="w-56" />
+            <SearchBox placeholder="Search accounts…" value={q} onChange={setQ} className="w-56" />
             <SelectPill value={sig} options={["All signals", ...CATS]} onChange={setSig} />
             <SelectPill value={ind} options={["All industries", "Logistics", "Health", "Technology", "Fintech"]} onChange={setInd} />
             <SelectPill value={geo} options={["All geographies", "India", "US", "EMEA", "APAC"]} onChange={setGeo} />
@@ -277,12 +277,12 @@ export default function HeadLiveSignals() {
         <Table head={[
           <input key="c" type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={rankedShown.length > 0 && rankedShown.every((r) => checked.has(r.domain))}
             onChange={(e) => setChecked(e.target.checked ? new Set(rankedShown.map((r) => r.domain)) : new Set())} />,
-          "ACCOUNT", <span key="s" className="inline-flex items-center gap-1">SCORE <ArrowUpDown size={12} /></span>, "SIGNALS", "LATEST EVIDENCE", "SOURCE", "DATE", "ACTIONS",
+          "Account", <span key="s" className="inline-flex items-center gap-1">Score <ArrowUpDown size={12} /></span>, "Signals", "Latest evidence", "Source", "Date", "Actions",
         ]}>
           {rankedShown.length === 0 && (
             <tr><td colSpan={8} className="px-3 py-12 text-center">
               <p className="text-[15px] font-semibold text-slate-800">{model.ranked.length ? "No accounts match these filters" : "No signals yet"}</p>
-              {!model.ranked.length && <p className="mt-1 text-[13px] text-slate-500">Import accounts and click Refresh news to score them from funding, hiring, scaling, M&amp;A and layoff news.</p>}
+              {!model.ranked.length && <p className="mt-1 text-[13px] text-slate-500">Import accounts, then select Refresh news to score them on funding, hiring, scaling, M&amp;A and layoff news.</p>}
             </td></tr>
           )}
           {rankedShown.map((r) => (

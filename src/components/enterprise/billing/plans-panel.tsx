@@ -25,7 +25,7 @@ const nextReset = () => { const d = new Date(); return new Date(d.getFullYear(),
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   active: { label: "Active", tone: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  authenticated: { label: "Starting", tone: "bg-sky-50 text-sky-700 border-sky-200" },
+  authenticated: { label: "Activating", tone: "bg-sky-50 text-sky-700 border-sky-200" },
   pending: { label: "Payment due", tone: "bg-amber-50 text-amber-700 border-amber-200" },
   halted: { label: "Payment failed", tone: "bg-rose-50 text-rose-700 border-rose-200" },
 };
@@ -51,11 +51,11 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (off) return;
-        if (!r.ok) { setError(j.error || "Could not load billing."); return; }
+        if (!r.ok) { setError(j.error || "Couldn't load plans. Refresh the page to try again."); return; }
         setError("");
         setData(j as Summary);
       })
-      .catch(() => { if (!off) setError("Could not load billing."); });
+      .catch(() => { if (!off) setError("Couldn't load plans. Refresh the page to try again."); });
     return () => { off = true; };
   }, [actor, tick]);
 
@@ -69,7 +69,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
     if (!data) return;
     setBusy(`pack:${pack.id}`);
     const o = await post({ action: "order", packId: pack.id });
-    if (!o.ok) { setBusy(""); say(false, String(o.j.error || "Could not start the payment.")); return; }
+    if (!o.ok) { setBusy(""); say(false, String(o.j.error || "Couldn't start the payment. Try again.")); return; }
     const res = await openCheckout({
       key: data.keyId, order_id: String(o.j.orderId), amount: Number(o.j.amount), currency: String(o.j.currency || "USD"),
       description: `${pack.credits.toLocaleString()} credits`, prefill: { name: data.payer.name, email: data.payer.email },
@@ -77,7 +77,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
     if (res.status === "paid") {
       const v = await post({ action: "verify_order", orderId: res.response.razorpay_order_id, paymentId: res.response.razorpay_payment_id, signature: res.response.razorpay_signature });
       if (v.ok) say(true, `${pack.credits.toLocaleString()} credits added`);
-      else if (!v.reached) say(true, "Payment received. Your credits will appear in a minute.");
+      else if (!v.reached) say(true, "Payment received. Your credits will appear shortly.");
       else say(false, String(v.j.error || "We couldn't confirm the payment. If you were charged, your credits will be added shortly."));
     } else if (res.status === "failed") say(false, res.message);
     setBusy("");
@@ -88,7 +88,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
     if (!data) return;
     setBusy(`plan:${plan.id}`);
     const s = await post({ action: "subscribe", planId: plan.id });
-    if (!s.ok) { setBusy(""); say(false, String(s.j.error || "Could not start the subscription.")); return; }
+    if (!s.ok) { setBusy(""); say(false, String(s.j.error || "Couldn't start the subscription. Try again.")); return; }
     if (s.j.scheduled) {
       setBusy("");
       say(true, `You'll move to ${plan.name}${s.j.effectiveAt ? ` on ${day(String(s.j.effectiveAt))}` : " on your next billing date"}.`);
@@ -104,7 +104,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
       if (pay.status === "paid") {
         const v = await post({ action: "verify_order", orderId: pay.response.razorpay_order_id, paymentId: pay.response.razorpay_payment_id, signature: pay.response.razorpay_signature });
         if (v.ok) say(true, `You're on the ${plan.name} plan for ${term}. We'll remind you before it ends.`);
-        else if (!v.reached) say(true, "Payment received. Your plan will be active in a minute.");
+        else if (!v.reached) say(true, "Payment received. Your plan will be active shortly.");
         else say(false, String(v.j.error || "We couldn't confirm the payment. If you were charged, your plan will start shortly."));
       } else if (pay.status === "failed") say(false, pay.message);
       setBusy("");
@@ -117,8 +117,8 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
     }).catch((e: Error) => ({ status: "failed" as const, message: e.message }));
     if (res.status === "paid") {
       const v = await post({ action: "verify_subscription", subscriptionId: res.response.razorpay_subscription_id, paymentId: res.response.razorpay_payment_id, signature: res.response.razorpay_signature });
-      if (v.ok) say(true, `You're on the ${plan.name} plan`);
-      else if (!v.reached) say(true, "Payment received. Your plan will be active in a minute.");
+      if (v.ok) say(true, `You're now on the ${plan.name} plan`);
+      else if (!v.reached) say(true, "Payment received. Your plan will be active shortly.");
       else say(false, String(v.j.error || "We couldn't confirm the payment. If you were charged, your plan will start shortly."));
     } else if (res.status === "failed") say(false, res.message);
     setBusy("");
@@ -130,8 +130,8 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
     const c = await post({ action: "cancel" });
     setBusy("");
     setConfirmCancel(false);
-    if (!c.ok) { say(false, String(c.j.error || "Could not cancel.")); return; }
-    say(true, c.j.atEnd && c.j.endsAt ? `Your plan stays active until ${day(String(c.j.endsAt))}, then moves to Free` : "Plan cancelled");
+    if (!c.ok) { say(false, String(c.j.error || "Couldn't cancel your plan. Try again.")); return; }
+    say(true, c.j.atEnd && c.j.endsAt ? `Your plan stays active until ${day(String(c.j.endsAt))}, then moves to Free.` : "Plan cancelled.");
     void load();
   }
 
@@ -155,22 +155,22 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="pb-6">
-      <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Account &amp; Billing</button>
+      <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Account and billing</button>
       <div className="mb-5">
-        <h3 className="text-[24px] font-bold text-slate-900">Plans &amp; Credits</h3>
-        <p className="text-[14px] text-slate-500 mt-1">Every paid plan includes unlimited seats. Pay for what Harvin finds{data.companyName ? `, for ${data.companyName}` : ""}.</p>
+        <h3 className="text-[24px] font-bold text-slate-900">Plans and credits</h3>
+        <p className="text-[14px] text-slate-500 mt-1">Every paid plan includes unlimited seats. You only pay for the data Harvin finds{data.companyName ? `, for ${data.companyName}` : ""}.</p>
       </div>
 
       {!canPay && (
         <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13.5px] text-amber-800">
           <AlertTriangle size={17} className="shrink-0 mt-0.5" />
-          <p>Online payments aren&apos;t switched on yet. Raise a billing ticket from the help widget and our team will set up your plan.</p>
+          <p>Online payments aren&apos;t enabled for this workspace yet. Open a billing request from the help menu and our team will set up your plan.</p>
         </div>
       )}
       {canPay && data.mode === "test" && (
         <div className="mb-5 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[13px] text-slate-600">
           <Sparkles size={16} className="shrink-0 mt-0.5" />
-          <p>Test mode: no real money is charged. Use a test card such as 4111 1111 1111 1111, any future expiry and any CVV.</p>
+          <p>Test mode is on, so you won&apos;t be charged. Use test card 4111 1111 1111 1111 with any future expiry date and any CVV.</p>
         </div>
       )}
 
@@ -185,12 +185,12 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
                 {st && <span className={cx("inline-flex h-6 items-center rounded-full border px-2.5 text-[11.5px] font-semibold", st.tone)}>{sub.cancelAtEnd ? "Cancels at period end" : st.label}</span>}
                 {sub.currentEnd && <span className="text-[12.5px] text-slate-500">{sub.cancelAtEnd || sub.prepaid ? "Ends" : "Renews"} {day(sub.currentEnd)}</span>}
               </div>
-              {sub.prepaid && !sub.cancelAtEnd && <p className="mt-2 text-[12.5px] text-slate-600">Paid upfront. It doesn&apos;t renew on its own yet: renew from this page before it ends. We&apos;ll remind you {day(sub.currentEnd) ? "3 days before" : "before it ends"}.</p>}
+              {sub.prepaid && !sub.cancelAtEnd && <p className="mt-2 text-[12.5px] text-slate-600">Paid up front. This plan doesn&apos;t renew automatically, so renew it here before it ends. We&apos;ll remind you {day(sub.currentEnd) ? "3 days before" : "before it ends"}.</p>}
               {sub.pendingPlan && <p className="mt-2 text-[12.5px] font-medium text-[var(--primary)]">Moves to {sub.pendingPlan.name} ({sub.pendingPlan.interval === "yearly" ? "annual" : "monthly"}) on {day(sub.currentEnd) || "your next billing date"}.</p>}
               {!sub.cancelAtEnd && (
                 confirmCancel ? (
                   <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-[12.5px] text-slate-700">{sub.prepaid ? "You won't be reminded to renew. The plan stays active until its end date, then moves to Free." : sub.status === "active" ? "Your plan stays active until the end of this billing period, then moves to Free." : "This cancels the plan now."}</p>
+                    <p className="text-[12.5px] text-slate-700">{sub.prepaid ? "You won't receive renewal reminders. Your plan stays active until its end date, then moves to Free." : sub.status === "active" ? "Your plan stays active until the end of this billing period, then moves to Free." : "Your plan will be cancelled immediately."}</p>
                     <div className="mt-2 flex gap-2">
                       <button type="button" disabled={busy === "cancel"} onClick={() => void cancel()} className="h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-[12.5px] font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">{busy === "cancel" && <Loader2 size={13} className="animate-spin" />}Cancel plan</button>
                       <button type="button" onClick={() => setConfirmCancel(false)} className="h-8 px-3 rounded-lg border border-slate-300 text-[12.5px] font-semibold text-slate-700">Keep plan</button>
@@ -202,7 +202,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
               )}
             </>
           ) : (
-            <p className="text-[13.5px] text-slate-500">{free ? `Discovery previews of ${PREVIEW_COMPANIES} companies per search${w.freeReveals ? ` and ${w.freeReveals} free contact reveals left` : ""}. Pick a plan below to see everything.` : "Set up by the Harvin team."}</p>
+            <p className="text-[13.5px] text-slate-500">{free ? `Discovery previews of ${PREVIEW_COMPANIES} companies per search${w.freeReveals ? ` and ${w.freeReveals} free contact reveals left` : ""}. Choose a plan below to unlock full access.` : "Managed by the Harvin team."}</p>
           )}
         </section>
 
@@ -211,16 +211,16 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
           <p className="mt-2 text-[22px] font-semibold text-slate-900 tabular-nums">{w.balance.toLocaleString()} <span className="text-[14px] font-medium text-slate-500">available</span></p>
           <div className="mt-3 space-y-1 text-[12.5px] text-slate-500 tabular-nums">
             {w.monthlyAllowance > 0 && <p>{w.allowanceLeft.toLocaleString()} of {w.monthlyAllowance.toLocaleString()} this month{sub ? "" : ` · resets ${nextReset()}`}</p>}
-            {!!w.rolloverLeft && <p>{w.rolloverLeft.toLocaleString()} rolled over from last month (used first)</p>}
-            {lots.map((l) => <p key={l.id}>{l.left.toLocaleString()} {l.source === "annual" ? "annual plan" : "pack"} credits · expire {day(l.expiresAt)}</p>)}
-            {!!w.permanentLeft && <p>{w.permanentLeft.toLocaleString()} {free ? "free plan" : "bonus"} credits (never expire)</p>}
+            {!!w.rolloverLeft && <p>{w.rolloverLeft.toLocaleString()} rolled over from last month, used first</p>}
+            {lots.map((l) => <p key={l.id}>{l.left.toLocaleString()} {l.source === "annual" ? "annual plan" : "pack"} credits · expires {day(l.expiresAt)}</p>)}
+            {!!w.permanentLeft && <p>{w.permanentLeft.toLocaleString()} {free ? "free plan" : "bonus"} credits, never expire</p>}
           </div>
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
           <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-400 flex items-center gap-1.5"><Users size={13} /> Seats</p>
           <p className="mt-2 text-[22px] font-semibold text-slate-900 tabular-nums">{tier.seats === null ? "Unlimited" : tier.seats.toLocaleString()}</p>
-          <p className="text-[13px] text-slate-500">{tier.seats === null ? "Invite everyone at your company. Credits are shared by the team." : "Upgrade to any paid plan for unlimited seats."}</p>
+          <p className="text-[13px] text-slate-500">{tier.seats === null ? "Invite your whole team. Credits are shared across the workspace." : "Upgrade to any paid plan for unlimited seats."}</p>
         </section>
       </div>
 
@@ -235,7 +235,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
             {(["monthly", "yearly"] as const).map((k) => (
               <button key={k} type="button" onClick={() => setPeriod(k)}
                 className={cx("h-8 px-3.5 rounded-md text-[13px] font-semibold", interval === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
-                {k === "monthly" ? "Monthly" : <>Annual <span className="text-[11.5px] font-medium text-[var(--primary)]">save ~20%</span></>}
+                {k === "monthly" ? "Monthly" : <>Annual <span className="text-[11.5px] font-medium text-[var(--primary)]">Save about 20%</span></>}
               </button>
             ))}
           </div>
@@ -267,14 +267,14 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
                 {p.features.map((f) => <li key={f} className="flex gap-2.5"><Check size={15} className="mt-0.5 shrink-0 text-[var(--primary)]" />{f}</li>)}
               </ul>
               <button type="button" disabled={!canPay || (current && !renew) || pending || blocked || !!busy} onClick={() => void subscribe(p)}
-                title={blocked ? "You can switch once your current plan is active and has no other change waiting." : undefined}
+                title={blocked ? "You can switch plans once your current plan is active and no other change is scheduled." : undefined}
                 className={cx("mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold transition disabled:cursor-not-allowed",
                   renew ? "bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-40"
                   : current || pending ? "border border-emerald-300 bg-emerald-50 text-emerald-700"
                     : p.highlight ? "bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-40"
                       : "border border-slate-300 text-slate-900 hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:text-slate-900")}>
                 {busy === `plan:${p.id}` && <Loader2 size={14} className="animate-spin" />}
-                {renew ? `Renew for ${p.interval === "yearly" ? "another year" : "another month"}` : current ? "Current plan" : pending ? `Starts ${day(sub?.currentEnd) || "next billing date"}` : switching ? `Switch to ${p.name}` : `Start with ${p.name}`}
+                {renew ? `Renew for ${p.interval === "yearly" ? "another year" : "another month"}` : current ? "Current plan" : pending ? `Starts ${day(sub?.currentEnd) || "next billing date"}` : switching ? `Switch to ${p.name}` : `Choose ${p.name}`}
               </button>
             </section>
           );
@@ -299,9 +299,9 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
         <p className="text-[13.5px] text-slate-500">Add a credit pack any time on a paid plan. Packs last 12 months and are used after your monthly credits.</p>
       </div>
       {free ? (
-        <p className="mt-4 rounded-xl border border-dashed border-slate-300 px-5 py-6 text-center text-[13.5px] text-slate-500">Credit packs are available on paid plans. Start with Starter or Growth above, then top up any time.</p>
+        <p className="mt-4 rounded-xl border border-dashed border-slate-300 px-5 py-6 text-center text-[13.5px] text-slate-500">Credit packs are available on paid plans. Choose Starter or Growth above, then top up any time.</p>
       ) : data.packs.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-slate-300 px-5 py-8 text-center text-[13.5px] text-slate-500">No credit packs are available yet.</p>
+        <p className="mt-4 rounded-xl border border-dashed border-slate-300 px-5 py-8 text-center text-[13.5px] text-slate-500">No credit packs are available right now.</p>
       ) : (
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {data.packs.map((p) => (

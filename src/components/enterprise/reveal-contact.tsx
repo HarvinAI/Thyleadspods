@@ -263,7 +263,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     }).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null;
     setReporting(false);
-    if (!r?.ok || !j) { setSt((s) => ({ ...s, message: j?.error || "Couldn't flag this contact." })); return; }
+    if (!r?.ok || !j) { setSt((s) => ({ ...s, message: j?.error || "Couldn't report this contact. Try again." })); return; }
     if (key) publishReveal(key, kind, "revealed", st.value, "review");
     setSt((s) => ({ ...s, flag: "review", message: j.message || "" }));
   };
@@ -276,11 +276,11 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
         <a href={kind === "email" ? `mailto:${st.value}` : `tel:${st.value.replace(/[^\d+]/g, "")}`} className="truncate text-[12.5px] text-slate-700 hover:text-[#C94C1E] hover:underline" title={st.value}>{st.value}</a>
         <button type="button" onClick={() => void copy()} title="Copy" className="p-0.5 rounded text-slate-400 hover:text-slate-700 shrink-0">{copied ? <Check size={12} /> : <Copy size={12} />}</button>
         {!value && st.flag === "review" && (
-          <span title={st.message || `Harvin is checking this ${kind === "email" ? "email" : "number"} and will let you know. If it's wrong, your credits are refunded.`}
+          <span title={st.message || `Harvin is verifying this ${kind === "email" ? "email" : "number"}. If it's incorrect, your credits are refunded.`}
             className="inline-flex items-center gap-1 h-5 px-1.5 rounded-md border border-amber-200 bg-amber-50 text-[11px] font-medium text-amber-700 whitespace-nowrap shrink-0"><Clock size={10} />Under review</span>
         )}
         {!value && !st.flag && (
-          <button type="button" onClick={() => void reportInvalid()} disabled={reporting} title={st.message || `Flag this ${kind === "email" ? "email" : "number"} as wrong. Harvin checks it and refunds your credits if it's wrong.`} aria-label="Flag as wrong"
+          <button type="button" onClick={() => void reportInvalid()} disabled={reporting} title={st.message || `Report this ${kind === "email" ? "email" : "number"} as incorrect. If Harvin confirms it, your credits are refunded.`} aria-label="Report as incorrect"
             className="p-0.5 rounded text-slate-300 hover:text-rose-600 shrink-0 disabled:opacity-50">{reporting ? <Loader2 size={12} className="animate-spin" /> : <Flag size={12} />}</button>
         )}
       </span>
@@ -290,12 +290,12 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
   if (st.status === "loading") return <WaterfallBuffer kind={kind} className={className} />;
 
   if (st.status === "queued") {
-    return <CellLoading className={className} steps={kind === "email" ? ["Finding the email", "Checking sources", "Verifying it"] : ["Finding the number", "Checking sources", "Verifying it"]} />;
+    return <CellLoading className={className} steps={kind === "email" ? ["Finding email", "Checking sources", "Verifying"] : ["Finding number", "Checking sources", "Verifying"]} />;
   }
 
   if (st.status === "pending") {
     return (
-      <span title="Harvin is still searching for this. It can take up to an hour. If it turns up it appears here, and only then are credits charged."
+      <span title="Harvin is still searching. This can take up to an hour, and credits are charged only if a result is found."
         className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-slate-200 bg-slate-50 text-[12px] text-slate-500 whitespace-nowrap", className)}>
         <Clock size={12} className="text-slate-400" />Still searching · not charged yet
       </span>

@@ -74,10 +74,10 @@ export default function AvailabilityGrid({
         <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-violet-200 border border-violet-300" />Meeting in Harvin</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#C94C1E]" />Selected</span>
         <span className="ml-auto">
-          {!hasAe ? <span className="text-amber-700">Pick an AE to see their availability</span>
+          {!hasAe ? <span className="text-amber-700">Choose an AE to see their availability</span>
             : calendar === "loading" ? <span className="text-slate-500">Checking {aeName || "the AE"}&apos;s calendar…</span>
             : calendar === "connected" ? <span className="inline-flex items-center gap-1.5 text-emerald-700"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Live Google Calendar for {aeName || "this AE"}</span>
-            : <span className="text-slate-500">{aeName || "This AE"} hasn&apos;t connected a calendar — showing Harvin meetings only</span>}
+            : <span className="text-slate-500">{aeName || "This AE"} hasn&apos;t connected a calendar. Showing Harvin meetings only.</span>}
         </span>
       </div>
 

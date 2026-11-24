@@ -23,7 +23,7 @@ type Facet = Array<{ value: string; count: number }>;
 type Campaign = { id: string; name: string; status: string; projectId: string; client: string };
 
 const SIGNAL_DOT: Record<string, string> = { Hiring: "#22C55E", "Tech stack": "#8B5CF6", Funding: "#F59E0B", Expansion: "#3B82F6", News: "#EC4899" };
-const ALL = { title: "All Titles", seniority: "All Seniority", location: "All Locations", account: "All Accounts" };
+const ALL = { title: "All titles", seniority: "All seniority levels", location: "All locations", account: "All accounts" };
 
 export const CAMPAIGN_SEED_KEY = "sdr:campaign-seed";
 
@@ -79,7 +79,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actor, icp: DATA_BUILDING_ONLY ? {} : icpOverride || undefined, ...filters, ...extra }),
     });
-    if (!r.ok) throw Object.assign(new Error(await readError(r, "Couldn't load decision makers")), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error(await readError(r, "Couldn't load decision makers. Try again.")), { status: r.status });
     return r.json();
   }, [actor, id, icpOverride, filters]);
 
@@ -97,7 +97,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
       setFacets(j.facets);
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't load decision makers");
+      setError(e instanceof Error ? e.message : "Couldn't load decision makers. Try again.");
     } finally {
       setLoading(false);
     }
@@ -118,11 +118,11 @@ export default function WatchlistMakers({ id }: { id: string }) {
       const every: Contact[] = j.rows || [];
       const list = selected.size > 0 ? every.filter((c) => selected.has(c.key)) : every;
       downloadCsv(`${(meta?.name || "watchlist").replace(/[^\w-]+/g, "_")}-decision-makers.csv`,
-        ["Name", "First Name", "Last Name", "Title", "Seniority", "Company", "Domain", "Email", "Location", "LinkedIn", "Fit Score", "Signals", ...columns.map((c) => c.label)],
+        ["Name", "First name", "Last name", "Title", "Seniority", "Company", "Domain", "Email", "Location", "LinkedIn", "Fit score", "Signals", ...columns.map((c) => c.label)],
         list.map((c) => [c.name, c.firstName, c.lastName, c.title, c.seniority, c.company, c.domain, c.email, c.location, c.linkedin, c.fit, c.signals.join("; "), ...columns.map((k) => c.fields?.[k.key] ?? "")]));
       toast(true, `Exported ${list.length} contact${list.length === 1 ? "" : "s"}`);
     } catch (e) {
-      toast(false, e instanceof Error ? e.message : "Export failed");
+      toast(false, e instanceof Error ? e.message : "Couldn't export. Try again.");
     } finally {
       setExporting(false);
     }
@@ -133,17 +133,17 @@ export default function WatchlistMakers({ id }: { id: string }) {
     if (campaigns || !actor) return;
     try {
       const r = await fetch(`/api/sdr/watchlists/campaigns?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't load campaigns"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't load campaigns. Try again."));
       const j = await r.json();
       setCampaigns(j.campaigns || []);
     } catch (e) {
       setCampaigns([]);
-      toast(false, e instanceof Error ? e.message : "Couldn't load campaigns");
+      toast(false, e instanceof Error ? e.message : "Couldn't load campaigns. Try again.");
     }
   }
 
   async function addToCampaign(c: Campaign) {
-    if (selected.size === 0) { toast(false, "Select the contacts you want to add first."); return; }
+    if (selected.size === 0) { toast(false, "Select the contacts you want to add."); return; }
     setCampOpen(false);
     setPushing(c.id);
     try {
@@ -151,20 +151,20 @@ export default function WatchlistMakers({ id }: { id: string }) {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor, campaignId: c.id, keys: Array.from(selected.keys()), icp: icpOverride || undefined }),
       });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't add contacts to the campaign"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't add contacts to the campaign. Try again."));
       const j = await r.json();
       const extra = [j.suppressed ? `${j.suppressed} suppressed` : "", j.noEmail ? `${j.noEmail} without email skipped` : ""].filter(Boolean).join(" · ");
       toast(true, `Adding ${j.submitted} contact${j.submitted === 1 ? "" : "s"} to ${j.campaign}${extra ? ` (${extra})` : ""}`);
       setSelected(new Map());
     } catch (e) {
-      toast(false, e instanceof Error ? e.message : "Couldn't add contacts to the campaign");
+      toast(false, e instanceof Error ? e.message : "Couldn't add contacts to the campaign. Try again.");
     } finally {
       setPushing("");
     }
   }
 
   function startNewCampaign() {
-    if (selected.size === 0) { toast(false, "Select the contacts you want in the new campaign first."); return; }
+    if (selected.size === 0) { toast(false, "Select the contacts you want in the new campaign."); return; }
     const leads = Array.from(selected.values()).map((c) => ({
       email: c.email, first_name: c.firstName, last_name: c.lastName, company_name: c.company, title: c.title,
       linkedin_profile: c.linkedin, website: c.domain, location: c.location, projectId: c.projectId,
@@ -172,7 +172,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
     try {
       window.sessionStorage.setItem(CAMPAIGN_SEED_KEY, JSON.stringify({ source: "watchlist", watchlistId: id, watchlistName: meta?.name || "", createdAt: Date.now(), leads }));
     } catch {
-      toast(false, "Couldn't hand the selection to the campaign builder");
+      toast(false, "Couldn't open the campaign builder with this selection. Try again.");
       return;
     }
     router.push("/campaigns?ch=email&new=1");
@@ -201,7 +201,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
       const all = await fetchAll();
       setSelected(new Map(all.map((c) => [c.key, c])));
       toast(true, `Selected ${all.length} contact${all.length === 1 ? "" : "s"}`);
-    } catch (e) { toast(false, e instanceof Error ? e.message : "Couldn't select contacts"); }
+    } catch (e) { toast(false, e instanceof Error ? e.message : "Couldn't select contacts. Try again."); }
   }
 
   const noIcp = !DATA_BUILDING_ONLY && !!icp && icp.titles.length === 0 && icp.categories.length === 0;
@@ -213,7 +213,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
       <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
       {!DATA_BUILDING_ONLY && <Stepper step={4} watchlistId={id} />}
-      <Link href={`/watchlists/${encodeURIComponent(id)}`} className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-3"><ArrowLeft size={16} />Back to Watchlist</Link>
+      <Link href={`/watchlists/${encodeURIComponent(id)}`} className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-3"><ArrowLeft size={16} />Back to watchlist</Link>
 
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 mb-5">
         <div className="min-w-0">
@@ -221,9 +221,9 @@ export default function WatchlistMakers({ id }: { id: string }) {
             const next = !meta.starred;
             setMeta({ ...meta, starred: next });
             void fetch(`/api/sdr/watchlists/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, starred: next }) })
-              .then(async (r) => { if (!r.ok) { setMeta((m) => (m ? { ...m, starred: !next } : m)); toast(false, await readError(r, "Couldn't update the star")); } });
+              .then(async (r) => { if (!r.ok) { setMeta((m) => (m ? { ...m, starred: !next } : m)); toast(false, await readError(r, "Couldn't update the star. Try again.")); } });
           }} /> : <div className="h-10" />}
-          <p className="text-[15px] text-slate-500 mt-1.5">{loading && !meta ? (DATA_BUILDING_ONLY ? "Finding people…" : "Finding decision makers…") : DATA_BUILDING_ONLY ? `${matched.toLocaleString("en-US")} ${matched === 1 ? "person" : "people"} at the accounts in this watchlist.` : `${matched.toLocaleString("en-US")} decision maker${matched === 1 ? "" : "s"} match your Target Profile. Select and add to a campaign.`}</p>
+          <p className="text-[15px] text-slate-500 mt-1.5">{loading && !meta ? (DATA_BUILDING_ONLY ? "Finding people…" : "Finding decision makers…") : DATA_BUILDING_ONLY ? `${matched.toLocaleString("en-US")} ${matched === 1 ? "person" : "people"} at the accounts in this watchlist.` : `${matched.toLocaleString("en-US")} decision maker${matched === 1 ? "" : "s"} match your Target Profile. Select contacts to add them to a campaign.`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {!DATA_BUILDING_ONLY && <Link href={`/watchlists/${encodeURIComponent(id)}?step=icp`} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={15} />Edit Target Profile</Link>}
@@ -237,9 +237,9 @@ export default function WatchlistMakers({ id }: { id: string }) {
               {pushing && <Loader2 size={15} className="animate-spin" />}Add to Existing Campaign<ChevronDown size={16} />
             </button>
             <Popover open={campOpen} onClose={() => setCampOpen(false)} className="right-0 w-80 py-1.5 max-h-80 overflow-y-auto">
-              <p className="px-3.5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">{selected.size > 0 ? `Add ${selected.size} selected to…` : "Select contacts, then pick a campaign"}</p>
+              <p className="px-3.5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">{selected.size > 0 ? `Add ${selected.size} selected to…` : "Select contacts, then choose a campaign"}</p>
               {campaigns === null ? <div className="py-6 grid place-items-center text-slate-400"><Loader2 size={16} className="animate-spin" /></div>
-                : campaigns.length === 0 ? <p className="px-3.5 py-4 text-[13px] text-slate-500">No live campaigns yet. Use Start New Campaign instead.</p>
+                : campaigns.length === 0 ? <p className="px-3.5 py-4 text-[13px] text-slate-500">No live campaigns yet. Use New campaign instead.</p>
                   : campaigns.map((c) => (
                     <button key={c.id} type="button" onClick={() => void addToCampaign(c)} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50">
                       <span className="min-w-0">
@@ -251,16 +251,16 @@ export default function WatchlistMakers({ id }: { id: string }) {
                   ))}
             </Popover>
           </div>
-          <button type="button" onClick={startNewCampaign} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm"><Send size={16} />Start New Campaign</button>
+          <button type="button" onClick={startNewCampaign} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm"><Send size={16} />New campaign</button>
           </>}
         </div>
       </div>
 
-      {demo && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">Sample contacts from a sample watchlist — build a watchlist from your own accounts to see their real people.</div>}
+      {demo && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">These are sample contacts. Build a watchlist from your own accounts to see real people.</div>}
 
       <div className="border-b border-slate-200 mb-4">
         <span className="relative inline-block px-5 pb-3 text-[15px] font-semibold text-[#C94C1E]">
-          {DATA_BUILDING_ONLY ? "People" : "Decision Makers"} ({matched.toLocaleString("en-US")})
+          {DATA_BUILDING_ONLY ? "People" : "Decision makers"} ({matched.toLocaleString("en-US")})
           <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E] rounded" />
         </span>
       </div>
@@ -268,7 +268,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
       <div className="flex flex-wrap items-center gap-3 mb-3">
         <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px]">
           <Search size={16} className="text-slate-400 shrink-0" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, title, company, location..." className="flex-1 min-w-0 bg-transparent text-[13.5px] focus:outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, title, company or location" className="flex-1 min-w-0 bg-transparent text-[13.5px] focus:outline-none" />
         </label>
         <SelectPill options={opts(ALL.title, facets.titles)} value={title} onChange={(v) => { setTitle(v); setPage(1); }} width={160} />
         <SelectPill options={opts(ALL.seniority, facets.seniorities)} value={seniority} onChange={(v) => { setSeniority(v); setPage(1); }} width={160} />
@@ -295,7 +295,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
             </div>
           </Popover>
         </div>
-        <button type="button" onClick={clearAll} className="h-11 px-2 text-[14px] font-semibold text-[#C94C1E] hover:underline">Clear All</button>
+        <button type="button" onClick={clearAll} className="h-11 px-2 text-[14px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -310,7 +310,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
                 <th className={th}>Account</th>
                 <th className={th}><SortHead label="Location" active={sort === "location"} dir={dir} onClick={() => sortBy("location")} /></th>
                 <th className={th}>LinkedIn</th>
-                <th className={th}><SortHead label={<span className="inline-flex items-center gap-1">Fit Score<span title="Account fit blended with the contact's seniority (0–100)"><Info size={13} className="text-slate-400" /></span></span>} active={sort === "fit"} dir={dir} onClick={() => sortBy("fit")} /></th>
+                <th className={th}><SortHead label={<span className="inline-flex items-center gap-1">Fit score<span title="Account fit combined with the contact's seniority, from 0 to 100"><Info size={13} className="text-slate-400" /></span></span>} active={sort === "fit"} dir={dir} onClick={() => sortBy("fit")} /></th>
                 <th className={th}><span className="inline-flex items-center gap-1">Signals<span title="Live signals on the contact's account: hiring, funding, tech stack, expansion and news"><Info size={13} className="text-slate-400" /></span></span></th>
                 <th className="pr-5 py-3.5 text-right text-[12.5px] font-semibold text-slate-500">Actions</th>
               </tr>
@@ -368,7 +368,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
                         { label: on ? "Unselect" : "Select", icon: SquareCheck, onClick: () => toggleOne(c) },
                         { label: "View account", icon: Eye, href: acctHref },
                         ...(c.linkedin ? [{ label: "Open LinkedIn profile", icon: ExternalLink, onClick: () => { window.open(c.linkedin, "_blank", "noopener,noreferrer"); } }] : []),
-                        ...(c.email ? [{ label: "Copy email", icon: Copy, onClick: () => { void navigator.clipboard.writeText(c.email).then(() => toast(true, "Email copied"), () => toast(false, "Couldn't copy the email")); } }] : []),
+                        ...(c.email ? [{ label: "Copy email", icon: Copy, onClick: () => { void navigator.clipboard.writeText(c.email).then(() => toast(true, "Email copied."), () => toast(false, "Couldn't copy the email.")); } }] : []),
                       ]} />
                     </td>
                   </tr>

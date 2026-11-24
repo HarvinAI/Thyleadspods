@@ -43,13 +43,13 @@ export default function SdrWatchlists() {
     setLoading(true);
     try {
       const r = await fetch(`/api/sdr/watchlists?actor=${encodeURIComponent(actor)}&page=${page}&limit=${limit}&sort=${sort}&dir=${dir}`, { cache: "no-store" });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't load watchlists"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't load your watchlists. Try again."));
       const j = await r.json();
       setRows(j.watchlists || []);
       setTotal(Number(j.total) || 0);
       setDemo(!!j.demo);
     } catch (e) {
-      toast(false, e instanceof Error ? e.message : "Couldn't load watchlists");
+      toast(false, e instanceof Error ? e.message : "Couldn't load your watchlists. Try again.");
     } finally {
       setLoading(false);
     }
@@ -65,24 +65,24 @@ export default function SdrWatchlists() {
 
   async function rename(id: string, name: string) {
     const clean = name.trim();
-    if (!clean) { toast(false, "Name can't be empty"); return; }
+    if (!clean) { toast(false, "Enter a name for the watchlist."); return; }
     const r = await fetch(`/api/sdr/watchlists/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, name: clean }) });
-    if (!r.ok) { toast(false, await readError(r, "Couldn't rename the watchlist")); return; }
+    if (!r.ok) { toast(false, await readError(r, "Couldn't rename the watchlist. Try again.")); return; }
     setRenaming(null);
-    toast(true, "Watchlist renamed");
+    toast(true, "Watchlist renamed.");
     void load();
   }
 
   async function duplicate(row: Row) {
     const r = await fetch("/api/sdr/watchlists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, duplicateOf: row.id }) });
-    if (!r.ok) { toast(false, await readError(r, "Couldn't duplicate the watchlist")); return; }
+    if (!r.ok) { toast(false, await readError(r, "Couldn't duplicate the watchlist. Try again.")); return; }
     toast(true, `Duplicated “${row.name}”`);
     void load();
   }
 
   async function remove(row: Row) {
     const r = await fetch(`/api/sdr/watchlists/${encodeURIComponent(row.id)}?actor=${encodeURIComponent(actor)}`, { method: "DELETE" });
-    if (!r.ok) { toast(false, await readError(r, "Couldn't delete the watchlist")); return; }
+    if (!r.ok) { toast(false, await readError(r, "Couldn't delete the watchlist. Try again.")); return; }
     toast(true, `Deleted “${row.name}”`);
     if (rows.length === 1 && page > 1) setPage(page - 1); else void load();
   }
@@ -95,10 +95,10 @@ export default function SdrWatchlists() {
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div className="min-w-0">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Watchlists</h1>
-          <p className="text-[15px] text-slate-500 mt-1">Create and manage watchlists to track target accounts and find the right decision makers.</p>
+          <p className="text-[15px] text-slate-500 mt-1">Group target accounts and find the decision makers worth reaching.</p>
         </div>
         <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm">
-          <Plus size={17} />New Watchlist
+          <Plus size={17} />New watchlist
         </button>
       </div>
 
@@ -126,7 +126,7 @@ export default function SdrWatchlists() {
               ) : rows.length === 0 ? (
                 <tr><td colSpan={5} className="py-16 text-center">
                   <p className="text-[14px] font-semibold text-slate-800">No watchlists yet</p>
-                  <p className="text-[13px] text-slate-500 mt-1">Create one to start tracking a set of target accounts.</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Create a watchlist to start tracking a set of target accounts.</p>
                 </td></tr>
               ) : rows.map((w) => (
                 <tr key={w.id} onClick={() => renaming?.id !== w.id && open(w.id)} className="hover:bg-slate-50/70 cursor-pointer">
@@ -158,7 +158,7 @@ export default function SdrWatchlists() {
                   <td className="pr-5 py-5 text-right" onClick={(e) => e.stopPropagation()}>
                     <Kebab items={[
                       { label: "Open", icon: ExternalLink, onClick: () => open(w.id) },
-                      { label: "Rename", icon: Pencil, onClick: () => (demo ? toast(false, "Sample watchlists can't be renamed. Create your own with New Watchlist.") : setRenaming({ id: w.id, name: w.name })) },
+                      { label: "Rename", icon: Pencil, onClick: () => (demo ? toast(false, "Sample watchlists can't be renamed. Create your own with New watchlist.") : setRenaming({ id: w.id, name: w.name })) },
                       { label: "Duplicate", icon: Copy, onClick: () => void duplicate(w) },
                       { label: "Delete", icon: Trash2, danger: true, confirm: `Delete “${w.name}”? This can't be undone.`, onClick: () => void remove(w) },
                     ]} />

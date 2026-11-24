@@ -16,13 +16,13 @@ import CoachingPlans from "@/components/enterprise/coaching/coaching-plans";
 type TabKey = "personal" | "billing" | "security" | "aes" | "numbers" | "linkedin" | "coaching";
 
 const TABS: Array<{ key: TabKey; label: string; icon: LucideIcon | "linkedin" }> = [
-  { key: "personal", label: "Personal Information", icon: User },
-  { key: "billing", label: "Billing & Subscription", icon: CreditCard },
+  { key: "personal", label: "Personal information", icon: User },
+  { key: "billing", label: "Billing and subscription", icon: CreditCard },
   { key: "security", label: "Security", icon: ShieldCheck },
   { key: "aes", label: "My AEs", icon: Users },
-  { key: "numbers", label: "My Numbers", icon: Phone },
-  { key: "linkedin", label: "My LinkedIn Accounts", icon: "linkedin" },
-  { key: "coaching", label: "My Coaching", icon: Sparkles },
+  { key: "numbers", label: "My numbers", icon: Phone },
+  { key: "linkedin", label: "My LinkedIn accounts", icon: "linkedin" },
+  { key: "coaching", label: "My coaching", icon: Sparkles },
 ];
 
 function isTab(v: string | null): v is TabKey {
@@ -51,11 +51,11 @@ function ProfileInner() {
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!live) return;
-        if (!r.ok) { setError(j.error || "Couldn't load your profile"); return; }
+        if (!r.ok) { setError(j.error || "Couldn't load your profile. Try again."); return; }
         setData(j as ProfileResponse);
         setError("");
       })
-      .catch(() => { if (live) setError("Network error — couldn't load your profile"); });
+      .catch(() => { if (live) setError("Network error. Couldn't load your profile."); });
     return () => { live = false; };
   }, [actor, attempt]);
 
@@ -75,8 +75,8 @@ function ProfileInner() {
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
       <div className="mb-5">
-        <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Profile Settings</h1>
-        <p className="text-[15px] text-slate-500 mt-1">Manage your personal information, subscription, security and connected accounts.</p>
+        <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Profile settings</h1>
+        <p className="text-[15px] text-slate-500 mt-1">Manage your personal details, subscription, security and connected accounts.</p>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] mb-5 overflow-x-auto">

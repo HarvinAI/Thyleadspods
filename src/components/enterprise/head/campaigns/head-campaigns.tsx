@@ -41,20 +41,20 @@ export function CompletionRing({ pct, size = 64, stroke = 6, color = "#22C55E", 
 }
 
 function StatusChip({ status }: { status: HeadCampaignCard["status"] }) {
-  if (status === "active") return <Badge tone="green">ACTIVE</Badge>;
-  if (status === "paused") return <Badge tone="orange">PAUSED</Badge>;
-  if (status === "completed") return <Badge tone="sky">COMPLETED</Badge>;
-  return <Badge tone="slate">DRAFT</Badge>;
+  if (status === "active") return <Badge tone="green">Active</Badge>;
+  if (status === "paused") return <Badge tone="orange">Paused</Badge>;
+  if (status === "completed") return <Badge tone="sky">Completed</Badge>;
+  return <Badge tone="slate">Draft</Badge>;
 }
 
 export function ChannelChip({ channel }: { channel: HeadCampaignCard["channel"] }) {
   return channel === "linkedin" ? (
     <span className="inline-flex items-center gap-1.5 text-[12.5px] text-slate-700">
-      <span className="w-5 h-5 rounded bg-[#0A66C2] text-white grid place-items-center text-[10px] font-bold">in</span>linkedin
+      <span className="w-5 h-5 rounded bg-[#0A66C2] text-white grid place-items-center text-[10px] font-bold">in</span>LinkedIn
     </span>
   ) : (
     <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#FEF3EE] text-[#C94C1E] text-[12.5px] font-medium">
-      <Mail size={12} />email
+      <Mail size={12} />Email
     </span>
   );
 }
@@ -110,7 +110,7 @@ function CampaignCard({ c, onMenu }: { c: HeadCampaignCard; onMenu: (c: HeadCamp
           <span className="text-[12.5px] text-slate-500">Campaign #{c.number}</span>
         </div>
         <Link href={`/campaigns/${encodeURIComponent(c.id)}`} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">
-          <Eye size={15} />Open →
+          <Eye size={15} />Open
         </Link>
       </div>
     </article>
@@ -130,7 +130,7 @@ function WorkspacePicker({ title, projects, onClose, onPick }: { title: string; 
           <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
         </div>
         <ul className="mt-4 max-h-80 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
-          {projects.length === 0 && <li className="px-4 py-6 text-center text-[13px] text-slate-500">No SDR workspaces yet. Add an SDR in Team Settings first.</li>}
+          {projects.length === 0 && <li className="px-4 py-6 text-center text-[13px] text-slate-500">No SDR workspaces yet. Add an SDR in Team settings first.</li>}
           {projects.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => onPick(p)} className="w-full text-left px-4 py-3 hover:bg-slate-50">
@@ -216,7 +216,7 @@ export default function HeadCampaigns() {
     paused: all.filter((r) => r.status === "paused").length,
     completed: all.filter((r) => r.status === "completed").length,
   };
-  const tabLabel = tab === "active" ? "Active Campaigns" : tab === "paused" ? "Paused Campaigns" : tab === "draft" ? "Draft Campaigns" : "Completed Campaigns";
+  const tabLabel = tab === "active" ? "Active campaigns" : tab === "paused" ? "Paused campaigns" : tab === "draft" ? "Draft campaigns" : "Completed campaigns";
 
   function goWorkspace(p: ProjectRef) {
     setPicker("");
@@ -227,10 +227,10 @@ export default function HeadCampaigns() {
     <Page>
       <PageHeader
         title="Campaigns"
-        subtitle="Plan, monitor and analyze your outbound campaigns across email and LinkedIn."
+        subtitle="Plan, monitor and analyze outbound campaigns across email and LinkedIn."
         right={<>
           <Button icon={Upload} onClick={() => setPicker("import")}>Import campaign</Button>
-          <Button variant="primary" icon={Plus} onClick={() => setPicker("new")}>New Campaign</Button>
+          <Button variant="primary" icon={Plus} onClick={() => setPicker("new")}>New campaign</Button>
         </>}
       />
 
@@ -239,7 +239,7 @@ export default function HeadCampaigns() {
         value={tab}
         onChange={(k) => setTab(k as TabKey)}
         tabs={[
-          { key: "active", label: "Active Campaigns" },
+          { key: "active", label: "Active" },
           { key: "paused", label: "Paused" },
           { key: "completed", label: "Completed" },
           ...(counts.draft > 0 ? [{ key: "draft", label: `Drafts (${counts.draft})` }] : []),
@@ -247,7 +247,7 @@ export default function HeadCampaigns() {
       />
 
       <div className="flex items-center gap-3 flex-wrap mb-5">
-        <SearchBox className="flex-1 min-w-[260px] max-w-[520px]" placeholder="Search campaigns by name, client, or goal..." value={q} onChange={setQ} />
+        <SearchBox className="flex-1 min-w-[260px] max-w-[520px]" placeholder="Search by name, client or goal…" value={q} onChange={setQ} />
         <SelectPill width={160} options={owners} value={sdr} onChange={setSdr} />
         <SelectPill width={160} options={["All channels", "Email", "LinkedIn"]} value={channel} onChange={setChannel} />
         <div className="flex-1" />
@@ -260,10 +260,10 @@ export default function HeadCampaigns() {
       </div>
 
       <KpiRow cols={4}>
-        <Kpi icon={Send} tone="orange" value={fmt(kpis.active)} label="Active Campaigns" {...(kpis.real ? { sub: `${counts.paused} paused · ${counts.completed} completed` } : { delta: { value: kpis.activeDelta, suffix: "%", plain: "from last week" } })} />
-        <Kpi icon={Users} tone="blue" value={fmt(kpis.leadsInMotion)} label="Total Leads in Motion" sub="Across all active campaigns" />
-        <Kpi icon={CalendarDays} tone="orange" value={fmt(kpis.meetings)} label="Meetings Booked" {...(kpis.real ? { sub: "Across your SDR workspaces" } : { delta: { value: kpis.meetingsDelta, suffix: "%", plain: "from last week" } })} />
-        <Kpi icon={BarChart3} tone="blue" value={`${kpis.openRate}%`} label="Avg. Open Rate" {...(kpis.real ? { sub: "Active campaigns" } : { delta: { value: kpis.openRateDelta, suffix: "%", plain: "from last week" } })} />
+        <Kpi icon={Send} tone="orange" value={fmt(kpis.active)} label="Active campaigns" {...(kpis.real ? { sub: `${counts.paused} paused · ${counts.completed} completed` } : { delta: { value: kpis.activeDelta, suffix: "%", plain: "from last week" } })} />
+        <Kpi icon={Users} tone="blue" value={fmt(kpis.leadsInMotion)} label="Leads in motion" sub="Across all active campaigns" />
+        <Kpi icon={CalendarDays} tone="orange" value={fmt(kpis.meetings)} label="Meetings booked" {...(kpis.real ? { sub: "Across your SDR workspaces" } : { delta: { value: kpis.meetingsDelta, suffix: "%", plain: "from last week" } })} />
+        <Kpi icon={BarChart3} tone="blue" value={`${kpis.openRate}%`} label="Avg. open rate" {...(kpis.real ? { sub: "Active campaigns" } : { delta: { value: kpis.openRateDelta, suffix: "%", plain: "from last week" } })} />
       </KpiRow>
 
       <h2 className="text-[18px] font-bold text-slate-900 mb-4">{tabLabel} <span className="font-medium text-slate-500">({shown.length})</span></h2>
@@ -277,10 +277,10 @@ export default function HeadCampaigns() {
           {all.length === 0 ? (
             <>
               <p className="text-[15px] font-semibold text-slate-800">No campaigns yet</p>
-              <p className="mt-1 text-[13px] text-slate-500">Create your first email or LinkedIn campaign for one of your SDR workspaces.</p>
-              <div className="mt-4 flex justify-center"><Button variant="primary" icon={Plus} onClick={() => setPicker("new")}>New Campaign</Button></div>
+              <p className="mt-1 text-[13px] text-slate-500">Create your first email or LinkedIn campaign in an SDR workspace.</p>
+              <div className="mt-4 flex justify-center"><Button variant="primary" icon={Plus} onClick={() => setPicker("new")}>New campaign</Button></div>
             </>
-          ) : <p className="text-[14px] text-slate-500">No campaigns here yet.</p>}
+          ) : <p className="text-[14px] text-slate-500">No campaigns match these filters.</p>}
         </div>
       ) : view === "grid" ? (
         <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 gap-5">
@@ -301,7 +301,7 @@ export default function HeadCampaigns() {
                 <Td>{fmt(c.positive)}</Td>
                 <Td>{fmt(c.bounces)}</Td>
                 <Td>{fmtDate(c.startedAt)}</Td>
-                <Td><Link href={`/campaigns/${encodeURIComponent(c.id)}`} className="font-semibold text-[#C94C1E]">Open →</Link></Td>
+                <Td><Link href={`/campaigns/${encodeURIComponent(c.id)}`} className="font-semibold text-[#C94C1E]">Open</Link></Td>
               </tr>
             ))}
           </Table>

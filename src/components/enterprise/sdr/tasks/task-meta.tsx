@@ -36,7 +36,7 @@ export const TYPE_META: Record<TaskType, TypeMeta> = {
   campaign: { label: "Campaign", icon: Send, color: "text-indigo-600", bg: "bg-indigo-50 border-indigo-100" },
   note: { label: "Note", icon: FileText, color: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
   analysis: { label: "Analysis", icon: BarChart3, color: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
-  crm_update: { label: "CRM Update", icon: Database, color: "text-indigo-600", bg: "bg-indigo-50 border-indigo-100" },
+  crm_update: { label: "CRM update", icon: Database, color: "text-indigo-600", bg: "bg-indigo-50 border-indigo-100" },
   preparation: { label: "Preparation", icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
   follow_up: { label: "Follow-up", icon: RefreshCw, color: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
   other: { label: "Other", icon: CircleDashed, color: "text-slate-500", bg: "bg-slate-50 border-slate-200" },
@@ -75,8 +75,8 @@ export function PriorityPill({ priority }: { priority: TaskPriority }) {
 
 export const STATUS_META: Record<TaskStatus, { label: string; cls: string }> = {
   pending: { label: "Pending", cls: "bg-orange-50 text-orange-600 border-orange-100" },
-  in_progress: { label: "In Progress", cls: "bg-blue-50 text-blue-600 border-blue-100" },
-  not_started: { label: "Not Started", cls: "bg-slate-100 text-slate-500 border-slate-200" },
+  in_progress: { label: "In progress", cls: "bg-blue-50 text-blue-600 border-blue-100" },
+  not_started: { label: "Not started", cls: "bg-slate-100 text-slate-500 border-slate-200" },
   done: { label: "Done", cls: "bg-emerald-50 text-emerald-600 border-emerald-100" },
 };
 

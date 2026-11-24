@@ -118,12 +118,12 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
     try {
       const r = await fetch(`/api/sdr/dialer/queue?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { flash(j.error || "Could not load your calling queue.", "red"); return; }
+      if (!r.ok) { flash(j.error || "Couldn't load your calling queue. Try again.", "red"); return; }
       setSeat(j.seat || null);
       const rows: QueueContact[] = j.queue || [];
       setQueueDemo(!!j.demo || rows.length === 0);
       setQueue(rows);
-    } catch { flash("Could not load your calling queue.", "red"); } finally { setQueueLoading(false); }
+    } catch { flash("Couldn't load your calling queue. Try again.", "red"); } finally { setQueueLoading(false); }
   }, [actor, flash]);
 
   const loadCalls = useCallback(async () => {
@@ -131,12 +131,12 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
     try {
       const r = await fetch(`/api/sdr/dialer/calls?actor=${encodeURIComponent(actor)}&days=7`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setCallsError(j.error || "Could not load call logs."); return; }
-      setCallsError(j.configured === false ? "Calling is not connected on this workspace yet." : "");
+      if (!r.ok) { setCallsError(j.error || "Couldn't load call logs. Try again."); return; }
+      setCallsError(j.configured === false ? "Calling isn't set up for this workspace yet." : "");
       setSeat((s) => s || j.seat || null);
       setCalls(j.calls || []);
       setCallsDemo(!!j.demo);
-    } catch { setCallsError("Could not load call logs."); } finally { setCallsLoading(false); }
+    } catch { setCallsError("Couldn't load call logs. Try again."); } finally { setCallsLoading(false); }
   }, [actor]);
 
   const loadAutodial = useCallback(async () => {
@@ -241,8 +241,8 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
       return;
     }
     if (!number || tail(number).length < 10) { flash("This contact has no valid phone number.", "red"); return; }
-    if (seat && !seat.canCall) { flash("You can view this line but calls can't be placed from it.", "red"); return; }
-    if (phone.busy) { flash("Finish the current call first.", "red"); return; }
+    if (seat && !seat.canCall) { flash("You have view-only access to this line and can't place calls from it.", "red"); return; }
+    if (phone.busy) { flash("End the current call before starting another.", "red"); return; }
     if (contact) {
       if (queue.some((q) => q.id === contact.id)) { setManual(null); setActiveId(contact.id); } else setManual(contact);
     }
@@ -250,7 +250,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
     setTarget({ number, callId: "", at: new Date().toISOString(), name: contact?.name || "", client: contact?.client || "" });
     if (phone.state === "ready") {
       const r = await phone.dial(number, contact?.name, seat?.number || undefined);
-      if (!r.ok) flash(r.error || "Could not place the call.", "red");
+      if (!r.ok) flash(r.error || "Couldn't place the call. Try again.", "red");
       return;
     }
     try {
@@ -259,10 +259,10 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
         body: JSON.stringify({ actor, number, name: contact?.name || "" }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { flash(j.error || "Could not place the call.", "red"); return; }
-      flash("Calling now. Your phone rings first, then we connect the contact.", "green");
+      if (!r.ok) { flash(j.error || "Couldn't place the call. Try again.", "red"); return; }
+      flash("Calling now. Your phone rings first, then the contact is connected.", "green");
       window.setTimeout(() => { void loadCalls(); }, 20000);
-    } catch { flash("Could not place the call.", "red"); }
+    } catch { flash("Couldn't place the call. Try again.", "red"); }
   }, [actor, flash, loadCalls, phone, queue, resetDisposition, seat]);
 
   const dialManual = useCallback(async (raw: string) => {
@@ -295,8 +295,8 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
 
   const save = useCallback(async () => {
     const number = target?.number || active?.phone || "";
-    if (!number || tail(number).length < 8) { flash("Pick a call or a contact with a number first.", "red"); return; }
-    if (!outcome && !callNotes.trim() && !nextStep.trim()) { flash("Select an outcome, add notes or a next step first.", "red"); return; }
+    if (!number || tail(number).length < 8) { flash("Select a call or a contact with a phone number first.", "red"); return; }
+    if (!outcome && !callNotes.trim() && !nextStep.trim()) { flash("Select an outcome, or add notes or a next step, before saving.", "red"); return; }
     if (outcome === "Not Interested" && !reason) { setNiOpen(true); return; }
     setSaving(true);
     try {
@@ -309,7 +309,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
         }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { flash(j.error || "Could not save the disposition.", "red"); return; }
+      if (!r.ok) { flash(j.error || "Couldn't save the disposition. Try again.", "red"); return; }
       if (nextStep.trim() && nextDate) {
         const t = await fetch("/api/sdr/tasks", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -327,24 +327,24 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
       setManual(null);
       void loadCalls();
       void loadQueue();
-    } catch { flash("Could not save the disposition.", "red"); } finally { setSaving(false); }
+    } catch { flash("Couldn't save the disposition. Try again.", "red"); } finally { setSaving(false); }
   }, [actor, active, callNotes, flash, loadCalls, loadQueue, nextDate, nextStep, outcome, reason, reasonOther, resetDisposition, target]);
 
   const startAutodial = useCallback(async () => {
     const contacts = displayQueue.filter((c) => !c.sample && tail(c.phone).length >= 10)
       .map((c) => ({ name: c.name, number: c.phone, role: c.title, company: c.company, client: c.client }));
     setAutoConfirm(false);
-    if (contacts.length === 0) { flash("Your queue has no contacts with a phone number to AutoDial.", "red"); return; }
+    if (contacts.length === 0) { flash("No contacts in your queue have a phone number to AutoDial.", "red"); return; }
     try {
       const r = await fetch("/api/sdr/dialer/autodial", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor, contacts }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { flash(j.error || "Could not start AutoDial.", "red"); return; }
+      if (!r.ok) { flash(j.error || "Couldn't start AutoDial. Try again.", "red"); return; }
       flash(`AutoDial started on ${j.total} contacts.`, "green");
       void loadAutodial();
-    } catch { flash("Could not start AutoDial.", "red"); }
+    } catch { flash("Couldn't start AutoDial. Try again.", "red"); }
   }, [actor, displayQueue, flash, loadAutodial]);
 
   const autodialAction = useCallback(async (action: "pause" | "resume" | "stop") => {
@@ -353,7 +353,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actor, sessionId: autodial.sessionId, action }),
     }).catch(() => null);
-    if (!r?.ok) { const j = await r?.json().catch(() => ({})); flash(j?.error || "Could not update AutoDial.", "red"); return; }
+    if (!r?.ok) { const j = await r?.json().catch(() => ({})); flash(j?.error || "Couldn't update AutoDial. Try again.", "red"); return; }
     if (action === "stop") { setAutodial(null); flash("AutoDial stopped."); } else void loadAutodial();
   }, [actor, autodial, flash, loadAutodial]);
 
@@ -362,7 +362,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
     if (!el || !c.recording) return;
     if (playing === c.id) { el.pause(); setPlaying(""); return; }
     el.src = `/api/dialer/recording?u=${encodeURIComponent(c.recording)}`;
-    void el.play().then(() => setPlaying(c.id)).catch(() => { setPlaying(""); flash("Could not play this recording.", "red"); });
+    void el.play().then(() => setPlaying(c.id)).catch(() => { setPlaying(""); flash("Couldn't play this recording.", "red"); });
   }, [flash, playing]);
 
   const selectLog = useCallback((c: SdrCallRow) => {
@@ -438,7 +438,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
       <div className="flex items-start justify-between gap-x-6 gap-y-4 flex-wrap @min-[1100px]:flex-nowrap mb-5">
         <div className="min-w-0 flex-1">
           <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight">Dialer</h1>
-          <p className="text-[14px] text-slate-500 mt-1">{subtitle || "Make calls, manage your numbers and keep track of your conversations, all in one place."}</p>
+          <p className="text-[14px] text-slate-500 mt-1">{subtitle || "Place calls, manage your numbers and review your conversations."}</p>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap shrink-0">
           <span className="inline-flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-[13px] font-semibold text-slate-800">
@@ -447,11 +447,11 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
           </span>
           {analyticsHref && (
             <button type="button" onClick={openAnalytics} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">
-              <BarChart3 size={16} className="text-[#C94C1E]" />View Analytics
+              <BarChart3 size={16} className="text-[#C94C1E]" />View analytics
             </button>
           )}
           <button type="button" onClick={() => (autodial ? undefined : setAutoConfirm(true))} disabled={!!autodial}
-            title={autodial ? "AutoDial is already active. Use the controls below." : "Dial your queue automatically"}
+            title={autodial ? "AutoDial is already running. Use the controls below." : "Dial your queue automatically"}
             className="inline-flex items-center gap-2 h-11 px-3 rounded-xl text-[17px] font-bold text-[#C94C1E] hover:bg-[#FEF3EE] disabled:opacity-60">
             <Radio size={22} />{autodial ? `AutoDial ${autodial.status === "paused" ? "paused" : "on"}` : "AutoDial"}
           </button>
@@ -490,7 +490,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
               </div>
               <div className="mt-3">
                 <IosKeypad onDial={dialManual} initial={startNumber}
-                  hint={phone.state === "ready" ? "The call plays in this browser. Check your headset." : "Your phone rings first, then we connect you."} />
+                  hint={phone.state === "ready" ? "The call plays in this browser. Check your headset." : "Your phone rings first, then the call connects."} />
               </div>
               <div className="mt-3"><SoftphoneLine phone={phone} actor={actor} /></div>
               {displayQueue[0] && (
@@ -543,11 +543,11 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
                 )}
                 {accountHref ? (
                   <Link href={accountHref} className="mt-2.5 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">
-                    View Account <ArrowRight size={13} />
+                    View account <ArrowRight size={13} />
                   </Link>
                 ) : (
                   <span title="No company website on record for this contact" className="mt-2.5 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-100 text-[12.5px] font-semibold text-slate-400 cursor-not-allowed">
-                    View Account <ArrowRight size={13} />
+                    View account <ArrowRight size={13} />
                   </span>
                 )}
                 {active.sample && <DemoNote>Sample contact</DemoNote>}
@@ -555,7 +555,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
             </div>
           ) : (
             <div className="mt-6 mb-2 text-center">
-              <p className="text-[14px] font-semibold text-slate-700">{queueLoading ? "Loading your queue..." : "No one in your queue right now"}</p>
+              <p className="text-[14px] font-semibold text-slate-700">{queueLoading ? "Loading your queue..." : "Your queue is empty"}</p>
               <p className="text-[12.5px] text-slate-500 mt-1">Use the keypad to dial any number.</p>
             </div>
           )}
@@ -564,14 +564,14 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
             <Control icon={phone.muted ? MicOff : Mic} label={phone.muted ? "Unmute" : "Mute"} active={phone.muted} disabled={!live || phone.state !== "on-call"} hint="Available during a browser call" onClick={() => void phone.toggleMute()} />
             <Control icon={phone.held ? Play : Pause} label={phone.held ? "Resume" : "Hold"} active={phone.held} disabled={!live || phone.state !== "on-call"} hint="Available during a browser call" onClick={() => void phone.toggleHold()} />
             <Control icon={Grid3x3} label="Keypad" disabled={!live || phone.state !== "on-call"} hint="Send keypad tones during a browser call" onClick={() => setKeypad(true)} />
-            <Control icon={UserPlus} label="Add Call" disabled hint="Conference calls aren't supported by your calling line yet" onClick={() => undefined} />
-            <Control icon={ArrowLeftRight} label="Transfer" disabled hint="Call transfer isn't supported by your calling line yet" onClick={() => undefined} />
+            <Control icon={UserPlus} label="Add call" disabled hint="Conference calls aren't available on your calling line yet" onClick={() => undefined} />
+            <Control icon={ArrowLeftRight} label="Transfer" disabled hint="Call transfer isn't available on your calling line yet" onClick={() => undefined} />
           </div>
 
           <div className="mt-6">
             {phone.state === "incoming" ? (
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => void phone.answer().then((r) => { if (!r.ok) flash(r.error || "Could not answer.", "red"); })}
+                <button type="button" onClick={() => void phone.answer().then((r) => { if (!r.ok) flash(r.error || "Couldn't answer the call.", "red"); })}
                   className="h-12 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2"><PhoneIncoming size={17} />Answer</button>
                 <button type="button" onClick={() => void phone.decline()}
                   className="h-12 rounded-full bg-[#E5484D] hover:bg-[#D13438] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2"><PhoneOff size={17} />Decline</button>
@@ -579,7 +579,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
             ) : live ? (
               <button type="button" onClick={() => void phone.hangUp()}
                 className="w-full h-12 rounded-full bg-[#E5484D] hover:bg-[#D13438] text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm">
-                <PhoneOff size={18} />End Call
+                <PhoneOff size={18} />End call
               </button>
             ) : (
               <button type="button" onClick={() => (active ? void dial(active.phone, active) : goKeypad())}
@@ -596,7 +596,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
 
           <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/50 p-3">
             <div className="flex items-center justify-between">
-              <p className="text-[13.5px] font-bold text-slate-900 flex items-center gap-2"><FileText size={16} className="text-blue-600" />Call Notes</p>
+              <p className="text-[13.5px] font-bold text-slate-900 flex items-center gap-2"><FileText size={16} className="text-blue-600" />Call notes</p>
               <button type="button" aria-label="Expand notes" onClick={() => setNotesOpen(true)} className="w-7 h-7 rounded-md grid place-items-center text-slate-400 hover:bg-white hover:text-slate-700"><Maximize2 size={14} /></button>
             </div>
             <textarea value={callNotes} onChange={(e) => setCallNotes(e.target.value)} rows={2} placeholder="Jot down key points, objections, next steps..."
@@ -604,11 +604,11 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
             <p className="text-[11px] text-slate-400 mt-1">Saved with the call when you save the disposition.</p>
           </div>
 
-          <p className="mt-5 text-[13.5px] font-bold text-slate-900">Quick Actions</p>
+          <p className="mt-5 text-[13.5px] font-bold text-slate-900">Quick actions</p>
           <div className="mt-2.5 grid grid-cols-3 gap-2">
-            <QuickAction icon={UserRound} label="View Contact" disabled={!active} onClick={() => active && setContactOpen(active)} />
-            <QuickAction icon={ExternalLink} label="Open in CRM" disabled={!accountHref} hint="No company website on record" onClick={() => router.push(accountHref)} />
-            <QuickAction icon={CalendarDays} label="Schedule Follow-up" disabled={!active} onClick={() => setFollowUp(true)} />
+            <QuickAction icon={UserRound} label="View contact" disabled={!active} onClick={() => active && setContactOpen(active)} />
+            <QuickAction icon={ExternalLink} label="Open account" disabled={!accountHref} hint="No company website on record" onClick={() => router.push(accountHref)} />
+            <QuickAction icon={CalendarDays} label="Schedule follow-up" disabled={!active} onClick={() => setFollowUp(true)} />
           </div>
           </>
           )}
@@ -617,14 +617,14 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
           <div className="px-5 pt-3 overflow-x-auto">
             <Tabs value={tab} onChange={setTab} className="min-w-max" tabs={[
-              { key: "brief", label: "Call Brief" }, { key: "info", label: "Relevant Info" },
-              { key: "history", label: "Previous Interactions" }, { key: "script", label: "Suggested Script" },
+              { key: "brief", label: "Call brief" }, { key: "info", label: "Account info" },
+              { key: "history", label: "Past interactions" }, { key: "script", label: "Suggested script" },
             ]} />
           </div>
           <div className="px-5 pt-4">
             <div className="h-[340px] overflow-auto rounded-xl">
               {!active ? (
-                <EmptyPanel text="Pick a contact from your queue to see their brief." />
+                <EmptyPanel text="Select a contact from your queue to see their brief." />
               ) : briefLoading && !brief ? (
                 <div className="h-full grid place-items-center text-slate-400"><Loader2 size={20} className="animate-spin" /></div>
               ) : tab === "brief" ? (
@@ -648,7 +648,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
                 </p>
               )}
             </div>
-            <Dropdown className="mt-2.5" value={outcome || "Select call outcome..."} options={[...CALL_OUTCOMES]} onChange={pickOutcome} />
+            <Dropdown className="mt-2.5" value={outcome || "Select an outcome..."} options={[...CALL_OUTCOMES]} onChange={pickOutcome} />
             <div className="mt-3 flex flex-wrap gap-2">
               {QUICK_OUTCOMES.map((o) => (
                 <button key={o} type="button" onClick={() => pickOutcome(o)}
@@ -660,7 +660,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
             {outcome === "Not Interested" && reason && (
               <p className="mt-2 text-[12px] text-slate-600">Reason: <span className="font-semibold">{reason === "Other" && reasonOther ? reasonOther : reason}</span> · <button type="button" onClick={() => setNiOpen(true)} className="text-[#C94C1E] font-semibold hover:underline">Change</button></p>
             )}
-            <p className="mt-4 text-[14px] font-bold text-slate-900">Next Steps</p>
+            <p className="mt-4 text-[14px] font-bold text-slate-900">Next steps</p>
             <textarea value={nextStep} onChange={(e) => setNextStep(e.target.value)} rows={2} placeholder="Add next steps..."
               className="mt-2 w-full resize-none rounded-xl border border-slate-200 px-3.5 py-2.5 text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15" />
             <div className="mt-3 flex items-center justify-end gap-2.5 flex-wrap">
@@ -683,14 +683,14 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
 
         <div className="flex flex-col gap-4 min-w-0 @min-[820px]:col-span-2 @min-[1250px]:col-span-1">
           <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-4">
-            <Card title={`Today's Calling Queue (${queueRows.length || (showSampleQueue ? 0 : remaining)})`} bodyClassName="!px-3"
-              action={<button type="button" onClick={() => setFullQueue(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-blue-600 hover:text-blue-700">View Full Queue <ArrowRight size={13} /></button>}>
+            <Card title={`Today's calling queue (${queueRows.length || (showSampleQueue ? 0 : remaining)})`} bodyClassName="!px-3"
+              action={<button type="button" onClick={() => setFullQueue(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-blue-600 hover:text-blue-700">View full queue <ArrowRight size={13} /></button>}>
               {queueLoading ? (
                 <div className="py-8 grid place-items-center text-slate-400"><Loader2 size={18} className="animate-spin" /></div>
               ) : showSampleQueue ? (
                 <EmptyQueue onKeypad={goKeypad} />
               ) : queueRows.length === 0 ? (
-                <p className="py-6 text-center text-[13px] text-slate-500">Everyone in your queue has been called today.</p>
+                <p className="py-6 text-center text-[13px] text-slate-500">You&apos;ve called everyone in your queue today.</p>
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {queueRows.slice(0, 5).map((c, i) => (
@@ -703,7 +703,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
               {queueRows.some((c) => c.sample) && <DemoNote>Sample queue</DemoNote>}
             </Card>
 
-            <Card title="Recent Call Logs" bodyClassName="!px-3"
+            <Card title="Recent call logs" bodyClassName="!px-3"
               action={
                 <div className="flex items-center gap-2">
                   <Dropdown value={logOutcome} options={OUTCOME_FILTERS} onChange={setLogOutcome} className="w-[138px]" />
@@ -742,10 +742,10 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
           </div>
 
           <section className="bg-white rounded-2xl border border-slate-200/80 px-5 py-4">
-            <p className="text-[11px] font-bold tracking-[0.14em] text-slate-400">SET UP</p>
+            <p className="text-[11px] font-bold tracking-[0.14em] text-slate-400">SETUP</p>
             <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
-              <SetupLink icon={ListChecks} label="Contact Lists" onClick={() => setSetup("lists")} />
-              <SetupLink icon={Hash} label="Virtual Numbers" onClick={() => setSetup("numbers")} />
+              <SetupLink icon={ListChecks} label="Contact lists" onClick={() => setSetup("lists")} />
+              <SetupLink icon={Hash} label="Virtual numbers" onClick={() => setSetup("numbers")} />
               <SetupLink icon={Users} label="Users" onClick={() => setSetup("users")} />
             </div>
           </section>
@@ -756,11 +756,11 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
       {keypad && (
         <KeypadModal initial={startNumber} onClose={() => setKeypad(false)} inCall={live && phone.state === "on-call"}
           onDigit={(d) => void phone.sendDigit(d)} onDial={dialManual}
-          hint={phone.state === "ready" ? "The call rings in this browser." : "Your phone rings first, then we connect the number."} />
+          hint={phone.state === "ready" ? "The call rings in this browser." : "Your phone rings first, then the number is connected."} />
       )}
 
       {niOpen && (
-        <Modal title="Why weren't they interested?" subtitle="Pick the closest reason. It feeds your call analytics." onClose={() => { setNiOpen(false); if (!reason) setOutcome(""); }} width={440}
+        <Modal title="Why weren't they interested?" subtitle="Choose the closest reason. It's used in your call analytics." onClose={() => { setNiOpen(false); if (!reason) setOutcome(""); }} width={440}
           footer={<>
             <button type="button" onClick={() => { setNiOpen(false); if (!reason) setOutcome(""); }} className="h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
             <button type="button" disabled={!reason || (reason === "Other" && !reasonOther.trim())} onClick={() => setNiOpen(false)} className="h-9 px-4 rounded-lg text-white text-[13px] font-semibold disabled:opacity-40" style={{ background: BRAND }}>Confirm</button>
@@ -781,7 +781,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
       )}
 
       {notesOpen && (
-        <Modal title="Call Notes" subtitle={active ? `${active.name}${active.company ? ` · ${active.company}` : ""}` : undefined} onClose={() => setNotesOpen(false)} width={640}
+        <Modal title="Call notes" subtitle={active ? `${active.name}${active.company ? ` · ${active.company}` : ""}` : undefined} onClose={() => setNotesOpen(false)} width={640}
           footer={<button type="button" onClick={() => setNotesOpen(false)} className="h-9 px-4 rounded-lg text-white text-[13px] font-semibold" style={{ background: BRAND }}>Done</button>}>
           <textarea value={callNotes} onChange={(e) => setCallNotes(e.target.value)} rows={12} autoFocus placeholder="Jot down key points, objections, next steps..."
             className="w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15" />
@@ -818,7 +818,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
             AutoDial calls the {displayQueue.filter((c) => !c.sample).length} contacts in today&apos;s queue one after another, leaving 20 seconds between calls.
             For each call your phone rings first, then the contact is connected. You can pause or stop at any time.
           </p>
-          {showSampleQueue && <p className="mt-3 text-[12.5px] text-amber-700">Your queue has no contacts with phone numbers yet, so there is nothing to dial.</p>}
+          {showSampleQueue && <p className="mt-3 text-[12.5px] text-amber-700">No contacts in your queue have phone numbers yet, so there is nothing to dial.</p>}
         </Modal>
       )}
 
@@ -868,13 +868,13 @@ function SoftphoneLine({ phone, actor }: { phone: ReturnType<typeof useSoftphone
   if (phone.state === "error") {
     return (
       <p className="mt-2 text-center text-[11.5px] text-rose-600">
-        {phone.error || "Browser calling failed."} <button type="button" onClick={() => void phone.retry()} className="font-semibold underline">Retry</button>
+        {phone.error || "Browser calling couldn't connect."} <button type="button" onClick={() => void phone.retry()} className="font-semibold underline">Retry</button>
       </p>
     );
   }
   return (
     <p className="mt-2 text-center text-[11.5px] text-slate-500">
-      {phone.needsReconnect ? "Browser calling needs reconnecting. " : "Calls ring your phone first. "}
+      {phone.needsReconnect ? "Reconnect browser calling to continue. " : "Calls ring your phone first. "}
       <a href={withBase(`/api/dialer/oauth/start?actor=${encodeURIComponent(actor)}`)} className="font-semibold text-[#C94C1E] hover:underline">Connect browser calling</a>
     </p>
   );
@@ -890,7 +890,7 @@ function BriefPanel({ brief, callCount }: { brief: Brief | null; callCount: numb
   const sample = brief.demo || brief.summary.length === 0;
   return (
     <div className="h-full rounded-xl bg-slate-50 border border-slate-100 p-5 flex flex-col">
-      <p className="text-[17px] font-bold text-slate-900 flex items-center gap-2"><Sparkles size={17} className="text-[#C94C1E]" />AI Summary</p>
+      <p className="text-[17px] font-bold text-slate-900 flex items-center gap-2"><Sparkles size={17} className="text-[#C94C1E]" />AI summary</p>
       <div className="mt-3 grid grid-cols-2 @min-[620px]:grid-cols-4 gap-2">
         <MiniStat label="Emails sent" value={brief.engagement.sent} />
         <MiniStat label="Opens" value={brief.engagement.opens} />
@@ -921,7 +921,7 @@ function MiniStat({ label, value }: { label: string; value: number }) {
 }
 
 function InfoPanel({ brief }: { brief: Brief | null }) {
-  if (!brief) return <EmptyPanel text="No account information available." />;
+  if (!brief) return <EmptyPanel text="No account information available yet." />;
   const a = brief.account;
   return (
     <div className="space-y-5 pr-1">
@@ -936,7 +936,7 @@ function InfoPanel({ brief }: { brief: Brief | null }) {
             ))}
         </div>
       )}
-      <InfoBlock icon={Zap} title="Signals" empty="No buying signals detected for this account yet.">
+      <InfoBlock icon={Zap} title="Signals" empty="No buying signals for this account yet.">
         {brief.signals.map((s, i) => (
           <li key={i} className="flex items-start gap-2.5 text-[13px]"><Badge tone="green">{s.label}</Badge><span className="text-slate-700 leading-snug">{s.detail}</span></li>
         ))}
@@ -1002,7 +1002,7 @@ function ScriptPanel({ brief, onCopy }: { brief: Brief | null; onCopy: (t: strin
         <button type="button" onClick={() => onCopy(brief.script.body)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12px] font-semibold text-slate-700 hover:bg-slate-50"><Copy size={13} />Copy</button>
       </div>
       <div className="rounded-xl bg-slate-50 border border-slate-100 p-4 text-[13.5px] text-slate-700 leading-relaxed whitespace-pre-wrap">{brief.script.body}</div>
-      {brief.script.sample && <p className="mt-2 text-[11.5px] text-slate-500">Default cold-call script. Add a template tagged &quot;call&quot; in Templates to use your own.</p>}
+      {brief.script.sample && <p className="mt-2 text-[11.5px] text-slate-500">Default cold call script. Add a cold call template in Templates to use your own.</p>}
     </div>
   );
 }
@@ -1032,7 +1032,7 @@ function EmptyQueue({ onKeypad }: { onKeypad: () => void }) {
   return (
     <div className="py-6 px-3 text-center">
       <p className="text-[13.5px] font-semibold text-slate-700">No contacts with phone numbers yet</p>
-      <p className="text-[12.5px] text-slate-500 mt-1 leading-relaxed">Your queue fills from leads with a phone number and contacts in Meeting Details, ranked by intent.</p>
+      <p className="text-[12.5px] text-slate-500 mt-1 leading-relaxed">Your queue is built from leads with a phone number and contacts in Meeting Details, ranked by intent.</p>
       <button type="button" onClick={onKeypad} className="mt-3 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Grid3x3 size={14} />Dial a number</button>
     </div>
   );
@@ -1054,22 +1054,22 @@ function FullQueueModal({ rows, actor, sample, onClose, onCall, onSelect, onSkip
         body: JSON.stringify({ actor, title: `Calling queue ${new Date().toISOString().slice(0, 10)}`, contacts: rows.map((c) => ({ name: c.name, number: c.phone, role: c.title, company: c.company })) }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) flash(j.error || "Could not save the list.", "red"); else flash(`Saved ${j.added} contacts as a contact list.`, "green");
-    } catch { flash("Could not save the list.", "red"); } finally { setSaving(false); }
+      if (!r.ok) flash(j.error || "Couldn't save the list. Try again.", "red"); else flash(`Saved ${j.added} contacts as a contact list.`, "green");
+    } catch { flash("Couldn't save the list. Try again.", "red"); } finally { setSaving(false); }
   };
   return (
-    <Modal title={`Today's Calling Queue (${rows.length})`} subtitle="Ranked by follow-ups due, replies, account signals and fit." onClose={onClose} width={760}
+    <Modal title={`Today's calling queue (${rows.length})`} subtitle="Ranked by follow-ups due, replies, account signals and fit." onClose={onClose} width={760}
       footer={rows.length > 0 ? <button type="button" disabled={saving} onClick={() => void saveList()} className="inline-flex items-center gap-2 h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><ListChecks size={14} />{saving ? "Saving..." : "Save as contact list"}</button> : undefined}>
       {sample ? (
-        <p className="py-6 text-center text-[13px] text-slate-500">Your queue fills from leads with a phone number and contacts in Meeting Details.</p>
+        <p className="py-6 text-center text-[13px] text-slate-500">Your queue is built from leads with a phone number and contacts in Meeting Details.</p>
       ) : (
         <>
           <div className="flex items-center gap-2 flex-wrap mb-3">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, company or title"
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, company or title"
               className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15" />
             <Dropdown value={intent} options={["All", "High Intent", "Priority", "Normal"]} onChange={setIntent} className="w-[140px]" />
           </div>
-          {shown.length === 0 ? <p className="py-6 text-center text-[13px] text-slate-500">No contacts match.</p> : (
+          {shown.length === 0 ? <p className="py-6 text-center text-[13px] text-slate-500">No matching contacts.</p> : (
             <ul className="divide-y divide-slate-100">
               {shown.map((c) => (
                 <li key={c.id} className="flex items-center gap-3 py-2.5 cursor-pointer hover:bg-slate-50 rounded-lg px-2" onClick={() => onSelect(c)}>
@@ -1103,7 +1103,7 @@ function ContactModal({ c, onClose, onCall, flash, accountsBase = "/accounts" }:
   return (
     <Modal title={c.name} subtitle={[c.title, c.company].filter(Boolean).join(" | ")} onClose={onClose} width={480}
       footer={<>
-        {c.domain && <Link href={`${accountsBase}/${encodeURIComponent(c.domain)}`} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">View Account <ArrowRight size={13} /></Link>}
+        {c.domain && <Link href={`${accountsBase}/${encodeURIComponent(c.domain)}`} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">View account <ArrowRight size={13} /></Link>}
         {c.phone && <button type="button" onClick={() => void navigator.clipboard?.writeText(c.phone).then(() => flash("Number copied."))} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><Copy size={13} />Copy number</button>}
         <button type="button" onClick={onCall} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[13px] font-semibold"><Phone size={14} />Call</button>
       </>}>
@@ -1134,19 +1134,19 @@ function FollowUpModal({ contact, actor, onClose, onSaved, flash }: { contact: Q
         body: JSON.stringify({ actor, title: title.trim(), type: "call", priority: priority.toLowerCase(), dueAt, relatedCompany: contact.company, relatedContact: contact.name, relatedDomain: contact.domain, projectId: contact.projectId, description: contact.phone ? `Call ${contact.phone}` : "" }),
       });
       if (r.ok) { flash("Follow-up added to your Tasks.", "green"); onSaved(); return; }
-      if (r.status !== 404 && r.status !== 405) { const j = await r.json().catch(() => ({})); flash(j.error || "Could not schedule the follow-up.", "red"); return; }
-      if (!contact.phone) { flash("Could not schedule the follow-up.", "red"); return; }
+      if (r.status !== 404 && r.status !== 405) { const j = await r.json().catch(() => ({})); flash(j.error || "Couldn't schedule the follow-up. Try again.", "red"); return; }
+      if (!contact.phone) { flash("Couldn't schedule the follow-up. This contact has no phone number.", "red"); return; }
       const f = await fetch("/api/sdr/dialer/disposition", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor, number: contact.phone, contactName: contact.name, client: contact.client, nextStep: title.trim(), nextStepAt: dueAt }),
       });
-      if (!f.ok) { const j = await f.json().catch(() => ({})); flash(j.error || "Could not schedule the follow-up.", "red"); return; }
-      flash("Follow-up saved. It will show as Priority in your queue on the day.", "green");
+      if (!f.ok) { const j = await f.json().catch(() => ({})); flash(j.error || "Couldn't schedule the follow-up. Try again.", "red"); return; }
+      flash("Follow-up saved. It will appear as Priority in your queue on the due date.", "green");
       onSaved();
-    } catch { flash("Could not schedule the follow-up.", "red"); } finally { setSaving(false); }
+    } catch { flash("Couldn't schedule the follow-up. Try again.", "red"); } finally { setSaving(false); }
   };
   return (
-    <Modal title="Schedule Follow-up" subtitle={`${contact.name}${contact.company ? ` · ${contact.company}` : ""}`} onClose={onClose} width={460}
+    <Modal title="Schedule follow-up" subtitle={`${contact.name}${contact.company ? ` · ${contact.company}` : ""}`} onClose={onClose} width={460}
       footer={<>
         <button type="button" onClick={onClose} className="h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
         <button type="button" disabled={saving || !title.trim() || !date} onClick={() => void submit()} className="h-9 px-4 rounded-lg text-white text-[13px] font-semibold disabled:opacity-50" style={{ background: BRAND }}>{saving ? "Saving..." : "Schedule"}</button>
@@ -1192,8 +1192,8 @@ function SetupModal({ kind, setKind, actor, queue, flash, onClose }: {
     try {
       const r = await fetch(`/api/sdr/dialer/setup?actor=${encodeURIComponent(actor)}&kind=${kind}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      setData(r.ok ? j : { error: j.error || "Could not load." });
-    } catch { setData({ error: "Could not load." }); } finally { setLoading(false); }
+      setData(r.ok ? j : { error: j.error || "Couldn't load dialer settings. Try again." });
+    } catch { setData({ error: "Couldn't load dialer settings. Try again." }); } finally { setLoading(false); }
   }, [actor, kind]);
   useEffect(() => { void load(); }, [load]);
 
@@ -1205,24 +1205,24 @@ function SetupModal({ kind, setKind, actor, queue, flash, onClose }: {
         body: JSON.stringify({ actor, title: `Calling queue ${new Date().toISOString().slice(0, 10)}`, contacts: queue.map((c) => ({ name: c.name, number: c.phone, role: c.title, company: c.company })) }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { flash(j.error || "Could not save the list.", "red"); return; }
+      if (!r.ok) { flash(j.error || "Couldn't save the list. Try again.", "red"); return; }
       flash(`Saved ${j.added} contacts as a contact list.`, "green");
       void load();
-    } catch { flash("Could not save the list.", "red"); } finally { setSaving(false); }
+    } catch { flash("Couldn't save the list. Try again.", "red"); } finally { setSaving(false); }
   };
 
-  const tabs: Array<{ key: "lists" | "numbers" | "users"; label: string }> = [{ key: "lists", label: "Contact Lists" }, { key: "numbers", label: "Virtual Numbers" }, { key: "users", label: "Users" }];
+  const tabs: Array<{ key: "lists" | "numbers" | "users"; label: string }> = [{ key: "lists", label: "Contact lists" }, { key: "numbers", label: "Virtual numbers" }, { key: "users", label: "Users" }];
   return (
-    <Modal title="Dialer set up" subtitle="Your calling line, numbers and contact lists." onClose={onClose} width={640}>
+    <Modal title="Dialer setup" subtitle="Your calling line, numbers and contact lists." onClose={onClose} width={640}>
       <Tabs tabs={tabs} value={kind} onChange={(k) => setKind(k as "lists" | "numbers" | "users")} className="mb-4" />
       {loading ? (
         <div className="py-10 grid place-items-center text-slate-400"><Loader2 size={18} className="animate-spin" /></div>
       ) : data?.error ? (
         <p className="py-6 text-center text-[13px] text-rose-600">{data.error}</p>
       ) : data?.demo ? (
-        <p className="py-6 text-center text-[13px] text-slate-500">This is a sample workspace, so no calling line is attached.</p>
+        <p className="py-6 text-center text-[13px] text-slate-500">This is a sample workspace, so no calling line is connected.</p>
       ) : data?.configured === false ? (
-        <p className="py-6 text-center text-[13px] text-slate-500">Calling is not connected on this workspace yet. Ask your admin to set up the Dialer.</p>
+        <p className="py-6 text-center text-[13px] text-slate-500">Calling isn&apos;t set up for this workspace yet. Ask your admin to set up the Dialer.</p>
       ) : kind === "lists" ? (
         <>
           <div className="flex items-center justify-between gap-3 mb-3">
@@ -1262,7 +1262,7 @@ function SetupModal({ kind, setKind, actor, queue, flash, onClose }: {
           </ul>
         )
       ) : (
-        (data?.users || []).length === 0 ? <p className="py-6 text-center text-[13px] text-slate-500">Your calling seat is not set up yet. Ask your admin to add you as a Dialer user.</p> : (
+        (data?.users || []).length === 0 ? <p className="py-6 text-center text-[13px] text-slate-500">Your calling seat isn&apos;t set up yet. Ask your admin to add you as a Dialer user.</p> : (
           <ul className="divide-y divide-slate-100">
             {(data?.users || []).map((u) => (
               <li key={u.email} className="flex items-center gap-3 py-2.5">

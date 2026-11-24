@@ -21,7 +21,7 @@ const ACTION_COPY: Record<CardAction, { label: string; confirm: string; verb: st
   pause: { label: "Pause campaign", confirm: "Sending stops until you resume it.", verb: "Pause" },
   resume: { label: "Resume campaign", confirm: "Sending picks up on the next schedule window.", verb: "Resume" },
   duplicate: { label: "Duplicate", confirm: "Copies the sequence, schedule and senders. Leads are not copied and the copy starts as a draft.", verb: "Duplicate" },
-  archive: { label: "Archive", confirm: "It moves out of your campaign lists. Data is kept.", verb: "Archive" },
+  archive: { label: "Archive", confirm: "Removes it from your campaign lists. All data is kept.", verb: "Archive" },
 };
 
 function StatBox({ value, label, sub }: { value: number; label: string; sub?: string }) {
@@ -121,12 +121,12 @@ function CampaignCardView({ c, busy, onAction, onOpen }: { c: SdrCampaignCard; b
   const openBtn = c.channel === "email" && !c.id.includes("-copy-") ? (
     <Link href={`/campaigns/${encodeURIComponent(c.id)}`}
       className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-slate-200 bg-white text-[13px] font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap">
-      Open Campaign <ArrowRight size={15} />
+      Open campaign <ArrowRight size={15} />
     </Link>
   ) : (
     <button type="button" onClick={() => onOpen(c)}
       className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-slate-200 bg-white text-[13px] font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap">
-      Open Campaign <ArrowRight size={15} />
+      Open campaign <ArrowRight size={15} />
     </button>
   );
   return (
@@ -171,7 +171,7 @@ function CampaignCardView({ c, busy, onAction, onOpen }: { c: SdrCampaignCard; b
       <div className="min-w-0 @min-[1060px]:col-span-2 @min-[1180px]:col-span-1 @min-[1180px]:border-l @min-[1180px]:border-slate-100 @min-[1180px]:pl-6 border-t border-slate-100 pt-4 @min-[1180px]:border-t-0 @min-[1180px]:pt-0 flex flex-wrap @min-[1180px]:flex-nowrap items-start justify-between gap-4">
         <div className="min-w-0 flex flex-wrap @min-[1180px]:flex-col gap-x-10 gap-y-3">
           <div>
-            <p className="text-[12.5px] font-semibold text-slate-800 mb-1.5">Campaign Owners</p>
+            <p className="text-[12.5px] font-semibold text-slate-800 mb-1.5">Campaign owners</p>
             <Owners names={c.owners} />
           </div>
           <LastActivity c={c} unit={L.unit} />
@@ -338,7 +338,7 @@ export default function CampaignList({ campaigns, loading, busyId, onAction, onO
         <div className="space-y-4">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="skln h-[170px] rounded-2xl border border-slate-200 bg-white" />)}</div>
       ) : shown.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
-          <p className="text-[14px] font-semibold text-slate-700">{filtered ? "No campaigns match your search or filters." : `No ${tab === "draft" ? "draft" : tab} campaigns.`}</p>
+          <p className="text-[14px] font-semibold text-slate-700">{filtered ? "No campaigns match your search or filters." : `You have no ${tab === "draft" ? "draft" : tab} campaigns.`}</p>
           {filtered && (
             <button type="button" onClick={() => { setQ(""); setFilters({ client: "", owner: "", tag: "", started: "" }); }}
               className="mt-2 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Clear search and filters</button>

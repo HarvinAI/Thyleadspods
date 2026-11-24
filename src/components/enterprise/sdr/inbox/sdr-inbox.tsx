@@ -40,7 +40,7 @@ function Inner() {
     if (!syncFn.current || syncing) return;
     setSyncing(true);
     try { await syncFn.current(); }
-    catch { toast("Sync didn't finish — try again", "err"); }
+    catch { toast("Sync didn't finish. Try again.", "err"); }
     finally { setSyncing(false); }
   }
 
@@ -49,8 +49,8 @@ function Inner() {
       <div className="h-full min-h-[680px] flex flex-col gap-4 px-6 @min-[1250px]:px-8 pt-3 pb-5">
         <div className="flex flex-wrap items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">
-            <h1 className="text-[26px] font-bold text-slate-900 tracking-tight leading-tight">LinkedIn Inbox</h1>
-            <p className="text-[13px] text-slate-500 mt-1">Manage conversations across your campaigns and work email, all in one place.</p>
+            <h1 className="text-[26px] font-bold text-slate-900 tracking-tight leading-tight">LinkedIn inbox</h1>
+            <p className="text-[13px] text-slate-500 mt-1">Read and reply to LinkedIn conversations from your campaigns.</p>
           </div>
           <ChannelSwitch value="linkedin" onChange={(c) => go({ ch: c })} />
         </div>
@@ -64,20 +64,20 @@ function Inner() {
     <div className="h-full min-h-[720px] flex flex-col gap-4 px-6 @min-[1250px]:px-8 pt-3 pb-5">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 shrink-0">
         <div className="min-w-0 flex-1">
-          <h1 className="text-[26px] font-bold text-slate-900 tracking-tight leading-tight">Email Inbox</h1>
-          <p className="text-[13px] text-slate-500 mt-1">Manage conversations across your campaigns and work email, all in one place.</p>
+          <h1 className="text-[26px] font-bold text-slate-900 tracking-tight leading-tight">Email inbox</h1>
+          <p className="text-[13px] text-slate-500 mt-1">Replies from your campaigns and your work email, in one inbox.</p>
           <div className="mt-4 grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[820px]:flex gap-3">
-            <ViewCard on={view === "campaign"} icon={Users} title="Campaign Inbox" sub="All Campaign Email Conversations" onClick={() => go({ view: "campaign" })} />
-            <ViewCard on={view === "work"} icon={view === "work" ? Mail : UserRound} title="Work Email" sub="Your work inbox (company email)" onClick={() => go({ view: "work" })} />
+            <ViewCard on={view === "campaign"} icon={Users} title="Campaign inbox" sub="Email conversations from your campaigns" onClick={() => go({ view: "campaign" })} />
+            <ViewCard on={view === "work"} icon={view === "work" ? Mail : UserRound} title="Work email" sub="Your company email inbox" onClick={() => go({ view: "work" })} />
           </div>
         </div>
         <div className="ml-auto flex flex-col items-end justify-between gap-5 self-stretch">
           <p className="text-[16px] @min-[1250px]:text-[19px] text-slate-700 whitespace-nowrap hidden @min-[1100px]:block">
-            {view === "work" ? "“Stay in the loop. Move the team forward.”" : "“Stay in the loop. Move deals to pipeline”"}
+            {view === "work" ? "Stay on top of every conversation." : "Reply quickly. Move deals into pipeline."}
           </p>
           <button type="button" onClick={() => void sync()} disabled={syncing}
             className="inline-flex items-center gap-2 h-11 px-6 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14.5px] font-semibold shadow-[0_6px_16px_rgba(201,76,30,0.25)] disabled:opacity-70">
-            <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> {syncing ? "Syncing…" : "Sync emails"}
+            <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> {syncing ? "Syncing..." : "Sync emails"}
           </button>
         </div>
       </div>

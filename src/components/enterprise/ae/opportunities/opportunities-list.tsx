@@ -17,14 +17,14 @@ const isOpen = (o: Opp) => o.stage !== "closed_won" && o.stage !== "closed_lost"
 
 export const QUICK_FILTERS: Record<string, { label: string; test: (o: Opp) => boolean }> = {
   slipped: { label: "Slipped close dates", test: (o) => isOpen(o) && !!o.closeDate && Date.parse(o.closeDate) < Date.now() - DAY },
-  stalled: { label: "Stalled — no activity in 30+ days", test: (o) => isOpen(o) && Date.now() - o.lastActivityAt > 30 * DAY },
+  stalled: { label: "Stalled, no activity in 30+ days", test: (o) => isOpen(o) && Date.now() - o.lastActivityAt > 30 * DAY },
   quiet: { label: "No activity in 14 days", test: (o) => isOpen(o) && Date.now() - o.lastActivityAt > 14 * DAY },
   risk: { label: "Deals at risk", test: (o) => isOpen(o) && (Date.now() - o.lastActivityAt > 14 * DAY || !o.contacts.some((c) => c.role === "Champion")) },
   open: { label: "Open pipeline", test: (o) => isOpen(o) },
   won: { label: "Closed won", test: (o) => o.stage === "closed_won" },
 };
 
-const SORTS = [{ k: "activity", t: "Last Activity" }, { k: "amount", t: "Amount" }, { k: "close", t: "Close Date" }, { k: "name", t: "Account name" }];
+const SORTS = [{ k: "activity", t: "Last activity" }, { k: "amount", t: "Amount" }, { k: "close", t: "Close date" }, { k: "name", t: "Account name" }];
 
 function Stat({ icon: Icon, tone, label, value, delta }: { icon: typeof Briefcase; tone: string; label: string; value: string; delta: number }) {
   return (
@@ -175,22 +175,22 @@ export default function OpportunitiesList() {
       <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div>
           <h1 className="text-[30px] font-bold text-slate-900 tracking-tight leading-tight">Opportunities</h1>
-          <p className="text-[14.5px] text-slate-500 mt-1">Manage your pipeline, track deal progress, and create deal rooms.</p>
+          <p className="text-[14.5px] text-slate-500 mt-1">Manage your pipeline, track deal progress and collaborate in deal rooms.</p>
         </div>
-        <Btn primary onClick={() => setCreating(true)} className="h-11 px-5 text-[14.5px]"><Plus size={17} /> Create Opportunity</Btn>
+        <Btn primary onClick={() => setCreating(true)} className="h-11 px-5 text-[14.5px]"><Plus size={17} /> Create opportunity</Btn>
       </div>
 
       <div className="grid grid-cols-2 @min-[1080px]:grid-cols-4 gap-4 mb-5">
-        <Stat icon={Briefcase} tone="bg-blue-50 text-blue-600" label="Total Opportunities" value={String(s?.total ?? 0)} delta={s?.totalDelta ?? 0} />
-        <Stat icon={Coins} tone="bg-amber-50 text-amber-600" label="Pipeline Value" value={inr(s?.pipeline ?? 0)} delta={s?.pipelineDelta ?? 0} />
-        <Stat icon={Filter} tone="bg-sky-50 text-sky-600" label="Active Opportunities" value={String(s?.active ?? 0)} delta={s?.activeDelta ?? 0} />
-        <Stat icon={Trophy} tone="bg-orange-50 text-orange-500" label="Won (This Quarter)" value={String(s?.wonQuarter ?? 0)} delta={s?.wonDelta ?? 0} />
+        <Stat icon={Briefcase} tone="bg-blue-50 text-blue-600" label="Total opportunities" value={String(s?.total ?? 0)} delta={s?.totalDelta ?? 0} />
+        <Stat icon={Coins} tone="bg-amber-50 text-amber-600" label="Pipeline value" value={inr(s?.pipeline ?? 0)} delta={s?.pipelineDelta ?? 0} />
+        <Stat icon={Filter} tone="bg-sky-50 text-sky-600" label="Active opportunities" value={String(s?.active ?? 0)} delta={s?.activeDelta ?? 0} />
+        <Stat icon={Trophy} tone="bg-orange-50 text-orange-500" label="Won this quarter" value={String(s?.wonQuarter ?? 0)} delta={s?.wonDelta ?? 0} />
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200/80">
         <div className="px-5 pt-3 flex items-end justify-between gap-4 flex-wrap border-b border-slate-100">
           <div className="flex items-center gap-10">
-            {([["all", `All Opportunities (${opps.length})`], ["closed", `Closed (${closedCount})`]] as const).map(([k, t]) => (
+            {([["all", `All opportunities (${opps.length})`], ["closed", `Closed (${closedCount})`]] as const).map(([k, t]) => (
               <button key={k} type="button" onClick={() => { setTab(k); setPage(1); }} className={cx("relative pb-3 pt-2 text-[14.5px] font-semibold", tab === k ? "text-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}>
                 {t}{tab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E] rounded" />}
               </button>
@@ -199,7 +199,7 @@ export default function OpportunitiesList() {
           <div className="flex items-center gap-2 pb-3 flex-wrap">
             <div className="flex items-center gap-2 h-10 w-56 px-3 rounded-xl border border-slate-200">
               <Search size={15} className="text-slate-400" />
-              <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search opportunities..." className="flex-1 min-w-0 text-[13px] focus:outline-none bg-transparent" />
+              <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search opportunities" className="flex-1 min-w-0 text-[13px] focus:outline-none bg-transparent" />
             </div>
             <div className="relative">
               <button type="button" onClick={() => setFilterOpen((o) => !o)} className={cx("inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border text-[13px]", room || closeWin ? "border-[#C94C1E]/40 text-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 text-slate-700 bg-white hover:border-slate-300")}>
@@ -253,7 +253,7 @@ export default function OpportunitiesList() {
 
         {confirmDelete && (
           <div className="mx-5 mt-3 p-3.5 rounded-xl border border-rose-200 bg-rose-50 flex items-center gap-3 flex-wrap">
-            <span className="flex-1 text-[13px] text-rose-800">Delete {confirmDelete.length === 1 ? "this opportunity" : `${confirmDelete.length} opportunities`}? Notes, activity and the deal room record go with it. This can&apos;t be undone.</span>
+            <span className="flex-1 text-[13px] text-rose-800">Delete {confirmDelete.length === 1 ? "this opportunity" : `${confirmDelete.length} opportunities`}? Its notes, activity and deal room record will also be deleted. This can&apos;t be undone.</span>
             <Btn onClick={() => setConfirmDelete(null)}>Cancel</Btn>
             <Btn danger onClick={() => void remove(confirmDelete)}>Delete</Btn>
           </div>
@@ -263,21 +263,21 @@ export default function OpportunitiesList() {
           : error ? <p className="py-16 text-center text-[13px] text-rose-600">{error}</p>
           : filtered.length === 0 ? (
             <Empty title={opps.length ? "No opportunities match these filters" : "No opportunities yet"}
-              text={opps.length ? "Clear the search or filters to see everything." : "Create one here, or from a qualified meeting's Opportunity tab."}
-              action={!opps.length ? <Btn primary onClick={() => setCreating(true)}><Plus size={15} /> Create Opportunity</Btn> : undefined} />
+              text={opps.length ? "Clear your search or filters to see all opportunities." : "Create one here or from the Opportunity tab of a qualified meeting."}
+              action={!opps.length ? <Btn primary onClick={() => setCreating(true)}><Plus size={15} /> Create opportunity</Btn> : undefined} />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className="text-left text-[12.5px] text-slate-600 border-b border-slate-100">
                     <th className="pl-5 pr-2 py-3 w-8"><input type="checkbox" checked={allOnPage} onChange={() => setSelected((sel) => { const n = new Set(sel); if (allOnPage) shown.forEach((o) => n.delete(o.id)); else shown.forEach((o) => n.add(o.id)); return n; })} className="w-4 h-4 accent-[#C94C1E]" /></th>
-                    <th className="px-3 py-3 font-semibold">Opportunity / Account</th>
+                    <th className="px-3 py-3 font-semibold">Opportunity</th>
                     <th className="px-3 py-3 font-semibold">Stage</th>
                     <th className="px-3 py-3 font-semibold">Amount</th>
-                    <th className="px-3 py-3 font-semibold">Close Date</th>
-                    <th className="px-3 py-3 font-semibold">Next Meeting</th>
-                    <th className="px-3 py-3 font-semibold">Deal Room</th>
-                    <th className="px-3 py-3 font-semibold">Last Activity</th>
+                    <th className="px-3 py-3 font-semibold">Close date</th>
+                    <th className="px-3 py-3 font-semibold">Next meeting</th>
+                    <th className="px-3 py-3 font-semibold">Deal room</th>
+                    <th className="px-3 py-3 font-semibold">Last activity</th>
                     <th className="px-3 py-3 font-semibold text-right pr-5">Actions</th>
                   </tr>
                 </thead>
@@ -305,7 +305,7 @@ export default function OpportunitiesList() {
                             <CalendarDays size={15} className="text-slate-400 mt-0.5 shrink-0" />
                             <span><span className="block text-slate-800 whitespace-nowrap">{fmtDate(o.nextMeeting.at)}</span><span className="block text-[12px] text-slate-500 max-w-[150px] truncate">{o.nextMeeting.title}</span></span>
                           </Link>
-                        ) : <span className="text-slate-400 whitespace-nowrap">— No meeting scheduled</span>}
+                        ) : <span className="text-slate-400 whitespace-nowrap">No meeting scheduled</span>}
                       </td>
                       <td className="px-3 py-3.5" onClick={(e) => e.stopPropagation()}>
                         {o.dealRoom ? (
@@ -321,7 +321,7 @@ export default function OpportunitiesList() {
                         ) : (
                           <span>
                             <span className="block text-[12px] text-slate-500 mb-1">Not connected</span>
-                            <button type="button" onClick={() => setRoomFor(o)} className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[#C94C1E]/50 text-[12px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE] whitespace-nowrap"><Plus size={12} /> Create Deal Room</button>
+                            <button type="button" onClick={() => setRoomFor(o)} className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[#C94C1E]/50 text-[12px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE] whitespace-nowrap"><Plus size={12} /> Create deal room</button>
                           </span>
                         )}
                       </td>

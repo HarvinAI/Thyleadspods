@@ -126,7 +126,7 @@ export default function CampaignReader({
       return j;
     } catch (e) {
       if (rollback) patch(key, rollback);
-      toast(e instanceof Error ? e.message : "Couldn't update", "err");
+      toast(e instanceof Error ? e.message : "Couldn't update the conversation. Try again.", "err");
       return null;
     }
   }
@@ -139,8 +139,8 @@ export default function CampaignReader({
     const j = await run("", body, { category: c?.name || "" }, { category: prev });
     setCatBusy(false);
     if (!j) return;
-    if (j.pushError) toast(`Saved here — the sending platform didn't accept it yet (${String(j.pushError)})`, "warn");
-    else if (j.pipelineAction && j.pipelineAction !== "noop") toast(c ? `Marked ${c.name} — added to your meetings pipeline` : "Category cleared");
+    if (j.pushError) toast(`Saved. The sending platform hasn't synced this change yet (${String(j.pushError)})`, "warn");
+    else if (j.pipelineAction && j.pipelineAction !== "noop") toast(c ? `Marked as ${c.name} and added to your meetings pipeline` : "Category cleared");
     else toast(c ? `Marked as ${c.name}` : "Category cleared");
   }
 
@@ -166,7 +166,7 @@ export default function CampaignReader({
       window.location.href = `tel:${thread.leadPhone.replace(/[^\d+]/g, "")}`;
       toast(`Calling ${name} on ${thread.leadPhone}`);
     } else {
-      toast(`No phone number on file for ${name} — find one from the Dialer`, "warn");
+      toast(`No phone number on file for ${name}. Find one in the Dialer.`, "warn");
     }
   }
 
@@ -197,23 +197,23 @@ export default function CampaignReader({
         <ToolBtn icon={ListChecks} label="Task" onClick={() => { setTaskTitle(`Follow up with ${name}`); setModal("task"); }} />
         <ToolBtn icon={StickyNote} label="Notes" active={!!thread.note} onClick={() => { setNoteText(thread.note || ""); setModal("note"); }} />
         <div className="relative">
-          <ToolBtn icon={CornerUpRight} label="Push Lead To" onClick={() => setMenu(menu === "push" ? "" : "push")} />
+          <ToolBtn icon={CornerUpRight} label="Push lead to" onClick={() => setMenu(menu === "push" ? "" : "push")} />
           <Popover open={menu === "push"} onClose={close} className="w-64">
             <MenuItem icon={DollarSign} label="Meetings pipeline" onClick={() => { close(); setDealStage(posCats.find((c) => /meeting/i.test(c.name))?.name || posCats[0]?.name || ""); setModal("deal"); }} />
-            <MenuItem icon={Ban} label="Do Not Contact" danger onClick={() => { if (dncCat) void setCategory(dncCat); else { close(); toast("No Do Not Contact category is set up for your workspace", "warn"); } }} />
+            <MenuItem icon={Ban} label="Do not contact" danger onClick={() => { if (dncCat) void setCategory(dncCat); else { close(); toast("Your workspace has no Do not contact category yet", "warn"); } }} />
             <MenuItem icon={DatabaseZap} label="Leads database" onClick={() => { close(); router.push(`/leads?q=${encodeURIComponent(thread.leadEmail)}`); }} />
             <MenuItem icon={PhoneCall} label="Dialer" onClick={() => { close(); router.push(`/dialer?q=${encodeURIComponent(thread.leadPhone || thread.leadEmail)}`); }} />
           </Popover>
         </div>
         <button type="button" onClick={callLead} title={thread.leadPhone ? `Call ${thread.leadPhone}` : "No phone number on file"}
           className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] whitespace-nowrap">
-          <Phone size={14} /><span className="hidden @min-[1100px]:inline">Call Lead</span>
+          <Phone size={14} /><span className="hidden @min-[1100px]:inline">Call lead</span>
         </button>
         <div className="relative">
           <ToolBtn icon={MoreVertical} label="More" onClick={() => setMenu(menu === "more" ? "" : "more")} />
           <Popover open={menu === "more"} onClose={close} className="w-60">
             <MenuItem icon={MailOpen} label="Mark as unread" onClick={() => { close(); void run("Marked as unread", { action: "mark-unread" }, { unread: true }, { unread: false }); }} />
-            <MenuItem icon={Star} label={thread.starred ? "Remove from Important" : "Mark as Important"} onClick={() => { close(); void run(thread.starred ? "Removed from Important" : "Marked as Important", { action: "toggle-star", starred: !thread.starred }, { starred: !thread.starred }, { starred: thread.starred }); }} />
+            <MenuItem icon={Star} label={thread.starred ? "Remove from Important" : "Mark as important"} onClick={() => { close(); void run(thread.starred ? "Removed from Important" : "Marked as important", { action: "toggle-star", starred: !thread.starred }, { starred: !thread.starred }, { starred: thread.starred }); }} />
             <MenuItem icon={Clock} label="Snooze until tomorrow" hint="9 AM" onClick={() => void snooze(addDays(1), "tomorrow 9 AM")} />
             <MenuItem icon={Clock} label="Snooze until next week" hint="Mon" onClick={() => void snooze(nextMonday(), "Monday 9 AM")} />
             <MenuItem icon={Bell} label="Set a reminder" onClick={() => { close(); setTaskTitle(`Follow up with ${name}`); setModal("task"); }} />
@@ -223,7 +223,7 @@ export default function CampaignReader({
         </div>
         <div className="flex-1" />
         <button type="button" title="Refresh conversation" disabled={refreshing}
-          onClick={async () => { setRefreshing(true); try { await onRefresh(); } catch (e) { toast(e instanceof Error ? e.message : "Couldn't refresh", "err"); } finally { setRefreshing(false); } }}
+          onClick={async () => { setRefreshing(true); try { await onRefresh(); } catch (e) { toast(e instanceof Error ? e.message : "Couldn't refresh the conversation. Try again.", "err"); } finally { setRefreshing(false); } }}
           className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-60">
           <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
         </button>
@@ -253,7 +253,7 @@ export default function CampaignReader({
         </span>
         <div className="relative shrink-0">
           <button type="button" onClick={() => setMenu(menu === "sub" ? "" : "sub")} className="inline-flex items-center gap-1 text-[#C94C1E] font-semibold hover:underline">
-            <Megaphone size={13} /><span className="hidden @min-[1100px]:inline">Push to Subsequence</span>
+            <Megaphone size={13} /><span className="hidden @min-[1100px]:inline">Push to subsequence</span>
           </button>
           <Popover open={menu === "sub"} onClose={close} className="w-72">
             <p className="px-3 pt-1 pb-1.5 text-[11.5px] text-slate-500">Move this lead to a follow-up track. Positive tracks also add a row to your meetings pipeline.</p>
@@ -265,10 +265,10 @@ export default function CampaignReader({
         <span title="Subsequences re-engage a lead based on how they replied" className="text-slate-300 shrink-0 hidden @min-[1100px]:inline"><Info size={13} /></span>
         <div className="relative shrink-0">
           <button type="button" onClick={() => setMenu(menu === "activity" ? "" : "activity")} className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-800">
-            <Flag size={13} /> {activity === "all" ? "All Activities" : activity === "replies" ? "Replies only" : "Sent only"} <ChevronDown size={12} />
+            <Flag size={13} /> {activity === "all" ? "All activity" : activity === "replies" ? "Replies only" : "Sent only"} <ChevronDown size={12} />
           </button>
           <Popover open={menu === "activity"} onClose={close} className="w-48">
-            <MenuItem label="All Activities" active={activity === "all"} onClick={() => { setActivity("all"); close(); }} />
+            <MenuItem label="All activity" active={activity === "all"} onClick={() => { setActivity("all"); close(); }} />
             <MenuItem label="Replies only" active={activity === "replies"} onClick={() => { setActivity("replies"); close(); }} />
             <MenuItem label="Sent only" active={activity === "sent"} onClick={() => { setActivity("sent"); close(); }} />
           </Popover>
@@ -378,7 +378,7 @@ export default function CampaignReader({
             </>
           ) : (
             <div className="text-[14px] leading-relaxed text-slate-700">
-              {snippet ? <p>{snippet}</p> : <p className="text-slate-400">{activity === "all" ? "The full conversation is still syncing." : "Nothing in this view."}</p>}
+              {snippet ? <p>{snippet}</p> : <p className="text-slate-400">{activity === "all" ? "The full conversation is still syncing." : "No messages match this filter."}</p>}
             </div>
           )}
         </div>
@@ -426,7 +426,7 @@ export default function CampaignReader({
               setModal("");
             }}>Create deal</PrimaryBtn>
           </>}>
-          <p className="text-[13px] text-slate-600 mb-3">Pick the stage this lead is at. It updates the lead&apos;s category and adds a row to your meetings pipeline.</p>
+          <p className="text-[13px] text-slate-600 mb-3">Choose this lead&apos;s stage. This updates their category and adds a row to your meetings pipeline.</p>
           <div className="space-y-1.5">
             {(posCats.length ? posCats : categories).map((c) => (
               <label key={`${c.id}-${c.name}`} className={cx("flex items-center gap-3 px-3 py-2.5 rounded-xl border cursor-pointer", dealStage === c.name ? "border-[#C94C1E]/50 bg-[#FEF3EE]" : "border-slate-200 hover:bg-slate-50")}>
@@ -440,7 +440,7 @@ export default function CampaignReader({
       )}
 
       {modal === "task" && (
-        <Modal title="Add a task" subtitle="It shows up under Reminders until you clear it." onClose={() => setModal("")}
+        <Modal title="Add task" subtitle="Tasks appear under Reminders until you clear them." onClose={() => setModal("")}
           footer={<>
             {thread.reminderAt && <GhostBtn className="mr-auto" onClick={async () => {
               setTaskBusy(true);
@@ -451,7 +451,7 @@ export default function CampaignReader({
             <GhostBtn onClick={() => setModal("")}>Cancel</GhostBtn>
             <PrimaryBtn disabled={taskBusy || !taskWhen} icon={taskBusy ? Loader2 : ListChecks} onClick={async () => {
               const at = new Date(taskWhen);
-              if (Number.isNaN(at.getTime())) { toast("Pick a valid date and time", "warn"); return; }
+              if (Number.isNaN(at.getTime())) { toast("Choose a valid date and time", "warn"); return; }
               setTaskBusy(true);
               const j = await run(`Task set for ${fmtFull(at.toISOString())}`, { action: "set-reminder", remindAt: at.toISOString(), note: taskTitle }, { reminderAt: at.toISOString() });
               setTaskBusy(false);

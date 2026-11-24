@@ -104,10 +104,10 @@ function fromReal(id: string, detail: Raw, breakup: Raw, audience: Raw | null, d
     leadStats: { total: leads, contacted: Math.max(0, leads - notStarted), inProgress, bounced: blocked, unsubscribed: n(totals.unsubscribed) },
     leadQuality: [
       { label: "Qualified", value: qualified, color: "#22C55E" },
-      { label: "Needs Nurture", value: inProgress, color: "#A78BFA" },
-      { label: "Not a Fit", value: notFit, color: "#F97316" },
+      { label: "Needs nurture", value: inProgress, color: "#A78BFA" },
+      { label: "Not a fit", value: notFit, color: "#F97316" },
       { label: "Unreachable", value: blocked, color: "#EC4899" },
-      { label: "To Be Contacted", value: notStarted, color: "#CBD5E1" },
+      { label: "Not yet contacted", value: notStarted, color: "#CBD5E1" },
     ],
     leads: audLeads.map((l) => ({
       name: `${s(l.firstName)} ${s(l.lastName)}`.trim() || s(l.email), email: s(l.email), company: s(l.company), title: s(l.title),
@@ -211,31 +211,31 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1060px]:grid-cols-5 gap-4">
-        <Tile icon={Send} tone="orange" value={fmt(t.contacted)} label="Total Leads Contacted" />
-        <Tile icon={Mail} tone="green" value={fmt(t.uniqueReplied)} label="Unique Replied" sub={pct(t.uniqueReplied, t.contacted, 2)} />
-        <Tile icon={Reply} tone="blue" value={fmt(t.uniqueRepliedOoo)} label="Unique Replied w/ OOO" sub={pct(t.uniqueRepliedOoo, t.contacted, 2)} />
-        <Tile icon={Star} tone="orange" value={fmt(t.positive)} label="Unique Positive Replies" sub={pct(t.positive, t.contacted, 0)} />
-        <Tile icon={CalendarDays} tone="orange" value={fmt(t.meetings)} label="Meetings Booked" sub={pct(t.meetings, t.contacted)} />
+        <Tile icon={Send} tone="orange" value={fmt(t.contacted)} label="Leads contacted" />
+        <Tile icon={Mail} tone="green" value={fmt(t.uniqueReplied)} label="Unique replies" sub={pct(t.uniqueReplied, t.contacted, 2)} />
+        <Tile icon={Reply} tone="blue" value={fmt(t.uniqueRepliedOoo)} label="Unique replies incl. OOO" sub={pct(t.uniqueRepliedOoo, t.contacted, 2)} />
+        <Tile icon={Star} tone="orange" value={fmt(t.positive)} label="Positive replies" sub={pct(t.positive, t.contacted, 0)} />
+        <Tile icon={CalendarDays} tone="orange" value={fmt(t.meetings)} label="Meetings booked" sub={pct(t.meetings, t.contacted)} />
       </div>
 
       <div className="grid grid-cols-1 @min-[1250px]:grid-cols-3 gap-5">
-        <Card className="@min-[1250px]:col-span-2" title="Campaign Reach and Sequencing Distribution" subtitle="Daily activity across the campaign's sending window"
+        <Card className="@min-[1250px]:col-span-2" title="Campaign reach and sequencing" subtitle="Daily activity across the sending window"
           action={<ChartLegend items={[
             { label: "Sent", color: COLORS.sent, kind: "square" }, { label: "Opened", color: COLORS.opened, kind: "square" },
             { label: "Clicked", color: COLORS.clicked, kind: "square" }, { label: "Replied", color: COLORS.replied, kind: "square" },
-            { label: "Bounced", color: COLORS.bounced, kind: "square" }, { label: "Send Prediction", color: COLORS.sent, kind: "dash" },
+            { label: "Bounced", color: COLORS.bounced, kind: "square" }, { label: "Projected sends", color: COLORS.sent, kind: "dash" },
           ]} />}>
           {d.daily.length === 0 && d.prediction.length === 0
             ? <p className="py-16 text-center text-[13px] text-slate-500">Daily activity appears here once the campaign starts sending.</p>
             : <ReachChart daily={d.daily} prediction={d.prediction} />}
         </Card>
-        <Card title="Sequence Breakup" subtitle="Performance across sequence steps"
+        <Card title="Sequence breakdown" subtitle="Performance by sequence step"
           action={<ChartLegend items={[
             { label: "Sent", color: COLORS.sent, kind: "square" }, { label: "Opened", color: COLORS.opened, kind: "square" },
             { label: "Replied", color: COLORS.replied, kind: "square" }, { label: "Bounced", color: COLORS.bounced, kind: "square" },
           ]} />}>
           {d.steps.length === 0
-            ? <p className="py-16 text-center text-[13px] text-slate-500">Step-level numbers appear after the first sends.</p>
+            ? <p className="py-16 text-center text-[13px] text-slate-500">Step-level results appear after the first sends.</p>
             : <BarChart
               labels={d.steps.map((x) => `Step ${x.step}`)}
               sublabels={d.steps.map((x) => x.label)}
@@ -252,7 +252,7 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
       </div>
 
       <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-[1.35fr_1fr_1fr] gap-5">
-        <Card className="@min-[820px]:col-span-2 @min-[1250px]:col-span-1" title="Email Reach Breakup" subtitle="Overall distribution across email outcomes">
+        <Card className="@min-[820px]:col-span-2 @min-[1250px]:col-span-1" title="Email reach breakdown" subtitle="Distribution across email outcomes">
           <div className="flex h-4 rounded-full overflow-hidden mt-2">
             {reach.map((r) => <span key={r.key} style={{ width: `${(r.v / reachSum) * 100}%`, background: r.c }} />)}
           </div>
@@ -272,8 +272,8 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
         <Card title={<span className="text-[13.5px]">Reach &amp; outcomes</span>}>
           <ul className="space-y-2.5 text-[12.5px]">
             {[
-              ["Open Rate", pct(t.opened, t.sent)], ["Reply Rate", pct(t.replied, t.sent)], ["Positive Reply Rate", pct(t.positive, t.sent)],
-              ["Bounce Rate", pct(t.bounced, t.sent)], ["Signups", fmt(t.signups)],
+              ["Open rate", pct(t.opened, t.sent)], ["Reply rate", pct(t.replied, t.sent)], ["Positive reply rate", pct(t.positive, t.sent)],
+              ["Bounce rate", pct(t.bounced, t.sent)], ["Sign-ups", fmt(t.signups)],
             ].map(([k, v]) => (
               <li key={k} className="flex items-center justify-between border-b border-slate-100 pb-2 last:border-0">
                 <span className="text-slate-600">{k}</span><span className="font-semibold text-slate-800">{v}</span>
@@ -281,23 +281,23 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
             ))}
           </ul>
         </Card>
-        <Card title="Sender Email Health Breakdown" icon={<ShieldCheck size={18} className="text-emerald-600" />}>
-          <p className="text-[13px] text-slate-500"><span className="text-[24px] font-bold text-slate-900 mr-1">{d.senderHealth.score}</span>/10 sending efficiency</p>
+        <Card title="Sender mailbox health" icon={<ShieldCheck size={18} className="text-emerald-600" />}>
+          <p className="text-[13px] text-slate-500"><span className="text-[24px] font-bold text-slate-900 mr-1">{d.senderHealth.score}</span>/10 sending health</p>
           <ul className="mt-3 space-y-2 text-[12.5px] text-slate-700">
-            <li className="flex items-center gap-2"><CheckCircle2 size={14} className={d.senderHealth.banned ? "text-amber-500" : "text-emerald-500"} />{d.senderHealth.banned ? `${d.senderHealth.banned} mailbox${d.senderHealth.banned === 1 ? "" : "es"} with low reputation` : "No blocked / banned mailboxes"}</li>
-            <li className="flex items-center gap-2"><CheckCircle2 size={14} className="text-emerald-500" />All mailboxes SMTP + IMAP healthy</li>
+            <li className="flex items-center gap-2"><CheckCircle2 size={14} className={d.senderHealth.banned ? "text-amber-500" : "text-emerald-500"} />{d.senderHealth.banned ? `${d.senderHealth.banned} mailbox${d.senderHealth.banned === 1 ? "" : "es"} with low reputation` : "No blocked or banned mailboxes"}</li>
+            <li className="flex items-center gap-2"><CheckCircle2 size={14} className="text-emerald-500" />SMTP and IMAP healthy on all mailboxes</li>
             <li className="flex items-center gap-2"><CheckCircle2 size={14} className="text-emerald-500" />{d.senderHealth.active || d.settings.mailboxes.length} sender mailbox{(d.senderHealth.active || d.settings.mailboxes.length) === 1 ? "" : "es"} active</li>
           </ul>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 @min-[1250px]:grid-cols-[1.35fr_1fr] gap-5">
-        <Card title="Lead Stats" subtitle="Current status of all leads in this campaign">
+        <Card title="Lead status" subtitle="Current status of every lead in this campaign">
           <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1000px]:grid-cols-5 gap-3">
             {[
-              { icon: Users, tone: "blue" as const, v: d.leadStats.total, l: "Total Leads" },
+              { icon: Users, tone: "blue" as const, v: d.leadStats.total, l: "Total leads" },
               { icon: Send, tone: "blue" as const, v: d.leadStats.contacted, l: "Contacted" },
-              { icon: Clock, tone: "blue" as const, v: d.leadStats.inProgress, l: "In Progress" },
+              { icon: Clock, tone: "blue" as const, v: d.leadStats.inProgress, l: "In progress" },
               { icon: AlertTriangle, tone: "red" as const, v: d.leadStats.bounced, l: "Bounced" },
               { icon: UserPlus, tone: "blue" as const, v: d.leadStats.unsubscribed, l: "Unsubscribed" },
             ].map((x) => (
@@ -308,10 +308,10 @@ function Performance({ d }: { d: HeadCampaignDetail }) {
             ))}
           </div>
         </Card>
-        <Card title="Lead Quality">
+        <Card title="Lead quality">
           <div className="flex items-center gap-8 flex-wrap">
             <Donut segments={lq.map((x) => ({ value: x.value, color: x.color }))} center={fmt(qualified)}
-              sub={<span>({pct(qualified, lqTotal)})<br />Leads Qualified</span>} size={170} thickness={20} />
+              sub={<span>({pct(qualified, lqTotal)})<br />Qualified</span>} size={170} thickness={20} />
             <div className="flex-1 min-w-[180px]">
               <Legend items={lq.map((x) => ({ label: x.label, color: x.color, value: `${fmt(x.value)} (${pct(x.value, lqTotal)})` }))} />
             </div>
@@ -326,8 +326,8 @@ function LeadList({ d }: { d: HeadCampaignDetail }) {
   const [q, setQ] = useState("");
   const rows = d.leads.filter((l) => `${l.name} ${l.email} ${l.company} ${l.title}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
-    <Card title={`Lead List (${fmt(d.leadStats.total)})`} subtitle={d.leads.length < d.leadStats.total ? `Showing a sample of ${fmt(d.leads.length)} leads` : undefined}
-      action={<SearchBox className="w-72" placeholder="Search leads..." value={q} onChange={setQ} />}>
+    <Card title={`Lead list (${fmt(d.leadStats.total)})`} subtitle={d.leads.length < d.leadStats.total ? `Showing a sample of ${fmt(d.leads.length)} leads` : undefined}
+      action={<SearchBox className="w-72" placeholder="Search leads…" value={q} onChange={setQ} />}>
       {rows.length === 0 ? <p className="py-10 text-center text-[13px] text-slate-500">No leads to show yet.</p> : (
         <Table head={["Lead", "Company", "Title", "Status", "Step", "Opened", "Replied"]}>
           {rows.map((l) => (
@@ -352,7 +352,7 @@ function Angles({ d }: { d: HeadCampaignDetail }) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
         <p className="text-[15px] font-semibold text-slate-800">No messaging angles yet</p>
-        <p className="mt-1 text-[13px] text-slate-500">Angles appear here once they are added to this campaign&apos;s setup.</p>
+        <p className="mt-1 text-[13px] text-slate-500">Angles appear here once they&apos;re added to this campaign&apos;s setup.</p>
       </div>
     );
   }
@@ -379,7 +379,7 @@ function Sequences({ d }: { d: HeadCampaignDetail }) {
     <div className="space-y-4">
       {d.sequences.map((q) => (
         <Card key={q.step} title={`Step ${q.step}`} subtitle={q.step === 1 ? "Sent first" : `Wait ${q.delayDays} day${q.delayDays === 1 ? "" : "s"}`}>
-          <p className="text-[13.5px] font-semibold text-slate-800">{q.subject || "(same thread)"}</p>
+          <p className="text-[13.5px] font-semibold text-slate-800">{q.subject || "(Same thread)"}</p>
           <p className="text-[13px] text-slate-600 whitespace-pre-line mt-2 leading-relaxed">{q.body}</p>
         </Card>
       ))}
@@ -390,7 +390,7 @@ function Sequences({ d }: { d: HeadCampaignDetail }) {
 function SettingsTab({ d }: { d: HeadCampaignDetail }) {
   const st = d.settings;
   const rows: Array<[string, string]> = [
-    ["Timezone", st.timezone], ["Sending days", st.days], ["Sending window", st.window],
+    ["Time zone", st.timezone], ["Sending days", st.days], ["Sending window", st.window],
     ["Daily new-lead limit", st.dailyLimit ? fmt(st.dailyLimit) : "—"], ["Track opens", st.trackOpens ? "On" : "Off"],
     ["Stop sequence on reply", st.stopOnReply ? "On" : "Off"],
   ];
@@ -450,12 +450,12 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
     const enc = encodeURIComponent(id);
     const who = `actor=${encodeURIComponent(user.email)}`;
     Promise.all([
-      fetch(`/api/client-campaigns/${enc}?${who}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("Campaign not found")))),
+      fetch(`/api/client-campaigns/${enc}?${who}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("Campaign not found.")))),
       fetch(`/api/client-campaigns/${enc}/sequence-breakup?${who}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
       fetch(`/api/client-campaigns/${enc}/audience?${who}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null),
     ])
       .then(([detail, breakup, audience]) => { if (!cancelled) setD(fromReal(id, detail, breakup, audience, demoCompany)); })
-      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : "Could not load this campaign"); });
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : "Couldn't load this campaign. Try again."); });
     return () => { cancelled = true; };
   }, [id, isDemo, user?.email, reloadKey, demoCompany]);
 
@@ -472,7 +472,7 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
           body: JSON.stringify({ actor: user?.email || "", pushToSmartlead: true }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.campaign?.smartleadCampaignId) { say(data.error || "Couldn't open the campaign builder."); return; }
+        if (!res.ok || !data.campaign?.smartleadCampaignId) { say(data.error || "Couldn't open the campaign builder. Try again."); return; }
         slId = Number(data.campaign.smartleadCampaignId);
       }
       const seed = await loadWizardSeed({ localId: id, smartleadId: slId, actor: user?.email || "" });
@@ -485,7 +485,7 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
   if (error) {
     return (
       <Page>
-        <Link href="/campaigns" className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-6"><ArrowLeft size={16} />Back to Campaigns</Link>
+        <Link href="/campaigns" className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-6"><ArrowLeft size={16} />Back to campaigns</Link>
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-[14px] text-rose-700">{error}</div>
       </Page>
     );
@@ -503,7 +503,7 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
   const range = [longDate(c.startedAt), longDate(c.endsAt)].filter(Boolean).join(" – ");
   return (
     <Page>
-      <Link href="/campaigns" className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-3"><ArrowLeft size={16} />Back to Campaigns</Link>
+      <Link href="/campaigns" className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-3"><ArrowLeft size={16} />Back to campaigns</Link>
       <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div>
           <div className="flex items-center gap-3">
@@ -515,14 +515,14 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
           </p>
         </div>
         <div className="flex items-center gap-2 relative">
-          <Button icon={Download} onClick={() => exportCsv(d)}>Export Report</Button>
+          <Button icon={Download} onClick={() => exportCsv(d)}>Export report</Button>
           {/^\d+$/.test(c.number) && !isDemo && (
-            <button type="button" onClick={() => setSettingsOpen(true)} title="Sequence, schedule, mailboxes, leads, status"
+            <button type="button" onClick={() => setSettingsOpen(true)} title="Sequence, schedule, mailboxes, leads and status"
               className="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-[13.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18]">
               <SettingsIcon size={15} />Settings
             </button>
           )}
-          <Button icon={opening ? Loader2 : Pencil} onClick={() => { void editInWizard(); }}>{opening ? "Opening…" : "Edit Campaign"}</Button>
+          <Button icon={opening ? Loader2 : Pencil} onClick={() => { void editInWizard(); }}>{opening ? "Opening…" : "Edit campaign"}</Button>
           <button type="button" onClick={() => setMenu((m) => !m)} className="w-10 h-10 rounded-xl border border-slate-200 bg-white grid place-items-center text-slate-600 hover:bg-slate-50"><MoreHorizontal size={17} /></button>
           {menu && (
             <>
@@ -546,8 +546,8 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
         onChange={setTab}
         tabs={[
           { key: "performance", label: "Performance" },
-          { key: "leads", label: `Lead List (${fmt(d.leadStats.total)})` },
-          { key: "signals", label: "Signals & Angles" },
+          { key: "leads", label: `Lead list (${fmt(d.leadStats.total)})` },
+          { key: "signals", label: "Signals & angles" },
           { key: "templates", label: "Templates" },
           { key: "settings", label: "Settings" },
         ]}

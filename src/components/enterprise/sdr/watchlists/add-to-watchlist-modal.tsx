@@ -20,11 +20,11 @@ export default function AddToWatchlistModal({ actor, refs, label, onClose, onDon
     (async () => {
       try {
         const r = await fetch(`/api/sdr/watchlists?actor=${encodeURIComponent(actor)}&limit=100&sort=updated&dir=desc`, { cache: "no-store" });
-        if (!r.ok) throw new Error(await readError(r, "Couldn't load watchlists"));
+        if (!r.ok) throw new Error(await readError(r, "Couldn't load your watchlists. Try again."));
         const j = await r.json();
         if (!cancelled) setLists(j.demo ? [] : j.watchlists || []);
       } catch (e) {
-        if (!cancelled) { setLists([]); setError(e instanceof Error ? e.message : "Couldn't load watchlists"); }
+        if (!cancelled) { setLists([]); setError(e instanceof Error ? e.message : "Couldn't load your watchlists. Try again."); }
       }
     })();
     return () => { cancelled = true; };
@@ -35,10 +35,10 @@ export default function AddToWatchlistModal({ actor, refs, label, onClose, onDon
     setError("");
     try {
       const r = await fetch(`/api/sdr/watchlists/${encodeURIComponent(w.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, add: refs }) });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't add to the watchlist"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't add to the watchlist. Try again."));
       onDone(`Added ${label} to ${w.name}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't add to the watchlist");
+      setError(e instanceof Error ? e.message : "Couldn't add to the watchlist. Try again.");
     } finally {
       setBusy("");
     }
@@ -46,15 +46,15 @@ export default function AddToWatchlistModal({ actor, refs, label, onClose, onDon
 
   async function createNew() {
     const n = name.trim();
-    if (!n) { setError("Name the new watchlist."); return; }
+    if (!n) { setError("Enter a name for the new watchlist."); return; }
     setBusy("new");
     setError("");
     try {
       const r = await fetch("/api/sdr/watchlists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, name: n, refs }) });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't create the watchlist"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't create the watchlist. Try again."));
       onDone(`Created ${n} with ${label}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't create the watchlist");
+      setError(e instanceof Error ? e.message : "Couldn't create the watchlist. Try again.");
     } finally {
       setBusy("");
     }
@@ -64,7 +64,7 @@ export default function AddToWatchlistModal({ actor, refs, label, onClose, onDon
     <Modal title="Add to watchlist" subtitle={`Choose where to add ${label}.`} onClose={onClose} width={520}>
       <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-[300px] overflow-y-auto">
         {lists === null ? <div className="py-8 grid place-items-center text-slate-400"><Loader2 size={18} className="animate-spin" /></div>
-          : lists.length === 0 ? <p className="py-6 text-center text-[13px] text-slate-500">No watchlists yet — create one below.</p>
+          : lists.length === 0 ? <p className="py-6 text-center text-[13px] text-slate-500">No watchlists yet. Create one below.</p>
             : lists.map((w) => (
               <button key={w.id} type="button" disabled={!!busy} onClick={() => void addTo(w)} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 disabled:opacity-60">
                 <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Building2 size={17} /></span>

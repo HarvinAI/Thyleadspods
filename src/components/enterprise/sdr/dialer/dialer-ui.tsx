@@ -168,7 +168,7 @@ export function IosKeypad({ onDial, onDigit, inCall = false, hint, initial = "",
 
   const acceptPasted = (text: string) => {
     const found = pastedNumber(text);
-    if (!found) { setError("No phone number in what you pasted."); return; }
+    if (!found) { setError("No phone number found in the pasted text."); return; }
     setError("");
     setNumber(found);
     say("Pasted");
@@ -196,7 +196,7 @@ export function IosKeypad({ onDial, onDigit, inCall = false, hint, initial = "",
     if (!ready || busy) return;
     setBusy(true); setError("");
     try { await onDial(dialled || number.trim()); setNumber(""); }
-    catch { setError("Couldn't place the call"); }
+    catch { setError("Couldn't place the call. Try again."); }
     finally { setBusy(false); }
   }
 
@@ -209,7 +209,7 @@ export function IosKeypad({ onDial, onDigit, inCall = false, hint, initial = "",
           onKeyDown={(e) => { if (e.key === "Enter") void ring(); }}
           inputMode="tel" autoComplete="tel" spellCheck={false} aria-label="Phone number" placeholder={inCall ? "Tones" : "Enter a number"}
           className="w-full bg-transparent text-center text-[26px] font-light tracking-wide text-slate-900 tabular-nums leading-none outline-none placeholder:text-slate-300 placeholder:font-light" />
-        {dialled && dialled !== number && !inCall && <p className="text-[11px] text-slate-400 mt-1 tabular-nums">will dial {dialled}</p>}
+        {dialled && dialled !== number && !inCall && <p className="text-[11px] text-slate-400 mt-1 tabular-nums">Will dial {dialled}</p>}
       </div>
       <div className="flex items-center justify-center gap-1.5 -mt-1">
         <button type="button" onClick={() => void pasteFromClipboard()} title="Paste a number from the clipboard"

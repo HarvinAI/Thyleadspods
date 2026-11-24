@@ -95,7 +95,7 @@ function ProgressStrip({ run, onCancel, cancelling, showSteps, onToggleSteps }: 
           <p className="text-[13.5px] font-semibold text-slate-900 truncate">{run.status === "queued" ? "Queued" : current ? `Step ${Math.min(run.stages.length, done + 1)} of ${run.stages.length}: ${current.label}` : "Finishing up"}<span className="ml-2 font-medium text-slate-500 tabular-nums">{pct}%</span></p>
           {current?.detail && <p className="text-[12px] text-slate-500 truncate">{current.detail}</p>}
         </div>
-        <span className="text-[12px] text-slate-500">Accounts appear below as they are ready</span>
+        <span className="text-[12px] text-slate-500">Accounts appear below when ready</span>
         <button type="button" onClick={onToggleSteps} className="h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">{showSteps ? "Hide steps" : "Show steps"}</button>
         <button type="button" onClick={onCancel} disabled={cancelling} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Square size={12} />Stop</button>
       </div>
@@ -190,7 +190,7 @@ function CellView({ c, link, k, domain }: { c: Cell | undefined; link?: boolean;
       <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-400 whitespace-nowrap">
         Not available
         {col && <button type="button" onClick={(e) => { e.stopPropagation(); retry?.(domain!, col.key); }}
-          title={`Look for ${col.label.toLowerCase()} again${col.price ? ` · ${col.price} credit${col.price === 1 ? "" : "s"}, only if found` : ""}`}
+          title={`Search for ${col.label.toLowerCase()} again${col.price ? ` · ${col.price} credit${col.price === 1 ? "" : "s"}, charged only if found` : ""}`}
           className="underline underline-offset-2 text-slate-500 hover:text-[#C94C1E]">Retry</button>}
       </span>
     );
@@ -270,7 +270,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     setAllBusy(true);
     const j = await fetch(resultsUrl("results", { all: "1" }), { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Array<{ domain: string; leads: number }> } | null;
     setAllBusy(false);
-    if (!j?.items) { ctx.say(false, "Could not select every account."); return; }
+    if (!j?.items) { ctx.say(false, "Couldn't select all accounts. Try again."); return; }
     setPicked(new Map(j.items.map((x) => [x.domain, x.leads])));
   }
   async function exportBuild(kind: "results" | "leads", selectedOnly = false) {
@@ -311,14 +311,14 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "retryFailed", id }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setRetrying(false);
-    ctx.say(!!r?.ok, j.message || j.error || "Could not retry.");
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't retry. Try again.");
     if (r?.ok) onReopened();
   }
 
   async function addColumns(keys: string[]): Promise<boolean> {
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "addColumns", id, columns: keys, ...(picked.size > 0 ? { domains: Array.from(picked.keys()) } : {}) }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
-    ctx.say(!!r?.ok, j.message || j.error || "Could not add those columns.");
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't add those columns. Try again.");
     if (!r?.ok) return false;
     saveColPrefs({ on: Array.from(new Set([...colPrefs.on, ...keys])), off: colPrefs.off.filter((k) => !keys.includes(k)) });
     onReopened();
@@ -328,19 +328,19 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   async function retryCell(domain: string, key: string) {
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "addColumns", id, columns: [key], domains: [domain] }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
-    ctx.say(!!r?.ok, r?.ok ? "Searching again. The value appears here if it's found." : j.error || "Could not retry.");
+    ctx.say(!!r?.ok, r?.ok ? "Searching again. The value will appear here if found." : j.error || "Couldn't retry. Try again.");
     if (r?.ok) onReopened();
   }
 
   async function findLeads(lead?: LeadDetails) {
-    if (picked.size === 0) { ctx.say(false, "Select the accounts you want leads for."); return; }
+    if (picked.size === 0) { ctx.say(false, "Select at least one account to find leads for."); return; }
     if (run.journey === "generate" && !lead) { setLeadForm(true); return; }
     setLeadForm(false);
     setBusy(true);
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "findLeads", id, domains: Array.from(picked.keys()), ...(lead ? { lead } : {}) }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
-    ctx.say(!!r?.ok, j.message || j.error || "Could not start the lead search.");
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't start the lead search. Try again.");
     if (r?.ok) { setPicked(new Map()); onReopened(); }
   }
 
@@ -421,7 +421,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                     {picked.size > 0 && (
                       <button type="button" onClick={() => void exportBuild("results", true)} className="w-full px-3.5 py-2 text-left hover:bg-slate-50">
                         <span className="block text-[13px] font-semibold text-slate-800">Selected accounts ({picked.size.toLocaleString()})</span>
-                        <span className="block text-[12px] text-slate-500 mt-0.5">Only the accounts you selected, every column</span>
+                        <span className="block text-[12px] text-slate-500 mt-0.5">Selected accounts only, all columns</span>
                       </button>
                     )}
                     <button type="button" onClick={() => void exportBuild("leads")} className="w-full px-3.5 py-2 text-left hover:bg-slate-50">
@@ -460,7 +460,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <th className="px-4 py-3" style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>
             </tr></thead>
             <tbody>
-              {data && items.length === 0 && <tr><td colSpan={fields.length + 5} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No companies here.</td></tr>}
+              {data && items.length === 0 && <tr><td colSpan={fields.length + 5} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No companies match this view.</td></tr>}
               {items.map((a) => {
                 const on = picked.has(a.domain);
                 const isOpen = open.has(a.domain);
@@ -491,7 +491,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                         <td colSpan={fields.length + 4} className="px-4 py-3">
                           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                             <table className="w-full">
-                              <thead><tr className="text-left text-[12px] font-semibold text-slate-500 bg-slate-50"><th className="px-3 py-2">Full Name</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">Phone</th><th className="px-3 py-2">Source</th></tr></thead>
+                              <thead><tr className="text-left text-[12px] font-semibold text-slate-500 bg-slate-50"><th className="px-3 py-2">Full name</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">Phone</th><th className="px-3 py-2">Source</th></tr></thead>
                               <tbody>
                                 {a.leads.map((l) => (
                                   <tr key={l.key} className="border-t border-slate-100 text-[13px]">
@@ -532,7 +532,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <button type="button" onClick={() => setPicked(new Map())} className="text-[13px] font-semibold text-slate-500 hover:text-[#C94C1E]">Clear</button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <EnrichCompanies actor={ctx.actor} label="Monitor Signal" companies={Array.from(picked.keys()).map((d) => ({ domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} className="h-10 px-4 text-[13px]" />
+              <EnrichCompanies actor={ctx.actor} label="Monitor signals" companies={Array.from(picked.keys()).map((d) => ({ domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} className="h-10 px-4 text-[13px]" />
               <WatchlistButton actor={ctx.actor} size="md" className="h-10 px-4 text-[13px] rounded-md" rows={Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} onDone={(text) => { setPicked(new Map()); ctx.say(true, text); }} />
               {DATA_BUILDING_ONLY && <Btn onClick={() => setAssign(Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d })))} icon={<UserCog size={15} />} className="h-10 px-4 text-[13px]">Assign</Btn>}
               <Btn variant="primary" title="Finding leads is free" onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find leads ({picked.size.toLocaleString()})</Btn>
@@ -548,7 +548,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
 
 function SourceChip({ source, tier }: { source: string; tier: string }) {
   const p = tier.match(/^P(\d+)_/)?.[1];
-  return <span className="inline-flex h-6 px-2 items-center rounded-md text-[11.5px] font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">{source === "found" ? `Found by Harvin${p ? ` · priority ${p}` : ""}` : "Your sheet"}</span>;
+  return <span className="inline-flex h-6 px-2 items-center rounded-md text-[11.5px] font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">{source === "found" ? `Found by Harvin${p ? ` · priority ${p}` : ""}` : "Your file"}</span>;
 }
 
 type LeadRow = { company?: Record<string, string>; key: string; source: string; tier: string; name: string; photo?: string; accountDomain: string; accountName: string; accountEmployees: string; fields: Record<string, Cell> };
@@ -575,7 +575,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
     const sp = new URLSearchParams({ actor: ctx.actor, view: "leads", id, q, all: "1", ...params });
     const j = await fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: LeadRow[] } | null;
     setAllBusy(false);
-    if (!j?.items) { ctx.say(false, "Could not select every lead."); return; }
+    if (!j?.items) { ctx.say(false, "Couldn't select all leads. Try again."); return; }
     setPicked(new Map(j.items.map((l) => [`${l.accountDomain}:${l.key}`, l])));
   }
   useEffect(() => {
@@ -609,9 +609,9 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
           <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_var(--color-slate-200)]">
             <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && items.some((l) => picked.has(rk(l)))}
               onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) items.forEach((l) => n.delete(rk(l))); else items.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-            <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_var(--color-slate-200),inset_0_-1px_0_var(--color-slate-200)]" style={cw.colStyle("person")}>Full Name<ColResizer {...cw.handle("person")} /></th>
-            <th className="px-4 py-3 whitespace-nowrap" style={cw.colStyle("first")}>First Name<ColResizer {...cw.handle("first")} /></th>
-            <th className="px-4 py-3 whitespace-nowrap" style={cw.colStyle("last")}>Last Name<ColResizer {...cw.handle("last")} /></th>
+            <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_var(--color-slate-200),inset_0_-1px_0_var(--color-slate-200)]" style={cw.colStyle("person")}>Full name<ColResizer {...cw.handle("person")} /></th>
+            <th className="px-4 py-3 whitespace-nowrap" style={cw.colStyle("first")}>First name<ColResizer {...cw.handle("first")} /></th>
+            <th className="px-4 py-3 whitespace-nowrap" style={cw.colStyle("last")}>Last name<ColResizer {...cw.handle("last")} /></th>
             <th className="px-4 py-3" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th>
             {fcols.map((c) => <th key={`fc:${c.key}`} className="px-4 py-3 whitespace-nowrap">{c.label}</th>)}
             {mcols.map((c) => <th key={`mc:${c.key}`} className="px-4 py-3 whitespace-nowrap">{c.label}</th>)}
@@ -621,7 +621,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
             {(data?.profileFields || []).map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap" style={cw.colStyle(f.key)}>{f.label}<ColResizer {...cw.handle(f.key)} /></th>)}<th className="px-4 py-3">Source</th>
           </tr></thead>
           <tbody>
-            {data && items.length === 0 && <tr><td colSpan={11 + fcols.length + mcols.length} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{q ? "No leads match your search." : "No leads in this build."}</td></tr>}
+            {data && items.length === 0 && <tr><td colSpan={11 + fcols.length + mcols.length} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{q ? "No leads match your search." : "No leads in this list."}</td></tr>}
             {items.map((l) => {
               const np = nameParts(l.name, l.fields.first_name?.value, l.fields.last_name?.value);
               const contact = { name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: l.accountName, domain: l.accountDomain, employeeCount: l.accountEmployees };
@@ -665,8 +665,8 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   useEffect(() => {
     let off = false;
     fetch(`/api/data-building/builds?view=run&id=${encodeURIComponent(id)}&actor=${encodeURIComponent(ctx.actor)}`, { cache: "no-store" })
-      .then(async (r) => { const j = await r.json().catch(() => ({})); if (off) return; if (!r.ok) setError(j.error || "Could not load this build."); else setRun(j.run); })
-      .catch(() => { if (!off) setError("Could not load this build."); });
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (off) return; if (!r.ok) setError(j.error || "Couldn't load this list. Try again."); else setRun(j.run); })
+      .catch(() => { if (!off) setError("Couldn't load this list. Try again."); });
     return () => { off = true; };
   }, [ctx.actor, id, tick]);
   useEffect(() => {
@@ -687,7 +687,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "resume", id }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setResuming(false);
-    ctx.say(!!r?.ok, j.message || j.error || "Could not resume.");
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't resume this list. Try again.");
     if (r?.ok) { ctx.refresh(); setTick((x) => x + 1); }
   }
 
@@ -696,7 +696,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "findMore", id }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setFindingMore(false);
-    ctx.say(!!r?.ok, j.message || j.error || "Could not start.");
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't start. Try again.");
     if (r?.ok) { ctx.refresh(); setTick((x) => x + 1); }
   }
 
@@ -714,31 +714,31 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
         <>
           <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
             <div className="min-w-0">
-              <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{run.journey === "enrich" ? "Enrich existing data" : "Generate from scratch"}{run.workspace ? ` · ${run.workspace}` : ""}</p>
+              <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{run.journey === "enrich" ? "Enrich existing data" : "New list"}{run.workspace ? ` · ${run.workspace}` : ""}</p>
               <h1 className="text-[26px] leading-tight font-semibold text-slate-900 mt-1 truncate">{run.name}</h1>
             </div>
             <div className="flex items-center gap-2">
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
               {!running && run.status !== "cancelled" && (run.discover && !run.discover.exhausted ? (
                 <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
-                  title="Finds the next companies that match this Target Profile, skipping every company already in this list.">
+                  title="Find more companies that match this Target Profile. Companies already in this list are skipped.">
                   Find more accounts
                 </Btn>
               ) : (run.profileId || run.journey === "generate") ? (
                 <Btn variant="primary" onClick={() => ctx.go("overview", { mode: "generate", from: run.id })} icon={<RotateCw size={15} />}
-                  title="Starts a new list with the same Target Profile. Companies already found for it are skipped.">
-                  Rerun · find more accounts
+                  title="Start a new list with the same Target Profile. Companies already found are skipped.">
+                  Rerun to find more
                 </Btn>
               ) : null)}
             </div>
           </div>
           {running && !finding && <ProgressStrip run={run} onCancel={cancel} cancelling={cancelling} showSteps={showProgress} onToggleSteps={() => setShowProgress((s) => !s)} />}
           {running && !finding && showProgress && <div className="mb-6"><Progress run={run} onCancel={cancel} cancelling={cancelling} /></div>}
-          {finding?.has("__profiles__") && <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-[13px] text-indigo-800 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading LinkedIn profiles. Person and company details fill in below as they arrive.</p>}
+          {finding?.has("__profiles__") && <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-[13px] text-indigo-800 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading LinkedIn profiles. Person and company details appear below as they arrive.</p>}
           {!running && (run.status === "draft" || run.status === "cancelled" || run.status === "error") && (
             <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
               <span className="inline-flex h-6 items-center rounded-md bg-white border border-amber-200 px-2 text-[11.5px] font-bold text-amber-700">DRAFT</span>
-              <p className="flex-1 min-w-0 text-[13.5px] text-amber-900">{run.message || "This list stopped before it finished. Everything found so far is saved."}</p>
+              <p className="flex-1 min-w-0 text-[13.5px] text-amber-900">{run.message || "This list stopped before it finished. Results found so far are saved."}</p>
               <Btn variant="primary" onClick={() => void resume()} busy={resuming} icon={<Play size={14} />}>Resume</Btn>
             </div>
           )}
@@ -785,7 +785,7 @@ function LeadDetailsModal({ run, count, free, onClose, onSubmit }: { run: Run; c
         <header className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
           <div>
             <h2 className="text-[17px] font-semibold text-slate-900">Lead details</h2>
-            <p className="text-[12.5px] text-slate-500 mt-0.5">Who to find at the {count.toLocaleString()} account{count === 1 ? "" : "s"} you picked.</p>
+            <p className="text-[12.5px] text-slate-500 mt-0.5">Who to find at the {count.toLocaleString()} account{count === 1 ? "" : "s"} you selected.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>
         </header>
@@ -793,7 +793,7 @@ function LeadDetailsModal({ run, count, free, onClose, onSubmit }: { run: Run; c
           <div>
             <p className="text-[13.5px] font-semibold text-slate-800 mb-1.5">Job titles, in search order</p>
             <TitlesField value={titles} onChange={(v) => { setTitles(v); setErr(""); }} error={err} />
-            <p className="text-[12px] text-slate-500 mt-1.5">If a title isn&apos;t at a company, Harvin finds the closest person who handles it.</p>
+            <p className="text-[12px] text-slate-500 mt-1.5">If a title isn&apos;t found at a company, Harvin finds the closest equivalent role.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block">

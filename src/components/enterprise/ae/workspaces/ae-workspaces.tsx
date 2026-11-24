@@ -34,12 +34,12 @@ export default function AeWorkspaces() {
       <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-[#E6DBCB]">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8A7E70]">Team</p>
-          <h1 className="text-[26px] font-semibold text-[#1A1714] tracking-tight mt-1">SDR Workspaces</h1>
-          <p className="text-[13.5px] text-[#4A433C] mt-1">Open an SDR&apos;s workspace to work their accounts, leads and inbox, or launch a campaign for them.</p>
+          <h1 className="text-[26px] font-semibold text-[#1A1714] tracking-tight mt-1">SDR workspaces</h1>
+          <p className="text-[13.5px] text-[#4A433C] mt-1">Open a rep&apos;s workspace to work their accounts, leads and inbox, or run campaigns on their behalf.</p>
         </div>
         <label className="flex items-center gap-2 h-10 w-full sm:w-72 px-3 rounded-lg border border-[#E6DBCB] bg-white">
           <Search size={15} className="text-[#8A7E70]" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SDR or client"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SDRs or clients"
             className="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#1A1714] placeholder:text-[#8A7E70] focus:outline-none" />
         </label>
       </div>
@@ -49,8 +49,8 @@ export default function AeWorkspaces() {
         : list.length === 0 ? (
           <div className="mt-10 text-center py-16 border border-dashed border-[#E6DBCB] rounded-xl">
             <Users size={22} className="mx-auto text-[#8A7E70]" />
-            <p className="mt-3 text-[14px] font-semibold text-[#1A1714]">{q ? "No SDR matches that search" : "No SDRs in your company yet"}</p>
-            <p className="text-[13px] text-[#8A7E70] mt-1">{q ? "Try a different name or client." : "Workspaces appear here once your SDR head adds SDRs."}</p>
+            <p className="mt-3 text-[14px] font-semibold text-[#1A1714]">{q ? "No SDRs match your search" : "No SDRs in your company yet"}</p>
+            <p className="text-[13px] text-[#8A7E70] mt-1">{q ? "Try a different name or client." : "Workspaces appear here once your sales head adds SDRs."}</p>
           </div>
         ) : (
           <div className="mt-6 bg-white border border-[#E6DBCB] rounded-xl overflow-hidden">

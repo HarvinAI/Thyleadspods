@@ -56,10 +56,10 @@ export default function MonthlyTargets({ actorEmail }: { actorEmail: string }) {
   const load = useCallback(async (m: string) => {
     if (!actorEmail) return;
     const r = await fetch(`/api/enterprise/targets?actor=${encodeURIComponent(actorEmail)}&month=${m}`, { cache: "no-store" }).catch(() => null);
-    if (!r) { setError("Network error — check your connection"); return; }
+    if (!r) { setError("Couldn't connect. Check your connection and try again."); return; }
     const j = await r.json().catch(() => ({}));
     if (r.status === 403) { setForbidden(true); return; }
-    if (!r.ok) { setError(j.error || "Couldn't load targets"); return; }
+    if (!r.ok) { setError(j.error || "Couldn't load targets. Try again."); return; }
     const p = j as Payload;
     setError("");
     setData(p);
@@ -84,8 +84,8 @@ export default function MonthlyTargets({ actorEmail }: { actorEmail: string }) {
     const d = drafts[r.email] || { meetings: "", revenue: "" };
     const meetings = d.meetings.trim() === "" ? 0 : Number(d.meetings);
     const revenue = d.revenue.trim() === "" ? 0 : Number(d.revenue);
-    if (!Number.isFinite(meetings) || meetings < 0 || !Number.isInteger(meetings)) return "Meetings must be a whole number, 0 or more";
-    if (r.role === "ae" && (!Number.isFinite(revenue) || revenue < 0)) return "Revenue must be 0 or more";
+    if (!Number.isFinite(meetings) || meetings < 0 || !Number.isInteger(meetings)) return "Enter a whole number of 0 or more";
+    if (r.role === "ae" && (!Number.isFinite(revenue) || revenue < 0)) return "Enter a revenue of 0 or more";
     return { meetings, revenue: r.role === "ae" ? revenue : 0 };
   }
 
@@ -110,7 +110,7 @@ export default function MonthlyTargets({ actorEmail }: { actorEmail: string }) {
       ...s,
       ...Object.fromEntries(items.map((i) => [i.email, saved.has(i.email)
         ? { saved: true }
-        : { error: errs.get(i.email) || (r ? j.error || "Couldn't save" : "Network error") }])),
+        : { error: errs.get(i.email) || (r ? j.error || "Couldn't save. Try again." : "Couldn't connect. Try again.") }])),
     }));
     if (saved.size) {
       setData((d) => d ? {
@@ -155,12 +155,12 @@ export default function MonthlyTargets({ actorEmail }: { actorEmail: string }) {
       <div className="flex items-center gap-3 flex-wrap px-5 py-4 border-b border-slate-100">
         <Target size={17} className="text-slate-600" />
         <div className="mr-auto">
-          <h3 className="text-[15px] font-bold text-slate-900">Monthly Targets</h3>
-          <p className="text-[12px] text-slate-500">SDRs are measured on meetings held; AEs on meetings held and revenue won. Targets for the current month feed Command Center, Team and Performance.</p>
+          <h3 className="text-[15px] font-bold text-slate-900">Monthly targets</h3>
+          <p className="text-[12px] text-slate-500">SDRs are measured on meetings held. AEs are measured on meetings held and revenue won. This month&apos;s targets feed Command Center, Team and Performance.</p>
         </div>
         <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-1 h-10">
           <button type="button" aria-label="Previous month" disabled={month <= minMonth} onClick={() => setMonth((m) => shift(m, -1))} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ChevronLeft size={16} /></button>
-          <span className="min-w-[132px] text-center text-[13.5px] font-semibold text-slate-800">{label(month)}{month === thisMonth ? " · now" : ""}</span>
+          <span className="min-w-[132px] text-center text-[13.5px] font-semibold text-slate-800">{label(month)}{month === thisMonth ? " · Current" : ""}</span>
           <button type="button" aria-label="Next month" disabled={month >= maxMonth} onClick={() => setMonth((m) => shift(m, 1))} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ChevronRight size={16} /></button>
         </div>
         <Button icon={Copy} onClick={copyLast} className={cx(!anyPrev && "opacity-50 pointer-events-none")}>Copy last month</Button>
@@ -170,7 +170,7 @@ export default function MonthlyTargets({ actorEmail }: { actorEmail: string }) {
       {!data && !error ? (
         <p className="px-5 py-10 text-center text-[13.5px] text-slate-500">Loading targets…</p>
       ) : rows.length === 0 ? (
-        <p className="px-5 py-10 text-center text-[13.5px] text-slate-500">No SDRs or AEs on your team yet. Invite members to set their targets.</p>
+        <p className="px-5 py-10 text-center text-[13.5px] text-slate-500">No SDRs or AEs on your team yet. Invite members to set targets.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-[13px]">

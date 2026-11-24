@@ -52,7 +52,7 @@ export function PanelHeading({
 }
 
 export function DeltaTag({ delta, comparison }: { delta: Delta; comparison: string }) {
-  if (!delta) return <span className="text-xs text-slate-400">no prior period</span>;
+  if (!delta) return <span className="text-xs text-slate-400">No prior period</span>;
   if (delta.dir === "flat") return <span className="text-xs text-slate-400">unchanged {comparison}</span>;
   const good = delta.inverse ? delta.dir === "down" : delta.dir === "up";
   const suffix = delta.unit === "percent" ? "%" : delta.unit === "points" ? " pts" : "";
@@ -160,9 +160,9 @@ export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; on
           <AlertCircle size={19} />
         </span>
         <div>
-          <h2 className="text-[17px] font-bold text-slate-900 tracking-tight">Needs Your Attention</h2>
+          <h2 className="text-[17px] font-bold text-slate-900 tracking-tight">Needs your attention</h2>
           <p className="text-xs text-slate-400">
-            {items.length > 0 ? `${items.length} thing${items.length === 1 ? "" : "s"} to decide on` : "Nothing outstanding"}
+            {items.length > 0 ? `${items.length} item${items.length === 1 ? "" : "s"} to review` : "Nothing outstanding"}
           </p>
         </div>
       </div>
@@ -170,9 +170,9 @@ export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; on
       {items.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center py-10 px-6 rounded-xl bg-emerald-50/60 border border-emerald-100">
           <BadgeCheck size={28} className="text-emerald-500 mb-2" />
-          <p className="text-sm font-semibold text-slate-800">Nothing needs you right now</p>
+          <p className="text-sm font-semibold text-slate-800">You&apos;re all caught up</p>
           <p className="text-xs text-slate-500 mt-1">
-            No quality drops, no SDR behind pace, every campaign holding up and every upcoming meeting owned.
+            No quality drops, no SDRs behind pace, no campaigns at risk and every upcoming meeting has an owner.
           </p>
         </div>
       ) : (
@@ -244,7 +244,7 @@ export function TeamFunnel({
   const max = Math.max(1, ...stages.map((s) => s.value));
   return (
     <div className={`${CARD} p-5 h-full min-h-0 flex flex-col`}>
-      <PanelHeading title="Team Funnel" sub="Where the period is being won and lost" action={control} />
+      <PanelHeading title="Team funnel" sub="Where deals progress and stall this period" action={control} />
 
       <div className="flex-1 min-h-0 flex flex-col justify-evenly gap-2">
         {stages.map((s, i) => {
@@ -291,7 +291,7 @@ export function TeamFunnel({
           </div>
         </div>
       )}
-      <p className="mt-2.5 text-[11px] text-slate-400">Change shown {comparison}.</p>
+      <p className="mt-2.5 text-[11px] text-slate-400">Changes shown {comparison}.</p>
     </div>
   );
 }
@@ -306,11 +306,11 @@ export function SchedulePanel({ items, note, calendarHref = "/master-meetings" }
   return (
     <div className={`${CARD} p-5 h-full min-h-0 flex flex-col`}>
       <PanelHeading
-        title="Today's Schedule"
+        title="Today's schedule"
         sub={items.length > 0 ? note : undefined}
         action={
           <Link href={calendarHref} className="text-sm font-medium text-blue-600 hover:text-blue-700 shrink-0">
-            View Calendar
+            View calendar
           </Link>
         }
       />
@@ -359,10 +359,10 @@ export function SignalsPanel({ highIntent, rows, window: days, signalsHref = "/m
   return (
     <div className={`${CARD} p-5 h-full flex flex-col`}>
       <PanelHeading
-        title="Live Signals"
+        title="Live signals"
         action={
           <Link href={signalsHref} className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0">
-            View Signals <ArrowRight size={13} />
+            View signals <ArrowRight size={13} />
           </Link>
         }
       />
@@ -399,7 +399,7 @@ export function SignalsPanel({ highIntent, rows, window: days, signalsHref = "/m
 
         {highIntent === 0 && (
           <p className="mt-3 text-xs text-slate-500">
-            No fresh funding, hiring or expansion news on the accounts in your book.
+            No recent funding, hiring or expansion news on your accounts.
           </p>
         )}
       </div>

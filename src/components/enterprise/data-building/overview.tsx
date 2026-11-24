@@ -49,7 +49,7 @@ export function CapacityModal({ used, limit, onClose }: { used: number; limit: n
       <div className="space-y-3 text-[13.5px] text-slate-600">
         <p>Your plan includes {limit.toLocaleString()} actively maintained companies and {(1000).toLocaleString()} Target List changes a month.</p>
         <p>To raise either limit, email <b className="text-slate-900 select-all">support@harvin.ai</b> with your company name and the capacity you need.</p>
-        <p className="text-[12.5px] text-slate-500">Need room today? Archive or replace low-fit companies from the Target List tab to free slots.</p>
+        <p className="text-[12.5px] text-slate-500">Need space now? Archive or replace low-fit companies in the Target List tab to free up slots.</p>
       </div>
     </Modal>
   );
@@ -75,13 +75,13 @@ function Heading({ title, sub, link }: { title: string; sub?: string; link?: { l
 const START = [
   {
     key: "generate" as const, title: "Create a new list",
-    body: "Tell Harvin who you want to target. Harvin finds matching companies, helps you review the right ones and finds the people you should contact.",
-    steps: ["Describe target companies", "Pick accounts", "Choose lead details"], cta: "Create a list", primary: true,
+    body: "Describe your ideal customer. Harvin finds matching companies, helps you shortlist the best fits and surfaces the right contacts.",
+    steps: ["Describe target companies", "Pick accounts", "Choose lead details"], cta: "Create list", primary: true,
   },
   {
     key: "enrich" as const, title: "Enrich existing data",
-    body: "Upload a company or people list you already have. Harvin fills missing information, scores the companies and helps you find the right people.",
-    steps: ["Upload a file", "Choose job titles", "Review and start"], cta: "Enrich my data", primary: false,
+    body: "Upload an existing company or contact list. Harvin fills missing data, scores every company and finds the right decision makers.",
+    steps: ["Upload a file", "Choose job titles", "Review and start"], cta: "Enrich data", primary: false,
   },
 ];
 
@@ -95,7 +95,6 @@ function StartPanel({ onStart }: { onStart: (j: "enrich" | "generate") => void }
           {j.primary && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-orange-50 to-transparent" />}
           <div className="relative flex items-center gap-2 min-h-6">
             <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">{j.title}</h3>
-            {j.primary && <span className="px-1.5 py-px rounded text-[10.5px] font-semibold uppercase tracking-wider bg-orange-50 text-[#C94C1E] ring-1 ring-orange-200">Recommended</span>}
           </div>
           <p className="relative text-[13.5px] leading-[1.6] text-slate-600 mt-2">{j.body}</p>
           <ol className="relative grid grid-cols-3 mt-5 rounded-lg bg-slate-50 ring-1 ring-inset ring-slate-200 divide-x divide-slate-200">
@@ -123,7 +122,7 @@ function Pipeline({ stages }: { stages: Array<{ key: string; label: string; valu
   const top = Math.max(1, ...stages.map((x) => x.value || 0));
   return (
     <section>
-      <Heading title="Data pipeline" sub="How companies move from your database to people you can contact" />
+      <Heading title="Data pipeline" sub="Conversion from total companies to contactable decision makers" />
       <div className={cx(CARD, "grid grid-cols-2 @min-[760px]:grid-cols-3 overflow-hidden", stages.length > 3 && "@min-[1100px]:grid-cols-6")}>
         {stages.map((x, i) => {
           const prev = i > 0 ? stages[i - 1].value : null;
@@ -155,7 +154,7 @@ const STATE: Record<string, { label: string; pill: string; dot: string }> = {
   queued: { label: "Starting", pill: "bg-slate-100 text-slate-700 ring-slate-200", dot: "bg-slate-400" },
   running: { label: "Running", pill: "bg-blue-50 text-blue-700 ring-blue-200", dot: "bg-blue-500" },
   done: { label: "Ready", pill: "bg-emerald-50 text-emerald-700 ring-emerald-200", dot: "bg-emerald-500" },
-  partial: { label: "Ready, some steps failed", pill: "bg-amber-50 text-amber-800 ring-amber-200", dot: "bg-amber-500" },
+  partial: { label: "Ready with errors", pill: "bg-amber-50 text-amber-800 ring-amber-200", dot: "bg-amber-500" },
   error: { label: "Draft", pill: "bg-slate-100 text-slate-600 ring-slate-200", dot: "bg-slate-400" },
   cancelled: { label: "Draft", pill: "bg-slate-100 text-slate-600 ring-slate-200", dot: "bg-slate-400" },
   draft: { label: "Draft", pill: "bg-slate-100 text-slate-600 ring-slate-200", dot: "bg-slate-400" },

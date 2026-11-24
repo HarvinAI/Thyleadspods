@@ -55,9 +55,9 @@ export default function HeadMeetingsBooked() {
           <PageHeader
             icon={CalendarDays}
             tone="blue"
-            title="Meetings Booked"
-            subtitle="Detailed breakdown, trends and insights for meetings booked by your SDR team."
-            breadcrumb={[{ label: "Command Center", href: "/" }, { label: "Meetings Booked" }]}
+            title="Meetings booked"
+            subtitle="Breakdowns, trends and insights for meetings your SDR team books."
+            breadcrumb={[{ label: "Command Center", href: "/" }, { label: "Meetings booked" }]}
           />
         </div>
         <div className="flex flex-col items-end gap-4 pt-1">
@@ -78,17 +78,17 @@ export default function HeadMeetingsBooked() {
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5 mb-5">
             <Card
               className="@min-[1060px]:col-span-2"
-              title={<span className="text-[18px]">Meetings Booked Trend</span>}
+              title={<span className="text-[18px]">Meetings booked trend</span>}
               action={<ChartLegend items={[
-                { label: "Meetings Booked", color: "#3B82F6", kind: "square" },
+                { label: "Meetings booked", color: "#3B82F6", kind: "square" },
                 { label: "Target", color: "#DBEAFE", kind: "square" },
-                { label: "Conversion % (Contacted → Meeting)", color: "#0F172A", kind: "line" },
+                { label: "Conversion (contacted to meeting)", color: "#0F172A", kind: "line" },
               ]} />}
             >
               <BarChart
                 labels={data.trend.map((t) => t.label)}
                 series={[
-                  { name: "Meetings Booked", color: "#3B82F6", values: data.trend.map((t) => t.booked) },
+                  { name: "Meetings booked", color: "#3B82F6", values: data.trend.map((t) => t.booked) },
                   { name: "Target", color: "#DBEAFE", values: data.trend.map((t) => Math.round(t.target)) },
                 ]}
                 line={{ color: "#0F172A", values: data.trend.map((t) => t.conversion ?? 0), max: Math.max(8, ...data.trend.map((t) => Math.ceil(t.conversion ?? 0) + 2)), unit: "%" }}
@@ -96,7 +96,7 @@ export default function HeadMeetingsBooked() {
               />
             </Card>
             <Insights
-              headline={insights.length ? undefined : <span className="text-[13px] font-normal text-slate-500">No insights yet — they appear once your team starts booking meetings.</span>}
+              headline={insights.length ? undefined : <span className="text-[13px] font-normal text-slate-500">No insights yet. They appear once your team starts booking meetings.</span>}
               items={insights.map((it) => ({
                 icon: it.tone === "up" ? ChevronUp : it.tone === "down" ? ChevronDown : Lightbulb,
                 tone: (it.tone === "up" ? "green" : it.tone === "down" ? "red" : "purple") as Tone,
@@ -107,8 +107,8 @@ export default function HeadMeetingsBooked() {
           </div>
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5 mb-5">
-            <Card title="Meetings Booked by SDR" action={<ViewLink href="/team">View Team</ViewLink>}>
-              <Table head={["SDR", "Target", "Booked", "% to Target", "vs Last Week"]}>
+            <Card title="Meetings booked by SDR" action={<ViewLink href="/team">View team</ViewLink>}>
+              <Table head={["SDR", "Target", "Booked", "% to target", "vs. last week"]}>
                 {data.bySdr.map((s) => (
                   <tr key={s.id}>
                     <Td><span className="inline-flex items-center gap-2"><Avatar name={s.name} size={24} />{s.name}</span></Td>
@@ -120,8 +120,8 @@ export default function HeadMeetingsBooked() {
                 ))}
               </Table>
             </Card>
-            <Card title="Meetings Booked by Campaign" action={<ViewLink href="/campaigns">View Campaigns</ViewLink>}>
-              <Table head={["Campaign", "Booked", "% of Total", "Conversion %"]}>
+            <Card title="Meetings booked by campaign" action={<ViewLink href="/campaigns">View campaigns</ViewLink>}>
+              <Table head={["Campaign", "Booked", "% of total", "Conversion"]}>
                 {data.byCampaign.map((c, i) => (
                   <tr key={c.name}>
                     <Td><span className="inline-flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ background: CAMPAIGN_DOTS[i % CAMPAIGN_DOTS.length] }} />{c.name}</span></Td>
@@ -132,12 +132,12 @@ export default function HeadMeetingsBooked() {
                 ))}
               </Table>
             </Card>
-            <Card title="Meetings by Source" action={<ViewLink href="/accounts">View Lead Flow</ViewLink>}>
+            <Card title="Meetings by source" action={<ViewLink href="/accounts">View lead flow</ViewLink>}>
               <div className="flex items-center gap-6 py-2">
                 <Donut
                   segments={data.bySource.map((s) => ({ value: s.count, color: SOURCE_COLORS[s.key] || "#94A3B8" }))}
                   center={sourceTotal}
-                  sub={<span>Meetings<br />Booked</span>}
+                  sub={<span>Meetings<br />booked</span>}
                   size={180}
                 />
                 <div className="flex-1">
@@ -148,8 +148,8 @@ export default function HeadMeetingsBooked() {
           </div>
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5">
-            <Card title="Top Performing Accounts" action={<ViewLink href="/accounts">View Accounts</ViewLink>}>
-              <Table head={["Account", "Campaign", "Meetings Booked", "Status"]}>
+            <Card title="Top-performing accounts" action={<ViewLink href="/accounts">View accounts</ViewLink>}>
+              <Table head={["Account", "Campaign", "Meetings booked", "Status"]}>
                 {data.topAccounts.map((a) => (
                   <tr key={a.company}>
                     <Td>{a.company}</Td>
@@ -160,7 +160,7 @@ export default function HeadMeetingsBooked() {
                 ))}
               </Table>
             </Card>
-            <Card title="Meeting Quality (Post-Booking)" action={<ViewLink href="/meetings">View Handoffs</ViewLink>}>
+            <Card title="Meeting quality after booking" action={<ViewLink href="/meetings">View handoffs</ViewLink>}>
               <div className="pt-2">
                 <HBars
                   labelWidth={120}
@@ -171,7 +171,7 @@ export default function HeadMeetingsBooked() {
                 />
               </div>
             </Card>
-            <Card title="Common Reasons for No-Show / Rejection" action={<ViewLink href="/command-center/ae-acceptance">View AE Feedback</ViewLink>}>
+            <Card title="Top no-show and rejection reasons" action={<ViewLink href="/command-center/ae-acceptance">View AE feedback</ViewLink>}>
               {data.reasons.length === 0 ? (
                 <p className="text-[13px] text-slate-500 py-6 text-center inline-flex items-center gap-2 w-full justify-center"><Rocket size={15} /> No no-shows or rejections in this range.</p>
               ) : (

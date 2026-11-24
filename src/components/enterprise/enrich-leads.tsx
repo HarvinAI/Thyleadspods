@@ -133,7 +133,7 @@ export function EnrichProgressBar() {
             {running ? `Enriching ${what} · ${j.done.toLocaleString()} of ${j.total.toLocaleString()}` : `Enrichment complete · ${j.total.toLocaleString()} lookups`}
           </p>
           <p className="text-[12px] text-slate-500 truncate">
-            {[j.kinds.includes("email") ? `${j.found.email.toLocaleString()} email${j.found.email === 1 ? "" : "s"} found` : "", j.kinds.includes("phone") ? `${j.found.phone.toLocaleString()} phone${j.found.phone === 1 ? "" : "s"} found` : "", `${j.missing.toLocaleString()} not available`, j.noCredits ? `${j.noCredits.toLocaleString()} skipped, out of credits` : "", j.skipped ? `${j.skipped.toLocaleString()} skipped` : "", !running ? (j.spent ? `${j.spent.toLocaleString()} credits used` : "no credits used") : ""].filter(Boolean).join(" · ")}
+            {[j.kinds.includes("email") ? `${j.found.email.toLocaleString()} email${j.found.email === 1 ? "" : "s"} found` : "", j.kinds.includes("phone") ? `${j.found.phone.toLocaleString()} phone${j.found.phone === 1 ? "" : "s"} found` : "", `${j.missing.toLocaleString()} not available`, j.noCredits ? `${j.noCredits.toLocaleString()} skipped (out of credits)` : "", j.skipped ? `${j.skipped.toLocaleString()} skipped` : "", !running ? (j.spent ? `${j.spent.toLocaleString()} credits used` : "no credits used") : ""].filter(Boolean).join(" · ")}
           </p>
         </div>
         <span className="text-[13px] font-bold tabular-nums text-slate-900">{pct}%</span>
@@ -209,7 +209,7 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
           <Switch on={on && !empty} onChange={set} disabled={empty} label={`Enrich ${kind}`} />
         </div>
         <div className="mt-3 pt-3 border-t border-slate-200/70 flex items-center justify-between text-[12.5px]">
-          <span className="text-slate-500">{`${costOf(kind)} credits each, only when one is found`}</span>
+          <span className="text-slate-500">{`${costOf(kind)} credits each, charged only when found`}</span>
           <span className={cx("font-bold tabular-nums", on && !empty ? "text-slate-900" : "text-slate-400")}>{empty ? "—" : `${fmtRange(p.cost)} credits`}</span>
         </div>
       </div>
@@ -223,15 +223,15 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
         <header className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-slate-100">
           <div>
             <h2 className="text-[17px] font-bold text-slate-900">{`Enrich ${leads.length.toLocaleString()} lead${leads.length === 1 ? "" : "s"}`}</h2>
-            <p className="text-[12.5px] text-slate-500 mt-0.5">Choose what to find. Credits are only charged when Harvin finds a value. You can keep working while it runs.</p>
+            <p className="text-[12.5px] text-slate-500 mt-0.5">Choose what to find. You&apos;re only charged when Harvin finds a value, and you can keep working while it runs.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={16} /></button>
         </header>
         <div className="px-6 py-5 space-y-3">
           {card("email", email, setEmail)}
           {card("phone", phone, setPhone)}
-          {plan.noKey > 0 && <p className="text-[12px] text-amber-700">{plan.noKey} lead{plan.noKey === 1 ? "" : "s"} can&apos;t be enriched: they need a LinkedIn URL, or a name and company domain.</p>}
-          {busy && <p className="text-[12px] text-amber-700">Another enrichment is still running. Start this one when it finishes.</p>}
+          {plan.noKey > 0 && <p className="text-[12px] text-amber-700">{plan.noKey} lead{plan.noKey === 1 ? "" : "s"} can&apos;t be enriched. Each needs a LinkedIn URL, or a name and company domain.</p>}
+          {busy && <p className="text-[12px] text-amber-700">Another enrichment is in progress. You can start this one when it finishes.</p>}
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/60">
           <div className="text-[12.5px]">

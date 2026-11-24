@@ -242,20 +242,20 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
         body: JSON.stringify({ actor, conversationId: current.id, message: body }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.error || "Couldn't send the message", "err"); return; }
+      if (!r.ok) { toast(j.error || "Couldn't send your message. Try again.", "err"); return; }
       const msg = j.message as { id: string; body: string; createdAt: string };
       setItems((prev) => prev.map((c) => c.id === current.id ? { ...c, messages: [...c.messages, { id: msg.id, body: msg.body, mine: true, at: msg.createdAt }], lastAt: msg.createdAt } : c));
       setText("");
       toast(`Message sent to ${current.name}`);
     } catch {
-      toast("Network error — message not sent", "err");
+      toast("Network error. Your message wasn't sent.", "err");
     } finally {
       setSending(false);
     }
   }
 
   function openProfile(c: Convo | null) {
-    if (!c?.profileUrl) { toast("No LinkedIn profile link on this contact", "warn"); return; }
+    if (!c?.profileUrl) { toast("This contact has no LinkedIn profile link", "warn"); return; }
     window.open(c.profileUrl, "_blank", "noopener,noreferrer");
   }
 
@@ -289,7 +289,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
   const details = current && (renderDetails ? renderDetails({ name: current.name, headline: current.headline, profileUrl: current.profileUrl, avatar: current.avatar, location: current.location, about: current.about }) : (
     <div className="flex flex-col gap-3 min-h-0 overflow-y-auto">
       <section className="bg-white rounded-2xl border border-slate-200/80 p-4">
-        <h3 className="text-[15px] font-bold text-slate-900">Contact Details</h3>
+        <h3 className="text-[15px] font-bold text-slate-900">Contact details</h3>
         <div className="flex items-center gap-3 mt-3">
           <Photo src={current.avatar} name={current.name} size={56} />
           <p className="text-[16px] font-bold text-slate-900 flex items-center gap-1.5 min-w-0"><span className="truncate">{current.name}</span><LinkedInGlyph size={17} /></p>
@@ -297,7 +297,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
         {current.headline && <p className="mt-3 text-[13px] text-slate-500 leading-snug">{current.headline}</p>}
         <button type="button" onClick={() => openProfile(current)}
           className="mt-3 w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold">
-          View LinkedIn Profile <ExternalLink size={15} />
+          View LinkedIn profile <ExternalLink size={15} />
         </button>
         <div className="mt-3 inline-block rounded-lg bg-slate-50 px-2.5 py-2">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Sender account</p>
@@ -316,7 +316,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
         </div>
       </section>
       <section className="bg-white rounded-2xl border border-slate-200/80 p-4">
-        <h3 className="text-[14px] font-bold text-slate-900">Recent Activity</h3>
+        <h3 className="text-[14px] font-bold text-slate-900">Recent activity</h3>
         {activity.length === 0 ? <p className="mt-2 text-[12.5px] text-slate-400">No activity yet.</p> : (
           <ul className="mt-3 space-y-3">
             {activity.map((a, i) => {
@@ -341,22 +341,22 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
     <div className="flex-1 min-h-0 flex gap-3">
       <section className="flex flex-col w-[290px] @min-[1100px]:w-[330px] @min-[1500px]:w-[380px] shrink-0 bg-white rounded-2xl border border-slate-200/80 min-h-0">
         <div className="px-5 pt-5 pb-3">
-          <h2 className="text-[26px] font-bold text-slate-900 leading-tight">{heading?.title ?? "Unibox"}</h2>
-          <p className="text-[13px] text-slate-500 mt-1">{heading?.sub ?? "The central Inbox for all LinkedIn accounts"}</p>
+          <h2 className="text-[26px] font-bold text-slate-900 leading-tight">{heading?.title ?? "Conversations"}</h2>
+          <p className="text-[13px] text-slate-500 mt-1">{heading?.sub ?? "One inbox for all your LinkedIn accounts"}</p>
           <div className="relative mt-4 inline-block">
             <button type="button" onClick={() => setMenu(menu === "sender" ? "" : "sender")}
               className="inline-flex items-center gap-3 h-11 px-4 rounded-xl border border-slate-200 text-[14px] text-slate-700 hover:bg-slate-50 max-w-[260px]">
-              <span className="truncate">{sender === "all" ? "All Sender" : senders.find((s) => s.id === sender)?.name || "Sender"}</span><ChevronDown size={16} className="text-slate-500" />
+              <span className="truncate">{sender === "all" ? "All senders" : senders.find((s) => s.id === sender)?.name || "Sender"}</span><ChevronDown size={16} className="text-slate-500" />
             </button>
             <Popover open={menu === "sender"} onClose={() => setMenu("")} className="w-64 max-h-72 overflow-y-auto">
-              <MenuItem label="All Sender" hint={items.length} active={sender === "all"} onClick={() => { setSender("all"); setMenu(""); }} />
+              <MenuItem label="All senders" hint={items.length} active={sender === "all"} onClick={() => { setSender("all"); setMenu(""); }} />
               {senders.map((s) => <MenuItem key={s.id} label={s.name} hint={s.n} active={sender === s.id} onClick={() => { setSender(s.id); setMenu(""); }} />)}
             </Popover>
           </div>
           <div className="flex items-center gap-2 mt-3">
             <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 focus-within:border-[#C94C1E]/60">
               <Search size={16} className="text-slate-400 shrink-0" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search all messages..." className="flex-1 min-w-0 bg-transparent text-[13.5px] placeholder:text-slate-400 focus:outline-none" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search messages..." className="flex-1 min-w-0 bg-transparent text-[13.5px] placeholder:text-slate-400 focus:outline-none" />
               {q && <button type="button" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700" aria-label="Clear search"><X size={14} /></button>}
             </label>
             <button type="button" onClick={() => void load(true)} title="Refresh conversations" disabled={refreshing}
@@ -374,8 +374,8 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
           ) : shown.length === 0 ? (
             <li className="py-12 px-4 text-center">
               <MessageSquare size={26} className="mx-auto text-slate-300 mb-2" />
-              <p className="text-[13.5px] font-semibold text-slate-600">{q ? "No conversations match" : linked ? "No conversations yet" : "No LinkedIn campaign linked yet"}</p>
-              <p className="text-[12.5px] text-slate-400 mt-1">{q ? "Try another search." : "Replies from your LinkedIn campaigns show up here."}</p>
+              <p className="text-[13.5px] font-semibold text-slate-600">{q ? "No matching conversations" : linked ? "No conversations yet" : "No LinkedIn campaign linked"}</p>
+              <p className="text-[12.5px] text-slate-400 mt-1">{q ? "Try a different search." : "Replies from your LinkedIn campaigns appear here."}</p>
             </li>
           ) : shown.map((c) => {
             const on = c.id === selectedId;
@@ -409,7 +409,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
               <div>
                 <MessageSquare size={30} className="mx-auto text-slate-300 mb-2" />
                 <p className="text-[14px] font-semibold text-slate-600">Select a conversation</p>
-                <p className="text-[12.5px] text-slate-400 mt-1">Pick a contact from the Unibox to read and reply.</p>
+                <p className="text-[12.5px] text-slate-400 mt-1">Choose a conversation to read and reply.</p>
               </div>
             )}
           </div>
@@ -427,11 +427,11 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
                   <Popover open={menu === "kebab"} onClose={() => setMenu("")} align="right" className="w-60">
                     <MenuItem icon={PanelRight} label="Contact details" onClick={() => { setMenu(""); setDetailsOpen(true); }} />
                     <MenuItem icon={ExternalLink} label="Open LinkedIn profile" onClick={() => { setMenu(""); openProfile(current); }} />
-                    <MenuItem icon={Copy} label="Copy profile link" onClick={() => { setMenu(""); if (current.profileUrl) void copy(current.profileUrl, "Profile link"); else toast("No LinkedIn profile link on this contact", "warn"); }} />
+                    <MenuItem icon={Copy} label="Copy profile link" onClick={() => { setMenu(""); if (current.profileUrl) void copy(current.profileUrl, "Profile link"); else toast("This contact has no LinkedIn profile link", "warn"); }} />
                     <MenuItem icon={Eye} label="Mark as unread" onClick={() => { setMenu(""); setUnreadIds((p) => new Set(p).add(current.id)); toast("Marked as unread"); }} />
                   </Popover>
                 </div>
-                <button type="button" onClick={() => openProfile(current)} className="h-9 px-3.5 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50">View Profile</button>
+                <button type="button" onClick={() => openProfile(current)} className="h-9 px-3.5 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50">View profile</button>
               </div>
             </div>
             <div ref={scroller} className="flex-1 min-h-0 overflow-y-auto px-5 py-5">
@@ -479,7 +479,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
                   className="w-full px-4 pt-3.5 pb-1 text-[14px] text-slate-800 placeholder:text-slate-400 resize-none focus:outline-none bg-transparent" />
                 <div className="flex items-end justify-between gap-2 px-3 pb-3">
                   <div className="flex items-center gap-1">
-                    <button type="button" title="Attach a file" onClick={() => toast("LinkedIn messages here are text-only — paste a link to share a file", "warn")} className="w-9 h-9 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><Paperclip size={18} /></button>
+                    <button type="button" title="Attach a file" onClick={() => toast("LinkedIn messages support text only. Paste a link to share a file.", "warn")} className="w-9 h-9 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><Paperclip size={18} /></button>
                     <div className="relative">
                       <button type="button" title="Emoji" onClick={() => setMenu(menu === "emoji" ? "" : "emoji")} className="w-9 h-9 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><Smile size={18} /></button>
                       <Popover open={menu === "emoji"} onClose={() => setMenu("")} className="bottom-11 w-56 p-2">
@@ -488,7 +488,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
                         </div>
                       </Popover>
                     </div>
-                    <button type="button" title="Add an image" onClick={() => toast("LinkedIn messages here are text-only — paste an image link instead", "warn")} className="w-9 h-9 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><ImageIcon size={18} /></button>
+                    <button type="button" title="Add an image" onClick={() => toast("LinkedIn messages support text only. Paste an image link instead.", "warn")} className="w-9 h-9 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><ImageIcon size={18} /></button>
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <button type="button" onClick={() => void send()} disabled={!text.trim() || sending}

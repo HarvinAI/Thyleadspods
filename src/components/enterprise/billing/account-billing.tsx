@@ -48,7 +48,7 @@ function methodView(m: Instrument): { mark: React.ReactNode; title: string; sub:
   return { mark: <CreditCard size={22} className="text-slate-500" />, title: m.method || "Payment method", sub: "" };
 }
 
-export default function AccountBilling({ actor, fallbackName, initialView = "overview" }: { actor: string; fallbackName: string; initialView?: "overview" | "plans" }) {
+export default function AccountBilling({ actor, fallbackName, initialView = "overview", bare = false }: { actor: string; fallbackName: string; initialView?: "overview" | "plans"; bare?: boolean }) {
   const [view, setView] = useState<"overview" | "plans">(initialView);
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
@@ -69,11 +69,11 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (off) return;
-        if (!r.ok) { setError(j.error || "Could not load billing."); return; }
+        if (!r.ok) { setError(j.error || "Couldn't load billing details. Refresh the page to try again."); return; }
         setError("");
         setData(j as Summary);
       })
-      .catch(() => { if (!off) setError("Could not load billing."); });
+      .catch(() => { if (!off) setError("Couldn't load billing details. Refresh the page to try again."); });
     return () => { off = true; };
   }, [actor, tick]);
 
@@ -86,14 +86,14 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
         .then(async (r) => {
           const j = await r.json().catch(() => ({})) as { configured?: boolean; error?: string; numbers?: Array<{ status?: string; assignedTo?: string[]; country_code?: string }> };
           if (off) return;
-          if (!r.ok || j.configured === false) { setPhone({ loading: false, error: j.error || "Calling isn't set up for your workspace yet.", total: 0, active: 0, extra: [] }); return; }
+          if (!r.ok || j.configured === false) { setPhone({ loading: false, error: j.error || "Calling isn't set up for this workspace yet.", total: 0, active: 0, extra: [] }); return; }
           const nums = j.numbers || [];
           const active = nums.filter((n) => n.status === "Active").length;
           const assigned = nums.filter((n) => (n.assignedTo || []).length > 0).length;
           const countries = new Set(nums.map((n) => n.country_code).filter(Boolean)).size;
-          setPhone({ loading: false, error: "", total: nums.length, active, extra: [["Assigned to people", String(assigned)], ["Idle numbers", String(nums.length - active)], ["Countries", countries ? String(countries) : "Not available"]] });
+          setPhone({ loading: false, error: "", total: nums.length, active, extra: [["Assigned to people", String(assigned)], ["Inactive", String(nums.length - active)], ["Countries", countries ? String(countries) : "Not available"]] });
         })
-        .catch(() => { if (!off) setPhone({ loading: false, error: "Could not load phone numbers.", total: 0, active: 0, extra: [] }); });
+        .catch(() => { if (!off) setPhone({ loading: false, error: "Couldn't load phone numbers. Try again.", total: 0, active: 0, extra: [] }); });
     }, 0);
     return () => { off = true; window.clearTimeout(t); };
   }, [actor, usageTab, phone]);
@@ -107,14 +107,14 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
         .then(async (r) => {
           const j = await r.json().catch(() => ({})) as { error?: string; mailboxes?: Array<{ connected?: boolean; verified?: boolean; ownerEmail?: string; platformError?: string }> };
           if (off) return;
-          if (!r.ok) { setMail({ loading: false, error: j.error || "Could not load mailboxes.", total: 0, active: 0, extra: [] }); return; }
+          if (!r.ok) { setMail({ loading: false, error: j.error || "Couldn't load mailboxes. Try again.", total: 0, active: 0, extra: [] }); return; }
           const rows = j.mailboxes || [];
           const connected = rows.filter((m) => m.connected).length;
           const owners = new Set(rows.map((m) => (m.ownerEmail || "").toLowerCase()).filter(Boolean)).size;
           const issues = rows.filter((m) => m.platformError).length;
-          setMail({ loading: false, error: "", total: rows.length, active: connected, extra: [["Verified", String(rows.filter((m) => m.verified).length)], ["People sending", String(owners)], ["Needing attention", String(issues)]] });
+          setMail({ loading: false, error: "", total: rows.length, active: connected, extra: [["Verified", String(rows.filter((m) => m.verified).length)], ["People sending", String(owners)], ["Need attention", String(issues)]] });
         })
-        .catch(() => { if (!off) setMail({ loading: false, error: "Could not load mailboxes.", total: 0, active: 0, extra: [] }); });
+        .catch(() => { if (!off) setMail({ loading: false, error: "Couldn't load mailboxes. Try again.", total: 0, active: 0, extra: [] }); });
     }, 0);
     return () => { off = true; window.clearTimeout(t); };
   }, [actor, usageTab, mail]);
@@ -125,7 +125,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
     const r = await fetch("/api/billing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action: "address", address: editAddr }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setAddrBusy(false);
-    if (!r?.ok) { setAddrErr(j.error || "Could not save the address."); return; }
+    if (!r?.ok) { setAddrErr(j.error || "Couldn't save the address. Try again."); return; }
     setEditAddr(null);
     setTick((t) => t + 1);
   }
@@ -133,10 +133,10 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
   const openPlans = () => { setView("plans"); window.scrollTo({ top: 0, behavior: "smooth" }); };
   if (view === "plans") return <PlansPanel onBack={() => { setView("overview"); setTick((t) => t + 1); }} />;
 
-  const header = (
+  const header = bare ? null : (
     <>
-      <h3 className="text-[24px] font-bold text-slate-900">Account &amp; Billing</h3>
-      <p className="text-[14px] text-slate-500 mb-5">Manage your Harvin subscription, usage and billing details.</p>
+      <h3 className="text-[24px] font-bold text-slate-900">Account &amp; billing</h3>
+      <p className="text-[14px] text-slate-500 mb-5">Manage your subscription, usage and billing details.</p>
     </>
   );
   if (error) return <div>{header}<p className="text-[14px] text-slate-600">{error}</p></div>;
@@ -146,17 +146,17 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
   const w = data.wallet;
   const tier = tierOfKey(data.tier);
   const planName = sub ? sub.plan.name : tier.name;
-  const blurb = sub ? data.currentPlan?.description || "" : tier.key === "free" ? "Get started with Harvin. Upgrade any time to see every company and export." : tier.blurb;
+  const blurb = sub ? data.currentPlan?.description || "" : tier.key === "free" ? "Upgrade any time to see every company and export your data." : tier.blurb;
   const status = !sub ? { tone: "slate" as const, text: tier.key === "free" ? "Free" : "Custom" }
     : sub.cancelAtEnd ? { tone: "amber" as const, text: "Cancels at period end" }
     : sub.status === "active" ? { tone: "green" as const, text: "Active" }
-    : sub.status === "authenticated" ? { tone: "blue" as const, text: "Starting" }
+    : sub.status === "authenticated" ? { tone: "blue" as const, text: "Activating" }
     : sub.status === "pending" ? { tone: "amber" as const, text: "Payment due" }
     : { tone: "red" as const, text: "Payment failed" };
   const includes = [
-    sub ? (sub.plan.interval === "yearly" ? `${sub.plan.credits.toLocaleString()} credits a year, all up front` : `${sub.plan.credits.toLocaleString()} credits every month`)
-      : tier.key === "free" ? `${tier.credits?.toLocaleString()} credits, once` : `${w.monthlyAllowance.toLocaleString()} credits every month`,
-    tier.seats === null ? "Unlimited seats" : `${tier.seats} seat`,
+    sub ? (sub.plan.interval === "yearly" ? `${sub.plan.credits.toLocaleString()} credits per year, granted up front` : `${sub.plan.credits.toLocaleString()} credits per month`)
+      : tier.key === "free" ? `${tier.credits?.toLocaleString()} one-time credits` : `${w.monthlyAllowance.toLocaleString()} credits per month`,
+    tier.seats === null ? "Unlimited seats" : `${tier.seats} ${tier.seats === 1 ? "seat" : "seats"}`,
     ...(sub ? data.currentPlan?.features || [] : tier.inclusions),
   ].filter((f, i, all) => all.indexOf(f) === i);
   const lotsLeft = w.packsLeft ?? 0;
@@ -170,10 +170,10 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
   const scrollToHistory = () => document.getElementById("billing-history")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const usage = usageTab === "phone" ? phone : usageTab === "mailboxes" ? mail : null;
-  const noun = usageTab === "phone" ? "Phone Numbers" : "Mailboxes";
+  const noun = usageTab === "phone" ? "phone numbers" : "mailboxes";
   const per = sub?.plan.interval === "yearly" ? "year" : "month";
   const dateLine = sub
-    ? sub.cancelAtEnd ? `Access ends ${day(sub.currentEnd) || "at the end of this period"}` : sub.currentEnd ? `Renews ${day(sub.currentEnd)}` : "Renewal date not available yet"
+    ? sub.cancelAtEnd ? `Access ends ${day(sub.currentEnd) || "at the end of this period"}` : sub.currentEnd ? `Renews ${day(sub.currentEnd)}` : "Renewal date pending"
     : `Monthly credits reset ${nextReset()}`;
   const pillTone: Record<string, string> = {
     green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
@@ -201,8 +201,8 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
     <div>
       {header}
       <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.5fr_1fr] gap-5 items-stretch">
-        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Harvin Subscription" icon={iconBox(Receipt, "bg-[#FEF3EE] text-[#C94C1E]")}
-          action={<button type="button" onClick={openPlans} className="text-[13px] font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">View all plans →</button>}>
+        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Subscription" icon={iconBox(Receipt, "bg-[#FEF3EE] text-[#C94C1E]")}
+          action={<button type="button" onClick={openPlans} className="text-[13px] font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Compare plans →</button>}>
           <div className="rounded-xl border border-slate-200 p-5 @min-[820px]:p-6 flex-1 flex flex-col">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
@@ -223,16 +223,16 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
               </ul>
             </div>
             <div className="mt-auto pt-5 flex flex-wrap items-center gap-2.5">
-              <Button variant="primary" icon={Settings} onClick={openPlans} className="whitespace-nowrap">{sub ? "Manage Subscription" : "Upgrade Plan"}</Button>
-              <Button icon={FileText} onClick={scrollToHistory} className="whitespace-nowrap">View Invoices</Button>
+              <Button variant="primary" icon={Settings} onClick={openPlans} className="whitespace-nowrap">{sub ? "Manage plan" : "Upgrade plan"}</Button>
+              <Button icon={FileText} onClick={scrollToHistory} className="whitespace-nowrap">View invoices</Button>
             </div>
           </div>
         </Card>
 
-        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Usage & Add-ons" icon={iconBox(BarChart3, "bg-blue-50 text-blue-600")}>
+        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Usage and add-ons" icon={iconBox(BarChart3, "bg-blue-50 text-blue-600")}>
           {!DATA_BUILDING_ONLY && (
             <div className="inline-flex self-start max-w-full overflow-x-auto rounded-lg bg-slate-100 p-1 mb-5">
-              {([["credits", "Credits"], ["phone", "Phone Numbers"], ["mailboxes", "Mailboxes"]] as const).map(([k, l]) => (
+              {([["credits", "Credits"], ["phone", "Phone numbers"], ["mailboxes", "Mailboxes"]] as const).map(([k, l]) => (
                 <button key={k} type="button" onClick={() => setUsageTab(k)} className={cx(segBtn, usageTab === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>{l}</button>
               ))}
             </div>
@@ -257,10 +257,10 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
               </div>
               <div className="mt-4 grid grid-cols-1 @min-[480px]:grid-cols-3 gap-2.5">
                 {stat("Monthly left", w.allowanceLeft.toLocaleString(), `${100 - Math.min(100, usedPct)}% remaining`)}
-                {w.rolloverLeft ? stat("Rolled over", w.rolloverLeft.toLocaleString(), "Used first, expire this month") : stat("Included", w.monthlyAllowance.toLocaleString(), `per ${per}`)}
-                {stat("Packs & annual", lotsLeft.toLocaleString(), soonest ? `Next expiry ${new Date(soonest.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : (w.permanentLeft ? `${w.permanentLeft.toLocaleString()} bonus, never expire` : "Packs last 12 months"))}
+                {w.rolloverLeft ? stat("Rolled over", w.rolloverLeft.toLocaleString(), "Used first, expires this month") : stat("Included", w.monthlyAllowance.toLocaleString(), `per ${per}`)}
+                {stat("Packs and annual", lotsLeft.toLocaleString(), soonest ? `Next expiry ${new Date(soonest.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : (w.permanentLeft ? `${w.permanentLeft.toLocaleString()} bonus, never expires` : "Packs last 12 months"))}
               </div>
-              <div className="mt-auto pt-5"><Button icon={Settings} onClick={openPlans}>Buy Credits</Button></div>
+              <div className="mt-auto pt-5"><Button icon={Settings} onClick={openPlans}>Buy credits</Button></div>
             </>
           ) : (
             <>
@@ -289,14 +289,14 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
         </Card>
 
         <div id="billing-history" className="scroll-mt-24 h-full">
-          <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Billing History" icon={iconBox(FileText, "bg-blue-50 text-blue-600")}
+          <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Billing history" icon={iconBox(FileText, "bg-blue-50 text-blue-600")}
             action={paid.length > 5 ? <button type="button" onClick={() => setShowAll((v) => !v)} className="text-[13px] font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">{showAll ? "Show less" : `View all ${paid.length} →`}</button> : undefined}>
             {paid.length === 0 ? (
               <div className="flex-1 grid place-items-center rounded-xl border border-dashed border-slate-200 py-10 text-center">
                 <div>
                   <span className="mx-auto w-10 h-10 rounded-full bg-slate-100 text-slate-400 grid place-items-center"><FileText size={18} /></span>
                   <p className="mt-2 text-[13.5px] font-medium text-slate-700">No payments yet</p>
-                  <p className="text-[12.5px] text-slate-500">Receipts appear here after your first payment.</p>
+                  <p className="text-[12.5px] text-slate-500">Your receipts will appear here after your first payment.</p>
                 </div>
               </div>
             ) : (
@@ -320,28 +320,28 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
           </Card>
         </div>
 
-        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Payment Method" icon={iconBox(CreditCard, "bg-[#FEF3EE] text-[#C94C1E]")}>
+        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Payment method" icon={iconBox(CreditCard, "bg-[#FEF3EE] text-[#C94C1E]")}>
           <div className="flex items-center gap-4 rounded-xl border border-slate-200 p-4">
             <span className="w-14 h-10 rounded-lg bg-slate-100 grid place-items-center shrink-0">{pm ? pm.mark : <CreditCard size={20} className="text-slate-400" />}</span>
             <div className="flex-1 min-w-0">
               {pm ? (
                 <><p className="text-[15px] font-semibold text-slate-900 truncate">{pm.title}</p><p className="text-[12.5px] text-slate-500 capitalize truncate">{pm.sub}</p></>
               ) : (
-                <><p className="text-[14px] font-semibold text-slate-900">No payment method yet</p><p className="text-[12.5px] text-slate-500">Saved securely with your first payment.</p></>
+                <><p className="text-[14px] font-semibold text-slate-900">No payment method on file</p><p className="text-[12.5px] text-slate-500">Your method is saved securely when you first pay.</p></>
               )}
             </div>
             <button type="button" onClick={() => setMethodNote((v) => !v)} className="shrink-0 h-8 px-3 rounded-lg border border-slate-200 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Update</button>
           </div>
           {methodNote && (
             <div className="mt-3 rounded-lg bg-slate-50 px-4 py-3 text-[12.5px] text-slate-600">
-              {sub ? "Your plan renews on the card or UPI you subscribed with. To switch, cancel the plan and subscribe again with the new method, or ask our team to help." : "You choose how to pay each time you buy a plan or credits, so there's nothing to update here."}
+              {sub ? "Your plan renews on the card or UPI you subscribed with. To change it, cancel and resubscribe with the new method, or contact our team for help." : "You choose a payment method each time you buy a plan or credits, so there's nothing to update."}
               {sub && <button type="button" onClick={() => window.dispatchEvent(new Event("harvin:support"))} className="ml-1 font-semibold text-[#C94C1E] hover:underline">Contact support</button>}
             </div>
           )}
           <div className="mt-4 flex-1 rounded-xl border border-slate-200 p-4">
             {editAddr ? (
               <div className="space-y-3">
-                <p className="text-[14px] font-semibold text-slate-900 flex items-center gap-2"><MapPin size={16} className="text-slate-500" />Billing Address</p>
+                <p className="text-[14px] font-semibold text-slate-900 flex items-center gap-2"><MapPin size={16} className="text-slate-500" />Billing address</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {([["name", "Full name"], ["company", "Company name"], ["email", "Billing email"], ["gstin", "GSTIN"]] as const).filter(([k]) => k !== "gstin" || isIndia(editAddr.country)).map(([k, l]) => (
                     <input key={k} aria-label={l} placeholder={l} className={cx(inputCls, k === "gstin" && "uppercase", k === "email" && !isIndia(editAddr.country) && "sm:col-span-2")} value={editAddr[k]} onChange={(e) => setEditAddr({ ...editAddr, [k]: k === "gstin" ? e.target.value.toUpperCase() : e.target.value })} />
@@ -362,7 +362,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
               <div className="flex items-start gap-3">
                 <MapPin size={18} className="text-slate-500 mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[14px] font-semibold text-slate-900 flex flex-wrap items-center gap-2">Billing Address
+                  <p className="text-[14px] font-semibold text-slate-900 flex flex-wrap items-center gap-2">Billing address
                     {a && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{isIndia(a.country) ? "India · GST" : "International"}</span>}
                   </p>
                   {a ? (
@@ -372,10 +372,10 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                       {(a.line1 || a.line2) && <span className="block">{[a.line1, a.line2].filter(Boolean).join(", ")}</span>}
                       {[a.city, a.state, a.pincode, a.country].some(Boolean) && <span className="block">{[a.city, a.state].filter(Boolean).join(", ")}{a.pincode ? ` – ${a.pincode}` : ""}{a.country ? `${a.city || a.state || a.pincode ? ", " : ""}${a.country}` : ""}</span>}
                       {a.gstin && <span className="block">GSTIN {a.gstin}</span>}
-                      {!a.line1 && <span className="mt-1 block text-[12.5px] text-amber-700">Add your street address so it shows on receipts.</span>}
+                      {!a.line1 && <span className="mt-1 block text-[12.5px] text-amber-700">Add a street address to show it on your receipts.</span>}
                     </p>
                   ) : (
-                    <p className="mt-0.5 text-[13px] text-slate-500">Add your address and GSTIN to show them on receipts.</p>
+                    <p className="mt-0.5 text-[13px] text-slate-500">Add your address and GSTIN to show them on your receipts.</p>
                   )}
                 </div>
                 <button type="button" onClick={() => setEditAddr(a ? { ...EMPTY_ADDRESS, ...a } : { ...EMPTY_ADDRESS, name: data.payer?.name || fallbackName, company: data.companyName, email: data.payer?.email || "" })}

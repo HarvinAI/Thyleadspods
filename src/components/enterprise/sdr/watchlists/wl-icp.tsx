@@ -95,16 +95,16 @@ export default function WatchlistIcp({ id }: { id: string }) {
   const scopeCount = refs.length > 0 ? refs.length : meta?.count || 0;
 
   async function find() {
-    if (titles.length === 0 && categories.length === 0) { toast(false, "Pick at least one category or job title."); return; }
+    if (titles.length === 0 && categories.length === 0) { toast(false, "Choose at least one category or job title."); return; }
     setSaving(true);
     const icp: Icp = { categories, titles, refs };
     writeSession(icpKey(id), icp);
     try {
       const r = await fetch(`/api/sdr/watchlists/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, icp }) });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't save the Target Profile"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't save the Target Profile. Try again."));
       router.push(`/watchlists/${encodeURIComponent(id)}?step=makers`);
     } catch (e) {
-      toast(false, e instanceof Error ? e.message : "Couldn't save the Target Profile");
+      toast(false, e instanceof Error ? e.message : "Couldn't save the Target Profile. Try again.");
       setSaving(false);
     }
   }
@@ -115,7 +115,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
       <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
         <div className="bg-white rounded-2xl border border-slate-200 py-16 text-center">
           <p className="text-[15px] font-semibold text-slate-800">{error}</p>
-          <Link href="/watchlists" className="inline-block mt-3 text-[13px] font-semibold text-[#C94C1E] hover:underline">Back to Watchlists</Link>
+          <Link href="/watchlists" className="inline-block mt-3 text-[13px] font-semibold text-[#C94C1E] hover:underline">Back to watchlists</Link>
         </div>
       </div>
     );
@@ -127,11 +127,11 @@ export default function WatchlistIcp({ id }: { id: string }) {
       <Stepper step={3} watchlistId={id} />
       <div className="grid gap-6 @min-[1060px]:grid-cols-[minmax(0,1fr)_400px] items-start">
         <div className="min-w-0">
-          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Decision-Maker Target Profile Setup</h1>
+          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Set up your decision-maker Target Profile</h1>
           <p className="text-[15px] text-slate-500 mt-1.5 mb-6">
-            Pick the decision-maker roles to target across{" "}
+            Choose the decision-maker roles to target across{" "}
             <span className="font-semibold text-slate-700">{meta ? `${meta.name}’s ${scopeCount} account${scopeCount === 1 ? "" : "s"}` : "this watchlist"}</span>
-            {" "}— we’ll show you the matching contacts next.
+            . You&apos;ll see the matching contacts next.
           </p>
 
           <section ref={catsRef} className="bg-white rounded-2xl border border-slate-200/80 p-6 mb-5 scroll-mt-24">
@@ -157,7 +157,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-[16px] font-bold text-slate-900">2. Select specific job titles</h2>
-                <p className="text-[13.5px] text-slate-500 mt-1">Search and select relevant job titles. We’ll match these across your watchlist accounts.</p>
+                <p className="text-[13.5px] text-slate-500 mt-1">Search and select relevant job titles. They&apos;ll be matched across your watchlist accounts.</p>
               </div>
               <div className="flex items-center gap-4 text-[13.5px]">
                 <span className="text-slate-600">{titles.length} selected</span>
@@ -169,7 +169,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
                 <Search size={16} className="text-slate-400 shrink-0" />
                 <input ref={searchRef} value={q} onChange={(e) => { setQ(e.target.value); setSuggestOpen(true); }} onFocus={() => setSuggestOpen(true)}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTitle(matches[0] || q); } if (e.key === "Escape") setSuggestOpen(false); }}
-                  placeholder="Search job titles (e.g., CTO, VP Engineering, Head of Product)..." className="flex-1 min-w-0 bg-transparent text-[13.5px] focus:outline-none" />
+                  placeholder="Search job titles, e.g. CTO, VP Engineering, Head of Product" className="flex-1 min-w-0 bg-transparent text-[13.5px] focus:outline-none" />
               </label>
               {suggestOpen && q.trim() && (
                 <>
@@ -211,11 +211,11 @@ export default function WatchlistIcp({ id }: { id: string }) {
         </div>
 
         <aside className="bg-white rounded-2xl border border-slate-200/80 p-6 @min-[1060px]:sticky @min-[1060px]:top-4">
-          <h2 className="text-[18px] font-bold text-slate-900">Target Profile Summary</h2>
-          <p className="text-[13.5px] text-slate-500 mt-1">Here’s what we’ll look for across your watchlist accounts.</p>
+          <h2 className="text-[18px] font-bold text-slate-900">Target Profile summary</h2>
+          <p className="text-[13.5px] text-slate-500 mt-1">This is what Harvin will look for across your watchlist accounts.</p>
 
           <div className="flex items-center justify-between mt-6 mb-3">
-            <h3 className="text-[14.5px] font-semibold text-slate-900">Selected Categories</h3>
+            <h3 className="text-[14.5px] font-semibold text-slate-900">Selected categories</h3>
             <button type="button" onClick={() => catsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50"><Pencil size={13} />Edit</button>
           </div>
           {categories.length === 0 ? <p className="text-[13px] text-slate-400">None selected</p> : (
@@ -228,7 +228,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
           )}
 
           <div className="flex items-center justify-between mt-6 mb-3">
-            <h3 className="text-[14.5px] font-semibold text-slate-900">Selected Job Titles ({titles.length})</h3>
+            <h3 className="text-[14.5px] font-semibold text-slate-900">Selected job titles ({titles.length})</h3>
             <button type="button" onClick={() => { searchRef.current?.focus(); searchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50"><Pencil size={13} />Edit</button>
           </div>
           {titles.length === 0 ? <p className="text-[13px] text-slate-400">None selected</p> : (
@@ -238,7 +238,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
           )}
 
           <div className="border-t border-slate-100 mt-6 pt-5">
-            <h3 className="text-[14.5px] font-semibold text-slate-900 mb-3">Search will be run on</h3>
+            <h3 className="text-[14.5px] font-semibold text-slate-900 mb-3">Search scope</h3>
             <div className="flex items-center gap-3">
               <span className="w-12 h-12 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Building2 size={22} /></span>
               <div className="min-w-0">
@@ -254,7 +254,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
       <div className="flex justify-end mt-6">
         <button type="button" disabled={saving || !meta} onClick={() => void find()}
           className="inline-flex items-center gap-2 h-12 px-7 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-60">
-          {saving && <Loader2 size={16} className="animate-spin" />}Find Decision Makers<ArrowRight size={17} />
+          {saving && <Loader2 size={16} className="animate-spin" />}Find decision makers<ArrowRight size={17} />
         </button>
       </div>
       {toastNode}

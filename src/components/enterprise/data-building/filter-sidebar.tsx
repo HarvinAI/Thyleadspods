@@ -362,7 +362,7 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
         return (
           <>
             {buckets(FIT_BUCKETS, "fit")}
-            <p className="px-2 text-[11.5px] text-slate-400">Medium includes unscored. Low includes not relevant.</p>
+            <p className="px-2 text-[11.5px] text-slate-400">Medium includes unscored companies. Low includes those marked not relevant.</p>
           </>
         );
       case "leads":
@@ -410,7 +410,7 @@ const splitPipe = (v?: string) => String(v || "").split("|").filter(Boolean);
 
 const TITLE_CACHE = new Map<string, Array<{ value: string; count: number }>>();
 
-export function TitlePicker({ value, onChange, source, options, placeholder = "Search for a job title", anyLabel = "Any title containing", emptyText = "Type a job title, like founder or marketing." }: {
+export function TitlePicker({ value, onChange, source, options, placeholder = "Search for a job title", anyLabel = "Any title containing", emptyText = "Type a job title, such as founder or marketing." }: {
   value: string; onChange: (v: string) => void; source?: (q: string) => string; options?: FacetValue[]; placeholder?: string; anyLabel?: string; emptyText?: string;
 }) {
   const selected = splitPipe(value);
@@ -605,7 +605,7 @@ function MoreLeadFilters({ value, set, clear, options, loading }: {
 }
 
 export function moreFilterCols(lf: LeadFilters, skip: string[] = []): Array<{ key: string; label: string }> {
-  const cols = LEAD_MORE_FIELDS.filter((f) => splitPipe(lf[moreParam(f.key)]).length).map((f) => (f.from ? { key: "current_role_since", label: "In Current Role Since" } : { key: f.key, label: f.label }));
+  const cols = LEAD_MORE_FIELDS.filter((f) => splitPipe(lf[moreParam(f.key)]).length).map((f) => (f.from ? { key: "current_role_since", label: "In current role since" } : { key: f.key, label: f.label }));
   return cols.filter((c, i) => !skip.includes(c.key) && cols.findIndex((x) => x.key === c.key) === i);
 }
 

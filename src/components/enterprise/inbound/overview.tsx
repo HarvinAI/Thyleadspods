@@ -81,21 +81,21 @@ export default function Overview({ ctx }: { ctx: InCtx }) {
   const kpis: Array<{ label: string; value: string; sub: string; tab: InTab; extra?: Record<string, string> }> = [
     { label: "Enquiries", value: String(stats.total), sub: "Last 30 days", tab: "enquiries" },
     { label: "Qualified", value: String(stats.qualified), sub: stats.total ? `${Math.round((stats.qualified / stats.total) * 100)}% of enquiries` : "—", tab: "enquiries", extra: { status: "qualified" } },
-    { label: "Assigned to SDRs", value: String(stats.assigned), sub: "Added to their leads", tab: "enquiries", extra: { status: "assigned" } },
-    { label: "Needs review", value: String(stats.review), sub: "Between the thresholds", tab: "enquiries", extra: { status: "review" } },
-    { label: "Manager queue", value: String(stats.queue), sub: "Waiting for a decision", tab: "enquiries", extra: { status: "queue" } },
+    { label: "Assigned to SDRs", value: String(stats.assigned), sub: "Added to SDR lead lists", tab: "enquiries", extra: { status: "assigned" } },
+    { label: "Needs review", value: String(stats.review), sub: "Scored between thresholds", tab: "enquiries", extra: { status: "review" } },
+    { label: "Manager queue", value: String(stats.queue), sub: "Awaiting a decision", tab: "enquiries", extra: { status: "queue" } },
     { label: "Time to assign", value: stats.avgAssignMins == null ? "—" : stats.avgAssignMins < 1 ? "< 1 min" : `${stats.avgAssignMins} min`, sub: "Average, last 30 days", tab: "enquiries" },
   ];
 
   const steps: SetupStep[] = [
     {
       title: "Connect a lead source", ok: srcOk, warn: s.sources.failing > 0,
-      state: s.sources.failing ? `${s.sources.failing} source${s.sources.failing === 1 ? "" : "s"} failing` : srcOk ? `${s.sources.connected} connected · ${s.sources.events} received` : s.sources.total ? "Waiting for the first enquiry" : "No form or website connected",
+      state: s.sources.failing ? `${s.sources.failing} source${s.sources.failing === 1 ? "" : "s"} failing` : srcOk ? `${s.sources.connected} connected · ${s.sources.events} received` : s.sources.total ? "Awaiting the first enquiry" : "No form or website connected yet",
       action: s.sources.total ? "View" : "Connect", onClick: () => ctx.go("connect", s.sources.total ? undefined : { new: "1" }),
     },
     {
       title: "Qualification rules", ok: profOk,
-      state: profOk ? s.profiles.names.join(", ") : s.profiles.total ? "No profile is active" : "Every enquiry waits for manual review",
+      state: profOk ? s.profiles.names.join(", ") : s.profiles.total ? "No profile is active" : "All enquiries go to manual review",
       action: s.profiles.total ? "Manage" : "Create", onClick: () => ctx.go("qualification", s.profiles.total ? undefined : { profile: "new" }),
     },
     {
@@ -104,7 +104,7 @@ export default function Overview({ ctx }: { ctx: InCtx }) {
       action: s.routing.total ? "Manage" : "Create", onClick: () => ctx.go("routing", s.routing.total ? undefined : { rule: "new" }),
     },
     {
-      title: "SDRs taking leads", ok: s.routing.sdrs - s.routing.paused > 0,
+      title: "SDRs accepting leads", ok: s.routing.sdrs - s.routing.paused > 0,
       state: `${s.routing.sdrs - s.routing.paused} of ${s.routing.sdrs} available`,
       action: "Manage", onClick: () => ctx.go("routing"),
     },
@@ -130,7 +130,7 @@ export default function Overview({ ctx }: { ctx: InCtx }) {
               {hasDays ? (
                 <BarChart height={220} valueLabels={false} overlay labels={data.days.map((d) => new Date(d.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" }))}
                   series={[{ name: "Received", color: "var(--color-slate-300)", values: data.days.map((d) => d.received) }, { name: "Qualified", color: "#C94C1E", values: data.days.map((d) => d.qualified) }]} />
-              ) : <p className="text-[13px] text-slate-500 py-16 text-center">No enquiries yet. They appear here as soon as a connected form sends one.</p>}
+              ) : <p className="text-[13px] text-slate-500 py-16 text-center">No enquiries yet. They&apos;ll appear here when a connected form submits one.</p>}
             </div>
           </Panel>
 
@@ -170,7 +170,7 @@ export default function Overview({ ctx }: { ctx: InCtx }) {
         <div className="flex flex-col gap-4 min-w-0">
           <Panel title="Needs attention" meta={data.attention.length ? `${data.attention.length} open` : undefined}>
             {data.attention.length === 0 ? (
-              <p className="px-5 py-6 text-[13px] text-slate-500">Everything is connected. New enquiries are qualified and routed automatically.</p>
+              <p className="px-5 py-6 text-[13px] text-slate-500">You&apos;re all set. New enquiries are qualified and routed automatically.</p>
             ) : (
               <ul>
                 {data.attention.map((a, i) => (
@@ -194,7 +194,7 @@ export default function Overview({ ctx }: { ctx: InCtx }) {
 
           <Panel title="Test your setup">
             <div className="px-5 py-4">
-              <p className="text-[12.5px] text-slate-500 leading-relaxed">Run a sample lead through your qualification and routing rules. Tests never assign leads or notify anyone.</p>
+              <p className="text-[12.5px] text-slate-500 leading-relaxed">Run a sample lead through your qualification and routing rules. Tests don&apos;t assign leads or notify anyone.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Btn size="sm" icon={FlaskConical} onClick={() => ctx.go("routing", { test: "1" })}>Test routing</Btn>
                 {profOk && <Btn size="sm" onClick={() => ctx.go("qualification")}>Test qualification</Btn>}

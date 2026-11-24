@@ -11,7 +11,7 @@ export default function Page() {
   return (
     <Suspense fallback={null}>
       <SdrDialer accountsBase="/ae/accounts" analyticsHref={null} rightExtra={<><NumberRequestCard />{actor && <CompanyNumbersCard actorEmail={actor} />}</>}
-        subtitle="Make calls, manage your numbers and keep track of your conversations — all in one place." />
+        subtitle="Make calls, manage your numbers and review your call history." />
     </Suspense>
   );
 }

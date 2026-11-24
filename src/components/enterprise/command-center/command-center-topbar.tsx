@@ -89,7 +89,7 @@ function GlobalSearch() {
             if (e.key === "ArrowUp") { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
             if (e.key === "Enter") go(hits[cursor]);
           }}
-          placeholder="Search for accounts, SDRs, campaigns, meetings..."
+          placeholder="Search accounts, SDRs, campaigns and meetings"
           className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 placeholder:text-slate-400 shadow-sm focus:outline-none focus:border-[#C94C1E]/40 focus:ring-2 focus:ring-[#C94C1E]/10"
         />
         {q && (
@@ -112,7 +112,7 @@ function GlobalSearch() {
           )}
           {!busy && hits.length === 0 && (
             <div className="px-4 py-6 text-center text-sm text-slate-400">
-              Nothing matches “{q.trim()}”.
+              No results for “{q.trim()}”.
             </div>
           )}
           {grouped.map(([group, list]) => (
@@ -337,7 +337,7 @@ export default function CommandCenterTopBar({
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
-            title="Recalculate every number on this page"
+            title="Refresh data"
             className="grid place-items-center w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-[#C94C1E] hover:border-slate-300 disabled:opacity-60 transition-colors"
           >
             <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />

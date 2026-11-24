@@ -46,23 +46,23 @@ export default function ScoreAccountsModal({
   const [enrich, setEnrich] = useState(false);
 
   const [jobId, setJobId] = useState("");
-  const [progressMsg, setProgressMsg] = useState("Initializing scoring job...");
+  const [progressMsg, setProgressMsg] = useState("Starting scoring…");
   const [results, setResults] = useState<ScoredCompany[]>([]);
   const [errorMsg, setErrorMsg] = useState("");
 
   async function handleStartScoring() {
     if (!customerProfile.trim()) {
-      setErrorMsg("Please describe your Target Profile.");
+      setErrorMsg("Describe your Target Profile to continue.");
       return;
     }
     if (companies.length === 0) {
-      setErrorMsg("No accounts available to score.");
+      setErrorMsg("There are no accounts to score.");
       return;
     }
 
     setErrorMsg("");
     setStep("scoring");
-    setProgressMsg("Sending accounts to LeadGen scoring API...");
+    setProgressMsg("Sending accounts for scoring…");
 
     try {
       const res = await fetch("/api/sdr/accounts/score", {
@@ -86,7 +86,7 @@ export default function ScoreAccountsModal({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || "Failed to start scoring job.");
+        throw new Error(data.error || "Couldn't start scoring. Try again.");
       }
 
       if (data.results && Array.isArray(data.results)) {
@@ -97,12 +97,12 @@ export default function ScoreAccountsModal({
 
       if (data.job_id) {
         setJobId(data.job_id);
-        setProgressMsg(data.progress_message || "Scoring in progress...");
+        setProgressMsg(data.progress_message || "Scoring in progress…");
       } else {
-        throw new Error("Invalid response from scoring API.");
+        throw new Error("Scoring returned an unexpected response. Try again.");
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Error starting scoring job";
+      const msg = e instanceof Error ? e.message : "Couldn't start scoring. Try again.";
       setErrorMsg(msg);
       setStep("form");
       onError(msg);
@@ -121,7 +121,7 @@ export default function ScoreAccountsModal({
 
         if (!res.ok) {
           clearInterval(interval);
-          throw new Error(data.error || "Failed checking job progress.");
+          throw new Error(data.error || "Couldn't check scoring progress.");
         }
 
         if (data.status === "processing") {
@@ -141,11 +141,11 @@ export default function ScoreAccountsModal({
           setStep("preview");
         } else if (data.status === "failed") {
           clearInterval(interval);
-          throw new Error(data.error?.message || data.error || "Scoring job failed on server.");
+          throw new Error(data.error?.message || data.error || "Scoring failed. Try again.");
         }
       } catch (e) {
         if (!cancelled) {
-          const msg = e instanceof Error ? e.message : "Error during scoring";
+          const msg = e instanceof Error ? e.message : "Scoring failed. Try again.";
           setErrorMsg(msg);
           setStep("form");
           onError(msg);
@@ -200,13 +200,13 @@ export default function ScoreAccountsModal({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || "Failed to update accounts in database.");
+        throw new Error(data.error || "Couldn't save the scores. Try again.");
       }
 
       onComplete(data.updatedCount || results.length);
       onClose();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Error saving scores";
+      const msg = e instanceof Error ? e.message : "Couldn't save the scores. Try again.";
       setErrorMsg(msg);
       setStep("preview");
       onError(msg);
@@ -215,13 +215,13 @@ export default function ScoreAccountsModal({
 
   return (
     <Modal
-      title={step === "preview" ? "Scoring Results & Preview" : "Score Target Accounts with AI"}
+      title={step === "preview" ? "Review scores" : "Score accounts with AI"}
       subtitle={
         step === "form"
           ? `Evaluating ${companies.length} account${companies.length === 1 ? "" : "s"} against your Ideal Customer Profile.`
           : step === "scoring"
-          ? "Processing scoring with AI models..."
-          : `Review the calculated scores before applying them to your database.`
+          ? "Scoring your accounts…"
+          : `Review the scores before you apply them to your accounts.`
       }
       onClose={onClose}
       width={step === "preview" ? 780 : 560}
@@ -230,7 +230,7 @@ export default function ScoreAccountsModal({
           <>
             <GhostBtn onClick={onClose}>Cancel</GhostBtn>
             <PrimaryBtn onClick={handleStartScoring} busy={false}>
-              <Sparkles size={16} /> Start Scoring
+              <Sparkles size={16} /> Start scoring
             </PrimaryBtn>
           </>
         ) : step === "preview" ? (
@@ -239,7 +239,7 @@ export default function ScoreAccountsModal({
               <Download size={15} /> Download CSV
             </GhostBtn>
             <PrimaryBtn onClick={handleConfirmSubmit} busy={false}>
-              <Check size={16} /> Confirm & Update Accounts
+              <Check size={16} /> Apply scores
             </PrimaryBtn>
           </>
         ) : null
@@ -249,7 +249,7 @@ export default function ScoreAccountsModal({
         <div className="space-y-4">
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-[13px] text-slate-700">
             <span className="font-medium flex items-center gap-2">
-              <Building2 size={16} className="text-[#C94C1E]" /> Accounts to score:
+              <Building2 size={16} className="text-[#C94C1E]" /> Accounts to score
             </span>
             <span className="font-semibold text-slate-900 bg-white px-2.5 py-0.5 rounded-md border border-slate-200">
               {companies.length} account{companies.length === 1 ? "" : "s"} selected
@@ -257,8 +257,8 @@ export default function ScoreAccountsModal({
           </div>
 
           <Field
-            label="Target Profile Description *"
-            hint="Describe who you sell to, problems you solve, company sizes, and attributes of a high-intent buyer."
+            label="Target Profile description *"
+            hint="Describe who you sell to, the problems you solve, the company sizes you target and what a high-intent buyer looks like."
           >
             <textarea
               className="w-full h-24 px-3 py-2 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 resize-none"
@@ -269,7 +269,7 @@ export default function ScoreAccountsModal({
           </Field>
 
           <div className="grid grid-cols-1 @min-[400px]:grid-cols-2 gap-3.5">
-            <Field label="Your Company Name" hint="Used as your brand identity">
+            <Field label="Your company name" hint="Used to represent your brand">
               <input
                 className={inputCls}
                 value={companyName}
@@ -278,7 +278,7 @@ export default function ScoreAccountsModal({
               />
             </Field>
 
-            <Field label="Target Industry" hint="Comma-separated industries">
+            <Field label="Target industries" hint="Separate with commas">
               <input
                 className={inputCls}
                 value={targetIndustry}
@@ -296,11 +296,11 @@ export default function ScoreAccountsModal({
                 onChange={(e) => setEnrich(e.target.checked)}
                 className="w-4 h-4 rounded text-[#C94C1E] focus:ring-[#C94C1E]"
               />
-              <span>Crawl & enrich company website before scoring</span>
+              <span>Enrich from each company website before scoring</span>
             </label>
 
             <div className="flex items-center gap-2 text-[13px] text-slate-600">
-              <span>Threshold:</span>
+              <span>Fit threshold</span>
               <span className="font-semibold text-slate-900">{minScore}/100</span>
             </div>
           </div>
@@ -321,10 +321,10 @@ export default function ScoreAccountsModal({
             <Sparkles size={20} className="absolute inset-0 m-auto text-[#C94C1E]" />
           </div>
           <div className="space-y-1">
-            <h4 className="text-[16px] font-bold text-slate-900">AI Scoring in Progress</h4>
+            <h4 className="text-[16px] font-bold text-slate-900">Scoring in progress</h4>
             <p className="text-[13.5px] text-slate-500 max-w-sm">{progressMsg}</p>
           </div>
-          <span className="text-[11.5px] text-slate-400">Analyzing criteria against live company signals...</span>
+          <span className="text-[11.5px] text-slate-400">Matching each account against live company signals…</span>
         </div>
       )}
 
@@ -332,13 +332,13 @@ export default function ScoreAccountsModal({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2.5 text-[12.5px]">
             <span className="px-3 py-1 bg-slate-100 text-slate-700 rounded-lg font-medium">
-              Total Scored: <b>{results.length}</b>
+              Scored: <b>{results.length}</b>
             </span>
             <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-medium">
-              Passed Threshold: <b>{results.filter((r) => r.passed_threshold || (r.score && r.score >= minScore)).length}</b>
+              Above threshold: <b>{results.filter((r) => r.passed_threshold || (r.score && r.score >= minScore)).length}</b>
             </span>
             <span className="px-3 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg font-medium">
-              Avg Score:{" "}
+              Average score:{" "}
               <b>
                 {Math.round(
                   results.reduce((acc, curr) => acc + (curr.score || 0), 0) / (results.length || 1)
@@ -354,7 +354,7 @@ export default function ScoreAccountsModal({
                 <tr>
                   <th className="py-2.5 px-3">Company</th>
                   <th className="py-2.5 px-3">Domain</th>
-                  <th className="py-2.5 px-3">Fit Score</th>
+                  <th className="py-2.5 px-3">Fit score</th>
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 px-3">Reason</th>
                 </tr>
@@ -406,7 +406,7 @@ export default function ScoreAccountsModal({
           {step === "saving" && (
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-[13px] text-blue-700 flex items-center gap-2">
               <Loader2 size={16} className="animate-spin text-blue-600" />
-              <span>Updating account scores in database...</span>
+              <span>Saving account scores…</span>
             </div>
           )}
 

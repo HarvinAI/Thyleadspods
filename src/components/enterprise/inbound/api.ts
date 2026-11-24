@@ -19,11 +19,11 @@ export function useInbound<T>(actor: string, params: Record<string, string | num
       .then(async (r) => {
         const j = await r.json().catch(() => null);
         if (cancelled) return;
-        if (!r.ok || !j) { setError(j?.error || "Could not load data."); return; }
+        if (!r.ok || !j) { setError(j?.error || "Couldn't load data. Try again."); return; }
         setError("");
         setData(j as T);
       })
-      .catch(() => { if (!cancelled) setError("Could not load data. Check your connection and try again."); })
+      .catch(() => { if (!cancelled) setError("Couldn't load data. Check your connection and try again."); })
       .finally(() => { if (!cancelled) setLoadedKey(key); });
     return () => { cancelled = true; };
   }, [actor, key]);
@@ -34,8 +34,8 @@ export function usePost(actor: string) {
   return useCallback(async <T = Record<string, unknown>>(action: string, body: Record<string, unknown> = {}): Promise<T & { error?: string; errors?: string[] }> => {
     const r = await fetch("/api/inbound", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action, ...body }) }).catch(() => null);
     if (!r) return { error: "Network error. Check your connection and try again." } as T & { error?: string };
-    const j = await r.json().catch(() => ({ error: `Request failed (${r.status})` }));
-    if (!r.ok && !j.error) j.error = `Request failed (${r.status})`;
+    const j = await r.json().catch(() => ({ error: `Something went wrong (${r.status}). Try again.` }));
+    if (!r.ok && !j.error) j.error = `Something went wrong (${r.status}). Try again.`;
     return j;
   }, [actor]);
 }

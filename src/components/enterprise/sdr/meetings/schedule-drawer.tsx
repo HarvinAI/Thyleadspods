@@ -83,12 +83,12 @@ function validate(f: Form, slot: number): Errors {
   if (!f.industry.trim()) e.industry = "Choose an industry";
   if (!f.leadName.trim()) e.leadName = "Enter the lead's name";
   if (!f.title.trim()) e.title = "Enter the lead's title";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = f.email.trim() ? "Enter a valid email" : "Enter the lead's email";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = f.email.trim() ? "Enter a valid email address" : "Enter the lead's email";
   if (f.phone.trim() && !/^[0-9 ()+-]{6,30}$/.test(f.phone.trim())) e.phone = "Enter a valid phone number";
   if (!f.source) e.source = "Choose a source";
-  if (!f.aeEmail) e.aeEmail = "Select the AE who will take this meeting";
+  if (!f.aeEmail) e.aeEmail = "Choose the AE who will take this meeting";
   if (f.link.trim() && !/^https?:\/\/\S+$/i.test(f.link.trim())) e.link = "Enter a full link starting with https://";
-  if (!slot) e.slot = "Pick a time slot";
+  if (!slot) e.slot = "Choose a time slot";
   return e;
 }
 
@@ -279,7 +279,7 @@ export default function ScheduleDrawer({
         const el = document.getElementById(`sdr-mtg-${first}`);
         if (el) { scrollTo(el.parentElement); el.focus(); }
       }
-      toast("err", "Please fill in the highlighted fields");
+      toast("err", "Complete the highlighted fields.");
       return;
     }
     setConfirming(true);
@@ -313,27 +313,27 @@ export default function ScheduleDrawer({
       });
       const j = await r.json().catch(() => ({}));
       if (r.status === 409) {
-        toast("err", j.error || "That AE is already booked then — pick another slot");
+        toast("err", j.error || "That AE is already booked at this time. Choose another slot.");
         setSlot(0);
         setConfirming(false);
         setBusyTick((t) => t + 1);
         scrollTo(timeRef.current);
         return;
       }
-      if (!r.ok || !j.meeting) { toast("err", j.error || "Couldn't save the meeting. Please try again."); return; }
+      if (!r.ok || !j.meeting) { toast("err", j.error || "Couldn't save the meeting. Try again."); return; }
       const saved = toMeeting(j.meeting as ApiMeeting);
       onSaved(saved, mode);
       setConfirming(false);
       setDone(saved);
     } catch {
-      toast("err", "Network error — the meeting wasn't saved");
+      toast("err", "Network error. The meeting wasn't saved.");
     } finally {
       setSaving(false);
     }
   }
 
-  const title = mode === "create" ? "Schedule a New Meeting" : mode === "reschedule" ? "Reschedule Meeting" : "Edit Meeting";
-  const cta = mode === "create" ? "Create Meeting" : mode === "reschedule" ? "Reschedule" : "Save Changes";
+  const title = mode === "create" ? "Schedule a meeting" : mode === "reschedule" ? "Reschedule meeting" : "Edit meeting";
+  const cta = mode === "create" ? "Create meeting" : mode === "reschedule" ? "Reschedule" : "Save changes";
   const aeOptions = aes.map((a) => ({ value: a.email, label: a.name }));
   if (meeting && meeting.aeEmail && !aes.some((a) => a.email === meeting.aeEmail) && meeting.real) {
     aeOptions.push({ value: meeting.aeEmail, label: meeting.aeName || meeting.aeEmail });
@@ -353,8 +353,8 @@ export default function ScheduleDrawer({
               <CloseButton onClick={onClose} />
             </div>
             <div className="mt-5 pb-4 border-b border-slate-200 flex items-center justify-between gap-3 max-w-[760px]">
-              <Step n={1} label="Meeting Details" state={step === 1 ? "active" : "done"} onClick={() => scroller.current?.scrollTo({ top: 0, behavior: "smooth" })} />
-              <Step n={2} label="Find Time" state={step === 2 ? "active" : step > 2 ? "done" : "todo"} onClick={() => scrollTo(timeRef.current)} />
+              <Step n={1} label="Meeting details" state={step === 1 ? "active" : "done"} onClick={() => scroller.current?.scrollTo({ top: 0, behavior: "smooth" })} />
+              <Step n={2} label="Find a time" state={step === 2 ? "active" : step > 2 ? "done" : "todo"} onClick={() => scrollTo(timeRef.current)} />
               <Step n={3} label="Confirm" state={step === 3 ? "active" : "todo"} onClick={submit} />
             </div>
           </header>
@@ -366,7 +366,7 @@ export default function ScheduleDrawer({
                 Currently {meeting.at ? fmtLong(meeting.at, meeting.durationMin) : "unscheduled"}. Pick a new slot below.
               </div>
             )}
-            <h3 className="mt-5 text-[16px] font-bold text-slate-900">Account &amp; Prospect Details</h3>
+            <h3 className="mt-5 text-[16px] font-bold text-slate-900">Account and prospect</h3>
             {projects.length > 1 && (
               <div className="mt-3">
                 <FieldLabel required>Client workspace</FieldLabel>
@@ -375,7 +375,7 @@ export default function ScheduleDrawer({
             )}
             <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3.5">
               <div>
-                <FieldLabel required htmlFor="sdr-mtg-account">Account Name</FieldLabel>
+                <FieldLabel required htmlFor="sdr-mtg-account">Account name</FieldLabel>
                 <Combo id="sdr-mtg-account" inputRef={accountRef} value={form.account} onChange={(v) => set("account", v)} options={accountOptions} placeholder="e.g. Acme Corp" error={!!errors.account}
                   onPick={(v) => {
                     const hit = accountHits.find((h) => h.company === v);
@@ -390,7 +390,7 @@ export default function ScheduleDrawer({
                 <ErrorText>{errors.industry}</ErrorText>
               </div>
               <div>
-                <FieldLabel required htmlFor="sdr-mtg-leadName">Lead Name</FieldLabel>
+                <FieldLabel required htmlFor="sdr-mtg-leadName">Lead name</FieldLabel>
                 <input id="sdr-mtg-leadName" value={form.leadName} onChange={(e) => set("leadName", e.target.value)} placeholder="Full name"
                   className={cx(inputCls, errors.leadName ? "border-rose-400" : "border-slate-200")} />
                 <ErrorText>{errors.leadName}</ErrorText>
@@ -419,19 +419,19 @@ export default function ScheduleDrawer({
                 <ErrorText>{errors.source}</ErrorText>
               </div>
               <div>
-                <FieldLabel htmlFor="sdr-mtg-campaign">Campaign / Sequence</FieldLabel>
+                <FieldLabel htmlFor="sdr-mtg-campaign">Campaign or sequence</FieldLabel>
                 <Combo id="sdr-mtg-campaign" value={form.campaign} onChange={(v) => set("campaign", v)} options={campaignOptions} placeholder="e.g. Q3 Outbound" />
               </div>
             </div>
 
             <div className="mt-6">
               <div className="flex items-center gap-1.5 mb-2">
-                <h3 className="text-[16px] font-bold text-slate-900">Select AE<span className="text-rose-500"> *</span></h3>
+                <h3 className="text-[16px] font-bold text-slate-900">Choose an AE<span className="text-rose-500"> *</span></h3>
                 <span title="The account executive who will take this meeting. Only AEs in your company are listed." className="text-slate-400"><Info size={15} /></span>
               </div>
               {aeOptions.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-300 px-4 py-3.5 text-[13px] text-slate-600">
-                  No AEs in your workspace yet. <Link href="/profile?tab=aes" className="font-semibold text-[#C94C1E] hover:underline">Invite an AE</Link> to assign meetings.
+                  There are no AEs in your workspace yet. <Link href="/profile?tab=aes" className="font-semibold text-[#C94C1E] hover:underline">Invite an AE</Link> to assign meetings.
                 </div>
               ) : (
                 <Dropdown id="sdr-mtg-aeEmail" value={form.aeEmail} onChange={(v) => set("aeEmail", v)} options={aeOptions} placeholder="Choose an AE" error={!!errors.aeEmail}
@@ -453,16 +453,16 @@ export default function ScheduleDrawer({
             </div>
 
             <div className="mt-6">
-              <FieldLabel optional htmlFor="sdr-mtg-link">Meeting Link</FieldLabel>
+              <FieldLabel optional htmlFor="sdr-mtg-link">Meeting link</FieldLabel>
               <input id="sdr-mtg-link" value={form.link} onChange={(e) => set("link", e.target.value)} placeholder={linkPlaceholder}
                 className={cx(inputCls, errors.link ? "border-rose-400" : "border-slate-200")} />
               <ErrorText>{errors.link}</ErrorText>
             </div>
 
             <div className="mt-4">
-              <FieldLabel optional htmlFor="sdr-mtg-notes">Additional Notes</FieldLabel>
+              <FieldLabel optional htmlFor="sdr-mtg-notes">Additional notes</FieldLabel>
               <textarea id="sdr-mtg-notes" value={form.notes} maxLength={NOTES_MAX} rows={3} onChange={(e) => set("notes", e.target.value.slice(0, NOTES_MAX))}
-                placeholder="Add context for the AE (e.g., discussion points, prospect needs, etc.)"
+                placeholder="Add context for the AE, such as discussion points or prospect needs"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] resize-y" />
               <p className="text-right text-[11.5px] text-slate-400">{form.notes.length}/{NOTES_MAX}</p>
             </div>
@@ -470,7 +470,7 @@ export default function ScheduleDrawer({
 
             <div ref={timeRef} className="mt-6 lg:mt-5 pb-6 lg:min-h-0 lg:flex lg:flex-col">
               <div className="flex items-baseline justify-between gap-3 mb-2.5">
-                <h3 className="text-[16px] font-bold text-slate-900">Find a Time<span className="text-rose-500"> *</span></h3>
+                <h3 className="text-[16px] font-bold text-slate-900">Find a time<span className="text-rose-500"> *</span></h3>
                 {slot > 0 && <p className="text-[13px] text-slate-600"><span className="font-semibold text-slate-800">Selected:</span> {fmtLong(slot)}</p>}
               </div>
               <div className="h-[520px] lg:h-auto lg:flex-1 lg:min-h-0">
@@ -515,12 +515,12 @@ export default function ScheduleDrawer({
       </Portal>
 
       {confirming && (
-        <Modal onClose={() => !saving && setConfirming(false)} width={680} z={100} label="Confirm Meeting Details">
+        <Modal onClose={() => !saving && setConfirming(false)} width={680} z={100} label="Confirm meeting details">
           <div className="@container p-6">
             <div className="flex items-start gap-5">
               <span className="w-[76px] h-[76px] rounded-full bg-emerald-50 grid place-items-center text-emerald-600 shrink-0"><CalendarCheck2 size={34} strokeWidth={1.7} /></span>
               <div className="flex-1 min-w-0 pt-1">
-                <h3 className="text-[21px] font-bold text-slate-900">Confirm Meeting Details</h3>
+                <h3 className="text-[21px] font-bold text-slate-900">Confirm meeting details</h3>
                 <p className="text-[13.5px] text-slate-500 mt-1 leading-relaxed">Review the details below before {mode === "create" ? "scheduling" : "saving"}. The meeting will be added to your meetings list and assigned to {aeName || "the AE"}.</p>
               </div>
               <CloseButton onClick={() => !saving && setConfirming(false)} className="-mt-1 -mr-1" />
@@ -528,7 +528,7 @@ export default function ScheduleDrawer({
             <div className="mt-5 grid grid-cols-1 @min-[560px]:grid-cols-2 gap-3">
               <section className="rounded-xl border border-slate-200 px-4 py-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-[14.5px] font-bold text-slate-900">Account &amp; Prospect</h4>
+                  <h4 className="text-[14.5px] font-bold text-slate-900">Account and prospect</h4>
                   <button type="button" onClick={() => { setConfirming(false); setTimeout(() => { scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); accountRef.current?.focus(); }, 50); }}
                     className="text-[13px] font-semibold text-blue-600 hover:underline">Edit</button>
                 </div>
@@ -541,37 +541,37 @@ export default function ScheduleDrawer({
                   {form.phone && <span className="block text-[12.5px] font-normal text-slate-500">{form.phone}</span>}
                 </SummaryRow>
                 <SummaryRow icon={Send} label="Source">{form.source}</SummaryRow>
-                {form.campaign && <SummaryRow icon={Megaphone} label="Campaign / Sequence">{form.campaign}</SummaryRow>}
+                {form.campaign && <SummaryRow icon={Megaphone} label="Campaign or sequence">{form.campaign}</SummaryRow>}
               </section>
               <section className="rounded-xl border border-slate-200 px-4 py-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-[14.5px] font-bold text-slate-900">Meeting Details</h4>
+                  <h4 className="text-[14.5px] font-bold text-slate-900">Meeting details</h4>
                   <button type="button" onClick={() => { setConfirming(false); setTimeout(() => scrollTo(timeRef.current), 50); }}
                     className="text-[13px] font-semibold text-blue-600 hover:underline">Edit</button>
                 </div>
-                <SummaryRow icon={CalendarDays} label="Date & Time">{fmtLong(slot)}</SummaryRow>
+                <SummaryRow icon={CalendarDays} label="Date and time">{fmtLong(slot)}</SummaryRow>
                 <SummaryRow icon={Users} label="Assigned AE">
                   {aeName}
                   <span className="block text-[12.5px] font-normal text-slate-500">{ae?.title || "Account Executive"}</span>
                 </SummaryRow>
-                <SummaryRow icon={form.platform === "Phone Call" ? Phone : form.platform === "Other link" ? Globe2 : Video} label="Meeting Type">
-                  {form.platform === "Phone Call" ? "Phone Call" : `Video Call (${form.platform})`}
+                <SummaryRow icon={form.platform === "Phone Call" ? Phone : form.platform === "Other link" ? Globe2 : Video} label="Meeting type">
+                  {form.platform === "Phone Call" ? "Phone call" : `Video call (${form.platform})`}
                   {form.link.trim() ? <span className="block text-[12.5px] font-normal text-slate-500 break-all">{form.link.trim()}</span>
-                    : form.platform === "Google Meet" && !meeting?.link ? <span className="block text-[12.5px] font-normal text-slate-500">A Google Meet link will be generated</span> : null}
+                    : form.platform === "Google Meet" && !meeting?.link ? <span className="block text-[12.5px] font-normal text-slate-500">A Google Meet link will be created</span> : null}
                 </SummaryRow>
-                {form.notes.trim() && <SummaryRow icon={FileText} label="Additional Notes"><span className="font-medium whitespace-pre-wrap">{form.notes.trim()}</span></SummaryRow>}
+                {form.notes.trim() && <SummaryRow icon={FileText} label="Additional notes"><span className="font-medium whitespace-pre-wrap">{form.notes.trim()}</span></SummaryRow>}
               </section>
             </div>
             <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-emerald-50 border border-emerald-100 px-4 py-3 text-[13px] text-emerald-800">
               <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-px" />
-              <span>{aeName || "The AE"} will see this meeting in Harvin straight away. Calendar invites aren&apos;t sent automatically yet — share the meeting link with {form.leadName || "the prospect"}.</span>
+              <span>{aeName || "The AE"} will see this meeting in Harvin right away. Calendar invites aren&apos;t sent automatically yet, so share the meeting link with {form.leadName || "the prospect"}.</span>
             </div>
             <div className="mt-5 flex justify-end gap-3">
               <button type="button" disabled={saving} onClick={() => setConfirming(false)} className="h-11 px-7 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Back</button>
               <button type="button" disabled={saving} onClick={confirm}
                 className="h-11 px-6 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm inline-flex items-center gap-2 disabled:opacity-70">
                 {saving && <Loader2 size={16} className="animate-spin" />}
-                {mode === "create" ? "Confirm & Schedule" : mode === "reschedule" ? "Confirm & Reschedule" : "Save Changes"}
+                {mode === "create" ? "Confirm and schedule" : mode === "reschedule" ? "Confirm and reschedule" : "Save changes"}
               </button>
             </div>
           </div>
@@ -579,12 +579,12 @@ export default function ScheduleDrawer({
       )}
 
       {done && (
-        <Modal onClose={onClose} width={540} z={100} label="Meeting Scheduled">
+        <Modal onClose={onClose} width={540} z={100} label="Meeting scheduled">
           <div className="relative px-8 pt-8 pb-7 text-center">
             <CloseButton onClick={onClose} className="absolute right-4 top-4" />
             <Confetti />
             <span className="relative mx-auto w-[96px] h-[96px] rounded-full bg-emerald-50 grid place-items-center text-emerald-600"><CalendarCheck2 size={44} strokeWidth={1.6} /></span>
-            <h3 className="mt-5 text-[26px] font-bold text-slate-900 tracking-tight">{mode === "create" ? "Meeting Scheduled!" : mode === "reschedule" ? "Meeting Rescheduled!" : "Meeting Updated!"}</h3>
+            <h3 className="mt-5 text-[26px] font-bold text-slate-900 tracking-tight">{mode === "create" ? "Meeting scheduled" : mode === "reschedule" ? "Meeting rescheduled" : "Meeting updated"}</h3>
             <p className="mt-1.5 text-[14.5px] text-slate-600 leading-relaxed">
               Your meeting with {done.prospect}{done.company ? ` from ${done.company}` : ""} has been {mode === "edit" ? "updated" : "added to your meetings list"}.
             </p>
@@ -596,8 +596,8 @@ export default function ScheduleDrawer({
               {done.link && done.real && <p className="flex items-start gap-3 text-[14px] text-slate-800 min-w-0"><Link2 size={17} className="text-slate-500 shrink-0 mt-0.5" /><span className="break-all">{done.link}</span></p>}
             </div>
             <div className="mt-6 flex justify-center gap-3">
-              <button type="button" onClick={() => { onView(done.key); onClose(); }} className="h-11 w-40 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-800 hover:bg-slate-50">View Meeting</button>
-              <button type="button" onClick={onClose} className="h-11 w-44 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm">Back to Meetings</button>
+              <button type="button" onClick={() => { onView(done.key); onClose(); }} className="h-11 w-40 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-800 hover:bg-slate-50">View meeting</button>
+              <button type="button" onClick={onClose} className="h-11 w-44 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm">Back to meetings</button>
             </div>
           </div>
         </Modal>

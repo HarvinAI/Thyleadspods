@@ -66,7 +66,7 @@ export default function NotificationBell() {
           <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
             <span className="text-[13.5px] font-semibold text-slate-900">Notifications</span>
             {unread > 0 && (
-              <button type="button" onClick={() => void markAll()} className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#C94C1E] hover:underline"><Check size={12} /> Mark all read</button>
+              <button type="button" onClick={() => void markAll()} className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#C94C1E] hover:underline"><Check size={12} /> Mark all as read</button>
             )}
           </div>
           <div className="max-h-[360px] overflow-y-auto divide-y divide-slate-100">

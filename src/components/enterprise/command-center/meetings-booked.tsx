@@ -41,9 +41,9 @@ const KPI_STYLE: Record<string, { icon: LucideIcon; bg: string; fg: string }> = 
 };
 
 const PRESET_TABS: Array<{ key: RangePreset; label: string }> = [
-  { key: "this-week", label: "This Week" },
-  { key: "last-30", label: "This Month" },
-  { key: "last-90", label: "This Quarter" },
+  { key: "this-week", label: "This week" },
+  { key: "last-30", label: "This month" },
+  { key: "last-90", label: "This quarter" },
 ];
 
 function Panel({ title, action, children, className = "" }: {
@@ -199,7 +199,7 @@ function BarList({ rows, tones }: {
           </span>
         </div>
       ))}
-      {rows.length === 0 && <p className="text-sm text-slate-400">Nothing to show for this period.</p>}
+      {rows.length === 0 && <p className="text-sm text-slate-400">No data for this period.</p>}
     </div>
   );
 }
@@ -239,14 +239,14 @@ export default function MeetingsBooked() {
       else qs.set("preset", preset);
       const res = await fetch(`/api/command-center/meetings-booked?${qs.toString()}`, { cache: "no-store" });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Could not load this breakdown");
+      if (!res.ok) throw new Error(json.error || "Couldn't load this report. Try again.");
       setData(json as MeetingsBookedPayload);
       if (json.range.from !== range.from || json.range.to !== range.to) {
         setRange({ from: json.range.from, to: json.range.to });
       }
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load this breakdown");
+      setError(e instanceof Error ? e.message : "Couldn't load this report. Try again.");
     } finally {
       setBusy(false);
     }
@@ -294,16 +294,16 @@ export default function MeetingsBooked() {
           <p className="text-[13px] text-slate-400 mb-1.5">
             <Link href="/" className="hover:text-[#C94C1E] transition-colors">Command Center</Link>
             <span className="mx-1.5">›</span>
-            <span className="text-slate-600 font-medium">Meetings Booked</span>
+            <span className="text-slate-600 font-medium">Meetings booked</span>
           </p>
           <div className="flex items-center gap-3">
             <span className="grid place-items-center w-12 h-12 rounded-2xl bg-blue-50">
               <CalendarDays size={22} className="text-blue-500" />
             </span>
             <div>
-              <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Meetings Booked</h1>
+              <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Meetings booked</h1>
               <p className="text-sm text-slate-500 mt-0.5">
-                Detailed breakdown, trends and insights for meetings booked by your SDR team.
+                Trends, breakdowns and insights for meetings your SDR team books.
               </p>
             </div>
           </div>
@@ -316,7 +316,7 @@ export default function MeetingsBooked() {
             disabled={!data}
             className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl shadow-sm hover:border-slate-300 disabled:opacity-50 transition-colors"
           >
-            <Download size={15} /> Export
+            <Download size={15} /> Export CSV
           </button>
           <div className="flex items-center gap-2">
             <div className="flex items-center bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
@@ -345,7 +345,7 @@ export default function MeetingsBooked() {
         </div>
       )}
 
-      {!data && !error && <PageLoader label="Building the breakdown" size="sm" />}
+      {!data && !error && <PageLoader label="Loading report" size="sm" />}
 
       {data && (
         <>
@@ -377,12 +377,12 @@ export default function MeetingsBooked() {
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-stretch">
             <div className="xl:col-span-2">
               <Panel
-                title="Meetings Booked Trend"
+                title="Meetings booked trend"
                 action={
                   <div className="flex items-center gap-3 text-[11px] text-slate-500">
                     <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-blue-500" /> Booked</span>
                     <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-blue-200" /> Target</span>
-                    <span className="inline-flex items-center gap-1.5"><span className="w-3 h-0.5 bg-slate-900" /> Replied → meeting</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="w-3 h-0.5 bg-slate-900" /> Reply-to-meeting rate</span>
                   </div>
                 }
               >
@@ -391,7 +391,7 @@ export default function MeetingsBooked() {
             </div>
 
             <Panel
-              title="AI Insights"
+              title="AI insights"
               action={<Sparkles size={16} className="text-violet-400" />}
             >
               <div className="flex-1 flex flex-col justify-between gap-2.5">
@@ -416,8 +416,8 @@ export default function MeetingsBooked() {
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-stretch">
             <Panel
-              title="Meetings Booked by SDR"
-              action={<Link href="/members" className="text-sm font-medium text-blue-600 hover:text-blue-700">View Team</Link>}
+              title="Meetings booked by SDR"
+              action={<Link href="/members" className="text-sm font-medium text-blue-600 hover:text-blue-700">View team</Link>}
             >
               <div className="overflow-x-auto">
                 <table className="w-full text-[13px]">
@@ -427,7 +427,7 @@ export default function MeetingsBooked() {
                       <th className="text-right font-semibold py-2 px-2">Target</th>
                       <th className="text-right font-semibold py-2 px-2">Booked</th>
                       <th className="text-right font-semibold py-2 px-2">% to target</th>
-                      <th className="text-right font-semibold py-2">vs prev</th>
+                      <th className="text-right font-semibold py-2">Vs. prev.</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
@@ -463,8 +463,8 @@ export default function MeetingsBooked() {
             </Panel>
 
             <Panel
-              title="Meetings Booked by Campaign"
-              action={<Link href="/campaigns" className="text-sm font-medium text-blue-600 hover:text-blue-700">View Campaigns</Link>}
+              title="Meetings booked by campaign"
+              action={<Link href="/campaigns" className="text-sm font-medium text-blue-600 hover:text-blue-700">View campaigns</Link>}
             >
               <div className="overflow-x-auto">
                 <table className="w-full text-[13px]">
@@ -489,19 +489,19 @@ export default function MeetingsBooked() {
                       </tr>
                     ))}
                     {data.byCampaign.length === 0 && (
-                      <tr><td colSpan={3} className="py-6 text-center text-slate-400">No meetings to attribute yet.</td></tr>
+                      <tr><td colSpan={3} className="py-6 text-center text-slate-400">No meetings attributed yet.</td></tr>
                     )}
                   </tbody>
                 </table>
               </div>
               <p className="mt-3 text-[11px] text-slate-400">
-                Attributed through the account the meeting was booked at, and the campaigns it was worked in.
+                Attributed by the meeting&apos;s account and the campaigns that account was in.
               </p>
             </Panel>
 
             <Panel
-              title="Meetings by Source"
-              action={<Link href="/campaigns" className="text-sm font-medium text-blue-600 hover:text-blue-700">View Lead Flow</Link>}
+              title="Meetings by source"
+              action={<Link href="/campaigns" className="text-sm font-medium text-blue-600 hover:text-blue-700">View lead flow</Link>}
             >
               <div className="flex-1 flex items-center">
                 <SourceDonut rows={data.bySource} total={sourceTotal} />
@@ -511,8 +511,8 @@ export default function MeetingsBooked() {
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-stretch">
             <Panel
-              title="Top Performing Accounts"
-              action={<Link href="/master-accounts" className="text-sm font-medium text-blue-600 hover:text-blue-700">View Accounts</Link>}
+              title="Top accounts"
+              action={<Link href="/master-accounts" className="text-sm font-medium text-blue-600 hover:text-blue-700">View accounts</Link>}
             >
               <div className="overflow-x-auto">
                 <table className="w-full text-[13px]">
@@ -546,8 +546,8 @@ export default function MeetingsBooked() {
             </Panel>
 
             <Panel
-              title="Meeting Quality (Post-Booking)"
-              action={<Link href="/master-meetings" className="text-sm font-medium text-blue-600 hover:text-blue-700">View Handoffs</Link>}
+              title="Meeting quality after booking"
+              action={<Link href="/master-meetings" className="text-sm font-medium text-blue-600 hover:text-blue-700">View handoffs</Link>}
             >
               <BarList
                 rows={data.quality.map((q) => ({ label: q.label, value: q.value, share: q.share }))}
@@ -556,16 +556,16 @@ export default function MeetingsBooked() {
             </Panel>
 
             <Panel
-              title="No-Show / Rejection Reasons"
-              action={<Link href="/master-meetings" className="text-sm font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap">AE Feedback</Link>}
+              title="No-show and rejection reasons"
+              action={<Link href="/master-meetings" className="text-sm font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap">AE feedback</Link>}
             >
               <BarList
                 rows={data.reasons.map((r) => ({ label: r.label, value: r.count, share: r.share }))}
                 tones={["#ef4444", "#f87171", "#8b5cf6", "#c4b5fd", "#94a3b8", "#cbd5e1"]}
               />
               <p className="mt-3 text-[11px] text-slate-400">
-                {data.lostTotal} meeting{data.lostTotal === 1 ? "" : "s"} did not convert in this period. Reasons come from the
-                remarks the team recorded on the meeting.
+                {data.lostTotal} meeting{data.lostTotal === 1 ? "" : "s"} didn&apos;t convert in this period. Reasons come from the
+                remarks your team recorded on each meeting.
               </p>
             </Panel>
           </div>

@@ -24,31 +24,31 @@ type Conf = {
 const CONF: Record<SdrChannel, Conf> = {
   linkedin: {
     kpis: [
-      { label: "Active Campaigns", icon: Users, tone: "bg-blue-50", fg: "text-blue-600" },
-      { label: "Invites Sent", icon: Send, tone: "bg-rose-50", fg: "text-rose-500" },
-      { label: "Connections Accepted", icon: Users, tone: "bg-emerald-50", fg: "text-emerald-600" },
-      { label: "Message Replies", icon: MessageCircle, tone: "bg-blue-50", fg: "text-blue-600" },
-      { label: "Interested Leads", icon: Trophy, tone: "bg-amber-50", fg: "text-amber-500" },
+      { label: "Active campaigns", icon: Users, tone: "bg-blue-50", fg: "text-blue-600" },
+      { label: "Invites sent", icon: Send, tone: "bg-rose-50", fg: "text-rose-500" },
+      { label: "Connections accepted", icon: Users, tone: "bg-emerald-50", fg: "text-emerald-600" },
+      { label: "Message replies", icon: MessageCircle, tone: "bg-blue-50", fg: "text-blue-600" },
+      { label: "Interested leads", icon: Trophy, tone: "bg-amber-50", fg: "text-amber-500" },
     ],
-    series: ["Invites Sent", "Accepted", "Replies", "Interested"],
-    funnel: ["Invites Sent", "Connections Accepted", "Message Replies", "Interested Leads"],
-    table: ["Invites Sent", "Accepted", "Replies", "Interested", "Acceptance Rate"],
-    topTitle: "Top Engaging Messages",
+    series: ["Invites sent", "Accepted", "Replies", "Interested"],
+    funnel: ["Invites sent", "Connections accepted", "Message replies", "Interested leads"],
+    table: ["Invites sent", "Accepted", "Replies", "Interested", "Acceptance rate"],
+    topTitle: "Top messages",
     topEmpty: "Message-level reply data appears once your LinkedIn sequences collect replies.",
   },
   email: {
     kpis: [
-      { label: "Active Campaigns", icon: Mail, tone: "bg-orange-50", fg: "text-[#C94C1E]" },
-      { label: "Emails Sent", icon: Send, tone: "bg-blue-50", fg: "text-blue-600" },
+      { label: "Active campaigns", icon: Mail, tone: "bg-orange-50", fg: "text-[#C94C1E]" },
+      { label: "Emails sent", icon: Send, tone: "bg-blue-50", fg: "text-blue-600" },
       { label: "Replies", icon: Reply, tone: "bg-emerald-50", fg: "text-emerald-600" },
-      { label: "Positive Replies", icon: Smile, tone: "bg-violet-50", fg: "text-violet-600" },
-      { label: "Meetings Booked", icon: CalendarCheck, tone: "bg-amber-50", fg: "text-amber-500" },
+      { label: "Positive replies", icon: Smile, tone: "bg-violet-50", fg: "text-violet-600" },
+      { label: "Meetings booked", icon: CalendarCheck, tone: "bg-amber-50", fg: "text-amber-500" },
     ],
     series: ["Sent", "Opened", "Replied", "Bounced"],
-    funnel: ["Emails Sent", "Opened", "Replied", "Positive Replies", "Meetings Booked"],
-    table: ["Sent", "Opened", "Replies", "Positive", "Reply Rate"],
-    topTitle: "Top Performing Templates",
-    topEmpty: "Step-level reply data appears once your sequences start collecting replies.",
+    funnel: ["Emails sent", "Opened", "Replied", "Positive replies", "Meetings booked"],
+    table: ["Sent", "Opened", "Replies", "Positive", "Reply rate"],
+    topTitle: "Top templates",
+    topEmpty: "Step-level reply data appears once your sequences collect replies.",
   },
 };
 
@@ -111,7 +111,7 @@ function Funnel({ stages }: { stages: Array<{ label: string; value: number; colo
                 ) : (
                   <>
                     <span className="w-16 text-right text-[14px] font-bold text-slate-900 tabular-nums">{i === 0 ? "100%" : pct(s.value, prev)}</span>
-                    <span className="w-14 text-right text-[11.5px] text-slate-500">{i === 0 ? "start" : "of prev."}</span>
+                    <span className="w-14 text-right text-[11.5px] text-slate-500">{i === 0 ? "start" : "of prior"}</span>
                   </>
                 )}
               </div>
@@ -185,11 +185,11 @@ export default function CampaignDashboard({ channel, data, demo, tab, onTab, onA
   const conf = CONF[channel];
   const r = data.range;
   const tabs: Array<{ key: DashTab; label: string }> = [
-    { key: "trend", label: "Performance Trend" },
-    { key: "funnel", label: "Funnel Overview" },
-    { key: "campaigns", label: "Campaign Performance" },
+    { key: "trend", label: "Performance trend" },
+    { key: "funnel", label: "Funnel" },
+    { key: "campaigns", label: "Campaign performance" },
     { key: "top", label: conf.topTitle },
-    { key: "steps", label: "Step Analytics" },
+    { key: "steps", label: "Step analytics" },
   ];
   const steps = data.steps || [];
   const active = data.campaigns.filter((c) => c.status === "active").length;
@@ -228,7 +228,7 @@ export default function CampaignDashboard({ channel, data, demo, tab, onTab, onA
       <table className="w-full text-[13px]">
         <thead>
           <tr className="text-left text-[12.5px] text-slate-500 bg-slate-50/70 border-y border-slate-100">
-            <th className="px-5 py-2.5 font-semibold">Campaign Name</th>
+            <th className="px-5 py-2.5 font-semibold">Campaign</th>
             <th className="px-3 py-2.5 font-semibold">Status</th>
             {conf.table.map((h) => <th key={h} className="px-3 py-2.5 font-semibold whitespace-nowrap">{h}</th>)}
             <th className="px-3 py-2.5" />
@@ -257,10 +257,10 @@ export default function CampaignDashboard({ channel, data, demo, tab, onTab, onA
       <table className="w-full text-[13px]">
         <thead>
           <tr className="text-left text-[12.5px] text-slate-500 bg-slate-50/70 border-y border-slate-100">
-            <th className="px-5 py-2.5 font-semibold">{channel === "linkedin" ? "Message Preview" : "Template / Subject"}</th>
+            <th className="px-5 py-2.5 font-semibold">{channel === "linkedin" ? "Message preview" : "Template or subject"}</th>
             <th className="px-3 py-2.5 font-semibold">Campaign</th>
             <th className="px-3 py-2.5 font-semibold">Replies</th>
-            <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Reply Rate</th>
+            <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Reply rate</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -289,15 +289,15 @@ export default function CampaignDashboard({ channel, data, demo, tab, onTab, onA
               <>
                 <th className="px-3 py-2.5 font-semibold">Accepted</th>
                 <th className="px-3 py-2.5 font-semibold">Replies</th>
-                <th className="px-5 py-2.5 font-semibold whitespace-nowrap">Acceptance / Reply Rate</th>
+                <th className="px-5 py-2.5 font-semibold whitespace-nowrap">Acceptance or reply rate</th>
               </>
             ) : (
               <>
                 <th className="px-3 py-2.5 font-semibold">Opened</th>
                 <th className="px-3 py-2.5 font-semibold">Replies</th>
                 <th className="px-3 py-2.5 font-semibold">Bounced</th>
-                <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Open Rate</th>
-                <th className="px-5 py-2.5 font-semibold whitespace-nowrap">Reply Rate</th>
+                <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Open rate</th>
+                <th className="px-5 py-2.5 font-semibold whitespace-nowrap">Reply rate</th>
               </>
             )}
           </tr>
@@ -391,7 +391,7 @@ export default function CampaignDashboard({ channel, data, demo, tab, onTab, onA
           </div>
         )}
       </section>
-      {demo && <DemoNote>Sample data — your dashboard fills in once your campaigns start sending.</DemoNote>}
+      {demo && <DemoNote>Sample data. Your dashboard populates once your campaigns start sending.</DemoNote>}
     </>
   );
 }

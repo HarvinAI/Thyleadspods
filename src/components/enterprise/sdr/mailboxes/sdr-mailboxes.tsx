@@ -100,7 +100,7 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
       <div className={cx("fixed z-[81] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-h-[85vh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200", wide ? "max-w-3xl" : "max-w-md")}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <h3 className="text-[16px] font-bold text-slate-900">{title}</h3>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>
         </div>
         <div className="p-6">{children}</div>
       </div>
@@ -172,9 +172,9 @@ export default function SdrMailboxes() {
     try {
       const r = await fetch(`/api/sdr/mailboxes?${params()}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setError(j.error || "Could not load mailboxes"); return; }
+      if (!r.ok) { setError(j.error || "Couldn't load mailboxes. Try again."); return; }
       setData(j as Resp); setError("");
-    } catch { setError("Could not load mailboxes"); }
+    } catch { setError("Couldn't load mailboxes. Check your connection and try again."); }
   }, [actor, params]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setSelected(new Set()); }, [status, provider, domain, owner, q, page]);
@@ -195,7 +195,7 @@ export default function SdrMailboxes() {
     try {
       const r = await fetch(`/api/sdr/mailboxes?${params({ export: "1", page: "1" })}`, { cache: "no-store" });
       const j = await r.json();
-      if (!r.ok) { say(j.error || "Export failed", true); return; }
+      if (!r.ok) { say(j.error || "Couldn't export mailboxes. Try again.", true); return; }
       const list: Mailbox[] = (j.exportRows || []).filter((m: Mailbox) => !only || only.has(m.id));
       const head = ["Mailbox", "Provider", "Domain", "Health", "Issue", "Sent today", "Daily limit", "Sent (7D)", "Reply rate", "Owner", "Campaigns", "Last sync"];
       const body = list.map((m) => [m.email, PROVIDER_LABEL[m.provider], m.domain, m.health, m.issue, m.sentToday, m.dailyLimit, m.sent7d, `${m.replyRate}%`, m.owner, m.campaigns, m.lastSync || ""]);
@@ -204,7 +204,7 @@ export default function SdrMailboxes() {
       const a = document.createElement("a");
       a.href = url; a.download = "mailboxes.csv"; a.click();
       URL.revokeObjectURL(url);
-    } catch { say("Export failed", true); }
+    } catch { say("Couldn't export mailboxes. Try again.", true); }
   }
 
   async function remove(m: Mailbox) {
@@ -212,10 +212,10 @@ export default function SdrMailboxes() {
     try {
       const r = await fetch(`/api/enterprise/mailboxes?actor=${encodeURIComponent(actor)}&id=${encodeURIComponent(m.id)}`, { method: "DELETE" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { say(j.error || "Could not remove that mailbox", true); return; }
+      if (!r.ok) { say(j.error || "Couldn't remove the mailbox. Try again.", true); return; }
       say(`${m.email} removed`);
       void load();
-    } catch { say("Network error — nothing was removed", true); }
+    } catch { say("Network error. The mailbox wasn't removed.", true); }
   }
 
   async function removeSelected() {
@@ -226,13 +226,13 @@ export default function SdrMailboxes() {
       if (!r || !r.ok) failed += 1;
     }
     setSelected(new Set());
-    say(failed ? `${failed} mailbox${failed === 1 ? "" : "es"} could not be removed` : `${list.length} mailbox${list.length === 1 ? "" : "es"} removed`, failed > 0);
+    say(failed ? `${failed} mailbox${failed === 1 ? "" : "es"} couldn't be removed` : `${list.length} mailbox${list.length === 1 ? "" : "es"} removed`, failed > 0);
     void load();
   }
 
   async function copy(text: string) {
     setMenu("");
-    try { await navigator.clipboard.writeText(text); say("Address copied"); } catch { say("Could not copy", true); }
+    try { await navigator.clipboard.writeText(text); say("Address copied"); } catch { say("Couldn't copy the address", true); }
   }
 
   async function requestMailboxes() {
@@ -243,9 +243,9 @@ export default function SdrMailboxes() {
         body: JSON.stringify({ actor, action: "request", count: buyCount, provider: buyProvider, note: buyNote }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setBuyErr(j.error || "Could not send the request"); setBuyState("idle"); return; }
+      if (!r.ok) { setBuyErr(j.error || "Couldn't send the request. Try again."); setBuyState("idle"); return; }
       setBuyState("done");
-    } catch { setBuyErr("Network error — the request was not sent"); setBuyState("idle"); }
+    } catch { setBuyErr("Network error. Your request wasn't sent."); setBuyState("idle"); }
   }
 
   const removable = rows.filter((m) => selected.has(m.id) && !m.isPrimary).length;
@@ -257,16 +257,16 @@ export default function SdrMailboxes() {
           <span className="w-14 h-14 rounded-2xl bg-orange-50 border border-orange-100 text-[#C94C1E] grid place-items-center shrink-0"><Mail size={27} strokeWidth={1.8} /></span>
           <div className="min-w-0">
             <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Mailboxes</h1>
-            <p className="text-[15px] text-slate-500 mt-0.5">Connect, manage and monitor your sending mailboxes across campaigns.</p>
+            <p className="text-[15px] text-slate-500 mt-0.5">Connect sending mailboxes and monitor health and deliverability.</p>
           </div>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
           <button type="button" onClick={() => setManage(true)} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm">
-            <Plus size={17} />Add Mailbox
+            <Plus size={17} />Add mailbox
           </button>
           <button type="button" onClick={() => { setBuyState("idle"); setBuyErr(""); setBuy(true); }}
             className="inline-flex items-center gap-2 h-11 px-5 rounded-xl border border-[#C94C1E] bg-white text-[#C94C1E] text-[14px] font-semibold hover:bg-[#FEF3EE]">
-            <ShoppingCart size={17} />Buy Mailboxes
+            <ShoppingCart size={17} />Buy mailboxes
           </button>
         </div>
       </div>
@@ -274,7 +274,7 @@ export default function SdrMailboxes() {
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-700">{error}</div>}
 
       <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
-        <Stat icon={Mail} iconCls="bg-orange-50 text-[#C94C1E]" label="Total Mailboxes" value={total} active={status === "All statuses" && !q && domain === "All domains" && provider === "All providers"}
+        <Stat icon={Mail} iconCls="bg-orange-50 text-[#C94C1E]" label="Total mailboxes" value={total} active={status === "All statuses" && !q && domain === "All domains" && provider === "All providers"}
           onClick={() => { setStatus("All statuses"); setProvider("All providers"); setDomain("All domains"); setSearch(""); setQ(""); setPage(1); }}
           sub={stats && stats.totalDelta !== 0
             ? <span className={cx("inline-flex items-center gap-1 font-semibold", stats.totalDelta > 0 ? "text-emerald-600" : "text-rose-600")}><ArrowUp size={12} className={stats.totalDelta < 0 ? "rotate-180" : ""} />{Math.abs(stats.totalDelta)}% from last week</span>
@@ -287,8 +287,8 @@ export default function SdrMailboxes() {
 
       <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1100px]:grid-cols-3 gap-5 mb-5">
         <section className="@container bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
-          <h3 className="text-[16px] font-bold text-slate-900">Mailbox Health</h3>
-          <p className="text-[13px] text-slate-500 mt-0.5">Overall health distribution across all mailboxes.</p>
+          <h3 className="text-[16px] font-bold text-slate-900">Mailbox health</h3>
+          <p className="text-[13px] text-slate-500 mt-0.5">Health distribution across all mailboxes.</p>
           <div className="flex flex-col @min-[380px]:flex-row items-center gap-6 mt-4">
             <Donut size={160} thickness={22} center={total} sub="Mailboxes" segments={(Object.keys(HEALTH_COLOR) as Health[]).map((h) => ({ value: healthCount[h], color: HEALTH_COLOR[h] }))} />
             <div className="flex-1 w-full min-w-0">
@@ -297,7 +297,7 @@ export default function SdrMailboxes() {
           </div>
         </section>
         <section className="@container bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
-          <h3 className="text-[16px] font-bold text-slate-900">Provider Mix</h3>
+          <h3 className="text-[16px] font-bold text-slate-900">Provider mix</h3>
           <p className="text-[13px] text-slate-500 mt-0.5">Mailboxes by email provider.</p>
           <div className="flex flex-col @min-[380px]:flex-row items-center gap-6 mt-4">
             <Donut size={160} thickness={22} center={total} sub="Mailboxes" segments={[
@@ -305,9 +305,9 @@ export default function SdrMailboxes() {
             ]} />
             <div className="flex-1 w-full min-w-0">
               <Legend items={[
-                { label: "Google / Gmail", color: "#EF4444", value: `${prov.google} (${pct(prov.google)}%)` },
+                { label: "Google", color: "#EF4444", value: `${prov.google} (${pct(prov.google)}%)` },
                 { label: "Microsoft", color: "#3B82F6", value: `${prov.microsoft} (${pct(prov.microsoft)}%)` },
-                { label: "Other / Custom", color: "#A855F7", value: `${prov.custom} (${pct(prov.custom)}%)` },
+                { label: "Other", color: "#A855F7", value: `${prov.custom} (${pct(prov.custom)}%)` },
               ]} />
             </div>
           </div>
@@ -315,7 +315,7 @@ export default function SdrMailboxes() {
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0 @min-[820px]:col-span-2 @min-[1250px]:col-span-1">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="text-[16px] font-bold text-slate-900">Sending Activity</h3>
+              <h3 className="text-[16px] font-bold text-slate-900">Sending activity</h3>
               <p className="text-[13px] text-slate-500 mt-0.5">Total emails sent from your mailboxes.</p>
             </div>
             <SelectPill value={range} options={RANGES} onChange={setRange} width={136} />
@@ -333,7 +333,7 @@ export default function SdrMailboxes() {
           ) : (
             <div className="h-[200px] grid place-items-center text-center rounded-xl bg-slate-50/70 border border-dashed border-slate-200">
               <div>
-                <p className="text-[13.5px] font-semibold text-slate-700">No sends in this window</p>
+                <p className="text-[13.5px] font-semibold text-slate-700">No emails sent in this period</p>
                 <p className="text-[12.5px] text-slate-500 mt-1">Activity appears once your mailboxes send from a campaign.</p>
               </div>
             </div>
@@ -343,7 +343,7 @@ export default function SdrMailboxes() {
 
       <section className="@container bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
         <div className="flex items-center gap-2.5 flex-wrap px-5 pt-5 pb-3">
-          <SearchBox placeholder="Search mailboxes by email, domain or owner..." value={search} onChange={setSearch} className="flex-1 min-w-[240px]" />
+          <SearchBox placeholder="Search by email, domain or owner..." value={search} onChange={setSearch} className="flex-1 min-w-[240px]" />
           <SelectPill value={status} options={["All statuses", "Healthy", "Issues", "Banned", "Unassigned"]} onChange={(v) => { setStatus(v); setPage(1); }} width={140} />
           <SelectPill value={provider} options={["All providers", "Google", "Microsoft", "Custom"]} onChange={(v) => { setProvider(v); setPage(1); }} width={140} />
           <SelectPill value={owner} options={["All SDRs", ...(data ? [data.me.name] : [])]} onChange={(v) => { setOwner(v); setPage(1); }} width={140} />
@@ -371,9 +371,9 @@ export default function SdrMailboxes() {
                 <th className="pl-5 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={rows.length > 0 && rows.every((m) => selected.has(m.id))}
                   onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const m of rows) { if (e.target.checked) n.add(m.id); else n.delete(m.id); } return n; })} /></th>
                 <th className="px-3 py-3">Mailbox</th><th className="px-3 py-3">Provider</th><th className="px-3 py-3">Domain</th>
-                <th className="px-3 py-3">Health Status</th><th className="px-3 py-3">Daily Limit</th><th className="px-3 py-3">Sent (7D)</th>
-                <th className="px-3 py-3">Reply Rate</th><th className="px-3 py-3">Owner</th><th className="px-3 py-3 text-center">Campaigns</th>
-                <th className="px-3 py-3">Last Sync</th><th className="px-3 pr-5 py-3 text-right">Actions</th>
+                <th className="px-3 py-3">Health</th><th className="px-3 py-3">Daily limit</th><th className="px-3 py-3">Sent (7d)</th>
+                <th className="px-3 py-3">Reply rate</th><th className="px-3 py-3">Owner</th><th className="px-3 py-3 text-center">Campaigns</th>
+                <th className="px-3 py-3">Last sync</th><th className="px-3 pr-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -382,9 +382,9 @@ export default function SdrMailboxes() {
               ))}
               {data && rows.length === 0 && (
                 <tr><td colSpan={12} className="px-5 py-12 text-center">
-                  <p className="text-[14px] font-semibold text-slate-800">{total === 0 ? "No mailboxes connected yet" : "No mailboxes match these filters"}</p>
+                  <p className="text-[14px] font-semibold text-slate-800">{total === 0 ? "No mailboxes connected yet" : "No mailboxes match your filters"}</p>
                   {total === 0
-                    ? <button type="button" onClick={() => setManage(true)} className="mt-3 inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#C94C1E] text-white text-[13px] font-semibold"><Plus size={15} />Add Mailbox</button>
+                    ? <button type="button" onClick={() => setManage(true)} className="mt-3 inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#C94C1E] text-white text-[13px] font-semibold"><Plus size={15} />Add mailbox</button>
                     : <button type="button" onClick={() => { setStatus("All statuses"); setProvider("All providers"); setOwner("All SDRs"); setDomain("All domains"); setSearch(""); setQ(""); }} className="mt-2 text-[13px] font-semibold text-[#C94C1E] hover:underline">Clear filters</button>}
                 </td></tr>
               )}
@@ -471,17 +471,17 @@ export default function SdrMailboxes() {
       )}
 
       {buy && (
-        <Modal title="Buy Mailboxes" onClose={() => setBuy(false)}>
+        <Modal title="Buy mailboxes" onClose={() => setBuy(false)}>
           {buyState === "done" ? (
             <div className="text-center py-2">
               <span className="mx-auto w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 grid place-items-center mb-3"><Check size={24} /></span>
               <p className="text-[15px] font-bold text-slate-900">Request sent</p>
-              <p className="text-[13.5px] text-slate-600 mt-1.5">Your head of sales now has a task to set up {buyCount} mailbox{buyCount === 1 ? "" : "es"} for you. New mailboxes are warmed up before they appear here.</p>
+              <p className="text-[13.5px] text-slate-600 mt-1.5">Your head of sales has a task to set up {buyCount} mailbox{buyCount === 1 ? "" : "es"} for you. New mailboxes are warmed up before they appear here.</p>
               <button type="button" onClick={() => setBuy(false)} className="mt-5 h-10 px-5 rounded-xl bg-slate-900 text-white text-[13.5px] font-semibold">Done</button>
             </div>
           ) : (
             <div className="space-y-4">
-              <p className="text-[13.5px] text-slate-600 leading-relaxed">Mailboxes are purchased and warmed by your workspace admin. Send a request and your head of sales gets a task to provision them for you.</p>
+              <p className="text-[13.5px] text-slate-600 leading-relaxed">Your workspace admin purchases and warms up mailboxes. Send a request and your head of sales will set them up for you.</p>
               <label className="block text-[13px] font-semibold text-slate-700">How many mailboxes?
                 <input type="number" min={1} max={100} value={buyCount} onChange={(e) => setBuyCount(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
                   className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#C94C1E]" />
@@ -496,7 +496,7 @@ export default function SdrMailboxes() {
                 </div>
               </div>
               <label className="block text-[13px] font-semibold text-slate-700">Note (optional)
-                <textarea value={buyNote} onChange={(e) => setBuyNote(e.target.value)} rows={2} placeholder="e.g. for the new EMEA campaign"
+                <textarea value={buyNote} onChange={(e) => setBuyNote(e.target.value)} rows={2} placeholder="e.g. For the new EMEA campaign"
                   className="mt-1.5 w-full px-3 py-2 rounded-xl border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#C94C1E]" />
               </label>
               {buyErr && <p className="text-[12.5px] text-rose-600">{buyErr}</p>}

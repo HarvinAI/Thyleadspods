@@ -34,15 +34,15 @@ function Top({ view, setView, channel }: { view: View; setView: (v: View) => voi
       <h1 className="text-[28px] font-bold text-slate-900 tracking-tight leading-tight">Inbox</h1>
       <p className="text-[14px] text-slate-500 mt-0.5">
         {linkedin
-          ? "Manage your conversations across email and LinkedIn — all in one place."
+          ? "Every email and LinkedIn conversation across your team."
           : view === "work"
-            ? "Manage conversations across your team or your work email — all in one place."
-            : "Manage conversations across your SDR team in one place."}
+            ? "Your team's conversations and your work email, side by side."
+            : "Every conversation across your SDR team."}
       </p>
       {!linkedin && (
         <div className="flex items-center gap-3 mt-4 flex-wrap">
           <ViewCard on={view === "master"} icon={Users} title="Master Inbox" sub="All SDR email conversations" onClick={() => setView("master")} />
-          <ViewCard on={view === "work"} icon={User} title="Work Email" sub="Your work inbox (company email)" onClick={() => setView("work")} />
+          <ViewCard on={view === "work"} icon={User} title="Work email" sub="Your company email inbox" onClick={() => setView("work")} />
         </div>
       )}
     </div>

@@ -62,7 +62,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
     setAllBusy(true);
     const j = await fetch(urlFor({ all: "1" }), { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Lead[] } | null;
     setAllBusy(false);
-    if (!j?.items) { ctx.say(false, "Could not select every lead."); return; }
+    if (!j?.items) { ctx.say(false, "Couldn't select all leads. Try again."); return; }
     setPicked(new Map(j.items.map((l) => [rk(l), l])));
   }
   async function exportCsv(onlySelected: boolean) {
@@ -123,14 +123,14 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
               {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setAf({}); setContact(""); setBuild(""); setPage(1); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
               <div className="ml-auto flex items-center gap-2">
                 <div className="relative">
-                  <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={14} />} size="sm" title="Only leads with a revealed email or phone">Export<ChevronDown size={14} /></Btn>
+                  <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={14} />} size="sm" title="Exports leads with a revealed email or phone">Export<ChevronDown size={14} /></Btn>
                   {exportOpen && (
                     <>
                       <div className="fixed inset-0 z-20" onClick={() => setExportOpen(false)} />
                       <div className="absolute right-0 mt-1.5 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
                         <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-slate-500">1 credit per lead without an email or phone</p>
                         <button type="button" onClick={() => void exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
-                        <button type="button" onClick={() => void exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected only ({picked.size})</button>
+                        <button type="button" onClick={() => void exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected leads ({picked.size})</button>
                       </div>
                     </>
                   )}
@@ -146,9 +146,9 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                 <tr>
                   <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
                     onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
-                  <th className={stickyTh(1)} style={cw.colStyle("person")}>{head("Full Name", "name")}<ColResizer {...cw.handle("person")} /></th>
-                  <th className={thCls} style={cw.colStyle("first")}>First Name<ColResizer {...cw.handle("first")} /></th>
-                  <th className={thCls} style={cw.colStyle("last")}>Last Name<ColResizer {...cw.handle("last")} /></th>
+                  <th className={stickyTh(1)} style={cw.colStyle("person")}>{head("Full name", "name")}<ColResizer {...cw.handle("person")} /></th>
+                  <th className={thCls} style={cw.colStyle("first")}>First name<ColResizer {...cw.handle("first")} /></th>
+                  <th className={thCls} style={cw.colStyle("last")}>Last name<ColResizer {...cw.handle("last")} /></th>
                   <th className={thCls} style={cw.colStyle("company")}>{head("Company", "company")}<ColResizer {...cw.handle("company")} /></th>
                   {fcols.map((c) => <th key={`fc:${c.key}`} className={thCls}>{c.label}</th>)}
                   <th className={thCls} style={cw.colStyle("title")}>{head("Title", "title")}<ColResizer {...cw.handle("title")} /></th>
@@ -160,7 +160,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                 </tr>
               </thead>
               <tbody>
-                {data && rows.length === 0 && <tr><td colSpan={colCount} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{any ? "No leads match these filters." : "No leads yet. Build a new list to find leads at your accounts."}</td></tr>}
+                {data && rows.length === 0 && <tr><td colSpan={colCount} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{any ? "No leads match these filters." : "No leads yet. Create a list to find leads at your accounts."}</td></tr>}
                 {rows.map((l) => {
                   const contactInfo = { name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees };
                   const on = picked.has(rk(l));

@@ -71,10 +71,10 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
     try {
       const r = await fetch(`/api/head/calls?actor=${encodeURIComponent(actorEmail)}&days=${days}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setError(j.error || "Could not load call logs."); setData({ demo: false, team: [], calls: [], truncated: false, errors: [] }); return; }
+      if (!r.ok) { setError(j.error || "Couldn't load call logs. Try again."); setData({ demo: false, team: [], calls: [], truncated: false, errors: [] }); return; }
       setData(j as Payload);
     } catch {
-      setError("Could not load call logs.");
+      setError("Couldn't load call logs. Try again.");
       setData({ demo: false, team: [], calls: [], truncated: false, errors: [] });
     }
   }, [actorEmail, days]);
@@ -120,7 +120,7 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
       audio.current.onended = () => setPlaying("");
     }
     audio.current.src = c.recording.startsWith("http") ? withBase(`/api/dialer/recording?u=${encodeURIComponent(c.recording)}`) : c.recording;
-    void audio.current.play().then(() => setPlaying(c.id)).catch(() => { setPlaying(""); say("This recording could not be played."); });
+    void audio.current.play().then(() => setPlaying(c.id)).catch(() => { setPlaying(""); say("Couldn't play this recording."); });
   }
 
   function say(text: string) {
@@ -129,7 +129,7 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
   }
 
   function copy(text: string) {
-    void navigator.clipboard?.writeText(text).then(() => say("Copied"), () => say("Could not copy"));
+    void navigator.clipboard?.writeText(text).then(() => say("Copied"), () => say("Couldn't copy. Try again."));
   }
 
   function exportCsv() {
@@ -161,16 +161,16 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
         </button>
       </div>
 
-      {data.demo && <Notice tone="warn">Sample calls. Your calling line isn&apos;t connected yet, so these are for illustration.</Notice>}
+      {data.demo && <Notice tone="warn">Sample calls shown. Connect your calling line to see real activity.</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
-      {data.errors.length > 0 && <Notice tone="warn">Some calls could not be loaded: {data.errors.slice(0, 3).join(", ")}</Notice>}
+      {data.errors.length > 0 && <Notice tone="warn">Some calls couldn&apos;t be loaded: {data.errors.slice(0, 3).join(", ")}</Notice>}
 
       <Metrics items={[
         { label: "Calls", value: stats.total.toLocaleString(), sub: rangeLabel },
         { label: "Connected", value: stats.connected.toLocaleString(), sub: `${stats.rate}% connect rate` },
-        { label: "Average talk time", value: fmtDur(stats.avg), sub: "per connected call" },
-        { label: "Total talk time", value: fmtDur(stats.talk), sub: "across the team" },
-        { label: "Meetings booked", value: stats.meetings.toLocaleString(), sub: stats.total ? `${Math.round((stats.meetings / stats.total) * 1000) / 10}% of calls` : "from calls" },
+        { label: "Average talk time", value: fmtDur(stats.avg), sub: "Per connected call" },
+        { label: "Total talk time", value: fmtDur(stats.talk), sub: "Across the team" },
+        { label: "Meetings booked", value: stats.meetings.toLocaleString(), sub: stats.total ? `${Math.round((stats.meetings / stats.total) * 1000) / 10}% of calls` : "From calls" },
       ]} />
 
       <section className={cx(BOX, "flex flex-col")}>
@@ -217,8 +217,8 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
             <tbody className="divide-y divide-slate-100">
               {rows.length === 0 && (
                 <tr><td colSpan={7} className="px-5 py-14 text-center">
-                  <p className="text-[13.5px] text-slate-700">No calls match</p>
-                  <p className="text-[12.5px] text-slate-500 mt-1">{calls.length ? "Try a different filter or a longer date range." : "Your team hasn't logged any calls in this period yet."}</p>
+                  <p className="text-[13.5px] text-slate-700">{calls.length ? "No calls match" : "No calls yet"}</p>
+                  <p className="text-[12.5px] text-slate-500 mt-1">{calls.length ? "Try a different filter or a longer date range." : "Your team hasn't logged any calls in this period."}</p>
                 </td></tr>
               )}
               {rows.map((c) => {
@@ -269,7 +269,7 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
             </select>
           </label>
         </div>
-        {data.truncated && <p className="px-5 pb-4 text-[12px] text-slate-500">Only the most recent calls in this range could be loaded. Pick a shorter range to see everything.</p>}
+        {data.truncated && <p className="px-5 pb-4 text-[12px] text-slate-500">Only the most recent calls in this range were loaded. Choose a shorter range to see all calls.</p>}
       </section>
 
       {open && (

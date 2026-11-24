@@ -69,23 +69,23 @@ export default function CoachingPlanModal({ actor, members, plan, presetMember, 
         <div className="px-6 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between gap-3">
           <div>
             <h3 className="text-[17px] font-bold text-slate-900 inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />{editing ? "Edit coaching plan" : "Create coaching plan"}</h3>
-            <p className="text-[12.5px] text-slate-500 mt-0.5">{pickedName ? `For ${pickedName}` : "Pick an SDR or AE and the skill they should improve."}</p>
+            <p className="text-[12.5px] text-slate-500 mt-0.5">{pickedName ? `For ${pickedName}` : "Choose an SDR or AE and the skill to develop."}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
         </div>
         <div className="px-6 py-4 overflow-y-auto space-y-4">
           <label className="block text-[12.5px] font-semibold text-slate-700">Team member
             <select value={member} onChange={(e) => setMember(e.target.value)} disabled={editing} className={field}>
-              <option value="">Select an SDR or AE…</option>
+              <option value="">Select an SDR or AE</option>
               {sdrs.length > 0 && <optgroup label="SDRs">{sdrs.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}</optgroup>}
               {aes.length > 0 && <optgroup label="Account Executives">{aes.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}</optgroup>}
             </select>
-            {members.length === 0 && <span className="block mt-1 text-[11.5px] font-normal text-amber-700">No SDRs or AEs on your team yet — invite them from Team Settings first.</span>}
+            {members.length === 0 && <span className="block mt-1 text-[11.5px] font-normal text-amber-700">No SDRs or AEs on your team yet. Invite them from Team settings first.</span>}
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block text-[12.5px] font-semibold text-slate-700">Skill to improve
               <select value={skill} onChange={(e) => setSkill(e.target.value)} className={field}>
-                <option value="">Choose a skill…</option>
+                <option value="">Choose a skill</option>
                 {PRESET_SKILLS.map((s) => <option key={s} value={s}>{s}</option>)}
                 <option value="__custom">Other…</option>
               </select>
@@ -97,7 +97,7 @@ export default function CoachingPlanModal({ actor, members, plan, presetMember, 
             )}
           </div>
           <label className="block text-[12.5px] font-semibold text-slate-700">Goal
-            <textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={2} placeholder="What does success look like? e.g. Raise meeting acceptance from 55% to 70%"
+            <textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={2} placeholder="Define success, e.g. raise meeting acceptance from 55% to 70%"
               className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
           </label>
           <div>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { cx } from "@/components/enterprise/head/kit";
 
-const STEPS = ["Checking sources", "Matching records", "Verifying the value"];
+const STEPS = ["Checking sources", "Matching records", "Verifying value"];
 
 export function CellLoading({ steps = STEPS, className, width = 104 }: { steps?: string[]; className?: string; width?: number }) {
   const [i, setI] = useState(0);

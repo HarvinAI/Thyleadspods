@@ -28,7 +28,7 @@ const STATUS: Record<AeRow["status"], { label: string; tone: Tone }> = {
 
 function template(name: string, from: string): string {
   const first = name.trim().split(/\s+/)[0] || "there";
-  return `Hi ${first},\n\nI've added you to Harvin so we can work together on meeting scheduling and pipeline handoffs. Please connect your calendar so I can see your availability.\n\nThanks!${from ? `\n${from}` : ""}`;
+  return `Hi ${first},\n\nI've added you to Harvin so we can work together on meeting scheduling and pipeline handoffs. Please connect your calendar so I can see your availability.\n\nThanks${from ? `\n${from}` : ""}`;
 }
 
 function StatTile({ icon: Icon, tone, label, value }: { icon: typeof Users; tone: Tone; label: string; value: number }) {
@@ -71,14 +71,14 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
     try {
       const r = await fetch(`/api/sdr/aes?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setLoadError(j.error || "Couldn't load your AEs"); setRows([]); return; }
+      if (!r.ok) { setLoadError(j.error || "Couldn't load your AEs. Try again."); setRows([]); return; }
       setRows(Array.isArray(j.aes) ? j.aes : []);
       setWeek(Array.isArray(j.week) ? j.week : []);
       setDefaultRegion(j.defaultRegion || "");
       if (j.me) setMe(j.me);
       setLoadError("");
     } catch {
-      setLoadError("Network error — couldn't load your AEs");
+      setLoadError("Network error. Couldn't load your AEs.");
       setRows([]);
     }
   }, [actor]);
@@ -131,7 +131,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
   const activeFilters = Object.values(filters).filter(Boolean).length;
 
   async function resend(a: AeRow) {
-    if (readOnly) { toast("err", "Only the SDR can send invites"); return; }
+    if (readOnly) { toast("err", "Only the SDR can send invites."); return; }
     setBusy(a.email);
     try {
       const r = await fetch("/api/enterprise/invite", {
@@ -139,9 +139,9 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
         body: JSON.stringify({ actor, email: a.email, name: a.name, role: "ae", region: a.region || defaultRegion || a.team || "General" }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) toast("err", j.error || "Couldn't resend the invite");
-      else toast("ok", `Invite re-sent to ${a.email}`);
-    } catch { toast("err", "Network error — the invite wasn't sent"); } finally { setBusy(""); }
+      if (!r.ok) toast("err", j.error || "Couldn't resend the invite. Try again.");
+      else toast("ok", `Invite resent to ${a.email}`);
+    } catch { toast("err", "Network error. The invite wasn't sent."); } finally { setBusy(""); }
   }
 
   async function setActive(a: AeRow, action: "remove" | "reactivate") {
@@ -149,14 +149,14 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
     try {
       const r = await fetch("/api/sdr/aes", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, email: a.email, action }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast("err", j.error || "Couldn't update this AE"); return; }
+      if (!r.ok) { toast("err", j.error || "Couldn't update this AE. Try again."); return; }
       toast("ok", action === "remove" ? `${a.name} removed — they won't appear when scheduling` : `${a.name} is active again`);
       await load();
-    } catch { toast("err", "Network error — nothing was changed"); } finally { setBusy(""); }
+    } catch { toast("err", "Network error. Nothing was changed."); } finally { setBusy(""); }
   }
 
   async function copyEmail(email: string) {
-    try { await navigator.clipboard.writeText(email); toast("ok", "Email copied"); } catch { toast("err", "Couldn't copy — your browser blocked clipboard access"); }
+    try { await navigator.clipboard.writeText(email); toast("ok", "Email copied."); } catch { toast("err", "Couldn't copy. Your browser blocked clipboard access."); }
   }
 
   function menu(a: AeRow): MenuItem[] {
@@ -177,14 +177,14 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
   return (
     <div>
       <nav className="flex items-center gap-1.5 text-[13px] text-slate-500 mb-2">
-        <button type="button" onClick={onBack} className="hover:text-slate-800">Profile Settings</button>
+        <button type="button" onClick={onBack} className="hover:text-slate-800">Profile settings</button>
         <ChevronRight size={13} className="text-slate-400" />
         <span className="text-slate-700">My AEs</span>
       </nav>
       <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div className="min-w-0">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">My AEs</h1>
-          <p className="text-[15px] text-slate-500 mt-1">Manage your AEs, calendar access, and meeting availability.</p>
+          <p className="text-[15px] text-slate-500 mt-1">Manage your AEs, their calendar access and their meeting availability.</p>
         </div>
         <button type="button" disabled={readOnly} onClick={() => setInviting(true)}
           className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-60">
@@ -209,13 +209,13 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
                 </div>
               </div>
             </div>
-            <StatTile icon={Clock} tone="orange" label="Pending Invites" value={counts.pending} />
+            <StatTile icon={Clock} tone="orange" label="Pending invites" value={counts.pending} />
           </div>
 
           <div className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 px-5 py-4 flex-wrap">
             <Info size={20} className="text-blue-600 shrink-0 mt-0.5" />
             <p className="flex-1 min-w-[220px] text-[14px] text-slate-700 leading-relaxed">
-              When an AE connects their calendar, you can see their available slots while scheduling meetings. We only show availability — private event details remain hidden.
+              When an AE connects their calendar, you can see their available slots while scheduling meetings. Only availability is shown. Private event details stay hidden.
             </p>
             <button type="button" onClick={() => setLearnMore(true)} className="text-[14px] font-semibold text-[#C94C1E] underline underline-offset-2 hover:text-[#A93D18] shrink-0 self-center">Learn more</button>
           </div>
@@ -232,7 +232,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
                 ))}
               </div>
               <div className="flex items-center gap-2.5 pb-2.5 w-full @min-[1060px]:w-auto">
-                <SearchBox placeholder="Search AEs by name or email..." value={q} onChange={setQ} className="flex-1 @min-[1060px]:w-[260px]" />
+                <SearchBox placeholder="Search AEs by name or email" value={q} onChange={setQ} className="flex-1 @min-[1060px]:w-[260px]" />
                 <div ref={filterRef} className="relative">
                   <button type="button" onClick={() => setFilterOpen((o) => !o)}
                     className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-[13.5px] font-semibold",
@@ -246,7 +246,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
                         <button type="button" onClick={() => setFilters(NO_FILTERS)} className="text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear all</button>
                       </div>
                       <div>
-                        <p className="text-[12px] font-semibold text-slate-500 mb-1">Team / Pod</p>
+                        <p className="text-[12px] font-semibold text-slate-500 mb-1">Team or pod</p>
                         <Dropdown value={filters.team} onChange={(v) => setFilters((f) => ({ ...f, team: v === "__any" ? "" : v }))}
                           options={[{ value: "__any", label: "All teams" }, ...teams.map((t) => ({ value: t, label: t }))]} placeholder="All teams" />
                       </div>
@@ -290,12 +290,12 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
                   {rows !== null && filtered.length === 0 && list.length === 0 && (
                     <tr><td colSpan={8} className="px-3 py-12 text-center">
                       <p className="text-[14px] font-semibold text-slate-700">No AEs yet</p>
-                      <p className="text-[13px] text-slate-500 mt-1">Invite the Account Executives you book meetings for and they&apos;ll appear here.</p>
+                      <p className="text-[13px] text-slate-500 mt-1">Invite the Account Executives you book meetings for, and they&apos;ll appear here.</p>
                     </td></tr>
                   )}
                   {rows !== null && filtered.length === 0 && list.length > 0 && (
                     <tr><td colSpan={8} className="px-3 py-12 text-center">
-                      <p className="text-[14px] font-semibold text-slate-700">No AEs match</p>
+                      <p className="text-[14px] font-semibold text-slate-700">No AEs match your filters</p>
                       <p className="text-[13px] text-slate-500 mt-1">Try another tab or clear the search and filters.</p>
                     </td></tr>
                   )}
@@ -311,7 +311,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
                           <span className="inline-flex items-start gap-2">
                             <CalendarDays size={20} className={a.calendarConnected ? "text-emerald-600 shrink-0" : "text-slate-400 shrink-0"} />
                             <span>
-                              <span className="block font-semibold text-slate-800 whitespace-nowrap">{a.calendarConnected ? "Connected" : "Not Connected"}</span>
+                              <span className="block font-semibold text-slate-800 whitespace-nowrap">{a.calendarConnected ? "Connected" : "Not connected"}</span>
                               {a.status === "pending" && a.canManage && !readOnly ? (
                                 <button type="button" onClick={() => void resend(a)} className="text-[12.5px] font-semibold text-[#C94C1E] underline underline-offset-2">Send invite</button>
                               ) : a.demo && a.status === "pending" ? (
@@ -344,7 +344,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
             <div className="px-5 py-3 text-[13px] text-slate-500 flex items-center justify-between gap-3 flex-wrap">
               <span>Showing {filtered.length} of {list.length} AEs · meetings counted for the next 7 days</span>
             </div>
-            {isDemo && <div className="px-5 pb-4"><DemoNote>Sample AEs — invite your first AE and they&apos;ll replace these.</DemoNote></div>}
+            {isDemo && <div className="px-5 pb-4"><DemoNote>These are sample AEs. They&apos;ll be replaced once you invite your first AE.</DemoNote></div>}
           </section>
         </div>
 
@@ -352,7 +352,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
           <div className="flex items-start gap-3">
             <span className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 grid place-items-center shrink-0"><CalendarDays size={19} /></span>
             <div className="min-w-0">
-              <h3 className="text-[17px] font-bold text-slate-900">AE Availability</h3>
+              <h3 className="text-[17px] font-bold text-slate-900">AE availability</h3>
               <p className="text-[14px] text-slate-600 mt-1.5 leading-snug"><span className="font-bold text-slate-900">{connected} of {live.length} AEs</span> have connected their calendars</p>
             </div>
           </div>
@@ -360,7 +360,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
             <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${connectedPct}%` }} /></div>
             <span className="text-[13px] text-slate-600 tabular-nums w-10 text-right">{connectedPct}%</span>
           </div>
-          <h4 className="mt-6 text-[14.5px] font-bold text-slate-900">This Week&apos;s Availability</h4>
+          <h4 className="mt-6 text-[14.5px] font-bold text-slate-900">This week&apos;s availability</h4>
           <div className="mt-3 grid grid-cols-5 gap-3 items-end">
             {weekBars.map((d) => {
               const avail = 100 - d.busyPct;
@@ -392,8 +392,8 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
               <CloseButton onClick={() => setLearnMore(false)} />
             </div>
             <ul className="mt-3 space-y-2.5 text-[13.5px] text-slate-600 leading-relaxed list-disc pl-5">
-              <li>Every meeting you book in Harvin is assigned to an AE, so their booked slots are greyed out when you schedule.</li>
-              <li>When an AE connects their calendar, only free/busy blocks are used — titles, attendees and notes stay private.</li>
+              <li>Every meeting you book in Harvin is assigned to an AE, so their booked slots are unavailable when you schedule.</li>
+              <li>When an AE connects their calendar, only free and busy times are used. Titles, attendees and notes stay private.</li>
               <li>Invited AEs show as <span className="font-semibold">Pending</span> until they accept the email invite and sign in.</li>
               <li>Removing an AE hides them from scheduling; their past meetings stay on record.</li>
             </ul>
@@ -455,7 +455,7 @@ function InviteDrawer({ actor, fromName, teams, existing, defaultRegion, onClose
     const em = email.trim().toLowerCase();
     if (!name.trim()) e.name = "Enter the AE's name";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) e.email = em ? "Enter a valid work email" : "Enter the AE's work email";
-    else if (existing.includes(em)) e.email = "This AE is already on your list";
+    else if (existing.includes(em)) e.email = "This AE is already on your list.";
     setErrors(e);
     if (Object.keys(e).length) return;
     setSending(true);
@@ -466,7 +466,7 @@ function InviteDrawer({ actor, fromName, teams, existing, defaultRegion, onClose
         setErrors({ email: `This person is already on your team as ${cj.entRole === "ent_admin" ? "the workspace admin" : "an SDR"}` });
         return;
       }
-      if (c.ok && cj.otherWorkspace) { setErrors({ email: "That person already belongs to another workspace" }); return; }
+      if (c.ok && cj.otherWorkspace) { setErrors({ email: "This person already belongs to another workspace." }); return; }
 
       const r = await fetch("/api/enterprise/invite", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -474,20 +474,20 @@ function InviteDrawer({ actor, fromName, teams, existing, defaultRegion, onClose
       });
       const j = await r.json().catch(() => ({}));
       const saved = r.ok || j.invited === true;
-      if (!saved) { toast("err", j.error || "Couldn't send the invite"); return; }
+      if (!saved) { toast("err", j.error || "Couldn't send the invite. Try again."); return; }
 
       const p = await fetch("/api/sdr/aes", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor, email: em, jobTitle: role, team, message: message.trim() }),
       });
       const pj = await p.json().catch(() => ({}));
-      if (!r.ok) toast("err", j.error || "Added the AE, but the invite email failed");
-      else if (!p.ok) toast("err", `Invite sent, but saving role/team failed: ${pj.error || "unknown error"}`);
-      else if (message.trim() && !pj.noteSent) toast("err", "Invite sent, but your personal note couldn't be emailed");
+      if (!r.ok) toast("err", j.error || "The AE was added, but the invite email couldn't be sent.");
+      else if (!p.ok) toast("err", `Invite sent, but the role and team couldn't be saved: ${pj.error || "unknown error"}`);
+      else if (message.trim() && !pj.noteSent) toast("err", "Invite sent, but your personal note couldn't be emailed.");
       else toast("ok", `Invite sent to ${em}`);
       onDone();
     } catch {
-      toast("err", "Network error — the invite may not have been sent");
+      toast("err", "Network error. The invite may not have been sent.");
     } finally {
       setSending(false);
     }
@@ -501,7 +501,7 @@ function InviteDrawer({ actor, fromName, teams, existing, defaultRegion, onClose
             <h2 className="text-[24px] font-bold text-slate-900">Invite AE</h2>
             <CloseButton onClick={onClose} />
           </div>
-          <p className="text-[14px] text-slate-500 mt-2 leading-relaxed">Send an invite to your AE. They&apos;ll get access to Harvin and can connect their calendar.</p>
+          <p className="text-[14px] text-slate-500 mt-2 leading-relaxed">Invite your AE to Harvin. Once they join, they can connect their calendar.</p>
 
           <label className="block mt-6">
             <span className="block text-[14.5px] font-semibold text-slate-800 mb-2">Name<span className="text-rose-500"> *</span></span>
@@ -510,7 +510,7 @@ function InviteDrawer({ actor, fromName, teams, existing, defaultRegion, onClose
             <ErrorText>{errors.name}</ErrorText>
           </label>
           <label className="block mt-5">
-            <span className="block text-[14.5px] font-semibold text-slate-800 mb-2">Work Email<span className="text-rose-500"> *</span></span>
+            <span className="block text-[14.5px] font-semibold text-slate-800 mb-2">Work email<span className="text-rose-500"> *</span></span>
             <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setErrors((x) => ({ ...x, email: undefined })); }} placeholder="name@company.com"
               className={cx(inputCls, errors.email ? "border-rose-400" : "border-slate-200")} />
             <ErrorText>{errors.email}</ErrorText>
@@ -520,17 +520,17 @@ function InviteDrawer({ actor, fromName, teams, existing, defaultRegion, onClose
             <Dropdown value={role} onChange={setRole} options={ROLES.map((r) => ({ value: r, label: r }))} />
           </div>
           <div className="mt-5">
-            <span className="block text-[14.5px] font-semibold text-slate-800 mb-2">Team / Pod <span className="font-normal text-slate-500">(Optional)</span></span>
+            <span className="block text-[14.5px] font-semibold text-slate-800 mb-2">Team or pod <span className="font-normal text-slate-500">(optional)</span></span>
             <Dropdown value={team} onChange={(v) => setTeam(v === "__none" ? "" : v)} placeholder="No team"
               options={[{ value: "__none", label: "No team" }, ...teamOptions.map((t) => ({ value: t, label: t }))]} />
           </div>
           <label className="block mt-5">
-            <span className="block text-[14.5px] font-semibold text-slate-800 mb-2">Message <span className="font-normal text-slate-500">(Optional)</span></span>
+            <span className="block text-[14.5px] font-semibold text-slate-800 mb-2">Message <span className="font-normal text-slate-500">(optional)</span></span>
             <textarea value={message} rows={9} maxLength={MESSAGE_MAX} onChange={(e) => { setTouched(true); setMessage(e.target.value.slice(0, MESSAGE_MAX)); }}
               className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 leading-relaxed focus:outline-none focus:border-[#C94C1E] resize-y" />
             <span className="block text-right text-[12px] text-slate-500">{message.length}/{MESSAGE_MAX}</span>
           </label>
-          <p className="mt-1 text-[12px] text-slate-500 leading-relaxed">Your message is emailed alongside the invite link.</p>
+          <p className="mt-1 text-[12px] text-slate-500 leading-relaxed">Your message is emailed with the invite link.</p>
         </div>
         <footer className="shrink-0 px-8 py-5 border-t border-slate-100 flex gap-3">
           <button type="button" disabled={sending} onClick={onClose} className="flex-1 h-12 rounded-xl border border-slate-200 text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">Cancel</button>

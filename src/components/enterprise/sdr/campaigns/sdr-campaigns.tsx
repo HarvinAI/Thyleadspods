@@ -30,18 +30,18 @@ const RANGES: Array<{ days: number; label: string }> = [
 
 const COPY: Record<SdrChannel, { title: string; subtitle: string; toggle: string; dashTitle: string; dashSubtitle: string }> = {
   email: {
-    title: "Email Campaigns",
-    subtitle: "Create, manage and analyze your email outreach campaigns to engage with prospects.",
-    toggle: "Email Campaigns",
-    dashTitle: "Email Campaigns Dashboard",
-    dashSubtitle: "Track performance, engagement, and pipeline generated from your email outreach.",
+    title: "Email campaigns",
+    subtitle: "Create, launch and analyze your email campaigns.",
+    toggle: "Email campaigns",
+    dashTitle: "Email campaign dashboard",
+    dashSubtitle: "Track engagement, replies and pipeline from your email outreach.",
   },
   linkedin: {
-    title: "LinkedIn Campaigns",
-    subtitle: "Manage your LinkedIn outreach campaigns and engage with prospects.",
+    title: "LinkedIn campaigns",
+    subtitle: "Create, launch and manage your LinkedIn campaigns.",
     toggle: "Campaigns",
-    dashTitle: "LinkedIn Campaigns Dashboard",
-    dashSubtitle: "Track performance, engagement, and pipeline generated from your LinkedIn outreach.",
+    dashTitle: "LinkedIn campaign dashboard",
+    dashSubtitle: "Track engagement, replies and pipeline from your LinkedIn outreach.",
   },
 };
 
@@ -80,7 +80,7 @@ function DemoCampaignModal({ c, onClose }: { c: SdrCampaignCard; onClose: () => 
       <ul className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
         {rows.map(([k, v]) => <li key={k} className="flex items-center justify-between px-4 py-2.5 text-[13.5px]"><span className="text-slate-500">{k}</span><span className="font-semibold text-slate-900 tabular-nums">{v}</span></li>)}
       </ul>
-      <p className="mt-4 text-[12.5px] text-slate-500">This is sample data. Your own campaigns open with full analytics, leads and sequence steps.</p>
+      <p className="mt-4 text-[12.5px] text-slate-500">This is sample data. Your campaigns open with full analytics, leads and sequence steps.</p>
     </Modal>
   );
 }
@@ -122,7 +122,7 @@ export default function SdrCampaigns() {
       fetch(`/api/sdr/campaigns?actor=${encodeURIComponent(actor)}&channel=${channel}&days=${days}`, { cache: "no-store" })
         .then(async (r) => {
           const j = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(r.status === 403 ? "Campaigns are available to SDR accounts with an assigned workspace." : (j.error || "Could not load campaigns"));
+          if (!r.ok) throw new Error(r.status === 403 ? "Campaigns are available to SDRs with an assigned workspace." : (j.error || "Couldn't load campaigns. Try again."));
           return j as SdrCampaignsPayload;
         })
         .then((j) => {
@@ -140,7 +140,7 @@ export default function SdrCampaigns() {
         })
         .catch((e) => {
           if (cancelled) return;
-          setError(e instanceof Error ? e.message : "Could not load campaigns");
+          setError(e instanceof Error ? e.message : "Couldn't load campaigns. Try again.");
           setLoadedKey(key);
         });
     };
@@ -209,8 +209,8 @@ export default function SdrCampaigns() {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor }),
         });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || "Duplicate failed");
-        notify("Campaign duplicated — the copy is in Drafts.");
+        if (!r.ok) throw new Error(j.error || "Couldn't duplicate the campaign. Try again.");
+        notify("Campaign duplicated. The copy is in Drafts.");
         setReloadTick((t) => t + 1);
         return;
       }
@@ -219,7 +219,7 @@ export default function SdrCampaigns() {
         body: JSON.stringify({ actor, channel: c.channel, id: c.id, action: a }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "Action failed");
+      if (!r.ok) throw new Error(j.error || "Couldn't update the campaign. Try again.");
       if (a === "archive") {
         setOverrides((o) => ({ ...o, [c.id]: { ...o[c.id], archived: true } }));
         notify("Campaign archived.");
@@ -228,7 +228,7 @@ export default function SdrCampaigns() {
         notify(a === "pause" ? "Campaign paused." : "Campaign resumed.");
       }
     } catch (e) {
-      notify(e instanceof Error ? e.message : "Something went wrong", "err");
+      notify(e instanceof Error ? e.message : "Something went wrong. Try again.", "err");
     } finally {
       setBusyId("");
     }
@@ -255,7 +255,7 @@ export default function SdrCampaigns() {
       if (channel === "linkedin") {
         const r = await fetch(`/api/heyreach/resources?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error === "Forbidden" ? "Your account can't create LinkedIn campaigns yet — ask your SDR head." : (j.error || "Could not load LinkedIn senders"));
+        if (!r.ok) throw new Error(j.error === "Forbidden" ? "Your account can't create LinkedIn campaigns yet. Ask your SDR head for access." : (j.error || "Couldn't load LinkedIn senders. Try again."));
         if (j.configured === false) throw new Error("LinkedIn outreach isn't connected for your workspace yet.");
         setLiWizard({ projectId: p.id, clientName: p.name, senders: j.senders || [], lists: j.lists || [] });
         return;
@@ -272,21 +272,21 @@ export default function SdrCampaigns() {
         }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "Could not create the campaign");
+      if (!r.ok) throw new Error(j.error || "Couldn't create the campaign. Try again.");
       if (j.smartleadPushError || !j.campaign?.smartleadCampaignId) {
         setReloadTick((t) => t + 1);
-        throw new Error(`The campaign was saved as a draft, but the builder couldn't start: ${j.smartleadPushError || "no sending campaign was created."}`);
+        throw new Error(`Campaign saved as a draft, but the builder couldn't open: ${j.smartleadPushError || "no sending campaign was created."}`);
       }
       setEmailWizard({ smartleadCampaignId: Number(j.campaign.smartleadCampaignId), campaignName: j.campaign.name || defaultCampaignName(p.name), localCampaignId: j.campaign.id, projectId: p.id, clientName: p.name });
     } catch (e) {
-      notify(e instanceof Error ? e.message : "Could not start a campaign", "err");
+      notify(e instanceof Error ? e.message : "Couldn't start the campaign. Try again.", "err");
     } finally {
       setStarting(false);
     }
   }, [actor, channel, notify, params, seedTemplateDraft, starting, user?.name]);
 
   const startNew = useCallback(() => {
-    if (!projects.length) { notify("No workspace is assigned to you yet — ask your SDR head to assign one.", "err"); return; }
+    if (!projects.length) { notify("No workspace is assigned to you yet. Ask your SDR head to assign one.", "err"); return; }
     if (projects.length === 1) void startFor(projects[0]);
     else setPicker(true);
   }, [projects, startFor, notify]);
@@ -350,11 +350,11 @@ export default function SdrCampaigns() {
         {view === "campaigns" && (
           <div className="flex items-center gap-3 flex-wrap">
             <Link href="/templates" className="inline-flex items-center gap-2 h-11 px-5 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-800 hover:bg-slate-50">
-              <FileText size={16} />View Templates
+              <FileText size={16} />View templates
             </Link>
             <button type="button" onClick={startNew} disabled={starting}
               className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-70">
-              {starting ? <Loader2 size={17} className="animate-spin" /> : <Plus size={17} />}Start New Campaign
+              {starting ? <Loader2 size={17} className="animate-spin" /> : <Plus size={17} />}New campaign
             </button>
           </div>
         )}
@@ -368,8 +368,8 @@ export default function SdrCampaigns() {
       ) : warming && (real?.campaigns.length || 0) === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white py-16 flex flex-col items-center gap-3 text-center">
           <Loader2 size={22} className="animate-spin text-[#C94C1E]" />
-          <p className="text-[14px] font-semibold text-slate-700">Syncing your LinkedIn campaigns…</p>
-          <p className="text-[12.5px] text-slate-500">This takes a few seconds the first time.</p>
+          <p className="text-[14px] font-semibold text-slate-700">Syncing your LinkedIn campaigns...</p>
+          <p className="text-[12.5px] text-slate-500">The first sync takes a few seconds.</p>
         </div>
       ) : view === "dashboard" ? (
         !payload ? (
@@ -385,12 +385,12 @@ export default function SdrCampaigns() {
         <>
           <CampaignList campaigns={payload?.campaigns || []} loading={!payload} busyId={busyId}
             onAction={(c, a) => void runAction(c, a)} onOpen={(c) => void runAction(c, "open")} />
-          {isDemo && <DemoNote>Sample campaigns — start your first campaign and it replaces these.</DemoNote>}
+          {isDemo && <DemoNote>Sample campaigns. They are replaced when you start your first campaign.</DemoNote>}
         </>
       )}
 
       {picker && (
-        <Modal title="Start a new campaign" subtitle="Choose the workspace this campaign belongs to." onClose={() => setPicker(false)} width="max-w-md">
+        <Modal title="New campaign" subtitle="Choose the workspace for this campaign." onClose={() => setPicker(false)} width="max-w-md">
           <ul className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
             {projects.map((p) => (
               <li key={p.id}>

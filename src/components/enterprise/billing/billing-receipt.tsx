@@ -35,10 +35,10 @@ export default function BillingReceipt({ id }: { id: string }) {
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (off) return;
-        if (!r.ok) setError(j.error || "Could not load this receipt.");
+        if (!r.ok) setError(j.error || "Couldn't load this receipt. Refresh the page to try again.");
         else setData(j as Receipt);
       })
-      .catch(() => { if (!off) setError("Could not load this receipt."); });
+      .catch(() => { if (!off) setError("Couldn't load this receipt. Refresh the page to try again."); });
     return () => { off = true; };
   }, [actor, id]);
 
@@ -52,7 +52,7 @@ export default function BillingReceipt({ id }: { id: string }) {
     <div className="px-6 py-8 print:p-0">
       <div className="max-w-[760px] mx-auto">
         <div className="flex justify-end mb-4 print:hidden">
-          <button type="button" onClick={() => window.print()} className="h-9 px-4 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Printer size={15} />Print or save as PDF</button>
+          <button type="button" onClick={() => window.print()} className="h-9 px-4 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Printer size={15} />Print or save PDF</button>
         </div>
         <article className="bg-white rounded-2xl border border-slate-200 p-10 print:border-0 print:rounded-none print:p-0">
           <header className="flex items-start justify-between gap-6">
@@ -64,7 +64,7 @@ export default function BillingReceipt({ id }: { id: string }) {
               <p className="text-[22px] font-semibold text-slate-900">Payment receipt</p>
               <p className="text-[13px] text-slate-500 mt-1">Receipt {data.number}</p>
               <p className="text-[13px] text-slate-500">{when}</p>
-              {p.mode === "test" && <p className="mt-1 text-[11.5px] font-bold text-amber-600">TEST PAYMENT · NOT A REAL CHARGE</p>}
+              {p.mode === "test" && <p className="mt-1 text-[11.5px] font-bold text-amber-600">Test payment · No charge made</p>}
             </div>
           </header>
 
@@ -106,7 +106,7 @@ export default function BillingReceipt({ id }: { id: string }) {
             </tfoot>
           </table>
 
-          <p className="mt-12 text-[12px] text-slate-400">This is a payment receipt for your records. Questions about billing? Raise a ticket from the help widget in Harvin.</p>
+          <p className="mt-12 text-[12px] text-slate-400">Keep this receipt for your records. For billing questions, contact support from the help menu in Harvin.</p>
         </article>
       </div>
     </div>

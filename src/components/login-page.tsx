@@ -33,10 +33,10 @@ function scorePassword(pw: string, minLen: number): { level: 0 | 1 | 2; label: s
     (/[a-z]/.test(pw) ? 1 : 0) + (/[A-Z]/.test(pw) ? 1 : 0) +
     (/[0-9]/.test(pw) ? 1 : 0) + (/[^A-Za-z0-9]/.test(pw) ? 1 : 0);
 
-  if (pw.length < minLen) return { level: 0, label: "Weak", hint: `Min ${minLen} characters` };
-  if (long && classes >= 3) return { level: 2, label: "Strong", hint: "Good to go" };
-  if (pw.length >= minLen + 2 && classes >= 2) return { level: 1, label: "Medium", hint: "Add length" };
-  return { level: 0, label: "Weak", hint: "Add variety" };
+  if (pw.length < minLen) return { level: 0, label: "Weak", hint: `At least ${minLen} characters` };
+  if (long && classes >= 3) return { level: 2, label: "Strong", hint: "Looks good" };
+  if (pw.length >= minLen + 2 && classes >= 2) return { level: 1, label: "Medium", hint: "Make it longer" };
+  return { level: 0, label: "Weak", hint: "Mix letters, numbers and symbols" };
 }
 
 function StrengthMeter({ password, minLen }: { password: string; minLen: number }) {
@@ -143,13 +143,13 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     const isEnterprise = signupKind === "enterprise";
-    if (isEnterprise && !companyName.trim()) { setError("Please enter your company name"); return; }
-    if (isEnterprise && !/^(https?:\/\/)?(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(website.trim())) { setError("Please enter your company website, like abc.com"); return; }
-    if (isEnterprise && market === "international" && !country.trim()) { setError("Please enter your country"); return; }
-    if (isEnterprise && market === "international" && /^india$/i.test(country.trim())) { setError("For a company in India, choose India above"); return; }
-    if (password !== confirmPassword) { setError("Passwords do not match"); return; }
-    if (password.length < minPasswordLen) { setError(`Password must be at least ${minPasswordLen} characters`); return; }
-    if (!agreed) { setError("Please agree to the Terms of Use and Privacy Policy to continue"); return; }
+    if (isEnterprise && !companyName.trim()) { setError("Enter your company name."); return; }
+    if (isEnterprise && !/^(https?:\/\/)?(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(website.trim())) { setError("Enter a valid company website, such as abc.com."); return; }
+    if (isEnterprise && market === "international" && !country.trim()) { setError("Enter your country."); return; }
+    if (isEnterprise && market === "international" && /^india$/i.test(country.trim())) { setError("For companies based in India, select India above."); return; }
+    if (password !== confirmPassword) { setError("Passwords don't match."); return; }
+    if (password.length < minPasswordLen) { setError(`Password must be at least ${minPasswordLen} characters.`); return; }
+    if (!agreed) { setError("Agree to the Terms of Use and Privacy Policy to continue."); return; }
     setLoading(true);
     try {
       const res = await fetch(isEnterprise ? "/api/auth/enterprise/register" : "/api/auth/register", {
@@ -162,7 +162,7 @@ export default function LoginPage() {
       setOtpType("verify");
       setView("otp");
       setCountdown(60);
-    } catch { setError("Network error"); }
+    } catch { setError("Couldn't connect. Check your connection and try again."); }
     setLoading(false);
   }
 
@@ -180,7 +180,7 @@ export default function LoginPage() {
       setOtpType("reset");
       setView("otp");
       setCountdown(60);
-    } catch { setError("Network error"); }
+    } catch { setError("Couldn't connect. Check your connection and try again."); }
     setLoading(false);
   }
 
@@ -210,7 +210,7 @@ export default function LoginPage() {
 
   async function handleVerifyOtp() {
     const code = otp.join("");
-    if (code.length !== 6) { setError("Enter the full 6-digit code"); return; }
+    if (code.length !== 6) { setError("Enter the full 6-digit code."); return; }
     setError(""); setLoading(true);
     try {
       const res = await fetch("/api/auth/verify-otp", {
@@ -224,19 +224,19 @@ export default function LoginPage() {
       if ((otpType === "verify" || otpType === "login") && data.user) {
         setUser(data.user);
         setView("success");
-        setSuccess(otpType === "login" ? "Login successful! Redirecting..." : "Account verified! Redirecting...");
+        setSuccess(otpType === "login" ? "Signed in. Redirecting…" : "Account verified. Redirecting…");
         setTimeout(() => window.location.href = withBase("/"), 1500);
       } else if (otpType === "reset") {
         setView("reset");
       }
-    } catch { setError("Network error"); }
+    } catch { setError("Couldn't connect. Check your connection and try again."); }
     setLoading(false);
   }
 
   async function handleResetPassword(e: React.FormEvent) {
     e.preventDefault();
-    if (password !== confirmPassword) { setError("Passwords do not match"); return; }
-    if (password.length < 6) { setError("Password must be at least 6 characters"); return; }
+    if (password !== confirmPassword) { setError("Passwords don't match."); return; }
+    if (password.length < 6) { setError("Password must be at least 6 characters."); return; }
     setError(""); setLoading(true);
     try {
       const res = await fetch("/api/auth/reset-password", {
@@ -247,8 +247,8 @@ export default function LoginPage() {
       const data = await res.json();
       if (!res.ok) { setError(data.error); setLoading(false); return; }
       setView("success");
-      setSuccess("Password reset! You can now sign in.");
-    } catch { setError("Network error"); }
+      setSuccess("Your password has been reset. You can now sign in.");
+    } catch { setError("Couldn't connect. Check your connection and try again."); }
     setLoading(false);
   }
 
@@ -262,7 +262,7 @@ export default function LoginPage() {
         body: JSON.stringify({ email, type: otpType }),
       });
       setCountdown(60);
-      setSuccess("OTP resent!");
+      setSuccess("A new code has been sent.");
       setTimeout(() => setSuccess(""), 3000);
     } catch {}
     setLoading(false);
@@ -324,7 +324,7 @@ export default function LoginPage() {
               Growth.
             </h1>
             <p className="text-white/80 text-sm max-w-[320px] leading-relaxed font-light">
-              The operations cockpit for B2B outbound campaigns, qualified meetings, and revenue-ready pipeline for every client we run.
+              The B2B outbound platform for finding the right accounts, running campaigns and building revenue-ready pipeline.
             </p>
           </div>
         </div>
@@ -340,7 +340,7 @@ export default function LoginPage() {
                     onClick={() => goTo(view === "register" ? "login" : "register")}
                     className="text-[#C94C1E] hover:text-[#A93D18] font-semibold transition-colors"
                   >
-                    {view === "register" ? "Login" : "Sign up"}
+                    {view === "register" ? "Sign in" : "Sign up"}
                   </button>
                 </span>
               )}
@@ -394,7 +394,7 @@ export default function LoginPage() {
 
                   <div className="pt-1">
                     <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors shadow-[0_4px_14px_0_rgba(201,76,30,0.25)] flex items-center justify-center gap-2">
-                      {loading ? <><Loader2 size={16} className="animate-spin" /> Signing in...</> : "Sign In"}
+                      {loading ? <><Loader2 size={16} className="animate-spin" /> Signing in…</> : "Sign in"}
                     </button>
                   </div>
                 </form>
@@ -406,7 +406,7 @@ export default function LoginPage() {
 
                 <ProviderRow
                   onGoogle={handleGoogleSuccess}
-                  onGoogleError={() => setError("Google sign-in failed")}
+                  onGoogleError={() => setError("Google sign-in failed. Try again.")}
                   onMicrosoft={handleMicrosoft}
                   disabled={loading}
                 />
@@ -419,7 +419,7 @@ export default function LoginPage() {
                 <div className="mb-6">
                   <h2 className="text-[2.125rem] font-serif text-slate-900 tracking-tight mb-2">Create account</h2>
                   <p className="text-slate-500 text-[13.5px] font-light">
-                    {signupKind === "enterprise" ? "Set up your company workspace." : "Run outbound for your clients from one cockpit."}
+                    {signupKind === "enterprise" ? "Set up your company workspace." : "Run outbound for your clients from one workspace."}
                   </p>
                 </div>
 
@@ -444,13 +444,13 @@ export default function LoginPage() {
 
                   <div className={signupKind === "enterprise" ? "grid grid-cols-2 gap-3" : ""}>
                     <div className="space-y-1.5">
-                      <label className={labelClass}>Full Name</label>
+                      <label className={labelClass}>Full name</label>
                       <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} placeholder={signupKind === "enterprise" ? "Your name" : "Enter your full name"} required />
                     </div>
 
                     {signupKind === "enterprise" && (
                       <div className="space-y-1.5">
-                        <label className={labelClass}>Company Name</label>
+                        <label className={labelClass}>Company name</label>
                         <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={inputClass} placeholder="ABC Technologies" required />
                       </div>
                     )}
@@ -458,7 +458,7 @@ export default function LoginPage() {
 
                   {signupKind === "enterprise" && (
                     <div className="space-y-1.5">
-                      <label className={labelClass}>Company Website</label>
+                      <label className={labelClass}>Company website</label>
                       <input type="text" inputMode="url" autoComplete="url" value={website} onChange={(e) => setWebsite(e.target.value)} className={inputClass} placeholder="abctechnologies.com" required />
                     </div>
                   )}
@@ -475,7 +475,7 @@ export default function LoginPage() {
 
                   <div className="space-y-1.5">
                     <label className={labelClass}>
-                      {signupKind === "enterprise" ? "Work Email" : "Email"}
+                      {signupKind === "enterprise" ? "Work email" : "Email"}
                     </label>
                     <input
                       type="email"
@@ -496,7 +496,7 @@ export default function LoginPage() {
                           value={password}
                           onChange={(e) => { setPassword(e.target.value); setError(""); }}
                           className={`${inputClass} pr-11`}
-                          placeholder={`Min ${minPasswordLen} chars`}
+                          placeholder={`At least ${minPasswordLen} characters`}
                           required
                         />
                         <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
@@ -506,7 +506,7 @@ export default function LoginPage() {
                       <StrengthMeter password={password} minLen={minPasswordLen} />
                     </div>
                     <div className="space-y-1.5">
-                      <label className={labelClass}>Confirm Password</label>
+                      <label className={labelClass}>Confirm password</label>
                       <input
                         type={showPassword ? "text" : "password"}
                         value={confirmPassword}
@@ -538,7 +538,7 @@ export default function LoginPage() {
                   </label>
 
                   <button type="submit" disabled={loading || !agreed || (!!confirmPassword && !passwordsMatch)} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors mt-1 flex items-center justify-center gap-2 shadow-[0_4px_14px_0_rgba(201,76,30,0.25)]">
-                    {loading ? <><Loader2 size={16} className="animate-spin" /> Creating account...</> : "Create Account"}
+                    {loading ? <><Loader2 size={16} className="animate-spin" /> Creating account…</> : "Create account"}
                   </button>
                 </form>
 
@@ -550,12 +550,12 @@ export default function LoginPage() {
                 <div className={agreed ? "" : "opacity-50 pointer-events-none"} aria-disabled={!agreed}>
                   <ProviderRow
                     onGoogle={handleGoogleSuccess}
-                    onGoogleError={() => setError("Google sign-in failed")}
+                    onGoogleError={() => setError("Google sign-in failed. Try again.")}
                     onMicrosoft={handleMicrosoft}
                     disabled={loading || !agreed}
                   />
                 </div>
-                {!agreed && <p className="mt-2 text-center text-[11.5px] text-slate-400">Tick the box above to sign up with Google or Microsoft.</p>}
+                {!agreed && <p className="mt-2 text-center text-[11.5px] text-slate-400">Accept the terms above to sign up with Google or Microsoft.</p>}
               </>
             )}
 
@@ -565,8 +565,8 @@ export default function LoginPage() {
                   <button onClick={() => goTo("login")} className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-700 transition-colors mb-4">
                     <ArrowLeft size={14} /> Back to sign in
                   </button>
-                  <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-2">Forgot Password?</h2>
-                  <p className="text-slate-500 text-sm font-light">Enter your email and we&apos;ll send you a reset code</p>
+                  <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-2">Forgot your password?</h2>
+                  <p className="text-slate-500 text-sm font-light">Enter your email and we&apos;ll send you a reset code.</p>
                 </div>
 
                 <form onSubmit={handleForgotPassword} className="space-y-4">
@@ -582,7 +582,7 @@ export default function LoginPage() {
                   </div>
 
                   <button type="submit" disabled={loading} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
-                    {loading ? <><Loader2 size={16} className="animate-spin" /> Sending...</> : "Send Reset Code"}
+                    {loading ? <><Loader2 size={16} className="animate-spin" /> Sending…</> : "Send reset code"}
                   </button>
                 </form>
               </>
@@ -595,7 +595,7 @@ export default function LoginPage() {
                     <Mail size={28} className="text-[#C94C1E]" />
                   </div>
                   <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-2">
-                    {otpType === "login" ? "Verify Your Identity" : "Check Your Email"}
+                    {otpType === "login" ? "Verify your identity" : "Check your email"}
                   </h2>
                   <p className="text-slate-500 text-sm font-light">
                     {otpType === "login"
@@ -605,7 +605,7 @@ export default function LoginPage() {
                   </p>
                   {otpType === "login" && (
                     <p className="text-slate-400 text-[12.5px] font-light mt-1.5">
-                      Open it on this device and you&apos;re in — or type the code below instead.
+                      Open the link on this device to sign in, or enter the code below.
                     </p>
                   )}
                 </div>
@@ -640,7 +640,7 @@ export default function LoginPage() {
                 </div>
 
                 <button onClick={handleVerifyOtp} disabled={loading || otp.join("").length !== 6} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
-                  {loading ? <><Loader2 size={16} className="animate-spin" /> Verifying...</> : "Verify Code"}
+                  {loading ? <><Loader2 size={16} className="animate-spin" /> Verifying…</> : "Verify code"}
                 </button>
 
                 <p className="text-center text-sm text-slate-500 mt-4">
@@ -663,8 +663,8 @@ export default function LoginPage() {
             {view === "reset" && (
               <>
                 <div className="mb-6">
-                  <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-2">Set New Password</h2>
-                  <p className="text-slate-500 text-sm font-light">Choose a strong password for your account</p>
+                  <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-2">Set a new password</h2>
+                  <p className="text-slate-500 text-sm font-light">Choose a strong password for your account.</p>
                 </div>
 
                 <form onSubmit={handleResetPassword} className="space-y-4">
@@ -675,9 +675,9 @@ export default function LoginPage() {
                   )}
 
                   <div className="space-y-1.5">
-                    <label className={labelClass}>New Password</label>
+                    <label className={labelClass}>New password</label>
                     <div className="relative">
-                      <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} className={`${inputClass} pr-12`} placeholder="Min 6 characters" required />
+                      <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} className={`${inputClass} pr-12`} placeholder="At least 6 characters" required />
                       <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
@@ -686,7 +686,7 @@ export default function LoginPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className={labelClass}>Confirm New Password</label>
+                    <label className={labelClass}>Confirm new password</label>
                     <input
                       type={showPassword ? "text" : "password"}
                       value={confirmPassword}
@@ -699,13 +699,13 @@ export default function LoginPage() {
                       <p className={`text-[11px] font-medium flex items-center gap-1 pt-0.5 ${passwordsMatch ? "text-emerald-600" : "text-red-600"}`} aria-live="polite">
                         {passwordsMatch
                           ? <><CheckCircle2 size={12} className="shrink-0" /> Passwords match</>
-                          : <><AlertCircle size={12} className="shrink-0" /> Passwords do not match</>}
+                          : <><AlertCircle size={12} className="shrink-0" /> Passwords don&apos;t match</>}
                       </p>
                     )}
                   </div>
 
                   <button type="submit" disabled={loading} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
-                    {loading ? <><Loader2 size={16} className="animate-spin" /> Resetting...</> : "Reset Password"}
+                    {loading ? <><Loader2 size={16} className="animate-spin" /> Resetting…</> : "Reset password"}
                   </button>
                 </form>
               </>
@@ -716,10 +716,10 @@ export default function LoginPage() {
                 <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-emerald-50 flex items-center justify-center">
                   <CheckCircle2 size={40} className="text-emerald-500" />
                 </div>
-                <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-3">Success!</h2>
+                <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-3">All set</h2>
                 <p className="text-slate-500 text-sm mb-6">{success}</p>
                 <button onClick={() => goTo("login")} className="px-8 py-3 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-semibold rounded-xl transition-colors">
-                  Go to Sign In
+                  Go to sign in
                 </button>
               </div>
             )}

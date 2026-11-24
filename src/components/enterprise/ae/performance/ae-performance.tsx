@@ -135,9 +135,9 @@ export default function AePerformance() {
   const f = data?.forecast;
   const fMax = f ? Math.max(1, f.closedWon, f.commit, f.bestCase, f.gap) : 1;
   const insights = data ? [
-    data.health.slipped > 0 && { tone: "bg-rose-50 border-rose-100", icon: <AlertCircle size={18} className="text-rose-500" />, title: `${data.health.slipped} opportunit${data.health.slipped === 1 ? "y has" : "ies have"} slipped`, body: "These deals have moved past their expected close date. Review and take action.", href: "/ae/opportunities?filter=slipped" },
-    data.quota > 0 && k && k.coverage < 3 && { tone: "bg-amber-50 border-amber-100", icon: <BarChart3 size={18} className="text-amber-500" />, title: "Pipeline coverage is below target", body: `Your current coverage is ${k.coverage}x. Aim for 3x to stay on track.`, href: "/ae/opportunities?filter=open" },
-    !data.quota && { tone: "bg-amber-50 border-amber-100", icon: <Target size={18} className="text-amber-500" />, title: "Set your quarterly quota", body: "Quota attainment, coverage and the forecast gap need a quota to measure against.", href: "" },
+    data.health.slipped > 0 && { tone: "bg-rose-50 border-rose-100", icon: <AlertCircle size={18} className="text-rose-500" />, title: `${data.health.slipped} opportunit${data.health.slipped === 1 ? "y has" : "ies have"} slipped`, body: "These deals are past their expected close date. Review and update them.", href: "/ae/opportunities?filter=slipped" },
+    data.quota > 0 && k && k.coverage < 3 && { tone: "bg-amber-50 border-amber-100", icon: <BarChart3 size={18} className="text-amber-500" />, title: "Pipeline coverage is below target", body: `Current coverage is ${k.coverage}x. Aim for 3x to stay on track.`, href: "/ae/opportunities?filter=open" },
+    !data.quota && { tone: "bg-amber-50 border-amber-100", icon: <Target size={18} className="text-amber-500" />, title: "Set your quarterly quota", body: "Set a quota to track attainment, coverage and the forecast gap.", href: "" },
     data.health.quiet > 0 && { tone: "bg-blue-50 border-blue-100", icon: <CircleCheck size={18} className="text-blue-500" />, title: `${data.health.quiet} deal${data.health.quiet === 1 ? " needs" : "s need"} follow-up`, body: "No activity in the last 14 days.", href: "/ae/opportunities?filter=quiet" },
   ].filter(Boolean) as Array<{ tone: string; icon: ReactNode; title: string; body: string; href: string }> : [];
   const maxRate = data ? Math.max(50, Math.ceil((Math.max(...data.trend.map((t) => t.winRate)) * 1.2) / 10) * 10) : 50;
@@ -147,14 +147,14 @@ export default function AePerformance() {
       <div className="flex items-end justify-between gap-4 flex-wrap mb-5">
         <div>
           <h1 className="text-[30px] font-bold text-slate-900 tracking-tight leading-tight">Analytics</h1>
-          <p className="text-[14.5px] text-slate-500 mt-1">Track your performance, monitor your pipeline, and stay on top of what matters.</p>
+          <p className="text-[14.5px] text-slate-500 mt-1">Track your performance, pipeline and key sales metrics.</p>
         </div>
         <div className="flex items-end gap-2.5 flex-wrap">
           <Pick value={period} options={periods} onChange={setPeriod} />
           <span className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-[13px] text-slate-700 whitespace-nowrap"><CalendarDays size={15} className="text-slate-500" />{range || "—"}</span>
           <Pick label="Stage" value={stage} options={[{ k: "", t: "All" }, ...Object.entries(STAGE_TEXT).map(([kk, t]) => ({ k: kk, t }))]} onChange={setStage} />
           <Pick label="Source" value={source} options={[{ k: "", t: "All" }, ...(data?.sources || []).map((s) => ({ k: s, t: s }))]} onChange={setSource} />
-          <Pick label="Account Type" value={accountType} options={[{ k: "", t: "All" }, { k: "new", t: "New logo" }, { k: "existing", t: "Existing account" }]} onChange={setAccountType} />
+          <Pick label="Account type" value={accountType} options={[{ k: "", t: "All" }, { k: "new", t: "New logo" }, { k: "existing", t: "Existing account" }]} onChange={setAccountType} />
         </div>
       </div>
 
@@ -164,21 +164,21 @@ export default function AePerformance() {
         : data && k && f ? (
           <>
             <div className="grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1180px]:grid-cols-6 gap-4 mb-5">
-              <KpiCard icon={<Target size={18} />} tone="bg-orange-50 text-orange-500" label="Quota Attainment" value={data.quota ? `${k.attainment}%` : "—"}>
+              <KpiCard icon={<Target size={18} />} tone="bg-orange-50 text-orange-500" label="Quota attainment" value={data.quota ? `${k.attainment}%` : "—"}>
                 <div className="flex items-center justify-between gap-2"><span>{data.quota ? `${inr(k.revenue)} / ${inr(data.quota)}` : "No quota set"}</span></div>
                 <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#E8622C]" style={{ width: `${Math.min(100, k.attainment)}%` }} /></div>
-                <div className="mt-1.5">{data.quotaFromTargets ? <span className="text-[12.5px] text-slate-500">Set by your Head of SDR from monthly targets</span> : <QuotaEditor quota={data.quota} onSave={saveQuota} />}</div>
+                <div className="mt-1.5">{data.quotaFromTargets ? <span className="text-[12.5px] text-slate-500">Set by your sales head from monthly targets</span> : <QuotaEditor quota={data.quota} onSave={saveQuota} />}</div>
               </KpiCard>
-              <KpiCard icon={<Trophy size={18} />} tone="bg-amber-50 text-amber-600" label="Closed Won Revenue" value={inr(k.revenue)}><Delta value={k.revenueDelta} suffix="%" plain="vs. last quarter" /></KpiCard>
-              <KpiCard icon={<Coins size={18} />} tone="bg-rose-50 text-rose-500" label="Open Pipeline" value={inr(k.openPipeline)}>{k.openCount} opportunit{k.openCount === 1 ? "y" : "ies"}</KpiCard>
-              <KpiCard icon={<BarChart3 size={18} />} tone="bg-orange-50 text-orange-500" label="Pipeline Coverage" value={data.quota ? `${k.coverage}x` : "—"}>Target: 3x</KpiCard>
-              <KpiCard icon={<Percent size={18} />} tone="bg-orange-50 text-orange-500" label="Win Rate" value={`${k.winRate}%`}><Delta value={k.winRateDelta} suffix="%" plain="vs. last quarter" /></KpiCard>
-              <KpiCard icon={<Tag size={18} />} tone="bg-orange-50 text-orange-500" label="Avg. Deal Size" value={inr(k.avgDeal)}><Delta value={k.avgDealDelta} suffix="%" plain="vs. last quarter" /></KpiCard>
+              <KpiCard icon={<Trophy size={18} />} tone="bg-amber-50 text-amber-600" label="Closed won revenue" value={inr(k.revenue)}><Delta value={k.revenueDelta} suffix="%" plain="vs. last quarter" /></KpiCard>
+              <KpiCard icon={<Coins size={18} />} tone="bg-rose-50 text-rose-500" label="Open pipeline" value={inr(k.openPipeline)}>{k.openCount} opportunit{k.openCount === 1 ? "y" : "ies"}</KpiCard>
+              <KpiCard icon={<BarChart3 size={18} />} tone="bg-orange-50 text-orange-500" label="Pipeline coverage" value={data.quota ? `${k.coverage}x` : "—"}>Target: 3x</KpiCard>
+              <KpiCard icon={<Percent size={18} />} tone="bg-orange-50 text-orange-500" label="Win rate" value={`${k.winRate}%`}><Delta value={k.winRateDelta} suffix="%" plain="vs. last quarter" /></KpiCard>
+              <KpiCard icon={<Tag size={18} />} tone="bg-orange-50 text-orange-500" label="Avg. deal size" value={inr(k.avgDeal)}><Delta value={k.avgDealDelta} suffix="%" plain="vs. last quarter" /></KpiCard>
             </div>
 
             <div className="grid gap-5 @min-[1100px]:grid-cols-[1.15fr_1fr_0.95fr] mb-5">
-              <Panel title={<>Pipeline by Stage <span title="Open opportunities by their current stage; Closed Won counts deals won this quarter."><Info size={15} className="text-slate-400" /></span></>}
-                right={<span className="text-[12.5px] text-slate-500">Total Pipeline: {inr(totalPipe)} | {totalCount} Opportunities</span>}>
+              <Panel title={<>Pipeline by stage <span title="Open opportunities by current stage. Closed won counts deals won this quarter."><Info size={15} className="text-slate-400" /></span></>}
+                right={<span className="text-[12.5px] text-slate-500">Total pipeline: {inr(totalPipe)} · {totalCount} opportunities</span>}>
                 <div className="space-y-3.5">
                   {data.stages.map((s, i) => (
                     <Link key={s.stage} href={s.stage === "closed_won" ? "/ae/opportunities?filter=won" : "/ae/opportunities"} className="flex items-center gap-3 group">
@@ -193,14 +193,14 @@ export default function AePerformance() {
                 </div>
               </Panel>
 
-              <Panel title={<>Forecast vs. Quota <span title="Closed Won this quarter; Commit = Proposal + Negotiation; Best Case = Evaluation + Solutioning; Remaining Gap = quota minus Closed Won."><Info size={15} className="text-slate-400" /></span></>}
-                right={<span className="text-[12.5px] text-slate-500">Quota: {data.quota ? inr(data.quota) : "not set"}</span>}>
+              <Panel title={<>Forecast vs. quota <span title="Closed won: deals won this quarter. Commit: Proposal and Negotiation. Best case: Evaluation and Solutioning. Remaining gap: quota minus closed won."><Info size={15} className="text-slate-400" /></span></>}
+                right={<span className="text-[12.5px] text-slate-500">Quota: {data.quota ? inr(data.quota) : "Not set"}</span>}>
                 <div className="h-[220px] flex items-end justify-around gap-3 border-b border-slate-200 px-2">
                   {[
-                    { label: "Closed Won", sub: "", v: f.closedWon, cls: "bg-[#E8622C]" },
-                    { label: "Commit", sub: "(High Probability)", v: f.commit, cls: "bg-[#F2A27A]" },
-                    { label: "Best Case", sub: "(Upside)", v: f.bestCase, cls: "bg-[#F8D3BE]" },
-                    { label: "Remaining Gap", sub: "", v: f.gap, cls: "bg-slate-200 border-2 border-dashed border-slate-400" },
+                    { label: "Closed won", sub: "", v: f.closedWon, cls: "bg-[#E8622C]" },
+                    { label: "Commit", sub: "(High probability)", v: f.commit, cls: "bg-[#F2A27A]" },
+                    { label: "Best case", sub: "(Upside)", v: f.bestCase, cls: "bg-[#F8D3BE]" },
+                    { label: "Remaining gap", sub: "", v: f.gap, cls: "bg-slate-200 border-2 border-dashed border-slate-400" },
                   ].map((b) => (
                     <div key={b.label} className="flex-1 flex flex-col items-center justify-end h-full max-w-[90px]">
                       <span className="text-[13px] font-bold text-slate-900 mb-1.5">{inr(b.v)}</span>
@@ -209,15 +209,15 @@ export default function AePerformance() {
                   ))}
                 </div>
                 <div className="flex justify-around gap-3 px-2 pt-2">
-                  {[["Closed Won", ""], ["Commit", "(High Probability)"], ["Best Case", "(Upside)"], ["Remaining Gap", ""]].map(([a, b]) => (
+                  {[["Closed won", ""], ["Commit", "(High probability)"], ["Best case", "(Upside)"], ["Remaining gap", ""]].map(([a, b]) => (
                     <div key={a} className="flex-1 max-w-[90px] text-center"><p className="text-[12.5px] text-slate-700">{a}</p>{b && <p className="text-[11px] text-slate-500">{b}</p>}</div>
                   ))}
                 </div>
               </Panel>
 
-              <Panel title={<><Sparkles size={17} className="text-[#E8622C]" /> AI Insights</>}>
+              <Panel title={<><Sparkles size={17} className="text-[#E8622C]" /> AI insights</>}>
                 {insights.length === 0 ? (
-                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-100 text-[13px] text-emerald-800">Pipeline looks healthy — no slipped deals and everything has recent activity.</div>
+                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-100 text-[13px] text-emerald-800">Your pipeline is healthy. No slipped deals and all opportunities have recent activity.</div>
                 ) : (
                   <ul className="space-y-3">
                     {insights.map((it) => {
@@ -241,36 +241,36 @@ export default function AePerformance() {
             </div>
 
             <div className="grid gap-5 @min-[1100px]:grid-cols-[1.15fr_0.9fr_0.95fr_1fr]">
-              <Panel title="Closed Won & Win Rate Trend">
-                <ChartLegend items={[{ label: "Closed Won Revenue (₹L)", color: "#E8622C" }, { label: "Win Rate (%)", color: "#1E293B" }]} />
+              <Panel title="Closed won and win rate trend">
+                <ChartLegend items={[{ label: "Closed won revenue (₹L)", color: "#E8622C" }, { label: "Win rate (%)", color: "#1E293B" }]} />
                 <div className="mt-3">
                   <BarChart labels={data.trend.map((t) => t.label)} series={[{ name: "Revenue", color: "#E8622C", values: data.trend.map((t) => Math.round((t.revenue / 1e5) * 10) / 10) }]}
                     unit="" height={210} line={{ color: "#1E293B", values: data.trend.map((t) => t.winRate), max: maxRate, unit: "%" }} />
                 </div>
               </Panel>
 
-              <Panel title="Sales Efficiency">
+              <Panel title="Sales efficiency">
                 <div className="space-y-3">
                   <div className="p-4 rounded-xl border border-slate-100 flex items-start gap-3">
                     <span className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 grid place-items-center shrink-0"><Clock size={18} /></span>
-                    <div><p className="text-[13px] text-slate-600">Average Sales Cycle</p><p className="text-[22px] font-bold text-slate-900">{data.efficiency.cycle ? `${data.efficiency.cycle} days` : "—"}</p>
+                    <div><p className="text-[13px] text-slate-600">Average sales cycle</p><p className="text-[22px] font-bold text-slate-900">{data.efficiency.cycle ? `${data.efficiency.cycle} days` : "—"}</p>
                       {data.efficiency.cycle > 0 && <Delta value={data.efficiency.cycleDelta} suffix="%" plain="vs. last quarter" invert />}</div>
                   </div>
                   <div className="p-4 rounded-xl border border-slate-100 flex items-start gap-3">
                     <span className="w-10 h-10 rounded-full bg-orange-50 text-orange-500 grid place-items-center shrink-0"><Zap size={18} /></span>
-                    <div><p className="text-[13px] text-slate-600">Pipeline Velocity</p><p className="text-[22px] font-bold text-slate-900">{data.efficiency.velocity ? `${inr(data.efficiency.velocity)} / day` : "—"}</p>
+                    <div><p className="text-[13px] text-slate-600">Pipeline velocity</p><p className="text-[22px] font-bold text-slate-900">{data.efficiency.velocity ? `${inr(data.efficiency.velocity)} / day` : "—"}</p>
                       {data.efficiency.velocity > 0 && <Delta value={data.efficiency.velocityDelta} suffix="%" plain="vs. last quarter" />}</div>
                   </div>
-                  {!data.efficiency.cycle && <p className="text-[12px] text-slate-400">Cycle and velocity appear once deals are won this quarter.</p>}
+                  {!data.efficiency.cycle && <p className="text-[12px] text-slate-400">Sales cycle and velocity appear once you win deals this quarter.</p>}
                 </div>
               </Panel>
 
-              <Panel title="Pipeline Health">
+              <Panel title="Pipeline health">
                 <div className="space-y-3">
                   {[
-                    { n: data.health.stalled, t: "Stalled Deals", s: "No activity in 30+ days", tone: "bg-rose-50 text-rose-600", href: "/ae/opportunities?filter=stalled" },
-                    { n: data.health.slipped, t: "Slipped Close Dates", s: "Past expected close date", tone: "bg-rose-50 text-rose-600", href: "/ae/opportunities?filter=slipped" },
-                    { n: data.health.risk, t: "Deals at Risk", s: "Low engagement or no champion", tone: "bg-emerald-50 text-emerald-600", href: "/ae/opportunities?filter=risk" },
+                    { n: data.health.stalled, t: "Stalled deals", s: "No activity in 30+ days", tone: "bg-rose-50 text-rose-600", href: "/ae/opportunities?filter=stalled" },
+                    { n: data.health.slipped, t: "Slipped close dates", s: "Past expected close date", tone: "bg-rose-50 text-rose-600", href: "/ae/opportunities?filter=slipped" },
+                    { n: data.health.risk, t: "Deals at risk", s: "Low engagement or no champion", tone: "bg-emerald-50 text-emerald-600", href: "/ae/opportunities?filter=risk" },
                   ].map((h) => (
                     <Link key={h.t} href={h.href} className="p-3.5 rounded-xl border border-slate-100 flex items-center gap-3 hover:bg-slate-50">
                       <span className={cx("w-10 h-10 rounded-full grid place-items-center text-[16px] font-bold shrink-0", h.tone)}>{h.n}</span>
@@ -281,13 +281,13 @@ export default function AePerformance() {
                 </div>
               </Panel>
 
-              <Panel title="Activity & Conversion" right={<span className="text-[12.5px] text-slate-500">This Quarter</span>}>
+              <Panel title="Activity and conversion" right={<span className="text-[12.5px] text-slate-500">This quarter</span>}>
                 <ul className="space-y-2.5">
                   {[
-                    { icon: <Phone size={16} />, t: "Meetings Held", v: String(data.activity.meetingsHeld), d: data.activity.meetingsDelta, suf: "%" },
-                    { icon: <Users size={16} />, t: "Opportunities Created", v: String(data.activity.created), d: data.activity.createdDelta, suf: "%" },
-                    { icon: <Filter size={16} />, t: "Meeting → Opportunity", v: `${data.activity.meetingToOpp}%`, d: data.activity.meetingToOppDelta, suf: "%" },
-                    { icon: <TrendingUp size={16} />, t: "Opportunity → Closed Won", v: `${data.activity.oppToWon}%`, d: data.activity.oppToWonDelta, suf: "%" },
+                    { icon: <Phone size={16} />, t: "Meetings held", v: String(data.activity.meetingsHeld), d: data.activity.meetingsDelta, suf: "%" },
+                    { icon: <Users size={16} />, t: "Opportunities created", v: String(data.activity.created), d: data.activity.createdDelta, suf: "%" },
+                    { icon: <Filter size={16} />, t: "Meeting to opportunity", v: `${data.activity.meetingToOpp}%`, d: data.activity.meetingToOppDelta, suf: "%" },
+                    { icon: <TrendingUp size={16} />, t: "Opportunity to closed won", v: `${data.activity.oppToWon}%`, d: data.activity.oppToWonDelta, suf: "%" },
                   ].map((r) => (
                     <li key={r.t} className="flex items-center gap-3 p-3 rounded-xl border border-slate-100">
                       <span className="text-slate-500">{r.icon}</span>
@@ -301,7 +301,7 @@ export default function AePerformance() {
             </div>
           </>
         ) : null}
-      <CoachingPlans mode="member" title="My Coaching" className="mt-5" openPlanId={coachingId} />
+      <CoachingPlans mode="member" title="My coaching" className="mt-5" openPlanId={coachingId} />
     </div>
   );
 }

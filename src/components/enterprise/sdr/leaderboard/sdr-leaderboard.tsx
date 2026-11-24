@@ -19,7 +19,7 @@ type Resp = {
 };
 
 const METRICS = [
-  { key: "happened", label: "Meetings Happened" },
+  { key: "happened", label: "Meetings held" },
   { key: "opps", label: "Opportunities" },
   { key: "reply", label: "Reply rate" },
 ] as const;
@@ -127,9 +127,9 @@ export default function SdrLeaderboard() {
     try {
       const r = await fetch(`/api/sdr/leaderboard?${qs}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setError(j.error || "Could not load the leaderboard"); return; }
+      if (!r.ok) { setError(j.error || "Couldn't load the leaderboard. Try again."); return; }
       setData(j as Resp); setError("");
-    } catch { setError("Could not load the leaderboard"); }
+    } catch { setError("Couldn't load the leaderboard. Try again."); }
   }, [actor, period, team]);
   useEffect(() => { void load(); }, [load]);
 
@@ -155,7 +155,7 @@ export default function SdrLeaderboard() {
   }
 
   function exportCsv() {
-    const head = ["Rank", "SDR", "Email", "Meetings Happened", "Opportunities Created", "Reply Rate", "Accounts Touched", "Activity Score", "Trend"];
+    const head = ["Rank", "SDR", "Email", "Meetings held", "Opportunities created", "Reply rate", "Accounts touched", "Activity score", "Trend"];
     const body = ranked.map((r) => [r.rank, r.name, r.email, r.happened, r.opps, `${r.reply}%`, r.accounts, r.activity, `${r.trend}%`]);
     const csv = [head, ...body].map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -181,7 +181,7 @@ export default function SdrLeaderboard() {
     if (["opportunity", "contractSent"].includes(w.status)) return `Opportunity opened with ${who}`;
     if (w.status === "dealWon") return `Deal won with ${who}`;
     if (["signupInitiated", "signupCompleted", "firstTransactionDone"].includes(w.status)) return `Sign-up progressed with ${who}`;
-    return `Meeting happened with ${who}`;
+    return `Meeting held with ${who}`;
   };
 
   return (
@@ -191,7 +191,7 @@ export default function SdrLeaderboard() {
           <span className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 grid place-items-center shrink-0"><Trophy size={28} strokeWidth={1.8} /></span>
           <div className="min-w-0">
             <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Leaderboard</h1>
-            <p className="text-[15px] text-slate-500 mt-0.5">Celebrating wins. Driving bigger tomorrow.</p>
+            <p className="text-[15px] text-slate-500 mt-0.5">See how your team ranks on activity, meetings and pipeline.</p>
           </div>
         </div>
         <div className="flex flex-col items-end gap-3 ml-auto">
@@ -217,7 +217,7 @@ export default function SdrLeaderboard() {
               </>
             )}
           </div>
-          <p className="hidden @min-[820px]:block max-w-md text-right text-[14.5px] text-slate-500 leading-relaxed">“Great SDRs create opportunities. Consistent SDRs create revenue.”</p>
+          <p className="hidden @min-[820px]:block max-w-md text-right text-[14.5px] text-slate-500 leading-relaxed">Great SDRs create opportunities. Consistent SDRs create revenue.</p>
         </div>
       </div>
 
@@ -232,8 +232,8 @@ export default function SdrLeaderboard() {
           <div className="max-w-sm shrink-0">
             <h2 className="text-[32px] font-bold text-white leading-tight">Top SDRs</h2>
             <p className="text-[18px] text-slate-200 mt-1">by {metricLabel.toLowerCase()} {period.toLowerCase()}</p>
-            <p className="text-[14px] text-slate-300 mt-5 leading-relaxed">Recognising the SDRs who are creating the most opportunities and driving pipeline forward.</p>
-            {myRank && <p className="mt-3 text-[13px] text-amber-200">You are #{myRank} of {ranked.length} on meetings happened.</p>}
+            <p className="text-[14px] text-slate-300 mt-5 leading-relaxed">Recognizing the SDRs creating the most opportunities and moving pipeline forward.</p>
+            {myRank && <p className="mt-3 text-[13px] text-amber-200">You are #{myRank} of {ranked.length} on meetings held.</p>}
             <div className="relative mt-6 inline-block">
               <button type="button" onClick={() => setMetricOpen((o) => !o)}
                 className="inline-flex items-center gap-3 h-11 px-5 rounded-xl border border-white/25 text-white text-[14px] font-semibold hover:bg-white/5">
@@ -270,7 +270,7 @@ export default function SdrLeaderboard() {
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] mb-6 min-w-0">
         <header className="flex items-center justify-between gap-3 flex-wrap px-5 pt-4 pb-3">
-          <h3 className="text-[17px] font-bold text-slate-900">SDR Leaderboard</h3>
+          <h3 className="text-[17px] font-bold text-slate-900">SDR leaderboard</h3>
           <div className="flex items-center gap-2.5 flex-wrap">
             <SelectPill value={period} options={PERIODS} onChange={(v) => { setPeriod(v); setPage(1); }} width={150} />
             <SelectPill value={team} options={["All teams", ...(data?.teams || [])]} onChange={(v) => { setTeam(v); setPage(1); }} width={160} />
@@ -286,18 +286,18 @@ export default function SdrLeaderboard() {
               <tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 border-y border-slate-200 bg-slate-50/50">
                 <th className="px-5 py-3">Rank</th>
                 <th className="px-3 py-3">SDR</th>
-                {sortHead("happened", "Meetings Happened")}
-                {sortHead("opps", "Opportunities Created")}
-                {sortHead("reply", "Reply Rate")}
-                {sortHead("accounts", "Accounts Touched")}
+                {sortHead("happened", "Meetings held")}
+                {sortHead("opps", "Opportunities created")}
+                {sortHead("reply", "Reply rate")}
+                {sortHead("accounts", "Accounts touched")}
                 <th className="px-3 py-3">
                   <span className="inline-flex items-center gap-1 group relative">
                     <button type="button" onClick={() => toggleSort("activity")} className={cx("inline-flex items-center gap-1 uppercase tracking-wide hover:text-slate-800", sort.key === "activity" && "text-slate-800")}>
-                      Activity Score{sort.key === "activity" ? (sort.dir === -1 ? <ArrowDown size={12} /> : <ArrowUp size={12} />) : null}
+                      Activity score{sort.key === "activity" ? (sort.dir === -1 ? <ArrowDown size={12} /> : <ArrowUp size={12} />) : null}
                     </button>
                     <Info size={13} className="text-slate-400" />
                     <span className="pointer-events-none absolute left-0 top-6 z-20 hidden group-hover:block w-64 rounded-lg bg-slate-900 px-3 py-2 text-[11.5px] normal-case tracking-normal font-normal text-white shadow-lg">
-                      Relative to the team leader: 45% meetings happened, 25% opportunities, 15% accounts touched, 15% reply rate.
+                      Relative to the team leader: 45% meetings held, 25% opportunities, 15% accounts touched, 15% reply rate.
                     </span>
                   </span>
                 </th>
@@ -365,13 +365,13 @@ export default function SdrLeaderboard() {
       <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5">
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
           <header className="flex items-center justify-between gap-3 mb-3">
-            <h3 className="text-[15.5px] font-bold text-slate-900 flex items-center gap-2"><PartyPopper size={19} className="text-amber-500" />Recent Wins</h3>
+            <h3 className="text-[15.5px] font-bold text-slate-900 flex items-center gap-2"><PartyPopper size={19} className="text-amber-500" />Recent wins</h3>
             {wins.length > 3
               ? <button type="button" onClick={() => setWinsAll((v) => !v)} className="text-[13px] font-semibold text-blue-600 hover:text-blue-700">{winsAll ? "Show less" : "View all"}</button>
               : <Link href="/meetings" className="text-[13px] font-semibold text-blue-600 hover:text-blue-700">View all</Link>}
           </header>
           {wins.length === 0 ? (
-            <p className="text-[13px] text-slate-500 py-3">No meetings happened yet {period.toLowerCase()}. Your next one shows up here.</p>
+            <p className="text-[13px] text-slate-500 py-3">No meetings held {period.toLowerCase()} yet. Your next one will appear here.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {(winsAll ? wins : wins.slice(0, 3)).map((w, i) => (
@@ -385,7 +385,7 @@ export default function SdrLeaderboard() {
                 <li className="flex items-center gap-3 py-2 text-[13.5px]">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
                   <span className="flex-1 min-w-0 truncate text-slate-700">{data!.myHappened} meeting{data!.myHappened === 1 ? "" : "s"} {period.toLowerCase()}</span>
-                  <span className="text-[12.5px] text-slate-400 whitespace-nowrap">Keep it up!</span>
+                  <span className="text-[12.5px] text-slate-400 whitespace-nowrap">Well done</span>
                 </li>
               )}
             </ul>
@@ -393,9 +393,9 @@ export default function SdrLeaderboard() {
         </section>
 
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
-          <h3 className="text-[15.5px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Target size={19} className="text-rose-500" />Top Performing Campaigns</h3>
+          <h3 className="text-[15.5px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Target size={19} className="text-rose-500" />Top campaigns</h3>
           {!demo && (!data || data.topCampaigns.length === 0) && (
-            <p className="text-[13px] text-slate-500 py-3">No campaign replies recorded {period.toLowerCase()} yet. Your best campaigns show up here once replies come in.</p>
+            <p className="text-[13px] text-slate-500 py-3">No campaign replies recorded {period.toLowerCase()} yet. Your best campaigns will appear here once replies come in.</p>
           )}
           <ol className="space-y-3">
             {(data && data.topCampaigns.length > 0
@@ -409,11 +409,11 @@ export default function SdrLeaderboard() {
               </li>
             ))}
           </ol>
-          {demo && data && data.topCampaigns.length === 0 && <DemoNote>Sample data — no campaign replies recorded yet.</DemoNote>}
+          {demo && data && data.topCampaigns.length === 0 && <DemoNote>Sample data. No campaign replies recorded yet.</DemoNote>}
         </section>
 
         <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
-          <h3 className="text-[15.5px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Zap size={19} className="text-amber-500 fill-amber-500" />Top Industries by Meetings</h3>
+          <h3 className="text-[15.5px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Zap size={19} className="text-amber-500 fill-amber-500" />Top industries by meetings</h3>
           {!demo && (!data || data.topIndustries.length === 0) && (
             <p className="text-[13px] text-slate-500 py-3">No industries tagged on {period.toLowerCase()}&apos;s meetings yet.</p>
           )}
@@ -426,7 +426,7 @@ export default function SdrLeaderboard() {
               </li>
             ))}
           </ol>
-          {demo && data && data.topIndustries.length === 0 && <DemoNote>Sample data — no industry tagged on this period&apos;s meetings yet.</DemoNote>}
+          {demo && data && data.topIndustries.length === 0 && <DemoNote>Sample data. No industries tagged on this period&apos;s meetings yet.</DemoNote>}
         </section>
       </div>
     </div>

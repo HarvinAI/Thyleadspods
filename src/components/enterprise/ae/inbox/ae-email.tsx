@@ -70,13 +70,13 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
     try {
       const r = await fetch(`${apiPath}?${p}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      setStatus({ connected: !!j.connected, supported: j.supported, mode: j.mode, canSend: j.canSend, needsPassword: j.needsPassword, mailbox: j.mailbox, providers: j.providers, suggested: j.suggested, error: r.ok ? "" : j.error || "Couldn't load your inbox" });
+      setStatus({ connected: !!j.connected, supported: j.supported, mode: j.mode, canSend: j.canSend, needsPassword: j.needsPassword, mailbox: j.mailbox, providers: j.providers, suggested: j.suggested, error: r.ok ? "" : j.error || "Couldn't load your inbox. Try again." });
       if (j.suggested) setConnectEmail((e) => e || j.suggested);
       const list = (j.items || []) as Item[];
       setItems((prev) => (more ? [...prev, ...list] : list));
       setNext(j.nextPageToken || "");
     } catch {
-      setStatus((s) => ({ ...(s || { connected: false }), error: "Network error — check your connection" }));
+      setStatus((s) => ({ ...(s || { connected: false }), error: "Network error. Check your connection and try again." }));
     } finally {
       setLoading(false);
     }
@@ -88,7 +88,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
     const sp = new URLSearchParams(window.location.search);
     const m = sp.get("mailbox");
     if (!m) return;
-    toast(sp.get("detail") || (m === "connected" ? "Mailbox connected" : "Mailbox connection failed"), m === "connected" ? "ok" : "err");
+    toast(sp.get("detail") || (m === "connected" ? "Mailbox connected" : "Couldn't connect your mailbox. Try again."), m === "connected" ? "ok" : "err");
     sp.delete("mailbox"); sp.delete("detail");
     const rest = sp.toString();
     window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
@@ -111,7 +111,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
         if (!j.thread && j.error) toast(j.error, "err");
         setItems((prev) => prev.map((i) => (i.id === selected ? { ...i, unread: false } : i)));
       })
-      .catch(() => { if (!off) toast("Couldn't open that email", "err"); })
+      .catch(() => { if (!off) toast("Couldn't open this email. Try again.", "err"); })
       .finally(() => { if (!off) setThreadLoading(false); });
     return () => { off = true; };
   }, [actor, selected, toast, apiPath]);
@@ -120,7 +120,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
     setConnecting(provider);
     const r = await aeSend<{ url: string }>(apiPath, "POST", actor, { action: "connect", provider, email: connectEmail });
     setConnecting("");
-    if (!r.ok || !r.data.url) { toast(r.error || "Couldn't start sign-in", "err"); return; }
+    if (!r.ok || !r.data.url) { toast(r.error || "Couldn't start sign-in. Try again.", "err"); return; }
     window.location.href = r.data.url;
   }
 
@@ -139,7 +139,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
 
   async function sendReply(html: string, atts: ComposerAttachment[]) {
     if (!thread || !last) return;
-    if (atts.length) { toast("Attachments can't be sent from here yet — share a link instead", "warn"); throw new Error("attachments"); }
+    if (atts.length) { toast("Attachments aren't supported here yet. Share a link instead.", "warn"); throw new Error("attachments"); }
     let to = counterpart?.fromEmail === mine ? last.to : counterpart?.fromEmail || last.fromEmail;
     let cc = "";
     let subject = thread.subject.startsWith("Re:") ? thread.subject : `Re: ${thread.subject}`;
@@ -151,7 +151,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
       body = `${html}<br><br>---------- Forwarded message ----------<br>From: ${escapeHtml(last.fromName)} &lt;${escapeHtml(last.fromEmail)}&gt;<br>Subject: ${escapeHtml(thread.subject)}<br><br>${last.html || textToHtml(last.text)}`;
     }
     const recipient = to;
-    if (!recipient) { toast("Add who to forward this to", "warn"); throw new Error("no recipient"); }
+    if (!recipient) { toast("Enter a recipient to forward this email", "warn"); throw new Error("no recipient"); }
     const r = await aeSend(apiPath, "POST", actor, {
       action: "send", to: recipient, cc, subject, html: body,
       threadId: tab === "forward" ? "" : thread.id, inReplyTo: tab === "forward" ? "" : last.messageId, references: tab === "forward" ? "" : last.references,
@@ -167,7 +167,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
         <div className="max-w-md text-center">
           <span className="mx-auto w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Mail size={26} /></span>
           <h2 className="mt-4 text-[20px] font-bold text-slate-900">Connect your work inbox</h2>
-          <p className="mt-1.5 text-[13.5px] text-slate-500">Sign in with your work email to read and reply to prospect emails here. Harvin only uses it for your inbox — it is never added to sending campaigns.</p>
+          <p className="mt-1.5 text-[13.5px] text-slate-500">Sign in with your work email to read and reply to prospect emails here. Harvin uses it for your inbox only and never adds it to campaigns.</p>
           <input value={connectEmail} onChange={(e) => setConnectEmail(e.target.value)} placeholder="you@company.com"
             className="mt-5 w-full h-11 px-3.5 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#C94C1E]/60" />
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -180,8 +180,8 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
               {connecting === "microsoft" && <Loader2 size={15} className="animate-spin" />} Sign in with Microsoft
             </button>
           </div>
-          {!(status.providers || []).length && <p className="mt-3 text-[12.5px] text-amber-700">Mailbox sign-in isn&apos;t configured on this server yet — ask your admin.</p>}
-          {(status.providers || []).includes("microsoft") && <p className="mt-3 text-[12px] text-slate-400">Outlook mailboxes connect, but reading them here is coming soon — Google works fully today.</p>}
+          {!(status.providers || []).length && <p className="mt-3 text-[12.5px] text-amber-700">Mailbox sign-in isn&apos;t set up for your workspace yet. Contact your admin.</p>}
+          {(status.providers || []).includes("microsoft") && <p className="mt-3 text-[12px] text-slate-400">Outlook mailboxes can connect, but reading them here is coming soon. Google is fully supported.</p>}
         </div>
       </div>
     );
@@ -195,15 +195,15 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
           {status.canSend ? (
             <>
               <h2 className="mt-4 text-[19px] font-bold text-slate-900">Sending from {status.mailbox?.email} is on</h2>
-              <p className="mt-1.5 text-[13.5px] text-slate-500">Emails you write here go out from this mailbox. Reading the inbox inside Harvin needs Google sign-in.</p>
-              <button type="button" onClick={() => setComposeOpen(true)} className="mt-5 inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold"><Send size={15} /> New Email</button>
+              <p className="mt-1.5 text-[13.5px] text-slate-500">Emails you write here are sent from this mailbox. To read your inbox in Harvin, sign in with Google.</p>
+              <button type="button" onClick={() => setComposeOpen(true)} className="mt-5 inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold"><Send size={15} /> New email</button>
             </>
           ) : (
             <SmtpEnable email={status.mailbox?.email || ""} apiPath={apiPath} toast={toast} onDone={() => void load()} />
           )}
           {(status.providers || []).includes("google") && (
             <div className="mt-6 pt-5 border-t border-slate-100">
-              <p className="text-[12.5px] text-slate-500">Want the full inbox here — read, reply and send?</p>
+              <p className="text-[12.5px] text-slate-500">Want to read, reply and send from your full inbox here?</p>
               <button type="button" onClick={() => { setConnectEmail(status.mailbox?.email || connectEmail); void connect("google"); }} disabled={!!connecting}
                 className="mt-2 h-10 px-4 rounded-xl border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 inline-flex items-center gap-2">
                 {connecting === "google" && <Loader2 size={14} className="animate-spin" />} Sign in with Google
@@ -222,7 +222,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
         <div className="max-w-md">
           <Mail size={28} className="mx-auto text-slate-300" />
           <p className="mt-3 text-[15px] font-semibold text-slate-800">{status.mailbox?.email} is connected</p>
-          <p className="mt-1 text-[13px] text-slate-500">Reading Outlook mailboxes inside Harvin isn&apos;t available yet. Connect a Google Workspace inbox to read and reply here.</p>
+          <p className="mt-1 text-[13px] text-slate-500">Reading Outlook mailboxes in Harvin isn&apos;t available yet. Connect a Google Workspace inbox to read and reply here.</p>
         </div>
       </div>
     );
@@ -234,7 +234,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
         <div className="p-4 flex items-center gap-2">
           <form onSubmit={(e) => { e.preventDefault(); setQuery(q.trim()); }} className="flex-1 min-w-0 flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 focus-within:border-[#C94C1E]/60">
             <Search size={15} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search emails..." className="flex-1 min-w-0 bg-transparent text-[13.5px] focus:outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search emails" className="flex-1 min-w-0 bg-transparent text-[13.5px] focus:outline-none" />
             {query && <button type="button" onClick={() => { setQ(""); setQuery(""); }} className="text-slate-400" aria-label="Clear search"><X size={14} /></button>}
           </form>
           <div className="relative">
@@ -244,10 +244,10 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
             </Popover>
           </div>
         </div>
-        {status?.error && <p className="mx-4 mb-2 p-2.5 rounded-lg bg-amber-50 text-amber-800 text-[12.5px]">{status.error} <button type="button" onClick={() => void load()} className="font-semibold underline">Retry</button></p>}
+        {status?.error && <p className="mx-4 mb-2 p-2.5 rounded-lg bg-amber-50 text-amber-800 text-[12.5px]">{status.error} <button type="button" onClick={() => void load()} className="font-semibold underline">Try again</button></p>}
         <ul className="flex-1 min-h-0 overflow-y-auto">
           {loading && !items.length ? Array.from({ length: 6 }).map((_, i) => <li key={i} className="mx-4 my-2 h-[76px] rounded-xl skln" />) : items.length === 0 ? (
-            <li className="py-14 text-center text-[13px] text-slate-400">{query ? "No emails match your search." : "Nothing here yet."}</li>
+            <li className="py-14 text-center text-[13px] text-slate-400">{query ? "No emails match your search." : "No emails in this folder."}</li>
           ) : items.map((m) => {
             const on = m.id === selected;
             return (
@@ -320,8 +320,8 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
                     className="mb-2 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]/60" />
                 )}
                 <Composer
-                  tabs={[{ key: "reply", label: "Reply" }, { key: "all", label: "Reply All" }, { key: "forward", label: "Forward" }]}
-                  tab={tab} onTab={setTab} placeholder="Type your reply..." toast={toast} onSend={sendReply} resetKey={thread.id}
+                  tabs={[{ key: "reply", label: "Reply" }, { key: "all", label: "Reply all" }, { key: "forward", label: "Forward" }]}
+                  tab={tab} onTab={setTab} placeholder="Write a reply" toast={toast} onSend={sendReply} resetKey={thread.id}
                   recipients={tab === "forward" ? forwardTo : counterpart?.fromEmail}
                 />
               </div>
@@ -358,12 +358,12 @@ function ComposeModal({ toast, onClose, onSent, apiPath = "/api/ae/inbox/mail" }
     onSent();
   }
   return (
-    <Modal title="New Email" subtitle="Sends from your connected work inbox." onClose={onClose} width={560}
+    <Modal title="New email" subtitle="Sent from your connected work inbox." onClose={onClose} width={560}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn icon={busy ? Loader2 : Send} onClick={() => void send()} disabled={busy || !to.trim() || !body.trim()}>Send</PrimaryBtn></>}>
       <div className="space-y-2.5">
-        <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="To (separate several with commas)" className="w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]/60" />
+        <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="To (separate multiple addresses with commas)" className="w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]/60" />
         <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" className="w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]/60" />
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} placeholder="Write your email..." className="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#C94C1E]/60" />
+        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} placeholder="Write your email" className="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#C94C1E]/60" />
         <p className="flex items-center gap-1.5 text-[11.5px] text-slate-400"><Paperclip size={12} /> To share a file, paste a link.</p>
       </div>
     </Modal>
@@ -387,7 +387,7 @@ function SmtpEnable({ email, apiPath, toast, onDone }: { email: string; apiPath:
   return (
     <>
       <h2 className="mt-4 text-[19px] font-bold text-slate-900">Turn on sending from {email}</h2>
-      <p className="mt-1.5 text-[13.5px] text-slate-500">This mailbox was connected for campaigns, so Harvin doesn&apos;t have its password. Enter the mailbox&apos;s app password once and you can send from here. It&apos;s stored encrypted.</p>
+      <p className="mt-1.5 text-[13.5px] text-slate-500">This mailbox was connected for campaigns, so Harvin doesn&apos;t have its password. Enter its app password once to send from here. It&apos;s stored encrypted.</p>
       <form onSubmit={(e) => { e.preventDefault(); if (password && !busy) void enable(); }} className="mt-5 flex gap-2">
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="App password" autoComplete="new-password"
           className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#C94C1E]/60" />
@@ -396,7 +396,7 @@ function SmtpEnable({ email, apiPath, toast, onDone }: { email: string; apiPath:
         </button>
       </form>
       {err && <p className="mt-2 text-[12.5px] text-rose-600 text-left">{err}</p>}
-      <p className="mt-3 text-[11.5px] text-slate-400 text-left">For Gmail: Google Account → Security → 2-Step Verification → App passwords. The same password the mailbox uses for campaigns works.</p>
+      <p className="mt-3 text-[11.5px] text-slate-400 text-left">For Gmail: Google Account → Security → 2-Step Verification → App passwords. The app password this mailbox uses for campaigns also works.</p>
     </>
   );
 }

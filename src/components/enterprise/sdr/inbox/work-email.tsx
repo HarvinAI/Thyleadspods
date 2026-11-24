@@ -163,14 +163,14 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
     toast(msg);
   }
 
-  function archive(id: string) { moveAway(id, { folder: "archived" }, "Archived — search to find it again"); }
+  function archive(id: string) { moveAway(id, { folder: "archived" }, "Archived. Use search to find it again."); }
   function remove(id: string) {
     const e = emails.find((x) => x.id === id);
     if (!e) return;
     if (e.folder === "trash") {
       setEmails((prev) => prev.filter((x) => x.id !== id));
       if (id === selectedId) setSelectedId("");
-      toast("Deleted forever");
+      toast("Permanently deleted");
     } else moveAway(id, { folder: "trash" }, "Moved to Trash");
   }
   function snooze(id: string, at: Date, label: string) {
@@ -213,15 +213,15 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
   }
 
   const notConnectedMsg = primary
-    ? `Saved to Drafts — sending from ${primary.fromEmail} inside Harvin isn't switched on yet`
-    : "Saved to Drafts — connect your work email in Mailboxes to send from here";
+    ? `Saved to Drafts. Sending from ${primary.fromEmail} in Harvin isn't available yet.`
+    : "Saved to Drafts. Connect your work email in Mailboxes to send from here.";
 
   const list = (
     <section className="flex flex-col w-[300px] @min-[1100px]:w-[340px] @min-[1250px]:w-[380px] @min-[1500px]:w-[420px] shrink-0 bg-white rounded-2xl border border-slate-200/80 min-h-0">
       <div className="px-3.5 pt-3.5 pb-2 flex items-center gap-2">
         <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 focus-within:border-[#C94C1E]/60">
           <Search size={16} className="text-slate-400 shrink-0" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search in work email..."
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search work email..."
             className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
           {search && <button type="button" onClick={() => setSearch("")} className="text-slate-400 hover:text-slate-700" aria-label="Clear search"><X size={14} /></button>}
         </label>
@@ -264,7 +264,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
         {visible.length === 0 && (
           <li className="py-16 px-6 text-center">
             <Mail size={26} className="mx-auto text-slate-300 mb-2" />
-            <p className="text-[13.5px] font-semibold text-slate-600">{search ? "No emails match" : "Nothing here"}</p>
+            <p className="text-[13.5px] font-semibold text-slate-600">{search ? "No matching emails" : "No emails in this folder"}</p>
             {!demo && !search && mailboxes.loaded && !primary && (
               <p className="mt-1 text-[12.5px] text-slate-500">Connect your work email to see your inbox here. <Link href="/mailboxes" className="text-[#C94C1E] font-semibold hover:underline">Connect mailbox</Link></p>
             )}
@@ -320,7 +320,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
           <div>
             <Mail size={30} className="mx-auto text-slate-300 mb-2" />
             <p className="text-[14px] font-semibold text-slate-600">No email selected</p>
-            <p className="text-[12.5px] text-slate-400 mt-1">Pick an email from the list to read it.</p>
+            <p className="text-[12.5px] text-slate-400 mt-1">Choose an email from the list to read it.</p>
           </div>
         </div>
       ) : (
@@ -329,7 +329,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
             <div className="flex items-center gap-0.5">
               <button type="button" title="Back to list" onClick={() => setSelectedId("")} className={iconBtn}><ArrowLeft size={18} /></button>
               <button type="button" title="Archive" onClick={() => archive(selected.id)} className={iconBtn}><Archive size={18} /></button>
-              <button type="button" title={selected.folder === "trash" ? "Delete forever" : "Delete"} onClick={() => remove(selected.id)} className={iconBtn}><Trash2 size={18} /></button>
+              <button type="button" title={selected.folder === "trash" ? "Delete permanently" : "Delete"} onClick={() => remove(selected.id)} className={iconBtn}><Trash2 size={18} /></button>
               <button type="button" title={selected.unread ? "Mark as read" : "Mark as unread"} onClick={() => { update(selected.id, { unread: !selected.unread }); toast(selected.unread ? "Marked as read" : "Marked as unread"); }} className={iconBtn}>
                 {selected.unread ? <MailOpen size={18} /> : <Mail size={18} />}
               </button>
@@ -354,7 +354,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
               <div className="relative">
                 <button type="button" title="More" onClick={() => setMenu(menu === "more" ? "" : "more")} className={iconBtn}><MoreHorizontal size={18} /></button>
                 <MoreMenu open={menu === "more"} email={selected} onClose={() => setMenu("")}
-                  onImportant={() => { update(selected.id, { important: !selected.important }); toast(selected.important ? "Removed from Important" : "Marked as Important"); }}
+                  onImportant={() => { update(selected.id, { important: !selected.important }); toast(selected.important ? "Removed from Important" : "Marked as important"); }}
                   onSpam={() => selected.folder === "spam" ? moveAway(selected.id, { folder: "inbox" }, "Moved to Inbox") : moveAway(selected.id, { folder: "spam" }, "Reported as spam")}
                   onForward={() => { setMode("forward"); composerRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }}
                   onRestore={selected.folder === "trash" || selected.folder === "archived" || selected.folder === "snoozed" ? () => moveAway(selected.id, { folder: "inbox", snoozedUntil: undefined }, "Moved to Inbox") : undefined} />
@@ -395,7 +395,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
                 <div className="relative">
                   <button type="button" title="More" onClick={() => setMenu(menu === "more2" ? "" : "more2")} className="text-slate-500 hover:text-slate-800"><MoreHorizontal size={19} /></button>
                   <MoreMenu open={menu === "more2"} email={selected} onClose={() => setMenu("")} align="right"
-                    onImportant={() => { update(selected.id, { important: !selected.important }); toast(selected.important ? "Removed from Important" : "Marked as Important"); }}
+                    onImportant={() => { update(selected.id, { important: !selected.important }); toast(selected.important ? "Removed from Important" : "Marked as important"); }}
                     onSpam={() => selected.folder === "spam" ? moveAway(selected.id, { folder: "inbox" }, "Moved to Inbox") : moveAway(selected.id, { folder: "spam" }, "Reported as spam")}
                     onForward={() => { setMode("forward"); composerRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }} />
                 </div>
@@ -433,7 +433,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
                 imageTool
                 toast={toast}
                 onSend={async (html) => {
-                  if (mode === "forward" && !/\S+@\S+\.\S+/.test(fwdTo)) throw new Error("Add a valid recipient to forward to");
+                  if (mode === "forward" && !/\S+@\S+\.\S+/.test(fwdTo)) throw new Error("Enter a valid email address to forward to");
                   const subject = mode === "reply" ? (/^re:/i.test(selected.subject) ? selected.subject : `Re: ${selected.subject}`) : `Fwd: ${selected.subject.replace(/^(re|fwd):\s*/i, "")}`;
                   saveDraft({ to: mode === "reply" ? selected.fromEmail : fwdTo, subject, html });
                   setFwdTo("");
@@ -456,9 +456,9 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
             <PenLine size={16} /> Compose
           </button>
           <p className="mt-2.5 px-1 text-[11.5px] text-slate-500 leading-snug">
-            {!mailboxes.loaded ? "Checking your mailbox…" : primary
+            {!mailboxes.loaded ? "Checking your mailbox..." : primary
               ? <>Connected as <b className="text-slate-700">{primary.fromEmail}</b></>
-              : <Link href="/mailboxes" className="text-[#C94C1E] font-semibold hover:underline">Connect your work email →</Link>}
+              : <Link href="/mailboxes" className="text-[#C94C1E] font-semibold hover:underline">Connect your work email</Link>}
           </p>
           <nav className="mt-3 space-y-0.5">
             {FOLDERS.map((f) => {
@@ -494,11 +494,11 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
               </form>
             ) : (
               <button type="button" onClick={() => setNewLabel("")} className="mt-1 w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[14px] text-slate-600 hover:bg-slate-50">
-                <Plus size={15} className="text-slate-400" /> Create new label
+                <Plus size={15} className="text-slate-400" /> Create label
               </button>
             )}
           </div>
-          {demo && <p className="mt-4 px-3 text-[10.5px] font-semibold uppercase tracking-wider text-amber-600/80">Sample mailbox until your work email syncs</p>}
+          {demo && <p className="mt-4 px-3 text-[10.5px] font-semibold uppercase tracking-wider text-amber-600/80">Sample data shown until your work email syncs</p>}
         </div>
       </aside>
       {list}
@@ -518,7 +518,7 @@ function MoreMenu({ open, email, onClose, onImportant, onSpam, onForward, onRest
   return (
     <Popover open={open} onClose={onClose} align={align} className="w-56">
       <MenuItem icon={Forward} label="Forward" onClick={() => { onClose(); onForward(); }} />
-      <MenuItem icon={Bookmark} label={email.important ? "Remove from Important" : "Mark as Important"} onClick={() => { onClose(); onImportant(); }} />
+      <MenuItem icon={Bookmark} label={email.important ? "Remove from Important" : "Mark as important"} onClick={() => { onClose(); onImportant(); }} />
       {onRestore && <MenuItem icon={Inbox} label="Move to Inbox" onClick={() => { onClose(); onRestore(); }} />}
       <MenuItem icon={AlertOctagon} label={email.folder === "spam" ? "Not spam" : "Report spam"} danger={email.folder !== "spam"} onClick={() => { onClose(); onSpam(); }} />
     </Popover>
@@ -547,8 +547,8 @@ function ComposeModal({ initial, toast, onClose, onSend, onSaveDraft }: {
         <GhostBtn onClick={onClose}>Discard</GhostBtn>
         <PrimaryBtn icon={Send} onClick={() => {
           if (!to.trim() || !valid(to)) { toast("Add at least one valid recipient", "warn"); return; }
-          if (cc.trim() && !valid(cc)) { toast("Check the Cc addresses", "warn"); return; }
-          if (!htmlToText(html()) && !subject.trim()) { toast("Write a subject or a message", "warn"); return; }
+          if (cc.trim() && !valid(cc)) { toast("One or more Cc addresses aren't valid", "warn"); return; }
+          if (!htmlToText(html()) && !subject.trim()) { toast("Add a subject or message before sending", "warn"); return; }
           onSend({ to, cc, subject, html: html() });
         }}>Send</PrimaryBtn>
       </>}>

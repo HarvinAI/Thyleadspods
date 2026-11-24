@@ -58,7 +58,7 @@ export function MoveModal({ ctx, profiles, rows, onClose, onDone }: { ctx: Ctx; 
         setBusy(false);
         ctx.say(r.ok, String(r.json.message || r.json.error || ""));
         if (r.ok) onDone();
-      }}>Move & re-score</PrimaryBtn></>}>
+      }}>Move and re-score</PrimaryBtn></>}>
       {profiles.length === 0 ? <p className="text-[13.5px] text-slate-500">Create a Target Profile first.</p> : (
         <Field label="Target Profile">
           <Dropdown value={id} onChange={setId} ariaLabel="Target Profile" className="rounded-xl" options={profiles.map((p) => ({ value: p.id, label: p.name, hint: p.status === "paused" ? "Paused" : undefined }))} />
@@ -142,7 +142,7 @@ export function retryColumn(ctx: Ctx, r: { projectId: string; domain: string; na
     const items = [{ projectId: r.projectId, domain: r.domain, name: r.name, industry: r.industry || "", country: r.country || "" }];
     const res = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "enrichAccounts", columns: [column], items }) }).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) as { error?: string } : {};
-    ctx.say(!!res?.ok, res?.ok ? "Searching again. The value appears here if it's found." : j.error || "Could not retry.");
+    ctx.say(!!res?.ok, res?.ok ? "Searching again. The value will appear here if found." : j.error || "Couldn't retry. Try again later.");
     if (res?.ok) ctx.refresh();
     return !!res?.ok;
   };
@@ -161,7 +161,7 @@ export function MetricCell({ value, numeric, retry }: { value?: string; numeric?
       <span className="inline-flex items-center gap-1.5 text-[12.5px] text-slate-400 whitespace-nowrap">
         Not available
         {retry && <button type="button" onClick={async (e) => { e.stopPropagation(); setBusy(true); if (!(await retry())) setBusy(false); }}
-          title="Search for this value again. Credits are only used if it's found."
+          title="Search for this value again. Credits are used only if it's found."
           className="underline underline-offset-2 text-slate-500 hover:text-[#C94C1E]">Retry</button>}
       </span>
     );
@@ -185,7 +185,7 @@ function ExportAccountsModal({ total, selected, onExport, onClose }: { total: nu
     if (ok) onClose();
   }
   return (
-    <Modal title="Export Accounts" onClose={onClose} width={520}
+    <Modal title="Export accounts" onClose={onClose} width={520}
       footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#C94C1E]">Up to {count.toLocaleString()} credit{count === 1 ? "" : "s"} + leads</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={() => void go()}>Export</PrimaryBtn></>}>
       <div className="space-y-5">
         <div className="space-y-2.5">
@@ -267,7 +267,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
     for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
     const j = await fetch(`/api/data-building?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Row[] } | null;
     setAllBusy(false);
-    if (!j?.items) { ctx.say(false, "Could not select every account."); return; }
+    if (!j?.items) { ctx.say(false, "Couldn't select all accounts. Try again."); return; }
     setChecked(new Map(j.items.map((r) => [key(r), r])));
   }
 
@@ -277,14 +277,14 @@ function Accounts({ ctx }: { ctx: Ctx }) {
       const sp = new URLSearchParams({ actor: ctx.actor, all: "1" });
       for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
       const j = await fetch(`/api/data-building?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Row[] } | null;
-      if (!j?.items) { ctx.say(false, "Could not load the accounts to enrich."); return false; }
+      if (!j?.items) { ctx.say(false, "Couldn't load accounts to enrich. Try again."); return false; }
       list = j.items;
     }
     if (list.length === 0) { ctx.say(false, "No accounts to enrich."); return false; }
     const items = list.map((r) => ({ projectId: r.projectId, domain: r.domain, name: r.name, industry: r.industry || "", country: r.country || "" }));
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "enrichAccounts", columns: keys, items }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) as { message?: string; error?: string } : {};
-    ctx.say(!!r?.ok, j.message || j.error || "Could not start the enrichment.");
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't start the enrichment. Try again.");
     if (!r?.ok) return false;
     ctx.refresh();
     return true;
@@ -352,7 +352,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
               ? data?.head && <Btn variant="primary" onClick={() => setAssign(selected)} icon={<UserCog size={14} />} size="sm">Assign</Btn>
               : <Btn variant="primary" onClick={() => bulk("active", selected)} busy={busy === "active"} icon={<Plus size={14} />} size="sm">Add to Target List</Btn>}
             <WatchlistButton actor={ctx.actor} rows={selected} onDone={(text) => { setChecked(new Map()); ctx.say(true, text); }} />
-            <EnrichCompanies actor={ctx.actor} size="sm" label="Enrich Signal" companies={selected.map((r) => ({ domain: r.domain, name: r.name }))} />
+            <EnrichCompanies actor={ctx.actor} size="sm" label="Enrich signals" companies={selected.map((r) => ({ domain: r.domain, name: r.name }))} />
             <EnrichColumnsButton size="sm" added={[]} accounts={selected.length} scope="the accounts you selected" onEnrich={enrichColumns} />
             <Btn onClick={() => bulk("rejected", selected)} busy={busy === "rejected"} icon={<Ban size={14} />} size="sm">Reject</Btn>
             <Btn onClick={() => bulk("archived", selected)} busy={busy === "archived"} icon={<Archive size={14} />} size="sm">Archive</Btn>
@@ -377,7 +377,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
           <div className="ml-auto flex items-center gap-1.5">
             <EnrichColumnsButton size="sm" align="right" added={[]} accounts={data?.total || 0} scope="every account matching your filters" onEnrich={enrichColumns} />
             <div className="relative">
-              <Btn onClick={() => setExportOpen(true)} icon={<Download size={14} />} size="sm" title="1 credit per account, once">Export</Btn>
+              <Btn onClick={() => setExportOpen(true)} icon={<Download size={14} />} size="sm" title="1 credit per account, charged once">Export</Btn>
             </div>
           </div>
         </div>
@@ -399,8 +399,8 @@ function Accounts({ ctx }: { ctx: Ctx }) {
           busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setChecked(new Map())} />
         {data && data.stats.all === 0 && !anyFilter ? (
           <EmptyState icon={<Target size={26} />} title={data.summary.accounts === 0 ? "Your database is empty" : "Score your accounts"}
-            body={data.summary.accounts === 0 ? "Build a new list to discover accounts, or enrich a sheet you already have." : `${data.unscored.toLocaleString()} accounts haven't been scored against a Target Profile yet.`}
-            action={data.summary.accounts === 0 ? <Btn variant="primary" onClick={ctx.createProfile} icon={<Plus size={16} />}>Build New List</Btn>
+            body={data.summary.accounts === 0 ? "Create a list to discover accounts, or enrich a file you already have." : `${data.unscored.toLocaleString()} accounts haven't been scored against a Target Profile yet.`}
+            action={data.summary.accounts === 0 ? <Btn variant="primary" onClick={ctx.createProfile} icon={<Plus size={16} />}>Create list</Btn>
               : <Btn variant="primary" onClick={regenerate} busy={busy === "rescore"}>Score now</Btn>} />
         ) : (
           <TableShell loading={loading}>
@@ -479,7 +479,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                           { label: "View details", icon: Eye, onClick: () => ctx.openAccount(r) },
                           { label: r.assignedTo ? "Reassign" : "Assign", icon: UserCog, onClick: () => setAssign([r]), hidden: !DATA_BUILDING_ONLY || !data?.head },
                           { label: "Add to Target List", icon: Plus, onClick: () => changeState(ctx, [r], "active"), hidden: inTal || DATA_BUILDING_ONLY },
-                          { label: "Restore to Net New", icon: RefreshCw, onClick: () => changeState(ctx, [r], "candidate"), hidden: r.state !== "rejected" && r.state !== "archived" },
+                          { label: "Restore to net new", icon: RefreshCw, onClick: () => changeState(ctx, [r], "candidate"), hidden: r.state !== "rejected" && r.state !== "archived" },
                           { label: "Reject", icon: Ban, onClick: () => changeState(ctx, [r], "rejected"), hidden: r.state === "rejected" },
                           { label: "Archive", icon: Archive, onClick: () => changeState(ctx, [r], "archived"), hidden: r.state === "archived" },
                           { label: "Add to DNC", icon: ShieldBan, danger: true, onClick: () => addDnc(ctx, [r]) },

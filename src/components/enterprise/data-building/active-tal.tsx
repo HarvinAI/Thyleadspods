@@ -45,7 +45,7 @@ type Filters = Record<string, string>;
 const COLS: Array<{ key: string; label: string; sort?: string; always?: boolean; numeric?: boolean }> = [
   { key: "company", label: "Company", sort: "name", always: true },
   { key: "profile", label: "Target Profile", sort: "profile" },
-  { key: "fit", label: "Fit Score", sort: "score", numeric: true },
+  { key: "fit", label: "Fit score", sort: "score", numeric: true },
   { key: "priority", label: "Priority", sort: "priority", numeric: true },
   { key: "owner", label: "Owner", sort: "owner" },
   { key: "industry", label: "Industry", sort: "industry" },
@@ -59,7 +59,7 @@ const COLS: Array<{ key: string; label: string; sort?: string; always?: boolean;
   { key: "contactable", label: "Contactable", sort: "contactable", numeric: true },
   { key: "signals", label: "Signals", sort: "signals", numeric: true },
   { key: "outreach", label: "Outreach", sort: "outreach" },
-  { key: "activity", label: "Last Activity", sort: "activity", numeric: true },
+  { key: "activity", label: "Last activity", sort: "activity", numeric: true },
 ];
 
 const OUTREACH_DOT: Record<string, string> = {
@@ -118,16 +118,16 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
     { key: "profile", label: "Company Profile", icon: Building2 },
     { key: "intel", label: "Harvin Intelligence", icon: Sparkles },
     { key: "owner", label: "Ownership", icon: Users },
-    { key: "stake", label: "People Coverage", icon: UserCog },
+    { key: "stake", label: "People coverage", icon: UserCog },
     { key: "engage", label: "Engagement", icon: Radio },
     { key: "tal", label: "Target List", icon: Target },
-    { key: "data", label: "Data Quality", icon: ShieldCheck },
+    { key: "data", label: "Data quality", icon: ShieldCheck },
   ].filter((x) => include.includes(x.key) && !(DATA_BUILDING_ONLY && x.key === "owner"));
   const applied = PANEL_KEYS.filter((k) => f[k]).length;
   return (
     <Modal title="Filters" subtitle={applied ? `${applied} filter${applied === 1 ? "" : "s"} set` : subtitle} onClose={onClose} width={980}
-      footer={<><button type="button" onClick={() => setF(Object.fromEntries(Object.entries(f).filter(([k]) => !PANEL_KEYS.includes(k))))} className="mr-auto text-[13.5px] font-semibold text-[#C94C1E] hover:underline">Clear All</button>
-        <GhostBtn onClick={() => setF(value)}>Reset</GhostBtn><PrimaryBtn onClick={() => onApply(f)}>Apply Filters</PrimaryBtn></>}>
+      footer={<><button type="button" onClick={() => setF(Object.fromEntries(Object.entries(f).filter(([k]) => !PANEL_KEYS.includes(k))))} className="mr-auto text-[13.5px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
+        <GhostBtn onClick={() => setF(value)}>Reset</GhostBtn><PrimaryBtn onClick={() => onApply(f)}>Apply filters</PrimaryBtn></>}>
       <div className="grid grid-cols-1 @min-[700px]:grid-cols-[220px_minmax(0,1fr)] gap-6">
         <nav className="flex @min-[700px]:flex-col gap-1 overflow-x-auto">
           {SECTIONS.map((s) => {
@@ -146,17 +146,17 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
             <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-5">
               <Field2 label="Industry">{multi("industry", (o?.industries || []).map((x) => x.value), "Select industries")}</Field2>
               <Field2 label="Category">{multi("category", (o?.categories || []).map((x) => x.value), "Select categories")}</Field2>
-              <Range label="Company Size" min={f.sizeMin || ""} max={f.sizeMax || ""} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={[10, 50, 200, 500, 1000, 2000, 5000, 10000]} fmt={count} />
-              <Range label="Annual Revenue" min={f.revMin || ""} max={f.revMax || ""} onMin={(v) => set("revMin", v)} onMax={(v) => set("revMax", v)} steps={[1e6, 5e6, 10e6, 50e6, 100e6, 500e6, 1e9]} fmt={money} />
+              <Range label="Company size" min={f.sizeMin || ""} max={f.sizeMax || ""} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={[10, 50, 200, 500, 1000, 2000, 5000, 10000]} fmt={count} />
+              <Range label="Annual revenue" min={f.revMin || ""} max={f.revMax || ""} onMin={(v) => set("revMin", v)} onMax={(v) => set("revMax", v)} steps={[1e6, 5e6, 10e6, 50e6, 100e6, 500e6, 1e9]} fmt={money} />
               <Field2 label="Location">{multi("location", (o?.countries || []).map((x) => x.value), "Select countries")}</Field2>
               <Field2 label="Headquarters"><input value={f.hq || ""} onChange={(e) => set("hq", e.target.value)} placeholder="City or state, e.g. Bengaluru" className={cx(inputCls, "h-[52px]")} /></Field2>
-              <Field2 label="Technology (Uses)">{multi("tech", (o?.tech || []).map((x) => x.value), "Select technologies")}</Field2>
-              <Field2 label="Funding Stage">{multi("funding", (o?.funding || []).map((x) => x.value), "Select funding stage")}</Field2>
+              <Field2 label="Technologies used">{multi("tech", (o?.tech || []).map((x) => x.value), "Select technologies")}</Field2>
+              <Field2 label="Funding stage">{multi("funding", (o?.funding || []).map((x) => x.value), "Select funding stages")}</Field2>
             </div>
           )}
           {sec === "intel" && (
             <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-5">
-              <Range label="Fit Score" min={f.fitMin || ""} max={f.fitMax || ""} onMin={(v) => set("fitMin", v)} onMax={(v) => set("fitMax", v)} steps={[0, 20, 40, 50, 60, 70, 80, 90, 100]} fmt={String} />
+              <Range label="Fit score" min={f.fitMin || ""} max={f.fitMax || ""} onMin={(v) => set("fitMin", v)} onMax={(v) => set("fitMax", v)} steps={[0, 20, 40, 50, 60, 70, 80, 90, 100]} fmt={String} />
               <Field2 label="Confidence">{multi("confidence", ["High", "Medium", "Low"], "Any confidence")}</Field2>
               <Field2 label="Buying signals (at least)">{pick("signalsMin", [["1", "1+"], ["2", "2+"], ["3", "3+"], ["4", "4+"]])}</Field2>
             </div>
@@ -217,26 +217,26 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
   const [err, setErr] = useState("");
   async function go() {
     setErr("");
-    if (mode === "one" && !sdr) { setErr("Choose an SDR."); return; }
-    if (mode === "distribute" && team.length === 0) { setErr("Pick at least one SDR to distribute to."); return; }
+    if (mode === "one" && !sdr) { setErr("Select an SDR."); return; }
+    if (mode === "distribute" && team.length === 0) { setErr("Select at least one SDR."); return; }
     setBusy(true);
     const r = await dbPost(ctx.actor, { action: "assign", mode, sdr, sdrs: team, strategy, stakeholders: stake, notify, items: rows.map(itemOf) });
     setBusy(false);
-    if (!r.ok) { setErr(String(r.json.error || "Could not assign.")); return; }
+    if (!r.ok) { setErr(String(r.json.error || "Couldn't assign these companies. Try again.")); return; }
     ctx.say(true, String(r.json.message || "Assigned."));
     onDone();
   }
   return (
-    <Modal title={`Assign ${rows.length.toLocaleString()} Compan${rows.length === 1 ? "y" : "ies"}`} subtitle={`Selected companies ${rows.length.toLocaleString()}`} onClose={onClose} width={620}
-      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Assign Companies</PrimaryBtn></>}>
-      {owners.length === 0 ? <p className="text-[13.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">There are no SDRs on your team yet. Add SDRs from Team Settings first.</p> : (
+    <Modal title={`Assign ${rows.length.toLocaleString()} compan${rows.length === 1 ? "y" : "ies"}`} subtitle={`${rows.length.toLocaleString()} selected`} onClose={onClose} width={620}
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Assign companies</PrimaryBtn></>}>
+      {owners.length === 0 ? <p className="text-[13.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">Your team has no SDRs yet. Add them from Team Settings first.</p> : (
         <div className="space-y-5">
-          <p className="text-[14px] font-bold text-slate-900">Assignment Options</p>
+          <p className="text-[14px] font-bold text-slate-900">Assignment options</p>
           <div className="grid grid-cols-1 @min-[480px]:grid-cols-[minmax(0,1fr)_240px] gap-x-5 gap-y-4 items-center">
             <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-5 h-5 accent-[#C94C1E]" /><span className="text-[14px] font-semibold text-slate-800">Assign all to one SDR</span></label>
             <Dropdown value={sdr} onChange={setSdr} disabled={mode !== "one"} ariaLabel="Select SDR" className="rounded-xl" options={[...owners.map((o) => ({ value: o.email, label: o.name })), { value: "unassigned", label: "Unassigned" }]} />
             <label className="flex items-start gap-3 cursor-pointer"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-5 h-5 mt-0.5 accent-[#C94C1E]" />
-              <span><span className="block text-[14px] font-semibold text-slate-800">Distribute across team</span><span className="block text-[12.5px] text-slate-500">Automatically distribute companies</span></span></label>
+              <span><span className="block text-[14px] font-semibold text-slate-800">Distribute across team</span><span className="block text-[12.5px] text-slate-500">Split companies across your SDRs</span></span></label>
             <Dropdown value={strategy} onChange={(v) => setStrategy(v as "even" | "balance")} disabled={mode !== "distribute"} ariaLabel="Distribution" className="rounded-xl" options={[{ value: "even", label: "Evenly" }, { value: "balance", label: "Balance by current load" }]} />
           </div>
           {mode === "distribute" && (
@@ -250,8 +250,8 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
             </div>
           )}
           <div className="space-y-3 pt-1">
-            <Toggle on={stake} onChange={setStake} label="Reassign their people as well" sub="Their people show the new owner in People" />
-            <Toggle on={notify} onChange={setNotify} label="Notify SDRs about the assignment" sub="Each SDR gets a notification with their count" />
+            <Toggle on={stake} onChange={setStake} label="Reassign their people too" sub="People at these companies move to the new owner" />
+            <Toggle on={notify} onChange={setNotify} label="Notify SDRs about the assignment" sub="Each SDR is notified of their new assignments" />
           </div>
           {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
         </div>
@@ -284,7 +284,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
   return (
     <>
     {creditExport.modal}
-    <Modal title="Export Companies" onClose={onClose} width={760}
+    <Modal title="Export companies" onClose={onClose} width={760}
       footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#C94C1E]">{withPeople ? "1 credit per account · 1 per lead without an email or phone" : `Up to ${cost.toLocaleString()} credit${cost === 1 ? "" : "s"} · 1 per account`}</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Export</PrimaryBtn></>}>
       <div className="grid grid-cols-1 @min-[600px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-6">
         <div className="space-y-5">
@@ -296,7 +296,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
           </div>
           <div>
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Included in export</p>
-            <p className="text-[13px] text-slate-600">Every column we hold for these accounts: company details, every enriched field, Target Profile, fit and priority, signals, territory, engagement and your uploaded sheet fields.</p>
+            <p className="text-[13px] text-slate-600">All available columns for these accounts: company details, enriched fields, Target Profile, fit and priority, signals, territory, engagement and your uploaded fields.</p>
           </div>
         </div>
         <div className="space-y-5 @min-[600px]:border-l @min-[600px]:border-slate-100 @min-[600px]:pl-6">
@@ -305,7 +305,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
             <label className="flex items-center gap-2.5 text-[13.5px] text-slate-700 cursor-pointer">
               <Checkbox label="Include people" checked={withPeople} onChange={() => setWithPeople((v) => !v)} />Include people
             </label>
-            <p className="text-[12px] text-slate-500">With people included you get one row per person, with every person field (name, title, email, phone, LinkedIn and profile details) next to the account columns. Leads with a revealed email or phone, and leads you exported before, are free.</p>
+            <p className="text-[12px] text-slate-500">Including people exports one row per person, with all person fields (name, title, email, phone, LinkedIn and profile details) alongside the account columns. Leads with a revealed email or phone, and leads exported before, are free.</p>
           </div>
           <div>
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Format</p>
@@ -398,9 +398,9 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
       <Btn onClick={() => setModal("export")} icon={<Download size={14} />} size="sm" title="1 credit per account · 1 credit per lead without an email or phone">Export</Btn>
       <Btn variant="primary" onClick={() => setModal("add")} icon={<Plus size={14} />} size="sm">Add companies</Btn>
       <KebabMenu width={230} trigger={<span className="grid place-items-center w-8 h-8 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><MoreHorizontal size={16} /></span>} items={[
-        { label: "Assign companies", icon: UserCog, hidden: !head, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts to assign."); return; } setTarget(selected); setModal("assign"); } },
-        { label: "Replace companies", icon: Repeat, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select the accounts you want to replace."); return; } setTarget(selected); setModal("replace"); } },
-        { label: "Upload sheet", icon: Plus, onClick: ctx.openUpload },
+        { label: "Assign companies", icon: UserCog, hidden: !head, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select accounts to assign."); return; } setTarget(selected); setModal("assign"); } },
+        { label: "Replace companies", icon: Repeat, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select accounts to replace."); return; } setTarget(selected); setModal("replace"); } },
+        { label: "Upload file", icon: Plus, onClick: ctx.openUpload },
       ]} />
     </>
   );
@@ -515,7 +515,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
         {data && k?.all === 0 ? (
           <EmptyState icon={<Sparkles size={26} />} title="Your Target List is empty"
-            body="Add the companies you want your team to work. Pick the best matches from Recommendations, search your database, or upload a sheet."
+            body="Add the companies you want your team to work on. Choose top matches from recommendations, search your database or upload a file."
             action={<><Btn variant="primary" size="sm" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review recommendations</Btn><Btn size="sm" onClick={() => setModal("add")} icon={<Plus size={14} />}>Add companies</Btn></>} />
         ) : (
           <TableShell>

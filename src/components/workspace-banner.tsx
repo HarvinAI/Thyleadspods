@@ -50,8 +50,8 @@ export default function WorkspaceBanner() {
         <ShieldAlert size={14} />
         {acting.role === "sdr"
           ? <>Viewing <b>{acting.name || acting.companyId}</b> as SDR <b>{acting.as}</b></>
-          : <>Working inside <b>{acting.name || acting.companyId}</b> with full control</>}
-        <span className="opacity-75">· {minsLeft} min left</span>
+          : <>Managing <b>{acting.name || acting.companyId}</b> with full access</>}
+        <span className="opacity-75">· {minsLeft} min remaining</span>
       </span>
       <button onClick={() => void leave()} disabled={busy}
         className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/15 hover:bg-white/25 rounded-lg text-[12px] font-semibold disabled:opacity-50">

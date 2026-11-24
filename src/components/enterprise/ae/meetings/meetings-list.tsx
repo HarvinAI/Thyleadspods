@@ -114,7 +114,7 @@ export default function MeetingsList({ initialQ, initialTab }: { initialQ: strin
     setBusy(m.key);
     const res = await aeSend<{ meeting?: AeMeeting }>("/api/ae/meetings", "PATCH", actor, { key: m.key, action: "outcome", outcome });
     setBusy("");
-    if (!res.ok || !res.data.meeting) { showToast("err", res.error || "Couldn't save the outcome"); return; }
+    if (!res.ok || !res.data.meeting) { showToast("err", res.error || "Couldn't save the outcome. Try again."); return; }
     const fresh = res.data.meeting;
     setData((d) => (d ? { ...d, meetings: d.meetings.map((x) => (x.key === fresh.key ? fresh : x)) } : d));
     showToast("ok", outcome ? "Outcome updated" : "Outcome cleared");
@@ -126,15 +126,15 @@ export default function MeetingsList({ initialQ, initialTab }: { initialQ: strin
     <div className="px-8 pt-4 pb-10 max-w-[1680px]">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
         <div>
-          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{tab === "completed" ? "Completed Meetings" : "Meetings"}</h1>
+          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{tab === "completed" ? "Completed meetings" : "Meetings"}</h1>
           <p className="text-[14.5px] text-slate-500 mt-1">
-            {tab === "completed" ? "Record how each meeting went — your outcome goes straight back to the SDR who booked it." : "Every meeting booked for you, by your SDRs or yourself."}
+            {tab === "completed" ? "Log the outcome of each meeting. It's shared with the rep who booked it." : "All meetings booked for you, by your team or by you."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 h-11 w-[320px] max-w-full px-4 rounded-xl border border-slate-200 bg-white">
             <Search size={16} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search by account or meeting title..."
+            <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search accounts or meeting titles"
               className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
           </label>
           <RangeMenu value={range} options={tab === "upcoming" ? ["All time", "This week", "This month", "Next 7 days", "Next 30 days"] : ["All time", "This week", "This month", "Last 30 days", "Last 90 days"]}
@@ -152,17 +152,17 @@ export default function MeetingsList({ initialQ, initialTab }: { initialQ: strin
         {shown.length === 0 ? (
           <Empty
             title={base.length === 0 ? (tab === "upcoming" ? "No upcoming meetings" : "No completed meetings yet") : "No meetings match"}
-            text={base.length === 0 ? (tab === "upcoming" ? "When an SDR books a meeting for you, or you add one on your calendar, it appears here." : "Meetings move here once they've happened, so you can record the outcome.") : "Try a different search or date range."} />
+            text={base.length === 0 ? (tab === "upcoming" ? "Meetings booked by your SDRs or added to your calendar appear here." : "Meetings move here after they take place, so you can log the outcome.") : "Try a different search or date range."} />
         ) : (
           <div className="overflow-x-auto mt-1">
             <table className="w-full text-[13.5px]">
               <thead>
                 <tr className="text-left text-[13px] font-semibold text-slate-600 border-b border-slate-200">
                   <th className="px-3 py-3.5 font-semibold">Account</th>
-                  <th className="px-3 py-3.5 font-semibold whitespace-nowrap"><SortHead label="Meeting Date & Time" active={sort.key === "date"} onClick={() => toggleSort("date")} /></th>
-                  <th className="px-3 py-3.5 font-semibold">Meeting Title</th>
+                  <th className="px-3 py-3.5 font-semibold whitespace-nowrap"><SortHead label="Date and time" active={sort.key === "date"} onClick={() => toggleSort("date")} /></th>
+                  <th className="px-3 py-3.5 font-semibold">Meeting</th>
                   <th className="px-3 py-3.5 font-semibold"><SortHead label="Stage" active={sort.key === "stage"} onClick={() => toggleSort("stage")} /></th>
-                  <th className="px-3 py-3.5 font-semibold">Booked By</th>
+                  <th className="px-3 py-3.5 font-semibold">Booked by</th>
                   <th className="px-3 py-3.5 font-semibold">{tab === "completed" ? "Outcome" : "Starts"}</th>
                 </tr>
               </thead>

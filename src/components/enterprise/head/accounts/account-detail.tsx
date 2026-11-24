@@ -84,7 +84,7 @@ function ago(iso: string | null | undefined): string {
   if (!iso) return "";
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
   if (!Number.isFinite(days)) return "";
-  if (days <= 0) return "today";
+  if (days <= 0) return "Today";
   if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
   if (days < 30) return `${Math.floor(days / 7)} week${days < 14 ? "" : "s"} ago`;
   return `${Math.floor(days / 30)} month${days < 60 ? "" : "s"} ago`;
@@ -200,9 +200,9 @@ function strengthTone(s: string): Tone { return s === "High" ? "green" : s === "
 function campTone(s: string): Tone { return /active/i.test(s) ? "green" : /plan|draft/i.test(s) ? "blue" : "slate"; }
 
 function fitBand(score: number | null): { label: string; text: string; color: string; stroke: string } {
-  if (score == null || score === 0) return { label: "Not scored", text: "No fit score in this account's data yet.", color: "text-slate-500", stroke: "#CBD5E1" };
+  if (score == null || score === 0) return { label: "Not scored", text: "This account doesn't have a fit score yet.", color: "text-slate-500", stroke: "#CBD5E1" };
   if (score >= 70) return { label: "High fit", text: "Strong Target Profile match across industry, size and signals.", color: "text-emerald-600", stroke: "#22C55E" };
-  if (score >= 40) return { label: "Medium fit", text: "Partial Target Profile match. Some criteria line up.", color: "text-amber-600", stroke: "#F59E0B" };
+  if (score >= 40) return { label: "Medium fit", text: "Partial Target Profile match on some criteria.", color: "text-amber-600", stroke: "#F59E0B" };
   return { label: "Low fit", text: "Weak Target Profile match on the current criteria.", color: "text-[#C94C1E]", stroke: "#C94C1E" };
 }
 
@@ -388,7 +388,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: user.email, projectId: pid, domain, body }),
       }).catch(() => null);
-      if (!r?.ok) say(false, "Note could not be saved. Try again.");
+      if (!r?.ok) say(false, "Couldn't save your note. Try again.");
     }
   }
 
@@ -402,13 +402,13 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
       body: JSON.stringify({ actor: user.email, projectId: pid, domains: [domain], ...(next ? { add: [PRIORITY_TAG] } : { remove: [PRIORITY_TAG] }) }),
     }).catch(() => null);
     setBusy("");
-    if (!r?.ok) { setPriority(!next); say(false, "Could not update priority."); return; }
+    if (!r?.ok) { setPriority(!next); say(false, "Couldn't update priority. Try again."); return; }
     say(true, next ? "Marked as a priority account." : "Removed from priority accounts.");
   }
 
   async function addToCampaign(t: PushTarget) {
     setCampOpen(false);
-    if (!live || !user?.email) { say(false, "Open this account from a client's list to add it to a campaign."); return; }
+    if (!live || !user?.email) { say(false, "Open this account from a client list to add it to a campaign."); return; }
     setBusy("campaign");
     const r = await fetch("/api/accounts/add-to-campaign", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -416,7 +416,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
     }).catch(() => null);
     setBusy("");
     const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r?.ok) { say(false, j.error || "Could not add this account to the campaign."); return; }
+    if (!r?.ok) { say(false, j.error || "Couldn't add this account to the campaign. Try again."); return; }
     say(true, `Added ${j.pushed ?? 0} contact${j.pushed === 1 ? "" : "s"} to ${t.name}.`);
   }
 
@@ -433,7 +433,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           body: JSON.stringify({ actor: user.email, projectId: pid, domain, updates }),
         }).catch(() => null);
         setBusy("");
-        if (!r?.ok) { say(false, "Could not save the account details."); return; }
+        if (!r?.ok) { say(false, "Couldn't save account details. Try again."); return; }
       }
       setBusy("");
     }
@@ -459,7 +459,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
     }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy("");
-    if (!r?.ok) { say(false, String(j.error || "Could not change the owner.")); return; }
+    if (!r?.ok) { say(false, String(j.error || "Couldn't change the owner. Try again.")); return; }
     const m = (members || []).find((x) => x.email === sdr);
     setOwner((o) => ({ head: o?.head ?? true, owner: m ? { email: m.email, name: m.name } : null }));
     setModal("");
@@ -470,7 +470,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
     const v = view;
     const lines: string[][] = [
       ["Account", v.name], ["Domain", v.domain], ["Industry", v.industry], ["Location", v.location], ["Employees", v.employees],
-      ["Fit Score", v.fitScore == null ? "" : String(v.fitScore)], ["Intent Score", v.intentScore == null ? "" : String(v.intentScore)],
+      ["Fit score", v.fitScore == null ? "" : String(v.fitScore)], ["Intent score", v.intentScore == null ? "" : String(v.intentScore)],
       ["Priority", priority ? "Marked priority" : v.priority],
       ...v.snapshot.map(([k, val]) => [k, val]),
       [],
@@ -492,7 +492,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   }
 
   function copy(email: string) {
-    void navigator.clipboard?.writeText(email).then(() => say(true, `Copied ${email}`), () => say(false, "Could not copy."));
+    void navigator.clipboard?.writeText(email).then(() => say(true, `Copied ${email}`), () => say(false, "Couldn't copy. Try again."));
   }
 
   if (!ready) {
@@ -502,7 +502,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
     return (
       <Page>
         <Link href={back.href} className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> {back.label}</Link>
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-[14px] text-slate-500">This account could not be loaded. It may have been removed, or it belongs to another workspace.</div>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-[14px] text-slate-500">We couldn&apos;t load this account. It may have been removed or belong to another workspace.</div>
       </Page>
     );
   }
@@ -515,19 +515,19 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
     const r = await fetch("/api/accounts/tech", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: user?.email || "", domain: v.domain || domain, force: true }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setScanning(false);
-    if (!r?.ok) { setTechNote(j.error || "Could not scan this website."); return; }
+    if (!r?.ok) { setTechNote(j.error || "Couldn't scan this website. Try again."); return; }
     setScanned(j.technologies || []);
-    setTechNote(j.technologies?.length ? (j.message || "") : j.message || "No technologies could be detected on this website.");
+    setTechNote(j.technologies?.length ? (j.message || "") : j.message || "No technologies detected on this website.");
   }
   const band = fitBand(v.fitScore);
   const pushable = v.pushTargets.filter((t) => t.smartleadId);
   const drafts = v.pushTargets.filter((t) => !t.smartleadId);
   const priorityValue = priority ? "Priority" : v.priority;
   const KPIS = [
-    { icon: Flame, cls: "bg-orange-50 text-orange-500", label: "Intent Score", value: v.intentScore == null || v.intentScore === 0 ? "Not scored" : String(v.intentScore), sub: v.intentDelta ? <span className="text-emerald-600 font-semibold">↑ {v.intentDelta}% from last week</span> : "from live signals" },
+    { icon: Flame, cls: "bg-orange-50 text-orange-500", label: "Intent score", value: v.intentScore == null || v.intentScore === 0 ? "Not scored" : String(v.intentScore), sub: v.intentDelta ? <span className="text-emerald-600 font-semibold">↑ {v.intentDelta}% from last week</span> : "From live signals" },
     { icon: BarChart3, cls: "bg-blue-50 text-blue-600", label: "Engagement", value: v.engagement, sub: v.engagementSub },
-    { icon: CalendarCheck, cls: "bg-orange-50 text-orange-500", label: "Last Activity", value: v.lastActivity, sub: v.lastActivityWhat },
-    { icon: Star, cls: "bg-amber-50 text-amber-500", label: "Account Priority", value: priorityValue, sub: priority ? "Marked by your team" : v.priority === "High" ? "Reach out this week" : "Keep nurturing" },
+    { icon: CalendarCheck, cls: "bg-orange-50 text-orange-500", label: "Last activity", value: v.lastActivity, sub: v.lastActivityWhat },
+    { icon: Star, cls: "bg-amber-50 text-amber-500", label: "Account priority", value: priorityValue, sub: priority ? "Marked by your team" : v.priority === "High" ? "Reach out this week" : "Keep nurturing" },
   ];
 
   return (
@@ -541,7 +541,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight">{v.name}</h1>
               {priority && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-600 text-[13px] font-semibold"><Star size={14} className="fill-amber-400" /> Priority</span>}
-              {v.priority === "High" && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-600 text-[13px] font-semibold"><Flame size={14} /> High Intent</span>}
+              {v.priority === "High" && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-600 text-[13px] font-semibold"><Flame size={14} /> High intent</span>}
               {!ae && user?.email && (pid || projectId) && <IcpBadge actor={user.email} projectId={pid || projectId} domain={domain} />}
             </div>
             <div className="flex items-center gap-x-4 gap-y-1 flex-wrap mt-2 text-[14px] text-slate-600">
@@ -558,7 +558,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           {!ae && canCampaign && <div className="relative" ref={campRef}>
             <button type="button" onClick={() => setCampOpen((o) => !o)} disabled={busy === "campaign"}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[14px] font-semibold text-slate-700 disabled:opacity-60">
-              {busy === "campaign" ? <Loader2 size={15} className="animate-spin" /> : <Megaphone size={15} />} Add to Campaign <ChevronDown size={15} />
+              {busy === "campaign" ? <Loader2 size={15} className="animate-spin" /> : <Megaphone size={15} />} Add to campaign <ChevronDown size={15} />
             </button>
             {campOpen && (
               <div className="absolute right-0 mt-1.5 w-80 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-30 max-h-80 overflow-y-auto">
@@ -576,7 +576,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
                   </Link>
                 ))}
                 <div className="border-t border-slate-100 mt-1.5 pt-1.5">
-                  <Link href="/campaigns" className="block px-3.5 py-2 text-[13px] font-semibold text-[#C94C1E] hover:bg-slate-50">Go to campaigns →</Link>
+                  <Link href="/campaigns" className="block px-3.5 py-2 text-[13px] font-semibold text-[#C94C1E] hover:bg-slate-50">Go to campaigns</Link>
                 </div>
               </div>
             )}
@@ -585,7 +585,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           <button type="button" onClick={() => void togglePriority()} disabled={busy === "priority"}
             className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-[14px] font-semibold disabled:opacity-60",
               priority ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700")}>
-            <Star size={16} className={priority ? "fill-amber-400 text-amber-500" : ""} /> {priority ? "Priority Account" : "Mark as Priority"}
+            <Star size={16} className={priority ? "fill-amber-400 text-amber-500" : ""} /> {priority ? "Priority account" : "Mark as priority"}
           </button>
         </div>
       </div>
@@ -594,7 +594,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-4 min-w-0 @min-[620px]:col-span-2 @min-[1060px]:col-span-1">
           <FitRing score={v.fitScore} size={64} />
           <div className="min-w-0">
-            <p className="text-[13px] text-slate-600">Fit Score</p>
+            <p className="text-[13px] text-slate-600">Fit score</p>
             <p className={cx("text-[18px] font-bold leading-tight", band.color)}>{band.label}</p>
             <button type="button" onClick={() => setModal("fit")} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline inline-flex items-center gap-1 mt-0.5">View breakdown <ArrowRight size={12} /></button>
           </div>
@@ -616,7 +616,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
 
       <div className="columns-1 @min-[1100px]:columns-2 gap-4">
         <div className="break-inside-avoid mb-4 min-w-0">
-          <Card title={`Key Contacts (${v.contactsTotal})`} icon={<Users size={18} className="text-[#C94C1E]" />} action={v.contacts.length ? (
+          <Card title={`Key contacts (${v.contactsTotal})`} icon={<Users size={18} className="text-[#C94C1E]" />} action={v.contacts.length ? (
             <span className="flex items-center gap-2">
               <EnrichButton leads={v.contacts.map((c, i) => ({ id: `${i}:${c.email || c.name}`, name: c.name, title: c.title, company: v.name, domain: v.domain || domain, employeeCount: v.profile.employees, projectId, email: c.email }))} />
               {v.contacts.length > 5 && <ViewAll onClick={() => setModal("contacts")} />}
@@ -626,11 +626,11 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
               {v.contacts.length === 0 && <li className="text-[13px] text-slate-500">No contacts mapped yet.</li>}
               {v.contacts.slice(0, 5).map((c) => <ContactRow key={c.email || c.name} c={c} company={v.name} onCopy={copy} domain={v.domain || domain} projectId={projectId} employees={v.profile.employees} />)}
             </ul>
-            {v.contacts.length > 5 && <button type="button" onClick={() => setModal("contacts")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View All Contacts</button>}
+            {v.contacts.length > 5 && <button type="button" onClick={() => setModal("contacts")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View all contacts</button>}
           </Card>
         </div>
         <div className="break-inside-avoid mb-4 min-w-0">
-          <Card title="Account Snapshot" action={<button type="button" onClick={() => { setForm(v.profile); setModal("edit"); }} className="px-3 h-8 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Edit</button>}>
+          <Card title="Account snapshot" action={<button type="button" onClick={() => { setForm(v.profile); setModal("edit"); }} className="px-3 h-8 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Edit</button>}>
             <dl className="space-y-3 text-[13.5px]">
               {v.snapshot.map(([k, val]) => (
                 <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3 items-center">
@@ -648,8 +648,8 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           </Card>
         </div>
         <div className="break-inside-avoid mb-4 min-w-0">
-          <Card title="Signals & News" icon={<Target size={18} className="text-[#C94C1E]" />} action={ae
-            ? <button type="button" onClick={() => router.push(`/ae/signals?domain=${encodeURIComponent(v.domain || domain)}&company=${encodeURIComponent(v.name)}`)} className="h-8 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">View All</button>
+          <Card title="Signals and news" icon={<Target size={18} className="text-[#C94C1E]" />} action={ae
+            ? <button type="button" onClick={() => router.push(`/ae/signals?domain=${encodeURIComponent(v.domain || domain)}&company=${encodeURIComponent(v.name)}`)} className="h-8 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">View all</button>
             : v.signals.length > 0 ? <ViewAll label="View all signals" onClick={() => setModal("signals")} /> : v.news.length > 3 ? <ViewAll onClick={() => setModal("news")} /> : undefined}>
             <ul className="space-y-3.5">
               {v.signals.length === 0 && v.news.length === 0 && <li className="text-[13px] text-slate-500">No live signals or recent news yet.</li>}
@@ -681,12 +681,12 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
             </ul>
               </div>
             )}
-            {v.signals.length > 0 && <button type="button" onClick={() => setModal("signals")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View Intent Details</button>}
+            {v.signals.length > 0 && <button type="button" onClick={() => setModal("signals")} className="mt-4 w-full h-10 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">View intent details</button>}
             {(v.domain || domain) && <RevealSignalsPanel domain={v.domain || domain} name={v.name} />}
           </Card>
         </div>
         <div className="break-inside-avoid mb-4 min-w-0">
-          <Card title="Recent Activity" icon={<Clock size={18} className="text-[#C94C1E]" />} action={v.activity.length > 3 ? <ViewAll onClick={() => setModal("activity")} /> : undefined}>
+          <Card title="Recent activity" icon={<Clock size={18} className="text-[#C94C1E]" />} action={v.activity.length > 3 ? <ViewAll onClick={() => setModal("activity")} /> : undefined}>
             <ul className="space-y-4">
               {v.activity.length === 0 && <li className="text-[13px] text-slate-500">No activity yet.</li>}
               {v.activity.slice(0, 3).map((a, i) => {
@@ -705,7 +705,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
             <Card title={`Technologies${techList.length ? ` (${techList.length})` : ""}`} icon={<Cpu size={18} className="text-[#C94C1E]" />}
               action={<button type="button" onClick={() => void scanTech()} disabled={scanning || !(v.domain || domain)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">{scanning ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}{scanning ? "Scanning…" : techList.length ? "Rescan" : "Scan now"}</button>}>
               {scanning && techList.length === 0 ? <p className="text-[13px] text-slate-500">Scanning {v.domain || domain}. This takes about 10 seconds.</p>
-                : techList.length === 0 ? <p className="text-[13px] text-slate-500">{techNote || "No technologies detected yet. Click Scan now to check this website."}</p> : (
+                : techList.length === 0 ? <p className="text-[13px] text-slate-500">{techNote || "No technologies detected yet. Select Scan now to check this website."}</p> : (
                 <>
                   <ul className="flex flex-wrap gap-2">
                     {techList.map((t) => (
@@ -723,9 +723,9 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           <Card title={`Notes (${Math.max(v.notesTotal, notes.length)})`} icon={<NotebookPen size={18} className="text-[#C94C1E]" />} action={notes.length > 3 ? <ViewAll onClick={() => setModal("notes")} /> : undefined}>
             <div className="flex items-center gap-3">
               <Avatar name={user?.name || "You"} size={34} />
-              <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void addNote(); }} placeholder="Add a note..."
+              <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void addNote(); }} placeholder="Add a note…"
                 className="flex-1 min-w-0 h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
-              <button type="button" onClick={() => void addNote()} disabled={!draft.trim()} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-50">Add Note</button>
+              <button type="button" onClick={() => void addNote()} disabled={!draft.trim()} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-50">Add note</button>
             </div>
             <ul className="mt-3 grid grid-cols-1 @min-[900px]:grid-cols-2 gap-3">
               {notes.length === 0 && <li className="text-[13px] text-slate-500">No notes yet.</li>}
@@ -744,7 +744,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
         <div className="break-inside-avoid mb-4 min-w-0">
           <Card title={`Active Campaigns (${v.campaigns.length})`} icon={<Megaphone size={18} className="text-[#C94C1E]" />} action={v.campaigns.length > 3 ? <ViewAll onClick={() => setModal("campaigns")} /> : undefined}>
             <ul className="space-y-4">
-              {v.campaigns.length === 0 && <li className="text-[13px] text-slate-500">{ae || !canCampaign ? "None of this account's contacts are in a campaign yet." : <>None of this account&apos;s contacts are in a campaign yet. Use <span className="font-semibold">Add to Campaign</span> above.</>}</li>}
+              {v.campaigns.length === 0 && <li className="text-[13px] text-slate-500">{ae || !canCampaign ? "None of this account's contacts are in a campaign yet." : <>None of this account&apos;s contacts are in a campaign yet. Use <span className="font-semibold">Add to campaign</span> above.</>}</li>}
               {v.campaigns.slice(0, 3).map((c) => {
                 const body = (
                   <>
@@ -776,7 +776,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
             </div>
           </div>
           <ul className="divide-y divide-slate-100">
-            {v.reasons.length === 0 && <li className="py-3 text-[13px] text-slate-500">No scoring factors recorded for this account yet. Add fit or intent score columns to the client&apos;s account data to see them here.</li>}
+            {v.reasons.length === 0 && <li className="py-3 text-[13px] text-slate-500">No scoring factors recorded yet. Add fit or intent score columns to this client&apos;s account data to see them here.</li>}
             {v.reasons.map((r, i) => (
               <li key={i} className="flex items-start gap-3 py-3">
                 <Check size={16} className="text-emerald-500 mt-0.5 shrink-0" />
@@ -873,20 +873,20 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
 
       {modal === "owner" && (
         <Modal title="Change account owner" onClose={() => setModal("")}>
-          <p className="text-[13.5px] text-slate-600 mb-3">The owner sees this account and its people on their Home and in Discover.</p>
+          <p className="text-[13.5px] text-slate-600 mb-3">The owner sees this account and its contacts on their Home page and in Discover.</p>
           {members === null ? (
             <div className="space-y-2" aria-busy>{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-11 rounded-lg skln" />)}</div>
           ) : members.length === 0 ? (
-            <p className="text-[13.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">There are no members on your team yet. Invite them from Team Settings first.</p>
+            <p className="text-[13.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">No members on your team yet. Invite them from Team settings first.</p>
           ) : (
             <div role="radiogroup" aria-label="Owner" className="max-h-[320px] overflow-y-auto -mx-1 px-1 space-y-1">
-              {[...members, { email: "unassigned", name: "Nobody" }].map((m) => {
+              {[...members, { email: "unassigned", name: "Unassigned" }].map((m) => {
                 const on = (ownerPick || owner?.owner?.email || "unassigned") === m.email;
                 return (
                   <button key={m.email} type="button" role="radio" aria-checked={on} onClick={() => setOwnerPick(m.email)}
                     className={cx("w-full flex items-center gap-3 px-3 h-11 rounded-lg border text-left text-[13.5px]", on ? "border-[#C94C1E]/60 bg-[#C94C1E]/[0.06] font-semibold text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
                     {m.email === "unassigned" ? <span className="w-7 h-7 rounded-full border border-dashed border-slate-300 shrink-0" /> : <Avatar name={m.name} size={28} />}
-                    <span className="flex-1 min-w-0 truncate">{m.email === "unassigned" ? "Nobody (unassign)" : m.name}</span>
+                    <span className="flex-1 min-w-0 truncate">{m.email === "unassigned" ? "Unassigned" : m.name}</span>
                     {on && <Check size={15} className="text-[#C94C1E] shrink-0" />}
                   </button>
                 );
@@ -896,7 +896,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           <div className="flex justify-end gap-2 mt-5">
             <button type="button" onClick={() => setModal("")} className="h-10 px-4 rounded-lg border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
             <button type="button" onClick={() => void saveOwner()} disabled={busy === "owner" || !members?.length} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-60 inline-flex items-center gap-2">
-              {busy === "owner" && <Loader2 size={15} className="animate-spin" />} Save
+              {busy === "owner" && <Loader2 size={15} className="animate-spin" />} Save changes
             </button>
           </div>
         </Modal>
@@ -905,7 +905,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
       {modal === "edit" && (
         <Modal title="Edit account details" onClose={() => setModal("")}>
           <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 gap-3">
-            {([["owner", "Account Owner"], ["industry", "Industry"], ["employees", "Employees"], ["location", "Location"], ["revenue", "Annual Revenue"]] as const).filter(([k]) => !(dbOwners && k === "owner")).map(([k, label]) => (
+            {([["owner", "Account owner"], ["industry", "Industry"], ["employees", "Employees"], ["location", "Location"], ["revenue", "Annual revenue"]] as const).filter(([k]) => !(dbOwners && k === "owner")).map(([k, label]) => (
               <label key={k} className="block">
                 <span className="text-[12.5px] font-semibold text-slate-600">{label}</span>
                 <input value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))}
@@ -916,7 +916,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           <div className="flex justify-end gap-2 mt-5">
             <button type="button" onClick={() => setModal("")} className="h-10 px-4 rounded-lg border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
             <button type="button" onClick={() => void saveEdit()} disabled={busy === "edit"} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-60 inline-flex items-center gap-2">
-              {busy === "edit" && <Loader2 size={15} className="animate-spin" />} Save
+              {busy === "edit" && <Loader2 size={15} className="animate-spin" />} Save changes
             </button>
           </div>
         </Modal>

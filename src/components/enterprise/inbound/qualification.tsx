@@ -25,10 +25,10 @@ export default function Qualification({ ctx }: { ctx: InCtx }) {
     const r = confirm.kind === "delete" ? await post("deleteProfile", { id: confirm.p.id }) : await post("profileStatus", { id: confirm.p.id, status: confirm.kind === "activate" ? "active" : "inactive" });
     setBusy(false);
     setConfirm(null);
-    ctx.say(!r.error, r.error || (confirm.kind === "delete" ? "Profile deleted" : confirm.kind === "activate" ? "Profile is live. New enquiries are evaluated against it." : "Profile deactivated"));
+    ctx.say(!r.error, r.error || (confirm.kind === "delete" ? "Profile deleted" : confirm.kind === "activate" ? "Profile activated. New enquiries are now scored against it." : "Profile deactivated"));
     ctx.refresh();
   };
-  const dup = async (p: P) => { const r = await post<{ id?: string }>("duplicateProfile", { id: p.id }); ctx.say(!r.error, r.error || "Copied as a draft"); if (r.id) ctx.go("qualification", { profile: r.id, edit: "1" }); };
+  const dup = async (p: P) => { const r = await post<{ id?: string }>("duplicateProfile", { id: p.id }); ctx.say(!r.error, r.error || "Profile duplicated as a draft"); if (r.id) ctx.go("qualification", { profile: r.id, edit: "1" }); };
   const active = data?.profiles.filter((p) => p.status === "active") || [];
 
   return (
@@ -36,19 +36,19 @@ export default function Qualification({ ctx }: { ctx: InCtx }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-[18px] font-bold text-slate-900">Qualification profiles</h2>
-          <p className="text-[13px] text-slate-500">Each enquiry is scored against the profile chosen on its lead source, or the most recently activated one.</p>
+          <p className="text-[13px] text-slate-500">Each enquiry is scored against its lead source&apos;s profile, or the most recently activated profile.</p>
         </div>
         <div className="flex gap-2">
-          <Btn icon={ShieldBan} onClick={() => setLists({ customers: (data?.settings.customers || []).join("\n"), dnc: (data?.settings.dnc || []).join("\n") })}>Customer & DNC lists</Btn>
-          <Btn variant="primary" icon={Plus} onClick={() => ctx.go("qualification", { profile: "new" })}>New Qualification Profile</Btn>
+          <Btn icon={ShieldBan} onClick={() => setLists({ customers: (data?.settings.customers || []).join("\n"), dnc: (data?.settings.dnc || []).join("\n") })}>Customer and DNC lists</Btn>
+          <Btn variant="primary" icon={Plus} onClick={() => ctx.go("qualification", { profile: "new" })}>New profile</Btn>
         </div>
       </div>
 
       {error && <ErrorBox>{error}</ErrorBox>}
       <div className="bg-white rounded-2xl border border-slate-200/80">
         {loading && !data ? <div className="p-5"><PageLoader /></div> : !data?.profiles.length ? (
-          <Empty icon={ClipboardCheck} title="No qualification profiles yet" body="A profile decides which enquiries are worth an SDR's time, for example a business email, a company over 50 people and a Director or above."
-            action={<Btn variant="primary" icon={Plus} onClick={() => ctx.go("qualification", { profile: "new" })}>New Qualification Profile</Btn>} />
+          <Empty icon={ClipboardCheck} title="No qualification profiles yet" body="Create a profile to define which enquiries deserve an SDR's time, such as a business email, 50+ employees and Director level or above."
+            action={<Btn variant="primary" icon={Plus} onClick={() => ctx.go("qualification", { profile: "new" })}>New profile</Btn>} />
         ) : (
           <Table head={["Profile", "Criteria", "Rules", "Status", "Evaluated", "Last updated", ""]}>
             {data.profiles.map((p) => (
@@ -86,11 +86,11 @@ export default function Qualification({ ctx }: { ctx: InCtx }) {
         tone={confirm?.kind === "activate" ? "primary" : "danger"}
         title={confirm?.kind === "activate" ? `Activate "${confirm.p.name}"?` : confirm?.kind === "deactivate" ? `Deactivate "${confirm?.p.name}"?` : `Delete "${confirm?.p.name}"?`}
         confirm={confirm?.kind === "activate" ? "Activate" : confirm?.kind === "deactivate" ? "Deactivate" : "Delete"}
-        body={confirm?.kind === "activate" ? <>New enquiries will be qualified with this profile from now on{active.length ? <>. {active.map((a) => `"${a.name}"`).join(", ")} stay{active.length === 1 ? "s" : ""} active for the lead sources that use {active.length === 1 ? "it" : "them"}</> : ""}. Enquiries already received are not re-scored.</>
-          : confirm?.kind === "deactivate" ? <>Lead sources using this profile will fall back to another active profile. If none is active, new enquiries wait in the manager queue for a review.</>
-            : <>This can&apos;t be undone. Enquiries already scored with it keep their result.</>} />
+        body={confirm?.kind === "activate" ? <>New enquiries will be qualified with this profile from now on{active.length ? <>. {active.map((a) => `"${a.name}"`).join(", ")} stay{active.length === 1 ? "s" : ""} active for the lead sources that use {active.length === 1 ? "it" : "them"}</> : ""}. Existing enquiries aren&apos;t re-scored.</>
+          : confirm?.kind === "deactivate" ? <>Lead sources using this profile will fall back to another active profile. If none is active, new enquiries wait in the manager queue for review.</>
+            : <>This can&apos;t be undone. Enquiries already scored with this profile keep their results.</>} />
 
-      <Modal open={!!lists} onClose={() => setLists(null)} title="Customer and Do Not Contact lists" subtitle="Used by the basic checks in every profile." width={620}
+      <Modal open={!!lists} onClose={() => setLists(null)} title="Customer and Do Not Contact lists" subtitle="Applied by the basic checks in every profile." width={620}
         footer={<><Btn onClick={() => setLists(null)}>Cancel</Btn><Btn variant="primary" busy={busy} onClick={async () => {
           setBusy(true); const r = await post("saveSettingsLists", { customers: lists?.customers, dnc: lists?.dnc }); setBusy(false);
           ctx.say(!r.error, r.error || "Lists saved"); if (!r.error) { setLists(null); ctx.refresh(); }

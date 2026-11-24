@@ -5,13 +5,13 @@ export type KindKey = "discovery" | "evaluation" | "solutioning" | "proposal" | 
 export const KIND_ORDER: KindKey[] = ["discovery", "evaluation", "solutioning", "proposal", "negotiation", "ae_other", "internal", "google"];
 
 export const KIND_LABEL: Record<KindKey, string> = {
-  discovery: "Discovery Call (Booked by SDR)",
-  evaluation: "AE Booked – Evaluation",
-  solutioning: "AE Booked – Solutioning",
-  proposal: "AE Booked – Proposal",
-  negotiation: "AE Booked – Negotiation",
-  ae_other: "AE Booked – Other stages",
-  internal: "Internal Call / Meeting",
+  discovery: "Discovery call (SDR booked)",
+  evaluation: "AE booked: Evaluation",
+  solutioning: "AE booked: Solutioning",
+  proposal: "AE booked: Proposal",
+  negotiation: "AE booked: Negotiation",
+  ae_other: "AE booked: Other stages",
+  internal: "Internal meeting",
   google: "Google Calendar",
 };
 

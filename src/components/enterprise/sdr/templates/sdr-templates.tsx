@@ -217,7 +217,7 @@ export default function SdrTemplates() {
     fetch(`/api/sdr/templates?actor=${encodeURIComponent(actor)}`, { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(r.status === 403 ? "Templates are available to SDR accounts with an assigned workspace." : (j.error || "Could not load templates"));
+        if (!r.ok) throw new Error(r.status === 403 ? "Templates are available to SDRs with an assigned workspace." : (j.error || "Couldn't load templates. Try again."));
         return j as { templates: Row[]; projects: Project[] };
       })
       .then((j) => {
@@ -230,14 +230,14 @@ export default function SdrTemplates() {
         setRows(demoRows().map((t) => (favs ? { ...t, favorite: favs.includes(t.id) } : t)));
         setDemo(true);
       })
-      .catch((e) => { if (!cancelled) { setError(e instanceof Error ? e.message : "Could not load templates"); setRows([]); } });
+      .catch((e) => { if (!cancelled) { setError(e instanceof Error ? e.message : "Couldn't load templates. Try again."); setRows([]); } });
     return () => { cancelled = true; };
   }, [actor, tick, demoCompany]);
 
   const post = useCallback(async (body: Record<string, unknown>): Promise<{ ok: boolean; id?: string; error?: string }> => {
     const r = await fetch("/api/sdr/templates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }) });
     const j = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, id: j.id } : { ok: false, error: j.error || "Request failed" };
+    return r.ok ? { ok: true, id: j.id } : { ok: false, error: j.error || "Something went wrong. Try again." };
   }, [actor]);
 
   const patchRow = (id: string, p: Partial<Row>) => setRows((prev) => (prev ? prev.map((t) => (t.id === id ? { ...t, ...p } : t)) : prev));
@@ -254,7 +254,7 @@ export default function SdrTemplates() {
       return;
     }
     const res = await post({ op: "favorite", id: t.id, on });
-    if (!res.ok) { patchRow(t.id, { favorite: !on }); notify(res.error || "Could not update favorites", "err"); }
+    if (!res.ok) { patchRow(t.id, { favorite: !on }); notify(res.error || "Couldn't update favorites. Try again.", "err"); }
   }, [post, notify]);
 
   const blankDraft = useCallback((): TemplateDraft => ({
@@ -279,14 +279,14 @@ export default function SdrTemplates() {
       return;
     }
     if (a === "copy") {
-      try { await navigator.clipboard.writeText(t.text || t.preview); notify("Script copied to clipboard."); } catch { notify("Couldn't copy — select the text in the preview instead.", "err"); }
+      try { await navigator.clipboard.writeText(t.text || t.preview); notify("Script copied to clipboard."); } catch { notify("Couldn't copy the script. Select the text in the preview instead.", "err"); }
       return;
     }
     if (t.demo) {
       if (a === "duplicate") {
         if (!projects.length) { notify("No workspace is assigned to you yet.", "err"); return; }
         const res = await post({ op: "create", projectId: projects[0].id, name: `${t.name} (copy)`, channel: t.channel, category: t.category, persona: t.persona, segment: t.segment, subject: t.subject, text: t.text, status: "draft" });
-        if (!res.ok) { notify(res.error || "Duplicate failed", "err"); return; }
+        if (!res.ok) { notify(res.error || "Couldn't duplicate the template. Try again.", "err"); return; }
         notify("Saved a copy to your templates.");
         setTick((x) => x + 1);
       } else {
@@ -296,14 +296,14 @@ export default function SdrTemplates() {
       return;
     }
     const res = await post({ op: a, id: t.id });
-    if (!res.ok) { notify(res.error || "Something went wrong", "err"); return; }
+    if (!res.ok) { notify(res.error || "Something went wrong. Try again.", "err"); return; }
     if (a === "duplicate") { notify("Template duplicated as a draft."); setTick((x) => x + 1); }
     else { patchRow(t.id, { status: a === "archive" ? "Archived" : "Active" }); notify(a === "archive" ? "Template archived." : "Template restored."); }
   }, [projects, post, router, notify]);
 
   const saveDraft = useCallback(async (d: TemplateDraft): Promise<string | null> => {
     const res = await post({ op: d.id ? "update" : "create", ...d });
-    if (!res.ok) return res.error || "Could not save the template";
+    if (!res.ok) return res.error || "Couldn't save the template. Try again.";
     setEditor(null);
     notify(d.id ? "Template updated." : "Template created.");
     if (d.channel !== channelTab) setChannelTab(d.channel);
@@ -381,10 +381,10 @@ export default function SdrTemplates() {
       <div className="flex items-start justify-between gap-5 flex-wrap mb-5">
         <div className="min-w-0">
           <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight">Templates</h1>
-          <p className="text-[14px] text-slate-500 mt-1">Create, manage and share templates across your team. Use templates to drive consistent, high-quality outreach.</p>
+          <p className="text-[14px] text-slate-500 mt-1">Build and share approved templates so every rep sends consistent outreach.</p>
         </div>
         <button type="button" onClick={() => {
-          if (!projects.length) { notify("No workspace is assigned to you yet — ask your SDR head to assign one.", "err"); return; }
+          if (!projects.length) { notify("No workspace is assigned to you yet. Ask your SDR head to assign one.", "err"); return; }
           setEditor({ draft: blankDraft(), title: "Create template", save: "Create template" });
         }}
           className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm">
@@ -393,7 +393,7 @@ export default function SdrTemplates() {
       </div>
 
       <div className="flex items-center gap-8 border-b border-slate-200 mb-5">
-        {([["email", "Email"], ["linkedin", "LinkedIn"], ["call", "Cold Call"]] as Array<[TemplateChannel, string]>).map(([k, l]) => (
+        {([["email", "Email"], ["linkedin", "LinkedIn"], ["call", "Cold call"]] as Array<[TemplateChannel, string]>).map(([k, l]) => (
           <button key={k} type="button" onClick={() => { setChannelTab(k); setCategory(""); setSelected(new Set()); setSegment("All segments"); setPersona("All personas"); }}
             className={cx("relative pb-3 text-[14.5px] font-semibold transition-colors", channelTab === k ? "text-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}>
             {l}
@@ -405,7 +405,7 @@ export default function SdrTemplates() {
       <div className="grid grid-cols-1 @min-[820px]:grid-cols-[minmax(0,1fr)_auto] gap-3 mb-5">
         <label className="flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white min-w-0">
           <Search size={15} className="text-slate-400 shrink-0" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search templates by name, subject or content..."
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, subject or content..."
             className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
           {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
         </label>
@@ -442,8 +442,8 @@ export default function SdrTemplates() {
             <>
               <div className="flex items-end justify-between gap-3 mb-3">
                 <div className="min-w-0">
-                  <h2 className="text-[18px] font-bold text-slate-900">Featured Templates</h2>
-                  <p className="text-[13px] text-slate-500 mt-0.5">Quick access to your most used and high-performing templates.</p>
+                  <h2 className="text-[18px] font-bold text-slate-900">Featured templates</h2>
+                  <p className="text-[13px] text-slate-500 mt-0.5">Your most used and best-performing templates.</p>
                 </div>
                 <button type="button" onClick={() => { resetFilters(); setSort("Most used"); setView("grid"); }} className="text-[14px] font-semibold text-blue-600 hover:text-blue-700 shrink-0">View all</button>
               </div>
@@ -454,7 +454,7 @@ export default function SdrTemplates() {
           )}
 
           <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
-            <h2 className="text-[18px] font-bold text-slate-900">All Templates <span className="font-medium text-slate-500">({filtered.length})</span></h2>
+            <h2 className="text-[18px] font-bold text-slate-900">All templates <span className="font-medium text-slate-500">({filtered.length})</span></h2>
             <div className="flex items-center gap-2">
               <Dropdown className="w-[210px]" value={`Sort by: ${sort}`} options={SORTS} onChange={setSort} />
               <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shrink-0">
@@ -478,9 +478,9 @@ export default function SdrTemplates() {
             <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skln h-14 rounded-xl" />)}</div>
           ) : filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
-              <p className="text-[14px] font-semibold text-slate-700">{channelRows.length === 0 ? `No ${channelTab === "call" ? "cold call" : channelTab === "linkedin" ? "LinkedIn" : "email"} templates yet.` : "No templates match these filters."}</p>
+              <p className="text-[14px] font-semibold text-slate-700">{channelRows.length === 0 ? `No ${channelTab === "call" ? "cold call" : channelTab === "linkedin" ? "LinkedIn" : "email"} templates yet.` : "No templates match your filters."}</p>
               {channelRows.length === 0
-                ? <button type="button" onClick={() => projects.length ? setEditor({ draft: blankDraft(), title: "Create template", save: "Create template" }) : notify("No workspace is assigned to you yet.", "err")} className="mt-2 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Create the first one</button>
+                ? <button type="button" onClick={() => projects.length ? setEditor({ draft: blankDraft(), title: "Create template", save: "Create template" }) : notify("No workspace is assigned to you yet.", "err")} className="mt-2 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Create template</button>
                 : <button type="button" onClick={resetFilters} className="mt-2 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Clear filters</button>}
             </div>
           ) : view === "grid" ? (
@@ -508,7 +508,7 @@ export default function SdrTemplates() {
               </table>
             </div>
           )}
-          {demo && <DemoNote>Sample templates — create your first template and it replaces these.</DemoNote>}
+          {demo && <DemoNote>Sample templates. They are replaced when you create your first template.</DemoNote>}
         </div>
       </div>
 

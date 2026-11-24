@@ -81,12 +81,12 @@ function loadDb(query: string, fresh: boolean): Promise<DbResult> {
   const p = fetch(`/api/data-building?${url.toString()}`, { cache: "no-store" })
     .then(async (r) => {
       const j = await r.json().catch(() => null);
-      if (!r.ok || !j) return { ok: false, data: null, error: String(j?.error || "Could not load data.") };
+      if (!r.ok || !j) return { ok: false, data: null, error: String(j?.error || "Couldn't load data. Try again.") };
       remember(query, j);
       if (r.headers.get("X-Stale") === "1") refreshStale(query);
       return { ok: true, data: j, error: "" };
     })
-    .catch(() => ({ ok: false, data: null, error: "Could not load data." }))
+    .catch(() => ({ ok: false, data: null, error: "Couldn't load data. Try again." }))
     .finally(() => { DB_INFLIGHT.delete(id); });
   DB_INFLIGHT.set(id, p);
   return p;
@@ -147,7 +147,7 @@ export async function dbPost(actor: string, body: Record<string, unknown>): Prom
   const r = await fetch("/api/data-building", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }),
   }).catch(() => null);
-  const json = r ? ((await r.json().catch(() => ({}))) as Record<string, unknown>) : { error: "Network error" };
+  const json = r ? ((await r.json().catch(() => ({}))) as Record<string, unknown>) : { error: "Network error. Try again." };
   return { ok: !!r?.ok, json };
 }
 
@@ -198,8 +198,8 @@ export function ConfidencePill({ c }: { c: Confidence | null }) {
 
 const STATUS: Record<FitStatus, { label: string; cls: string }> = {
   relevant: { label: "Relevant", cls: "bg-emerald-50 text-emerald-700" },
-  review: { label: "Needs Review", cls: "bg-amber-50 text-amber-700" },
-  not_relevant: { label: "Not Relevant", cls: "bg-rose-50 text-rose-600" },
+  review: { label: "Needs review", cls: "bg-amber-50 text-amber-700" },
+  not_relevant: { label: "Not relevant", cls: "bg-rose-50 text-rose-600" },
 };
 export function StatusPill({ s }: { s: FitStatus | null }) {
   if (!s) return <span className="text-[12.5px] text-slate-400">Not available</span>;
@@ -361,7 +361,7 @@ export function UsageBar({ used, limit, compact }: { used: number; limit: number
   return (
     <div className={cx("min-w-0", compact ? "w-[220px]" : "w-[300px]")}>
       <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
-        <span className="font-semibold text-slate-600">Target List Usage</span>
+        <span className="font-semibold text-slate-600">Target List usage</span>
         <span className="text-slate-500 tabular-nums"><b className="text-slate-800">{used.toLocaleString()}</b> / {limit.toLocaleString()}</span>
       </div>
       <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div className={cx("h-full rounded-full", tone)} style={{ width: `${Math.max(pct, used ? 2 : 0)}%` }} /></div>
@@ -559,7 +559,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
         if (typeof j?.balance === "number") announceBalance(j.balance);
         if (j?.status === "revealed") { t.found += 1; publishSignals(c.domain, "revealed", j.signals || [], j.revealedAt, j.monitoring); }
         else if (j?.status === "none") { t.none += 1; publishSignals(c.domain, "none", [], j.revealedAt, j.monitoring); }
-        else if (j?.status === "no_credits") { t.skipped += 1; halt = j.message || "Your team ran out of credits."; }
+        else if (j?.status === "no_credits") { t.skipped += 1; halt = j.message || "Your team is out of credits."; }
         else t.failed += 1;
         t.done += 1;
         setTally({ ...t });
@@ -581,7 +581,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
             <header className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
               <div>
                 <h2 className="text-[17px] font-semibold text-slate-900">Enrich {n.toLocaleString()} {n === 1 ? "company" : "companies"}</h2>
-                <p className="text-[12.5px] text-slate-500 mt-0.5">{phase === "setup" ? "Choose what Harvin should add to the selected companies." : phase === "running" ? "Keep this window open until it finishes." : "Finished."}</p>
+                <p className="text-[12.5px] text-slate-500 mt-0.5">{phase === "setup" ? "Choose what Harvin should add to the selected companies." : phase === "running" ? "Keep this window open until it finishes." : "Complete."}</p>
               </div>
               {phase !== "running" && <button type="button" onClick={close} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>}
             </header>
@@ -609,7 +609,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
                     ))}
                   </dl>
                   {stopped && <p className="mt-3 text-[12.5px] text-amber-700">{stopped} The remaining companies were skipped.</p>}
-                  {phase === "done" && !stopped && <p className="mt-3 text-[12.5px] text-slate-500">Each company renews at {CREDIT_RATES.signalMonitorMonth} credits on the 1st of the month. Stop any company from its Signals cell.</p>}
+                  {phase === "done" && !stopped && <p className="mt-3 text-[12.5px] text-slate-500">Each company renews at {CREDIT_RATES.signalMonitorMonth} credits on the 1st of the month. You can stop monitoring from any company&apos;s Signals cell.</p>}
                 </div>
               )}
             </div>
@@ -688,7 +688,7 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
             <div className="px-4 py-3 border-t border-slate-100">
               <p className="text-[12.5px] text-slate-600 mb-2.5">
                 {disabled && disabledNote ? disabledNote
-                  : picked.length === 0 ? "Pick the columns to add."
+                  : picked.length === 0 ? "Select columns to add."
                     : total > 0 ? `Up to ${total.toLocaleString()} credit${total === 1 ? "" : "s"} for ${count.toLocaleString()} account${count === 1 ? "" : "s"} · charged only when a value is found`
                       : `Free for ${count.toLocaleString()} account${count === 1 ? "" : "s"}`}
               </p>

@@ -160,7 +160,7 @@ function AccountRow({ a, live, onPriority, say }: {
 
       <div className="order-3 col-span-2 grid grid-cols-[minmax(0,1.2fr)_64px_minmax(0,1fr)] gap-x-4 items-center pt-3 border-t border-slate-100 @min-[860px]:contents">
         <div className="min-w-0 @min-[860px]:order-2 @min-[860px]:border-l @min-[860px]:border-slate-100 @min-[860px]:pl-4">
-          <p className="text-[11.5px] text-slate-500 mb-1">Why Now?</p>
+          <p className="text-[11.5px] text-slate-500 mb-1">Why now</p>
           <ul className="space-y-1">
             {a.reasons.map((r, i) => {
               const R = REASON_ICON[r.kind];
@@ -174,11 +174,11 @@ function AccountRow({ a, live, onPriority, say }: {
           </ul>
         </div>
         <div className="@min-[860px]:order-2">
-          <p className="text-[11.5px] text-slate-500 mb-1 whitespace-nowrap">Fit Score</p>
+          <p className="text-[11.5px] text-slate-500 mb-1 whitespace-nowrap">Fit score</p>
           <span className={cx("grid place-items-center w-12 h-11 rounded-lg border text-[18px] font-bold tabular-nums", fitCls(a.fit))}>{a.fit}</span>
         </div>
         <div className="min-w-0 @min-[860px]:order-2">
-          <p className="text-[11.5px] text-slate-500 mb-1">Last Activity</p>
+          <p className="text-[11.5px] text-slate-500 mb-1">Last activity</p>
           {a.lastActivity ? (
             <>
               <p className="text-[12.5px] text-slate-700 leading-snug line-clamp-2">{a.lastActivity}</p>
@@ -199,7 +199,7 @@ function AccountRow({ a, live, onPriority, say }: {
             <Link href={href} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13px] font-semibold shadow-sm whitespace-nowrap">
               View account <ArrowRight size={14} />
             </Link>
-            <button type="button" onClick={() => navigator.clipboard?.writeText(a.domain).then(() => say(true, "Domain copied."), () => say(false, "Could not copy the domain."))}
+            <button type="button" onClick={() => navigator.clipboard?.writeText(a.domain).then(() => say(true, "Domain copied."), () => say(false, "Couldn't copy the domain."))}
               aria-label={`Copy ${a.domain}`} title="Copy domain" className="w-9 h-10 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800">
               <Copy size={16} />
             </button>
@@ -227,14 +227,14 @@ function AccountRow({ a, live, onPriority, say }: {
             <MenuItem icon={Users} onClick={() => go(`/leads?q=${encodeURIComponent(a.domain)}`)}>View contacts</MenuItem>
             <MenuItem icon={Copy} onClick={() => {
               setKebab(false);
-              navigator.clipboard?.writeText(a.domain).then(() => say(true, "Domain copied."), () => say(false, "Could not copy the domain."));
+              navigator.clipboard?.writeText(a.domain).then(() => say(true, "Domain copied."), () => say(false, "Couldn't copy the domain."));
             }}>Copy domain</MenuItem>
             {live && a.projectId ? (
               <MenuItem icon={Star} tone={isHeadPriority ? "danger" : undefined} onClick={() => { setKebab(false); onPriority(a, !isHeadPriority); }}>
                 {isHeadPriority ? "Remove from priority" : "Mark as priority"}
               </MenuItem>
             ) : (
-              <MenuItem icon={Star} onClick={() => { setKebab(false); say(false, "This is a sample account — priorities apply to your real accounts."); }}>Mark as priority</MenuItem>
+              <MenuItem icon={Star} onClick={() => { setKebab(false); say(false, "This is a sample account. Priorities apply to your real accounts."); }}>Mark as priority</MenuItem>
             )}
           </Menu>
         </div>
@@ -292,8 +292,8 @@ function Schedule({ day, items, loading, onDay }: { day: string; items: HomeSche
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-5 pt-4 pb-4">
       <header className="flex items-center justify-between gap-3">
-        <h3 className="text-[18px] font-bold text-slate-900">Today&apos;s Schedule</h3>
-        <Link href="/meetings" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap">View Calendar <ArrowRight size={14} /></Link>
+        <h3 className="text-[18px] font-bold text-slate-900">Today&apos;s schedule</h3>
+        <Link href="/meetings" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap">View calendar <ArrowRight size={14} /></Link>
       </header>
       <div className="flex items-center justify-between gap-2 mt-3 mb-3 flex-wrap">
         <p className="text-[15px] font-semibold text-slate-800">{date}</p>
@@ -309,7 +309,7 @@ function Schedule({ day, items, loading, onDay }: { day: string; items: HomeSche
         {items.length === 0 && (
           <div className="py-8 text-center">
             <CalendarDays size={22} className="mx-auto text-slate-300" />
-            <p className="text-[13px] text-slate-500 mt-2">Nothing scheduled for this day.</p>
+            <p className="text-[13px] text-slate-500 mt-2">Nothing is scheduled for this day.</p>
           </div>
         )}
         {items.map((it) => {
@@ -374,7 +374,7 @@ function LatestSignals({ items }: { items: MemberSignal[] }) {
         <Link href="/signals" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700">View all <ArrowRight size={14} /></Link>
       </header>
       {items.length === 0 && (
-        <p className="py-6 text-center text-[13px] text-slate-500">No signals yet. Funding, hiring, M&amp;A and expansion news on your companies shows up here.</p>
+        <p className="py-6 text-center text-[13px] text-slate-500">No signals yet. Funding, hiring, M&amp;A and expansion news about your companies will appear here.</p>
       )}
       <ul className="divide-y divide-slate-100">
         {items.map((it, i) => {
@@ -398,11 +398,11 @@ function RecentActivity({ items }: { items: HomePayload["activity"] }) {
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-5 pt-4 pb-3">
       <header className="flex items-center justify-between gap-3 mb-2">
-        <h3 className="text-[18px] font-bold text-slate-900">Recent Activity</h3>
-        <Link href="/inbox" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700">View All <ArrowRight size={14} /></Link>
+        <h3 className="text-[18px] font-bold text-slate-900">Recent activity</h3>
+        <Link href="/inbox" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700">View all <ArrowRight size={14} /></Link>
       </header>
       {items.length === 0 && (
-        <p className="py-6 text-center text-[13px] text-slate-500">No activity yet. Replies, calls and meetings on your accounts show up here.</p>
+        <p className="py-6 text-center text-[13px] text-slate-500">No activity yet. Replies, calls and meetings on your accounts will appear here.</p>
       )}
       <ul className="divide-y divide-slate-100">
         {items.map((it) => {
@@ -480,7 +480,7 @@ export default function SdrHome() {
       const j = (await r.json()) as HomePayload;
       setSchedule(j.schedule);
     } catch {
-      say(false, "Could not load that day's schedule.");
+      say(false, "Couldn't load the schedule for that day.");
     } finally {
       setScheduleLoading(false);
     }
@@ -492,7 +492,7 @@ export default function SdrHome() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actor, projectId: a.projectId, domain: a.domain, priority: next }),
     }).catch(() => null);
-    if (!r?.ok) { say(false, "Could not update priority."); return; }
+    if (!r?.ok) { say(false, "Couldn't update the priority. Try again."); return; }
     say(true, next ? `${a.name} marked as priority.` : `${a.name} removed from priority.`);
     load();
   }
@@ -514,7 +514,7 @@ export default function SdrHome() {
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">
             {greeting()}, {firstName}! <span className="inline-block">👋</span>
           </h1>
-          <p className="text-[15px] text-slate-500 mt-1">{member ? "Here are the companies assigned to you, with the latest news on each." : <>Focus on what matters. We&apos;ve prioritized your day for you!</>}</p>
+          <p className="text-[15px] text-slate-500 mt-1">{member ? "Your assigned companies, with the latest news and signals on each." : "Your priorities for today, ranked so you can focus on what moves pipeline."}</p>
         </div>
 
         {member ? (
@@ -526,17 +526,17 @@ export default function SdrHome() {
           </div>
         ) : (
         <div className="relative grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1320px]:grid-cols-6 gap-4 mb-6">
-          <KpiCard icon={Mail} iconCls="bg-blue-50 text-blue-600" value={k.newReplies} label="New Replies" href="/inbox"
+          <KpiCard icon={Mail} iconCls="bg-blue-50 text-blue-600" value={k.newReplies} label="New replies" href="/inbox"
             pillTone={k.newRepliesDelta >= 0 ? "green" : "rose"} pill={<>{up(k.newRepliesDelta)}{Math.abs(k.newRepliesDelta)}% from last week</>} />
-          <KpiCard icon={Target} iconCls="bg-rose-50 text-rose-500" value={k.priorityAccounts} label="Priority Accounts" href="/accounts?priority=1"
-            pillTone="rose" pill={<><User size={12} />{k.priorityFromHead} from SDR Head</>} />
-          <KpiCard icon={Clock} iconCls="bg-orange-50 text-orange-500" value={k.followUpsDue} label="Follow-ups Due" href="/tasks"
+          <KpiCard icon={Target} iconCls="bg-rose-50 text-rose-500" value={k.priorityAccounts} label="Priority accounts" href="/accounts?priority=1"
+            pillTone="rose" pill={<><User size={12} />{k.priorityFromHead} from your SDR head</>} />
+          <KpiCard icon={Clock} iconCls="bg-orange-50 text-orange-500" value={k.followUpsDue} label="Follow-ups due" href="/tasks"
             pillTone="rose" pill={<><span className="w-2 h-2 rounded-full bg-rose-500" />{k.followUpsHigh} high priority</>} />
-          <KpiCard icon={CalendarDays} iconCls="bg-blue-50 text-blue-600" value={k.meetingsToday} label="Meetings Today" href="/meetings"
+          <KpiCard icon={CalendarDays} iconCls="bg-blue-50 text-blue-600" value={k.meetingsToday} label="Meetings today" href="/meetings"
             pillTone="blue" pill={k.meetingsTodaySub} />
-          <KpiCard icon={Phone} iconCls="bg-emerald-50 text-emerald-600" value={k.callsRemaining} label="Calls Remaining" href="/dialer"
+          <KpiCard icon={Phone} iconCls="bg-emerald-50 text-emerald-600" value={k.callsRemaining} label="Calls remaining" href="/dialer"
             pillTone={k.callsOnTrack ? "green" : "orange"} pill={k.callsOnTrack ? "On track" : "Behind pace"} />
-          <KpiCard icon={BarChart3} iconCls="bg-blue-50 text-blue-600" value={k.meetingsBooked} label="Meetings Booked" href="/meetings"
+          <KpiCard icon={BarChart3} iconCls="bg-blue-50 text-blue-600" value={k.meetingsBooked} label="Meetings booked" href="/meetings"
             pillTone={k.meetingsBookedDelta >= 0 ? "green" : "rose"} pill={<>{up(k.meetingsBookedDelta)}{Math.abs(k.meetingsBookedDelta)}% from last month</>} />
         </div>
         )}
@@ -548,14 +548,14 @@ export default function SdrHome() {
           <header className="flex items-start justify-between gap-3 px-1 mb-3 flex-wrap">
             <div className="min-w-0">
               <h3 className="text-[19px] font-bold text-slate-900 flex items-center gap-2">
-                {member ? "Your assigned companies" : "Your Priority Accounts"}
-                {!member && <span title="Ranked by SDR Head priority, intent signals and recent engagement" className="text-slate-400 cursor-help"><Info size={16} /></span>}
+                {member ? "Your assigned companies" : "Your priority accounts"}
+                {!member && <span title="Ranked by SDR head priority, intent signals and recent engagement" className="text-slate-400 cursor-help"><Info size={16} /></span>}
               </h3>
-              <p className="text-[13.5px] text-slate-500 mt-0.5">{member ? "Newest assignments first. Companies with fresh news are marked Intent Signal." : <>Based on intent signals, recent engagement and your SDR Head&apos;s priorities.</>}</p>
+              <p className="text-[13.5px] text-slate-500 mt-0.5">{member ? "Newest assignments first. Companies with recent news are tagged Intent Signal." : <>Based on intent signals, recent engagement and your SDR head&apos;s priorities.</>}</p>
             </div>
             {member
               ? <Link href="/signals" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap mt-1">Account Intelligence <ArrowRight size={14} /></Link>
-              : <Link href="/accounts" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap mt-1">View All Accounts <ArrowRight size={14} /></Link>}
+              : <Link href="/accounts" className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap mt-1">View all accounts <ArrowRight size={14} /></Link>}
           </header>
           <div className="@container space-y-2.5">
             {(member && !showAll ? accounts.slice(0, 10) : accounts).map((a) => (
@@ -570,15 +570,15 @@ export default function SdrHome() {
               <div className="py-10 text-center text-[13px] text-slate-500">
                 <BookOpen size={22} className="mx-auto text-slate-300 mb-2" />
                 <p className="font-semibold text-slate-700">Nothing assigned to you yet</p>
-                <p className="mt-0.5">When an admin assigns you companies, they appear here.</p>
+                <p className="mt-0.5">Companies an admin assigns to you will appear here.</p>
               </div>
             )}
             {!member && accounts.length === 0 && (
               <div className="py-10 text-center text-[13px] text-slate-500">
                 <BookOpen size={22} className="mx-auto text-slate-300 mb-2" />
                 <p className="font-semibold text-slate-700">No priority accounts yet</p>
-                <p className="mt-0.5">Accounts your SDR Head prioritises, or that show buying signals, appear here.</p>
-                <Link href="/accounts" className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700">Go to Accounts <ArrowRight size={14} /></Link>
+                <p className="mt-0.5">Accounts your SDR head prioritizes, or that show buying signals, will appear here.</p>
+                <Link href="/accounts" className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700">Go to accounts <ArrowRight size={14} /></Link>
               </div>
             )}
           </div>

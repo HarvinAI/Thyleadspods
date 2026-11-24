@@ -96,7 +96,7 @@ export function CreateOpportunityModal({ actor, stages, onClose, onCreated }: {
   const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
   async function save() {
     setErr("");
-    if (!f.name.trim() || !f.company.trim()) { setErr("Opportunity name and account are required"); return; }
+    if (!f.name.trim() || !f.company.trim()) { setErr("Enter an opportunity name and account."); return; }
     setBusy(true);
     const r = await aeSend<{ opportunity: Opp }>("/api/ae/opportunities", "POST", actor, {
       ...f, amount: Number(String(f.amount).replace(/[^\d.]/g, "")) || 0,
@@ -104,16 +104,16 @@ export function CreateOpportunityModal({ actor, stages, onClose, onCreated }: {
       contacts: contacts.filter((c) => c.name.trim() || c.email.trim()),
     });
     setBusy(false);
-    if (!r.ok || !r.data.opportunity) { setErr(r.error || "Couldn't create the opportunity"); return; }
+    if (!r.ok || !r.data.opportunity) { setErr(r.error || "Couldn't create the opportunity. Try again."); return; }
     onCreated(r.data.opportunity);
   }
   return (
-    <Modal title="Create Opportunity" subtitle="Track a deal from first meeting to close." onClose={onClose} width={640}
-      footer={<><Btn onClick={onClose}>Cancel</Btn><Btn primary onClick={save} disabled={busy}>{busy ? "Creating…" : "Create Opportunity"}</Btn></>}>
+    <Modal title="Create opportunity" subtitle="Track a deal from first meeting to close." onClose={onClose} width={640}
+      footer={<><Btn onClick={onClose}>Cancel</Btn><Btn primary onClick={save} disabled={busy}>{busy ? "Creating…" : "Create opportunity"}</Btn></>}>
       <div className="grid grid-cols-2 gap-4">
-        <div className="col-span-2"><Field label="Opportunity name"><input className={inputCls} value={f.name} onChange={up("name")} placeholder="Expansion - SDR Platform" autoFocus /></Field></div>
+        <div className="col-span-2"><Field label="Opportunity name"><input className={inputCls} value={f.name} onChange={up("name")} placeholder="e.g. SDR platform expansion" autoFocus /></Field></div>
         <Field label="Account"><input className={inputCls} value={f.company} onChange={up("company")} placeholder="Globex Corp" /></Field>
-        <Field label="Website / domain"><input className={inputCls} value={f.domain} onChange={up("domain")} placeholder="globex.com" /></Field>
+        <Field label="Website or domain"><input className={inputCls} value={f.domain} onChange={up("domain")} placeholder="globex.com" /></Field>
         <Field label="Stage">
           <select className={inputCls} value={f.stage} onChange={up("stage")}>
             {stages.filter((s) => s !== "closed_won" && s !== "closed_lost").map((s) => <option key={s} value={s}>{STAGE_TEXT[s] || s}</option>)}
@@ -136,7 +136,7 @@ export function CreateOpportunityModal({ actor, stages, onClose, onCreated }: {
               </div>
             ))}
           </div>
-          <button type="button" onClick={() => setContacts((cs) => [...cs, { name: "", title: "", email: "", role: "" }])} className="mt-2 text-[12.5px] font-semibold text-[#C94C1E] hover:underline">+ Add another contact</button>
+          <button type="button" onClick={() => setContacts((cs) => [...cs, { name: "", title: "", email: "", role: "" }])} className="mt-2 text-[12.5px] font-semibold text-[#C94C1E] hover:underline">+ Add contact</button>
         </div>
       </div>
       {err && <p className="mt-4 text-[12.5px] text-rose-600">{err}</p>}

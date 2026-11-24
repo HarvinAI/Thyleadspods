@@ -81,8 +81,8 @@ function PersonAbout({ ctx, open }: { ctx: Ctx; open: boolean }) {
       ) : (
         <div className="mt-2">
           {ctx.d.aiLive
-            ? <AiStatus ai={ai} label="Summarise this person" />
-            : <p className="text-[13px] text-slate-500">AI isn&apos;t configured on this workspace, so only the profile fields on record are shown.</p>}
+            ? <AiStatus ai={ai} label="Summarize this person" />
+            : <p className="text-[13px] text-slate-500">AI isn&apos;t enabled for this workspace, so only the profile fields on record are shown.</p>}
         </div>
       )}
       {!!p.attributes.length && (
@@ -95,7 +95,7 @@ function PersonAbout({ ctx, open }: { ctx: Ctx; open: boolean }) {
           </dl>
         </details>
       )}
-      <p className="mt-3 text-[11px] text-slate-400">Harvin doesn&apos;t read LinkedIn posts — this uses the profile and outreach data we hold.</p>
+      <p className="mt-3 text-[11px] text-slate-400">Based on profile and outreach data in Harvin. LinkedIn posts aren&apos;t included.</p>
     </div>
   );
 }
@@ -106,7 +106,7 @@ function SdrModal({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
   const booked = [ctx.d.meeting, ...ctx.d.previousMeetings].filter((m) => m.bookedByEmail === s.email).length;
   return (
     <Modal title="SDR profile" onClose={onClose}
-      footer={<><Btn onClick={async () => ctx.flash(await copyText(s.email) ? "Email copied" : "Couldn't copy")}>Copy email</Btn><a href={`mailto:${s.email}?subject=${encodeURIComponent(ctx.d.meeting.title)}`} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13.5px] font-semibold bg-[#C94C1E] hover:bg-[#A93D18] text-white"><Mail size={15} /> Email {s.name.split(" ")[0]}</a></>}>
+      footer={<><Btn onClick={async () => ctx.flash(await copyText(s.email) ? "Email copied" : "Couldn't copy the email. Try again.")}>Copy email</Btn><a href={`mailto:${s.email}?subject=${encodeURIComponent(ctx.d.meeting.title)}`} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13.5px] font-semibold bg-[#C94C1E] hover:bg-[#A93D18] text-white"><Mail size={15} /> Email {s.name.split(" ")[0]}</a></>}>
       <div className="flex items-center gap-4">
         <Bubble name={s.name} size={56} tone="violet" />
         <div className="min-w-0">
@@ -126,9 +126,9 @@ function ShareModal({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
   const text = briefText(ctx.d);
   const subject = `Meeting brief: ${ctx.d.meeting.title}`;
   return (
-    <Modal title="Share meeting brief" subtitle="Copy it, or open it in your email client." onClose={onClose} wide
+    <Modal title="Share meeting brief" subtitle="Copy the brief or open it in your email client." onClose={onClose} wide
       footer={<>
-        <Btn onClick={async () => { ctx.flash(await copyText(text) ? "Brief copied" : "Couldn't copy"); }}>Copy</Btn>
+        <Btn onClick={async () => { ctx.flash(await copyText(text) ? "Brief copied" : "Couldn't copy the brief. Try again."); }}>Copy</Btn>
         <a href={`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13.5px] font-semibold bg-[#C94C1E] hover:bg-[#A93D18] text-white"><Mail size={15} /> Email brief</a>
       </>}>
       <pre className="whitespace-pre-wrap text-[13px] text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-4 max-h-[50vh] overflow-auto font-sans">{text}</pre>
@@ -141,11 +141,11 @@ export function Participants({ ctx }: { ctx: Ctx }) {
   const people = [
     d.prospect.name ? { name: d.prospect.name, role: d.prospect.title || "Prospect", note: "Primary", tone: "violet" as const } : null,
     { name: d.me.name, role: d.me.title || "Account Executive", note: "", tone: "pink" as const },
-    d.sdr ? { name: d.sdr.name, role: "SDR", note: "Booked Meeting", tone: "blue" as const } : null,
+    d.sdr ? { name: d.sdr.name, role: "SDR", note: "Booked meeting", tone: "blue" as const } : null,
   ].filter(Boolean) as Array<{ name: string; role: string; note: string; tone: "violet" | "pink" | "blue" }>;
   const extra = d.meeting.attendees ? d.meeting.attendees.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean) : [];
   return (
-    <Panel icon={<Users size={18} />} tone="slate" title="Meeting Participants">
+    <Panel icon={<Users size={18} />} tone="slate" title="Participants">
       <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-x-4 gap-y-4">
         {people.map((p) => (
           <div key={`${p.name}-${p.role}`} className="flex items-center gap-3 min-w-0">
@@ -182,18 +182,18 @@ export function OverviewTab({ ctx, onTab }: { ctx: Ctx; onTab: (t: string) => vo
     : d.meeting.channel || d.meeting.campaign ? `Booked from ${[d.meeting.channel, d.meeting.campaign].filter(Boolean).join(" · ")}.` : "";
 
   const quick = [
-    d.sdr ? { icon: <UserRound size={17} />, label: `View SDR Profile (${d.sdr.name})`, onClick: () => setSdrOpen(true), chevron: true } : null,
+    d.sdr ? { icon: <UserRound size={17} />, label: `View SDR profile (${d.sdr.name})`, onClick: () => setSdrOpen(true), chevron: true } : null,
     { icon: <ExternalLink size={17} />, label: "Open in CRM", href: acctHref, chevron: false },
-    { icon: <Building2 size={17} />, label: "View Account Details", href: acctHref, chevron: true },
-    { icon: <NotebookPen size={17} />, label: "Add Notes", onClick: ctx.openNote, chevron: false },
-    { icon: <Share2 size={17} />, label: "Share Meeting Brief", onClick: () => setShareOpen(true), chevron: false },
+    { icon: <Building2 size={17} />, label: "View account details", href: acctHref, chevron: true },
+    { icon: <NotebookPen size={17} />, label: "Add note", onClick: ctx.openNote, chevron: false },
+    { icon: <Share2 size={17} />, label: "Share meeting brief", onClick: () => setShareOpen(true), chevron: false },
   ].filter(Boolean) as Array<{ icon: React.ReactNode; label: string; href?: string; onClick?: () => void; chevron: boolean }>;
 
   return (
     <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[1fr_1.05fr_1.15fr] gap-5 items-start">
       <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
         <div className="flex items-center justify-between">
-          <h3 className="text-[16px] font-bold text-slate-900">Prospect Details</h3>
+          <h3 className="text-[16px] font-bold text-slate-900">Prospect details</h3>
           <button type="button" onClick={() => onTab("prospect")} className="text-[12.5px] font-semibold text-blue-600 hover:text-blue-700">More</button>
         </div>
         <div className="mt-4 flex items-center gap-4">
@@ -209,43 +209,43 @@ export function OverviewTab({ ctx, onTab }: { ctx: Ctx; onTab: (t: string) => vo
             ? <a href={linkedinUrl(p.linkedin)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-blue-600 hover:underline"><Linkedin size={16} /> LinkedIn</a>
             : <span className="inline-flex items-center gap-1.5 text-slate-400" title="No LinkedIn profile on record"><Linkedin size={16} /> LinkedIn</span>}
           <button type="button" onClick={() => setAbout((v) => !v)} className="inline-flex items-center gap-1.5 font-semibold text-blue-600 hover:underline">
-            <ExternalLink size={15} /> {about ? "Hide Details" : "View Details"}
+            <ExternalLink size={15} /> {about ? "Hide details" : "View details"}
           </button>
         </div>
         <PersonAbout ctx={ctx} open={about} />
         <div className="mt-4 border-t border-slate-100 pt-1">
           <Row label="Company">{a?.company || d.meeting.company}</Row>
           <Row label="Industry">{a?.industry || d.meeting.industry}</Row>
-          <Row label="Company Size">{a?.size}</Row>
+          <Row label="Company size">{a?.size}</Row>
           <Row label="Location">{a?.location || p.location}</Row>
           <Row label="Website">{a?.website ? <a href={websiteUrl(a.website)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">{a.website.replace(/^https?:\/\//, "")}</a> : ""}</Row>
         </div>
       </section>
 
       <div className="space-y-5">
-        <Panel icon={<Zap size={18} />} tone="violet" title="Why Now?">
+        <Panel icon={<Zap size={18} />} tone="violet" title="Why now">
           {brief.data?.whyNow
             ? <p className="text-[13.5px] text-slate-700 leading-relaxed">{brief.data.whyNow}</p>
             : brief.loading
               ? <AiStatus ai={brief} />
               : whyFallback
                 ? <p className="text-[13.5px] text-slate-700 leading-relaxed">{whyFallback}</p>
-                : d.aiLive ? <AiStatus ai={brief} label="Work out why now" /> : <p className="text-[13px] text-slate-400">No trigger recorded for this meeting yet.</p>}
+                : d.aiLive ? <AiStatus ai={brief} label="Identify why now" /> : <p className="text-[13px] text-slate-400">No trigger recorded for this meeting yet.</p>}
         </Panel>
-        <Panel icon={<Target size={18} />} tone="red" title={d.sdr ? "Key Pain Points (from SDR)" : "Key Pain Points"}>
-          {brief.loading && !pains.length ? <AiStatus ai={brief} /> : <Bullets items={pains} color="bg-rose-500" empty="The SDR didn't record pain points for this meeting." />}
+        <Panel icon={<Target size={18} />} tone="red" title={d.sdr ? "Key pain points from SDR" : "Key pain points"}>
+          {brief.loading && !pains.length ? <AiStatus ai={brief} /> : <Bullets items={pains} color="bg-rose-500" empty="No pain points recorded for this meeting." />}
         </Panel>
         <Participants ctx={ctx} />
       </div>
 
       <div className="space-y-5">
-        <Panel icon={<Sparkles size={18} />} tone="green" title="AI Meeting Brief" badge={<BetaBadge />} className="bg-gradient-to-br from-emerald-50/60 to-white"
+        <Panel icon={<Sparkles size={18} />} tone="green" title="AI meeting brief" badge={<BetaBadge />} className="bg-gradient-to-br from-emerald-50/60 to-white"
           action={brief.data ? <RegenButton ai={brief} /> : undefined}>
           {brief.data?.brief
             ? <p className="text-[13.5px] text-slate-700 leading-relaxed">{brief.data.brief}</p>
-            : d.aiLive ? <AiStatus ai={brief} label="Generate brief" /> : <p className="text-[13px] text-slate-500">AI isn&apos;t configured on this workspace yet.</p>}
+            : d.aiLive ? <AiStatus ai={brief} label="Generate brief" /> : <p className="text-[13px] text-slate-500">AI isn&apos;t enabled for this workspace yet.</p>}
         </Panel>
-        <Panel icon={<FileText size={18} />} tone="blue" title="Quick Actions">
+        <Panel icon={<FileText size={18} />} tone="blue" title="Quick actions">
           <div className="space-y-2.5">
             {quick.map((q) => {
               const cls = "w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-slate-200 text-[14px] text-slate-800 hover:bg-slate-50 hover:border-slate-300 transition-colors text-left";
@@ -296,7 +296,7 @@ export function ProspectAccountTab({ ctx }: { ctx: Ctx }) {
   return (
     <div className="grid grid-cols-1 @min-[1100px]:grid-cols-3 gap-5 items-start">
       <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
-        <h3 className="text-[17px] font-bold text-slate-900">Prospect Details</h3>
+        <h3 className="text-[17px] font-bold text-slate-900">Prospect details</h3>
         <div className="mt-4 flex items-start gap-4">
           <Bubble name={p.name || "?"} size={62} tone="violet" />
           <div className="min-w-0 flex-1">
@@ -305,7 +305,7 @@ export function ProspectAccountTab({ ctx }: { ctx: Ctx }) {
               {p.linkedin && <a href={linkedinUrl(p.linkedin)} target="_blank" rel="noopener noreferrer" title="LinkedIn profile" className="text-blue-600"><Linkedin size={16} /></a>}
             </p>
             <p className="text-[13.5px] text-slate-600">{p.title || "—"}</p>
-            <span className="mt-1.5 inline-block px-2 py-0.5 rounded-md text-[11.5px] font-semibold bg-violet-50 text-violet-700">Primary Contact</span>
+            <span className="mt-1.5 inline-block px-2 py-0.5 rounded-md text-[11.5px] font-semibold bg-violet-50 text-violet-700">Primary contact</span>
           </div>
           {acctHref && (
             <Link href={acctHref} className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-[12.5px] font-semibold text-blue-600 hover:bg-slate-50">
@@ -341,7 +341,7 @@ export function ProspectAccountTab({ ctx }: { ctx: Ctx }) {
       </section>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
-        <h3 className="text-[17px] font-bold text-slate-900">Account Details</h3>
+        <h3 className="text-[17px] font-bold text-slate-900">Account details</h3>
         <div className="mt-4 flex items-start gap-4">
           <CompanyLogo name={a?.company || d.meeting.company} domain={a?.domain || d.meeting.domain} size={62} />
           <div className="min-w-0 flex-1">
@@ -350,7 +350,7 @@ export function ProspectAccountTab({ ctx }: { ctx: Ctx }) {
           </div>
           {acctHref && (
             <Link href={acctHref} className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-[12.5px] font-semibold text-blue-600 hover:bg-slate-50">
-              <ExternalLink size={14} /> View Account
+              <ExternalLink size={14} /> View account
             </Link>
           )}
         </div>
@@ -361,19 +361,19 @@ export function ProspectAccountTab({ ctx }: { ctx: Ctx }) {
           {a?.location && <p className="flex items-center gap-3"><MapPin size={17} className="text-slate-400 shrink-0" /> {a.location}</p>}
           {a?.revenue && <p className="flex items-center gap-3"><TrendingUp size={17} className="text-slate-400 shrink-0" /> {a.revenue}</p>}
           {a?.description && <p className="flex items-start gap-3 leading-relaxed"><FileText size={17} className="text-slate-400 shrink-0 mt-0.5" /> <span>{a.description}</span></p>}
-          {!a && <p className="text-[13px] text-slate-400">This company isn&apos;t in your accounts database yet.</p>}
+          {!a && <p className="text-[13px] text-slate-400">This company isn&apos;t in your accounts yet.</p>}
         </div>
         <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4">
-          <p className="flex items-center gap-2 text-[14px] font-bold text-slate-900"><Target size={17} className="text-emerald-600" /> Why This Account Matters</p>
+          <p className="flex items-center gap-2 text-[14px] font-bold text-slate-900"><Target size={17} className="text-emerald-600" /> Why this account matters</p>
           <div className="mt-3">
-            {brief.loading && !reasons.length ? <AiStatus ai={brief} /> : <Bullets items={reasons} color="bg-slate-700" empty="Not enough account data yet to say." />}
+            {brief.loading && !reasons.length ? <AiStatus ai={brief} /> : <Bullets items={reasons} color="bg-slate-700" empty="Not enough account data yet." />}
           </div>
         </div>
       </section>
 
       <div className="space-y-5">
-        <Panel icon={<Newspaper size={18} />} tone="violet" title="Recent Company News"
-          action={<Link href={signalsHref(d)} className="inline-flex px-3 py-1.5 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">View All</Link>}>
+        <Panel icon={<Newspaper size={18} />} tone="violet" title="Recent company news"
+          action={<Link href={signalsHref(d)} className="inline-flex px-3 py-1.5 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">View all</Link>}>
           {d.news.length ? (
             <ul className="divide-y divide-slate-100">
               {d.news.slice(0, 4).map((n) => (
@@ -384,11 +384,11 @@ export function ProspectAccountTab({ ctx }: { ctx: Ctx }) {
                 </li>
               ))}
             </ul>
-          ) : <p className="text-[13px] text-slate-400">No news collected for this company yet.</p>}
+          ) : <p className="text-[13px] text-slate-400">No recent news for this company.</p>}
         </Panel>
 
         {!!d.tech.length && (
-          <Panel icon={<Layers size={18} />} tone="green" title="Technology Stack (Detected)"
+          <Panel icon={<Layers size={18} />} tone="green" title="Detected tech stack"
             action={acctHref ? <Link href={acctHref} className="inline-flex px-3 py-1.5 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-blue-600 hover:bg-slate-50">View in CRM</Link> : undefined}>
             <div className="grid grid-cols-4 @min-[1400px]:grid-cols-5 gap-3">
               {d.tech.slice(0, 10).map((t) => (
@@ -404,7 +404,7 @@ export function ProspectAccountTab({ ctx }: { ctx: Ctx }) {
           </Panel>
         )}
 
-        <Panel icon={<TrendingUp size={18} />} tone="blue" title="Account Signals"
+        <Panel icon={<TrendingUp size={18} />} tone="blue" title="Account signals"
           action={d.techUpdatedAt ? <span className="text-[11.5px] text-slate-400">Tech scanned {fmtDate(d.techUpdatedAt)}</span> : undefined}>
           <ul className="space-y-2.5">
             {acctSignals.map((s) => (
@@ -425,45 +425,45 @@ export function TalkingPointsTab({ ctx }: { ctx: Ctx }) {
   const ai = useAi<TalkingAi>(d.meeting.key, "talking", d.ai.talking, { auto: true, enabled: d.aiLive, onResult: (r) => ctx.remember("talking", r) });
   const t = ai.data;
   const waiting = (
-    <div className="py-1">{d.aiLive ? <AiStatus ai={ai} label="Generate talking points" /> : <p className="text-[13px] text-slate-500">AI isn&apos;t configured on this workspace yet.</p>}</div>
+    <div className="py-1">{d.aiLive ? <AiStatus ai={ai} label="Generate talking points" /> : <p className="text-[13px] text-slate-500">AI isn&apos;t enabled for this workspace yet.</p>}</div>
   );
   return (
     <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[1.25fr_1fr_1fr] gap-5 items-start">
       <div className="@min-[1100px]:col-span-2 grid grid-cols-1 @min-[900px]:grid-cols-[1.1fr_1fr] gap-5">
-        <Panel icon={<Sparkles size={18} />} tone="violet" title="Recommended Talking Points (AI)" className="bg-gradient-to-br from-violet-50/50 to-white"
+        <Panel icon={<Sparkles size={18} />} tone="violet" title="Recommended talking points" className="bg-gradient-to-br from-violet-50/50 to-white"
           action={t ? <RegenButton ai={ai} /> : undefined}>
           <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">Based on SDR discovery, account context and recent interactions.</p>
           {t ? <Bullets items={t.talkingPoints || []} color="bg-violet-600" /> : waiting}
         </Panel>
-        <Panel icon={<AlertTriangle size={18} />} tone="red" title="Potential Objections (Be Prepared)" className="bg-gradient-to-br from-rose-50/50 to-white">
+        <Panel icon={<AlertTriangle size={18} />} tone="red" title="Potential objections" className="bg-gradient-to-br from-rose-50/50 to-white">
           {t ? <Bullets items={t.objections || []} color="bg-rose-500" /> : waiting}
         </Panel>
-        <Panel icon={<CircleHelp size={18} />} tone="violet" title="Sample Discovery Questions">
-          <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">Use these to uncover deeper insights during the meeting.</p>
+        <Panel icon={<CircleHelp size={18} />} tone="violet" title="Discovery questions">
+          <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">Use these to uncover needs during the meeting.</p>
           {t ? <Bullets items={t.questions || []} color="bg-violet-600" /> : waiting}
         </Panel>
-        <Panel icon={<Lightbulb size={18} />} tone="green" title="Key Value Points to Highlight" className="bg-gradient-to-br from-emerald-50/40 to-white">
+        <Panel icon={<Lightbulb size={18} />} tone="green" title="Value points to highlight" className="bg-gradient-to-br from-emerald-50/40 to-white">
           <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">Topics most relevant to this prospect.</p>
           {t ? <Bullets items={t.valuePoints || []} color="bg-emerald-500" /> : waiting}
         </Panel>
       </div>
       <div className="space-y-5">
-        <Panel icon={<MessageSquareQuote size={18} />} tone="blue" title="Suggested Messaging" className="bg-gradient-to-br from-blue-50/50 to-white">
+        <Panel icon={<MessageSquareQuote size={18} />} tone="blue" title="Suggested messaging" className="bg-gradient-to-br from-blue-50/50 to-white">
           <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">Angles to tailor your conversation.</p>
           {t ? (
             <div className="space-y-2.5">
               {(t.messaging || []).map((m) => (
-                <button key={m} type="button" title="Copy" onClick={async () => ctx.flash(await copyText(m) ? "Copied" : "Couldn't copy")}
+                <button key={m} type="button" title="Copy" onClick={async () => ctx.flash(await copyText(m) ? "Copied" : "Couldn't copy. Try again.")}
                   className="w-full text-left px-4 py-3 rounded-xl bg-white border border-slate-200 text-[13px] text-slate-700 hover:border-slate-300">
                   &ldquo;{m.replace(/^["“]|["”]$/g, "")}&rdquo;
                 </button>
               ))}
-              {!(t.messaging || []).length && <p className="text-[13px] text-slate-400">No suggestions.</p>}
+              {!(t.messaging || []).length && <p className="text-[13px] text-slate-400">No suggestions yet.</p>}
             </div>
           ) : waiting}
         </Panel>
         {!!d.documents.length && (
-          <Panel icon={<FileText size={18} />} tone="amber" title="Reference Material">
+          <Panel icon={<FileText size={18} />} tone="amber" title="Reference material">
             <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">Resources to share during or after the meeting.</p>
             <ul className="space-y-2">
               {d.documents.map((doc) => (

@@ -144,7 +144,7 @@ export default function LinkedInStepFlow({ flow }: { flow: SdrLinkedInFlow }) {
     ["Replied", fmt(flow.msgReplies), pct(flow.msgReplies, flow.msgSent)],
     ["No reply", fmt(noReply), pct(noReply, flow.msgSent)],
   ];
-  const combinedNote = "HeyReach counts replies for all messages together, so the first message and the follow-up share these totals.";
+  const combinedNote = "Replies are counted across all messages, so the first message and the follow-up share these totals.";
 
   const DETAILS: Record<NodeId, Detail> = {
     start: {
@@ -199,7 +199,7 @@ export default function LinkedInStepFlow({ flow }: { flow: SdrLinkedInFlow }) {
 
   const detail: Detail = focus ? DETAILS[focus] : {
     title: "Sequence overview",
-    body: "Hover over or click any step to trace its path and see its numbers. Click it again to clear.",
+    body: "Hover over or click a step to trace its path and see its numbers. Click again to clear.",
     rows: [
       ["Leads in sequence", fmt(flow.leads)],
       ["Connection requests sent", fmt(flow.crSent)],
@@ -212,7 +212,7 @@ export default function LinkedInStepFlow({ flow }: { flow: SdrLinkedInFlow }) {
   return (
     <div className="grid grid-cols-1 @min-[1250px]:grid-cols-[minmax(0,1fr)_300px] gap-5">
       <div className="min-w-0">
-        <p className="text-[12.5px] text-slate-500 mb-1">Your LinkedIn sequence, all time across your campaigns.</p>
+        <p className="text-[12.5px] text-slate-500 mb-1">Your LinkedIn sequence across all campaigns, all time.</p>
         <div className="overflow-x-auto">
           <div className="min-w-max px-7 py-5">
             <Spine>
@@ -231,7 +231,7 @@ export default function LinkedInStepFlow({ flow }: { flow: SdrLinkedInFlow }) {
                   <div className="grid grid-cols-3 gap-1.5 mt-3">
                     <Mini label="Sent" value={flow.crSent} />
                     <Mini label="Accepted" value={flow.crAccepted} tone="yes" />
-                    <Mini label="Not acc." value={notAccepted} tone="no" />
+                    <Mini label="Not accepted" value={notAccepted} tone="no" />
                   </div>
                 </Node>
               </Spine>

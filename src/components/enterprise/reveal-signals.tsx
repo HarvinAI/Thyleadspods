@@ -99,7 +99,7 @@ function useSignals(domain: string) {
     if (!j) { setSt({ ...before, message: "Network error. Try again." }); return; }
     if (typeof j.balance === "number") announceBalance(j.balance);
     if (j.status === "revealed" || j.status === "none") { publishSignals(d, j.status, j.signals || [], j.revealedAt, j.monitoring || OFF); setSt({ status: j.status, signals: j.signals || [], message: "", monitoring: j.monitoring || OFF }); return; }
-    setSt({ ...before, status: before.status === "idle" ? j.status : before.status, message: j.message || "Something went wrong." });
+    setSt({ ...before, status: before.status === "idle" ? j.status : before.status, message: j.message || "Something went wrong. Try again." });
   };
   return { st, start: (name: string) => send({ name }), stop: () => send({ action: "stop" }) };
 }
@@ -200,7 +200,7 @@ export function RevealSignalsCell({ domain, name }: { domain: string; name: stri
         {st.monitoring.active && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
         Not available
         <button type="button" onClick={(e) => { e.stopPropagation(); start(name); }}
-          title={st.monitoring.active ? "Check the news again now" : `Check the news again. Restarts monitoring at ${MONTHLY} unless this month is already paid`}
+          title={st.monitoring.active ? "Check for news now" : `Check for news again. Restarts monitoring at ${MONTHLY} unless this month is already paid.`}
           className="underline underline-offset-2 text-slate-500 hover:text-[#C94C1E]">Retry</button>
       </span>
     );
@@ -219,7 +219,7 @@ export function RevealSignalsPanel({ domain, name }: { domain: string; name: str
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[13.5px] font-semibold text-slate-900 flex items-center gap-2"><Radar size={15} className="text-[#C94C1E]" />News signals</p>
-          <p className="text-[12px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion, checked daily while monitoring is on. {MONTHLY}; stop any time.</p>
+          <p className="text-[12px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion, checked daily while monitoring is on. {MONTHLY}. Stop anytime.</p>
         </div>
         {st.status === "loading" ? <WaterfallBuffer kind="signal" /> : <MonitorControl st={st} start={start} stop={stop} name={name} />}
       </div>

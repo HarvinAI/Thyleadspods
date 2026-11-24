@@ -45,7 +45,7 @@ export function PlanRow({ plan, showMember, onOpen }: { plan: CoachingPlan; show
           <p className="text-[13px] text-slate-700 mt-0.5 truncate"><Sparkles size={12} className="inline text-violet-500 mr-1 -mt-0.5" />{plan.skill}</p>
           <div className="mt-2"><Progress plan={plan} /></div>
           <p className={cx("mt-1.5 text-[11.5px] inline-flex items-center gap-1", overdue(plan) ? "text-rose-600 font-semibold" : "text-slate-400")}>
-            <CalendarDays size={11} /> Review {fmtDay(plan.reviewDate)}{overdue(plan) ? " · overdue" : ""}
+            <CalendarDays size={11} /> Review {fmtDay(plan.reviewDate)}{overdue(plan) ? " · Overdue" : ""}
           </p>
         </div>
       </div>
@@ -114,7 +114,7 @@ export function CoachingPlanDrawer({ plan, actor, isHead, readOnly, onClose, onC
                 </li>
               ))}
             </ul>
-            {!isHead && plan.status === "active" && !readOnly && <p className="mt-2 text-[11.5px] text-slate-400">Tick a step when you&apos;ve done it — your manager sees your progress.</p>}
+            {!isHead && plan.status === "active" && !readOnly && <p className="mt-2 text-[11.5px] text-slate-400">Check off each step as you complete it. Your manager can see your progress.</p>}
           </section>
           <section>
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1.5"><MessageSquare size={12} /> Comments</p>
@@ -132,7 +132,7 @@ export function CoachingPlanDrawer({ plan, actor, isHead, readOnly, onClose, onC
             </ul>
             {!readOnly && (
               <div className="mt-3 flex items-end gap-2">
-                <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} placeholder="Add a comment…"
+                <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} placeholder="Add a comment"
                   className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
                 <button type="button" disabled={!comment.trim() || !!busy}
                   onClick={async () => { if (await run("comment", { action: "comment", text: comment.trim() })) setComment(""); }}
@@ -160,7 +160,7 @@ export function CoachingPlanDrawer({ plan, actor, isHead, readOnly, onClose, onC
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[12.5px] text-slate-700">Cancel this plan? {plan.memberName.split(" ")[0]} will see it as cancelled.</span>
                 <div className="flex gap-2 shrink-0">
-                  <button type="button" onClick={() => setConfirmCancel(false)} className="h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700">Keep</button>
+                  <button type="button" onClick={() => setConfirmCancel(false)} className="h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700">Keep plan</button>
                   <button type="button" disabled={!!busy} onClick={async () => { if (await run("cancel", { action: "cancel" })) setConfirmCancel(false); }}
                     className="h-9 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold">Cancel plan</button>
                 </div>
@@ -190,7 +190,7 @@ export function CoachingPlanDrawer({ plan, actor, isHead, readOnly, onClose, onC
   );
 }
 
-export default function CoachingPlans({ mode, member, presetMember, title = "Coaching Plans", openCreate, onCreateHandled, openPlanId, limit, className, hideWhenEmpty }: {
+export default function CoachingPlans({ mode, member, presetMember, title = "Coaching plans", openCreate, onCreateHandled, openPlanId, limit, className, hideWhenEmpty }: {
   mode: "head" | "member";
   member?: string;
   presetMember?: string;
@@ -241,8 +241,8 @@ export default function CoachingPlans({ mode, member, presetMember, title = "Coa
       {!data && !error && <div className="h-20 rounded-xl bg-slate-50 animate-pulse" />}
       {data && shown.length === 0 && (
         <div className="py-6 text-center">
-          <p className="text-[13.5px] font-semibold text-slate-700">{all.length ? "No active coaching plans" : isHead ? "No coaching plans yet" : "No coaching plans yet"}</p>
-          <p className="text-[12.5px] text-slate-500 mt-1">{isHead ? "Create a plan to help an SDR or AE improve a specific skill." : "When your manager sets a coaching plan for you, it shows up here."}</p>
+          <p className="text-[13.5px] font-semibold text-slate-700">{all.length ? "No active coaching plans" : "No coaching plans yet"}</p>
+          <p className="text-[12.5px] text-slate-500 mt-1">{isHead ? "Create a plan to help an SDR or AE build a specific skill." : "Coaching plans from your manager appear here."}</p>
           {isHead && !readOnly && <button type="button" onClick={() => setCreating(true)} className="mt-3 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-violet-300 bg-violet-50/60 text-violet-700 text-[12.5px] font-semibold hover:bg-violet-100"><Plus size={13} /> Create coaching plan</button>}
         </div>
       )}

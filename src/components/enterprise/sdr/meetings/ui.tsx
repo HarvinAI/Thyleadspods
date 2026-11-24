@@ -113,7 +113,7 @@ export const inputCls = "w-full h-11 px-3.5 rounded-xl border bg-white text-[14p
 export function FieldLabel({ children, required, optional, htmlFor }: { children: ReactNode; required?: boolean; optional?: boolean; htmlFor?: string }) {
   return (
     <label htmlFor={htmlFor} className="block text-[13px] font-medium text-slate-600 mb-1.5">
-      {children}{required && <span className="text-rose-500"> *</span>}{optional && <span className="text-slate-400 font-normal"> (Optional)</span>}
+      {children}{required && <span className="text-rose-500"> *</span>}{optional && <span className="text-slate-400 font-normal"> (optional)</span>}
     </label>
   );
 }

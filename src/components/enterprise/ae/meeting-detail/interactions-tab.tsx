@@ -74,11 +74,11 @@ function Detail({ ctx, item }: { ctx: Ctx; item: Interaction }) {
           {item.kind === "call" && view === "recording" ? (
             item.recording
               ? <audio controls className="w-full" src={withBase(`/api/dialer/recording?u=${encodeURIComponent(item.recording)}`)} />
-              : <p className="text-[13px] text-slate-400">No recording was saved for this call.</p>
+              : <p className="text-[13px] text-slate-400">No recording is available for this call.</p>
           ) : (
             <div className="text-[13px] text-slate-700 whitespace-pre-wrap max-h-[260px] overflow-auto leading-relaxed">
               {item.subtitle && <p className="text-[12.5px] font-semibold text-slate-500 mb-2">{item.subtitle}</p>}
-              {item.body || item.notes || <span className="text-slate-400">{item.kind === "call" ? "No notes or transcript were logged for this call." : "No text on this item."}</span>}
+              {item.body || item.notes || <span className="text-slate-400">{item.kind === "call" ? "No notes or transcript logged for this call." : "No content for this item."}</span>}
             </div>
           )}
           {item.link && (
@@ -91,34 +91,34 @@ function Detail({ ctx, item }: { ctx: Ctx; item: Interaction }) {
 
       <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
         <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-2 text-[16px] font-bold text-slate-900"><Sparkles size={17} className="text-violet-600" /> AI Summary</p>
+          <p className="flex items-center gap-2 text-[16px] font-bold text-slate-900"><Sparkles size={17} className="text-violet-600" /> AI summary</p>
           <div className="flex items-center gap-2">{s && <RegenButton ai={ai} />}<BetaBadge /></div>
         </div>
         <div className="mt-3">
           {!hasText ? (
-            <p className="text-[13px] text-slate-400">There&apos;s no text to summarise on this item.</p>
+            <p className="text-[13px] text-slate-400">This item has no text to summarize.</p>
           ) : s ? (
             <div className="space-y-4">
               {!!s.keyPoints?.length && (
                 <div>
-                  <p className="text-[13.5px] font-bold text-slate-900 mb-2">Key Discussion Points</p>
+                  <p className="text-[13.5px] font-bold text-slate-900 mb-2">Key discussion points</p>
                   <Bullets items={s.keyPoints} color="bg-slate-700" />
                 </div>
               )}
               {s.sentiment && (
                 <div>
-                  <p className="text-[13.5px] font-bold text-slate-900 flex items-center gap-2">Prospect Sentiment <span className={cx("px-2 py-0.5 rounded-md text-[11.5px] font-semibold", sentimentTone)}>{s.sentiment}</span></p>
+                  <p className="text-[13.5px] font-bold text-slate-900 flex items-center gap-2">Prospect sentiment <span className={cx("px-2 py-0.5 rounded-md text-[11.5px] font-semibold", sentimentTone)}>{s.sentiment}</span></p>
                   {s.sentimentNote && <p className="mt-1.5 text-[13px] text-slate-600">{s.sentimentNote}</p>}
                 </div>
               )}
               {!!s.nextSteps?.length && (
                 <div>
-                  <p className="text-[13.5px] font-bold text-slate-900 mb-2">Next Steps</p>
+                  <p className="text-[13.5px] font-bold text-slate-900 mb-2">Next steps</p>
                   <Bullets items={s.nextSteps} color="bg-slate-700" />
                 </div>
               )}
             </div>
-          ) : ctx.d.aiLive ? <AiStatus ai={ai} label="Summarise" /> : <p className="text-[13px] text-slate-500">AI isn&apos;t configured on this workspace yet.</p>}
+          ) : ctx.d.aiLive ? <AiStatus ai={ai} label="Summarize" /> : <p className="text-[13px] text-slate-500">AI isn&apos;t enabled for this workspace yet.</p>}
         </div>
       </section>
     </div>
@@ -168,8 +168,8 @@ export default function InteractionsTab({ ctx }: { ctx: Ctx }) {
 
       <section className="bg-white rounded-2xl border border-slate-200/80 min-w-0">
         <div className="px-5 pt-4 pb-3 flex flex-wrap items-center gap-3 border-b border-slate-100">
-          <h3 className="text-[16px] font-bold text-slate-900 mr-auto">Previous Interactions</h3>
-          <div className="inline-flex rounded-xl border border-slate-200 p-0.5 bg-white" title="Separate your SDR's conversations from your own">
+          <h3 className="text-[16px] font-bold text-slate-900 mr-auto">Previous interactions</h3>
+          <div className="inline-flex rounded-xl border border-slate-200 p-0.5 bg-white" title="Filter by your SDR's conversations or your own">
             {(["all", "sdr", "you"] as const).map((w) => (
               <button key={w} type="button" onClick={() => setWho(w)}
                 className={cx("px-3.5 py-1.5 rounded-lg text-[13px] font-semibold", who === w ? "bg-[#E56B2C] text-white" : "text-slate-600 hover:text-slate-900")}>
@@ -179,10 +179,10 @@ export default function InteractionsTab({ ctx }: { ctx: Ctx }) {
           </div>
           <label className="flex items-center gap-2 h-9 px-3 rounded-xl border border-slate-200 w-52">
             <Search size={14} className="text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search interactions..." className="flex-1 min-w-0 bg-transparent text-[13px] focus:outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search interactions" className="flex-1 min-w-0 bg-transparent text-[13px] focus:outline-none" />
           </label>
           <select value={range} onChange={(e) => setRange(e.target.value)} className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-[13px] text-slate-700 focus:outline-none">
-            <option value="all">All Activity</option>
+            <option value="all">All activity</option>
             <option value="7">Last 7 days</option>
             <option value="30">Last 30 days</option>
             <option value="90">Last 90 days</option>
@@ -191,8 +191,8 @@ export default function InteractionsTab({ ctx }: { ctx: Ctx }) {
         <div className="px-5 py-4 max-h-[680px] overflow-y-auto">
           {!groups.length ? (
             <div className="py-12 text-center">
-              <p className="text-[14px] font-semibold text-slate-700">{all.length ? "Nothing matches these filters" : "No previous interactions found"}</p>
-              <p className="mt-1 text-[12.5px] text-slate-500">{all.length ? "Try another category or clear the search." : "Emails, calls, LinkedIn touches and notes with this prospect will show up here."}</p>
+              <p className="text-[14px] font-semibold text-slate-700">{all.length ? "No interactions match these filters" : "No previous interactions"}</p>
+              <p className="mt-1 text-[12.5px] text-slate-500">{all.length ? "Try another category or clear your search." : "Emails, calls, LinkedIn messages and notes with this prospect appear here."}</p>
             </div>
           ) : groups.map((g) => (
             <div key={g.day} className="mb-5 last:mb-0">
@@ -239,7 +239,7 @@ export default function InteractionsTab({ ctx }: { ctx: Ctx }) {
 
       <div className="min-w-0">
         {current ? <Detail key={current.id} ctx={ctx} item={current} /> : (
-          <section className="bg-white rounded-2xl border border-slate-200/80 p-6 text-center text-[13px] text-slate-500">Select an interaction to see its details.</section>
+          <section className="bg-white rounded-2xl border border-slate-200/80 p-6 text-center text-[13px] text-slate-500">Select an interaction to view details.</section>
         )}
       </div>
     </div>

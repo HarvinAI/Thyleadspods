@@ -22,11 +22,11 @@ const ROLE_TONE: Record<string, Tone> = { ent_admin: "purple", sdr: "blue", ae: 
 const PER_PAGE = 8;
 
 const FOOTPRINT_LABELS: Array<[string, string]> = [
-  ["projects", "projects they handle"], ["pods", "pods"], ["meetings", "meetings where they are the rep"],
-  ["masterMeetings", "master meetings where they are the rep"], ["reports", "people reporting to them"],
+  ["projects", "projects they manage"], ["pods", "pods"], ["meetings", "meetings they own"],
+  ["masterMeetings", "master meetings they own"], ["reports", "direct reports"],
   ["templates", "templates and folders"], ["watchlists", "watchlists"], ["campaigns", "campaigns"],
-  ["scheduledSends", "scheduled emails waiting to send"], ["signatures", "signatures"], ["mailboxes", "mailboxes"],
-  ["dialerCalls", "dialer calls"], ["dialerGrants", "dialer access grants (removed, not handed over)"],
+  ["scheduledSends", "scheduled emails"], ["signatures", "signatures"], ["mailboxes", "mailboxes"],
+  ["dialerCalls", "dialer calls"], ["dialerGrants", "dialer access grants (revoked, not transferred)"],
 ];
 
 function statusOf(m: Member): "Active" | "Invited" | "Rejected" {
@@ -78,7 +78,7 @@ function AePicker({ options, value, onChange }: { options: Member[]; value: stri
         {shown.length === 0 && <li className="px-3 py-4 text-center text-[12.5px] text-slate-400">No account executives match.</li>}
       </ul>
       <p className={cx("mt-2 text-[12px]", value.length === 0 ? "text-amber-700" : "text-slate-500")}>
-        {value.length === 0 ? "Pick at least one account executive." : `${value.length} selected`}
+        {value.length === 0 ? "Select at least one account executive." : `${value.length} selected`}
       </p>
     </div>
   );
@@ -207,27 +207,27 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
     try {
       const r = await fetch("/api/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, id: m.id, ...body }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) flash("err", j.error || "Could not save that change");
+      if (!r.ok) flash("err", j.error || "Couldn't save this change. Try again.");
       else { flash("ok", ok); setMembers((prev) => (prev || []).map((x) => (x.id === m.id ? { ...x, ...body } as Member : x))); }
-    } catch { flash("err", "Network error"); } finally { setBusy(""); }
+    } catch { flash("err", "Couldn't connect. Try again."); } finally { setBusy(""); }
   }
 
   async function sendInvite(again?: Member) {
     const payload = again
       ? { actor: actorEmail, name: again.name, email: again.email, role: again.entRole === "ae" ? "ae" : "sdr", region: again.region || "" }
       : { actor: actorEmail, name: form.name.trim(), email: form.email.trim().toLowerCase(), role: form.role, region: form.region.trim(), aes: form.role === "sdr" ? form.aes : [] };
-    if (!payload.name || !payload.email) { setInviteErr("Name and email are required"); return; }
-    if (!again && form.role === "sdr" && aeOptions.length > 0 && form.aes.length === 0) { setInviteErr("Choose at least one account executive this SDR reports to"); return; }
+    if (!payload.name || !payload.email) { setInviteErr("Enter a name and email address."); return; }
+    if (!again && form.role === "sdr" && aeOptions.length > 0 && form.aes.length === 0) { setInviteErr("Select at least one account executive for this SDR to report to."); return; }
     if (again) setBusy(again.id); else setInviteBusy(true);
     setInviteErr("");
     try {
       const r = await fetch("/api/enterprise/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { if (again) flash("err", j.error || "Could not resend"); else setInviteErr(j.error || "Could not send the invite"); return; }
-      flash("ok", again ? `Invite resent to ${again.email}` : `Invite sent to ${payload.email}`);
+      if (!r.ok) { if (again) flash("err", j.error || "Couldn't resend the invite. Try again."); else setInviteErr(j.error || "Couldn't send the invite. Try again."); return; }
+      flash("ok", again ? `Invite resent to ${again.email}.` : `Invite sent to ${payload.email}.`);
       if (!again) { setInvite(false); setForm({ name: "", email: "", role: "sdr", region: "", aes: [] }); }
       void load();
-    } catch { if (again) flash("err", "Network error"); else setInviteErr("Network error"); }
+    } catch { if (again) flash("err", "Couldn't connect. Try again."); else setInviteErr("Couldn't connect. Try again."); }
     finally { setBusy(""); setInviteBusy(false); }
   }
 
@@ -236,7 +236,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
     try {
       const r = await fetch("/api/auth/approvals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requester: actorEmail, email: p.email, action }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) flash("err", j.error || `Could not ${action}`);
+      if (!r.ok) flash("err", j.error || `Couldn't ${action} this request. Try again.`);
       else { setPending((prev) => prev.filter((x) => x.id !== p.id)); void load(); }
     } finally { setBusy(""); }
   }
@@ -249,11 +249,11 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
       const r = await fetch(url, { method: "DELETE" });
       const j = await r.json().catch(() => ({}));
       if (r.status === 409 && j.needsHandover) { setConfirmDelete(null); setHandover({ member: m, footprint: j.footprint || {}, toId: "", keepMeetings: false }); return; }
-      if (!r.ok) { flash("err", j.error || "Could not remove that member"); return; }
+      if (!r.ok) { flash("err", j.error || "Couldn't remove this member. Try again."); return; }
       setMembers((prev) => (prev || []).filter((x) => x.id !== m.id));
       setHandover(null); setConfirmDelete(null);
-      flash("ok", `${m.name || m.email} has been removed`);
-    } catch { flash("err", "Network error"); } finally { setBusy(""); }
+      flash("ok", `${m.name || m.email} was removed.`);
+    } catch { flash("err", "Couldn't connect. Try again."); } finally { setBusy(""); }
   }
 
   function exportCsv() {
@@ -276,29 +276,29 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
 
   return (
     <Page>
-      <PageHeader icon={Users} title="Team Settings" subtitle="Manage your team, assign roles and territories, and give access to the right people."
-        right={<Button variant="primary" icon={Plus} onClick={() => { setInviteErr(""); setInvite(true); }}>Invite Member</Button>} />
+      <PageHeader icon={Users} title="Team settings" subtitle="Manage members, roles and territories, and control access."
+        right={<Button variant="primary" icon={Plus} onClick={() => { setInviteErr(""); setInvite(true); }}>Invite member</Button>} />
 
       {toast && (
         <div className={cx("fixed bottom-6 right-6 z-[90] rounded-xl px-4 py-3 text-[13.5px] shadow-lg border", toast.kind === "ok" ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-rose-50 border-rose-200 text-rose-700")}>{toast.text}</div>
       )}
 
       <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 @min-[1060px]:grid-cols-5 gap-4 mb-5">
-        <StatTile icon={Users} tone="orange" label="Total Members" value={rows.length} />
+        <StatTile icon={Users} tone="orange" label="Total members" value={rows.length} />
         <StatTile icon={Users} tone="purple" label="SDRs" value={count((m) => (m.entRole || "sdr") === "sdr")} onClick={() => { setRole("SDR"); setPage(1); }} active={role === "SDR"} />
-        <StatTile icon={UserCheck} tone="green" label="Account Executives" value={count((m) => m.entRole === "ae")} onClick={() => { setRole("Account Executive"); setPage(1); }} active={role === "Account Executive"} />
-        <StatTile icon={User} tone="slate" label="Other Roles" value={count((m) => m.entRole === "ent_admin" || m.entRole === "revops")} />
-        <StatTile icon={Clock} tone="blue" label="Pending Invitations" value={count((m) => statusOf(m) === "Invited")} onClick={() => { setStatus("Invited"); setPage(1); }} active={status === "Invited"} />
+        <StatTile icon={UserCheck} tone="green" label="Account executives" value={count((m) => m.entRole === "ae")} onClick={() => { setRole("Account Executive"); setPage(1); }} active={role === "Account Executive"} />
+        <StatTile icon={User} tone="slate" label="Other roles" value={count((m) => m.entRole === "ent_admin" || m.entRole === "revops")} />
+        <StatTile icon={Clock} tone="blue" label="Pending invitations" value={count((m) => statusOf(m) === "Invited")} onClick={() => { setStatus("Invited"); setPage(1); }} active={status === "Invited"} />
       </div>
 
       <Card className="mb-5" bodyClassName="px-0 pb-0 pt-0">
         <div className="flex items-center gap-2.5 px-5 py-4 border-b border-slate-100">
           <Users size={17} className="text-slate-600" />
-          <h3 className="text-[15px] font-bold text-slate-900">Pending Login Requests</h3>
+          <h3 className="text-[15px] font-bold text-slate-900">Pending access requests</h3>
           <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[12px] font-semibold text-slate-600">{pending.length}</span>
         </div>
         {pending.length === 0 ? (
-          <p className="px-5 py-10 text-center text-[13.5px] text-slate-500">No pending requests. New signups will appear here for you to approve.</p>
+          <p className="px-5 py-10 text-center text-[13.5px] text-slate-500">No pending requests. New sign-ups appear here for your approval.</p>
         ) : (
           <ul className="divide-y divide-slate-100">
             {pending.map((p) => (
@@ -321,11 +321,11 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
           <AlertTriangle size={17} className="text-amber-600 shrink-0" />
           <p className="flex-1 min-w-[220px] text-[13.5px] text-amber-900">
-            <b>{missingCount} SDR{missingCount === 1 ? "" : "s"}</b> {missingCount === 1 ? "doesn't" : "don't"} report to an account executive yet. Every SDR needs at least one.
+            <b>{missingCount} SDR{missingCount === 1 ? "" : "s"}</b> {missingCount === 1 ? "doesn't" : "don't"} report to an account executive. Every SDR needs at least one.
           </p>
           {aeOptions.length === 0
             ? <span className="text-[12.5px] text-amber-800">Invite an account executive first.</span>
-            : <Button onClick={() => { setMissingOnly((v) => !v); setPage(1); }}>{missingOnly ? "Show everyone" : "Show them"}</Button>}
+            : <Button onClick={() => { setMissingOnly((v) => !v); setPage(1); }}>{missingOnly ? "Show all" : "Show SDRs"}</Button>}
         </div>
       )}
 
@@ -339,7 +339,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
         </button>
         {membersOpen && (<>
         <div className="flex items-center gap-2.5 flex-wrap mb-3">
-          <SearchBox placeholder="Search name, email, or role..." value={q} onChange={(v) => { setQ(v); setPage(1); }} className="w-[420px] max-w-full" />
+          <SearchBox placeholder="Search by name, email or role…" value={q} onChange={(v) => { setQ(v); setPage(1); }} className="w-[420px] max-w-full" />
           <SelectPill value={role} options={["All Roles", "Head of SDR", "SDR", "Account Executive", "RevOps"]} onChange={(v) => { setRole(v); setPage(1); }} width={170} />
           <SelectPill value={territory} options={["All Territories", ...territories]} onChange={(v) => { setTerritory(v); setPage(1); }} width={170} />
           <SelectPill value={status} options={["All Statuses", "Active", "Invited"]} onChange={(v) => { setStatus(v); setPage(1); }} width={150} />
@@ -355,7 +355,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
                 <th className="px-3 py-2.5 w-8"><input type="checkbox" checked={pageRows.length > 0 && pageRows.every((m) => selected.has(m.id))}
                   onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const m of pageRows) { if (e.target.checked) n.add(m.id); else n.delete(m.id); } return n; })} /></th>
                 <th className="px-3 py-2.5">Name</th><th className="px-3 py-2.5">Email</th><th className="px-3 py-2.5">Role</th>
-                <th className="px-3 py-2.5">Territory / Region</th><th className="px-3 py-2.5">Reports To</th><th className="px-3 py-2.5">Status</th>
+                <th className="px-3 py-2.5">Territory / Region</th><th className="px-3 py-2.5">Reports to</th><th className="px-3 py-2.5">Status</th>
                 <th className="px-3 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
@@ -406,7 +406,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
                               return (
                                 <MenuOption key={a.email} on={on} onClick={() => {
                                   const next = on ? cur.filter((x) => x !== a.email) : [...cur, a.email];
-                                  if (next.length === 0) { flash("err", "Every SDR needs at least one account executive"); return; }
+                                  if (next.length === 0) { flash("err", "Every SDR needs at least one account executive."); return; }
                                   void patch(m, { reportsToAes: next }, `${m.name || m.email} now reports to ${next.map((e) => byEmail.get(e)?.name || e).join(", ")}`);
                                 }}>{a.name || a.email}{a.region ? <span className="text-slate-400"> · {a.region}</span> : null}</MenuOption>
                               );
@@ -461,11 +461,11 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
       </Card>
 
       {invite && (
-        <Overlay title="Invite Member" onClose={() => setInvite(false)}>
+        <Overlay title="Invite member" onClose={() => setInvite(false)}>
           <div className="space-y-4">
             {(["name", "email", "region"] as const).map((k) => (
               <label key={k} className="block text-[13px] font-semibold text-slate-700">{k === "name" ? "Full name" : k === "email" ? "Work email" : "Territory / Region"}
-                <input value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={k === "region" ? "e.g. EMEA" : ""}
+                <input value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={k === "region" ? "For example, EMEA" : ""}
                   className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] font-normal focus:outline-none focus:border-[#C94C1E]" />
               </label>
             ))}
@@ -480,7 +480,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
                 <p className="text-[13px] font-semibold text-slate-700 mb-1.5">Reports to <span className="font-normal text-slate-500">(at least one account executive)</span></p>
                 {aeOptions.length > 0
                   ? <AePicker options={aeOptions} value={form.aes} onChange={(aes) => setForm({ ...form, aes })} />
-                  : <p className="text-[12.5px] text-amber-700">There are no account executives yet. Invite one, then assign this SDR to them.</p>}
+                  : <p className="text-[12.5px] text-amber-700">No account executives yet. Invite one, then assign this SDR to them.</p>}
               </div>
             )}
             {inviteErr && <p className="text-[12.5px] text-rose-600">{inviteErr}</p>}
@@ -496,14 +496,14 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
           <div className="mt-5 flex justify-end gap-2">
             <Button onClick={() => setAeEdit(null)}>Cancel</Button>
             <button type="button" disabled={aeEdit.aes.length === 0 || busy === aeEdit.member.id} onClick={() => void saveAes()}
-              className="h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-40 disabled:cursor-not-allowed">Save</button>
+              className="h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-40 disabled:cursor-not-allowed">Save changes</button>
           </div>
         </Overlay>
       )}
 
       {confirmDelete && (
         <Overlay title={`Remove ${confirmDelete.name || confirmDelete.email}?`} onClose={() => setConfirmDelete(null)}>
-          <p className="text-[13.5px] text-slate-600">They lose access to this workspace. If they still hold work, you&apos;ll choose who takes it over next.</p>
+          <p className="text-[13.5px] text-slate-600">They&apos;ll lose access to this workspace. If they own any work, you&apos;ll choose who takes it over next.</p>
           <div className="mt-5 flex justify-end gap-2">
             <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
             <Button variant="primary" icon={Trash2} onClick={() => void remove(confirmDelete)}>Remove</Button>
@@ -516,12 +516,12 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
         const candidates = rows.filter((m) => m.id !== t.id && !m.demo && statusOf(m) === "Active");
         const items = FOOTPRINT_LABELS.filter(([k]) => (handover.footprint[k] || 0) > 0);
         return (
-          <Overlay title={`Hand over ${t.name || t.email}'s work, then remove`} onClose={() => setHandover(null)}>
-            <p className="text-[13px] text-slate-600">They still hold:</p>
+          <Overlay title={`Transfer ${t.name || t.email}'s work and remove`} onClose={() => setHandover(null)}>
+            <p className="text-[13px] text-slate-600">They currently own:</p>
             <ul className="mt-1.5 text-[13px] text-slate-700 space-y-0.5">
               {items.map(([k, label]) => <li key={k}><b className="tabular-nums">{(handover.footprint[k] || 0).toLocaleString()}</b> {label}</li>)}
             </ul>
-            <label className="block mt-4 text-[12.5px] font-semibold text-slate-700">Hand everything over to</label>
+            <label className="block mt-4 text-[12.5px] font-semibold text-slate-700">Transfer everything to</label>
             <select value={handover.toId} onChange={(e) => setHandover({ ...handover, toId: e.target.value })}
               className="mt-1 w-full h-10 px-3 rounded-xl border border-slate-200 text-[13.5px] bg-white focus:outline-none focus:border-[#C94C1E]">
               <option value="">Choose a person…</option>
@@ -530,12 +530,12 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
             {((handover.footprint.meetings || 0) + (handover.footprint.masterMeetings || 0)) > 0 && (
               <label className="mt-3 flex items-start gap-2 text-[12.5px] text-slate-600">
                 <input type="checkbox" checked={handover.keepMeetings} onChange={(e) => setHandover({ ...handover, keepMeetings: e.target.checked })} className="mt-0.5" />
-                Keep {t.name || "their"} name on past meetings instead of moving them
+                Keep {t.name ? `${t.name}'s` : "their"} name on past meetings instead of reassigning them
               </label>
             )}
             <div className="mt-5 flex justify-end gap-2">
               <Button onClick={() => setHandover(null)}>Cancel</Button>
-              <Button variant="primary" onClick={() => handover.toId && void remove(t, { toId: handover.toId, keepMeetings: handover.keepMeetings })}>Hand over and remove</Button>
+              <Button variant="primary" onClick={() => handover.toId && void remove(t, { toId: handover.toId, keepMeetings: handover.keepMeetings })}>Transfer and remove</Button>
             </div>
           </Overlay>
         );

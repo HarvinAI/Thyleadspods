@@ -64,7 +64,7 @@ function ValueInput({ c, onChange, invalid }: { c: Condition; onChange: (v: stri
     );
   }
   if (f?.options) return <Select value={c.value} onChange={onChange} placeholder="Choose a value" options={f.options.map((x) => ({ value: x, label: x }))} invalid={invalid} />;
-  return <Input value={c.value} onChange={onChange} invalid={invalid} placeholder={f?.type === "number" ? "e.g. 50" : c.op === "in" || c.op === "contains" || c.op === "not_contains" ? "Separate several values with commas" : "Value"} />;
+  return <Input value={c.value} onChange={onChange} invalid={invalid} placeholder={f?.type === "number" ? "e.g. 50" : c.op === "in" || c.op === "contains" || c.op === "not_contains" ? "Separate values with commas" : "Value"} />;
 }
 
 function CondRow({ c, onChange, onRemove, showErrors }: { c: Condition; onChange: (c: Condition) => void; onRemove: () => void; showErrors: boolean }) {
@@ -85,7 +85,7 @@ function CondRow({ c, onChange, onRemove, showErrors }: { c: Condition; onChange
             <Toggle on={!!c.required} onChange={(v) => onChange({ ...c, required: v })} label="Required" />Required
           </label>
           {!c.required && (
-            <label className="flex items-center gap-2 text-[12.5px] text-slate-600" title="How much this condition counts towards the score, compared with the other optional conditions.">
+            <label className="flex items-center gap-2 text-[12.5px] text-slate-600" title="How much this condition counts toward the score relative to other optional conditions.">
               Weight
               <select value={c.weight || 1} onChange={(e) => onChange({ ...c, weight: Number(e.target.value) })} className="h-8 px-2 rounded-lg border border-slate-200 text-[12.5px] bg-white">
                 {[1, 2, 3, 4, 5].map((w) => <option key={w} value={w}>{w}</option>)}
@@ -158,7 +158,7 @@ export default function ProfileEditor({ ctx, id }: { ctx: InCtx; id: string }) {
   const leave = () => ctx.go("qualification", id ? { profile: id } : undefined);
   const save = async (activate: boolean) => {
     setShowErrors(true);
-    if (!draft.name.trim()) { setServerErrs(["Give the profile a name."]); return; }
+    if (!draft.name.trim()) { setServerErrs(["Enter a profile name."]); return; }
     if (activate && errs.length) { setServerErrs(errs); setConfirm(null); return; }
     setBusy(activate ? "activate" : "draft");
     const r = await post<{ id?: string; status?: string }>("saveProfile", { profile: draft, activate });
@@ -166,7 +166,7 @@ export default function ProfileEditor({ ctx, id }: { ctx: InCtx; id: string }) {
     setConfirm(null);
     if (r.error) { setServerErrs(r.errors || [r.error]); ctx.say(false, r.error); return; }
     setInitial(JSON.stringify(draft));
-    ctx.say(true, activate ? "Saved and activated. New enquiries are evaluated with this profile." : r.status === "active" ? "Changes saved to the live profile" : "Saved as a draft");
+    ctx.say(true, activate ? "Profile saved and activated. New enquiries are now scored against it." : r.status === "active" ? "Changes saved to the active profile" : "Saved as draft");
     ctx.refresh();
     ctx.go("qualification", { profile: r.id || id });
   };
@@ -176,13 +176,13 @@ export default function ProfileEditor({ ctx, id }: { ctx: InCtx; id: string }) {
 
   return (
     <div className="pt-4">
-      <Breadcrumb items={[{ label: "Inbound", href: "/inbound" }, { label: "Qualification Rules", href: "/inbound?tab=qualification" }, { label: id ? draft.name || "Profile" : "New profile" }]} />
+      <Breadcrumb items={[{ label: "Inbound", href: "/inbound" }, { label: "Qualification rules", href: "/inbound?tab=qualification" }, { label: id ? draft.name || "Profile" : "New profile" }]} />
       <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div className="flex items-start gap-3">
           <button type="button" aria-label="Back" onClick={() => (dirty ? setConfirm("leave") : leave())} className="mt-1 w-9 h-9 rounded-xl border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50"><ArrowLeft size={16} /></button>
           <div>
             <div className="flex items-center gap-2.5"><h1 className="text-[24px] font-semibold text-slate-900">{id ? "Edit qualification profile" : "New qualification profile"}</h1><StatusBadge status={draft.status} /></div>
-            <p className="text-[13.5px] text-slate-500 mt-0.5">Decide which enquiries are worth an SDR&apos;s time.{dirty && <span className="ml-2 text-amber-700 font-medium">Unsaved changes</span>}</p>
+            <p className="text-[13.5px] text-slate-500 mt-0.5">Define which enquiries deserve an SDR&apos;s time.{dirty && <span className="ml-2 text-amber-700 font-medium">Unsaved changes</span>}</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -194,7 +194,7 @@ export default function ProfileEditor({ ctx, id }: { ctx: InCtx; id: string }) {
       </div>
 
       {serverErrs.length > 0 && showErrors && (errs.length > 0 || serverErrs.some((e) => !errs.includes(e))) && (
-        <div className="mb-4"><ErrorBox><p className="font-semibold">Fix these before activating:</p><ul className="list-disc pl-4 mt-1">{(errs.length ? errs : serverErrs).map((e) => <li key={e}>{e}</li>)}</ul></ErrorBox></div>
+        <div className="mb-4"><ErrorBox><p className="font-semibold">Fix these issues before activating:</p><ul className="list-disc pl-4 mt-1">{(errs.length ? errs : serverErrs).map((e) => <li key={e}>{e}</li>)}</ul></ErrorBox></div>
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-5 items-start">
@@ -206,7 +206,7 @@ export default function ProfileEditor({ ctx, id }: { ctx: InCtx; id: string }) {
 
           <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
             <h3 className="text-[15px] font-bold text-slate-900">Basic checks</h3>
-            <p className="text-[12.5px] text-slate-500 mb-3">A lead that fails any of these is not qualified, whatever its score.</p>
+            <p className="text-[12.5px] text-slate-500 mb-3">A lead that fails any of these checks isn&apos;t qualified, regardless of its score.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {(Object.keys(CHECK_LABELS) as Array<keyof Checks>).map((k) => (
                 <label key={k} className="flex items-start gap-3 rounded-xl border border-slate-200 px-3.5 py-3 cursor-pointer hover:bg-slate-50">
@@ -221,7 +221,7 @@ export default function ProfileEditor({ ctx, id }: { ctx: InCtx; id: string }) {
             <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
               <div>
                 <h3 className="text-[15px] font-bold text-slate-900">Conditions</h3>
-                <p className="text-[12.5px] text-slate-500"><b className="text-slate-700">Required</b> conditions must pass (using AND / OR). <b className="text-slate-700">Optional</b> conditions build the score.</p>
+                <p className="text-[12.5px] text-slate-500"><b className="text-slate-700">Required</b> conditions must pass (using AND / OR). <b className="text-slate-700">Optional</b> conditions add to the score.</p>
               </div>
               <span className="text-[12px] text-slate-500">{required} required · {optional} optional</span>
             </div>
@@ -239,19 +239,19 @@ export default function ProfileEditor({ ctx, id }: { ctx: InCtx; id: string }) {
               <li><span className="font-bold text-slate-800">3. Score from</span>
                 {optList.length ? <ul className="mt-1 space-y-0.5">{optList.map((c) => <li key={c.id} className="flex justify-between gap-2"><span className="truncate">{describe(c)}</span><span className="text-slate-400 shrink-0">×{c.weight || 1}</span></li>)}</ul> : <><br />No optional conditions</>}
               </li>
-              <li><span className="font-bold text-slate-800">4. Result</span><br />Harvin looks up the lead and company first. A lead that meets the criteria is qualified and assigned to the SDR for its region; a borderline one waits for review.</li>
+              <li><span className="font-bold text-slate-800">4. Result</span><br />Harvin enriches the lead and company first. Leads that meet the criteria are qualified and routed to the right SDR. Borderline leads wait for review.</li>
             </ol>
           </section>
           <section className={cx("rounded-2xl border p-4 text-[12.5px]", errs.length ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
-            {errs.length ? <><p className="font-bold mb-1">Not ready to activate</p><ul className="list-disc pl-4 space-y-0.5">{errs.map((e) => <li key={e}>{e}</li>)}</ul><p className="mt-2">You can still save it as a draft.</p></> : <p className="font-bold">Ready to activate</p>}
+            {errs.length ? <><p className="font-bold mb-1">Not ready to activate</p><ul className="list-disc pl-4 space-y-0.5">{errs.map((e) => <li key={e}>{e}</li>)}</ul><p className="mt-2">You can still save it as draft.</p></> : <p className="font-bold">Ready to activate</p>}
           </section>
         </aside>
       </div>
 
       <Confirm open={confirm === "activate"} busy={busy === "activate"} onClose={() => setConfirm(null)} onConfirm={() => save(true)} title="Save and activate this profile?" confirm="Activate"
-        body="New enquiries will be qualified with this profile right away. Enquiries already received are not re-scored. Use Test profile first if you want to check a sample lead." />
+        body="New enquiries will be qualified with this profile immediately. Existing enquiries aren't re-scored. Test the profile first to check a sample lead." />
       <Confirm open={confirm === "leave"} onClose={() => setConfirm(null)} onConfirm={() => { setConfirm(null); leave(); }} title="Discard your changes?" confirm="Discard" tone="danger"
-        body="You have unsaved changes on this profile. Leaving now loses them." />
+        body="You have unsaved changes on this profile. If you leave now, they'll be lost." />
     </div>
   );
 }

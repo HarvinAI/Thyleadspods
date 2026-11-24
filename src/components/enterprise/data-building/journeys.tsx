@@ -9,17 +9,17 @@ const JOURNEYS = [
     key: "enrich" as const,
     icon: FileSpreadsheet,
     title: "Enrich existing data",
-    body: "Upload an existing company or people list. Harvin fills missing information, scores the companies and helps you find the right people.",
+    body: "Upload a company or contact list. Harvin fills in missing data, scores each company and finds the right people to contact.",
     steps: ["Upload", "Job titles", "Review and start"],
-    cta: "Enrich my data",
+    cta: "Enrich data",
   },
   {
     key: "generate" as const,
     icon: Search,
     title: "Create a new list",
-    body: "Tell Harvin who you want to target. Harvin finds matching companies, helps you review the right ones and finds the people you should contact.",
+    body: "Describe who you want to target. Harvin finds matching companies, helps you shortlist them and finds the right people to contact.",
     steps: ["Target companies", "Pick accounts", "Lead details"],
-    cta: "Create a list",
+    cta: "Create list",
   },
 ];
 
@@ -30,7 +30,7 @@ export default function JourneyPicker({ onPick, onBack, full, onCompany }: { onP
         <>
           {onBack && <div className="flex items-center justify-between gap-4 mb-3"><button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button><HeadCorner /></div>}
           <h1 className="text-[26px] leading-tight font-semibold text-slate-900">Create a new list</h1>
-          <p className="text-[14px] text-slate-500 mt-1 mb-6">Choose how you want to start.</p>
+          <p className="text-[14px] text-slate-500 mt-1 mb-6">Start from scratch or enrich data you already have.</p>
         </>
       )}
       {!full && (

@@ -26,7 +26,7 @@ export default function AiTasksCard({ onAdded }: { onAdded: () => void }) {
     try {
       const r = await fetch(`/api/ae/tasks/suggest?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErr(j.error || "Couldn't generate tasks"); setItems([]); }
+      if (!r.ok) { setErr(j.error || "Couldn't generate tasks. Try again."); setItems([]); }
       else { setItems(j.suggestions || []); setPicked(new Set((j.suggestions || []).map((_: unknown, i: number) => i))); setNote(j.note || ""); }
     } catch { setErr("Network error — try again"); }
     setLoading(false);
@@ -51,10 +51,10 @@ export default function AiTasksCard({ onAdded }: { onAdded: () => void }) {
   return (
     <>
       <div className="mt-6 rounded-2xl bg-[#FFF7EE] border border-[#FCE3C8] p-4">
-        <p className="flex items-center gap-2 text-[15px] font-bold text-[#C2410C]"><Lightbulb size={18} className="text-amber-500" /> Stay Productive</p>
-        <p className="mt-1.5 text-[13px] text-slate-600 leading-snug">Use AI to break down your next steps after every meeting.</p>
+        <p className="flex items-center gap-2 text-[15px] font-bold text-[#C2410C]"><Lightbulb size={18} className="text-amber-500" /> Plan your next steps</p>
+        <p className="mt-1.5 text-[13px] text-slate-600 leading-snug">Turn every meeting into a clear list of follow-up tasks.</p>
         <button type="button" onClick={() => void generate()} className="mt-3 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-violet-100 text-violet-700 text-[13.5px] font-semibold hover:bg-violet-200">
-          <Sparkles size={15} /> Generate Tasks with AI
+          <Sparkles size={15} /> Generate tasks
         </button>
       </div>
       {open && (
@@ -63,13 +63,13 @@ export default function AiTasksCard({ onAdded }: { onAdded: () => void }) {
             <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-[17px] font-bold text-slate-900 flex items-center gap-2"><Sparkles size={17} className="text-violet-600" /> Suggested tasks</h3>
-                <p className="text-[12.5px] text-slate-500 mt-0.5">Based on your meetings and open opportunities. Pick the ones to add.</p>
+                <p className="text-[12.5px] text-slate-500 mt-0.5">Based on your meetings and open opportunities. Select the tasks to add.</p>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100" aria-label="Close"><X size={17} /></button>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2">
               {loading ? <div className="py-12 grid place-items-center"><Loader2 size={22} className="animate-spin text-violet-400" /></div>
-                : items.length === 0 ? <p className="py-10 text-center text-[13.5px] text-slate-500">{note || err || "No new tasks to suggest right now — you're on top of things."}</p>
+                : items.length === 0 ? <p className="py-10 text-center text-[13.5px] text-slate-500">{note || err || "No new task suggestions right now. You're up to date."}</p>
                 : items.map((s, i) => {
                   const on = picked.has(i);
                   const dl = dueLabel(s.dueAt, false);

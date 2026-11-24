@@ -59,14 +59,14 @@ export function uploadProblems(kind: "accounts" | "leads", u: SheetUpload): stri
   const out: string[] = [];
   const has = (k: string) => !!resolveColumn(u.headers, u.mapping[k]);
   if (kind === "accounts") {
-    if (!has("domain")) out.push("Map the Domain column. It's how Harvin recognises each company.");
+    if (!has("domain")) out.push("Map the domain column. Harvin uses it to identify each company.");
     else {
       const col = resolveColumn(u.headers, u.mapping.domain);
       const valid = u.rows.filter((r) => normDomain(String(r[col] ?? ""))).length;
-      if (valid === 0) out.push("None of the rows have a valid domain, like acme.com.");
+      if (valid === 0) out.push("No rows contain a valid domain, such as acme.com.");
     }
   } else {
-    if (!has("full_name") && !has("first_name") && !has("email")) out.push("Map a name or email column so Harvin can tell leads apart.");
+    if (!has("full_name") && !has("first_name") && !has("email")) out.push("Map a name or email column so Harvin can identify each lead.");
     if (!has("company_domain") && !has("email")) out.push("Map the company domain. Harvin uses it to find each lead's account details.");
   }
   return out;
@@ -92,7 +92,7 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
   const status = !cov.column
     ? phone ? { text: "Reveal later from the people list", cls: "text-slate-500", icon: Sparkles } : { text: added ? "Harvin researches this" : "Harvin fills this", cls: "text-slate-600", icon: Sparkles }
     : cov.pct === 100 ? { text: "Complete", cls: "text-emerald-600", icon: CheckCircle2 }
-      : { text: phone ? `${cov.pct}% filled` : `${cov.pct}% filled, Harvin fills the rest`, cls: "text-slate-600", icon: Sparkles };
+      : { text: phone ? `${cov.pct}% filled` : `${cov.pct}% filled. Harvin fills the rest`, cls: "text-slate-600", icon: Sparkles };
   const Icon = status.icon;
   return (
     <tr className="group border-t border-slate-100">
@@ -109,7 +109,7 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
           <Dropdown variant="compact" value={sel} ariaLabel={`Column for ${f.label}`} menuWidth={260}
             onChange={(v) => onPick(v === NONE ? undefined : { column: v })}
             className={cx("w-full", !cov.column && "!border-dashed text-slate-500")}
-            options={[{ value: NONE, label: "Enrich with Harvin", hint: "Leave it to Harvin to fill" }, ...u.headers.map((h) => ({ value: h, label: h }))]} />
+            options={[{ value: NONE, label: "Enrich with Harvin", hint: "Harvin fills this column" }, ...u.headers.map((h) => ({ value: h, label: h }))]} />
         </div>
       </td>
       <td className="px-4 py-2 align-middle text-[12.5px] text-slate-500 max-w-[220px] truncate" title={sample}>{sample || <span className="text-slate-300">—</span>}</td>
@@ -118,7 +118,7 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
         {note && <span className="block text-[11.5px] text-slate-500 mt-0.5">{note}</span>}
       </td>
       <td className="pr-3 py-2 align-middle w-10">
-        {onRemove && <button type="button" onClick={onRemove} aria-label={`Remove ${f.label}`} title="Remove this column" className="p-1 rounded text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>}
+        {onRemove && <button type="button" onClick={onRemove} aria-label={`Remove ${f.label}`} title="Remove column" className="p-1 rounded text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>}
       </td>
     </tr>
   );
@@ -137,7 +137,7 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
     setBusy(true);
     try {
       const { headers, rows } = await parseFile(file);
-      if (rows.length === 0 || headers.length === 0) { onError(`${file.name} has no rows. Check the first sheet has a header row.`); return; }
+      if (rows.length === 0 || headers.length === 0) { onError(`${file.name} has no rows. Check that the first sheet has a header row.`); return; }
       if (rows.length > MAX_ROWS[kind]) { onError(`${file.name} has ${rows.length.toLocaleString()} rows. Upload up to ${MAX_ROWS[kind].toLocaleString()} at a time.`); return; }
       const mapping = autoMap(allFieldsFor(kind), headers);
       onChange({ fileName: file.name, headers, rows, mapping, active: defaultActive(kind, mapping), custom: [] });
@@ -155,7 +155,7 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
         <p className="mt-2.5 text-[13.5px] text-slate-700">
           {busy ? <span className="inline-flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading your file…</span> : <>Drop your {kind === "accounts" ? "companies" : "people"} file here, or <button type="button" onClick={() => ref.current?.click()} className="font-medium text-[#C94C1E] hover:underline">browse</button></>}
         </p>
-        <p className="mt-1 text-[12px] text-slate-500">{kind === "accounts" ? "Needs a website domain column." : "Needs a name or email, and the company."} CSV or Excel, up to {MAX_ROWS[kind].toLocaleString()} rows.</p>
+        <p className="mt-1 text-[12px] text-slate-500">{kind === "accounts" ? "Requires a website domain column." : "Requires a name or email, plus the company."} CSV or Excel, up to {MAX_ROWS[kind].toLocaleString()} rows.</p>
       </div>
     );
   }
@@ -228,12 +228,12 @@ function AddColumn({ kind, hidden, onAdd, onCustom }: { kind: "accounts" | "lead
       <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">
         <Plus size={14} />Add a column to fill
       </button>
-      <span className="text-[12px] text-slate-500">{kind === "accounts" ? "For example MAU or Funding Stage. Harvin researches it for every account." : "For example Seniority or Department. Harvin researches it for every lead."}</span>
+      <span className="text-[12px] text-slate-500">{kind === "accounts" ? "For example, MAU or funding stage. Harvin researches it for every account." : "For example, seniority or department. Harvin researches it for every lead."}</span>
       {open && (
         <div className="absolute left-4 bottom-full mb-1 z-30 w-80 bg-white border border-slate-200 rounded-md shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1">
           {hidden.length === 0 && <p className="px-3.5 py-2 text-[12.5px] text-slate-500">Name the column you want Harvin to fill.</p>}
           {hidden.map((f) => (
-            <button key={f.key} type="button" onClick={() => { onAdd(f.key); setOpen(false); }} className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2 text-[13.5px] text-slate-800 hover:bg-slate-50">{f.label}{f.premium && <span className="text-[11px] font-semibold text-amber-700">Premium · 1 credit/account</span>}</button>
+            <button key={f.key} type="button" onClick={() => { onAdd(f.key); setOpen(false); }} className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2 text-[13.5px] text-slate-800 hover:bg-slate-50">{f.label}{f.premium && <span className="text-[11px] font-semibold text-amber-700">Premium · 1 credit per account</span>}</button>
           ))}
           {(
             <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { onCustom(custom.trim()); setCustom(""); setOpen(false); } }} className="flex gap-2 px-3 py-2 border-t border-slate-100 mt-1">

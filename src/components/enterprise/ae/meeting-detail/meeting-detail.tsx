@@ -36,7 +36,7 @@ function relative(ms: number, status: string): string {
   const h = Math.round(abs / 3_600_000);
   const dd = Math.round(abs / 86_400_000);
   const span = m < 60 ? `${m} min` : h < 24 ? `${h} hour${h === 1 ? "" : "s"}` : `${dd} day${dd === 1 ? "" : "s"}`;
-  if (status === "upcoming") return diff > 0 ? `in ${span}` : "happening now";
+  if (status === "upcoming") return diff > 0 ? `in ${span}` : "Happening now";
   return diff > 0 ? `in ${span}` : `${span} ago`;
 }
 
@@ -100,7 +100,7 @@ function EditModal({ ctx, eventNotes, onClose }: { ctx: Ctx; eventNotes: string;
     setBusy(true); setErr("");
     if (own) {
       const at = new Date(`${date}T${time}:00`).getTime();
-      if (!title.trim() || !Number.isFinite(at)) { setErr("Add a title, date and time."); setBusy(false); return; }
+      if (!title.trim() || !Number.isFinite(at)) { setErr("Enter a title, date and time."); setBusy(false); return; }
       const r = await aeSend("/api/ae/meetings", "PATCH", ctx.actor, {
         key: m.key, action: "edit",
         kind: m.source === "internal" ? "internal" : "ae", title, meetingType: m.meetingType, stage: m.stage,
@@ -127,7 +127,7 @@ function EditModal({ ctx, eventNotes, onClose }: { ctx: Ctx; eventNotes: string;
   }
 
   return (
-    <Modal title="Edit meeting" subtitle={own ? "Update the time, link and details." : "Booked by your SDR — you can update the deal stage and add a note."} onClose={onClose}
+    <Modal title="Edit meeting" subtitle={own ? "Update the time, link and details." : "Booked by your SDR. You can update the deal stage and add a note."} onClose={onClose}
       footer={<><Btn onClick={onClose}>Cancel</Btn><Btn primary busy={busy} onClick={() => void save()}>Save changes</Btn></>}>
       <div className="space-y-3.5">
         {own ? (
@@ -173,7 +173,7 @@ export function NoteModal({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   async function save() {
-    if (!text.trim()) { setErr("Write a note first."); return; }
+    if (!text.trim()) { setErr("Enter a note before saving."); return; }
     setBusy(true); setErr("");
     const r = await aeSend("/api/ae/meetings", "PATCH", ctx.actor, { key: ctx.d.meeting.key, action: "note", text: text.trim() });
     setBusy(false);
@@ -185,7 +185,7 @@ export function NoteModal({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
   return (
     <Modal title="Add a note" subtitle={ctx.d.meeting.title} onClose={onClose}
       footer={<><Btn onClick={onClose}>Cancel</Btn><Btn primary busy={busy} onClick={() => void save()}>Save note</Btn></>}>
-      <textarea autoFocus className={cx(inputCls, "min-h-[140px]")} value={text} onChange={(e) => setText(e.target.value)} placeholder="Prep notes, what you learned, what to follow up on…" />
+      <textarea autoFocus className={cx(inputCls, "min-h-[140px]")} value={text} onChange={(e) => setText(e.target.value)} placeholder="Prep notes, key learnings or follow-ups" />
       {err && <p className="mt-2 text-[12.5px] text-rose-600">{err}</p>}
     </Modal>
   );
@@ -224,10 +224,10 @@ function MoreMenu({ ctx, onEdit }: { ctx: Ctx; onEdit: () => void }) {
       </button>
       {open && (
         <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40">
-          <button type="button" disabled={!m.link} className={item} onClick={async () => { setOpen(false); ctx.flash(await copyText(m.link) ? "Meeting link copied" : "Couldn't copy the link"); }}>
+          <button type="button" disabled={!m.link} className={item} onClick={async () => { setOpen(false); ctx.flash(await copyText(m.link) ? "Meeting link copied" : "Couldn't copy the link. Try again."); }}>
             <Copy size={15} /> Copy meeting link
           </button>
-          <button type="button" className={item} onClick={async () => { setOpen(false); ctx.flash(await copyText(briefText(ctx.d)) ? "Meeting brief copied" : "Couldn't copy the brief"); }}>
+          <button type="button" className={item} onClick={async () => { setOpen(false); ctx.flash(await copyText(briefText(ctx.d)) ? "Meeting brief copied" : "Couldn't copy the brief. Try again."); }}>
             <Copy size={15} /> Copy meeting brief
           </button>
           <button type="button" className={item} onClick={() => { setOpen(false); ctx.openNote(); }}><NotebookPen size={15} /> Add a note</button>
@@ -256,7 +256,7 @@ export default function MeetingDetail({ meetingKey }: { meetingKey: string }) {
   const [aiMemo, setAiMemo] = useState<{ key: string; ai: Record<string, unknown> }>({ key: "", ai: {} });
   const [msg, flash] = useFlash();
 
-  const back = fromCalendar ? { href: "/ae", label: "Back to Calendar" } : { href: "/ae/meetings", label: "Back to Meetings" };
+  const back = fromCalendar ? { href: "/ae", label: "Back to calendar" } : { href: "/ae/meetings", label: "Back to meetings" };
 
   if (loading && !data) {
     return (
@@ -275,8 +275,8 @@ export default function MeetingDetail({ meetingKey }: { meetingKey: string }) {
       <div className="px-8 pt-4 pb-10">
         <Link href={back.href} className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900"><ArrowLeft size={16} /> {back.label}</Link>
         <div className="mt-10 text-center">
-          <p className="text-[15px] font-semibold text-slate-800">{error || "Meeting not found"}</p>
-          <p className="mt-1 text-[13px] text-slate-500">It may have been reassigned to another AE or removed.</p>
+          <p className="text-[15px] font-semibold text-slate-800">{error || "This meeting couldn't be found."}</p>
+          <p className="mt-1 text-[13px] text-slate-500">It may have been reassigned to another AE or deleted.</p>
         </div>
       </div>
     );
@@ -303,8 +303,8 @@ export default function MeetingDetail({ meetingKey }: { meetingKey: string }) {
   const m = data.meeting;
   const done = m.status === "completed" || m.status === "no_show";
   const tabs = done
-    ? [{ key: "summary", label: "Summary" }, { key: "actions", label: "Action Items" }, { key: "tasks", label: "Tasks & Follow-ups" }, { key: "opportunity", label: "Opportunity" }, { key: "feedback", label: "Feedback" }]
-    : [{ key: "overview", label: "Overview" }, { key: "prospect", label: "Prospect & Account" }, { key: "interactions", label: "Previous Interactions" }, { key: "talking", label: "Talking Points" }];
+    ? [{ key: "summary", label: "Summary" }, { key: "actions", label: "Action items" }, { key: "tasks", label: "Tasks and follow-ups" }, { key: "opportunity", label: "Opportunity" }, { key: "feedback", label: "Feedback" }]
+    : [{ key: "overview", label: "Overview" }, { key: "prospect", label: "Prospect and account" }, { key: "interactions", label: "Previous interactions" }, { key: "talking", label: "Talking points" }];
   const current = tabs.some((t) => t.key === tab) ? tab : tabs[0].key;
   const st = STATUS[m.status] || STATUS.upcoming;
   const ctx: Ctx = { d: merged, actor, reload, flash, openNote: () => setNoting(true), remember };
@@ -333,16 +333,16 @@ export default function MeetingDetail({ meetingKey }: { meetingKey: string }) {
           {!done && <Btn className="h-11 px-6" onClick={() => setEditing(true)}>Edit</Btn>}
           {done ? (
             recordingCall && (
-              <Btn className="h-11 px-5" onClick={() => setRecording(recordingCall)}><PlayCircle size={18} className="text-blue-600" /> View Recording</Btn>
+              <Btn className="h-11 px-5" onClick={() => setRecording(recordingCall)}><PlayCircle size={18} className="text-blue-600" /> View recording</Btn>
             )
           ) : m.link ? (
             <a href={m.link} target="_blank" rel="noopener noreferrer"
               className="inline-flex items-center gap-2 h-11 px-6 rounded-xl text-[14px] font-semibold bg-[#C94C1E] hover:bg-[#A93D18] text-white shadow-sm">
-              <Video size={18} /> Join Meeting
+              <Video size={18} /> Join meeting
             </a>
           ) : (
-            <span title="No meeting link on this booking yet — add one with Edit" className="inline-flex items-center gap-2 h-11 px-6 rounded-xl text-[14px] font-semibold bg-[#C94C1E]/40 text-white cursor-not-allowed">
-              <Video size={18} /> Join Meeting
+            <span title="No meeting link yet. Select Edit to add one." className="inline-flex items-center gap-2 h-11 px-6 rounded-xl text-[14px] font-semibold bg-[#C94C1E]/40 text-white cursor-not-allowed">
+              <Video size={18} /> Join meeting
             </span>
           )}
           <MoreMenu ctx={ctx} onEdit={() => setEditing(true)} />

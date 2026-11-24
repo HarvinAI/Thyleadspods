@@ -118,7 +118,7 @@ function Funnel({ stages, comparison, insight }: { stages: FunnelStage[]; compar
               <th className="font-medium px-3 h-9">Volume</th>
               <th className="font-medium px-3 h-9 w-[90px] text-right">Count</th>
               <th className="font-medium px-3 h-9 w-[120px] text-right">Step conversion</th>
-              <th className="font-medium px-5 h-9 w-[130px] text-right">vs previous</th>
+              <th className="font-medium px-5 h-9 w-[130px] text-right">vs. previous</th>
             </tr>
           </thead>
           <tbody>
@@ -143,7 +143,7 @@ function Funnel({ stages, comparison, insight }: { stages: FunnelStage[]; compar
       </div>
       <div className="px-5 py-3 border-t border-slate-200 text-[12.5px] text-slate-600 leading-relaxed">
         {empty
-          ? "Nothing has moved through the funnel in this period yet."
+          ? "No activity in the funnel for this period yet."
           : insight
             ? <><span className="font-medium text-slate-900">{insight.headline}.</span> {insight.detail}</>
             : `Changes are compared ${comparison}.`}
@@ -318,7 +318,7 @@ export default function HeadCommandCenter() {
           <div className="min-w-0">
             <h1 className="text-[22px] leading-tight font-semibold text-slate-900 tracking-tight">Command Center</h1>
             <p className="text-[13px] text-slate-500 mt-1">
-              {data?.company ? `${data.company} · ` : ""}{data?.range.label || "Loading period"}{data?.range.comparison ? ` · ${data.range.comparison}` : ""}
+              {data?.company ? `${data.company} · ` : ""}{data?.range.label || "Loading…"}{data?.range.comparison ? ` · ${data.range.comparison}` : ""}
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">

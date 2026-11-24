@@ -4,12 +4,12 @@ import type { LucideIcon } from "lucide-react";
 export type DbSection = { tab: string; label: string; icon: LucideIcon; sub: string };
 
 export const DB_SECTIONS: DbSection[] = [
-  { tab: "overview", label: "Overview", icon: LayoutDashboard, sub: "Your companies, people and recommendations at a glance." },
-  { tab: "candidates", label: "Discover", icon: Compass, sub: "Every company you can see, scored against your Target Profiles." },
-  { tab: "builds", label: "Lists", icon: ListChecks, sub: "Upload accounts or leads, enrich them, or build a list from scratch." },
-  { tab: "exclusions", label: "Exclusions", icon: Ban, sub: "Companies and rules that keep accounts out of your lists." },
-  { tab: "activity", label: "Activity", icon: Activity, sub: "What changed in your data and who changed it." },
-  { tab: "company", label: "Company Profile", icon: Building2, sub: "Your company, and every client company you build lists for." },
+  { tab: "overview", label: "Overview", icon: LayoutDashboard, sub: "Track pipeline health, review new matches and pick up where your team left off." },
+  { tab: "candidates", label: "Discover", icon: Compass, sub: "Browse every company in your database, scored against your Target Profiles." },
+  { tab: "builds", label: "Lists", icon: ListChecks, sub: "Build new lists from your Target Profile or enrich the data you already have." },
+  { tab: "exclusions", label: "Exclusions", icon: Ban, sub: "Control which companies are kept out of every list you build." },
+  { tab: "activity", label: "Activity", icon: Activity, sub: "A complete audit trail of changes to your data and who made them." },
+  { tab: "company", label: "Company Profile", icon: Building2, sub: "Define your business and buyers so every list targets your ideal customer." },
 ];
 
 export const dbHref = (tab: string) => (tab === "overview" ? "/data-building" : `/data-building?tab=${tab}`);

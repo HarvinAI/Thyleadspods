@@ -23,8 +23,8 @@ async function send(actor: string, body: Record<string, unknown>): Promise<{ ok:
   try {
     const r = await fetch("/api/enterprise/dialer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }) });
     const j = await r.json().catch(() => ({}));
-    return { ok: r.ok, error: r.ok ? "" : String(j.error || "Something went wrong"), data: j };
-  } catch { return { ok: false, error: "Network error", data: {} }; }
+    return { ok: r.ok, error: r.ok ? "" : String(j.error || "Something went wrong. Try again."), data: j };
+  } catch { return { ok: false, error: "Couldn't connect. Try again.", data: {} }; }
 }
 
 export function useCompanyDialer(actor: string) {
@@ -37,9 +37,9 @@ export function useCompanyDialer(actor: string) {
     try {
       const r = await fetch(`/api/enterprise/dialer?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
       const j = await r.json();
-      if (!r.ok) setError(j.error || "Couldn't load your calling setup");
+      if (!r.ok) setError(j.error || "Couldn't load your calling setup. Try again.");
       else { setView(j); setError(j.error || ""); }
-    } catch { setError("Network error"); } finally { setLoading(false); }
+    } catch { setError("Couldn't connect. Try again."); } finally { setLoading(false); }
   }, [actor]);
   useEffect(() => { void load(); }, [load]);
   return { view, error, loading, load };
@@ -83,18 +83,18 @@ function SeatDialog({ actor, member, onClose, onDone }: { actor: string; member:
     onDone();
   }
   return (
-    <Modal title={`Give ${member.name} a calling seat`} sub={member.email} onClose={() => !busy && onClose()}>
+    <Modal title={`Assign a calling seat to ${member.name}`} sub={member.email} onClose={() => !busy && onClose()}>
       <div className="grid grid-cols-2 gap-2">
         <div><label className={label}>First name</label><input value={firstName} onChange={(e) => setFirstName(e.target.value)} className={input} /></div>
         <div><label className={label}>Last name</label><input value={lastName} onChange={(e) => setLastName(e.target.value)} className={input} /></div>
       </div>
-      <label className={label}>Their own mobile number</label>
+      <label className={label}>Mobile number</label>
       <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" className={input} />
-      <p className="mt-1 text-[11.5px] text-slate-500">Calls placed without the browser ring this phone first. Include the country code.</p>
+      <p className="mt-1 text-[11.5px] text-slate-500">Calls made outside the browser ring this phone first. Include the country code.</p>
       <label className="mt-3 flex items-center gap-2 text-[13px] text-slate-700 cursor-pointer">
-        <input type="checkbox" checked={browserCalling} onChange={(e) => setBrowserCalling(e.target.checked)} /> Call from the browser (headset)
+        <input type="checkbox" checked={browserCalling} onChange={(e) => setBrowserCalling(e.target.checked)} /> Enable browser calling (headset)
       </label>
-      <p className="mt-3 text-[12px] text-slate-500">This uses one of your company&apos;s calling seats. They&apos;ll get an email to activate it.</p>
+      <p className="mt-3 text-[12px] text-slate-500">This uses one of your company&apos;s calling seats. They&apos;ll receive an email to activate it.</p>
       {err && <p className="mt-2 text-[12.5px] text-rose-600">{err}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" onClick={onClose} className={secondary}>Cancel</button>
@@ -117,13 +117,13 @@ export function RequestNumberDialog({ actor, onClose, onDone }: { actor: string;
     onDone();
   }
   return (
-    <Modal title="Request a calling number" sub="The Harvin team buys it and adds it to your company's numbers." onClose={() => !busy && onClose()}>
+    <Modal title="Request a calling number" sub="The Harvin team purchases it and adds it to your company's numbers." onClose={() => !busy && onClose()}>
       <label className={label}>Country</label>
       <select value={country} onChange={(e) => setCountry(e.target.value)} className={input}>
         {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
       </select>
-      <label className={label}>Anything we should know? (optional)</label>
-      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="e.g. how many numbers, local area code" className="w-full px-3 py-2 rounded-md border border-slate-200 text-[13px] resize-none focus:outline-none focus:border-slate-400" />
+      <label className={label}>Additional details (optional)</label>
+      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="For example, quantity or local area code" className="w-full px-3 py-2 rounded-md border border-slate-200 text-[13px] resize-none focus:outline-none focus:border-slate-400" />
       {err && <p className="mt-2 text-[12.5px] text-rose-600">{err}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" onClick={onClose} className={secondary}>Cancel</button>
@@ -137,7 +137,7 @@ export function CompanyDialerSeats({ actorEmail }: { actorEmail: string }) {
   const { view, error, loading, load } = useCompanyDialer(actorEmail);
   const [adding, setAdding] = useState<Member | null>(null);
   if (loading && !view) return <Loading />;
-  if (!view) return <Notice tone="error">{error || "Couldn't load your calling setup"}</Notice>;
+  if (!view) return <Notice tone="error">{error || "Couldn't load your calling setup. Try again."}</Notice>;
   const left = Math.max(0, view.limit - view.used);
   const byId = new Map(view.numbers.map((n) => [n.numberId, n.number]));
   const active = view.team.filter((m) => m.seat?.active).length;
@@ -145,21 +145,21 @@ export function CompanyDialerSeats({ actorEmail }: { actorEmail: string }) {
   return (
     <div className="space-y-4">
       {error && <Notice tone="error">{error}</Notice>}
-      {view.limit === 0 && <Notice tone="warn">Calling seats aren&apos;t turned on for your company yet. Ask Harvin to enable them.</Notice>}
+      {view.limit === 0 && <Notice tone="warn">Calling seats aren&apos;t enabled for your company yet. Contact Harvin to turn them on.</Notice>}
       <Metrics items={[
         { label: "Seats in use", value: <>{view.used}<span className="text-[15px] text-slate-400 font-normal"> / {view.limit}</span></>, sub: left > 0 ? `${left} free` : view.limit > 0 ? "All seats in use" : "None available" },
         { label: "Active", value: active, sub: "Can make calls" },
-        { label: "Invited", value: invited, sub: "Waiting to activate" },
+        { label: "Invited", value: invited, sub: "Pending activation" },
         { label: "Without a seat", value: view.team.filter((m) => !m.seat).length, sub: "On your team" },
       ]} />
       <Section title="Team" meta={`${view.team.length} ${view.team.length === 1 ? "person" : "people"}`} flush
         action={<button onClick={() => void load()} className={BTN}><RefreshCw size={13} />Refresh</button>}>
-        {view.team.length === 0 ? <p className="px-5 py-12 text-center text-[13px] text-slate-500">Nobody on your team yet.</p> : (
+        {view.team.length === 0 ? <p className="px-5 py-12 text-center text-[13px] text-slate-500">No one on your team yet.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-[13px]">
               <thead>
                 <tr className="h-10 border-b border-slate-200 text-left text-[12px] text-slate-500">
-                  <th className="pl-5 pr-3 font-medium">Person</th><th className="px-3 font-medium">Role</th><th className="px-3 font-medium">Seat</th><th className="px-3 font-medium">Calls out from</th><th className="pl-3 pr-5" />
+                  <th className="pl-5 pr-3 font-medium">Person</th><th className="px-3 font-medium">Role</th><th className="px-3 font-medium">Seat</th><th className="px-3 font-medium">Outbound numbers</th><th className="pl-3 pr-5" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -180,8 +180,8 @@ export function CompanyDialerSeats({ actorEmail }: { actorEmail: string }) {
                     <td className="px-3 text-slate-700 tabular-nums">{m.seat?.numberIds.map((id) => byId.get(id)).filter(Boolean).join(", ") || <span className="text-slate-400">—</span>}</td>
                     <td className="pl-3 pr-5 text-right">
                       {!m.seat && view.canManage && (
-                        <button onClick={() => setAdding(m)} disabled={left === 0} title={left === 0 ? "All your calling seats are in use" : "Create a calling seat"} className={BTN}>
-                          <UserPlus size={13} />Give seat
+                        <button onClick={() => setAdding(m)} disabled={left === 0} title={left === 0 ? "All calling seats are in use" : "Assign a calling seat"} className={BTN}>
+                          <UserPlus size={13} />Assign seat
                         </button>
                       )}
                     </td>
@@ -214,7 +214,7 @@ function AssignCell({ actor, n, people, direction, canManage, onDone }: { actor:
   }
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {holders.length === 0 && <span className="text-slate-400">{direction === "inbound" ? "Nobody rings" : "Nobody"}</span>}
+      {holders.length === 0 && <span className="text-slate-400">{direction === "inbound" ? "No one assigned" : "No one assigned"}</span>}
       {holders.map((e) => (
         <span key={e} className="inline-flex items-center gap-1 h-6 px-2 rounded bg-slate-100 text-slate-700 text-[12px]">
           {nameOf(e)}
@@ -238,7 +238,7 @@ export function CompanyDialerNumbers({ actorEmail, readOnly = false }: { actorEm
   const [asking, setAsking] = useState(false);
   const [actionErr, setActionErr] = useState("");
   if (loading && !view) return <Loading />;
-  if (!view) return <Notice tone="error">{error || "Couldn't load your calling setup"}</Notice>;
+  if (!view) return <Notice tone="error">{error || "Couldn't load your calling setup. Try again."}</Notice>;
   const canManage = view.canManage && !readOnly;
   const pending = view.requests.filter((r) => r.pending);
   const withSeat = view.team.filter((m) => m.seat);
@@ -250,7 +250,7 @@ export function CompanyDialerNumbers({ actorEmail, readOnly = false }: { actorEm
       {pending.length > 0 && (
         <Notice tone="good">
           {pending.map((r) => (
-            <p key={r.id}>{r.byName || r.by} asked for a {r.country} number{r.at ? ` on ${day(r.at)}` : ""}. Harvin adds it here once it&apos;s ready.</p>
+            <p key={r.id}>{r.byName || r.by} requested a {r.country} number{r.at ? ` on ${day(r.at)}` : ""}. It will appear here once it&apos;s ready.</p>
           ))}
         </Notice>
       )}
@@ -262,7 +262,7 @@ export function CompanyDialerNumbers({ actorEmail, readOnly = false }: { actorEm
         {view.numbers.length === 0 ? (
           <div className="px-5 py-14 text-center">
             <p className="text-[13.5px] text-slate-700">No numbers yet</p>
-            <p className="mt-1 text-[12.5px] text-slate-500">Request one and the Harvin team sets it up for your company.</p>
+            <p className="mt-1 text-[12.5px] text-slate-500">Request a number and the Harvin team will set it up for your company.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -270,8 +270,8 @@ export function CompanyDialerNumbers({ actorEmail, readOnly = false }: { actorEm
               <thead>
                 <tr className="h-10 border-b border-slate-200 text-left text-[12px] text-slate-500">
                   <th className="pl-5 pr-3 font-medium">Number</th>
-                  <th className="px-3 font-medium">Calls out from it</th>
-                  <th className="pl-3 pr-5 font-medium">Rings when called</th>
+                  <th className="px-3 font-medium">Outbound calls</th>
+                  <th className="pl-3 pr-5 font-medium">Inbound calls</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -287,7 +287,7 @@ export function CompanyDialerNumbers({ actorEmail, readOnly = false }: { actorEm
           </div>
         )}
       </Section>
-      {canManage && view.numbers.length > 0 && withSeat.length === 0 && <Notice>Give teammates a calling seat before assigning numbers to them.</Notice>}
+      {canManage && view.numbers.length > 0 && withSeat.length === 0 && <Notice>Assign teammates a calling seat before giving them numbers.</Notice>}
       {asking && <RequestNumberDialog actor={actorEmail} onClose={() => setAsking(false)} onDone={() => { setAsking(false); void load(); }} />}
     </div>
   );

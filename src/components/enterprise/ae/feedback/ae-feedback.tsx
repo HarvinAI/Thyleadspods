@@ -61,7 +61,7 @@ function InlineFeedback({ meeting, onSave }: { meeting: AeMeeting; onSave: (text
     return (
       <button type="button" onClick={() => setEditing(true)}
         className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#F0803C] hover:bg-[#E06A26] text-white text-[13.5px] font-semibold shadow-sm">
-        <Plus size={15} /> Add Feedback
+        <Plus size={15} /> Add feedback
       </button>
     );
   }
@@ -119,7 +119,7 @@ export default function AeFeedback() {
     setBusy(m.key);
     const res = await aeSend<{ meeting?: AeMeeting }>("/api/ae/meetings", "PATCH", actor, { key: m.key, ...body });
     setBusy("");
-    if (!res.ok || !res.data.meeting) { showToast("err", res.error || "Couldn't save"); return res.error || "Couldn't save"; }
+    if (!res.ok || !res.data.meeting) { showToast("err", res.error || "Couldn't save your changes. Try again."); return res.error || "Couldn't save your changes. Try again."; }
     replace(res.data.meeting);
     showToast("ok", ok);
     return "";
@@ -135,9 +135,9 @@ export default function AeFeedback() {
       <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
         <div>
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Feedback</h1>
-          <p className="text-[15px] text-slate-500 mt-1">Provide feedback on meetings booked by your SDRs. Help your team learn and improve.</p>
+          <p className="text-[15px] text-slate-500 mt-1">Review meetings your SDRs booked so the team can qualify better and book stronger meetings.</p>
         </div>
-        <p className="inline-flex items-center gap-2 text-[13px] text-slate-500 mt-3"><Info size={15} /> Your feedback helps your SDRs book better meetings.</p>
+        <p className="inline-flex items-center gap-2 text-[13px] text-slate-500 mt-3"><Info size={15} /> Your SDRs see this feedback.</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -148,7 +148,7 @@ export default function AeFeedback() {
         <FilterPill label="Account" value={account} onChange={reset(setAccount)} options={accounts} />
         {anyFilter && (
           <button type="button" onClick={() => { setRange(""); setSdr(""); setOutcome(""); setAccount(""); setPage(1); }}
-            className="text-[14px] font-semibold text-[#2563EB] hover:underline px-1">Clear Filters</button>
+            className="text-[14px] font-semibold text-[#2563EB] hover:underline px-1">Clear filters</button>
         )}
       </div>
 
@@ -158,19 +158,19 @@ export default function AeFeedback() {
         {shown.length === 0 ? (
           <Empty
             title={base.length === 0 ? "No SDR meetings to review yet" : "No meetings match these filters"}
-            text={base.length === 0 ? "Once a meeting an SDR booked for you has happened, it shows up here so you can tell them how it went." : "Try clearing a filter."} />
+            text={base.length === 0 ? "After a meeting an SDR booked for you takes place, it appears here so you can share how it went." : "Try clearing a filter."} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[13.5px]">
               <thead>
                 <tr className="text-left text-[13px] font-semibold text-slate-600 border-b border-slate-200">
                   <th className="px-3 py-3.5 font-semibold">Account</th>
-                  <th className="px-3 py-3.5 font-semibold whitespace-nowrap"><SortHead label="Meeting Date & Time" active={sort.key === "date"} onClick={() => toggleSort("date")} /></th>
-                  <th className="px-3 py-3.5 font-semibold">Meeting Title</th>
+                  <th className="px-3 py-3.5 font-semibold whitespace-nowrap"><SortHead label="Date and time" active={sort.key === "date"} onClick={() => toggleSort("date")} /></th>
+                  <th className="px-3 py-3.5 font-semibold">Meeting</th>
                   <th className="px-3 py-3.5 font-semibold"><SortHead label="SDR" active={sort.key === "sdr"} onClick={() => toggleSort("sdr")} /></th>
                   <th className="px-3 py-3.5 font-semibold">Outcome</th>
-                  <th className="px-3 py-3.5 font-semibold">Feedback / Comments</th>
-                  <th className="px-3 py-3.5 font-semibold whitespace-nowrap">If Disqualified, Reason</th>
+                  <th className="px-3 py-3.5 font-semibold">Feedback</th>
+                  <th className="px-3 py-3.5 font-semibold whitespace-nowrap">Disqualification reason</th>
                   <th className="px-3 py-3.5 font-semibold text-right">Actions</th>
                 </tr>
               </thead>

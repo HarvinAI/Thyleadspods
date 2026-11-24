@@ -146,7 +146,7 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
     if (!m.real) return;
     const r = await fetch(`/api/enterprise/mailboxes?actor=${encodeURIComponent(actorEmail)}&id=${encodeURIComponent(m.id)}`, { method: "DELETE" });
     const j = await r.json().catch(() => ({}));
-    setFlash(r.ok ? `${m.email} removed` : j.error || "Could not remove that mailbox");
+    setFlash(r.ok ? `${m.email} was removed.` : j.error || "Couldn't remove this mailbox. Try again.");
     void load();
   }
 
@@ -154,10 +154,10 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
 
   return (
     <Page>
-      <PageHeader icon={Mail} title="Mailboxes" subtitle="Connect, manage and monitor your sending mailboxes across campaigns."
+      <PageHeader icon={Mail} title="Mailboxes" subtitle="Connect sending mailboxes and monitor their health and deliverability."
         right={<>
-          <Button variant="primary" icon={Plus} onClick={() => setManage(true)}>Add Mailbox</Button>
-          <Button variant="soft" icon={ShoppingCart} onClick={() => { setBuyDone(false); setBuy(true); }}>Buy Mailboxes</Button>
+          <Button variant="primary" icon={Plus} onClick={() => setManage(true)}>Add mailbox</Button>
+          <Button variant="soft" icon={ShoppingCart} onClick={() => { setBuyDone(false); setBuy(true); }}>Buy mailboxes</Button>
         </>} />
 
       {flash && (
@@ -167,7 +167,7 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
       )}
 
       <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 @min-[1060px]:grid-cols-5 gap-4 mb-5">
-        <StatTile icon={Mail} tone="orange" label="Total Mailboxes" value={all.length} {...(demo ? { delta: { value: 20, suffix: "%", plain: "from last week" } } : { sub: "connected to your workspace" })} />
+        <StatTile icon={Mail} tone="orange" label="Total mailboxes" value={all.length} {...(demo ? { delta: { value: 20, suffix: "%", plain: "from last week" } } : { sub: "Connected to your workspace" })} />
         <StatTile icon={Send} tone="green" label="Healthy" value={count("Healthy")} sub={`${pct(count("Healthy"))}% of total`} onClick={() => { setStatus("Healthy"); setPage(1); }} active={status === "Healthy"} />
         <StatTile icon={TriangleAlert} tone="orange" label="Issues" value={count("Issues")} sub={`${pct(count("Issues"))}% of total`} onClick={() => { setStatus("Issues"); setPage(1); }} active={status === "Issues"} />
         <StatTile icon={Ban} tone="red" label="Banned" value={count("Banned")} sub={`${pct(count("Banned"))}% of total`} onClick={() => { setStatus("Banned"); setPage(1); }} active={status === "Banned"} />
@@ -175,7 +175,7 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
       </div>
 
       <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5 mb-5">
-        <Card title="Mailbox Health" subtitle="Overall health distribution across all mailboxes.">
+        <Card title="Mailbox health" subtitle="Health distribution across all mailboxes.">
           <div className="flex items-center gap-8 py-2">
             <Donut center={all.length} sub="Mailboxes" segments={(["Healthy", "Issues", "Banned", "Unassigned"] as const).map((h) => ({ value: count(h), color: HEALTH_COLOR[h] }))} />
             <div className="flex-1">
@@ -183,7 +183,7 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
             </div>
           </div>
         </Card>
-        <Card title="Provider Mix" subtitle="Mailboxes by email provider.">
+        <Card title="Provider mix" subtitle="Mailboxes by email provider.">
           <div className="flex items-center gap-8 py-2">
             <Donut center={all.length} sub="Mailboxes" segments={[
               { value: byProvider("google"), color: "#EF4444" }, { value: byProvider("microsoft"), color: "#3B82F6" }, { value: byProvider("custom"), color: "#A855F7" },
@@ -192,12 +192,12 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
               <Legend items={[
                 { label: "Google / Gmail", color: "#EF4444", value: `${byProvider("google")} (${pct(byProvider("google"))}%)` },
                 { label: "Microsoft", color: "#3B82F6", value: `${byProvider("microsoft")} (${pct(byProvider("microsoft"))}%)` },
-                { label: "Other / Custom", color: "#A855F7", value: `${byProvider("custom")} (${pct(byProvider("custom"))}%)` },
+                { label: "Other", color: "#A855F7", value: `${byProvider("custom")} (${pct(byProvider("custom"))}%)` },
               ]} />
             </div>
           </div>
         </Card>
-        <Card title="Sending Activity" subtitle="Total emails sent from all mailboxes." action={<SelectPill value="Last 7 days" options={["Last 7 days"]} width={130} />}>
+        <Card title="Sending activity" subtitle="Emails sent across all mailboxes." action={<SelectPill value="Last 7 days" options={["Last 7 days"]} width={130} />}>
           <div className="flex justify-end mb-1">
             <ChartLegend items={[{ label: "Sent", color: "#F97316" }, { label: "Delivered", color: "#22C55E" }, { label: "Bounced", color: "#EF4444" }]} />
           </div>
@@ -221,7 +221,7 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
 
       <Card>
         <div className="flex items-center gap-2.5 flex-wrap mb-3">
-          <SearchBox placeholder="Search mailboxes by email, domain or owner..." value={search} onChange={(v) => { setSearch(v); setPage(1); }} className="flex-1 min-w-[260px]" />
+          <SearchBox placeholder="Search by email, domain or owner…" value={search} onChange={(v) => { setSearch(v); setPage(1); }} className="flex-1 min-w-[260px]" />
           <SelectPill value={status} options={["All statuses", "Healthy", "Issues", "Banned", "Unassigned"]} onChange={(v) => { setStatus(v); setPage(1); }} width={150} />
           <SelectPill value={provider} options={["All providers", "Google", "Microsoft", "Custom"]} onChange={(v) => { setProvider(v); setPage(1); }} width={150} />
           <SelectPill value={owner} options={["All SDRs", ...owners]} onChange={(v) => { setOwner(v); setPage(1); }} width={150} />
@@ -235,9 +235,9 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
                 <th className="px-3 py-2.5 w-8"><input type="checkbox" checked={pageRows.length > 0 && pageRows.every((m) => selected.has(m.id))}
                   onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const m of pageRows) { if (e.target.checked) n.add(m.id); else n.delete(m.id); } return n; })} /></th>
                 <th className="px-3 py-2.5">Mailbox</th><th className="px-3 py-2.5">Provider</th><th className="px-3 py-2.5">Domain</th>
-                <th className="px-3 py-2.5">Health Status</th><th className="px-3 py-2.5">Daily Limit</th><th className="px-3 py-2.5">Sent (7D)</th>
-                <th className="px-3 py-2.5">Reply Rate</th><th className="px-3 py-2.5">Owner</th><th className="px-3 py-2.5">Campaigns</th>
-                <th className="px-3 py-2.5">Last Sync</th><th className="px-3 py-2.5 text-right">Actions</th>
+                <th className="px-3 py-2.5">Health</th><th className="px-3 py-2.5">Daily limit</th><th className="px-3 py-2.5">Sent (7D)</th>
+                <th className="px-3 py-2.5">Reply rate</th><th className="px-3 py-2.5">Owner</th><th className="px-3 py-2.5">Campaigns</th>
+                <th className="px-3 py-2.5">Last sync</th><th className="px-3 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -245,8 +245,8 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
               {all.length === 0 && apiRows !== null && (
                 <tr><td colSpan={12} className="px-3 py-14 text-center">
                   <p className="text-[15px] font-semibold text-slate-800">No mailboxes yet</p>
-                  <p className="mt-1 text-[13px] text-slate-500">Connect your SDRs&apos; sending mailboxes to use them in campaigns.</p>
-                  <div className="mt-4 flex justify-center"><Button variant="primary" icon={Plus} onClick={() => setManage(true)}>Add Mailbox</Button></div>
+                  <p className="mt-1 text-[13px] text-slate-500">Connect your SDRs&apos; mailboxes to send from them in campaigns.</p>
+                  <div className="mt-4 flex justify-center"><Button variant="primary" icon={Plus} onClick={() => setManage(true)}>Add mailbox</Button></div>
                 </td></tr>
               )}
               {pageRows.map((m) => (
@@ -289,13 +289,13 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
         </Modal>
       )}
       {buy && (
-        <Modal title="Buy Mailboxes" onClose={() => setBuy(false)}>
+        <Modal title="Buy mailboxes" onClose={() => setBuy(false)}>
           {buyDone ? (
-            <p className="text-[13.5px] text-slate-700">Your request for {buyCount} mailbox{buyCount === 1 ? "" : "es"} has been sent to your Harvin account manager. They will be set up and warmed before they appear here.</p>
+            <p className="text-[13.5px] text-slate-700">Your request for {buyCount} mailbox{buyCount === 1 ? "" : "es"} has been sent to your Harvin account manager. The mailboxes will appear here once they are set up and warmed.</p>
           ) : (
             <div className="space-y-4">
-              <p className="text-[13.5px] text-slate-600">Pre-warmed Google and Microsoft mailboxes on a domain we manage for you, added to this workspace once ready.</p>
-              <label className="block text-[13px] font-semibold text-slate-700">How many?
+              <p className="text-[13.5px] text-slate-600">Pre-warmed Google and Microsoft mailboxes on a domain we manage, added to this workspace once ready.</p>
+              <label className="block text-[13px] font-semibold text-slate-700">Number of mailboxes
                 <input type="number" min={1} max={100} value={buyCount} onChange={(e) => setBuyCount(Math.max(1, Number(e.target.value) || 1))}
                   className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#C94C1E]" />
               </label>

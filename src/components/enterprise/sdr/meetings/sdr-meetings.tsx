@@ -127,13 +127,13 @@ export default function SdrMeetings() {
     try {
       const r = await fetch(`/api/sdr/meetings?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setLoadError(j.error || "Couldn't load your meetings"); setRows([]); return; }
+      if (!r.ok) { setLoadError(j.error || "Couldn't load your meetings. Try again."); setRows([]); return; }
       setRows((Array.isArray(j.meetings) ? j.meetings : []).map((m: ApiMeeting) => toMeeting(m)));
       setAes(Array.isArray(j.aes) ? j.aes : []);
       setProjects(Array.isArray(j.projects) ? j.projects : []);
       setLoadError("");
     } catch {
-      setLoadError("Network error — couldn't load your meetings");
+      setLoadError("Network error. Couldn't load your meetings.");
       setRows([]);
     }
   }, [actor]);
@@ -247,7 +247,7 @@ export default function SdrMeetings() {
         : action === "confirm" ? { ...m, sdrState: "confirmed" }
         : { ...m, status: "noShow" };
       upsert(next);
-      toast("ok", `${okText} (sample meeting — not saved)`);
+      toast("ok", `${okText} (sample meeting, not saved)`);
       return;
     }
     setBusyKey(m.key);
@@ -257,29 +257,29 @@ export default function SdrMeetings() {
         body: JSON.stringify({ actor, projectId: m.projectId, id: m.id, action }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.meeting) { toast("err", j.error || "Couldn't update the meeting"); return; }
+      if (!r.ok || !j.meeting) { toast("err", j.error || "Couldn't update the meeting. Try again."); return; }
       upsert(toMeeting(j.meeting));
       toast("ok", okText);
     } catch {
-      toast("err", "Network error — nothing was changed");
+      toast("err", "Network error. Nothing was changed.");
     } finally {
       setBusyKey("");
     }
   }
 
   async function copyLink(m: Meeting) {
-    if (!m.link) { toast("err", "This meeting has no link yet — edit it to add one"); return; }
+    if (!m.link) { toast("err", "This meeting has no link yet. Edit it to add one."); return; }
     try {
       await navigator.clipboard.writeText(m.link);
-      toast("ok", "Meeting link copied");
+      toast("ok", "Meeting link copied.");
     } catch {
-      toast("err", "Couldn't copy — your browser blocked clipboard access");
+      toast("err", "Couldn't copy. Your browser blocked clipboard access.");
     }
   }
 
   function join(m: Meeting) {
-    if (!m.real) { toast("ok", "Sample meeting — there's no real call to join"); return; }
-    if (!m.link) { toast("err", "No meeting link yet — edit the meeting to add one"); return; }
+    if (!m.real) { toast("ok", "This is a sample meeting, so there's no call to join."); return; }
+    if (!m.link) { toast("err", "This meeting has no link yet. Edit it to add one."); return; }
     window.open(m.link, "_blank", "noopener,noreferrer");
   }
 
@@ -315,7 +315,7 @@ export default function SdrMeetings() {
   }
 
   const TABS: Array<{ key: TabKey; label: string; n: number }> = [
-    { key: "all", label: "All Meetings", n: counts.all },
+    { key: "all", label: "All meetings", n: counts.all },
     { key: "upcoming", label: "Upcoming", n: counts.upcoming },
     { key: "completed", label: "Completed", n: counts.completed },
     { key: "cancelled", label: "Cancelled", n: counts.cancelled },
@@ -329,7 +329,7 @@ export default function SdrMeetings() {
       <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div className="min-w-0">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Meetings</h1>
-          <p className="text-[15px] text-slate-500 mt-1">Track, manage, and schedule your meetings. Turn conversations into pipeline.</p>
+          <p className="text-[15px] text-slate-500 mt-1">Schedule, track and manage meetings as they move into your pipeline.</p>
         </div>
         <button type="button" onClick={() => openDrawer("create", null)}
           className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm">
@@ -343,15 +343,15 @@ export default function SdrMeetings() {
       </div>}
 
       <div className="grid grid-cols-2 @min-[1060px]:grid-cols-4 gap-4 mb-5">
-        <StatCard icon={CalendarDays} tone="orange" value={stats.total} label="Meetings Scheduled">
+        <StatCard icon={CalendarDays} tone="orange" value={stats.total} label="Meetings scheduled">
           {stats.totalDelta !== null ? <Delta value={stats.totalDelta} suffix="%" plain="vs last month" /> : <span>{stats.thisMonth} this month</span>}
         </StatCard>
         <StatCard icon={Check} tone="green" value={stats.completed} label="Completed">
           {stats.showRate !== null ? `${stats.showRate}% show rate` : "No meetings held yet"}
         </StatCard>
         <StatCard icon={Clock} tone="amber" value={stats.next7} label="Upcoming">Next 7 days</StatCard>
-        <StatCard icon={XCircle} tone="red" value={stats.cancelled} label="Cancelled / Rescheduled">
-          {stats.cancelledDelta !== null ? <Delta value={stats.cancelledDelta} suffix="%" plain="vs last month" invert /> : <span>Cancelled, no-shows &amp; moved</span>}
+        <StatCard icon={XCircle} tone="red" value={stats.cancelled} label="Cancelled or rescheduled">
+          {stats.cancelledDelta !== null ? <Delta value={stats.cancelledDelta} suffix="%" plain="vs last month" invert /> : <span>Cancelled, no-shows and moved</span>}
         </StatCard>
       </div>
 
@@ -367,7 +367,7 @@ export default function SdrMeetings() {
             ))}
           </div>
           <div className="flex items-center gap-2.5 pb-2.5 w-full @min-[1060px]:w-auto">
-            <SearchBox placeholder="Search meetings, accounts, or prospects..." value={q} onChange={setQ} className="flex-1 @min-[1060px]:w-[320px]" />
+            <SearchBox placeholder="Search meetings, accounts or prospects" value={q} onChange={setQ} className="flex-1 @min-[1060px]:w-[320px]" />
             <div ref={filterRef} className="relative">
               <button type="button" onClick={() => { setDraft(filters); setFilterOpen((o) => !o); }}
                 className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-[13.5px] font-semibold",
@@ -420,13 +420,13 @@ export default function SdrMeetings() {
           <table className="w-full text-[13.5px] min-w-[1080px]">
             <thead>
               <tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-50/70">
-                <th className="px-3 py-3 font-semibold rounded-l-lg">Date &amp; Time</th>
-                <th className="px-3 py-3 font-semibold">Account / Prospect</th>
+                <th className="px-3 py-3 font-semibold rounded-l-lg">Date and time</th>
+                <th className="px-3 py-3 font-semibold">Account and prospect</th>
                 <th className="px-3 py-3 font-semibold">Industry</th>
                 <th className="px-3 py-3 font-semibold">AE</th>
                 <th className="px-3 py-3 font-semibold">Source</th>
                 <th className="px-3 py-3 font-semibold">Status</th>
-                <th className="px-3 py-3 font-semibold">Meeting Link</th>
+                <th className="px-3 py-3 font-semibold">Meeting link</th>
                 <th className="px-3 py-3 font-semibold">Notes</th>
                 <th className="px-3 py-3 rounded-r-lg w-12"><span className="sr-only">Actions</span></th>
               </tr>
@@ -438,13 +438,13 @@ export default function SdrMeetings() {
               {!loading && shown.length === 0 && all.length === 0 && (
                 <tr><td colSpan={9} className="px-3 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No meetings yet</p>
-                  <p className="text-[13px] text-slate-500 mt-1">Meetings you book with prospects appear here.</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Meetings you book with prospects will appear here.</p>
                   <button type="button" onClick={() => openDrawer("create", null)} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Schedule a meeting</button>
                 </td></tr>
               )}
               {!loading && shown.length === 0 && all.length > 0 && (
                 <tr><td colSpan={9} className="px-3 py-14 text-center">
-                  <p className="text-[14px] font-semibold text-slate-700">No meetings match</p>
+                  <p className="text-[14px] font-semibold text-slate-700">No meetings match your filters</p>
                   <p className="text-[13px] text-slate-500 mt-1">Try another tab, clear the search or filters, or schedule a new meeting.</p>
                 </td></tr>
               )}
@@ -478,7 +478,7 @@ export default function SdrMeetings() {
         <div className="px-5 pb-4">
           <Pagination page={safePage} pages={pages} onChange={setPage}
             summary={filtered.length ? `Showing ${(safePage - 1) * PAGE + 1}–${Math.min(filtered.length, safePage * PAGE)} of ${filtered.length} meetings` : "No meetings"} />
-          {isDemo && <DemoNote>Sample meetings — schedule your first meeting and these will be replaced by your real ones.</DemoNote>}
+          {isDemo && <DemoNote>These are sample meetings. They&apos;ll be replaced once you schedule your first real meeting.</DemoNote>}
         </div>
       </section>
 

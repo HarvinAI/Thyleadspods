@@ -48,11 +48,11 @@ export default function HeadGoalAttainment() {
     ? "No SDR targets to track yet."
     : behind.length === 0 ? "Every SDR with a target is on pace." : `${behind.length} of ${rows.length} SDRs are behind target.`;
   const liveItems = rows.length === 0
-    ? ["Add SDRs and set monthly targets in Team Settings to track attainment."]
+    ? ["Add SDRs and set monthly targets in Team settings to track attainment."]
     : [
       ...(onTarget ? [`${onTarget} SDR${onTarget === 1 ? " has" : "s have"} hit target.`] : []),
       ...(atRisk ? [`${atRisk} SDR${atRisk === 1 ? " is" : "s are"} below 85% of target.`] : []),
-      ...rows.filter((r) => !r.target).slice(0, 1).map(() => "Some SDRs have no target set — set one in Team Settings."),
+      ...rows.filter((r) => !r.target).slice(0, 1).map(() => "Some SDRs have no target. Set one in Team settings."),
     ];
 
   function exportCsv() {
@@ -67,9 +67,9 @@ export default function HeadGoalAttainment() {
       <PageHeader
         icon={Rocket}
         tone="blue"
-        title="Goal Attainment"
-        subtitle="Track team progress against targets and understand what's driving the gap."
-        breadcrumb={[{ label: "Command Center", href: "/" }, { label: "Goal Attainment" }]}
+        title="Goal attainment"
+        subtitle="Track progress against targets and see what's driving the gap."
+        breadcrumb={[{ label: "Command Center", href: "/" }, { label: "Goal attainment" }]}
         right={<><RangePicker preset={preset} range={range} onChange={setRange} /><ExportButton onClick={exportCsv} /></>}
       />
 
@@ -79,17 +79,17 @@ export default function HeadGoalAttainment() {
       {data && book && (
         <>
           <div className="grid grid-cols-2 @min-[620px]:grid-cols-3 @min-[1060px]:grid-cols-5 gap-4 mb-5">
-            <Kpi icon={Target} tone="green" value={kAttain?.display || "—"} label="Team Goal Attainment" delta={kAttain ? deltaProps(kAttain.delta, comparison) : undefined} sub={kAttain?.sub} />
-            <Kpi icon={BarChart3} tone="purple" value={kPipe?.display || "—"} label="Pipeline Contribution" delta={kPipe ? deltaProps(kPipe.delta, comparison) : undefined} sub={kPipe?.sub} />
-            <Kpi icon={CalendarDays} tone="blue" value={`${kBooked?.display || 0} / ${kTarget?.display || 0}`} label="Meetings Booked" sub={kBooked?.sub} />
-            <Kpi icon={Award} tone="green" value={`${onTarget} / ${rows.length}`} label="SDRs on Target" />
-            <Kpi icon={UserRoundX} tone="red" value={atRisk} label="SDRs at Risk" />
+            <Kpi icon={Target} tone="green" value={kAttain?.display || "—"} label="Team goal attainment" delta={kAttain ? deltaProps(kAttain.delta, comparison) : undefined} sub={kAttain?.sub} />
+            <Kpi icon={BarChart3} tone="purple" value={kPipe?.display || "—"} label="Pipeline contribution" delta={kPipe ? deltaProps(kPipe.delta, comparison) : undefined} sub={kPipe?.sub} />
+            <Kpi icon={CalendarDays} tone="blue" value={`${kBooked?.display || 0} / ${kTarget?.display || 0}`} label="Meetings booked" sub={kBooked?.sub} />
+            <Kpi icon={Award} tone="green" value={`${onTarget} / ${rows.length}`} label="SDRs on target" />
+            <Kpi icon={UserRoundX} tone="red" value={atRisk} label="SDRs at risk" />
           </div>
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5 mb-5">
             <Card
               className="@min-[1060px]:col-span-2"
-              title={<span className="text-[18px]">Attainment Trend</span>}
+              title={<span className="text-[18px]">Attainment trend</span>}
               action={<div className="flex items-center gap-5"><ChartLegend items={[
                 { label: "Target", color: "#DBEAFE", kind: "square" },
                 { label: "Actual", color: "#3B82F6", kind: "square" },
@@ -110,7 +110,7 @@ export default function HeadGoalAttainment() {
               />}
             </Card>
             <section className="rounded-2xl border border-blue-100 bg-blue-50/40 p-5">
-              <h3 className="text-[16px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Lightbulb size={20} className="text-blue-600" />AI Insights</h3>
+              <h3 className="text-[16px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Lightbulb size={20} className="text-blue-600" />AI insights</h3>
               <p className="text-[16px] font-bold text-slate-900 leading-snug mb-4">{demo ? GOAL_INSIGHTS.headline : liveHeadline}</p>
               <ul className="space-y-3">
                 {(demo ? [...GOAL_INSIGHTS.items] : liveItems).map((t) => (
@@ -119,12 +119,12 @@ export default function HeadGoalAttainment() {
                   </li>
                 ))}
               </ul>
-              <Button className="w-full mt-5 !text-blue-600 !border-blue-200" href="/team">View Detailed Analysis</Button>
+              <Button className="w-full mt-5 !text-blue-600 !border-blue-200" href="/team">View analysis</Button>
             </section>
           </div>
 
-          <Card title={<span className="text-[18px]">SDR Goal Attainment</span>} action={<ViewLink href="/team">View Team</ViewLink>} className="mb-5">
-            <Table head={["SDR", "Target Meetings", "Achieved", "Attainment %", "Forecast", "Pipeline Created", "Health"]}>
+          <Card title={<span className="text-[18px]">SDR goal attainment</span>} action={<ViewLink href="/team">View team</ViewLink>} className="mb-5">
+            <Table head={["SDR", "Target meetings", "Achieved", "Attainment", "Forecast", "Pipeline created", "Health"]}>
               {rows.length === 0 && <tr><td colSpan={7} className="px-3 py-8 text-center text-[13px] text-slate-400">No SDRs with targets in this range.</td></tr>}
               {rows.map((r) => (
                 <tr key={r.name}>
@@ -141,14 +141,14 @@ export default function HeadGoalAttainment() {
           </Card>
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-3 gap-5">
-            <Card title="Why We Are Behind Target">
+            <Card title="Why we're behind target">
               {demo
                 ? <HBars labelWidth={170} valueWidth={44} rows={BEHIND_REASONS.map((r) => ({ label: r.label, value: r.pct, max: 40, display: `${r.pct}%`, color: r.color }))} />
                 : <CcEmpty title="No reasons recorded" text="Reasons appear once AEs give feedback on rejected meetings." />}
             </Card>
-            <Card title="Target Progress by Campaign">
-              <Table head={["Campaign", "Target", "Achieved", "Attainment %"]}>
-                {!demo && <tr><td colSpan={4} className="px-3 py-8 text-center text-[13px] text-slate-400">Campaign targets aren&apos;t set yet.</td></tr>}
+            <Card title="Target progress by campaign">
+              <Table head={["Campaign", "Target", "Achieved", "Attainment"]}>
+                {!demo && <tr><td colSpan={4} className="px-3 py-8 text-center text-[13px] text-slate-400">No campaign targets set yet.</td></tr>}
                 {(demo ? CAMPAIGN_TARGETS : []).map((c) => {
                   const p = Math.round((c.achieved / c.target) * 100);
                   return (

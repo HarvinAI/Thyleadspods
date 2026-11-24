@@ -56,11 +56,11 @@ function liveInsights(sdrs: TeamSdr[]): Array<{ kind: string; title: string; bod
   const out: Array<{ kind: string; title: string; body: string }> = [];
   const withTarget = sdrs.filter((s) => s.target > 0);
   const atRisk = sdrs.filter((s) => s.health === "At Risk");
-  if (atRisk.length) out.push({ kind: "down", title: `${atRisk.length} SDR${atRisk.length === 1 ? " is" : "s are"} at risk`, body: atRisk.slice(0, 3).map((s) => s.name).join(", ") + " — below 70% of their monthly goal." });
+  if (atRisk.length) out.push({ kind: "down", title: `${atRisk.length} SDR${atRisk.length === 1 ? " is" : "s are"} at risk`, body: atRisk.slice(0, 3).map((s) => s.name).join(", ") + " are below 70% of their monthly goal." });
   const top = [...withTarget].sort((a, b) => b.goalPct - a.goalPct)[0];
   if (top && top.goalPct > 0) out.push({ kind: "up", title: `${top.name.split(" ")[0]} leads the team`, body: `${top.goalPct}% of monthly goal with ${top.meetings} meeting${top.meetings === 1 ? "" : "s"} booked.` });
   const noTarget = sdrs.filter((s) => !s.target);
-  if (noTarget.length) out.push({ kind: "idea", title: `${noTarget.length} SDR${noTarget.length === 1 ? " has" : "s have"} no monthly target`, body: "Set targets in Team Settings so goal attainment can be tracked." });
+  if (noTarget.length) out.push({ kind: "idea", title: `${noTarget.length} SDR${noTarget.length === 1 ? " has" : "s have"} no monthly target`, body: "Set targets in Team settings to track goal attainment." });
   return out;
 }
 
@@ -136,8 +136,8 @@ export default function TeamPage() {
     }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setMsgBusy(false);
-    if (!r?.ok) { setFlash({ ok: false, text: j.error || "Couldn't send the message" }); return; }
-    setFlash({ ok: true, text: `Message sent to ${j.sent} ${j.sent === 1 ? "person" : "people"}` });
+    if (!r?.ok) { setFlash({ ok: false, text: j.error || "Couldn't send the message. Try again." }); return; }
+    setFlash({ ok: true, text: `Message sent to ${j.sent} ${j.sent === 1 ? "person" : "people"}.` });
     setMsgText(""); setMsgOpen(false);
   }
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
@@ -147,27 +147,27 @@ export default function TeamPage() {
     <Page>
       <PageHeader
         breadcrumb={[{ label: "Command Center", href: "/" }, { label: "Team" }]}
-        icon={Users} tone="blue" title="Team" subtitle="Manage your SDR team's performance, health and growth."
+        icon={Users} tone="blue" title="Team" subtitle="Track your SDR team's performance, health and growth."
         right={<ExportButton onClick={() => exportCsv(rows)} />}
       />
 
       <KpiRow cols={5}>
         <Kpi icon={Users} tone="blue" value={total} label="Total SDRs" delta={demo ? { value: TEAM_KPI.sdrsDelta, suffix: "", plain: "vs last month" } : undefined} sub={demo ? undefined : total ? "In your team" : "No SDRs added yet"} />
-        <Kpi icon={Target} tone="green" value={healthy} label="On Target" sub={<span><b className="text-emerald-600">{pct(healthy)}%</b> of team</span>} />
-        <Kpi icon={AlertTriangle} tone="red" value={atRisk} label="At Risk" sub={<span><b className="text-rose-600">{pct(atRisk)}%</b> of team</span>} />
-        <Kpi icon={BarChart3} tone="purple" value={`${goalAvg}%`} label="Team Goal Attainment" delta={demo ? { value: TEAM_KPI.goalDelta, suffix: "%", plain: "vs last month" } : undefined} sub={demo ? undefined : "This month"} />
-        <Kpi icon={Database} tone="blue" value={`₹${(demo ? pipelineCr || TEAM_KPI.pipelineCr : pipelineCr).toFixed(1)}Cr`} label="Pipeline Created" delta={demo ? { value: TEAM_KPI.pipelineDelta, suffix: "%", plain: "vs last month" } : undefined} sub={demo ? undefined : "This month"} />
+        <Kpi icon={Target} tone="green" value={healthy} label="On target" sub={<span><b className="text-emerald-600">{pct(healthy)}%</b> of team</span>} />
+        <Kpi icon={AlertTriangle} tone="red" value={atRisk} label="At risk" sub={<span><b className="text-rose-600">{pct(atRisk)}%</b> of team</span>} />
+        <Kpi icon={BarChart3} tone="purple" value={`${goalAvg}%`} label="Team goal attainment" delta={demo ? { value: TEAM_KPI.goalDelta, suffix: "%", plain: "vs last month" } : undefined} sub={demo ? undefined : "This month"} />
+        <Kpi icon={Database} tone="blue" value={`₹${(demo ? pipelineCr || TEAM_KPI.pipelineCr : pipelineCr).toFixed(1)}Cr`} label="Pipeline created" delta={demo ? { value: TEAM_KPI.pipelineDelta, suffix: "%", plain: "vs last month" } : undefined} sub={demo ? undefined : "This month"} />
       </KpiRow>
 
       <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1.1fr)] gap-5 mb-5 min-w-0">
         <Card
           className="@min-[820px]:col-span-2 @min-[1250px]:col-span-1"
-          title={<span className="inline-flex items-center gap-1.5">Team Performance Trend <Info size={14} className="text-slate-400" /></span>}
+          title={<span className="inline-flex items-center gap-1.5">Team performance trend <Info size={14} className="text-slate-400" /></span>}
           action={<SelectPill options={["Last 8 Weeks", "Last 4 Weeks", "Last 12 Weeks"]} value="Last 8 Weeks" />}
         >
           <ChartLegend items={[
-            { label: "Goal Attainment %", color: "#3B82F6" }, { label: "Meetings Booked", color: "#8B5CF6" },
-            { label: "AE Acceptance %", color: "#22C55E" }, { label: "Pipeline Created (₹L)", color: "#F59E0B" },
+            { label: "Goal attainment %", color: "#3B82F6" }, { label: "Meetings booked", color: "#8B5CF6" },
+            { label: "AE acceptance %", color: "#22C55E" }, { label: "Pipeline created (₹L)", color: "#F59E0B" },
           ]} />
           {demo ? (
             <div className="mt-2">
@@ -186,7 +186,7 @@ export default function TeamPage() {
           )}
         </Card>
 
-        <Card title="Team Health">
+        <Card title="Team health">
           <div className="flex items-center justify-center gap-6 flex-wrap py-3">
             <Donut size={170} thickness={24} center={total} sub={<span className="text-[14px] text-slate-600">SDRs</span>}
               segments={[{ value: healthy, color: "#22C55E" }, { value: watch, color: "#F59E0B" }, { value: atRisk, color: "#EF4444" }]} />
@@ -198,7 +198,7 @@ export default function TeamPage() {
           </div>
         </Card>
 
-        <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={17} className="text-violet-600" />AI Insights</span>} action={<ViewLink>View All</ViewLink>}>
+        <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={17} className="text-violet-600" />AI insights</span>} action={<ViewLink>View all</ViewLink>}>
           {insights.length === 0 && <EmptyNote title="No insights yet" text="Insights appear once your SDRs start booking meetings." />}
           <ul className="space-y-2.5">
             {insights.map((it) => {
@@ -221,7 +221,7 @@ export default function TeamPage() {
       <div className="min-w-0 mb-5">
         <Card bodyClassName="pt-4" className="min-w-0">
           <div className="flex items-center justify-between gap-3 mb-3">
-            <h3 className="text-[16px] font-bold text-slate-900">SDR Performance</h3>
+            <h3 className="text-[16px] font-bold text-slate-900">SDR performance</h3>
             <div className="relative">
               <button type="button" onClick={() => setCustomize((o) => !o)} className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-[13px] text-slate-700 hover:bg-slate-50">
                 <Settings2 size={14} /> Columns{hidden.size ? ` (${COLS.length - hidden.size}/${COLS.length})` : ""}
@@ -245,7 +245,7 @@ export default function TeamPage() {
             </div>
           </div>
           <div className="flex items-center gap-2.5 flex-wrap mb-3">
-            <SearchBox placeholder="Search SDRs..." value={q} onChange={setQ} className="flex-1 min-w-[200px] max-w-[360px]" />
+            <SearchBox placeholder="Search SDRs…" value={q} onChange={setQ} className="flex-1 min-w-[200px] max-w-[360px]" />
             <SelectPill options={territories} value={territory} onChange={setTerritory} width={150} />
             <SelectPill options={["All Tenures", "0–3 months", "3–6 months", "6–12 months", "12+ months"]} value={tenure} onChange={setTenure} width={140} />
             <SelectPill options={["All Health", "Healthy", "Watch", "At Risk"]} value={health} onChange={setHealth} width={130} />
@@ -254,7 +254,7 @@ export default function TeamPage() {
             <div className="mb-3 rounded-xl border border-[#F3C3AE] bg-[#FEF3EE] px-3.5 py-2.5 flex items-center gap-2 flex-wrap">
               <span className="text-[13px] font-semibold text-[#C94C1E] mr-1">{picked.length} selected</span>
               <button type="button" onClick={() => exportCsv(picked, `team-selected-${picked.length}.csv`)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Download size={13} />Export</button>
-              <button type="button" onClick={() => coachFor(picked[0].email)} title={picked.length > 1 ? `Starts with ${picked[0].name}; pick any teammate in the form` : undefined}
+              <button type="button" onClick={() => coachFor(picked[0].email)} title={picked.length > 1 ? `Starts with ${picked[0].name}. You can choose any teammate in the form.` : undefined}
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Sparkles size={13} className="text-violet-600" />Coaching plan</button>
               <button type="button" onClick={() => setMsgOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><MessageSquare size={13} />Message</button>
               <Link href="/members#monthly-targets" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Target size={13} />Set targets</Link>
@@ -307,7 +307,7 @@ export default function TeamPage() {
           <CoachingPlans mode="head" limit={5} presetMember={coachPreset || undefined} openCreate={coachOpen} onCreateHandled={() => setCoachOpen(false)} />
           <OneOnOnesCard openCreate={oneOpen} onCreateHandled={() => setOneOpen(false)} />
           {demo && (
-          <Card title="Coaching Priorities" action={<ViewLink>View All</ViewLink>}>
+          <Card title="Coaching priorities" action={<ViewLink>View all</ViewLink>}>
             <ul className="space-y-3.5">
               {(demo ? COACHING_PRIORITIES : []).map((c, i) => (
                 <li key={c.label} className="flex items-center gap-3">
@@ -320,15 +320,15 @@ export default function TeamPage() {
             </ul>
           </Card>
           )}
-          <Card title="Quick Actions" className="@min-[820px]:col-span-2 @min-[1250px]:col-span-1">
+          <Card title="Quick actions" className="@min-[820px]:col-span-2 @min-[1250px]:col-span-1">
             <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-2">
               {[
-                { icon: UserCircle, tone: "orange" as Tone, label: "Create 1:1", desc: "Schedule a check-in and invite them", onClick: () => setOneOpen(true) },
-                { icon: Sparkles, tone: "purple" as Tone, label: "Create Coaching Plan", desc: "Set a skill goal with steps", onClick: () => { setCoachPreset(""); setCoachOpen(true); } },
-                { icon: PlayCircle, tone: "blue" as Tone, label: "Review Calls", desc: "Listen to your team's call logs", href: "/dialer?tab=calls" },
-                { icon: Target, tone: "green" as Tone, label: "Adjust Targets", desc: "Monthly targets per SDR and AE", href: "/members#monthly-targets" },
-                { icon: UserPlus, tone: "teal" as Tone, label: "Assign Accounts", desc: "Use Assign to SDR on any account", href: "/accounts" },
-                { icon: BookOpen, tone: "amber" as Tone, label: "Share Best Practices", desc: "Create a template for the team", href: "/templates?new=1" },
+                { icon: UserCircle, tone: "orange" as Tone, label: "Create 1:1", desc: "Schedule a check-in with a teammate", onClick: () => setOneOpen(true) },
+                { icon: Sparkles, tone: "purple" as Tone, label: "Create coaching plan", desc: "Set a skill goal with clear steps", onClick: () => { setCoachPreset(""); setCoachOpen(true); } },
+                { icon: PlayCircle, tone: "blue" as Tone, label: "Review calls", desc: "Listen to your team's calls", href: "/dialer?tab=calls" },
+                { icon: Target, tone: "green" as Tone, label: "Adjust targets", desc: "Set monthly targets for SDRs and AEs", href: "/members#monthly-targets" },
+                { icon: UserPlus, tone: "teal" as Tone, label: "Assign accounts", desc: "Assign any account to an SDR", href: "/accounts" },
+                { icon: BookOpen, tone: "amber" as Tone, label: "Share best practices", desc: "Create a template for your team", href: "/templates?new=1" },
               ].map((a) => {
                 const Icon = a.icon;
                 const body = (

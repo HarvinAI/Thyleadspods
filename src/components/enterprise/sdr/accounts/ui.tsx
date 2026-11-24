@@ -361,7 +361,7 @@ export async function downloadCsvOrError(url: string, fileName: string): Promise
     const r = await fetch(url, { cache: "no-store" });
     if (!r.ok) {
       const j = (await r.json().catch(() => ({}))) as { error?: string };
-      return j.error || "Export failed.";
+      return j.error || "Couldn't export. Try again.";
     }
     const blob = await r.blob();
     const href = URL.createObjectURL(blob);
@@ -370,7 +370,7 @@ export async function downloadCsvOrError(url: string, fileName: string): Promise
     document.body.appendChild(a); a.click(); a.remove();
     window.setTimeout(() => URL.revokeObjectURL(href), 1000);
     return "";
-  } catch { return "Export failed."; }
+  } catch { return "Couldn't export. Try again."; }
 }
 
 export type CampaignTarget = { projectId: string; id: string; name: string; status: string };
@@ -386,7 +386,7 @@ export function CampaignModal({ targets, count, noun, onClose, onPick }: {
       {targets.length === 0 ? (
         <div className="text-[13px] text-slate-600 space-y-3">
           <p>There are no email campaigns for your clients yet. Create one from Campaigns, then add these {noun}s to it.</p>
-          <Link href="/campaigns" className="inline-flex h-10 items-center px-4 rounded-xl bg-[#C94C1E] text-white font-semibold">Go to Campaigns</Link>
+          <Link href="/campaigns" className="inline-flex h-10 items-center px-4 rounded-xl bg-[#C94C1E] text-white font-semibold">Go to campaigns</Link>
         </div>
       ) : (
         <div className="space-y-3">

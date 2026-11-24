@@ -57,11 +57,11 @@ const EMPTY: Resp = {
 };
 
 const TABS: Array<{ key: string; label: string }> = [
-  { key: "all", label: "All Leads" },
+  { key: "all", label: "All leads" },
   { key: "engaged", label: "Engaged" },
   { key: "interested", label: "Interested" },
-  { key: "not_interested", label: "Not Interested" },
-  { key: "meeting", label: "Meeting Booked" },
+  { key: "not_interested", label: "Not interested" },
+  { key: "meeting", label: "Meeting booked" },
 ];
 
 const STATUS_STYLE: Record<Status, string> = {
@@ -121,7 +121,7 @@ function MoreFilters({ location, setLocation, locations, hasPhone, setHasPhone, 
       <button type="button" onClick={() => setOpen((o) => !o)}
         className={cx("inline-flex items-center gap-2 h-[52px] px-3.5 rounded-xl border bg-white text-[13px] font-semibold whitespace-nowrap",
           active ? "border-[#F3C3AE] text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
-        <Filter size={15} /> More Filters{active ? ` (${active})` : ""}
+        <Filter size={15} /> More filters{active ? ` (${active})` : ""}
       </button>
       {open && (
         <div className="absolute right-0 @min-[820px]:left-0 @min-[820px]:right-auto z-40 mt-2 w-[290px] bg-white border border-slate-200 rounded-xl shadow-lg p-4 space-y-3.5">
@@ -218,11 +218,11 @@ export default function SdrLeads() {
       .then(async (r) => {
         const j = await r.json().catch(() => null);
         if (cancelled) return;
-        if (!r.ok || !j) { say(false, j?.error || "Could not load your leads."); return; }
+        if (!r.ok || !j) { say(false, j?.error || "Couldn't load your leads. Try again."); return; }
         setData(j as Resp);
         if ((j as Resp).page !== page) setPage((j as Resp).page);
       })
-      .catch(() => { if (!cancelled) say(false, "Could not load your leads."); })
+      .catch(() => { if (!cancelled) say(false, "Couldn't load your leads. Try again."); })
       .finally(() => { if (!cancelled) { setDoneKey(key); setLoaded(true); } });
     return () => { cancelled = true; };
   }, [actor, query, tick, say, page]);
@@ -246,9 +246,9 @@ export default function SdrLeads() {
   const accountHref = (l: Lead) => `/accounts/${encodeURIComponent(l.accountDomain)}${l.projectId ? `?p=${encodeURIComponent(l.projectId)}` : ""}`;
 
   async function copyEmail(l: Lead) {
-    if (!l.email) { say(false, "This lead has no email."); return; }
+    if (!l.email) { say(false, "This lead has no email address."); return; }
     try { await navigator.clipboard.writeText(l.email); say(true, `Copied ${l.email}`); }
-    catch { say(false, "Could not copy to the clipboard."); }
+    catch { say(false, "Couldn't copy to the clipboard."); }
   }
 
   function call(l: Lead) {
@@ -272,7 +272,7 @@ export default function SdrLeads() {
       body: JSON.stringify({ actor, projectId: t.projectId, emails: mine.map((l) => l.email), smartleadCampaignId: t.id, campaignName: t.name }),
     }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r?.ok) { say(false, j.error || "Could not add these leads to the campaign."); return; }
+    if (!r?.ok) { say(false, j.error || "Couldn't add these leads to the campaign."); return; }
     setModal("");
     setChecked(new Map());
     const skipped = campaignLeads.length - mine.length;
@@ -309,7 +309,7 @@ export default function SdrLeads() {
       <div className="flex flex-wrap @min-[1000px]:flex-nowrap items-start justify-between gap-x-6 gap-y-3 mb-5">
         <div className="min-w-0 flex-1">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Leads</h1>
-          <p className="text-[15px] text-slate-500 mt-1">{headMode ? "Every lead across your SDR workspaces. Filter by SDR, track engagement and see what's moving to meetings." : "All your leads in one place. Track engagement, manage outreach, and move them to meetings."}</p>
+          <p className="text-[15px] text-slate-500 mt-1">{headMode ? "Every lead across your team, with engagement and progress toward meetings." : "Track engagement and move every lead from first touch to a booked meeting."}</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
           <RangePicker preset={preset} range={range} onChange={({ preset: p, range: r }) => { setPreset(p); setRange(r || resolveRange(p)); setPage(1); }} />
@@ -317,11 +317,11 @@ export default function SdrLeads() {
             className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50">
             <Upload size={16} /> Import Leads
           </button>
-          <SplitButton label="Add Lead" icon={<Plus size={17} />} onMain={() => setModal("single")}
+          <SplitButton label="Add lead" icon={<Plus size={17} />} onMain={() => setModal("single")}
             items={[
-              { label: "Add a single lead", icon: Plus, onClick: () => setModal("single") },
+              { label: "Add one lead", icon: Plus, onClick: () => setModal("single") },
               { label: "Import CSV / Excel", icon: Upload, onClick: () => setModal("import") },
-              { label: "Find leads in My Accounts", icon: Building2, onClick: () => router.push("/accounts") },
+              { label: "Find leads in your accounts", icon: Building2, onClick: () => router.push("/accounts") },
             ]} />
           <HeadCorner />
         </div>
@@ -330,17 +330,17 @@ export default function SdrLeads() {
       {!live && loaded && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">
           <Info size={15} className="shrink-0" />
-          <span className="flex-1 min-w-[200px]">You have no leads yet, so this is sample data. Import leads or add one to start working real contacts.</span>
+          <span className="flex-1 min-w-[200px]">You don&apos;t have any leads yet, so you&apos;re viewing sample data. Import or add leads to start working real contacts.</span>
           <button type="button" onClick={() => setModal("import")} className="font-semibold underline underline-offset-2">Import leads</button>
         </div>
       )}
 
       <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
-        <StatCard icon={Users} tile="bg-orange-50 text-[#C94C1E]" value={st.total.value} label="Total Leads" stat={st.total} active={false} onClick={() => pickTab("all")} />
-        <StatCard icon={Target} tile="bg-emerald-50 text-emerald-600" value={st.engaged.value} label="Engaged Leads" stat={st.engaged} active={tab === "engaged"} onClick={() => pickTab(tab === "engaged" ? "all" : "engaged")} />
-        <StatCard icon={UserCheck} tile="bg-blue-50 text-blue-600" value={st.interested.value} label="Interested Leads" stat={st.interested} active={tab === "interested"} onClick={() => pickTab(tab === "interested" ? "all" : "interested")} />
-        <StatCard icon={Ban} tile="bg-rose-50 text-rose-500" value={st.notInterested.value} label="Not Interested" stat={st.notInterested} invert active={tab === "not_interested"} onClick={() => pickTab(tab === "not_interested" ? "all" : "not_interested")} />
-        <StatCard icon={CalendarDays} tile="bg-blue-50 text-blue-600" value={st.meetings.value} label="Converted to Meetings" stat={st.meetings} active={tab === "meeting"} onClick={() => pickTab(tab === "meeting" ? "all" : "meeting")} />
+        <StatCard icon={Users} tile="bg-orange-50 text-[#C94C1E]" value={st.total.value} label="Total leads" stat={st.total} active={false} onClick={() => pickTab("all")} />
+        <StatCard icon={Target} tile="bg-emerald-50 text-emerald-600" value={st.engaged.value} label="Engaged leads" stat={st.engaged} active={tab === "engaged"} onClick={() => pickTab(tab === "engaged" ? "all" : "engaged")} />
+        <StatCard icon={UserCheck} tile="bg-blue-50 text-blue-600" value={st.interested.value} label="Interested leads" stat={st.interested} active={tab === "interested"} onClick={() => pickTab(tab === "interested" ? "all" : "interested")} />
+        <StatCard icon={Ban} tile="bg-rose-50 text-rose-500" value={st.notInterested.value} label="Not interested" stat={st.notInterested} invert active={tab === "not_interested"} onClick={() => pickTab(tab === "not_interested" ? "all" : "not_interested")} />
+        <StatCard icon={CalendarDays} tile="bg-blue-50 text-blue-600" value={st.meetings.value} label="Converted to meetings" stat={st.meetings} active={tab === "meeting"} onClick={() => pickTab(tab === "meeting" ? "all" : "meeting")} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5 mb-4">
@@ -357,18 +357,18 @@ export default function SdrLeads() {
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5">
           <label className="flex items-center gap-2 h-[52px] px-3.5 rounded-xl border border-slate-200 bg-white grow basis-[300px] min-w-[260px] max-w-[460px] focus-within:border-[#C94C1E]">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-slate-400 shrink-0"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads by name, account, title..."
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, account or title"
               className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
             {q && <button type="button" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700" aria-label="Clear search"><X size={14} /></button>}
           </label>
           <LabeledSelect label="Account" value={account} options={data.options.account} onChange={reset(setAccount)} width={136} searchable />
           <LabeledSelect label="Industry" value={industry} options={data.options.industry} onChange={reset(setIndustry)} width={124} />
-          <LabeledSelect label="Lead Status" value={status} options={data.options.status} onChange={reset(setStatus)} width={128} />
+          <LabeledSelect label="Lead status" value={status} options={data.options.status} onChange={reset(setStatus)} width={128} />
           <LabeledSelect label="Source" value={source} options={data.options.source} onChange={reset(setSource)} width={116} />
           {data.head && data.projects.length > 1 && (
             <LabeledSelect label="SDR" value={workspace} allLabel="All SDRs" options={data.projects.map((p) => ({ value: p.id, label: p.clientName }))} onChange={reset(setWorkspace)} width={136} />
           )}
-          <LabeledSelect label="Assigned To" value={owner} options={ownerOptions} onChange={reset(setOwner)} allLabel="Everyone" width={128} />
+          <LabeledSelect label="Assigned to" value={owner} options={ownerOptions} onChange={reset(setOwner)} allLabel="Everyone" width={128} />
           <MoreFilters location={location} setLocation={reset(setLocation)} locations={data.options.location}
             hasPhone={hasPhone} setHasPhone={reset(setHasPhone)} hasLinkedin={hasLinkedin} setHasLinkedin={reset(setHasLinkedin)}
             inCampaign={inCampaign} setInCampaign={reset(setInCampaign)} />
@@ -402,7 +402,7 @@ export default function SdrLeads() {
                   <input type="checkbox" className="w-4 h-4 accent-[#C94C1E] align-middle" checked={allOnPage} aria-label="Select page"
                     onChange={(e) => setChecked((p) => { const n = new Map(p); for (const r of rows) { if (e.target.checked) n.set(r.id, r); else n.delete(r.id); } return n; })} />
                 </th>
-                {["Lead Name", "Account Name", "Title", "Company", "Industry", "Location", "LinkedIn", "Email", "Phone", "Status", "Owner"].map((h) => (
+                {["Lead name", "Account name", "Title", "Company", "Industry", "Location", "LinkedIn", "Email", "Phone", "Status", "Owner"].map((h) => (
                   <th key={h} className="px-3 py-3 font-semibold whitespace-nowrap">{h}</th>
                 ))}
                 <th className="px-3 py-3 font-semibold text-center">Actions</th>
@@ -415,14 +415,14 @@ export default function SdrLeads() {
               {loaded && rows.length === 0 && live && data.stats.total.value === 0 && (
                 <tr><td colSpan={13} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No leads yet</p>
-                  <p className="text-[13px] text-slate-500 mt-1">Import your leads or add one to start working real contacts.</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Import or add leads to start working real contacts.</p>
                   <button type="button" onClick={() => setModal("import")} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Import leads</button>
                 </td></tr>
               )}
               {loaded && rows.length === 0 && !(live && data.stats.total.value === 0) && (
                 <tr><td colSpan={13} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No leads match these filters</p>
-                  <p className="text-[13px] text-slate-500 mt-1">{owner === "me" ? "Showing leads assigned to you. " : ""}Try a different search or <button type="button" onClick={clearAll} className="text-[#C94C1E] font-semibold">clear all filters</button>.</p>
+                  <p className="text-[13px] text-slate-500 mt-1">{owner === "me" ? "Showing leads assigned to you. " : ""}Try another search or <button type="button" onClick={clearAll} className="text-[#C94C1E] font-semibold">clear all filters</button>.</p>
                 </td></tr>
               )}
               {rows.map((l) => (
@@ -473,7 +473,7 @@ export default function SdrLeads() {
                   <td className="px-3 py-3 text-center">
                     <KebabMenu trigger={<Ellipsis size={18} />} items={[
                       { label: "View account", icon: Building2, onClick: () => router.push(accountHref(l)), hidden: !l.accountDomain },
-                      { label: "Email", icon: Mail, onClick: () => { if (l.email) window.location.href = `mailto:${l.email}`; else say(false, "This lead has no email."); } },
+                      { label: "Email", icon: Mail, onClick: () => { if (l.email) window.location.href = `mailto:${l.email}`; else say(false, "This lead has no email address."); } },
                       { label: "Call", icon: Phone, onClick: () => call(l) },
                       ...(canCampaign ? [{ label: "Add to campaign", icon: Send, onClick: () => openCampaign([l]) }] : []),
                       { label: "Copy email", icon: Copy, onClick: () => copyEmail(l) },
@@ -527,7 +527,7 @@ function ImportLeadsModal({ actor, projects, onClose, onDone, head = false }: { 
     const r = await fetch("/api/sdr/leads/upload", { method: "POST", body: fd }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setUploading(false);
-    if (!r?.ok) { setErr(j.error || "Upload failed."); return; }
+    if (!r?.ok) { setErr(j.error || "Upload failed. Try again."); return; }
     const msg = `Imported ${j.uploaded ?? 0} lead${j.uploaded === 1 ? "" : "s"}${j.rejectedMandatory ? `, ${j.rejectedMandatory} missing required fields` : ""}.`;
     setFlash(msg);
     onDone(msg);
@@ -543,7 +543,7 @@ function ImportLeadsModal({ actor, projects, onClose, onDone, head = false }: { 
 
   return (
     <Modal title="Import leads" subtitle={head ? "Choose which SDR workspace these leads are for. You'll set the format and match your columns next." : "Choose which client these leads are for. You'll set the format and match your columns next."} onClose={onClose}
-      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => { if (projects.length === 0) { setErr(head ? "No SDR workspaces yet. Add SDRs from Team Settings first." : "No client is assigned to you yet. Ask your SDR Head to assign one."); return; } if (!projectId) { setErr(head ? "Choose which SDR workspace these leads are for." : "Choose which client these leads are for."); return; } setOpened(true); }} busy={false}>Continue</PrimaryBtn></>}>
+      footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => { if (projects.length === 0) { setErr(head ? "No SDR workspaces yet. Add SDRs in Team settings first." : "No client is assigned to you yet. Ask your SDR head to assign one."); return; } if (!projectId) { setErr(head ? "Choose which SDR workspace these leads are for." : "Choose which client these leads are for."); return; } setOpened(true); }} busy={false}>Continue</PrimaryBtn></>}>
       <div className="space-y-4">
         <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} label={head ? "SDR workspace" : "Client"} />
         {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
@@ -562,7 +562,7 @@ function AddLeadModal({ actor, projects, onClose, onDone, head = false }: { acto
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
     setErr("");
-    if (projects.length === 0) { setErr(head ? "No SDR workspaces yet. Add SDRs from Team Settings first." : "No client is assigned to you yet. Ask your SDR Head to assign one."); return; }
+    if (projects.length === 0) { setErr(head ? "No SDR workspaces yet. Add SDRs in Team settings first." : "No client is assigned to you yet. Ask your SDR head to assign one."); return; }
     if (!projectId) { setErr(head ? "Choose which SDR workspace this lead is for." : "Choose which client this lead is for."); return; }
     if (!f.firstName.trim() && !f.lastName.trim()) { setErr("Enter the lead's name."); return; }
     if (!f.email.trim() && !f.linkedin.trim()) { setErr("Add a work email or a LinkedIn profile."); return; }
@@ -573,7 +573,7 @@ function AddLeadModal({ actor, projects, onClose, onDone, head = false }: { acto
     }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
-    if (!r?.ok) { setErr(j.error || "Could not add the lead."); return; }
+    if (!r?.ok) { setErr(j.error || "Couldn't add the lead. Try again."); return; }
     onDone(`${`${f.firstName} ${f.lastName}`.trim()} added to your leads.`);
   }
 

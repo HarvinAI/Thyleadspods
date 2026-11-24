@@ -11,7 +11,7 @@ type Member = { id: string; name: string; email: string; role: string; status: s
 type Pending = { id: string; name: string; email: string; createdAt?: string };
 
 const ROLES: Array<{ value: "sdr" | "ent_admin"; label: string; sub: string }> = [
-  { value: "sdr", label: "Member", sub: "Sees the companies you assign them, with their signals" },
+  { value: "sdr", label: "Member", sub: "Sees assigned companies and their signals" },
   { value: "ent_admin", label: "Admin", sub: "Builds lists, assigns companies and manages the team" },
 ];
 const roleOf = (m: Member): "sdr" | "ent_admin" => (m.entRole === "ent_admin" ? "ent_admin" : "sdr");
@@ -68,17 +68,17 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
 
   async function sendInvite(again?: Member) {
     const payload = { actor: actorEmail, role: again ? roleOf(again) : form.role, name: (again ? again.name : form.name).trim(), email: (again ? again.email : form.email).trim().toLowerCase() };
-    if (!payload.email) { setInviteErr("Enter an email address"); return; }
+    if (!payload.email) { setInviteErr("Enter an email address."); return; }
     if (again) setBusy(again.id); else setInviteBusy(true);
     setInviteErr("");
     try {
       const r = await fetch("/api/enterprise/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { if (again) flash("error", j.error || "Couldn't resend the invite"); else setInviteErr(j.error || "Couldn't send the invite"); return; }
-      flash("good", again ? `Invite sent again to ${payload.email}` : `Invite sent to ${payload.email}`);
+      if (!r.ok) { if (again) flash("error", j.error || "Couldn't resend the invite. Try again."); else setInviteErr(j.error || "Couldn't send the invite. Try again."); return; }
+      flash("good", again ? `Invite resent to ${payload.email}.` : `Invite sent to ${payload.email}.`);
       if (!again) { setInvite(false); setForm({ name: "", email: "", role: "sdr" }); }
       void load();
-    } catch { if (again) flash("error", "Network error, try again"); else setInviteErr("Network error, try again"); }
+    } catch { if (again) flash("error", "Couldn't connect. Try again."); else setInviteErr("Couldn't connect. Try again."); }
     finally { setBusy(""); setInviteBusy(false); }
   }
 
@@ -88,10 +88,10 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
     try {
       const r = await fetch("/api/enterprise/invite", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, email: m.email, entRole }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { flash("error", j.error || "Couldn't change their role"); return; }
+      if (!r.ok) { flash("error", j.error || "Couldn't change this role. Try again."); return; }
       setMembers((prev) => (prev || []).map((x) => (x.id === m.id ? { ...x, entRole } : x)));
-      flash("good", `${m.name || m.email} is now ${entRole === "ent_admin" ? "an Admin" : "a Member"}`);
-    } catch { flash("error", "Network error, try again"); } finally { setBusy(""); }
+      flash("good", `${m.name || m.email} is now ${entRole === "ent_admin" ? "an Admin" : "a Member"}.`);
+    } catch { flash("error", "Couldn't connect. Try again."); } finally { setBusy(""); }
   }
 
   async function decide(p: Pending, action: "approve" | "reject") {
@@ -99,7 +99,7 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
     try {
       const r = await fetch("/api/auth/approvals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requester: actorEmail, email: p.email, action }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) flash("error", j.error || `Couldn't ${action} that request`);
+      if (!r.ok) flash("error", j.error || `Couldn't ${action} this request. Try again.`);
       else { setPending((prev) => prev.filter((x) => x.id !== p.id)); void load(); }
     } finally { setBusy(""); }
   }
@@ -115,11 +115,11 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
         r = await del(self.id);
         j = await r.json().catch(() => ({}));
       }
-      if (!r.ok) { flash("error", j.error || "Couldn't remove that person"); return; }
+      if (!r.ok) { flash("error", j.error || "Couldn't remove this member. Try again."); return; }
       setMembers((prev) => (prev || []).filter((x) => x.id !== m.id));
       setConfirm(null);
-      flash("good", `${m.name || m.email} has been removed`);
-    } catch { flash("error", "Network error, try again"); } finally { setBusy(""); }
+      flash("good", `${m.name || m.email} was removed.`);
+    } catch { flash("error", "Couldn't connect. Try again."); } finally { setBusy(""); }
   }
 
   const rows = members || [];
@@ -130,8 +130,8 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
       <div className="px-8 pt-6 pb-10 max-w-[1680px] space-y-4">
         <div className="flex items-start justify-between gap-4 flex-wrap pb-2">
           <div className="min-w-0">
-            <h1 className="text-[22px] leading-tight font-semibold text-slate-900 tracking-tight">Team Settings</h1>
-            <p className="text-[13px] text-slate-500 mt-1">Admins build lists and assign companies. Members work the companies assigned to them.</p>
+            <h1 className="text-[22px] leading-tight font-semibold text-slate-900 tracking-tight">Team settings</h1>
+            <p className="text-[13px] text-slate-500 mt-1">Invite teammates, assign roles and control who builds lists and who works accounts.</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button type="button" onClick={() => { setInviteErr(""); setInvite(true); }} className={BTN_PRIMARY}><Plus size={13} />Invite people</button>
@@ -142,7 +142,7 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
         {toast && <Notice tone={toast.kind}>{toast.text}</Notice>}
 
         {pending.length > 0 && (
-          <Section title="Requests to join" meta={`${pending.length} waiting`} flush>
+          <Section title="Requests to join" meta={`${pending.length} pending`} flush>
             <ul className="divide-y divide-slate-100">
               {pending.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 px-5 h-[60px]">
@@ -164,8 +164,8 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
             <div className="p-5 space-y-2" aria-busy>{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-10 rounded-md skln" />)}</div>
           ) : rows.length === 0 ? (
             <div className="px-5 py-12 text-center">
-              <p className="text-[13px] text-slate-700">It&apos;s just you so far</p>
-              <p className="mt-1 text-[12.5px] text-slate-500">Invite your colleagues to build lists with you.</p>
+              <p className="text-[13px] text-slate-700">No teammates yet</p>
+              <p className="mt-1 text-[12.5px] text-slate-500">Invite colleagues to build lists with you.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -196,9 +196,9 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
                         <td className="px-3 text-slate-700">
                           {self ? "Admin" : (
                             <select value={legacy(m) ? "ae" : roleOf(m)} disabled={busy === m.id} onChange={(e) => void changeRole(m, e.target.value as "sdr" | "ent_admin")}
-                              aria-label={`Role for ${m.name || m.email}`} title={legacy(m) ? "Account Executive is an old role. Pick Member or Admin to give them access." : undefined}
+                              aria-label={`Role for ${m.name || m.email}`} title={legacy(m) ? "Account Executive is a legacy role. Choose Member or Admin to restore access." : undefined}
                               className={cx(FIELD, "h-8 pr-7", legacy(m) && "text-amber-700")}>
-                              {legacy(m) && <option value="ae" disabled>Account Executive (old role)</option>}
+                              {legacy(m) && <option value="ae" disabled>Account Executive (legacy)</option>}
                               {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                             </select>
                           )}
@@ -247,7 +247,7 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
                 ))}
               </div>
             </fieldset>
-            <p className="text-[12.5px] text-slate-500">They get an email with a link to set up their account.</p>
+            <p className="text-[12.5px] text-slate-500">They&apos;ll receive an email with a link to set up their account.</p>
             {inviteErr && <Notice tone="error">{inviteErr}</Notice>}
           </div>
           <div className="mt-5 flex justify-end gap-2">
@@ -259,7 +259,7 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
 
       {confirm && (
         <Modal title={`Remove ${confirm.name || confirm.email}?`} onClose={() => setConfirm(null)}>
-          <p className="text-[13px] text-slate-600">They lose access to this workspace straight away. Anything they own, like lists and saved profiles, moves to you.</p>
+          <p className="text-[13px] text-slate-600">They lose access to this workspace immediately. Anything they own, such as lists and saved profiles, transfers to you.</p>
           <div className="mt-5 flex justify-end gap-2">
             <button type="button" onClick={() => setConfirm(null)} className={BTN}>Cancel</button>
             <button type="button" disabled={busy === confirm.id} onClick={() => void remove(confirm)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-rose-600 text-white text-[12.5px] font-medium hover:bg-rose-700 disabled:opacity-50">Remove</button>

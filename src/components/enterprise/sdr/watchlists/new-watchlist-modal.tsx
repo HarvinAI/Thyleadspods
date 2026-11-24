@@ -24,7 +24,7 @@ export default function NewWatchlistModal({ actor, onClose, onCreated, initial }
   }
 
   async function create() {
-    if (!name.trim()) { setError("Give the watchlist a name."); return; }
+    if (!name.trim()) { setError("Enter a name for the watchlist."); return; }
     setSaving(true);
     setError("");
     try {
@@ -32,11 +32,11 @@ export default function NewWatchlistModal({ actor, onClose, onCreated, initial }
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor, name: name.trim(), description: description.trim(), refs: Array.from(picked.keys()) }),
       });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't create the watchlist"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't create the watchlist. Try again."));
       const j = await r.json();
       onCreated(String(j.id), name.trim());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't create the watchlist");
+      setError(e instanceof Error ? e.message : "Couldn't create the watchlist. Try again.");
     } finally {
       setSaving(false);
     }
@@ -45,8 +45,8 @@ export default function NewWatchlistModal({ actor, onClose, onCreated, initial }
   const chips = Array.from(picked.values());
   return (
     <Modal
-      title="New Watchlist"
-      subtitle="Group target accounts so you can find their decision makers and run outreach."
+      title="New watchlist"
+      subtitle="Group target accounts to find their decision makers and run outreach."
       onClose={onClose}
       width={720}
       footer={(
@@ -62,7 +62,7 @@ export default function NewWatchlistModal({ actor, onClose, onCreated, initial }
       <div className="grid gap-4">
         <label className="grid gap-1.5">
           <span className="text-[12.5px] font-semibold text-slate-700">Name</span>
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="e.g. SaaS & Fintech Watch"
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="e.g. SaaS and fintech accounts"
             className="h-10 px-3.5 rounded-xl border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
         </label>
         <label className="grid gap-1.5">

@@ -522,7 +522,7 @@ export function Td({ children, className }: { children?: ReactNode; className?: 
   return <td className={cx("px-3 py-2.5 text-slate-700 whitespace-nowrap", className)}>{children}</td>;
 }
 
-export function Insights({ title = "AI Insights", headline, items, action, tone = "blue" }: {
+export function Insights({ title = "AI insights", headline, items, action, tone = "blue" }: {
   title?: string; headline?: ReactNode; items: Array<{ icon?: LucideIcon; tone?: Tone; title: ReactNode; body?: ReactNode }>; action?: ReactNode; tone?: Tone;
 }) {
   return (
@@ -552,7 +552,7 @@ export function Insights({ title = "AI Insights", headline, items, action, tone 
   );
 }
 
-export function DemoNote({ children = "Demo data — this panel is not connected yet." }: { children?: ReactNode }) {
+export function DemoNote({ children = "Sample data. This panel isn't connected yet." }: { children?: ReactNode }) {
   return <p className="mt-2 text-[10.5px] font-semibold uppercase tracking-wider text-amber-600/80">{children}</p>;
 }
 

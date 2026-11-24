@@ -31,7 +31,7 @@ export function BigAvatar({ name, url, size }: { name: string; url?: string; siz
 }
 
 function Label({ children, optional }: { children: React.ReactNode; optional?: boolean }) {
-  return <span className="block text-[14px] font-semibold text-slate-800 mb-2">{children}{optional && <span className="font-normal text-slate-500"> (Optional)</span>}</span>;
+  return <span className="block text-[14px] font-semibold text-slate-800 mb-2">{children}{optional && <span className="font-normal text-slate-500"> (optional)</span>}</span>;
 }
 
 export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }: {
@@ -60,10 +60,10 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
     try {
       const r = await fetch("/api/sdr/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast("err", j.error || "Couldn't save your changes"); return false; }
+      if (!r.ok) { toast("err", j.error || "Couldn't save your changes. Try again."); return false; }
       return true;
     } catch {
-      toast("err", "Network error — nothing was saved");
+      toast("err", "Network error. Nothing was saved.");
       return false;
     }
   }
@@ -71,7 +71,7 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
   async function save() {
     const e: Partial<Record<keyof Draft, string>> = {};
     if (!draft.name.trim()) e.name = "Enter your full name";
-    if (draft.phone.trim() && !/^[0-9 ()-]{4,20}$/.test(draft.phone.trim())) e.phone = "Use digits only (spaces and dashes are fine)";
+    if (draft.phone.trim() && !/^[0-9 ()-]{4,20}$/.test(draft.phone.trim())) e.phone = "Use digits only. Spaces and dashes are allowed.";
     setErrors(e);
     if (Object.keys(e).length) return;
     setSaving(true);
@@ -81,23 +81,23 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
     if (!ok) return;
     onSaved(body);
     if (user && !readOnly && body.name !== user.name && user.email.toLowerCase() === profile.email.toLowerCase()) setUser({ ...user, name: body.name });
-    toast("ok", "Profile saved");
+    toast("ok", "Profile saved.");
   }
 
   async function pickPhoto(file: File | undefined) {
     if (!file) return;
-    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) { toast("err", "Choose a JPG or PNG image"); return; }
-    if (file.size > 2 * 1024 * 1024) { toast("err", "That image is larger than 2MB"); return; }
+    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) { toast("err", "Choose a JPG or PNG image."); return; }
+    if (file.size > 2 * 1024 * 1024) { toast("err", "That image is larger than 2 MB."); return; }
     setPhotoBusy(true);
     try {
       const url = await squareDataUrl(file);
       if (await patch({ avatarUrl: url })) {
         onSaved({ avatarUrl: url });
         if (user && user.email.toLowerCase() === profile.email.toLowerCase()) setUser({ ...user, avatarUrl: url });
-        toast("ok", "Profile photo updated");
+        toast("ok", "Profile photo updated.");
       }
     } catch {
-      toast("err", "Couldn't read that image");
+      toast("err", "Couldn't read that image. Try another file.");
     } finally {
       setPhotoBusy(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -109,16 +109,16 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
     if (await patch({ avatarUrl: "" })) {
       onSaved({ avatarUrl: "" });
       if (user && user.email.toLowerCase() === profile.email.toLowerCase()) setUser({ ...user, avatarUrl: "" });
-      toast("ok", "Profile photo removed");
+      toast("ok", "Profile photo removed.");
     }
     setPhotoBusy(false);
   }
 
   async function savePref(key: "language" | "dateFormat", value: string) {
-    if (readOnly) { toast("err", "Preferences can only be changed by the SDR themselves"); return; }
+    if (readOnly) { toast("err", "Only the SDR can change these preferences."); return; }
     const prev = prefs[key];
     setPrefs((p) => ({ ...p, [key]: value }));
-    if (await patch({ [key]: value })) { onSaved({ [key]: value }); toast("ok", "Preferences saved"); }
+    if (await patch({ [key]: value })) { onSaved({ [key]: value }); toast("ok", "Preferences saved."); }
     else setPrefs((p) => ({ ...p, [key]: prev }));
   }
 
@@ -130,11 +130,11 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
   return (
     <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-5 items-start">
       <section className={cx(card, "px-7 py-6")}>
-        <h2 className="text-[22px] font-bold text-slate-900">Personal Information</h2>
-        <p className="text-[14.5px] text-slate-500 mt-1">Update your basic details and how you appear on Harvin.</p>
+        <h2 className="text-[22px] font-bold text-slate-900">Personal information</h2>
+        <p className="text-[14.5px] text-slate-500 mt-1">Update your details and how you appear in Harvin.</p>
 
         <div className="mt-6">
-          <Label>Profile Picture</Label>
+          <Label>Profile photo</Label>
           <div className="flex items-center gap-5">
             <BigAvatar name={previewName} url={profile.avatarUrl} size={80} />
             <div>
@@ -147,7 +147,7 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
                   <button type="button" disabled={photoBusy} onClick={removePhoto} className="h-10 px-3 rounded-xl text-[13.5px] font-semibold text-slate-500 hover:text-rose-600">Remove</button>
                 )}
               </div>
-              <p className="text-[12.5px] text-slate-500 mt-1.5">JPG, PNG up to 2MB</p>
+              <p className="text-[12.5px] text-slate-500 mt-1.5">JPG or PNG, up to 2 MB</p>
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void pickPhoto(e.target.files?.[0])} />
             </div>
           </div>
@@ -155,13 +155,13 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
 
         <div className="@container mt-6 grid grid-cols-1 @min-[560px]:grid-cols-2 gap-x-6 gap-y-5">
           <label className="block">
-            <Label>Full Name</Label>
+            <Label>Full name</Label>
             <input ref={nameRef} value={draft.name} disabled={readOnly} onChange={(e) => set("name", e.target.value.slice(0, 80))}
               className={cx(inputCls, errors.name ? "border-rose-400" : "border-slate-200")} />
             <ErrorText>{errors.name}</ErrorText>
           </label>
           <label className="block">
-            <Label>Email Address</Label>
+            <Label>Email address</Label>
             <input value={profile.email} readOnly disabled className={cx(inputCls, "border-slate-200")} title="Your sign-in email can't be changed here" />
           </label>
           <div>
@@ -169,7 +169,7 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
             <div className={cx(inputCls, "border-slate-200 bg-slate-50 text-slate-600 flex items-center")} title="Your role is set by your workspace admin">SDR</div>
           </div>
           <div>
-            <Label>Phone Number</Label>
+            <Label>Phone number</Label>
             <div className="flex gap-2">
               <Dropdown value={draft.phoneCountry} onChange={(v) => set("phoneCountry", v)} className="w-[118px] shrink-0"
                 options={COUNTRY_CODES.map((c) => ({ value: c.code, label: `${c.flag} ${c.code}` }))}
@@ -180,11 +180,11 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
             <ErrorText>{errors.phone}</ErrorText>
           </div>
           <div>
-            <Label>Time Zone</Label>
+            <Label>Time zone</Label>
             <Dropdown value={draft.timezone} onChange={(v) => set("timezone", v)} options={tzOptions.map((t) => ({ value: t, label: t }))} placeholder="Select your time zone" />
           </div>
           <label className="block">
-            <Label optional>Job Title</Label>
+            <Label optional>Job title</Label>
             <input value={draft.jobTitle} disabled={readOnly} onChange={(e) => set("jobTitle", e.target.value.slice(0, 80))} placeholder="Sales Development Representative"
               className={cx(inputCls, "border-slate-200")} />
           </label>
@@ -196,7 +196,7 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
         </div>
 
         <label className="block mt-5">
-          <Label optional>About Me</Label>
+          <Label optional>About me</Label>
           <textarea value={draft.about} disabled={readOnly} rows={3} maxLength={ABOUT_MAX} onChange={(e) => set("about", e.target.value.slice(0, ABOUT_MAX))}
             placeholder="A line or two about you and what you focus on"
             className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] resize-y disabled:bg-slate-50" />
@@ -209,14 +209,14 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
             {saving && <Loader2 size={16} className="animate-spin" />}Save Changes
           </button>
           {dirty && !saving && <button type="button" onClick={() => { setDraft(base); setErrors({}); }} className="h-11 px-4 rounded-xl text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">Discard</button>}
-          {readOnly && <span className="text-[12.5px] text-slate-500">You&apos;re viewing this SDR&apos;s workspace — profile edits are disabled.</span>}
+          {readOnly && <span className="text-[12.5px] text-slate-500">You&apos;re viewing this SDR&apos;s workspace, so profile editing is turned off.</span>}
         </div>
       </section>
 
       <div className="space-y-5 min-w-0">
         <section className={cx(card, "px-6 py-6")}>
-          <h2 className="text-[20px] font-bold text-slate-900">Profile Preview</h2>
-          <p className="text-[13.5px] text-slate-500 mt-1 flex items-center gap-1.5"><Eye size={15} />This is how you appear to your team on Harvin.</p>
+          <h2 className="text-[20px] font-bold text-slate-900">Profile preview</h2>
+          <p className="text-[13.5px] text-slate-500 mt-1 flex items-center gap-1.5"><Eye size={15} />This is how your team sees you in Harvin.</p>
           <div className="@container mt-4 rounded-2xl border border-slate-200 bg-slate-50/40 p-5">
             <div className="flex items-start gap-4">
               <span className="hidden @min-[300px]:block"><BigAvatar name={previewName} url={profile.avatarUrl} size={80} /></span>
@@ -242,7 +242,7 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
 
         <section className={cx(card, "px-6 py-6")}>
           <h2 className="text-[20px] font-bold text-slate-900">Preferences</h2>
-          <p className="text-[13.5px] text-slate-500 mt-1">Set your preferences for a better experience.</p>
+          <p className="text-[13.5px] text-slate-500 mt-1">Choose your language and date format.</p>
           <div className="@container mt-5 space-y-4">
             <div className="grid grid-cols-1 @min-[380px]:grid-cols-[150px_minmax(0,1fr)] items-center gap-3">
               <span className="flex items-center gap-3 text-[14px] font-medium text-slate-800">
@@ -252,7 +252,7 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
             </div>
             <div className="grid grid-cols-1 @min-[380px]:grid-cols-[150px_minmax(0,1fr)] items-center gap-3">
               <span className="flex items-center gap-3 text-[14px] font-medium text-slate-800">
-                <span className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-600"><CalendarDays size={17} /></span>Date Format
+                <span className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-600"><CalendarDays size={17} /></span>Date format
               </span>
               <Dropdown value={prefs.dateFormat} onChange={(v) => void savePref("dateFormat", v)} options={DATE_FORMAT_OPTIONS.map((d) => ({ value: d.key, label: d.label }))} />
             </div>

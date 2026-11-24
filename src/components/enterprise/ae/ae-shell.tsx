@@ -22,14 +22,14 @@ type Item = { key: string; label: string; href: string; icon: LucideIcon; match:
 const starts = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
 export const AE_NAV: Item[] = [
-  { key: "calendar", label: "My Calendar", href: "/ae", icon: CalendarRange, match: (p) => p === "/ae" },
+  { key: "calendar", label: "My calendar", href: "/ae", icon: CalendarRange, match: (p) => p === "/ae" },
   { key: "inbox", label: "Inbox", href: "/ae/inbox", icon: InboxIcon, match: (p) => starts(p, "/ae/inbox") },
   { key: "meetings", label: "Meetings", href: "/ae/meetings", icon: CalendarDays, match: (p) => starts(p, "/ae/meetings") || starts(p, "/ae/accounts") || starts(p, "/ae/signals") },
   { key: "opportunities", label: "Opportunities", href: "/ae/opportunities", icon: Target, match: (p) => starts(p, "/ae/opportunities") },
   { key: "tasks", label: "Tasks", href: "/ae/tasks", icon: ClipboardList, match: (p) => starts(p, "/ae/tasks") },
-  { key: "workspaces", label: "SDR Workspaces", href: "/ae/workspaces", icon: Users, match: (p) => starts(p, "/ae/workspaces") },
+  { key: "workspaces", label: "SDR workspaces", href: "/ae/workspaces", icon: Users, match: (p) => starts(p, "/ae/workspaces") },
   { key: "dialer", label: "Dialer", href: "/ae/dialer", icon: Phone, match: (p) => starts(p, "/ae/dialer") },
-  { key: "calling", label: "Intl Calling", href: "/ae/calling", icon: Globe2, match: (p) => starts(p, "/ae/calling") },
+  { key: "calling", label: "Intl calling", href: "/ae/calling", icon: Globe2, match: (p) => starts(p, "/ae/calling") },
   { key: "aePerformance", label: "Performance", href: "/ae/performance", icon: BarChart3, match: (p) => starts(p, "/ae/performance") },
   { key: "feedback", label: "Feedback", href: "/ae/feedback", icon: MessageSquareText, match: (p) => starts(p, "/ae/feedback") },
 ];
@@ -135,7 +135,7 @@ function TopBar() {
       <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/ae/meetings?q=${encodeURIComponent(q.trim())}`); }}
         className="flex items-center gap-2.5 h-11 w-full max-w-[640px] px-4 rounded-xl border border-slate-200 bg-white">
         <Search size={17} className="text-slate-400" />
-        <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a company, contact, or meeting..."
+        <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies, contacts and meetings"
           className="flex-1 min-w-0 bg-transparent text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
       </form>
       <div className="ml-auto flex items-center gap-3">

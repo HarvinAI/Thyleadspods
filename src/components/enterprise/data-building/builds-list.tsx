@@ -15,7 +15,7 @@ const STATUS: Record<string, { label: string }> = {
   queued: { label: "Starting" },
   running: { label: "Running" },
   done: { label: "Ready to review" },
-  partial: { label: "Ready, some steps failed" },
+  partial: { label: "Ready with errors" },
   error: { label: "Draft" },
   cancelled: { label: "Draft" },
   draft: { label: "Draft" },
@@ -124,7 +124,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "delete", id: doomed.id }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setDeleting(false);
-    ctx.say(!!r?.ok, j.message || j.error || "Could not delete this list.");
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't delete this list. Try again.");
     if (r?.ok) { forgetRun(doomed.id); setGone((g) => [...g, doomed.id]); setDoomed(null); ctx.refresh(true); }
   }
   const [names, setNames] = useState<Record<string, string>>({});
@@ -141,7 +141,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "rename", id: editing.id, name }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setSaving(false);
-    ctx.say(!!r?.ok, j.message || j.error || "Could not rename this list.");
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't rename this list. Try again.");
     if (r?.ok) { setNames((n) => ({ ...n, [editing.id]: name })); setEditing(null); ctx.refresh(true); }
   }
   const runs = fetched ? fetched.filter((r) => !gone.includes(r.id)).map((r) => (names[r.id] ? { ...r, name: names[r.id] } : r)) : null;
@@ -172,7 +172,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
     return (
       <div className="bg-white rounded-lg border border-slate-200">
         <EmptyState icon={<Wand2 size={24} />} title="No lists yet" body="Enrich a file you already have, or create a new list from your Target Profile."
-          action={<><Btn variant="primary" size="sm" onClick={() => onStart("generate")}>Create a list</Btn><Btn size="sm" onClick={() => onStart("enrich")}>Enrich my data</Btn></>} />
+          action={<><Btn variant="primary" size="sm" onClick={() => onStart("generate")}>Create list</Btn><Btn size="sm" onClick={() => onStart("enrich")}>Enrich data</Btn></>} />
       </div>
     );
   }
@@ -198,7 +198,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
           {company.ready && <FilterSelect label="Company profile" value={forCo} onChange={setForCo} allLabel="All companies" width={220} options={coOptions} />}
           {(q || state || owner || forCo) && <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); setForCo(""); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
           <div className="ml-auto flex items-center gap-1.5">
-            <Btn size="sm" onClick={() => onStart("enrich")} icon={<FileSpreadsheet size={14} />}>Enrich my data</Btn>
+            <Btn size="sm" onClick={() => onStart("enrich")} icon={<FileSpreadsheet size={14} />}>Enrich data</Btn>
             <Btn variant="primary" size="sm" onClick={() => onStart("generate")} icon={<Plus size={14} />}>New list</Btn>
           </div>
         </div>
@@ -207,7 +207,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
       {runs && rows.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 px-6 py-14 text-center">
           <p className="text-[14px] font-medium text-slate-800">No lists match these filters</p>
-          <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); setForCo(""); setKind("all"); }} className="mt-2 text-[13px] font-medium text-[#C94C1E] hover:underline">Show every list</button>
+          <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); setForCo(""); setKind("all"); }} className="mt-2 text-[13px] font-medium text-[#C94C1E] hover:underline">Show all lists</button>
         </div>
       ) : (
         <div className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-4">
@@ -234,7 +234,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
       {doomed && (
         <Modal title="Delete this list?" subtitle={doomed.name} onClose={() => setDoomed(null)} width={480}
           footer={<><Btn onClick={() => setDoomed(null)}>Cancel</Btn><Btn variant="danger" onClick={() => void remove()} busy={deleting} icon={<Trash2 size={14} />}>Delete list</Btn></>}>
-          <p className="text-[13.5px] text-slate-700">The list and its companies and people are removed from Lists. Companies already added to your Target List stay there. This can&apos;t be undone.</p>
+          <p className="text-[13.5px] text-slate-700">This removes the list along with its companies and people. Companies already in your Target List aren&apos;t affected. This can&apos;t be undone.</p>
         </Modal>
       )}
     </div>

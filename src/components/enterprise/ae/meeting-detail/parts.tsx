@@ -31,7 +31,7 @@ export function Panel({ icon, tone = "orange", title, badge, action, children, c
 }
 
 export function Bullets({ items, color = "bg-orange-500", empty }: { items: string[]; color?: string; empty?: string }) {
-  if (!items.length) return <p className="text-[13px] text-slate-400">{empty || "Nothing to show yet."}</p>;
+  if (!items.length) return <p className="text-[13px] text-slate-400">{empty || "No details yet."}</p>;
   return (
     <ul className="space-y-2">
       {items.map((t, i) => (
@@ -70,7 +70,7 @@ export function useAi<T>(meetingKey: string, kind: AiKind, initial: T | null | u
         setLocal((cur) => {
           if (cur.sig !== sig) return cur;
           if (j.ok && j.result) return { ...cur, data: j.result, loading: false, configured: true };
-          return { ...cur, loading: false, configured: j.configured !== false, nodata: !!j.nodata, error: j.error || err || "Couldn't generate this right now." };
+          return { ...cur, loading: false, configured: j.configured !== false, nodata: !!j.nodata, error: j.error || err || "Couldn't generate this. Try again." };
         });
       });
   }, [actor, meetingKey, kind, itemId, sig]);
@@ -94,7 +94,7 @@ export function useAi<T>(meetingKey: string, kind: AiKind, initial: T | null | u
 
 export function AiStatus({ ai, label = "Generate with AI", idle }: { ai: AiState<unknown>; label?: string; idle?: string }) {
   if (ai.loading) {
-    return <p className="flex items-center gap-2 text-[13px] text-slate-500"><Loader2 size={14} className="animate-spin" /> Thinking it through…</p>;
+    return <p className="flex items-center gap-2 text-[13px] text-slate-500"><Loader2 size={14} className="animate-spin" /> Generating…</p>;
   }
   if (ai.error) {
     return (

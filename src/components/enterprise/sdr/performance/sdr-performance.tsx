@@ -32,12 +32,12 @@ const SERIES = [
 ] as const;
 
 const KPI_META: Record<PerfKpiKey, { label: string; icon: LucideIcon | "linkedin"; tile: string }> = {
-  emails: { label: "Emails Sent", icon: Mail, tile: "bg-orange-50 text-orange-500" },
-  calls: { label: "Calls Made", icon: Phone, tile: "bg-emerald-50 text-emerald-600" },
-  linkedin: { label: "LinkedIn Touches", icon: "linkedin", tile: "bg-blue-50 text-[#0A66C2]" },
-  replies: { label: "Replies Received", icon: MailCheck, tile: "bg-blue-50 text-blue-600" },
-  meetings: { label: "Meetings Booked", icon: CalendarDays, tile: "bg-blue-50 text-blue-600" },
-  pipeline: { label: "Pipeline Created", icon: CircleDollarSign, tile: "bg-orange-50 text-orange-500" },
+  emails: { label: "Emails sent", icon: Mail, tile: "bg-orange-50 text-orange-500" },
+  calls: { label: "Calls made", icon: Phone, tile: "bg-emerald-50 text-emerald-600" },
+  linkedin: { label: "LinkedIn touches", icon: "linkedin", tile: "bg-blue-50 text-[#0A66C2]" },
+  replies: { label: "Replies received", icon: MailCheck, tile: "bg-blue-50 text-blue-600" },
+  meetings: { label: "Meetings booked", icon: CalendarDays, tile: "bg-blue-50 text-blue-600" },
+  pipeline: { label: "Pipeline created", icon: CircleDollarSign, tile: "bg-orange-50 text-orange-500" },
 };
 
 const HEAT_COLORS = ["#FCEDE4", "#F9D9C6", "#F4BC9C", "#EC8F5E", "#D9541E"];
@@ -114,7 +114,7 @@ function KpiCard({ k, compare }: { k: PerfKpi; compare: string }) {
   const good = ch >= 0;
   return (
     <div className="flex items-start gap-3.5 min-w-0 bg-white rounded-2xl border border-slate-200/80 px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
-      title={k.live ? undefined : "Sample figures — this metric is not connected for your workspace yet."}>
+      title={k.live ? undefined : "Sample figures. This metric isn't connected for your workspace yet."}>
       <span className={cx("w-12 h-12 rounded-xl grid place-items-center shrink-0", meta.tile)}>
         {meta.icon === "linkedin" ? <LinkedinGlyph size={24} /> : <meta.icon size={24} strokeWidth={1.9} />}
       </span>
@@ -149,8 +149,8 @@ function Heatmap({ data, live }: { data: PerfPayload["heatmap"]; live: boolean }
   };
   const metricLabel = live ? "Share of replies" : "Reply rate";
   return (
-    <Panel title="Persona Response Time" info="When each persona replies to you, by weekday."
-      sub="Find out which personas reply and when. (Based on last 3 months)"
+    <Panel title="Persona response time" info="When each persona replies to you, by weekday."
+      sub="See which personas reply, and when. Based on the last 3 months."
       action={<Dropdown value={mode} options={["By Reply Rate", "By Volume"]} onChange={setMode} width={140} />}>
       <div className="overflow-x-auto">
         <div className="min-w-[440px]">
@@ -207,13 +207,13 @@ function Insights({ items }: { items: PerfInsight[] }) {
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, 4);
   return (
-    <Panel title={<>AI Insights <span className="px-2 py-0.5 rounded-md bg-violet-100 text-violet-700 text-[11.5px] font-semibold">Beta</span></>}
+    <Panel title={<>AI insights <span className="px-2 py-0.5 rounded-md bg-violet-100 text-violet-700 text-[11.5px] font-semibold">Beta</span></>}
       action={items.length > 4 ? (
         <button type="button" onClick={() => setAll((a) => !a)} className="text-[12.5px] font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-0.5 mt-1">
           {all ? <>Show less <ChevronUp size={13} /></> : "View all"}
         </button>
       ) : undefined}>
-      {items.length === 0 && <p className="py-6 text-center text-[13px] text-slate-500">No insights yet. They appear once you have replies, calls and meetings in this period.</p>}
+      {items.length === 0 && <p className="py-6 text-center text-[13px] text-slate-500">No insights yet. They&apos;ll appear once you have replies, calls and meetings in this period.</p>}
       <ul className="space-y-2">
         {shown.map((it, i) => {
           const s = INSIGHT_STYLE[it.kind];
@@ -243,7 +243,7 @@ function PersonaBreakdown({ data }: { data: PerfPayload["persona"] }) {
   const total = rows.reduce((s, r) => s + r.value, 0) || 1;
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <Panel title="Persona Breakdown" info="Which personas your replies and meetings come from in the selected range."
+    <Panel title="Persona breakdown" info="Which personas your replies and meetings come from in the selected range."
       action={<Dropdown value={mode} options={["By Replies", "By Meetings"]} onChange={setMode} width={130} />}>
       <ul className="space-y-2">
         {rows.map((r, i) => (
@@ -270,9 +270,9 @@ function ChannelPerformance({ data }: { data: PerfPayload["channel"] }) {
     { label: "Others", value: data.others, color: CHANNEL_COLORS.others, href: "/inbox" },
   ];
   return (
-    <Panel title="Channel Performance">
+    <Panel title="Channel performance">
       <div className="flex items-center gap-5 flex-wrap">
-        <Donut size={140} thickness={18} center={total} sub="Total Replies" segments={items.map((i) => ({ value: i.value, color: i.color }))} />
+        <Donut size={140} thickness={18} center={total} sub="Total replies" segments={items.map((i) => ({ value: i.value, color: i.color }))} />
         <ul className="flex-1 min-w-[150px] space-y-2.5">
           {items.map((i) => (
             <li key={i.label}>
@@ -312,7 +312,7 @@ function exportCsv(d: PerfPayload, compare: string) {
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines: string[][] = [];
-  lines.push(["My Performance", rangeLabel(d.range.from, d.range.to)]);
+  lines.push(["My performance", rangeLabel(d.range.from, d.range.to)]);
   lines.push([]);
   lines.push(["Metric", "Value", `Change ${compare}`, "Target"]);
   for (const k of d.kpis) lines.push([KPI_META[k.key].label, fmtValue(k.key, k.value), `${pctChange(k.value, k.prev)}%`, fmtValue(k.key, k.target)]);
@@ -358,7 +358,7 @@ export default function SdrPerformance() {
     const qs = new URLSearchParams({ actor, from: range.from, to: range.to, preset, trend: String(trendN) });
     fetch(`/api/sdr/performance?${qs.toString()}`, { cache: "no-store" })
       .then(async (r) => {
-        if (!r.ok) throw new Error(r.status === 403 ? "You don't have access to this workspace." : "Could not load your performance.");
+        if (!r.ok) throw new Error(r.status === 403 ? "You don't have access to this workspace." : "Couldn't load your performance. Try again.");
         return (await r.json()) as PerfPayload;
       })
       .then((j) => { CACHE.set(key, j); if (!cancelled) setResult({ key, data: j, error: "" }); })
@@ -379,14 +379,14 @@ export default function SdrPerformance() {
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
       <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div className="min-w-0">
-          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">My Performance</h1>
-          <p className="text-[15px] text-slate-500 mt-1">Track your activity, understand what&apos;s working, and hit your goals.</p>
+          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">My performance</h1>
+          <p className="text-[15px] text-slate-500 mt-1">Track your activity, see what&apos;s working and stay on pace for your goals.</p>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
           <RangePicker preset={preset} range={range} onChange={(n) => { setPreset(n.preset); setRange(n.range || resolveRange(n.preset)); }} />
           <button type="button" disabled={!data} onClick={() => data && exportCsv(data, compare)}
             className="inline-flex items-center gap-2 h-[42px] px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-800 shadow-sm hover:bg-slate-50 disabled:opacity-50">
-            <Download size={16} />Export Report
+            <Download size={16} />Export report
           </button>
         </div>
       </div>
@@ -405,7 +405,7 @@ export default function SdrPerformance() {
 
           <div className="grid gap-5 @min-[1250px]:grid-cols-[minmax(0,2fr)_minmax(330px,0.82fr)] items-start">
             <div className="grid gap-5 @min-[900px]:grid-cols-2 min-w-0">
-              <Panel title="Activity Trend" info="Daily activity across your channels."
+              <Panel title="Activity trend" info="Daily activity across your channels."
                 action={<Dropdown value={TREND_OPTIONS.find((o) => o.n === trendN)?.label || "Last 30 days"} options={TREND_OPTIONS.map((o) => o.label)}
                   onChange={(v) => setTrendN(TREND_OPTIONS.find((o) => o.label === v)?.n || 30)} width={136} />}>
                 <div className="flex items-center gap-4 flex-wrap text-[12.5px] text-slate-600 mb-3">
@@ -418,12 +418,12 @@ export default function SdrPerformance() {
                 </div>
                 {series.length > 0
                   ? <LineChart labels={trendLabels} series={series} height={270} showDots={trendLabels.length <= 31} />
-                  : <div className="h-[270px] grid place-items-center text-[13px] text-slate-400">Select a series to plot.</div>}
+                  : <div className="h-[270px] grid place-items-center text-[13px] text-slate-400">Select a series to display.</div>}
               </Panel>
 
               <Heatmap data={data.heatmap} live={data.live.heatmap} />
 
-              <Panel title="Campaign Performance" action={<Link href="/campaigns" className="text-[13px] font-semibold text-blue-600 hover:text-blue-700 mt-1">View all</Link>}>
+              <Panel title="Campaign performance" action={<Link href="/campaigns" className="text-[13px] font-semibold text-blue-600 hover:text-blue-700 mt-1">View all</Link>}>
                 <MiniTable head={["Campaign", "Sent", "Reply %", "Meetings", "Pipeline"]} align={["left", "center", "center", "center", "center"]}>
                   {data.campaigns.map((c) => (
                     <tr key={c.id} className="hover:bg-slate-50/70">
@@ -438,8 +438,8 @@ export default function SdrPerformance() {
                 </MiniTable>
               </Panel>
 
-              <Panel title="Winning Templates" action={<Link href="/templates" className="text-[13px] font-semibold text-blue-600 hover:text-blue-700 mt-1">View all</Link>}>
-                <MiniTable head={["#", "Template Name", "Reply %", "Used"]} align={["left", "left", "center", "center"]}>
+              <Panel title="Top templates" action={<Link href="/templates" className="text-[13px] font-semibold text-blue-600 hover:text-blue-700 mt-1">View all</Link>}>
+                <MiniTable head={["#", "Template name", "Reply %", "Used"]} align={["left", "left", "center", "center"]}>
                   {data.templates.map((t, i) => (
                     <tr key={t.id} className="hover:bg-slate-50/70">
                       <td className="px-2 py-2.5 w-8"><span className="inline-grid place-items-center w-6 h-6 rounded-md bg-slate-100 text-[11.5px] font-semibold text-slate-600">{i + 1}</span></td>

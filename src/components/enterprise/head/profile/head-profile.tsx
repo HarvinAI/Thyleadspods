@@ -117,24 +117,24 @@ export default function HeadProfile() {
   useEffect(() => { void loadSelf(); }, [loadSelf]);
 
   async function savePhoto(url: string) {
-    if (!self?.id || !user) { flash("err", "Could not find your account to update"); return; }
+    if (!self?.id || !user) { flash("err", "Couldn't find your account. Refresh and try again."); return; }
     const r = await fetch("/api/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: email, id: self.id, avatarUrl: url }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { flash("err", j.error || "Could not save that photo"); return; }
+    if (!r.ok) { flash("err", j.error || "Couldn't save this photo. Try again."); return; }
     setUser({ ...user, avatarUrl: url });
-    flash("ok", url ? "Profile photo updated" : "Profile photo removed");
+    flash("ok", url ? "Profile photo updated." : "Profile photo removed.");
   }
 
   async function pickPhoto(file: File | undefined) {
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { flash("err", "That image is larger than 2MB"); return; }
-    try { await savePhoto(await squareDataUrl(file)); } catch { flash("err", "Couldn't read that image"); }
+    if (file.size > 2 * 1024 * 1024) { flash("err", "This image is larger than 2 MB. Choose a smaller file."); return; }
+    try { await savePhoto(await squareDataUrl(file)); } catch { flash("err", "Couldn't read this image. Try another file."); }
   }
 
   function saveProfile() {
     try { localStorage.setItem(storeKey(shown), JSON.stringify({ ...profile, name: undefined })); } catch { }
     setEditing(false);
-    flash("ok", "Profile saved");
+    flash("ok", "Profile saved.");
   }
 
   const rules = [
@@ -146,26 +146,26 @@ export default function HeadProfile() {
   ];
 
   async function changePassword() {
-    if (viewing) { flash("err", "You're viewing this workspace. Only the person can change their own password."); return; }
-    if (!rules.every((r) => r.ok)) { flash("err", "The new password doesn't meet every requirement yet"); return; }
-    if (pw.next !== pw.confirm) { flash("err", "The two new passwords don't match"); return; }
+    if (viewing) { flash("err", "You're viewing this workspace as another user. Only they can change their password."); return; }
+    if (!rules.every((r) => r.ok)) { flash("err", "Your new password doesn't meet all requirements."); return; }
+    if (pw.next !== pw.confirm) { flash("err", "The new passwords don't match."); return; }
     setPwBusy(true);
     try {
       const r = await fetch("/api/auth/change-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, currentPassword: pw.current, newPassword: pw.next }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) flash("err", j.error || "Could not update your password");
-      else { flash("ok", "Password updated"); setPw({ current: "", next: "", confirm: "" }); }
-    } catch { flash("err", "Network error"); } finally { setPwBusy(false); }
+      if (!r.ok) flash("err", j.error || "Couldn't update your password. Try again.");
+      else { flash("ok", "Password updated."); setPw({ current: "", next: "", confirm: "" }); }
+    } catch { flash("err", "Couldn't connect. Try again."); } finally { setPwBusy(false); }
   }
 
   async function setTwoFactor(on: boolean) {
-    if (viewing) { flash("err", "You're viewing this workspace. Only the person can change their own 2FA."); return; }
+    if (viewing) { flash("err", "You're viewing this workspace as another user. Only they can change their 2FA settings."); return; }
     const r = await fetch("/api/account/security", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: email, twoFactorEnabled: on }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { flash("err", j.error || "Could not change two-factor authentication"); return; }
+    if (!r.ok) { flash("err", j.error || "Couldn't update two-factor authentication. Try again."); return; }
     setTwoFa(on);
     setManage2fa(false);
-    flash("ok", on ? "Two-factor authentication enabled" : "Two-factor authentication turned off");
+    flash("ok", on ? "Two-factor authentication turned on." : "Two-factor authentication turned off.");
   }
 
   const joinedAt = self?.createdAt || (demo ? DEMO_PROFILE.joined : "");
@@ -176,14 +176,14 @@ export default function HeadProfile() {
   const name = user?.name || profile.name || shown;
 
   const TABS: Array<{ key: Tab; label: string; icon: typeof User }> = [
-    { key: "personal", label: "Personal Information", icon: User },
-    { key: "billing", label: "Account & Billing", icon: CreditCard },
+    { key: "personal", label: "Personal information", icon: User },
+    { key: "billing", label: "Account & billing", icon: CreditCard },
     { key: "security", label: "Security", icon: Lock },
   ];
 
   return (
     <Page>
-      <PageHeader icon={User} title="My Profile" subtitle="Manage your personal information, account settings and preferences." />
+      <PageHeader icon={User} title="My profile" subtitle="Manage your personal details, security and preferences." />
 
       {msg && (
         <div className={cx("fixed bottom-6 right-6 z-[90] rounded-xl px-4 py-3 text-[13.5px] shadow-lg border", msg.kind === "ok" ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-rose-50 border-rose-200 text-rose-700")}>{msg.text}</div>
@@ -202,7 +202,7 @@ export default function HeadProfile() {
             {joined && <span className="inline-flex items-center gap-2"><CalendarDays size={16} className="text-slate-500" />Joined {joined}</span>}
           </div>
         </div>
-        <Button icon={Pencil} onClick={() => { setTab("personal"); setEditing(true); }}>Edit Profile</Button>
+        <Button icon={Pencil} onClick={() => { setTab("personal"); setEditing(true); }}>Edit profile</Button>
       </section>
 
       <div className="flex items-center border-b border-slate-200 mb-5 bg-white rounded-t-2xl px-6">
@@ -217,35 +217,35 @@ export default function HeadProfile() {
 
       {tab === "personal" && (
         <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1fr_440px] gap-5">
-          <Card title={<span className="text-[20px]">Personal Information</span>} subtitle="Your basic details and contact information."
+          <Card title={<span className="text-[20px]">Personal information</span>} subtitle="Your basic details and contact information."
             action={editing
-              ? <div className="flex gap-2"><Button onClick={() => { setEditing(false); setProfile(defaults); }}>Cancel</Button><Button variant="primary" onClick={saveProfile}>Save</Button></div>
+              ? <div className="flex gap-2"><Button onClick={() => { setEditing(false); setProfile(defaults); }}>Cancel</Button><Button variant="primary" onClick={saveProfile}>Save changes</Button></div>
               : <Button icon={Pencil} onClick={() => setEditing(true)}>Edit</Button>}>
             <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-x-6 gap-y-5 pt-2">
-              <Field label="Full Name"><input className={inputCls} value={name} disabled /></Field>
-              <Field label="Email Address"><input className={inputCls} value={shown} disabled /></Field>
-              <Field label="Phone Number">
-                <div className="relative"><span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]">🇮🇳</span>
+              <Field label="Full name"><input className={inputCls} value={name} disabled /></Field>
+              <Field label="Email address"><input className={inputCls} value={shown} disabled /></Field>
+              <Field label="Phone number">
+                <div className="relative"><span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-slate-500">+91</span>
                   <input className={cx(inputCls, "pl-11")} value={profile.phone} disabled={!editing} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></div>
               </Field>
-              <Field label="Job Title"><input className={inputCls} value={profile.jobTitle} disabled={!editing} onChange={(e) => setProfile({ ...profile, jobTitle: e.target.value })} /></Field>
+              <Field label="Job title"><input className={inputCls} value={profile.jobTitle} disabled={!editing} onChange={(e) => setProfile({ ...profile, jobTitle: e.target.value })} /></Field>
               <Field label="Department"><input className={inputCls} value={profile.department} disabled={!editing} onChange={(e) => setProfile({ ...profile, department: e.target.value })} /></Field>
               <Field label="Location">
                 <div className="relative"><MapPin size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input className={cx(inputCls, "pl-10")} value={profile.location} disabled={!editing} onChange={(e) => setProfile({ ...profile, location: e.target.value })} /></div>
               </Field>
-              <Field label="LinkedIn Profile">
+              <Field label="LinkedIn profile">
                 <div className="relative"><span className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded bg-[#0A66C2] text-white text-[11px] font-bold grid place-items-center">in</span>
                   <input className={cx(inputCls, "pl-10 pr-10")} value={profile.linkedin} disabled={!editing} onChange={(e) => setProfile({ ...profile, linkedin: e.target.value })} />
                   {profile.linkedin && <a href={profile.linkedin} target="_blank" rel="noreferrer" className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500"><ExternalLink size={16} /></a>}</div>
               </Field>
-              <Field label="Timezone">
+              <Field label="Time zone">
                 <select className={inputCls} value={profile.timezone} disabled={!editing} onChange={(e) => setProfile({ ...profile, timezone: e.target.value })}>
                   {TIMEZONES.map((t) => <option key={t}>{t}</option>)}
                 </select>
               </Field>
               <div className="@min-[620px]:col-span-2">
-                <Field label="About Me">
+                <Field label="About">
                   <textarea value={profile.about} maxLength={300} disabled={!editing} onChange={(e) => setProfile({ ...profile, about: e.target.value })}
                     className="w-full min-h-[130px] px-3.5 py-3 rounded-xl border border-slate-200 text-[14px] text-slate-800 focus:outline-none focus:border-[#C94C1E] disabled:bg-slate-50 disabled:text-slate-600" />
                 </Field>
@@ -255,21 +255,21 @@ export default function HeadProfile() {
           </Card>
 
           <div className="space-y-5">
-            <Card title={<span className="text-[18px]">Profile Photo</span>} subtitle="Update your profile picture.">
+            <Card title={<span className="text-[18px]">Profile photo</span>} subtitle="Update your profile picture.">
               <div className="flex items-center gap-6 pt-2">
                 <BigAvatar name={name} url={user?.avatarUrl} size={120} />
                 <div className="space-y-3">
-                  <Button icon={Upload} onClick={() => fileRef.current?.click()}>Upload New Photo</Button>
-                  <p className="text-[12.5px] text-slate-500">JPG, PNG or GIF. Max size 2MB.</p>
-                  <Button icon={Trash2} className="text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => void savePhoto("")}>Remove Photo</Button>
+                  <Button icon={Upload} onClick={() => fileRef.current?.click()}>Upload photo</Button>
+                  <p className="text-[12.5px] text-slate-500">JPG, PNG or GIF. Maximum 2 MB.</p>
+                  <Button icon={Trash2} className="text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => void savePhoto("")}>Remove photo</Button>
                   <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
                 </div>
               </div>
             </Card>
-            <Card title={<span className="text-[18px]">Professional Details</span>} subtitle="Additional information about your role.">
+            <Card title={<span className="text-[18px]">Professional details</span>} subtitle="Additional information about your role.">
               <div className="space-y-4 pt-1">
                 <div className="flex items-center gap-4">
-                  <span className="w-32 text-[13px] text-slate-600">Reporting Manager</span>
+                  <span className="w-32 text-[13px] text-slate-600">Reporting manager</span>
                   {demo ? (
                     <>
                       <span className="flex-1 inline-flex items-center gap-3"><Avatar name={DEMO_PROFILE.manager.name} size={38} /><span><span className="block text-[14px] font-medium text-slate-800">{DEMO_PROFILE.manager.name}</span><span className="block text-[12px] text-slate-500">{DEMO_PROFILE.manager.title}</span></span></span>
@@ -279,16 +279,16 @@ export default function HeadProfile() {
                     <span className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 text-[13.5px] text-slate-400">Not set</span>
                   )}
                 </div>
-                {[["Team", demo ? DEMO_PROFILE.team : companyName || "—"], ["Employee ID\n(if applicable)", demo ? DEMO_PROFILE.employeeId : "—"]].map(([k, v]) => (
+                {[["Team", demo ? DEMO_PROFILE.team : companyName || "—"], ["Employee ID", demo ? DEMO_PROFILE.employeeId : "—"]].map(([k, v]) => (
                   <div key={k} className="flex items-center gap-4"><span className="w-32 text-[13px] text-slate-600 whitespace-pre-line">{k}</span><span className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 text-[13.5px] text-slate-700">{v}</span></div>
                 ))}
-                <div className="flex items-start gap-4"><span className="w-32 text-[13px] text-slate-600 pt-2.5">Work Address</span><span className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 text-[13.5px] text-slate-700 leading-relaxed">{demo ? DEMO_PROFILE.workAddress.map((l) => <span key={l} className="block">{l}</span>) : <span className="text-slate-400">Not set</span>}</span></div>
+                <div className="flex items-start gap-4"><span className="w-32 text-[13px] text-slate-600 pt-2.5">Work address</span><span className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 text-[13.5px] text-slate-700 leading-relaxed">{demo ? DEMO_PROFILE.workAddress.map((l) => <span key={l} className="block">{l}</span>) : <span className="text-slate-400">Not set</span>}</span></div>
               </div>
             </Card>
             <Card>
               <div className="flex items-center gap-4">
                 <span className="w-12 h-12 rounded-xl bg-slate-100 grid place-items-center text-slate-600"><Calendar size={22} /></span>
-                <div className="flex-1"><p className="text-[15px] font-semibold text-slate-900">Account Created</p><p className="text-[13px] text-slate-500">You joined Harvin on {joinedLong}.</p></div>
+                <div className="flex-1"><p className="text-[15px] font-semibold text-slate-900">Account created</p><p className="text-[13px] text-slate-500">You joined Harvin on {joinedLong}.</p></div>
                 <Badge tone="green">Active</Badge>
               </div>
             </Card>
@@ -304,17 +304,17 @@ export default function HeadProfile() {
             <Card>
               <div className="flex items-start gap-4 mb-5">
                 <span className="w-12 h-12 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Lock size={21} /></span>
-                <div><p className="text-[18px] font-bold text-slate-900">Change Password</p><p className="text-[13.5px] text-slate-500">Update your password to keep your account secure.</p></div>
+                <div><p className="text-[18px] font-bold text-slate-900">Change password</p><p className="text-[13.5px] text-slate-500">Update your password to keep your account secure.</p></div>
               </div>
               <div className="grid grid-cols-1 @min-[820px]:grid-cols-[1.4fr_1fr] gap-6">
                 <div className="space-y-4">
-                  <Field label="Current Password"><PasswordInput value={pw.current} onChange={(v) => setPw({ ...pw, current: v })} placeholder="Enter current password" /></Field>
-                  <Field label="New Password"><PasswordInput value={pw.next} onChange={(v) => setPw({ ...pw, next: v })} placeholder="Enter new password" /></Field>
-                  <Field label="Confirm New Password"><PasswordInput value={pw.confirm} onChange={(v) => setPw({ ...pw, confirm: v })} placeholder="Confirm new password" /></Field>
-                  <Button variant="primary" onClick={() => void changePassword()}>{pwBusy ? "Updating…" : "Update Password"}</Button>
+                  <Field label="Current password"><PasswordInput value={pw.current} onChange={(v) => setPw({ ...pw, current: v })} placeholder="Enter current password" /></Field>
+                  <Field label="New password"><PasswordInput value={pw.next} onChange={(v) => setPw({ ...pw, next: v })} placeholder="Enter new password" /></Field>
+                  <Field label="Confirm new password"><PasswordInput value={pw.confirm} onChange={(v) => setPw({ ...pw, confirm: v })} placeholder="Confirm new password" /></Field>
+                  <Button variant="primary" onClick={() => void changePassword()}>{pwBusy ? "Updating…" : "Update password"}</Button>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-5 h-fit">
-                  <p className="text-[14px] font-semibold text-slate-900 mb-3">Password Requirements</p>
+                  <p className="text-[14px] font-semibold text-slate-900 mb-3">Password requirements</p>
                   <ul className="space-y-3">{rules.map((r) => (
                     <li key={r.label} className={cx("flex items-center gap-2.5 text-[13.5px]", r.ok ? "text-emerald-700" : "text-slate-600")}><CircleCheck size={17} className={r.ok ? "text-emerald-500" : "text-slate-400"} />{r.label}</li>
                   ))}</ul>
@@ -325,23 +325,23 @@ export default function HeadProfile() {
               <div className="flex items-start gap-4">
                 <span className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 grid place-items-center"><Mail size={21} /></span>
                 <div className="flex-1">
-                  <p className="text-[18px] font-bold text-slate-900">Email Verification</p>
+                  <p className="text-[18px] font-bold text-slate-900">Email verification</p>
                   <p className="text-[13.5px] text-slate-500">{verified ? "Your email address is verified." : "Your email address isn't verified yet."}</p>
                   <div className="mt-4 flex items-center gap-3"><span className="text-[15px] font-semibold text-slate-900">{shown}</span>{verified ? <Badge tone="green"><CheckCircle2 size={13} /> Verified</Badge> : <Badge tone="amber">Pending</Badge>}</div>
                   {verified && joinedLong && <p className="text-[12.5px] text-slate-500 mt-1">Verified on {joinedLong}</p>}
                 </div>
-                <Button onClick={() => flash("ok", `Verification email sent to ${shown}`)}>Resend Verification Email</Button>
+                <Button onClick={() => flash("ok", `Verification email sent to ${shown}.`)}>Resend email</Button>
               </div>
             </Card>
             <Card>
               <div className="flex items-center gap-4">
                 <span className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 grid place-items-center"><Trash2 size={21} /></span>
-                <div className="flex-1"><p className="text-[18px] font-bold text-slate-900">Delete Account</p><p className="text-[13.5px] text-slate-500">Permanently delete your account and all associated data. This action cannot be undone.</p></div>
-                <button type="button" onClick={() => setConfirmDelete(true)} className="h-11 px-6 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-[14px] font-semibold">Delete Account</button>
+                <div className="flex-1"><p className="text-[18px] font-bold text-slate-900">Delete account</p><p className="text-[13.5px] text-slate-500">Permanently delete your account and all associated data. This can&apos;t be undone.</p></div>
+                <button type="button" onClick={() => setConfirmDelete(true)} className="h-11 px-6 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-[14px] font-semibold">Delete account</button>
               </div>
               {confirmDelete && (
                 <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-[13.5px] text-rose-800 flex items-center gap-3">
-                  <span className="flex-1">You can&apos;t remove your own account. Ask another admin in your workspace to remove you from Team Settings. If you&apos;re the only admin, invite another admin first.</span>
+                  <span className="flex-1">You can&apos;t delete your own account. Ask another admin to remove you in Team settings. If you&apos;re the only admin, invite another admin first.</span>
                   <Button onClick={() => setConfirmDelete(false)}>Got it</Button>
                 </div>
               )}
@@ -350,16 +350,16 @@ export default function HeadProfile() {
           <Card>
             <div className="flex items-start gap-4">
               <span className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center"><ShieldCheck size={22} /></span>
-              <div><p className="text-[18px] font-bold text-slate-900">Two-Factor Authentication (2FA)</p><p className="text-[13.5px] text-slate-500">Add an extra layer of security to your account.</p></div>
+              <div><p className="text-[18px] font-bold text-slate-900">Two-factor authentication (2FA)</p><p className="text-[13.5px] text-slate-500">Add an extra layer of security to your account.</p></div>
             </div>
             <div className="mt-6 flex items-center gap-4">
               <span className={cx("w-3 h-3 rounded-full", twoFa ? "bg-emerald-500" : "bg-slate-300")} />
-              <div className="flex-1"><p className={cx("text-[16px] font-semibold", twoFa ? "text-emerald-600" : "text-slate-600")}>{viewing ? "Only visible to this person" : twoFa === null ? "Checking…" : twoFa ? "Enabled" : "Disabled"}</p><p className="text-[13px] text-slate-500">{twoFa ? "Your account is protected with 2FA." : "Sign-in only asks for your password."}</p></div>
+              <div className="flex-1"><p className={cx("text-[16px] font-semibold", twoFa ? "text-emerald-600" : "text-slate-600")}>{viewing ? "Visible only to this user" : twoFa === null ? "Checking…" : twoFa ? "Enabled" : "Disabled"}</p><p className="text-[13px] text-slate-500">{twoFa ? "Your account is protected with 2FA." : "Sign-in requires only your password."}</p></div>
               {!viewing && <Button onClick={() => setManage2fa((m) => !m)}>Manage 2FA</Button>}
             </div>
             {manage2fa && twoFa !== null && (
               <div className="mt-4 rounded-xl bg-slate-50 p-4 text-[13.5px] text-slate-700">
-                <p>{twoFa ? "Turning this off means signing in only asks for your password." : "When on, every sign-in also asks for a code we email to you."}</p>
+                <p>{twoFa ? "If you turn this off, sign-in requires only your password." : "When on, each sign-in also requires a code sent to your email."}</p>
                 <div className="mt-3 flex gap-2"><Button variant="primary" onClick={() => void setTwoFactor(!twoFa)}>{twoFa ? "Turn off 2FA" : "Turn on 2FA"}</Button><Button onClick={() => setManage2fa(false)}>Cancel</Button></div>
               </div>
             )}

@@ -15,13 +15,13 @@ type Rule = { id: string; field: string; op: string; value: string; active: bool
 type Resp = Base & { counts: Record<string, number>; total?: number; page?: number; pages?: number; per?: number; items?: Item[]; rules?: Rule[]; fields?: string[]; ops?: string[] };
 
 const TABS = [
-  { key: "customers", label: "Active customers", kind: "customer", empty: "Active customers are never recommended again. Add them here or list them in your Company Profile." },
-  { key: "existing", label: "Existing domains", kind: "existing", empty: "Upload the domains you already have, from your CRM, client sheets or past lists. Harvin skips them when it finds new accounts." },
-  { key: "opportunities", label: "Active Opportunities", kind: "opportunity", empty: "Companies with an open opportunity are kept out of new lists. Open opportunities show up here automatically." },
+  { key: "customers", label: "Active customers", kind: "customer", empty: "Active customers are never recommended. Add them here or list them in your Company Profile." },
+  { key: "existing", label: "Existing domains", kind: "existing", empty: "Upload domains you already work with, from your CRM, client lists or past campaigns. Harvin skips them when finding new accounts." },
+  { key: "opportunities", label: "Active opportunities", kind: "opportunity", empty: "Companies with an open opportunity are kept out of new lists and appear here automatically." },
   { key: "dnc", label: "DNC", kind: "dnc", empty: "Do Not Contact companies are never recommended or emailed." },
   { key: "competitors", label: "Competitors", kind: "competitor", empty: "Competitors are kept out of every list Harvin builds." },
-  { key: "rejected", label: "Rejected Companies", kind: "", empty: "Companies you reject, archive or replace show up here, so you always know why a company isn't in your Target List." },
-  { key: "rules", label: "Custom Rules", kind: "", empty: "Rules exclude whole groups, like every company under 10 employees or every .gov domain." },
+  { key: "rejected", label: "Rejected companies", kind: "", empty: "Companies you reject, archive or replace appear here, so you can see why a company isn't in your Target List." },
+  { key: "rules", label: "Custom rules", kind: "", empty: "Rules exclude entire groups, such as companies with fewer than 10 employees or any .gov domain." },
 ] as const;
 
 const FIELD_LABEL: Record<string, string> = { industry: "Industry", country: "Country", employees: "Employees", revenue: "Annual revenue", domain: "Domain", name: "Company name" };
@@ -57,7 +57,7 @@ function AddModal({ ctx, kind, label, onClose, onDone }: { ctx: Ctx; kind: strin
     if (ref.current) ref.current.value = "";
   }
   async function save() {
-    if (lines.length === 0) { ctx.say(false, "Add company domains, e.g. acme.com. Names can match many companies."); return; }
+    if (lines.length === 0) { ctx.say(false, "Enter company domains, such as acme.com. Company names aren't accepted."); return; }
     setBusy(true);
     const r = await dbPost(ctx.actor, { action: "addExclusions", kind, entries: lines });
     setBusy(false);
@@ -65,7 +65,7 @@ function AddModal({ ctx, kind, label, onClose, onDone }: { ctx: Ctx; kind: strin
     if (r.ok) onDone();
   }
   return (
-    <Modal title={`Add to ${label}`} subtitle="Paste company domains (e.g. acme.com), one per line, or upload a CSV or Excel file. Names aren't accepted, because many companies share a name." onClose={onClose} width={620}
+    <Modal title={`Add to ${label}`} subtitle="Paste one domain per line, such as acme.com, or upload a CSV or Excel file. Company names aren't accepted because many companies share one." onClose={onClose} width={620}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => void save()} disabled={busy || lines.length === 0}>{busy ? "Adding…" : `Add ${lines.length ? lines.length.toLocaleString() : ""} ${lines.length === 1 ? "account" : "accounts"}`}</PrimaryBtn></>}>
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} placeholder={"acme.com\nglobex.com\ninitech.io"}
         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] font-mono focus:outline-none focus:border-[#C94C1E]" />
@@ -87,16 +87,16 @@ function DomainDrop({ ctx, compact, onDone }: { ctx: Ctx; compact: boolean; onDo
     if (!f) return;
     let list: string[] = [];
     try { list = await readEntries(f); } catch { ctx.say(false, `Couldn't read ${f.name}. Save it as CSV or Excel and try again.`); return; }
-    if (list.length === 0) { ctx.say(false, `${f.name} has no domains in it.`); return; }
+    if (list.length === 0) { ctx.say(false, `No domains found in ${f.name}.`); return; }
     let added = 0;
     for (let i = 0; i < list.length; i += 5000) {
       setBusy(`Adding ${Math.min(i + 5000, list.length).toLocaleString()} of ${list.length.toLocaleString()} from ${f.name}`);
       const r = await dbPost(ctx.actor, { action: "addExclusions", kind: "existing", entries: list.slice(i, i + 5000) });
-      if (!r.ok) { setBusy(""); ctx.say(false, String(r.json.error || "Could not upload these domains.")); onDone(); return; }
+      if (!r.ok) { setBusy(""); ctx.say(false, String(r.json.error || "Couldn't upload these domains. Try again.")); onDone(); return; }
       added += Number(r.json.added) || 0;
     }
     setBusy("");
-    ctx.say(true, `${added.toLocaleString()} new domain${added === 1 ? "" : "s"} added from ${f.name}.${list.length - added > 0 ? ` ${(list.length - added).toLocaleString()} were already there.` : ""}`);
+    ctx.say(true, `${added.toLocaleString()} new domain${added === 1 ? "" : "s"} added from ${f.name}.${list.length - added > 0 ? ` ${(list.length - added).toLocaleString()} were already on the list.` : ""}`);
     onDone();
   }
   return (
@@ -112,7 +112,7 @@ function DomainDrop({ ctx, compact, onDone }: { ctx: Ctx; compact: boolean; onDo
         </span>
         <span className="min-w-0 flex-1">
           <span className={cx("block font-semibold text-slate-900", compact ? "text-[13.5px]" : "text-[15px]")}>{busy || (compact ? "Upload more domains" : "Upload the domains you already have")}</span>
-          <span className="block text-[12.5px] text-slate-500 mt-0.5">{busy ? "Keep this page open until it finishes." : "Drop a CSV or Excel file here, or click to choose one. Harvin reads the domain or website column and skips these companies in every new list."}</span>
+          <span className="block text-[12.5px] text-slate-500 mt-0.5">{busy ? "Keep this page open until the upload finishes." : "Drop a CSV or Excel file here, or click to browse. Harvin reads the domain or website column and excludes these companies from every new list."}</span>
         </span>
         {!busy && <span className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-slate-200 bg-white text-[13px] font-semibold text-slate-700"><FileUp size={15} />Choose file</span>}
       </button>
@@ -224,11 +224,11 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
                 <table className="w-full min-w-[820px]">
                   <thead><tr>
                     {tab === "rejected" && <th className={cx(thCls, "w-12")}><Checkbox label="Select all restorable" checked={allOn} onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) restorable.forEach((r) => n.delete(r.id)); else restorable.forEach((r) => n.set(r.id, r)); return n; })} /></th>}
-                    <th className={thCls}>Company</th><th className={thCls}>Source</th>{tab === "rejected" && <th className={thCls}>Fit Score</th>}<th className={thCls}>Added</th><th className={cx(thCls, "text-right")}>Action</th>
+                    <th className={thCls}>Company</th><th className={thCls}>Source</th>{tab === "rejected" && <th className={thCls}>Fit score</th>}<th className={thCls}>Added</th><th className={cx(thCls, "text-right")}>Action</th>
                   </tr></thead>
                   <tbody>
                     {loading && !data && Array.from({ length: 5 }, (_, i) => <tr key={i}><td colSpan={6} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
-                    {data && rows.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-[13.5px] text-slate-500">Nothing matches your search.</td></tr>}
+                    {data && rows.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No results match your search.</td></tr>}
                     {rows.map((r) => {
                       const on = checked.has(r.id);
                       return (

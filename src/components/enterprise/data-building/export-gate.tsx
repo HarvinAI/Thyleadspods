@@ -33,7 +33,7 @@ export function useCreditExport(actor: string, say: Say) {
 
   const send = useCallback(async (request: (partial: boolean) => Promise<Response | null>, fileName: string, partial: boolean): Promise<boolean> => {
     const r = await request(partial).catch(() => null);
-    if (!r) { say(false, "Export failed."); return false; }
+    if (!r) { say(false, "Export failed. Try again."); return false; }
     if (!r.ok) {
       if (await upgradeIfLocked(r)) return false;
       const j = (await r.json().catch(() => ({}))) as { error?: string; code?: string; exportable?: number; total?: number; need?: number; balance?: number; exportLabel?: string };
@@ -41,13 +41,13 @@ export function useCreditExport(actor: string, say: Say) {
         setShort({ message: j.error || "", label: j.exportLabel || "", exportable: Number(j.exportable) || 0, total: Number(j.total) || 0, need: Number(j.need) || 0, balance: Number(j.balance) || 0, fileName, request });
         return false;
       }
-      say(false, j.error || "Export failed.");
+      say(false, j.error || "Export failed. Try again.");
       return false;
     }
     saveBlob(await r.blob(), fileName);
     const count = Number(r.headers.get("X-Export-Count") || 0);
     const total = Number(r.headers.get("X-Export-Total") || 0);
-    say(true, partial && total > count ? `Exported ${contacts(count)} of ${total.toLocaleString()}. Add credits to export the rest.` : "Export downloaded.");
+    say(true, partial && total > count ? `Exported ${contacts(count)} of ${total.toLocaleString()}. Add credits to export the rest.` : "Export complete. Your file is downloading.");
     refreshBalance();
     return true;
   }, [say, refreshBalance]);
@@ -63,7 +63,7 @@ export function useCreditExport(actor: string, say: Say) {
   };
 
   const modal = short ? (
-    <Modal title="Insufficient credits" onClose={() => setShort(null)} width={480}
+    <Modal title="Not enough credits" onClose={() => setShort(null)} width={480}
       footer={<>
         <GhostBtn onClick={() => setShort(null)}>Cancel</GhostBtn>
         {short.exportable > 0 && (
@@ -72,10 +72,10 @@ export function useCreditExport(actor: string, say: Say) {
             <Download size={14} />{busy ? "Exporting…" : short.label || `Export ${contacts(short.exportable)}`}
           </button>
         )}
-        <PrimaryBtn onClick={() => { window.location.href = withBase("/billing"); }}><Coins size={14} />Add Credits</PrimaryBtn>
+        <PrimaryBtn onClick={() => { window.location.href = withBase("/billing"); }}><Coins size={14} />Add credits</PrimaryBtn>
       </>}>
       <div className="space-y-3 text-[14px] leading-relaxed text-slate-700">
-        <p>{short.message || `You have insufficient credits. Only ${contacts(short.exportable)} of ${short.total.toLocaleString()} will be exported. Please add more credits to export the entire list.`}</p>
+        <p>{short.message || `You don't have enough credits to export the full list. You can export ${contacts(short.exportable)} of ${short.total.toLocaleString()} now, or add credits to export everything.`}</p>
         <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-500">
           1 credit per account · 1 credit per lead without an email or phone. This list needs {short.need.toLocaleString()} credit{short.need === 1 ? "" : "s"} and your team has {short.balance.toLocaleString()}.
         </p>

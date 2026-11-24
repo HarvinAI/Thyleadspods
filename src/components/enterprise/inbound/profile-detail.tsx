@@ -76,7 +76,7 @@ export default function ProfileDetail({ ctx, id }: { ctx: InCtx; id: string }) {
 
   return (
     <div className="pt-4">
-      <Breadcrumb items={[{ label: "Inbound", href: "/inbound" }, { label: "Qualification Rules", href: "/inbound?tab=qualification" }, { label: p.name }]} />
+      <Breadcrumb items={[{ label: "Inbound", href: "/inbound" }, { label: "Qualification rules", href: "/inbound?tab=qualification" }, { label: p.name }]} />
       <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div className="flex items-start gap-3">
           <button type="button" aria-label="Back" onClick={() => ctx.go("qualification")} className="mt-1 w-9 h-9 rounded-xl border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50"><ArrowLeft size={16} /></button>
@@ -102,7 +102,7 @@ export default function ProfileDetail({ ctx, id }: { ctx: InCtx; id: string }) {
               ))}
             </div>
             <p className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Conditions</p>
-            {p.criteria.items.length ? <Tree g={p.criteria} /> : <p className="text-[13px] text-slate-500">No conditions. Every lead that passes the basic checks qualifies.</p>}
+            {p.criteria.items.length ? <Tree g={p.criteria} /> : <p className="text-[13px] text-slate-500">No conditions set. Every lead that passes the basic checks qualifies.</p>}
             <p className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400 mt-4 mb-1.5">Thresholds</p>
             <p className="text-[13px] text-slate-700">Qualified at {p.thresholds.qualify}+ · Review at {p.thresholds.review}+</p>
           </section>
@@ -112,7 +112,7 @@ export default function ProfileDetail({ ctx, id }: { ctx: InCtx; id: string }) {
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
               <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><FlaskConical size={16} className="text-[#C94C1E]" />Test this profile</h3>
-              <p className="text-[12.5px] text-slate-500">Runs the profile on a lead without saving anything. Live assignments and the profile&apos;s status don&apos;t change.</p>
+              <p className="text-[12.5px] text-slate-500">Run this profile on a sample lead. Nothing is saved, and live assignments and profile status stay the same.</p>
             </div>
             <Select className="w-72" value={sample} onChange={pick} placeholder="Start from an empty lead" ariaLabel="Test lead"
               options={[...SAMPLES.map((s, i) => ({ value: String(i), label: `Sample: ${s.label}` })), ...(recent.data?.items || []).slice(0, 15).map((e) => ({ value: `e:${e.id}`, label: `Real enquiry: ${e.name || e.email}${e.company ? ` · ${e.company}` : ""}` }))]} />
@@ -120,11 +120,11 @@ export default function ProfileDetail({ ctx, id }: { ctx: InCtx; id: string }) {
           <LeadForm value={lead} onChange={(v) => { setLead(v); setResult(null); }} fields={formFields} highlight={fieldsUsed} />
           <div className="mt-4 flex items-center gap-3">
             <Btn variant="primary" icon={Play} busy={busy === "test"} onClick={run}>Run test</Btn>
-            {p.status !== "active" && <span className="text-[12px] text-slate-500">This profile is {p.status}. Tests work the same way.</span>}
+            {p.status !== "active" && <span className="text-[12px] text-slate-500">This profile is {p.status}. Tests still run normally.</span>}
           </div>
           {result && (
             <div className="mt-5 pt-5 border-t border-slate-100 space-y-3">
-              <Note tone="blue">Test result. Nothing was saved, assigned or sent.{result.lead.region && !lead.region ? <> Region worked out as <b>{result.lead.region}</b>.</> : null}{result.lead.seniority && !lead.seniority ? <> Seniority worked out as <b>{result.lead.seniority}</b>.</> : null}</Note>
+              <Note tone="blue">Test result. Nothing was saved, assigned or sent.{result.lead.region && !lead.region ? <> Region detected as <b>{result.lead.region}</b>.</> : null}{result.lead.seniority && !lead.seniority ? <> Seniority detected as <b>{result.lead.seniority}</b>.</> : null}</Note>
               <EvaluationView ev={result.evaluation} />
             </div>
           )}
@@ -133,7 +133,7 @@ export default function ProfileDetail({ ctx, id }: { ctx: InCtx; id: string }) {
 
       <Confirm open={confirm} busy={busy === "status"} onClose={() => setConfirm(false)} onConfirm={toggle} tone={p.status === "active" ? "danger" : "primary"}
         title={p.status === "active" ? "Deactivate this profile?" : "Activate this profile?"} confirm={p.status === "active" ? "Deactivate" : "Activate"}
-        body={p.status === "active" ? "Lead sources using it will fall back to another active profile. If none is active, new enquiries wait for a manual review." : "New enquiries will be qualified with this profile from now on. Enquiries already received are not re-scored."} />
+        body={p.status === "active" ? "Lead sources using it will fall back to another active profile. If none is active, new enquiries wait for manual review." : "New enquiries will be qualified with this profile from now on. Existing enquiries aren't re-scored."} />
     </div>
   );
 }

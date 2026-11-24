@@ -41,7 +41,7 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
         </div>
         <div className="text-right">
           <p className="text-[26px] leading-none font-bold text-slate-900 tabular-nums">{w.teamBalance.toLocaleString()}</p>
-          <p className="text-[12px] text-slate-500 mt-1">team credits left</p>
+          <p className="text-[12px] text-slate-500 mt-1">Team credits left</p>
         </div>
       </div>
       <div className="mt-4">
@@ -76,7 +76,7 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
               <li key={r._id} className="py-2 flex items-center gap-3">
                 {r.kind === "email" ? <Mail size={14} className="text-slate-400 shrink-0" /> : <Phone size={14} className="text-slate-400 shrink-0" />}
                 <span className="min-w-0 flex-1 truncate"><b className="font-semibold text-slate-800">{r.name || "Contact"}</b>{r.company ? ` · ${r.company}` : ""} <span className="text-slate-400">by {r.actor}</span></span>
-                <span className="text-slate-500 tabular-nums shrink-0">{r.status === "pending" ? "finding…" : `${r.credits} credit${r.credits === 1 ? "" : "s"}`}</span>
+                <span className="text-slate-500 tabular-nums shrink-0">{r.status === "pending" ? "Finding…" : `${r.credits} credit${r.credits === 1 ? "" : "s"}`}</span>
               </li>
             ))}
           </ul>
@@ -111,7 +111,7 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
     }).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null;
     setBusy(false);
-    if (!r?.ok || !j?.team) { setMsg({ ok: false, text: j?.error || "Could not save credits." }); return; }
+    if (!r?.ok || !j?.team) { setMsg({ ok: false, text: j?.error || "Couldn't save credits. Try again." }); return; }
     onSaved(j.team, j.wallet);
     if (typeof j.wallet?.balance === "number") announceBalance(j.wallet.balance);
     setDraft(Object.fromEntries((j.team as Team).members.filter((m) => !m.head).map((m) => [m.email, String(m.left)])));
@@ -123,7 +123,7 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
         <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Users size={15} /></span>
         <div className="flex-1 min-w-[200px]">
           <p className="text-[14px] font-semibold text-slate-900">Team credits</p>
-          <p className="text-[12px] text-slate-500">{on ? "Each member can only use the credits you give them. The rest stay with you." : "Everyone uses the shared team balance."}</p>
+          <p className="text-[12px] text-slate-500">{on ? "Members can use only the credits you assign. The rest stay with you." : "Everyone draws from the shared team balance."}</p>
         </div>
         <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 cursor-pointer select-none">
           <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="peer sr-only" />
@@ -135,7 +135,7 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
         <>
           <div className="grid grid-cols-3 gap-3 px-4 py-3 border-b border-slate-100 text-[12.5px]">
             <div><p className="text-slate-500">Team total</p><p className="text-[18px] font-bold text-slate-900 tabular-nums">{team.total.toLocaleString()}</p></div>
-            <div><p className="text-slate-500">Given to members</p><p className="text-[18px] font-bold text-slate-900 tabular-nums">{assigned.toLocaleString()}</p></div>
+            <div><p className="text-slate-500">Assigned to members</p><p className="text-[18px] font-bold text-slate-900 tabular-nums">{assigned.toLocaleString()}</p></div>
             <div><p className="text-slate-500">Yours</p><p className={cx("text-[18px] font-bold tabular-nums", yours < 0 ? "text-rose-600" : "text-[#C94C1E]")}>{yours.toLocaleString()}</p></div>
           </div>
           <div className="overflow-x-auto">
@@ -168,7 +168,7 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
         {msg && <span className={cx("text-[12.5px]", msg.ok ? "text-emerald-700" : "text-rose-600")}>{msg.text}</span>}
         <button type="button" onClick={() => void save()} disabled={!dirty || busy || (on && yours < 0)}
           className="ml-auto inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#B5431A] disabled:opacity-50">
-          {busy && <Loader2 size={14} className="animate-spin" />}Save
+          {busy && <Loader2 size={14} className="animate-spin" />}Save changes
         </button>
       </div>
     </div>

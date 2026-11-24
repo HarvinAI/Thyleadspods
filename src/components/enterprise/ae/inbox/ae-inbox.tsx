@@ -9,7 +9,7 @@ import { MenuItem, Popover, useToast } from "@/components/enterprise/sdr/inbox/p
 import AeEmail, { type AeEmailHandle } from "./ae-email";
 import ContactPanel from "./contact-panel";
 
-const QUICK = ["👍", "Thanks!", "Interested", "Let's schedule a call"];
+const QUICK = ["Sounds good", "Thank you", "Interested", "Let's schedule a call"];
 
 function Inner() {
   const params = useSearchParams();
@@ -29,19 +29,19 @@ function Inner() {
         <div className="min-w-0">
           <h1 className="text-[30px] font-bold text-slate-900 tracking-tight leading-tight">Inbox</h1>
           <p className="text-[14px] text-slate-500 mt-1">
-            {channel === "linkedin" ? "Manage your LinkedIn conversations. Build relationships. Move deals forward." : "Manage your email and LinkedIn conversations. Build relationships. Move deals forward."}
+            {channel === "linkedin" ? "Your LinkedIn conversations with prospects, so no deal stalls waiting on a reply." : "Your email and LinkedIn conversations with prospects, so no deal stalls waiting on a reply."}
           </p>
         </div>
         {channel === "email" && (
           <div className="relative flex">
             <button type="button" onClick={() => emailRef.current?.compose()}
               className="inline-flex items-center gap-2 h-11 pl-5 pr-4 rounded-l-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14.5px] font-semibold">
-              <Plus size={17} /> New Email
+              <Plus size={17} /> New email
             </button>
             <button type="button" onClick={() => setMenu((m) => !m)} aria-label="More options"
               className="h-11 px-2.5 rounded-r-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white border-l border-white/25"><ChevronDown size={16} /></button>
             <Popover open={menu} onClose={() => setMenu(false)} align="right" className="top-12 w-48">
-              <MenuItem icon={Plus} label="New Email" onClick={() => { setMenu(false); emailRef.current?.compose(); }} />
+              <MenuItem icon={Plus} label="New email" onClick={() => { setMenu(false); emailRef.current?.compose(); }} />
               <MenuItem icon={RefreshCw} label="Refresh inbox" onClick={() => { setMenu(false); setEmailKey((k) => k + 1); }} />
             </Popover>
           </div>

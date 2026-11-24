@@ -59,11 +59,11 @@ export function useCcData<T>(path: string, preset: RangePreset, range: DateRange
       else qs.set("preset", preset);
       const res = await fetch(`${path}?${qs.toString()}`, { cache: "no-store" });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Could not load this view");
+      if (!res.ok) throw new Error(json.error || "Couldn't load this view.");
       setData(json as T);
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load this view");
+      setError(e instanceof Error ? e.message : "Couldn't load this view.");
     }
   }, [user?.email, path, preset, range.from, range.to]);
   useEffect(() => { void load(); }, [load]);

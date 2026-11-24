@@ -44,31 +44,31 @@ export default function AssignModal({ ctx, rows, onClose, onDone }: { ctx: Ctx; 
 
   async function go() {
     setErr("");
-    if (mode === "one" && !owner) { setErr("Choose a member."); return; }
-    if (mode === "distribute" && chosen.length === 0) { setErr("Pick at least one member to share them between."); return; }
+    if (mode === "one" && !owner) { setErr("Select a team member."); return; }
+    if (mode === "distribute" && chosen.length === 0) { setErr("Select at least one team member."); return; }
     setBusy(true);
     const r = await dbPost(ctx.actor, { action: "assign", mode, sdr: owner, sdrs: chosen, strategy: "balance", stakeholders: true, notify, items: rows.map((x) => ({ projectId: x.projectId, domain: x.domain, name: x.name || "" })) });
     setBusy(false);
-    if (!r.ok) { setErr(String(r.json.error || "Could not assign.")); return; }
+    if (!r.ok) { setErr(String(r.json.error || "Couldn't assign these companies. Try again.")); return; }
     ctx.say(true, String(r.json.message || "Assigned."));
     onDone();
   }
 
   const count = `${rows.length.toLocaleString()} compan${rows.length === 1 ? "y" : "ies"}`;
   return (
-    <Modal title={`Assign ${count}`} subtitle="Members see the companies assigned to them on their Home" onClose={onClose} width={560}
+    <Modal title={`Assign ${count}`} subtitle="Assigned companies appear on each member's Home page." onClose={onClose} width={560}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go} disabled={!members?.length}>Assign</PrimaryBtn></>}>
       {members === null ? (
         <div className="space-y-2" aria-busy>{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-10 rounded-lg skln" />)}</div>
       ) : members.length === 0 ? (
-        <p className="text-[13.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">There are no members on your team yet. Invite them from Team Settings first.</p>
+        <p className="text-[13.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">Your team has no members yet. Invite them from Team Settings first.</p>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_220px] gap-x-5 gap-y-3 items-center">
-            <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-[18px] h-[18px] accent-[#C94C1E]" /><span className="text-[14px] font-medium text-slate-800">{rows.length === 1 ? "Assign to" : "Give them all to one member"}</span></label>
-            <Dropdown value={owner} onChange={setPick} disabled={mode !== "one"} ariaLabel="Member" className="rounded-xl" options={[...members.map((m) => ({ value: m.email, label: m.name })), { value: "unassigned", label: "Nobody (unassign)" }]} />
+            <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-[18px] h-[18px] accent-[#C94C1E]" /><span className="text-[14px] font-medium text-slate-800">{rows.length === 1 ? "Assign to" : "Assign all to one member"}</span></label>
+            <Dropdown value={owner} onChange={setPick} disabled={mode !== "one"} ariaLabel="Member" className="rounded-xl" options={[...members.map((m) => ({ value: m.email, label: m.name })), { value: "unassigned", label: "Unassigned" }]} />
             {rows.length > 1 && <label className="flex items-start gap-3 cursor-pointer sm:col-span-2"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-[18px] h-[18px] mt-0.5 accent-[#C94C1E]" />
-              <span><span className="block text-[14px] font-medium text-slate-800">Share them between members</span><span className="block text-[12.5px] text-slate-500">Whoever has fewest companies gets the next one</span></span></label>}
+              <span><span className="block text-[14px] font-medium text-slate-800">Distribute across members</span><span className="block text-[12.5px] text-slate-500">Each company goes to the member with the fewest assigned</span></span></label>}
           </div>
           {mode === "distribute" && (
             <div className="flex flex-wrap gap-2">
@@ -82,7 +82,7 @@ export default function AssignModal({ ctx, rows, onClose, onDone }: { ctx: Ctx; 
           )}
           <label className="flex items-center gap-2.5 text-[13px] text-slate-700 cursor-pointer">
             <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="w-4 h-4 accent-[#C94C1E]" />
-            Notify them
+            Notify assigned members
           </label>
           {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
         </div>

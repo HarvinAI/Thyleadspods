@@ -23,9 +23,9 @@ export type InTab = "overview" | "enquiries" | "qualification" | "routing" | "co
 const TABS: Array<{ key: InTab; label: string }> = [
   { key: "overview", label: "Overview" },
   { key: "enquiries", label: "Enquiries" },
-  { key: "qualification", label: "Qualification Rules" },
-  { key: "routing", label: "Routing Rules" },
-  { key: "connect", label: "Lead Sources" },
+  { key: "qualification", label: "Qualification rules" },
+  { key: "routing", label: "Routing rules" },
+  { key: "connect", label: "Lead sources" },
   { key: "activity", label: "Activity" },
 ];
 
@@ -78,7 +78,7 @@ export default function Inbound() {
           <div className="mb-4 flex items-start justify-between gap-4">
             <div className="min-w-0">
               <h1 className="text-[28px] leading-tight font-semibold text-slate-900">Inbound</h1>
-              <p className="text-[14.5px] text-slate-500 mt-1">Capture enquiries from your website, qualify them, and route every good lead to the right SDR.</p>
+              <p className="text-[14.5px] text-slate-500 mt-1">Capture website enquiries, qualify them automatically and route each good lead to the right SDR.</p>
             </div>
             <HeadCorner />
           </div>

@@ -178,11 +178,11 @@ export default function SdrAccounts() {
       .then(async (r) => {
         const j = await r.json().catch(() => null);
         if (cancelled) return;
-        if (!r.ok || !j) { say(false, j?.error || "Could not load your accounts."); return; }
+        if (!r.ok || !j) { say(false, j?.error || "Couldn't load your accounts. Try again."); return; }
         setData(j as Resp);
         if ((j as Resp).page !== page) setPage((j as Resp).page);
       })
-      .catch(() => { if (!cancelled) say(false, "Could not load your accounts."); })
+      .catch(() => { if (!cancelled) say(false, "Couldn't load your accounts. Try again."); })
       .finally(() => { if (!cancelled) { setDoneKey(key); setLoaded(true); } });
     return () => { cancelled = true; };
   }, [actor, query, tick, say, page]);
@@ -212,7 +212,7 @@ export default function SdrAccounts() {
 
   function demoGuard(): boolean {
     if (live) return false;
-    say(false, "These are sample accounts. Import your own accounts to work on them.");
+    say(false, "These are sample accounts. Import your own accounts to work with them.");
     return true;
   }
 
@@ -240,7 +240,7 @@ export default function SdrAccounts() {
     sp.delete("page"); sp.delete("per");
     if (list && list.length) sp.set("domains", list.map((r) => r.domain).join(","));
     const ok = await downloadCsv(`/api/sdr/accounts?${sp.toString()}`, list && list.length === 1 ? `${list[0].domain}.csv` : "my-accounts.csv");
-    if (!ok) say(false, "Export failed. Try again.");
+    if (!ok) say(false, "Couldn't export. Try again.");
   }
 
   function openAssign(list: Row[]) {
@@ -264,7 +264,7 @@ export default function SdrAccounts() {
       body: JSON.stringify({ actor, projectId: t.projectId, domains: mine.map((m) => m.domain), smartleadCampaignId: t.id, campaignName: t.name }),
     }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r?.ok) { say(false, j.error || "Could not add these accounts to the campaign."); return; }
+    if (!r?.ok) { say(false, j.error || "Couldn't add these accounts to the campaign."); return; }
     setModal("");
     setChecked(new Map());
     say(true, `Added ${j.pushed ?? 0} contact${j.pushed === 1 ? "" : "s"} to ${t.name}${skipped ? ` (${skipped} account${skipped === 1 ? "" : "s"} from another client skipped)` : ""}.`);
@@ -285,23 +285,23 @@ export default function SdrAccounts() {
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 mb-5">
         <div className="min-w-0">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{head ? "Accounts" : "My Accounts"}</h1>
-          <p className="text-[15px] text-slate-500 mt-1">{head ? "Every target account across your SDR workspaces. Filter by SDR, import into a workspace, or assign accounts to an SDR." : "All your target accounts in one place. Research, plan and execute outreach with Harvin."}</p>
+          <p className="text-[15px] text-slate-500 mt-1">{head ? "Every target account across your team. Filter by rep, import accounts or reassign owners." : "Research, prioritize and run outreach on every account you own."}</p>
         </div>
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => { if (demoGuard()) return; setModal("score"); }}
             className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-colors"
-            title="Score your accounts with AI"
+            title="Score your accounts against your Target Profile"
           >
             <Sparkles size={16} className="text-[#C94C1E]" />
             Score your accounts
           </button>
-          <SplitButton label="Add Accounts" icon={<Plus size={17} />} onMain={() => setModal("import")}
+          <SplitButton label="Add accounts" icon={<Plus size={17} />} onMain={() => setModal("import")}
             items={[
               { label: "Import CSV / Excel", icon: FileSpreadsheet, onClick: () => setModal("import") },
-              { label: "Add a single account", icon: Plus, onClick: () => setModal("single") },
-              { label: "From Live Signals", icon: Radio, onClick: () => router.push("/signals") },
+              { label: "Add one account", icon: Plus, onClick: () => setModal("single") },
+              { label: "From live signals", icon: Radio, onClick: () => router.push("/signals") },
             ]} />
         </div>
       </div>
@@ -309,7 +309,7 @@ export default function SdrAccounts() {
       {!live && loaded && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">
           <Info size={15} className="shrink-0" />
-          <span className="flex-1 min-w-[200px]">You have no accounts assigned yet, so this is sample data. Import a list to start working real accounts.</span>
+          <span className="flex-1 min-w-[200px]">No accounts are assigned to you yet, so you&apos;re viewing sample data. Import a list to start working real accounts.</span>
           <button type="button" onClick={() => setModal("import")} className="font-semibold underline underline-offset-2">Import accounts</button>
         </div>
       )}
@@ -321,7 +321,7 @@ export default function SdrAccounts() {
             <span className="hidden @min-[340px]:grid w-14 h-14 rounded-2xl place-items-center bg-blue-50 text-blue-600 shrink-0"><Building2 size={26} strokeWidth={1.7} /></span>
             <span className="min-w-0">
               <span className="block text-[26px] font-bold text-slate-900 leading-none tabular-nums">{s.total.toLocaleString()}</span>
-              <span className="block text-[14px] text-slate-600 mt-1.5 truncate">Total Accounts</span>
+              <span className="block text-[14px] text-slate-600 mt-1.5 truncate">Total accounts</span>
               <span className="block text-[12.5px] text-slate-500 mt-0.5 truncate">Assigned for {s.quarter || "this quarter"}</span>
             </span>
           </button>
@@ -329,7 +329,7 @@ export default function SdrAccounts() {
             className={cx("flex flex-col justify-center px-4 py-4 text-left min-w-0 border-l transition-colors",
               card === "netnew" ? "bg-[#FFFAF7] border-l-[#F3C3AE] shadow-[inset_0_0_0_2px_rgba(201,76,30,0.35)]" : "border-l-slate-200 hover:bg-slate-50/70")}>
             <span className="block text-[26px] font-bold text-slate-900 leading-none tabular-nums">{s.netNew.toLocaleString()}</span>
-            <span className="block text-[14px] text-slate-600 mt-1.5 truncate">Net New Accounts</span>
+            <span className="block text-[14px] text-slate-600 mt-1.5 truncate">Net new accounts</span>
             <span className="block text-[12.5px] text-slate-500 mt-0.5 truncate">{card === "netnew" ? "Filtering the table · click to clear" : "Not yet verified"}</span>
           </button>
         </div>
@@ -339,7 +339,7 @@ export default function SdrAccounts() {
             <span className="hidden @min-[300px]:grid w-14 h-14 rounded-2xl place-items-center bg-rose-50 text-rose-500 shrink-0"><Target size={26} strokeWidth={1.8} /></span>
             <div className="min-w-0 flex-1">
               <p className="text-[26px] font-bold text-slate-900 leading-none tabular-nums">{s.engaged.toLocaleString()}</p>
-              <p className="text-[14px] text-slate-600 mt-1.5 truncate">Accounts Engaged</p>
+              <p className="text-[14px] text-slate-600 mt-1.5 truncate">Engaged accounts</p>
               <span className={cx("inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md text-[12px] font-semibold",
                 s.engagedDelta >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-600")}>
                 {s.engagedDelta >= 0 ? "↑" : "↓"} {Math.abs(s.engagedDelta)}% from last month
@@ -349,13 +349,13 @@ export default function SdrAccounts() {
           </div>
         </StatShell>
 
-        <StatShell active={card === "priority"} onClick={() => toggleCard("priority")} title="Accounts tagged Priority by you or your SDR Head">
+        <StatShell active={card === "priority"} onClick={() => toggleCard("priority")} title="Accounts marked as priority by you or your SDR head">
           <div className="flex items-center gap-3.5">
             <span className="hidden @min-[300px]:grid w-14 h-14 rounded-2xl place-items-center bg-orange-50 text-orange-500 shrink-0"><Star size={26} strokeWidth={1.8} /></span>
             <div className="min-w-0">
               <p className="text-[26px] font-bold text-slate-900 leading-none tabular-nums">{s.priority.toLocaleString()}</p>
-              <p className="text-[14px] text-slate-600 mt-1.5 truncate">Priority Accounts</p>
-              <p className="text-[12.5px] text-slate-500 mt-0.5 truncate">{card === "priority" ? "Filtering the table · click to clear" : "Marked by you or SDR Head"}</p>
+              <p className="text-[14px] text-slate-600 mt-1.5 truncate">Priority accounts</p>
+              <p className="text-[12.5px] text-slate-500 mt-0.5 truncate">{card === "priority" ? "Filtering the table · click to clear" : "Marked by you or your SDR head"}</p>
             </div>
           </div>
         </StatShell>
@@ -381,17 +381,17 @@ export default function SdrAccounts() {
               className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
             {q && <button type="button" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700" aria-label="Clear search"><X size={14} /></button>}
           </label>
-          <LabeledSelect label="By Tech" value={tech} options={data.options.tech} onChange={(v) => { setTech(v); setPage(1); }} width={150} />
+          <LabeledSelect label="Tech stack" value={tech} options={data.options.tech} onChange={(v) => { setTech(v); setPage(1); }} width={150} />
           <LabeledSelect label="Industry" value={industry} options={data.options.industry} onChange={(v) => { setIndustry(v); setPage(1); }} width={150} />
-          <LabeledSelect label="Company Size" value={size} options={data.options.size} onChange={(v) => { setSize(v); setPage(1); }} width={150} />
-          <LabeledSelect label="Account Stage" value={stage} options={data.options.stage} onChange={(v) => { setStage(v); setPage(1); }} width={160} />
+          <LabeledSelect label="Company size" value={size} options={data.options.size} onChange={(v) => { setSize(v); setPage(1); }} width={150} />
+          <LabeledSelect label="Account stage" value={stage} options={data.options.stage} onChange={(v) => { setStage(v); setPage(1); }} width={160} />
           {head && data.projects.length > 1 && (
             <LabeledSelect label="SDR" value={workspace} allLabel="All SDRs" options={data.projects.map((p) => ({ value: p.id, label: p.clientName }))}
               onChange={(v) => { setWorkspace(v); setPage(1); setChecked(new Map()); }} width={170} />
           )}
           <div className="flex-1" />
           <button type="button" onClick={() => exportRows()} title="Download the filtered accounts as CSV"
-            className="w-11 h-11 rounded-xl border border-slate-200 grid place-items-center text-slate-600 hover:bg-slate-50 shrink-0" aria-label="Export">
+            className="w-11 h-11 rounded-xl border border-slate-200 grid place-items-center text-slate-600 hover:bg-slate-50 shrink-0" aria-label="Export accounts">
             <Download size={18} />
           </button>
         </div>
@@ -422,9 +422,9 @@ export default function SdrAccounts() {
                 <th className="px-3 py-3 font-semibold">Industry</th>
                 <th className="px-3 py-3 font-semibold">Location</th>
                 <th className="px-3 py-3 font-semibold"><SortHead label="Size" k="size" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} sub={<span className="text-[11px] font-normal text-slate-400">Employees | Revenue</span>} /></th>
-                <th className="px-3 py-3 font-semibold"><SortHead label="Fit Score" k="fit" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} /></th>
-                <th className="px-3 py-3 font-semibold"><span className="inline-flex items-center gap-1" title="Not Started → In Campaign → In Sequence → Engaged → Meeting Booked, from campaigns, replies and meetings">Stage <Info size={13} className="text-slate-400" /></span></th>
-                <th className="px-3 py-3 font-semibold">Recent Activity</th>
+                <th className="px-3 py-3 font-semibold"><SortHead label="Fit score" k="fit" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} /></th>
+                <th className="px-3 py-3 font-semibold"><span className="inline-flex items-center gap-1" title="Not started, In campaign, In sequence, Engaged, Meeting booked. Updated from campaigns, replies and meetings.">Stage <Info size={13} className="text-slate-400" /></span></th>
+                <th className="px-3 py-3 font-semibold">Recent activity</th>
                 <th className="px-3 py-3 font-semibold"><span className="inline-flex items-center gap-1" title="Contacts mapped to this account">Leads <Info size={13} className="text-slate-400" /></span></th>
                 <th className="px-3 py-3 font-semibold text-center">Actions</th>
               </tr>
@@ -436,14 +436,14 @@ export default function SdrAccounts() {
               {loaded && rows.length === 0 && live && data.stats.total === 0 && (
                 <tr><td colSpan={11} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No accounts yet</p>
-                  <p className="text-[13px] text-slate-500 mt-1">Import a list of target accounts to start working them.</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Import a list of target accounts to get started.</p>
                   <button type="button" onClick={() => setModal("import")} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Import accounts</button>
                 </td></tr>
               )}
               {loaded && rows.length === 0 && !(live && data.stats.total === 0) && (
                 <tr><td colSpan={11} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No accounts match these filters</p>
-                  <p className="text-[13px] text-slate-500 mt-1">Try a different search or <button type="button" onClick={clearAll} className="text-[#C94C1E] font-semibold">clear all filters</button>.</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Try another search or <button type="button" onClick={clearAll} className="text-[#C94C1E] font-semibold">clear all filters</button>.</p>
                 </td></tr>
               )}
               {rows.map((r) => {
@@ -506,7 +506,7 @@ export default function SdrAccounts() {
                         { label: "View account", icon: Eye, onClick: () => router.push(detailHref(r)) },
                         ...(canCampaign ? [{ label: "Add to campaign", icon: Send, onClick: () => openCampaign([r]) }] : []),
                         ...(head ? [{ label: "Assign to SDR", icon: UserPlus, onClick: () => openAssign([r]) }] : []),
-                        { label: r.priority ? "Unmark priority" : "Mark as priority", icon: r.priority ? StarOff : Star, onClick: () => setPriority([r], !r.priority) },
+                        { label: r.priority ? "Remove priority" : "Mark priority", icon: r.priority ? StarOff : Star, onClick: () => setPriority([r], !r.priority) },
                         { label: "Export", icon: Download, onClick: () => exportRows([r]) },
                         { label: "Delete account", icon: Trash2, danger: true, onClick: () => { if (demoGuard()) return; setDeleteRows([r]); } },
                       ]} />
@@ -586,7 +586,7 @@ export function ImportModal({ actor, projects, live, onClose, onDone, onError, l
     const r = await fetch("/api/sdr/accounts/upload", { method: "POST", body: fd }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setUploading(false);
-    if (!r?.ok) { const m = j.error || "Upload failed."; setErr(j.hint ? `${m} ${j.hint}` : m); onError(m); return; }
+    if (!r?.ok) { const m = j.error || "Upload failed. Try again."; setErr(j.hint ? `${m} ${j.hint}` : m); onError(m); return; }
     const parts = [`${j.rowsInFile ?? j.uploaded ?? 0} rows read`, `${j.added ?? 0} new`, `${j.alreadyExisted ?? 0} updated`];
     if (j.duplicateInFile) parts.push(`${j.duplicateInFile} duplicate rows merged`);
     if (j.skippedNoDomain) parts.push(`${j.skippedNoDomain} without a domain`);
@@ -607,7 +607,7 @@ export function ImportModal({ actor, projects, live, onClose, onDone, onError, l
     <Modal title="Import accounts" subtitle={`Choose which ${noun} these accounts are for. You'll match your file's columns next.`} onClose={onClose}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => { if (!projectId) { setErr(`Choose which ${noun} these accounts are for.`); return; } setOpened(true); }} busy={false}>Continue</PrimaryBtn></>}>
       <div className="space-y-4">
-        {projects.length === 0 && <p className="text-[13px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">{label === "Client" ? "No client is assigned to you yet, so there is nowhere to import into." : "No SDR workspaces yet. Add SDRs from Team Settings first."}</p>}
+        {projects.length === 0 && <p className="text-[13px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">{label === "Client" ? "No client is assigned to you yet, so there's nowhere to import to." : "No SDR workspaces yet. Add SDRs in Team settings first."}</p>}
         <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} label={label} />
         {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
       </div>
@@ -627,7 +627,7 @@ export function SingleModal({ actor, projects, onClose, onDone, label = "Client"
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
     setErr("");
-    if (projects.length === 0) { setErr(label === "Client" ? "No client is assigned to you yet. Ask your SDR Head to assign one." : "No SDR workspaces yet. Add SDRs from Team Settings first."); return; }
+    if (projects.length === 0) { setErr(label === "Client" ? "No client is assigned to you yet. Ask your SDR head to assign one." : "No SDR workspaces yet. Add SDRs in Team settings first."); return; }
     if (!projectId) { setErr(`Choose which ${label === "Client" ? "client" : "SDR workspace"} this account is for.`); return; }
     if (!f.domain.trim()) { setErr("Website domain is required."); return; }
     setBusy(true);
@@ -637,12 +637,12 @@ export function SingleModal({ actor, projects, onClose, onDone, label = "Client"
     }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
-    if (!r?.ok) { setErr(j.error || "Could not add the account."); return; }
+    if (!r?.ok) { setErr(j.error || "Couldn't add the account. Try again."); return; }
     onDone(j.existed ? `${f.company || j.domain} already existed, details updated.` : `${f.company || j.domain} added to your accounts.`, { projectId, domain: String(j.domain || f.domain) });
   }
 
   return (
-    <Modal title="Add a single account" onClose={onClose}
+    <Modal title="Add an account" onClose={onClose}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => submit()} busy={busy}>Add account</PrimaryBtn></>}>
       <form onSubmit={submit} className="grid grid-cols-1 @min-[400px]:grid-cols-2 gap-3.5">
         <div className="@min-[400px]:col-span-2"><ProjectSelect projects={projects} value={projectId} onChange={setProjectId} label={label} /></div>
@@ -690,7 +690,7 @@ function AssignModal({ actor, rows, projects, onClose, onDone }: {
       else added += 1;
     }
     setBusy(false);
-    if (failed && !added && !existed) { setErr("Could not assign these accounts. Check that the SDR's import format allows them."); return; }
+    if (failed && !added && !existed) { setErr("Couldn't assign these accounts. Check that the SDR's import format accepts them."); return; }
     const parts = [`${added} assigned`];
     if (existed) parts.push(`${existed} already with ${target?.clientName || "that SDR"}`);
     if (failed) parts.push(`${failed} failed`);
@@ -702,7 +702,7 @@ function AssignModal({ actor, rows, projects, onClose, onDone }: {
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={assign} busy={busy}>Assign</PrimaryBtn></>}>
       <div className="space-y-4">
         {choices.length === 0
-          ? <p className="text-[13px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">There is no other SDR workspace to assign to. Add SDRs from Team Settings first.</p>
+          ? <p className="text-[13px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">There&apos;s no other SDR workspace to assign to. Add SDRs in Team settings first.</p>
           : (
             <Field label="SDR">
               <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className={inputCls}>

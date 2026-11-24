@@ -63,11 +63,11 @@ const ALL_NAV: Item[] = [
     ],
   },
   { key: "dialer", label: "Dialer", href: "/dialer", icon: Phone, match: (p) => starts(p, "/dialer") },
-  { key: "calling", label: "Intl Calling", href: "/calling", icon: Globe2, match: (p) => starts(p, "/calling") },
+  { key: "calling", label: "Intl calling", href: "/calling", icon: Globe2, match: (p) => starts(p, "/calling") },
   { key: "templates", label: "Templates", href: "/templates", icon: FileText, match: (p) => starts(p, "/templates") },
   { key: "mailboxes", label: "Mailboxes", href: "/mailboxes", icon: Mail, match: (p) => starts(p, "/mailboxes") },
   { key: "performance", label: "Performance", href: "/performance", icon: BarChart3, match: (p) => starts(p, "/performance") },
-  { key: "leaderboard", label: "LeaderBoard", href: "/leaderboard", icon: Trophy, match: (p) => starts(p, "/leaderboard") },
+  { key: "leaderboard", label: "Leaderboard", href: "/leaderboard", icon: Trophy, match: (p) => starts(p, "/leaderboard") },
 ];
 
 export const SDR_NAV: Item[] = ALL_NAV.filter((i) => !(DATA_BUILDING_ONLY && (i.key === "database" || i.key === "home")));
@@ -180,7 +180,7 @@ function Sidebar({ viewing, onExitView }: { viewing: SdrView | null; onExitView:
           )}
         </Link>
         {viewing
-          ? <button type="button" onClick={onExitView} title="Back to your head view" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><ArrowLeft size={18} /></button>
+          ? <button type="button" onClick={onExitView} title="Back to your admin view" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><ArrowLeft size={18} /></button>
           : <button type="button" onClick={logout} title="Sign out" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"><LogOut size={18} /></button>}
       </div>
     </aside>
@@ -208,7 +208,7 @@ function TopBar() {
       {DATA_BUILDING_ONLY ? <span className="flex-1" /> : <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/accounts?q=${encodeURIComponent(q.trim())}`); }}
         className="flex items-center gap-2.5 h-11 w-full max-w-[640px] px-4 rounded-xl border border-slate-200 bg-white">
         <Search size={17} className="text-slate-400" />
-        <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for accounts, contacts, campaigns, meetings..."
+        <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts, contacts, campaigns and meetings"
           className="flex-1 min-w-0 bg-transparent text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
         <kbd className="hidden @min-[700px]:inline text-[11px] text-slate-400 border border-slate-200 rounded px-1.5 py-0.5">⌘ K</kbd>
       </form>}
@@ -220,7 +220,7 @@ function TopBar() {
           <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center"><Avatar name={name} size={40} /></button>
           {menu && (
             <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40">
-              <Link href="/profile" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><User size={15} /> Profile Settings</Link>
+              <Link href="/profile" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><User size={15} /> Profile settings</Link>
               <button type="button" onClick={() => { setMenu(false); startTour(); }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><MapIcon size={15} /> Take the tour</button>
               <button type="button" onClick={logout} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-rose-600 hover:bg-rose-50"><LogOut size={15} /> Sign out</button>
             </div>

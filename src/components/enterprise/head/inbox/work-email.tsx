@@ -61,7 +61,7 @@ function Composer({ email, mode, setMode }: { email: Mail_; mode: "reply" | "for
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={mode === "reply" ? "Type your reply..." : `Forward "${email.subject}" — add a note...`}
+        placeholder={mode === "reply" ? "Write a reply…" : `Add a note to forward "${email.subject}"…`}
         className="w-full min-h-[64px] px-4 py-3 text-[14px] text-slate-800 placeholder:text-slate-400 resize-none focus:outline-none"
       />
       {note && <p className="px-4 pb-2 text-[12px] text-amber-700">{note}</p>}
@@ -76,7 +76,7 @@ function Composer({ email, mode, setMode }: { email: Mail_; mode: "reply" | "for
             Insert template <ChevronDown size={14} />
           </button>
           <div className="inline-flex rounded-xl overflow-hidden">
-            <button type="button" onClick={() => setNote("Work email is not connected yet — connect your mailbox in Mailboxes to send from here.")}
+            <button type="button" onClick={() => setNote("Work email isn't connected. Connect your mailbox in Mailboxes to send from here.")}
               className="h-10 px-6 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold">Send</button>
             <button type="button" className="h-10 px-2.5 bg-[#C94C1E] hover:bg-[#A93D18] text-white border-l border-white/30"><ChevronDown size={15} /></button>
           </div>
@@ -99,10 +99,10 @@ function ComposeModal({ onClose }: { onClose: () => void }) {
         <div className="divide-y divide-slate-100">
           <input placeholder="To" className="w-full px-4 py-2.5 text-[14px] focus:outline-none" />
           <input placeholder="Subject" className="w-full px-4 py-2.5 text-[14px] focus:outline-none" />
-          <textarea placeholder="Write your message..." className="w-full h-48 px-4 py-3 text-[14px] resize-none focus:outline-none" />
+          <textarea placeholder="Write your message…" className="w-full h-48 px-4 py-3 text-[14px] resize-none focus:outline-none" />
         </div>
         <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100">
-          <span className="text-[12px] text-amber-700">{sentNote ? "Not sent — connect your work mailbox first." : ""}</span>
+          <span className="text-[12px] text-amber-700">{sentNote ? "Not sent. Connect your work mailbox first." : ""}</span>
           <button type="button" onClick={() => setSentNote(true)} className="h-10 px-6 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold">Send</button>
         </div>
       </div>
@@ -170,7 +170,7 @@ function SampleWorkEmail({ own }: { own: { loaded: boolean; rows: MailboxRow[] }
         <div className="mt-3 px-1 text-[11.5px] text-slate-500">
           {!own.loaded ? "Checking your mailbox…" : primary
             ? <span>Connected as <b className="text-slate-700">{primary.fromEmail}</b></span>
-            : <Link href="/mailboxes" className="text-[#C94C1E] font-semibold hover:underline">Connect your work email →</Link>}
+            : <Link href="/mailboxes" className="text-[#C94C1E] font-semibold hover:underline">Connect your work email</Link>}
         </div>
         <nav className="mt-3 space-y-0.5">
           {WORK_FOLDERS.map((f) => {
@@ -209,7 +209,7 @@ function SampleWorkEmail({ own }: { own: { loaded: boolean; rows: MailboxRow[] }
         <div className="p-4 pb-2 flex items-center gap-2">
           <label className="flex-1 flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200">
             <Search size={16} className="text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search in work email..."
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search work email…"
               className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none placeholder:text-slate-400" />
           </label>
           <button type="button" className="w-11 h-11 grid place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50"><Filter size={16} /></button>
@@ -221,7 +221,7 @@ function SampleWorkEmail({ own }: { own: { loaded: boolean; rows: MailboxRow[] }
           </button>
         </div>
         <ul className="flex-1 overflow-y-auto px-2 pb-2 space-y-1">
-          {visible.length === 0 && <li className="py-14 text-center text-[13px] text-slate-400">Nothing here.</li>}
+          {visible.length === 0 && <li className="py-14 text-center text-[13px] text-slate-400">No emails in this folder.</li>}
           {visible.map((e) => {
             const on = e.id === selectedId;
             return (
@@ -301,7 +301,7 @@ function SampleWorkEmail({ own }: { own: { loaded: boolean; rows: MailboxRow[] }
               <div className="h-6" />
               <Composer email={selected} mode={mode} setMode={setMode} />
               <p className="px-6 pb-4 -mt-2 text-[10.5px] font-semibold uppercase tracking-wider text-amber-600/80 inline-flex items-center gap-1.5">
-                <FileText size={11} /> Demo mailbox — messages are sample data until a work mailbox sync exists
+                <FileText size={11} /> Sample mailbox. Messages shown are sample data.
               </p>
             </div>
           </>

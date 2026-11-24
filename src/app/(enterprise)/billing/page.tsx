@@ -13,8 +13,8 @@ function BillingPage() {
   const email = user?.email || "";
   return (
     <Page>
-      <PageHeader icon={CreditCard} title="Account & Billing" subtitle="Your plan, credits, payments and receipts." />
-      {email && <AccountBilling actor={email} fallbackName={user?.name || ""} initialView={params.get("view") === "plans" ? "plans" : undefined} />}
+      <PageHeader icon={CreditCard} title="Account &amp; billing" subtitle="Manage your plan, credit balance, payments and invoices." />
+      {email && <AccountBilling bare actor={email} fallbackName={user?.name || ""} initialView={params.get("view") === "plans" ? "plans" : undefined} />}
     </Page>
   );
 }

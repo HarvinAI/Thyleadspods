@@ -42,11 +42,11 @@ export const HEAD_NAV: HeadNavItem[] = [
   { key: "campaigns", href: "/campaigns", label: "Campaigns", icon: Megaphone, match: ["/campaigns"] },
   { key: "templates", href: "/templates", label: "Templates", icon: FileText, match: ["/templates"] },
   { key: "dialer", href: "/dialer", label: "Dialer", icon: Phone, match: ["/dialer"] },
-  { key: "calling", href: "/calling", label: "Intl Calling", icon: Globe2, match: ["/calling"] },
+  { key: "calling", href: "/calling", label: "International calling", icon: Globe2, match: ["/calling"] },
   { key: "mailboxes", href: "/mailboxes", label: "Mailboxes", icon: Mail, match: ["/mailboxes"] },
   { key: "leaderboard", href: "/leaderboard", label: "Leaderboard", icon: Trophy, match: ["/leaderboard"] },
-  { key: "settings", href: "/members", label: "Team Settings", icon: Settings, match: ["/members", "/settings"] },
-  { key: "billing", href: "/billing", label: "Account & Billing", icon: CreditCard, match: ["/billing"] },
+  { key: "settings", href: "/members", label: "Team settings", icon: Settings, match: ["/members", "/settings"] },
+  { key: "billing", href: "/billing", label: "Account & billing", icon: CreditCard, match: ["/billing"] },
 ];
 
 type RangeState = { preset: RangePreset; range: DateRange; setRange: (next: { preset: RangePreset; range?: DateRange }) => void };

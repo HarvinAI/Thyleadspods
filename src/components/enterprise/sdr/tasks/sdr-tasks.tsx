@@ -22,7 +22,7 @@ type Stats = {
 };
 type Resp = { tasks: Task[]; total: number; pages: number; stats: Stats; tabs: { mine: number; account: number; campaign: number }; me?: { email: string; name: string } };
 
-const SORTS = ["Due Date (Earliest)", "Due Date (Latest)"];
+const SORTS = ["Due date (earliest)", "Due date (latest)"];
 const PRIORITIES = ["All priorities", "High", "Medium", "Low"];
 const TYPES = ["All types", ...TYPE_ORDER.map((t) => TYPE_META[t].label)];
 const AE_TYPES = ["All types", ...AE_TYPE_ORDER.map((t) => TYPE_META[t].label)];
@@ -142,11 +142,11 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
     try {
       const r = await fetch(`/api/sdr/tasks?${qs}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setError(j.error || "Could not load tasks"); setLoading(false); return; }
+      if (!r.ok) { setError(j.error || "Couldn't load your tasks. Try again."); setLoading(false); return; }
       setData(j as Resp);
       setError("");
       if (page > (j.pages || 1)) setPage(j.pages || 1);
-    } catch { setError("Could not load tasks"); }
+    } catch { setError("Couldn't load your tasks. Try again."); }
     setLoading(false);
   }, [actor, tab, sort, priority, type, stage, due, q, page, limit, typeOrder]);
 
@@ -157,15 +157,15 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
     try {
       const r = await fetch("/api/sdr/tasks", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { say(j.error || "Something went wrong", true); return false; }
+      if (!r.ok) { say(j.error || "Something went wrong. Try again.", true); return false; }
       return true;
-    } catch { say("Network error — nothing was saved", true); return false; }
+    } catch { say("Network error. Nothing was saved.", true); return false; }
   }
 
   async function save(d: TaskDraft): Promise<boolean> {
     const body = payloadFrom(d);
     const ok = d.id ? await send("PATCH", { id: d.id, ...body }) : await send("POST", body);
-    if (ok) { setDrawer(null); say(d.id ? "Task updated" : "Task created"); void load(); }
+    if (ok) { setDrawer(null); say(d.id ? "Task updated." : "Task created."); void load(); }
     return ok;
   }
 
@@ -174,7 +174,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
     if (t.status === status) return;
     setData((prev) => prev && { ...prev, tasks: prev.tasks.map((x) => (x.id === t.id ? { ...x, status } : x)) });
     const ok = await send("PATCH", { id: t.id, status });
-    if (ok && status === "done") say("Marked as done");
+    if (ok && status === "done") say("Task marked as done.");
     void load();
   }
 
@@ -185,7 +185,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
       relatedDomain: t.relatedDomain, relatedCompany: t.relatedCompany, relatedContact: t.relatedContact, projectId: t.projectId,
       scope: t.scope, campaignName: t.campaignName,
     });
-    if (ok) { say("Task duplicated"); void load(); }
+    if (ok) { say("Task duplicated."); void load(); }
   }
 
   async function remove(t: Task) {
@@ -193,10 +193,10 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
     try {
       const r = await fetch(`/api/sdr/tasks?actor=${encodeURIComponent(actor)}&id=${encodeURIComponent(t.id)}`, { method: "DELETE" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { say(j.error || "Could not delete the task", true); return; }
-      say("Task deleted");
+      if (!r.ok) { say(j.error || "Couldn't delete the task. Try again.", true); return; }
+      say("Task deleted.");
       void load();
-    } catch { say("Network error — the task was not deleted", true); }
+    } catch { say("Network error. The task wasn't deleted.", true); }
   }
 
   async function bulk(op: "done" | "delete") {
@@ -236,12 +236,12 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
       <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div className="min-w-0">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Tasks</h1>
-          <p className="text-[15px] text-slate-500 mt-1">{ae ? "Stay on top of your outreach, follow-ups and action items. Turn conversations into progress." : "Stay on top of your outreach, follow-ups and action items. Turn your target accounts into conversations."}</p>
+          <p className="text-[15px] text-slate-500 mt-1">{ae ? "Plan follow-ups and action items that turn conversations into closed deals." : "Plan follow-ups and action items that turn target accounts into conversations."}</p>
         </div>
         <div className="relative shrink-0">
           <div className="inline-flex rounded-xl bg-[#C94C1E] text-white shadow-sm overflow-hidden">
             <button type="button" onClick={() => openNew()} className="inline-flex items-center gap-2 h-11 pl-4 pr-4 text-[14.5px] font-semibold hover:bg-[#A93D18]">
-              <Plus size={18} />Add Task
+              <Plus size={18} />Add task
             </button>
             <button type="button" aria-label="More task types" onClick={() => setSplitOpen((o) => !o)} className="h-11 px-3 border-l border-white/25 hover:bg-[#A93D18]">
               <ChevronDown size={17} />
@@ -264,13 +264,13 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
       </div>
 
       <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
-        <StatCard icon={CheckSquare} iconCls="bg-blue-50 text-blue-600" value={stats?.total ?? 0} label="Total Tasks" active={!due && !filtersOn && tab === "mine"}
+        <StatCard icon={CheckSquare} iconCls="bg-blue-50 text-blue-600" value={stats?.total ?? 0} label="Total tasks" active={!due && !filtersOn && tab === "mine"}
           onClick={() => { resetFilters(); setTab("mine"); }} />
         <StatCard icon={Clock3} iconCls="bg-rose-50 text-rose-500" value={stats?.overdue ?? 0} label="Overdue" labelCls="text-rose-600 font-medium"
           active={due === "overdue"} onClick={() => pickDue("overdue")} />
-        <StatCard icon={CalendarDays} iconCls="bg-amber-50 text-amber-500" value={stats?.dueToday ?? 0} label="Due Today" active={due === "today"} onClick={() => pickDue("today")} />
+        <StatCard icon={CalendarDays} iconCls="bg-amber-50 text-amber-500" value={stats?.dueToday ?? 0} label="Due today" active={due === "today"} onClick={() => pickDue("today")} />
         <StatCard icon={CalendarDays} iconCls="bg-indigo-50 text-indigo-500" value={stats?.upcoming ?? 0} label="Upcoming" active={due === "upcoming"} onClick={() => pickDue("upcoming")} />
-        <StatCard icon={Check} iconCls="bg-emerald-50 text-emerald-500" value={stats?.completedWeek ?? 0} label="Completed (This Week)"
+        <StatCard icon={Check} iconCls="bg-emerald-50 text-emerald-500" value={stats?.completedWeek ?? 0} label="Completed this week"
           extra={stats && (stats.completedWeek > 0 || stats.completedLastWeek > 0) ? <DeltaLine value={stats.weekDelta} /> : null}
           active={due === "done_week"} onClick={() => pickDue("done_week")} />
       </div>
@@ -279,7 +279,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
         <section className="@container bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
           <div className="px-5 pt-3">
             <Tabs value={tab} onChange={(k) => { setTab(k); setPage(1); }} tabs={ae ? [
-              { key: "mine", label: <span>My Tasks</span> },
+              { key: "mine", label: <span>My tasks</span> },
             ] : [
               { key: "mine", label: <span>My Tasks{data ? <span className="ml-1.5 text-[12px] font-medium text-slate-400">{data.tabs.mine}</span> : null}</span> },
               { key: "account", label: <span>Account Tasks{data ? <span className="ml-1.5 text-[12px] font-medium text-slate-400">{data.tabs.account}</span> : null}</span> },
@@ -296,9 +296,9 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
             )}
             <SelectPill value={sort} options={SORTS} onChange={(v) => { setSort(v); setPage(1); }} width={180} />
             <SelectPill value={priority === PRIORITIES[0] ? "Priority" : priority} options={PRIORITIES} onChange={(v) => { setPriority(v); setPage(1); }} width={124} />
-            <SelectPill value={type === TYPES[0] ? "Task Type" : type} options={typeOptions} onChange={(v) => { setType(v); setPage(1); }} width={132} />
-            {!ae && <SelectPill value={stage === STAGES[0] ? "Account Stage" : stage} options={STAGES} onChange={(v) => { setStage(v); setPage(1); }} width={150} />}
-            <SearchBox placeholder="Search tasks..." value={search} onChange={setSearch} className="w-full @min-[620px]:w-[200px]" />
+            <SelectPill value={type === TYPES[0] ? "Task type" : type} options={typeOptions} onChange={(v) => { setType(v); setPage(1); }} width={132} />
+            {!ae && <SelectPill value={stage === STAGES[0] ? "Account stage" : stage} options={STAGES} onChange={(v) => { setStage(v); setPage(1); }} width={150} />}
+            <SearchBox placeholder="Search tasks" value={search} onChange={setSearch} className="w-full @min-[620px]:w-[200px]" />
           </div>
 
           {selected.size > 0 && (
@@ -326,10 +326,10 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
                     <th className="pl-4 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={allOnPage}
                       onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const t of tasks) { if (e.target.checked) n.add(t.id); else n.delete(t.id); } return n; })} /></th>
                     <th className="px-3 py-3">Task</th>
-                    <th className="px-3 py-3">Related To</th>
+                    <th className="px-3 py-3">Related to</th>
                     <th className="px-3 py-3">Type</th>
                     <th className="px-3 py-3">Priority</th>
-                    <th className="px-3 py-3">Due Date</th>
+                    <th className="px-3 py-3">Due date</th>
                     <th className="px-3 py-3">Status</th>
                     {ae && <th className="px-3 py-3">Assignee</th>}
                     <th className="px-3 py-3 text-right pr-5">Actions</th>
@@ -347,8 +347,8 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
                           <div className="flex flex-col items-center text-center">
                             <span className="w-16 h-16 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center mb-4"><ClipboardList size={30} strokeWidth={1.7} /></span>
                             <p className="text-[16px] font-bold text-slate-900">No tasks yet</p>
-                            <p className="text-[13.5px] text-slate-500 mt-1 max-w-sm">Plan your follow-ups, calls and research here. Tasks with a due date show up as reminders on your day.</p>
-                            <button type="button" onClick={() => openNew()} className="mt-5 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18]"><Plus size={16} />Add Task</button>
+                            <p className="text-[13.5px] text-slate-500 mt-1 max-w-sm">Plan your follow-ups, calls and research here. Tasks with a due date appear as reminders on your day.</p>
+                            <button type="button" onClick={() => openNew()} className="mt-5 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18]"><Plus size={16} />Add task</button>
                           </div>
                         ) : (
                           <div className="flex flex-col items-center text-center">
@@ -471,7 +471,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
         </section>
 
         <aside className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
-          <h3 className="text-[17px] font-bold text-slate-900">Task Completion</h3>
+          <h3 className="text-[17px] font-bold text-slate-900">Task completion</h3>
           <div className="flex items-center gap-4 mt-4 pb-5 border-b border-slate-100">
             <Ring pct={stats?.completionPct ?? 0} />
             <div className="min-w-0">
@@ -482,7 +482,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
             </div>
           </div>
 
-          <h4 className="text-[14.5px] font-bold text-slate-900 mt-5 mb-3">Tasks by Priority</h4>
+          <h4 className="text-[14.5px] font-bold text-slate-900 mt-5 mb-3">Tasks by priority</h4>
           <ul className="space-y-2.5">
             {(["high", "medium", "low"] as TaskPriority[]).map((p) => (
               <li key={p}>
@@ -496,7 +496,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
             ))}
           </ul>
 
-          <h4 className="text-[14.5px] font-bold text-slate-900 mt-6 mb-3">Tasks by Type</h4>
+          <h4 className="text-[14.5px] font-bold text-slate-900 mt-6 mb-3">Tasks by type</h4>
           <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
             {typeOrder.map((tk) => (
               <li key={tk}>

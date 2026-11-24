@@ -94,13 +94,13 @@ export function cleanDraft(d: IcpDraft): IcpDraft {
 export function icpErrors(d: IcpDraft): Record<string, string> {
   const e: Record<string, string> = {};
   if (!d.name.trim()) e.name = "Give this profile a name.";
-  if (!d.customerProfile.trim()) e.customerProfile = "Describe the companies you want to win.";
+  if (!d.customerProfile.trim()) e.customerProfile = "Describe the companies you want to target.";
   if (d.industries.length === 0) e.industries = "Add at least one industry.";
   const bad = (a: number | null, b: number | null) => a != null && b != null && a > b;
-  if (d.criteria.includes("size") && bad(d.sizeMin, d.sizeMax)) e.size = "Minimum is larger than maximum.";
-  if (d.criteria.includes("revenue") && bad(d.revenueMin, d.revenueMax)) e.revenue = "Minimum is larger than maximum.";
-  if (d.criteria.includes("mau") && bad(d.mauMin, d.mauMax)) e.mau = "Minimum is larger than maximum.";
-  if (d.criteria.includes("stores") && bad(d.storesMin, d.storesMax)) e.stores = "Minimum is larger than maximum.";
+  if (d.criteria.includes("size") && bad(d.sizeMin, d.sizeMax)) e.size = "Minimum must be less than maximum.";
+  if (d.criteria.includes("revenue") && bad(d.revenueMin, d.revenueMax)) e.revenue = "Minimum must be less than maximum.";
+  if (d.criteria.includes("mau") && bad(d.mauMin, d.mauMax)) e.mau = "Minimum must be less than maximum.";
+  if (d.criteria.includes("stores") && bad(d.storesMin, d.storesMax)) e.stores = "Minimum must be less than maximum.";
   return e;
 }
 
@@ -330,7 +330,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
   };
   return (
     <div className="space-y-5">
-      {!targeting && <Section title="Profile" sub="Name this Target Profile and describe who you want as customers."
+      {!targeting && <Section title="Profile" sub="Name this Target Profile and describe your ideal customers."
         action={profiles && profiles.length > 0 && onPickProfile ? (
           <Dropdown variant="compact" value={value.profileId} onChange={onPickProfile} ariaLabel="Saved Target Profile" placeholder="Start from a saved profile…" className="min-w-[220px] font-medium" menuWidth={260}
             options={profiles.map((p) => ({ value: p.id, label: p.name }))} />
@@ -342,7 +342,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
             {errors.name && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.name}</p>}
           </div>
           <div>
-            <Label required hint="The companies you want as customers. This text guides how every company is scored.">Target customer description</Label>
+            <Label required hint="Describe your ideal customers. Harvin uses this to score every company.">Target customer description</Label>
             <textarea value={value.customerProfile} onChange={(e) => set("customerProfile", e.target.value)} rows={3}
               placeholder="Mid-market fintech companies in India with 200–2,000 employees that sell to SMBs"
               className={cx("w-full px-3 py-2 rounded-md border bg-white text-[13.5px] resize-y focus:outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200", errors.customerProfile ? "border-rose-300" : "border-slate-200")} />
@@ -356,7 +356,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         </div>
       </Section>}
 
-      <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it." : "Add only the filters that matter to you. Remove any you don't need."}
+      <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it." : "Add the filters that matter and remove any you don't need."}
         heading={targeting ? (
           <label className="block max-w-[560px]">
             <span className="block text-[12px] font-medium text-[#C94C1E] mb-1">List name</span>

@@ -28,10 +28,10 @@ export function startTour() {
 }
 
 const PREVIEW: Array<{ icon: LucideIcon; title: string; text: string }> = [
-  { icon: ListPlus, title: "Create a list", text: "Describe who you sell to and get matching companies" },
-  { icon: FileUp, title: "Enrich my data", text: "Upload your own list and fill in what is missing" },
+  { icon: ListPlus, title: "Create a list", text: "Describe your buyers and get matching companies" },
+  { icon: FileUp, title: "Enrich your data", text: "Upload a list and fill in missing data" },
   { icon: Compass, title: "Discover", text: "Browse, filter and assign everything Harvin found" },
-  { icon: Building2, title: "Company Profile", text: "Tell Harvin what you sell so scores fit your market" },
+  { icon: Building2, title: "Company Profile", text: "Define what you sell so scores reflect your market" },
 ];
 
 const doneKey = (email: string) => `harvin_tour_done:${email.toLowerCase()}`;
@@ -48,44 +48,44 @@ export function tourSteps(role: TourRole): Step[] {
   const admin = role === "admin";
   return [
     {
-      key: "welcome", icon: Compass, title: "Welcome to Harvin AI",
-      body: "Harvin finds the companies that fit your business and the people to contact there. This short tour shows you where everything lives.",
+      key: "welcome", icon: Compass, title: "Welcome to Harvin",
+      body: "Harvin finds the companies that fit your business and the right people to contact at each. This short tour shows you where everything is.",
     },
     {
       key: "overview", target: ["nav-db-overview"], side: "right", icon: LayoutDashboard, title: "Overview",
-      body: "Your home base. See how many companies are in your database, how many are scored and a high fit, your recent lists and anything that needs your attention.",
+      body: "Your home base. See how many companies are in your database, how many are scored and high fit, your recent lists and anything that needs attention.",
     },
     {
       key: "create", target: ["tour-create-list"], side: "bottom", icon: ListPlus, title: "Create a list",
-      body: "Describe the companies you want to reach. Harvin finds matching companies, you pick the accounts you like, and Harvin finds the people to contact at each one.",
+      body: "Describe the companies you want to reach. Harvin finds matches, you choose the accounts, and Harvin finds the right people to contact at each one.",
     },
     {
-      key: "enrich", target: ["tour-enrich"], side: "bottom", icon: FileUp, title: "Enrich my data",
-      body: "Already have a company or people list? Upload it. Harvin fills in missing information, scores every company and finds the right people.",
+      key: "enrich", target: ["tour-enrich"], side: "bottom", icon: FileUp, title: "Enrich your data",
+      body: "Already have a company or contact list? Upload it, and Harvin fills in missing data, scores every company and finds the right people.",
     },
     {
       key: "discover", target: ["nav-db-candidates"], side: "right", icon: Compass, title: "Discover",
-      body: "Browse every company and person Harvin has found for you. Filter them down to the ones that matter and assign them to the right person.",
+      body: "Browse every company and person Harvin has found for you. Filter down to the ones that matter and assign them to your team.",
     },
     {
       key: "lists", target: ["nav-db-builds"], side: "right", icon: ListChecks, title: "Lists",
-      body: "Every list you have created or enriched lives here, with its progress while Harvin works and the results once it is ready.",
+      body: "Every list you create or enrich appears here, with live progress while Harvin works and results when it's ready.",
     },
     {
       key: "company", target: ["nav-db-company"], side: "right", icon: Building2, title: "Company Profile",
       body: admin
         ? "Tell Harvin about your company: what you sell and who you sell to. Harvin uses it to score companies and build lists that match your ideal customers, so set this up first."
-        : "See what Harvin knows about your company: what you sell and who you sell to. It decides how companies are scored and which ones land in your lists. Your Admin keeps it up to date.",
+        : "See what Harvin knows about your company: what you sell and who you sell to. It determines how companies are scored and which ones appear in your lists. Your admin keeps it up to date.",
     },
     {
       key: "accounts", target: ["nav-intelligence", "nav-watchlists"], side: "right", icon: Radio, title: "Account Intelligence and Watchlists",
-      body: "Account Intelligence surfaces news and buying signals from the companies you care about. Watchlists keep groups of accounts in one place and show everyone who works there.",
+      body: "Account Intelligence surfaces news and buying signals from the companies you track. Watchlists group accounts together and show the people who work there.",
     },
     {
       key: "done", icon: Check, title: "You're all set",
       body: admin
-        ? "Start with your Company Profile, then create your first list. You can replay this tour any time from the menu under your profile picture."
-        : "Create your first list or upload one you already have. You can replay this tour any time from the menu under your profile picture.",
+        ? "Start with your Company Profile, then create your first list. You can replay this tour anytime from your profile menu."
+        : "Create your first list or upload one you already have. You can replay this tour anytime from your profile menu.",
     },
   ];
 }

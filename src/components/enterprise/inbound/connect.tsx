@@ -31,12 +31,12 @@ export function NewSource({ ctx, open, onClose, profiles }: { ctx: InCtx; open: 
   const close = () => { reset(); onClose(); };
   const create = async () => {
     setErr("");
-    if (!name.trim()) { setErr("Give this source a name, for example Website contact form."); return; }
-    if (kind === "snippet" && !domains.trim()) { setErr("Add your website's domain, for example acme.com."); return; }
+    if (!name.trim()) { setErr("Enter a name for this source, such as Website contact form."); return; }
+    if (kind === "snippet" && !domains.trim()) { setErr("Enter your website domain, such as acme.com."); return; }
     setBusy(true);
     const r = await post<{ id?: string }>("createSource", { kind, name, allowedOrigins: domains, forms, platform, profileId });
     setBusy(false);
-    if (r.error || !r.id) { setErr(r.error || "Could not create the source"); return; }
+    if (r.error || !r.id) { setErr(r.error || "Couldn't create the source. Try again."); return; }
     ctx.say(true, "Lead source created. Follow the steps to finish connecting it.");
     reset(); onClose();
     ctx.refresh();
@@ -50,13 +50,13 @@ export function NewSource({ ctx, open, onClose, profiles }: { ctx: InCtx; open: 
           <button type="button" onClick={() => setKind("snippet")} className="text-left rounded-2xl border border-slate-200 p-5 hover:border-[#C94C1E] hover:bg-[#FEF3EE]/40 transition-colors">
             <span className="w-11 h-11 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Code2 size={20} /></span>
             <p className="mt-3 text-[15px] font-bold text-slate-900">Option A · Install the Harvin snippet</p>
-            <p className="mt-1 text-[12.5px] text-slate-500 leading-relaxed">Paste one line into your website&apos;s &lt;head&gt;, like Google Analytics. It captures submissions from the forms you choose. Best for most websites.</p>
-            <p className="mt-3 text-[11.5px] font-semibold text-emerald-700">About 5 minutes · no developer needed</p>
+            <p className="mt-1 text-[12.5px] text-slate-500 leading-relaxed">Paste one line into your website&apos;s &lt;head&gt;, like an analytics tag. It captures submissions from the forms you choose. Recommended for most websites.</p>
+            <p className="mt-3 text-[11.5px] font-semibold text-emerald-700">About 5 minutes · No developer needed</p>
           </button>
           <button type="button" onClick={() => setKind("webhook")} className="text-left rounded-2xl border border-slate-200 p-5 hover:border-[#C94C1E] hover:bg-[#FEF3EE]/40 transition-colors">
             <span className="w-11 h-11 rounded-xl bg-slate-900 text-white grid place-items-center"><Webhook size={20} /></span>
             <p className="mt-3 text-[15px] font-bold text-slate-900">Option B · Connect an existing form</p>
-            <p className="mt-1 text-[12.5px] text-slate-500 leading-relaxed">Your form tool (Typeform, Webflow, HubSpot, Google Forms, Zapier…) sends each submission to a private Harvin webhook URL. No script on your site.</p>
+            <p className="mt-1 text-[12.5px] text-slate-500 leading-relaxed">Your form tool (Typeform, Webflow, HubSpot, Google Forms, Zapier…) sends each submission to a private Harvin webhook URL. No script required on your site.</p>
             <p className="mt-3 text-[11.5px] font-semibold text-slate-600">Works with any tool that can send a webhook</p>
           </button>
         </div>
@@ -67,9 +67,9 @@ export function NewSource({ ctx, open, onClose, profiles }: { ctx: InCtx; open: 
           {kind === "snippet" ? (
             <>
               <label className="block"><Label required hint="The snippet only accepts submissions from these domains and their subdomains.">Website domains</Label><Input value={domains} onChange={setDomains} placeholder="acme.com, www.acme.com" /></label>
-              <label className="block"><Label hint="Leave empty to capture every form on those pages. Otherwise list the form IDs or names to capture, one per line. Search boxes and login forms should be excluded.">Forms to capture</Label>
+              <label className="block"><Label hint="Leave empty to capture every form on those pages. Otherwise, list the form IDs or names to capture, one per line. Exclude search and login forms.">Forms to capture</Label>
                 <TextArea rows={3} value={forms} onChange={setForms} placeholder={"contact-form\ndemo-request"} mono /></label>
-              <Note>Password, card, bank, OTP and ID-number fields are never sent, whatever you choose here.</Note>
+              <Note>Password, card, bank, OTP and ID number fields are never captured, regardless of these settings.</Note>
             </>
           ) : (
             <label className="block"><Label>Form tool</Label><Select value={platform} onChange={setPlatform} placeholder="Choose your form tool" options={WEBHOOK_PLATFORMS.map((p) => ({ value: p.key, label: p.label }))} /></label>
@@ -98,7 +98,7 @@ export default function Connect({ ctx, start }: { ctx: InCtx; start: string }) {
       {error && <ErrorBox>{error}</ErrorBox>}
       {loading && !data ? <PageLoader variant="cards" /> : !data?.sources.length ? (
         <div className="bg-white rounded-2xl border border-slate-200/80">
-          <Empty icon={Globe} title="Connect your first website form" body="Install the Harvin snippet on your site, or point your existing form tool at a Harvin webhook. New enquiries are then qualified and routed automatically."
+          <Empty icon={Globe} title="Connect your first website form" body="Install the Harvin snippet on your site, or send submissions from your existing form tool to a Harvin webhook. New enquiries are qualified and routed automatically."
             action={<Btn variant="primary" icon={Plus} onClick={() => setOpen(true)}>Connect a lead source</Btn>} />
         </div>
       ) : (

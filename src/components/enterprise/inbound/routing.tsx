@@ -31,7 +31,7 @@ export default function Routing({ ctx }: { ctx: InCtx }) {
     setBusy("confirm");
     const r = confirm.kind === "delete" ? await post("deleteRule", { id: confirm.r.id }) : await post("ruleStatus", { id: confirm.r.id, status: confirm.kind === "enable" ? "enabled" : "disabled" });
     setBusy(""); setConfirm(null);
-    ctx.say(!r.error, r.error || (confirm.kind === "delete" ? "Rule deleted" : confirm.kind === "enable" ? "Rule is live" : "Rule deactivated"));
+    ctx.say(!r.error, r.error || (confirm.kind === "delete" ? "Rule deleted" : confirm.kind === "enable" ? "Rule activated" : "Rule deactivated"));
     ctx.refresh();
   };
   const move = async (i: number, d: -1 | 1) => {
@@ -46,7 +46,7 @@ export default function Routing({ ctx }: { ctx: InCtx }) {
     if (r.error) ctx.say(false, r.error);
     ctx.refresh();
   };
-  const dup = async (r: RuleRow) => { const x = await post<{ id?: string }>("duplicateRule", { id: r.id }); ctx.say(!x.error, x.error || "Copied as a draft"); ctx.refresh(); };
+  const dup = async (r: RuleRow) => { const x = await post<{ id?: string }>("duplicateRule", { id: r.id }); ctx.say(!x.error, x.error || "Rule duplicated as a draft"); ctx.refresh(); };
   const saveSettings = async () => {
     if (!settings) return;
     setBusy("settings");
@@ -61,11 +61,11 @@ export default function Routing({ ctx }: { ctx: InCtx }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-[18px] font-bold text-slate-900">Routing rules</h2>
-          <p className="text-[13px] text-slate-500">Rules are checked top to bottom. The first one that matches the lead decides the SDR.</p>
+          <p className="text-[13px] text-slate-500">Rules run from top to bottom. The first rule that matches a lead assigns its SDR.</p>
         </div>
         <div className="flex gap-2">
-          <Btn icon={FlaskConical} onClick={() => ctx.go("routing", { test: "1" })}>Test Routing</Btn>
-          <Btn variant="primary" icon={Plus} onClick={() => ctx.go("routing", { rule: "new" })}>New Routing Rule</Btn>
+          <Btn icon={FlaskConical} onClick={() => ctx.go("routing", { test: "1" })}>Test routing</Btn>
+          <Btn variant="primary" icon={Plus} onClick={() => ctx.go("routing", { rule: "new" })}>New rule</Btn>
         </div>
       </div>
 
@@ -73,7 +73,7 @@ export default function Routing({ ctx }: { ctx: InCtx }) {
       <div className="bg-white rounded-2xl border border-slate-200/80">
         {loading && !data ? <div className="p-5"><PageLoader /></div> : !data?.rules.length ? (
           <Empty icon={Route} title="No routing rules yet" body="Create a rule such as “Region equals North India → Asha and Rahul, round robin”. Until then, qualified leads go to the fallback below."
-            action={<Btn variant="primary" icon={Plus} onClick={() => ctx.go("routing", { rule: "new" })}>New Routing Rule</Btn>} />
+            action={<Btn variant="primary" icon={Plus} onClick={() => ctx.go("routing", { rule: "new" })}>New rule</Btn>} />
         ) : (
           <Table head={["#", "Rule", "Conditions", "Eligible SDRs", "Distribution", "Status", "Assigned (30d)", "Last updated", ""]}>
             {data.rules.map((r, i) => (
@@ -125,17 +125,17 @@ export default function Routing({ ctx }: { ctx: InCtx }) {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
           <section className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
             <div>
-              <h3 className="text-[15px] font-bold text-slate-900">Before and after the rules</h3>
-              <p className="text-[12.5px] text-slate-500">What happens to a lead no rule can place. Leads are never dropped.</p>
+              <h3 className="text-[15px] font-bold text-slate-900">Owner match and fallback</h3>
+              <p className="text-[12.5px] text-slate-500">Choose what happens to leads that no rule can place. Leads are never dropped.</p>
             </div>
             <label className="flex items-start gap-3 rounded-xl border border-slate-200 px-3.5 py-3">
               <Toggle on={s.ownerFirst} onChange={(v) => setSettings({ ...s, ownerFirst: v })} label="Existing account owner first" />
-              <span><span className="block text-[13px] font-semibold text-slate-800">Send to the existing account owner first</span><span className="block text-[12px] text-slate-500">If the lead&apos;s company is already in an SDR&apos;s workspace, that SDR gets it before any rule runs.</span></span>
+              <span><span className="block text-[13px] font-semibold text-slate-800">Route to the existing account owner first</span><span className="block text-[12px] text-slate-500">If the lead&apos;s company is already in an SDR&apos;s workspace, that SDR receives it before any rules run.</span></span>
             </label>
             <div>
               <Label hint="Used when no rule matches, or a matching rule has no available SDR.">Fallback</Label>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {([["manager_queue", "Manager queue", "You decide who gets it from Enquiries"], ["sdr", "A specific SDR", "Always send unmatched leads to one person"]] as const).map(([k, l, d]) => (
+                {([["manager_queue", "Manager queue", "Assign it manually from Enquiries"], ["sdr", "A specific SDR", "Send all unmatched leads to one SDR"]] as const).map(([k, l, d]) => (
                   <button key={k} type="button" onClick={() => setSettings({ ...s, fallback: k })}
                     className={cx("text-left rounded-xl border px-3.5 py-3", s.fallback === k ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 hover:border-slate-300")}>
                     <span className="block text-[13px] font-semibold text-slate-800">{l}</span><span className="block text-[12px] text-slate-500">{d}</span>
@@ -154,10 +154,10 @@ export default function Routing({ ctx }: { ctx: InCtx }) {
             <div className="flex items-start justify-between gap-3 mb-3">
               <div>
                 <h3 className="text-[15px] font-bold text-slate-900">SDR availability</h3>
-                <p className="text-[12.5px] text-slate-500">Paused SDRs are skipped by every rule, for example while on leave. Save settings to apply.</p>
+                <p className="text-[12.5px] text-slate-500">Paused SDRs are skipped by all rules, such as while on leave. Save settings to apply changes.</p>
               </div>
             </div>
-            {data.sdrs.length === 0 ? <p className="text-[13px] text-slate-500">No SDRs on the team yet. Invite them from Team Settings.</p> : (
+            {data.sdrs.length === 0 ? <p className="text-[13px] text-slate-500">No SDRs on your team yet. Invite them from Team settings.</p> : (
               <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                 {data.sdrs.map((x) => {
                   const paused = s.pausedSdrs.includes(x.email);
@@ -166,7 +166,7 @@ export default function Routing({ ctx }: { ctx: InCtx }) {
                       <span className="flex items-center gap-3 min-w-0"><Avatar name={x.name} size={30} />
                         <span className="min-w-0"><span className="block text-[13px] font-semibold text-slate-800 truncate">{x.name}</span><span className="block text-[12px] text-slate-500 truncate">{[x.region, `${x.assigned30} inbound in 30 days`].filter(Boolean).join(" · ")}</span></span>
                       </span>
-                      <label className="flex items-center gap-2 text-[12.5px] text-slate-600">{paused ? "Paused" : "Taking leads"}
+                      <label className="flex items-center gap-2 text-[12.5px] text-slate-600">{paused ? "Paused" : "Available"}
                         <Toggle on={!paused} onChange={(on) => setSettings({ ...s, pausedSdrs: on ? s.pausedSdrs.filter((e) => e !== x.email) : [...s.pausedSdrs, x.email] })} label={`${x.name} available`} /></label>
                     </li>
                   );
@@ -180,7 +180,7 @@ export default function Routing({ ctx }: { ctx: InCtx }) {
       <Confirm open={!!confirm} busy={busy === "confirm"} onClose={() => setConfirm(null)} onConfirm={run} tone={confirm?.kind === "enable" ? "primary" : "danger"}
         title={confirm?.kind === "enable" ? `Activate "${confirm.r.name}"?` : confirm?.kind === "disable" ? `Deactivate "${confirm?.r.name}"?` : `Delete "${confirm?.r.name}"?`}
         confirm={confirm?.kind === "enable" ? "Activate" : confirm?.kind === "disable" ? "Deactivate" : "Delete"}
-        body={confirm?.kind === "enable" ? "Qualified leads that match this rule will be assigned to its SDRs straight away, and they'll be notified." : confirm?.kind === "disable" ? "Leads that would have matched will go to the next rule, or the fallback." : "This can't be undone. Leads already assigned by it stay with their SDRs."} />
+        body={confirm?.kind === "enable" ? "Qualified leads that match this rule will be assigned to its SDRs immediately, and the SDRs will be notified." : confirm?.kind === "disable" ? "Leads that would have matched will go to the next rule or the fallback." : "This can't be undone. Leads already assigned by this rule stay with their SDRs."} />
     </div>
   );
 }

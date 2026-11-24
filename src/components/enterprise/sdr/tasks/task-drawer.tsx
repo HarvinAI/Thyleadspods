@@ -118,11 +118,11 @@ export default function TaskDrawer({ actor, initial, onClose, onSave, types = TY
   const contactList = useMemo(() => Array.from(new Set(contacts)), [contacts]);
 
   async function submit() {
-    if (!d.title.trim()) { setErr("Give the task a title"); return; }
+    if (!d.title.trim()) { setErr("Add a title for this task."); return; }
     setSaving(true); setErr("");
     const ok = await onSave(d);
     setSaving(false);
-    if (!ok) setErr("Could not save the task. Try again.");
+    if (!ok) setErr("Couldn't save the task. Try again.");
   }
 
   return (
@@ -131,8 +131,8 @@ export default function TaskDrawer({ actor, initial, onClose, onSave, types = TY
       <aside className="fixed z-[81] top-0 right-0 h-full w-full max-w-[480px] bg-white shadow-2xl border-l border-slate-200 flex flex-col">
         <header className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <div>
-            <h2 className="text-[18px] font-bold text-slate-900">{editing ? "Edit Task" : "Add Task"}</h2>
-            <p className="text-[12.5px] text-slate-500 mt-0.5">{editing ? "Update the details of this task." : "Plan your next action and never miss a follow-up."}</p>
+            <h2 className="text-[18px] font-bold text-slate-900">{editing ? "Edit task" : "Add task"}</h2>
+            <p className="text-[12.5px] text-slate-500 mt-0.5">{editing ? "Update the details of this task." : "Plan your next action so no follow-up slips."}</p>
           </div>
           <button type="button" onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"><X size={18} /></button>
         </header>
@@ -211,7 +211,7 @@ export default function TaskDrawer({ actor, initial, onClose, onSave, types = TY
                 <div className="fixed inset-0 z-[82]" onClick={() => setAcctOpen(false)} />
                 <div className="absolute z-[83] left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg py-1 max-h-64 overflow-auto">
                   {hits.length === 0 && !searching && (
-                    <p className="px-3.5 py-3 text-[12.5px] text-slate-500 flex items-center gap-2"><Building2 size={14} />No accounts found in your clients.</p>
+                    <p className="px-3.5 py-3 text-[12.5px] text-slate-500 flex items-center gap-2"><Building2 size={14} />No matching accounts found.</p>
                   )}
                   {hits.map((a) => (
                     <button key={`${a.projectId}:${a.domain}`} type="button"
@@ -231,7 +231,7 @@ export default function TaskDrawer({ actor, initial, onClose, onSave, types = TY
 
           <div>
             <label className={label}>Contact</label>
-            <input list="sdr-task-contacts" value={d.relatedContact} onChange={(e) => set("relatedContact", e.target.value)} placeholder={contactList.length ? "Pick or type a contact" : "Contact name (optional)"} className={input} />
+            <input list="sdr-task-contacts" value={d.relatedContact} onChange={(e) => set("relatedContact", e.target.value)} placeholder={contactList.length ? "Choose or type a contact" : "Contact name (optional)"} className={input} />
             <datalist id="sdr-task-contacts">{contactList.map((c) => <option key={c} value={c} />)}</datalist>
           </div>
 

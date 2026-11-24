@@ -23,9 +23,9 @@ type Payload = {
 const RANGES: Record<string, number> = { "Last 7 Days": 7, "Last 30 Days": 30, "Last 90 Days": 90 };
 const OUTCOME_COLORS: Record<string, string> = { Connected: "#3FB37F", Unanswered: "#E5546A", Voicemail: "#8B5CF6", "Wrong Number": "#93C5FD", Others: "#A3AAB5" };
 const SERIES = [
-  { key: "total", name: "Total Calls", color: "#F2763A" },
+  { key: "total", name: "Total calls", color: "#F2763A" },
   { key: "connected", name: "Connected", color: "#3FB37F" },
-  { key: "meetings", name: "Meetings Booked", color: "#8B5CF6" },
+  { key: "meetings", name: "Meetings booked", color: "#8B5CF6" },
 ] as const;
 
 function pct(a: number, b: number): number {
@@ -60,9 +60,9 @@ export default function SdrCallAnalytics() {
     try {
       const r = await fetch(`/api/sdr/dialer/analytics?actor=${encodeURIComponent(actor)}&days=${RANGES[range]}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setError(j.error || "Could not load call analytics."); setData(null); return; }
+      if (!r.ok) { setError(j.error || "Couldn't load call analytics. Try again."); setData(null); return; }
       setData(j as Payload);
-    } catch { setError("Could not load call analytics."); } finally { setLoading(false); }
+    } catch { setError("Couldn't load call analytics. Try again."); } finally { setLoading(false); }
   }, [actor, range]);
   useEffect(() => { void load(); }, [load]);
 
@@ -113,11 +113,11 @@ export default function SdrCallAnalytics() {
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
-      <Link href="/dialer" className="inline-flex items-center gap-2 text-[14px] font-medium text-slate-700 hover:text-slate-900"><ArrowLeft size={16} />Back to Dialer</Link>
+      <Link href="/dialer" className="inline-flex items-center gap-2 text-[14px] font-medium text-slate-700 hover:text-slate-900"><ArrowLeft size={16} />Back to dialer</Link>
       <div className="mt-3 flex items-start justify-between gap-x-6 gap-y-4 flex-wrap">
         <div className="min-w-0">
-          <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight">Call Analytics</h1>
-          <p className="text-[14px] text-slate-500 mt-1">Track your calling activity, conversation outcomes and key insights to improve your connect rate.</p>
+          <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight">Call analytics</h1>
+          <p className="text-[14px] text-slate-500 mt-1">Review call activity and outcomes to improve your connect rate.</p>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
           <Dropdown value={range} options={Object.keys(RANGES)} onChange={setRange} className="w-[200px] [&>button]:h-11 [&>button]:rounded-xl [&>button]:text-[13.5px]"
@@ -140,22 +140,22 @@ export default function SdrCallAnalytics() {
         </div>
       ) : data && cur && prev ? (
         <div className={cx("transition-opacity", loading && "opacity-60")}>
-          {(data.demo || data.sample) && <div className="-mt-2 mb-3"><DemoNote>{data.demo ? "Sample workspace data" : "Sample data. No calls on your line in this period yet."}</DemoNote></div>}
+          {(data.demo || data.sample) && <div className="-mt-2 mb-3"><DemoNote>{data.demo ? "Sample workspace data" : "Sample data. Your line has no calls in this period yet."}</DemoNote></div>}
 
           <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 @min-[1450px]:grid-cols-5 gap-4 mb-4">
-            <KpiCard icon={Phone} tone="orange" label="Total Calls" value={cur.total.toLocaleString()} delta={change(cur.total, prev.total)} />
+            <KpiCard icon={Phone} tone="orange" label="Total calls" value={cur.total.toLocaleString()} delta={change(cur.total, prev.total)} />
             <KpiCard icon={Phone} tone="green" label="Connected" value={cur.connected.toLocaleString()} sub={`${pct(cur.connected, cur.total).toFixed(1)}% connect rate`} delta={change(cur.connected, prev.connected)} />
             <KpiCard icon={PhoneMissed} tone="red" label="Unanswered" value={cur.unanswered.toLocaleString()} sub={`${pct(cur.unanswered, cur.total).toFixed(1)}%`} delta={change(cur.unanswered, prev.unanswered)} invert />
-            <KpiCard icon={Clock} tone="blue" label="Total Talk Time" value={fmtTalk(cur.talkSec)}
+            <KpiCard icon={Clock} tone="blue" label="Total talk time" value={fmtTalk(cur.talkSec)}
               sub={`Avg. ${cur.connected > 0 ? `${Math.floor(cur.talkSec / cur.connected / 60)}m ${Math.round((cur.talkSec / cur.connected) % 60)}s` : "0m"} per call`} delta={change(cur.talkSec, prev.talkSec)} />
-            <KpiCard icon={CalendarCheck} tone="purple" label="Meetings Booked" value={cur.meetings.toLocaleString()} sub={`${pct(cur.meetings, cur.total).toFixed(1)}% of total calls`} delta={change(cur.meetings, prev.meetings)} />
+            <KpiCard icon={CalendarCheck} tone="purple" label="Meetings booked" value={cur.meetings.toLocaleString()} sub={`${pct(cur.meetings, cur.total).toFixed(1)}% of total calls`} delta={change(cur.meetings, prev.meetings)} />
           </div>
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-4 mb-4">
             <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
-                  <h3 className="text-[16px] font-bold text-slate-900">Calling Activity Trend</h3>
+                  <h3 className="text-[16px] font-bold text-slate-900">Call activity trend</h3>
                   <p className="text-[12.5px] text-slate-500 mt-0.5">Total calls, connected calls and meetings booked over time.</p>
                 </div>
                 <div className="flex items-center gap-4 flex-wrap">
@@ -170,9 +170,9 @@ export default function SdrCallAnalytics() {
             </section>
 
             <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 min-w-0 @container">
-              <h3 className="text-[16px] font-bold text-slate-900">Call Outcomes</h3>
+              <h3 className="text-[16px] font-bold text-slate-900">Call outcomes</h3>
               <div className="mt-4 flex flex-col @min-[420px]:flex-row items-center gap-6 @min-[420px]:gap-8">
-                <Donut size={190} thickness={26} center={cur.total.toLocaleString()} sub="Total Calls"
+                <Donut size={190} thickness={26} center={cur.total.toLocaleString()} sub="Total calls"
                   segments={Object.keys(OUTCOME_COLORS).map((k) => ({ value: data.outcomes[k] || 0, color: OUTCOME_COLORS[k] }))} />
                 <ul className="flex-1 w-full space-y-3.5 min-w-0">
                   {Object.keys(OUTCOME_COLORS).map((k) => (
@@ -192,19 +192,19 @@ export default function SdrCallAnalytics() {
               <div className="min-w-0">
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="min-w-0">
-                    <h3 className="text-[16px] font-bold text-slate-900">Reasons for No Connection</h3>
-                    <p className="text-[12.5px] text-slate-500 mt-0.5">Classification of calls where the prospect did not proceed. (Total: {reasonsTotal} call{reasonsTotal === 1 ? "" : "s"})</p>
+                    <h3 className="text-[16px] font-bold text-slate-900">Not interested reasons</h3>
+                    <p className="text-[12.5px] text-slate-500 mt-0.5">Why prospects declined, across {reasonsTotal} call{reasonsTotal === 1 ? "" : "s"}.</p>
                   </div>
                   <Dropdown value={reasonView} options={["All Reasons", "Top 3 Reasons", "Top 5 Reasons"]} onChange={setReasonView} className="w-[150px]" />
                 </div>
                 {reasonsTotal === 0 ? (
-                  <p className="py-16 text-center text-[13px] text-slate-500">No Not Interested reasons logged in this period. Pick a reason when you mark a call Not Interested and it shows up here.</p>
+                  <p className="py-16 text-center text-[13px] text-slate-500">No reasons logged in this period. Choose a reason when you mark a call as Not Interested and it appears here.</p>
                 ) : (
                   <ReasonBars rows={reasons.map((r) => ({ label: r.reason, value: r.count, share: pct(r.count, reasonsTotal) }))} />
                 )}
               </div>
               <div className="rounded-2xl bg-[#FFF6F0] border border-[#FDE4D3] p-5">
-                <h3 className="text-[16px] font-bold text-[#C94C1E] flex items-center gap-2"><Lightbulb size={20} className="text-amber-500" />Key Insights</h3>
+                <h3 className="text-[16px] font-bold text-[#C94C1E] flex items-center gap-2"><Lightbulb size={20} className="text-amber-500" />Key insights</h3>
                 <ol className="mt-4 space-y-4">
                   {insights.map((t, i) => (
                     <li key={i} className="flex items-start gap-3">
@@ -241,10 +241,10 @@ function KpiCard({ icon: Icon, tone, label, value, sub, delta, invert }: {
         <p className="text-[24px] leading-tight font-bold text-slate-900 tracking-tight truncate">{value}</p>
         {sub && <p className="text-[12px] text-slate-500 leading-snug">{sub}</p>}
         {delta === null ? (
-          <p className="text-[12px] text-slate-400 mt-0.5">No data for the previous period</p>
+          <p className="text-[12px] text-slate-400 mt-0.5">No data for the prior period</p>
         ) : (
           <p className={cx("text-[12px] font-semibold mt-0.5 inline-flex items-center gap-1", good ? "text-emerald-600" : "text-rose-600")}>
-            <Arrow size={12} strokeWidth={2.5} />{Math.abs(delta)}% <span className="font-normal">from last period</span>
+            <Arrow size={12} strokeWidth={2.5} />{Math.abs(delta)}% <span className="font-normal">vs. prior period</span>
           </p>
         )}
       </div>
@@ -357,6 +357,6 @@ function buildInsights(data: Payload | null): string[] {
   if (out.length < 3 && cur.total > 0) {
     out.push(`${pct(cur.unanswered, cur.total).toFixed(1)}% of calls went unanswered. Try leaving a voicemail and following up by email the same day.`);
   }
-  if (out.length < 3) out.push("Consider refining your value proposition and targeting to address the top objections.");
+  if (out.length < 3) out.push("Refine your value proposition and targeting to address the top objections.");
   return out.slice(0, 3);
 }

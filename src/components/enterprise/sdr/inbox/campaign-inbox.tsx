@@ -16,15 +16,15 @@ import CampaignReader from "./campaign-reader";
 
 const FOLDERS: Array<{ key: FolderKey; label: string; icon: LucideIcon }> = [
   { key: "inbox", label: "Inbox", icon: Inbox },
-  { key: "unread", label: "Unread Replies", icon: MailOpen },
-  { key: "drafts", label: "Drafts by Agent", icon: FileText },
+  { key: "unread", label: "Unread replies", icon: MailOpen },
+  { key: "drafts", label: "Agent drafts", icon: FileText },
   { key: "sent", label: "Sent", icon: Send },
   { key: "important", label: "Important", icon: Star },
   { key: "snoozed", label: "Snoozed", icon: Clock },
   { key: "reminders", label: "Reminders", icon: Bell },
   { key: "scheduled", label: "Scheduled", icon: CalendarClock },
   { key: "archived", label: "Archived", icon: Archive },
-  { key: "untracked", label: "Untracked Replies", icon: MailQuestion },
+  { key: "untracked", label: "Untracked replies", icon: MailQuestion },
 ];
 
 const PAGE = 50;
@@ -96,7 +96,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
       setData(j as ListResponse);
       setError("");
     } catch {
-      if (!cached) setError("Network error — check your connection");
+      if (!cached) setError("Network error. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -112,10 +112,10 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
     if (!actor) return;
     const r = await fetch("/api/sdr/inbox/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.error || "Couldn't start the sync", "err"); return; }
+    if (!r.ok) { toast(j.error || "Couldn't start the sync. Try again.", "err"); return; }
     LIST_CACHE.clear();
     await fetchList(true);
-    toast(j.queued ? `Syncing ${j.queued} recent conversation${j.queued === 1 ? "" : "s"} — new replies will appear shortly` : "Your inbox is up to date");
+    toast(j.queued ? `Syncing ${j.queued} recent conversation${j.queued === 1 ? "" : "s"}. New replies will appear shortly.` : "Your inbox is up to date");
     if (j.queued) setTimeout(() => { LIST_CACHE.clear(); void fetchList(true); }, 6000);
   }, [actor, fetchList, toast]);
 
@@ -133,7 +133,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
       body: JSON.stringify({ ...body, actor }),
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || "That didn't go through — try again");
+    if (!r.ok) throw new Error(j.error || "Something went wrong. Try again.");
     LIST_CACHE.clear();
     return j as Record<string, unknown>;
   }, [actor]);
@@ -196,14 +196,14 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
     const next = [...customLabels, n];
     setCustomLabels(next);
     try { window.localStorage.setItem(LABEL_STORE, JSON.stringify(next)); } catch {}
-    toast(`Label "${n}" created — apply it from a conversation`);
+    toast(`Label "${n}" created. Apply it from any conversation.`);
   }
 
   async function toggleStar(t: SdrThread) {
     const next = !t.starred;
     patch(t.threadKey, { starred: next });
     try { await act(t, { action: "toggle-star", starred: next }); }
-    catch (e) { patch(t.threadKey, { starred: !next }); toast(e instanceof Error ? e.message : "Couldn't update", "err"); }
+    catch (e) { patch(t.threadKey, { starred: !next }); toast(e instanceof Error ? e.message : "Couldn't update the conversation. Try again.", "err"); }
   }
 
   const removeFromList = useCallback((key: string) => {
@@ -221,7 +221,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
     }));
     const failed = results.filter((r) => r.status === "rejected").length;
     setChecked(new Set());
-    toast(failed ? `${rows.length - failed} updated, ${failed} failed` : `${rows.length} conversation${rows.length === 1 ? "" : "s"} ${kind === "read" ? "marked read" : kind === "star" ? "starred" : "archived"}`, failed ? "warn" : "ok");
+    toast(failed ? `${rows.length - failed} updated, ${failed} couldn't be updated` : `${rows.length} conversation${rows.length === 1 ? "" : "s"} ${kind === "read" ? "marked read" : kind === "star" ? "starred" : "archived"}`, failed ? "warn" : "ok");
     void fetchList(true);
   }
 
@@ -318,7 +318,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
 
         <div>
           <div className="flex items-center justify-between px-2 mb-1.5">
-            <span className="text-[12.5px] font-medium text-slate-400">custom labels</span>
+            <span className="text-[12.5px] font-medium text-slate-400">Custom labels</span>
             <button type="button" onClick={() => setNewLabel(newLabel === null ? "" : null)} className="text-slate-400 hover:text-slate-700" title="Create label" aria-label="Create label"><Plus size={14} /></button>
           </div>
           {newLabel !== null && (
@@ -441,8 +441,8 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
         ) : threads.length === 0 ? (
           <li className="py-16 px-6 text-center">
             <Mail size={26} className="mx-auto text-slate-300 mb-2" />
-            <p className="text-[13.5px] font-semibold text-slate-600">{q || activeFilters ? "No conversations match" : `Nothing in ${folderLabel}`}</p>
-            <p className="text-[12.5px] text-slate-400 mt-1">{q || activeFilters ? "Try a different search or clear the filters." : "Replies to your campaigns land here as they arrive."}</p>
+            <p className="text-[13.5px] font-semibold text-slate-600">{q || activeFilters ? "No matching conversations" : `No conversations in ${folderLabel}`}</p>
+            <p className="text-[12.5px] text-slate-400 mt-1">{q || activeFilters ? "Try a different search or clear your filters." : "Replies to your campaigns appear here as they arrive."}</p>
           </li>
         ) : threads.map((t) => {
           const on = selected === t.threadKey;
@@ -499,7 +499,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
             <div>
               <Mail size={30} className="mx-auto text-slate-300 mb-2" />
               <p className="text-[14px] font-semibold text-slate-600">Select a conversation</p>
-              <p className="text-[12.5px] text-slate-400 mt-1">Pick a thread to read it and reply.</p>
+              <p className="text-[12.5px] text-slate-400 mt-1">Choose a conversation to read and reply.</p>
             </div>
           </div>
         ) : (
@@ -522,7 +522,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
               if (!t) return;
               const r = await fetch(`/api/sdr/inbox/thread/${t.leadId}/${t.campaignId}?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
               const j = await r.json().catch(() => ({}));
-              if (!r.ok) throw new Error(j.error || "Couldn't refresh");
+              if (!r.ok) throw new Error(j.error || "Couldn't refresh the conversation. Try again.");
               setDetail(j as Detail);
             }}
             onMessages={(messages) => setDetail((p) => p ? { ...p, messages } : p)}

@@ -18,7 +18,7 @@ function gcalStamp(ms: number): string {
 export function googleCalendarUrl(o: Pick<OneOnOne, "memberName" | "memberEmail" | "headName" | "startAt" | "durationMin" | "agenda">): string {
   const p = new URLSearchParams({
     action: "TEMPLATE",
-    text: `1:1 — ${o.headName} / ${o.memberName}`,
+    text: `1:1: ${o.headName} and ${o.memberName}`,
     dates: `${gcalStamp(o.startAt)}/${gcalStamp(o.startAt + o.durationMin * 60_000)}`,
     details: o.agenda || "1:1 check-in",
     add: o.memberEmail,
@@ -72,9 +72,9 @@ export function OneOnOneModal({ actor, members, presetMember, onClose, onSaved }
 
   async function save() {
     setErr("");
-    if (!memberEmail) { setErr("Pick who the 1:1 is with."); return; }
+    if (!memberEmail) { setErr("Choose who the 1:1 is with."); return; }
     const startAt = new Date(`${date}T${time}:00`).getTime();
-    if (!Number.isFinite(startAt)) { setErr("Pick a valid date and time."); return; }
+    if (!Number.isFinite(startAt)) { setErr("Enter a valid date and time."); return; }
     setBusy(true);
     const r = await fetch("/api/enterprise/one-on-ones", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -82,7 +82,7 @@ export function OneOnOneModal({ actor, members, presetMember, onClose, onSaved }
     }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
-    if (!r?.ok || !j.item) { setErr(j.error || "Couldn't schedule the 1:1."); return; }
+    if (!r?.ok || !j.item) { setErr(j.error || "Couldn't schedule the 1:1. Try again."); return; }
     setSaved(j.item);
     onSaved(j.item);
   }
@@ -103,7 +103,7 @@ export function OneOnOneModal({ actor, members, presetMember, onClose, onSaved }
               className="mt-4 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold">
               <CalendarPlus size={15} /> Add to Google Calendar
             </a>
-            <p className="mt-2 text-[11.5px] text-slate-400">Opens Google Calendar with {saved.memberEmail} invited, so it lands on both calendars.</p>
+            <p className="mt-2 text-[11.5px] text-slate-400">Opens Google Calendar with {saved.memberEmail} invited, so it appears on both calendars.</p>
             <div className="mt-5 flex justify-end"><button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Done</button></div>
           </div>
         ) : (
@@ -113,21 +113,21 @@ export function OneOnOneModal({ actor, members, presetMember, onClose, onSaved }
               <select value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} className={field}>
                 <option value="">Select an SDR or AE…</option>
                 {sdrs.length > 0 && <optgroup label="SDRs">{sdrs.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}</optgroup>}
-                {aes.length > 0 && <optgroup label="Account Executives">{aes.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}</optgroup>}
+                {aes.length > 0 && <optgroup label="Account executives">{aes.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}</optgroup>}
               </select>
-              {members.length === 0 && <span className="block mt-1 text-[12px] text-amber-700">Add SDRs or AEs in Team Settings first.</span>}
+              {members.length === 0 && <span className="block mt-1 text-[12px] text-amber-700">Add SDRs or AEs in Team settings first.</span>}
             </label>
             <div className="grid grid-cols-3 gap-2.5">
               <label className="block col-span-1"><span className="block mb-1 text-[12.5px] font-semibold text-slate-700">Date</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} /></label>
               <label className="block col-span-1"><span className="block mb-1 text-[12.5px] font-semibold text-slate-700">Time</span><input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} /></label>
-              <label className="block col-span-1"><span className="block mb-1 text-[12.5px] font-semibold text-slate-700">Length</span>
+              <label className="block col-span-1"><span className="block mb-1 text-[12.5px] font-semibold text-slate-700">Duration</span>
                 <select value={duration} onChange={(e) => setDuration(Number(e.target.value))} className={field}>
                   {[15, 30, 45, 60].map((d) => <option key={d} value={d}>{d} min</option>)}
                 </select>
               </label>
             </div>
             <label className="block"><span className="block mb-1 text-[12.5px] font-semibold text-slate-700">Agenda <span className="font-normal text-slate-400">(optional)</span></span>
-              <textarea value={agenda} onChange={(e) => setAgenda(e.target.value)} rows={3} placeholder="e.g. Review last week's calls, pipeline for Q4"
+              <textarea value={agenda} onChange={(e) => setAgenda(e.target.value)} rows={3} placeholder="For example, review last week's calls and Q4 pipeline"
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#C94C1E]/60" />
             </label>
             {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
@@ -165,7 +165,7 @@ export function OneOnOnesCard({ member, title = "Upcoming 1:1s", openCreate, onC
       {!loaded ? (
         <div className="h-16 skln rounded-xl" />
       ) : items.length === 0 ? (
-        <p className="py-4 text-center text-[13px] text-slate-500">No 1:1s scheduled. Use <b>Schedule</b> to set one up.</p>
+        <p className="py-4 text-center text-[13px] text-slate-500">No 1:1s scheduled. Select <b>Schedule</b> to set one up.</p>
       ) : (
         <ul className="space-y-2">
           {items.slice(0, 5).map((o) => (
@@ -183,7 +183,7 @@ export function OneOnOnesCard({ member, title = "Upcoming 1:1s", openCreate, onC
               ) : (
                 <span className="flex items-center gap-1 shrink-0">
                   <a href={googleCalendarUrl(o)} target="_blank" rel="noreferrer" title="Add to Google Calendar" className="p-1.5 rounded-lg text-slate-400 hover:text-[#C94C1E] hover:bg-slate-50"><CalendarPlus size={15} /></a>
-                  <button type="button" onClick={() => setConfirm(o.id)} title="Cancel" className={cx("p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50")}><X size={15} /></button>
+                  <button type="button" onClick={() => setConfirm(o.id)} title="Cancel 1:1" className={cx("p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50")}><X size={15} /></button>
                 </span>
               )}
             </li>

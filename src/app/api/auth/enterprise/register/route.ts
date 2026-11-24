@@ -118,7 +118,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Couldn't send the verification email. Check SMTP settings." }, { status: 500 });
   }
 
-  notifySignup({ name, email, companyName, website, market, country, gstin, role: entRole === "ent_admin" ? "Admin" : entRole === "sdr" ? "SDR" : entRole === "ae" ? "AE" : entRole, joinedExisting: invited, workspace: company.name || "" });
+  if (!existing?.signupAlertAt) {
+    void notifySignup({ name, email, companyName, website, market, country, gstin, role: entRole === "ent_admin" ? "Admin" : entRole === "sdr" ? "SDR" : entRole === "ae" ? "AE" : entRole, joinedExisting: invited, workspace: company.name || "" })
+      .then((ok) => ok ? UserModel.updateOne({ email }, { $set: { signupAlertAt: new Date() } }) : null)
+      .catch(() => undefined);
+  }
 
   return NextResponse.json({
     message: "OTP sent to your email",

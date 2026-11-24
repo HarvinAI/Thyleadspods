@@ -148,7 +148,7 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
 }
 
 function AePicker({ choices, current, onPick }: { choices: Ae[]; current?: { email: string; name: string }; onPick: (a: Ae) => void }) {
-  if (choices.length === 0) return <p className="py-6 text-center text-[13px] text-slate-500">No AEs in your team yet.</p>;
+  if (choices.length === 0) return <p className="py-6 text-center text-[13px] text-slate-500">No AEs on your team yet.</p>;
   return (
     <ul className="max-h-80 overflow-y-auto -mx-2">
       {choices.map((a) => {
@@ -226,7 +226,7 @@ export default function MeetingsScreen() {
       setRows(isDemoLogin(actor) ? [...out, ...demoMeetings()] : out.length > 0 ? out : demoCo ? demoMeetings() : []);
     } catch {
       if (demoCo) setRows(demoMeetings());
-      else { setRows([]); setError("Couldn't load meetings — check your connection and refresh."); }
+      else { setRows([]); setError("Couldn't load meetings. Check your connection and refresh."); }
     }
   }, [actor, demoCo]);
 
@@ -313,11 +313,11 @@ export default function MeetingsScreen() {
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        setError(j.error || "Could not save that change");
+        setError(j.error || "Couldn't save this change. Try again.");
         void load();
       }
     } catch {
-      setError("Network error — could not save");
+      setError("Couldn't connect, so your change wasn't saved. Try again.");
       void load();
     }
   };
@@ -339,11 +339,11 @@ export default function MeetingsScreen() {
           failures.push(`${m.prospect}: ${j.error || "couldn't be updated"}`);
         }
       } catch {
-        failures.push(`${m.prospect}: network error`);
+        failures.push(`${m.prospect}: couldn't connect`);
       }
     }
     setBulkBusy(false);
-    if (ok) setNotice(`${label} — ${ok} meeting${ok === 1 ? "" : "s"} updated.`);
+    if (ok) setNotice(`${label}. ${ok} meeting${ok === 1 ? "" : "s"} updated.`);
     if (failures.length) setError(failures.slice(0, 3).join(" · ") + (failures.length > 3 ? ` · +${failures.length - 3} more` : ""));
     setPicked(new Set());
     if (failures.length) void load();
@@ -392,7 +392,7 @@ export default function MeetingsScreen() {
     { label: "Rejected", value: outcome.r, dot: "bg-rose-500" },
   ];
   const tabs: Array<{ key: KpiKey; label: string; value: number; sub: string }> = [
-    { key: "all", label: "Booked", value: counts.booked, sub: `${counts.pending} waiting on an AE decision` },
+    { key: "all", label: "Booked", value: counts.booked, sub: `${counts.pending} awaiting AE decision` },
     { key: "accepted", label: "Accepted by AEs", value: counts.accepted, sub: `${pct(counts.accepted, counts.booked)}% acceptance` },
     { key: "rejected", label: "Rejected by AEs", value: counts.rejected, sub: `${pct(counts.rejected, counts.booked)}% rejection` },
     { key: "held", label: "Held", value: counts.held, sub: `${pct(counts.held, counts.booked)}% show rate` },
@@ -410,7 +410,7 @@ export default function MeetingsScreen() {
         <div className="flex items-start justify-between gap-4 flex-wrap pb-2">
           <div className="min-w-0">
             <h1 className="text-[22px] leading-tight font-semibold text-slate-900 tracking-tight">Meetings</h1>
-            <p className="text-[13px] text-slate-500 mt-1">Meetings your SDRs booked, and what your AEs decided about them</p>
+            <p className="text-[13px] text-slate-500 mt-1">Meetings your SDRs booked and how your AEs responded</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button type="button" onClick={() => exportCsv()} disabled={filtered.length === 0} className={BTN}><Download size={13} />Export</button>
@@ -445,7 +445,7 @@ export default function MeetingsScreen() {
                 <div className="flex items-center gap-2 flex-wrap px-5 py-3 border-b border-slate-200">
                   <label className="relative">
                     <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                    <input value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder="Search prospect, account, notes"
+                    <input value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder="Search prospects, accounts or notes"
                       className={cx(FIELD, "pl-7 w-60")} />
                   </label>
                   {sel(sdrOptions, sdr, setSdr, "SDR")}
@@ -504,7 +504,7 @@ export default function MeetingsScreen() {
                       {visible.length === 0 && (
                         <tr><td colSpan={8} className="px-5 py-14 text-center">
                           <p className="text-[13px] text-slate-700">{all.length === 0 ? "No meetings booked yet" : "No meetings match these filters"}</p>
-                          <p className="mt-1 text-[12.5px] text-slate-500">{all.length === 0 ? "Meetings your SDRs book show up here." : <button type="button" onClick={() => { clearFilters(); setKpi("all"); }} className="text-[var(--primary)] hover:underline">Clear filters</button>}</p>
+                          <p className="mt-1 text-[12.5px] text-slate-500">{all.length === 0 ? "Meetings your SDRs book appear here." : <button type="button" onClick={() => { clearFilters(); setKpi("all"); }} className="text-[var(--primary)] hover:underline">Clear filters</button>}</p>
                         </td></tr>
                       )}
                       {visible.map((m) => {
@@ -629,7 +629,7 @@ export default function MeetingsScreen() {
       {noting && (
         <Modal title={`Note on ${noting.prospect}`} onClose={() => setNoting(null)}>
           <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={4} autoFocus
-            placeholder="What happened, and what's next?"
+            placeholder="What happened and what's next?"
             className="w-full px-3 py-2 text-[13px] bg-white text-slate-900 border border-slate-200 rounded-md focus:outline-none focus:border-slate-400" />
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={() => setNoting(null)} className={BTN}>Cancel</button>

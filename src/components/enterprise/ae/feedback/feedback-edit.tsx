@@ -20,7 +20,7 @@ export default function FeedbackEdit({ meeting, reasons, onClose, onSave }: {
   const needsReason = outcome === "disqualified" || outcome === "not_qualified";
 
   async function save() {
-    if (needsReason && !reason) { setErr("Pick a reason so your SDR knows why it didn't qualify."); return; }
+    if (needsReason && !reason) { setErr("Select a reason so your SDR knows why it didn't qualify."); return; }
     setSaving(true); setErr("");
     const problem = await onSave({ outcome, feedback: feedback.trim(), disqualReason: needsReason ? reason : "" });
     setSaving(false);
@@ -33,7 +33,7 @@ export default function FeedbackEdit({ meeting, reasons, onClose, onSave }: {
         <div className="min-w-0">
           <h2 className="text-[18px] font-bold text-slate-900">Meeting feedback</h2>
           <p className="text-[13px] text-slate-500 mt-0.5 truncate">
-            {meeting.company || meeting.title} · {fmtDate(meeting.startAt)} · {fmtRange(meeting.startAt, meeting.durationMin)} · booked by {meeting.bookedByName}
+            {meeting.company || meeting.title} · {fmtDate(meeting.startAt)} · {fmtRange(meeting.startAt, meeting.durationMin)} · Booked by {meeting.bookedByName}
           </p>
         </div>
         <CloseButton onClick={onClose} />
@@ -51,9 +51,9 @@ export default function FeedbackEdit({ meeting, reasons, onClose, onSave }: {
           </div>
         </div>
         <div>
-          <FieldLabel htmlFor="fb-text">Feedback / comments</FieldLabel>
+          <FieldLabel htmlFor="fb-text">Feedback</FieldLabel>
           <textarea id="fb-text" value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={4}
-            placeholder="What went well, what didn't, and what the SDR should know for next time…"
+            placeholder="What went well, what didn't and what the SDR should know next time"
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10" />
         </div>
         {needsReason && (

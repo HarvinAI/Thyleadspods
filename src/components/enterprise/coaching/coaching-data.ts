@@ -36,10 +36,10 @@ export function useCoaching(opts: { scope?: "mine"; member?: string } = {}) {
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (off) return;
-        if (!r.ok) { setError(j.error || "Couldn't load coaching plans"); return; }
+        if (!r.ok) { setError(j.error || "Couldn't load coaching plans. Try again."); return; }
         setData(j as CoachingPayload); setError("");
       })
-      .catch(() => { if (!off) setError("Network error — check your connection"); });
+      .catch(() => { if (!off) setError("Network error. Check your connection and try again."); });
     return () => { off = true; };
   }, [actor, scope, member, tick]);
   const replace = (plan: CoachingPlan) => setData((d) => (d ? { ...d, plans: d.plans.some((p) => p.id === plan.id) ? d.plans.map((p) => (p.id === plan.id ? plan : p)) : [plan, ...d.plans] } : d));
@@ -50,9 +50,9 @@ export async function coachingSend(method: "POST" | "PATCH", actor: string, body
   try {
     const r = await fetch("/api/enterprise/coaching", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }) });
     const j = await r.json().catch(() => ({}));
-    return { ok: r.ok, plan: (j.plan as CoachingPlan) || null, error: r.ok ? "" : j.error || "Something went wrong" };
+    return { ok: r.ok, plan: (j.plan as CoachingPlan) || null, error: r.ok ? "" : j.error || "Something went wrong. Try again." };
   } catch {
-    return { ok: false, plan: null, error: "Network error — check your connection" };
+    return { ok: false, plan: null, error: "Network error. Check your connection and try again." };
   }
 }
 

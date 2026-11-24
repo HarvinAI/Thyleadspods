@@ -33,7 +33,7 @@ const C = {
 const HOUR_PX = 60;
 const STAGE_NAMES: Record<string, string> = {
   discovery: "Discovery", qualification: "Qualification", evaluation: "Evaluation", solutioning: "Solutioning",
-  proposal: "Proposal", negotiation: "Negotiation", closed_won: "Closed Won", closed_lost: "Closed Lost",
+  proposal: "Proposal", negotiation: "Negotiation", closed_won: "Closed won", closed_lost: "Closed lost",
 };
 
 function MeetingIcon({ m, size }: { m: AeMeeting; size: number }) {
@@ -313,7 +313,7 @@ function Legend({ colors, kinds, counts, onToggle, onSave }: {
         <button type="button" onClick={() => { onSave(draft); setEditing(false); setPicking(null); }} className="text-[12px] font-semibold text-[#C94C1E] hover:underline">Save</button>
       </div>
     ) : (
-      <button type="button" onClick={() => { setDraft(colors); setEditing(true); }} className="text-[12px] font-medium text-[#8A7E70] hover:text-[#1A1714]">Edit colours</button>
+      <button type="button" onClick={() => { setDraft(colors); setEditing(true); }} className="text-[12px] font-medium text-[#8A7E70] hover:text-[#1A1714]">Edit colors</button>
     )}>
       <ul className="space-y-0.5">
         {KIND_ORDER.map((k) => {
@@ -383,12 +383,12 @@ function CalendarConnect({ cal, busy, error, count, onConnect, onDisconnect }: {
         )}
       </div>
       {cal.connected ? (
-        <p className="mt-3 text-[12px] text-[#4A433C] leading-snug">{error || `${count} event${count === 1 ? "" : "s"} synced for this period. SDRs see when you're busy before they book.`}</p>
+        <p className="mt-3 text-[12px] text-[#4A433C] leading-snug">{error || `${count} event${count === 1 ? "" : "s"} synced for this period. SDRs can see when you're busy before they book.`}</p>
       ) : (
         <>
-          <p className="mt-3 text-[12px] text-[#4A433C] leading-snug">Bring in your other meetings so SDRs only book you when you&apos;re free.</p>
+          <p className="mt-3 text-[12px] text-[#4A433C] leading-snug">Sync your other meetings so SDRs only book you when you&apos;re free.</p>
           {!cal.configured ? (
-            <p className="mt-2.5 text-[12px] text-[#8A6A3B]">Google Calendar isn&apos;t set up on this server yet.</p>
+            <p className="mt-2.5 text-[12px] text-[#8A6A3B]">Google Calendar isn&apos;t available for your workspace yet.</p>
           ) : (
             <button type="button" disabled={busy} onClick={onConnect} className="mt-3 w-full h-9 rounded-md border border-[#1A1714] text-[12.5px] font-medium text-[#1A1714] hover:bg-[#1A1714] hover:text-white transition-colors disabled:opacity-60">{busy ? "Opening Google…" : "Connect Google Calendar"}</button>
           )}
@@ -403,7 +403,7 @@ function UpNext({ m, now, color, onOpen }: { m: AeMeeting | null; now: number; c
     return (
       <section className="rounded-xl border border-[#E6DBCB] bg-white p-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8A7E70]">Up next</p>
-        <p className="mt-2 text-[13px] text-[#4A433C]">Nothing else scheduled. New bookings from your SDRs land here automatically.</p>
+        <p className="mt-2 text-[13px] text-[#4A433C]">Nothing else scheduled. Meetings your SDRs book appear here.</p>
       </section>
     );
   }
@@ -486,7 +486,7 @@ export default function AeCalendar() {
   const [calNoticeShown, setCalNoticeShown] = useState(false);
   if (calState && !calNoticeShown) {
     setCalNoticeShown(true);
-    const text = calState === "connected" ? "Google Calendar connected" : calState === "denied" ? "Calendar connection was cancelled" : calState === "no_refresh" ? "Google didn't grant offline access — try connecting again" : "Couldn't connect Google Calendar — try again";
+    const text = calState === "connected" ? "Google Calendar connected" : calState === "denied" ? "Calendar connection was canceled" : calState === "no_refresh" ? "Google didn't grant offline access. Try connecting again." : "Couldn't connect Google Calendar. Try again.";
     setTimeout(() => { showToast(calState === "connected" ? "ok" : "err", text); router.replace("/ae"); }, 0);
   }
   const monthStart = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
@@ -499,7 +499,7 @@ export default function AeCalendar() {
     fetch(`/api/ae/calendar/events?actor=${encodeURIComponent(actor)}&from=${rangeFrom}&to=${rangeTo}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => { if (!off) setGEvents({ range: rangeKey, events: Array.isArray(j.events) ? j.events : [], error: String(j.error || "") }); })
-      .catch(() => { if (!off) setGEvents({ range: rangeKey, events: [], error: "Couldn't load Google Calendar" }); });
+      .catch(() => { if (!off) setGEvents({ range: rangeKey, events: [], error: "Couldn't load Google Calendar events." }); });
     return () => { off = true; };
   }, [actor, cal?.connected, rangeFrom, rangeTo, rangeKey, calTick]);
 
@@ -509,13 +509,13 @@ export default function AeCalendar() {
     const j = r ? await r.json().catch(() => ({})) : {};
     if (r?.ok && j.url) { window.location.href = j.url; return; }
     setCalBusy(false);
-    showToast("err", j.error || "Couldn't start the Google sign-in");
+    showToast("err", j.error || "Couldn't start Google sign-in. Try again.");
   }
   async function disconnectCalendar() {
     setCalBusy(true);
     const r = await fetch("/api/ae/calendar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action: "disconnect" }) }).catch(() => null);
     setCalBusy(false);
-    if (!r?.ok) { showToast("err", "Couldn't disconnect"); return; }
+    if (!r?.ok) { showToast("err", "Couldn't disconnect Google Calendar. Try again."); return; }
     setGEvents({ range: "", events: [], error: "" });
     setCalTick((t) => t + 1);
     showToast("ok", "Google Calendar disconnected");
@@ -583,10 +583,10 @@ export default function AeCalendar() {
       <div className="flex flex-wrap items-end justify-between gap-4 pb-5">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8A7E70]">{today.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
-          <h1 className="text-[26px] leading-tight font-semibold text-[#1A1714] tracking-tight mt-1">My Calendar</h1>
+          <h1 className="text-[26px] leading-tight font-semibold text-[#1A1714] tracking-tight mt-1">My calendar</h1>
           <p className="text-[13.5px] text-[#4A433C] mt-1">
-            {agenda.length === 0 ? "No meetings today." : leftToday === 0 ? `All ${agenda.length} of today's meeting${agenda.length === 1 ? "" : "s"} are done.` : `${leftToday} of ${agenda.length} meeting${agenda.length === 1 ? "" : "s"} still to go today.`}
-            {(s?.awaitingOutcome || 0) > 0 && <> <button type="button" onClick={() => router.push("/ae/meetings")} className="text-[#C94C1E] font-medium hover:underline">{s?.awaitingOutcome} need an outcome logged.</button></>}
+            {agenda.length === 0 ? "No meetings today." : leftToday === 0 ? `All ${agenda.length} of today's meeting${agenda.length === 1 ? "" : "s"} are done.` : `${leftToday} of ${agenda.length} meeting${agenda.length === 1 ? "" : "s"} remaining today.`}
+            {(s?.awaitingOutcome || 0) > 0 && <> <button type="button" onClick={() => router.push("/ae/meetings")} className="text-[#C94C1E] font-medium hover:underline">{s?.awaitingOutcome} awaiting an outcome.</button></>}
           </p>
         </div>
         <div className="relative">
@@ -617,11 +617,11 @@ export default function AeCalendar() {
       </div>
 
       <StatStrip items={[
-        { label: "Today", value: s?.today || 0, hint: leftToday ? `${leftToday} still ahead` : "Clear for the day" },
-        { label: "Upcoming", value: s?.upcoming || 0, hint: "Scheduled ahead" },
+        { label: "Today", value: s?.today || 0, hint: leftToday ? `${leftToday} remaining` : "Nothing left today" },
+        { label: "Upcoming", value: s?.upcoming || 0, hint: "Scheduled" },
         { label: "Done this week", value: s?.completedThisWeek || 0, hint: "Completed meetings" },
         { label: "Follow-ups due", value: s?.followUpsDue || 0, hint: "Waiting on you", accent: true },
-        { label: "Awaiting outcome", value: s?.awaitingOutcome || 0, hint: "Log what happened", accent: true },
+        { label: "Awaiting outcome", value: s?.awaitingOutcome || 0, hint: "Log the outcome", accent: true },
       ]} />
 
       {error && <p className="mt-4 text-[13px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-4 py-2.5">{error} <button type="button" onClick={reload} className="font-semibold underline">Try again</button></p>}
@@ -656,7 +656,7 @@ export default function AeCalendar() {
             ? <MonthGrid anchor={anchor} events={events} colors={colors} now={now} onOpen={open} onPickDay={pickDay} />
             : <TimeGrid days={days} events={events} colors={colors} now={now} onOpen={open} onPickDay={pickDay} />}
           {all.length === 0 && !error && (
-            <p className="px-5 py-4 text-[13px] text-[#8A7E70] border-t border-[#EFE6D8]">No meetings yet. Meetings your SDRs book for you appear here automatically, or add your own with New meeting.</p>
+            <p className="px-5 py-4 text-[13px] text-[#8A7E70] border-t border-[#EFE6D8]">No meetings yet. Meetings your SDRs book appear here, or select New meeting to add your own.</p>
           )}
         </section>
 
@@ -676,7 +676,7 @@ export default function AeCalendar() {
                       <span className={cx("absolute left-0 top-[9px] w-[9px] h-[9px] rounded-full border-2", live ? "border-[#C94C1E] bg-[#C94C1E]" : done ? "border-[#CFC4B4] bg-[#CFC4B4]" : "bg-white")}
                         style={!live && !done ? { borderColor: colors[kindOf(m)] } : undefined} />
                       <button type="button" onClick={() => open(m)} className={cx("w-full text-left py-1.5 pb-3 group", done && "opacity-60")}>
-                        <span className="block text-[11.5px] text-[#8A7E70] tabular-nums">{fmtRange(m.startAt, m.durationMin)}{live && <span className="ml-1.5 text-[#C94C1E] font-medium">· now</span>}</span>
+                        <span className="block text-[11.5px] text-[#8A7E70] tabular-nums">{fmtRange(m.startAt, m.durationMin)}{live && <span className="ml-1.5 text-[#C94C1E] font-medium">· Now</span>}</span>
                         <span className="block text-[13px] font-medium text-[#1A1714] truncate group-hover:text-[#C94C1E]">{headline(m)}</span>
                         <span className="block text-[12px] text-[#8A7E70] truncate">{subLine(m)}</span>
                       </button>
@@ -687,7 +687,7 @@ export default function AeCalendar() {
             )}
           </Panel>
           <MiniCalendar selected={anchor} today={today} busyDays={busyDays} onPick={(d) => setAnchor(startOfDay(d))} />
-          <Legend colors={colors} kinds={kinds} counts={counts} onToggle={toggleKind} onSave={(c) => { setColors(c); saveColors(actor, c); showToast("ok", "Calendar colours saved"); }} />
+          <Legend colors={colors} kinds={kinds} counts={counts} onToggle={toggleKind} onSave={(c) => { setColors(c); saveColors(actor, c); showToast("ok", "Calendar colors saved"); }} />
           <CalendarConnect cal={cal} busy={calBusy} error={gEvents.error} count={google.length} onConnect={() => void connectCalendar()} onDisconnect={() => void disconnectCalendar()} />
         </div>
       </div>

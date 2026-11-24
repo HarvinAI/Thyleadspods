@@ -57,7 +57,7 @@ export default function Enquiries({ ctx, initial }: { ctx: InCtx; initial: { sta
 
       {test && (
         <Note tone="blue">
-          <div className="flex flex-wrap items-center justify-between gap-3"><span>These came from <b>Send test submission</b> on a lead source. They were qualified and routed in simulation only: never assigned, never counted.</span>
+          <div className="flex flex-wrap items-center justify-between gap-3"><span>These were sent with <b>Send test submission</b> on a lead source. They were qualified and routed as a simulation, so they were never assigned or counted.</span>
             {!!data?.total && <Btn size="sm" variant="danger" icon={Trash2} onClick={() => setClearing(true)}>Clear test submissions</Btn>}</div>
         </Note>
       )}
@@ -66,7 +66,7 @@ export default function Enquiries({ ctx, initial }: { ctx: InCtx; initial: { sta
       <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         {loading && !data ? <div className="p-5"><PageLoader /></div> : !data?.items.length ? (
           <Empty icon={Inbox} title={status || source || qq ? "No enquiries match these filters" : test ? "No test submissions" : "No enquiries yet"}
-            body={status || source || qq ? "Try a different filter or search." : "Enquiries appear here as soon as a connected form sends one. Connect a website form to get started."}
+            body={status || source || qq ? "Try a different filter or search." : "Enquiries appear here when a connected form submits one. Connect a website form to get started."}
             action={!status && !source && !qq && !test ? <Btn variant="primary" onClick={() => ctx.go("connect")}>Connect a lead source</Btn> : undefined} />
         ) : (
           <>
@@ -89,7 +89,7 @@ export default function Enquiries({ ctx, initial }: { ctx: InCtx; initial: { sta
       </div>
 
       {open && <Drawer ctx={ctx} id={open} onClose={() => setOpen("")} />}
-      <Confirm open={clearing} title="Clear test submissions?" body="This removes every test submission from this list. Real enquiries are not touched." confirm="Clear" tone="danger"
+      <Confirm open={clearing} title="Clear test submissions?" body="This removes all test submissions. Real enquiries aren't affected." confirm="Clear" tone="danger"
         onClose={() => setClearing(false)} onConfirm={async () => { const r = await post("clearTests"); setClearing(false); ctx.say(!r.error, r.error || "Test submissions cleared"); ctx.refresh(); }} />
     </div>
   );
@@ -111,7 +111,7 @@ function Drawer({ ctx, id, onClose }: { ctx: InCtx; id: string; onClose: () => v
     setBusy(action);
     const r = await post<{ ok?: boolean; status?: string; error?: string }>(action, { id, ...body });
     setBusy("");
-    if (r.error || r.ok === false) { ctx.say(false, r.error || "That didn't work"); return; }
+    if (r.error || r.ok === false) { ctx.say(false, r.error || "Something went wrong. Try again."); return; }
     ctx.say(true, ok);
     setFix(null); setNote("");
     setV((x) => x + 1);
@@ -124,7 +124,7 @@ function Drawer({ ctx, id, onClose }: { ctx: InCtx; id: string; onClose: () => v
       <aside className="relative w-full max-w-[640px] h-full bg-white shadow-2xl flex flex-col">
         <header className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
           <div className="min-w-0">
-            <p className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400">Enquiry {e?.test ? "· test" : ""}</p>
+            <p className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400">Enquiry {e?.test ? "· Test" : ""}</p>
             <h2 className="text-[18px] font-bold text-slate-900 truncate">{e ? e.name || e.email || "Unnamed lead" : "Loading…"}</h2>
             {e && <div className="mt-1 flex flex-wrap items-center gap-2"><StatusBadge status={e.status} />{e.assignedName && <span className="text-[12.5px] text-slate-600">Assigned to <b>{e.assignedName}</b></span>}{e.inQueue && <span className="text-[12.5px] text-amber-700 font-semibold">In the manager queue</span>}</div>}
           </div>
@@ -137,18 +137,18 @@ function Drawer({ ctx, id, onClose }: { ctx: InCtx; id: string; onClose: () => v
             <>
               {!e.test && !e.assignedTo && (
                 <div className="rounded-xl border border-[#F3E3D3] bg-[#FBF6EF] p-4 space-y-3">
-                  <p className="text-[13px] font-bold text-slate-900">{e.status === "error" ? "This enquiry failed to process" : e.status === "review" ? "This enquiry needs your review" : e.inQueue ? "Waiting in the manager queue" : e.status === "disqualified" ? "Not qualified" : "Not assigned yet"}</p>
+                  <p className="text-[13px] font-bold text-slate-900">{e.status === "error" ? "This enquiry couldn't be processed" : e.status === "review" ? "This enquiry needs your review" : e.inQueue ? "Waiting in the manager queue" : e.status === "disqualified" ? "Not qualified" : "Not assigned yet"}</p>
                   {e.error && <p className="text-[12.5px] text-rose-700">{e.error}</p>}
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="flex-1 min-w-[200px]"><Label>Assign to an SDR</Label>
                       <Select value={sdr} onChange={setSdr} placeholder="Choose an SDR" options={(data?.sdrs || []).map((s) => ({ value: s.email, label: `${s.name}${s.paused ? " (paused)" : ""}${s.region ? ` · ${s.region}` : ""}` }))} /></label>
-                    <Btn variant="primary" disabled={!sdr} busy={busy === "assignEnquiry"} onClick={() => act("assignEnquiry", { sdr }, "Assigned. The SDR has been notified and the lead is in their list.")}>Assign</Btn>
+                    <Btn variant="primary" disabled={!sdr} busy={busy === "assignEnquiry"} onClick={() => act("assignEnquiry", { sdr }, "Assigned. The SDR has been notified and the lead added to their list.")}>Assign</Btn>
                   </div>
                   {(e.status === "review" || e.inQueue || e.status === "disqualified") && (
                     <div className="space-y-2">
                       <TextArea rows={2} value={note} onChange={setNote} placeholder="Optional note for the activity log" />
                       <div className="flex flex-wrap gap-2">
-                        {e.status !== "qualified" && <Btn variant="dark" busy={busy === "reviewEnquiry"} onClick={() => act("reviewEnquiry", { decision: "qualify", note }, "Qualified and sent through routing")}>Qualify and route</Btn>}
+                        {e.status !== "qualified" && <Btn variant="dark" busy={busy === "reviewEnquiry"} onClick={() => act("reviewEnquiry", { decision: "qualify", note }, "Qualified and routed")}>Qualify and route</Btn>}
                         {e.status !== "disqualified" && <Btn variant="danger" busy={busy === "reviewEnquiry"} onClick={() => act("reviewEnquiry", { decision: "disqualify", note }, "Marked as not qualified")}>Not qualified</Btn>}
                       </div>
                     </div>
@@ -157,15 +157,15 @@ function Drawer({ ctx, id, onClose }: { ctx: InCtx; id: string; onClose: () => v
                     <div className="space-y-2">
                       {fix ? (
                         <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
-                          <p className="text-[12.5px] text-slate-600">Correct the lead details, then process it again.</p>
+                          <p className="text-[12.5px] text-slate-600">Correct the lead details, then reprocess the enquiry.</p>
                           <LeadForm value={fix} onChange={setFix} fields={["name", "email", "company", "domain", "title", "employees", "country", "state", "region"]} />
-                          <div className="flex gap-2"><Btn variant="primary" icon={RefreshCw} busy={busy === "retryEnquiry"} onClick={() => act("retryEnquiry", { lead: fix }, "Processed again")}>Save and retry</Btn><Btn onClick={() => setFix(null)}>Cancel</Btn></div>
+                          <div className="flex gap-2"><Btn variant="primary" icon={RefreshCw} busy={busy === "retryEnquiry"} onClick={() => act("retryEnquiry", { lead: fix }, "Enquiry reprocessed")}>Save and retry</Btn><Btn onClick={() => setFix(null)}>Cancel</Btn></div>
                         </div>
                       ) : (
                         <div className="flex flex-wrap gap-2">
-                          <Btn variant="primary" icon={RefreshCw} busy={busy === "retryEnquiry"} onClick={() => act("retryEnquiry", {}, "Processed again")}>Retry</Btn>
-                          <Btn onClick={() => setFix({ ...e.lead })}>Fix data and retry</Btn>
-                          <Btn variant="danger" busy={busy === "resolveEnquiry"} onClick={() => act("resolveEnquiry", { note }, "Closed")}>Close without assigning</Btn>
+                          <Btn variant="primary" icon={RefreshCw} busy={busy === "retryEnquiry"} onClick={() => act("retryEnquiry", {}, "Enquiry reprocessed")}>Retry</Btn>
+                          <Btn onClick={() => setFix({ ...e.lead })}>Edit and retry</Btn>
+                          <Btn variant="danger" busy={busy === "resolveEnquiry"} onClick={() => act("resolveEnquiry", { note }, "Enquiry closed")}>Close without assigning</Btn>
                         </div>
                       )}
                     </div>
@@ -189,7 +189,7 @@ function Drawer({ ctx, id, onClose }: { ctx: InCtx; id: string; onClose: () => v
               {e.routing && <section><p className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400 mb-2">Routing</p><RoutingView r={e.routing} simulated={e.test} /></section>}
 
               <section>
-                <p className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400 mb-2">Trace</p>
+                <p className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400 mb-2">Timeline</p>
                 <ol className="relative border-l-2 border-slate-100 ml-2 space-y-3">
                   {e.timeline.map((t, i) => (
                     <li key={i} className="pl-5 relative">

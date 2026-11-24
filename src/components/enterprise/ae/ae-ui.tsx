@@ -23,10 +23,10 @@ export function useAeData<T>(path: string | null): { data: T | null; error: stri
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (off) return;
-        if (!r.ok) { setError(j.error || "Couldn't load this page"); setLoading(false); return; }
+        if (!r.ok) { setError(j.error || "Couldn't load this page. Try again."); setLoading(false); return; }
         setState(j as T); setError(""); setLoading(false);
       })
-      .catch(() => { if (!off) { setError("Network error — check your connection"); setLoading(false); } });
+      .catch(() => { if (!off) { setError("Network error. Check your connection and try again."); setLoading(false); } });
     return () => { off = true; };
   }, [actor, path, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
@@ -38,9 +38,9 @@ export async function aeSend<T = Record<string, unknown>>(path: string, method: 
   try {
     const r = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ...body }) });
     const j = await r.json().catch(() => ({}));
-    return { ok: r.ok, data: j as T, error: r.ok ? "" : (j as { error?: string }).error || "Something went wrong" };
+    return { ok: r.ok, data: j as T, error: r.ok ? "" : (j as { error?: string }).error || "Something went wrong. Try again." };
   } catch {
-    return { ok: false, data: {} as T, error: "Network error — check your connection" };
+    return { ok: false, data: {} as T, error: "Network error. Check your connection and try again." };
   }
 }
 
@@ -51,7 +51,7 @@ export const STAGE_TONE: Record<string, Tone> = {
 
 export const STAGE_TEXT: Record<string, string> = {
   discovery: "Discovery", qualification: "Qualification", evaluation: "Evaluation", solutioning: "Solutioning",
-  proposal: "Proposal", negotiation: "Negotiation", closed_won: "Closed Won", closed_lost: "Closed Lost",
+  proposal: "Proposal", negotiation: "Negotiation", closed_won: "Closed won", closed_lost: "Closed lost",
 };
 
 export function StageBadge({ stage }: { stage: string }) {
@@ -60,7 +60,7 @@ export function StageBadge({ stage }: { stage: string }) {
 }
 
 export const OUTCOME_TEXT: Record<string, string> = {
-  qualified: "Qualified", not_qualified: "Not Qualified", follow_up: "Follow Up", disqualified: "Disqualified", no_show: "No Show",
+  qualified: "Qualified", not_qualified: "Not qualified", follow_up: "Follow-up", disqualified: "Disqualified", no_show: "No-show",
 };
 export const OUTCOME_TONE: Record<string, Tone> = {
   qualified: "green", not_qualified: "red", follow_up: "amber", disqualified: "red", no_show: "slate",

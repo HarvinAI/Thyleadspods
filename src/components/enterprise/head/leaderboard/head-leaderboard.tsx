@@ -117,7 +117,7 @@ function Step({ row, place, value, label }: { row?: Row; place: number; value: s
           <p className="mt-2.5 text-[13.5px] font-medium text-white truncate max-w-full px-1">{row.name}</p>
           <p className="text-[12px] text-white/55 tabular-nums">{value} {label}</p>
         </>
-      ) : <p className="text-[12px] text-white/35 pb-2">Open spot</p>}
+      ) : <p className="text-[12px] text-white/35 pb-2">Open</p>}
       <div className={cx("mt-3 w-full rounded-t-md border border-b-0 grid place-items-center", cfg.h, cfg.step)}>
         <span className={cx("text-[30px] font-semibold tabular-nums leading-none", cfg.num)}>{place + 1}</span>
       </div>
@@ -160,7 +160,7 @@ function Spotlight({ rows, metric, label, total, period, rankBy, onRankBy }: {
           ) : (
             <>
               <h2 className="mt-2 text-[24px] leading-tight font-semibold text-white tracking-tight">No one on the board yet</h2>
-              <p className="mt-2 text-[13px] text-white/60 max-w-sm">The top three appear here as soon as your SDRs start holding meetings.</p>
+              <p className="mt-2 text-[13px] text-white/60 max-w-sm">The top three appear here once your SDRs start holding meetings.</p>
             </>
           )}
           {rankBy.length > 1 && (
@@ -402,10 +402,10 @@ export default function HeadLeaderboard({ actorEmail }: { actorEmail: string }) 
                   )}
               </Section>
               <Section title="Top campaigns" meta="by meetings" flush>
-                <RankList items={demo ? DEMO_TOP_CAMPAIGNS : []} unit="mtgs" empty="No campaign results yet." />
+                <RankList items={demo ? DEMO_TOP_CAMPAIGNS : []} unit="meetings" empty="No campaign results yet." />
               </Section>
               <Section title="Top industries" meta="by meetings" flush>
-                <RankList items={demo ? DEMO_TOP_INDUSTRIES : []} unit="mtgs" empty="No meetings by industry yet." />
+                <RankList items={demo ? DEMO_TOP_INDUSTRIES : []} unit="meetings" empty="No meetings by industry yet." />
               </Section>
             </div>
           </>

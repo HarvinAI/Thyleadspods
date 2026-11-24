@@ -64,14 +64,14 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
 
   async function submit() {
     const e: Record<string, string> = {};
-    if (!form.title.trim()) e.title = "Give the meeting a title";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.date)) e.date = "Pick a date";
-    if (!/^\d{2}:\d{2}$/.test(form.time)) e.time = "Pick a start time";
-    if (form.contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contactEmail.trim())) e.contactEmail = "Enter a valid email";
+    if (!form.title.trim()) e.title = "Enter a meeting title";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.date)) e.date = "Select a date";
+    if (!/^\d{2}:\d{2}$/.test(form.time)) e.time = "Select a start time";
+    if (form.contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contactEmail.trim())) e.contactEmail = "Enter a valid email address";
     setErrors(e);
     if (Object.keys(e).length) return;
     const startAt = new Date(`${form.date}T${form.time}:00`).getTime();
-    if (!Number.isFinite(startAt)) { setErrors({ date: "That date doesn't look right" }); return; }
+    if (!Number.isFinite(startAt)) { setErrors({ date: "Enter a valid date" }); return; }
     setSaving(true); setApiError("");
     const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ""; } })();
     const res = await aeSend<{ meeting?: AeMeeting }>("/api/ae/meetings", "POST", actor, {
@@ -83,7 +83,7 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
     setSaving(false);
     if (!res.ok) {
       setApiError(res.error);
-      if ((res.data as { conflict?: boolean }).conflict) setErrors({ time: "Pick a different time" });
+      if ((res.data as { conflict?: boolean }).conflict) setErrors({ time: "Choose a different time" });
       return;
     }
     onCreated(res.data.meeting || null);
@@ -98,7 +98,7 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
         <div className="px-6 py-5 border-b border-slate-100 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-[18px] font-bold text-slate-900">Create meeting</h2>
-            <p className="text-[13px] text-slate-500 mt-0.5">Adds the meeting to your calendar.</p>
+            <p className="text-[13px] text-slate-500 mt-0.5">The meeting is added to your calendar.</p>
           </div>
           <CloseButton onClick={onClose} />
         </div>
@@ -107,14 +107,14 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
             {(["ae", "internal"] as DrawerKind[]).map((k) => (
               <button key={k} type="button" onClick={() => switchKind(k)}
                 className={cx("px-4 py-1.5 rounded-lg text-[13px] font-semibold", form.kind === k ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-600 hover:text-slate-900")}>
-                {k === "ae" ? "Prospect / client meeting" : "Internal meeting"}
+                {k === "ae" ? "Prospect or client meeting" : "Internal meeting"}
               </button>
             ))}
           </div>
           <div>
             <FieldLabel required htmlFor="aem-title">Title</FieldLabel>
             <input id="aem-title" value={form.title} onChange={(e) => set("title", e.target.value)} autoFocus
-              placeholder={form.kind === "internal" ? "e.g. Pipeline review with sales lead" : "e.g. Globex – Demo call"}
+              placeholder={form.kind === "internal" ? "e.g. Pipeline review with sales lead" : "e.g. Globex demo call"}
               className={cx(inputCls, errors.title ? "border-rose-400" : "border-slate-200")} />
             <ErrorText>{errors.title}</ErrorText>
           </div>
@@ -157,7 +157,7 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
             <div>
               <FieldLabel optional htmlFor="aem-link">Meeting link</FieldLabel>
               <input id="aem-link" value={form.link} onChange={(e) => set("link", e.target.value)}
-                placeholder={form.platform === "Google Meet" ? "Auto-created if left blank" : "https://…"} className={cx(inputCls, "border-slate-200")} />
+                placeholder={form.platform === "Google Meet" ? "Created automatically if left blank" : "https://…"} className={cx(inputCls, "border-slate-200")} />
             </div>
           </Row>
           {form.kind === "ae" ? (
@@ -169,7 +169,7 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
                   <input id="aem-co" value={form.company} onChange={(e) => set("company", e.target.value)} placeholder="Globex Corp" className={cx(inputCls, "border-slate-200")} />
                 </div>
                 <div>
-                  <FieldLabel optional htmlFor="aem-dom">Website / domain</FieldLabel>
+                  <FieldLabel optional htmlFor="aem-dom">Website or domain</FieldLabel>
                   <input id="aem-dom" value={form.domain} onChange={(e) => set("domain", e.target.value)} placeholder="globex.com" className={cx(inputCls, "border-slate-200")} />
                 </div>
               </Row>
@@ -198,8 +198,8 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
             </>
           ) : (
             <div>
-              <FieldLabel optional htmlFor="aem-att">Attendees / team</FieldLabel>
-              <input id="aem-att" value={form.attendees} onChange={(e) => set("attendees", e.target.value)} placeholder="e.g. Product Team, Sales Lead" className={cx(inputCls, "border-slate-200")} />
+              <FieldLabel optional htmlFor="aem-att">Attendees or team</FieldLabel>
+              <input id="aem-att" value={form.attendees} onChange={(e) => set("attendees", e.target.value)} placeholder="e.g. Product team, sales lead" className={cx(inputCls, "border-slate-200")} />
             </div>
           )}
           {form.kind === "ae" && (

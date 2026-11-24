@@ -43,14 +43,14 @@ function ClassicCommandCenter() {
       else qs.set("preset", preset);
       const res = await fetch(`/api/command-center?${qs.toString()}`, { cache: "no-store" });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Could not load the command center");
+      if (!res.ok) throw new Error(json.error || "Couldn't load the Command Center. Try again.");
       setData(json as CommandCenterPayload);
       if (json.range.from !== range.from || json.range.to !== range.to) {
         setRange({ from: json.range.from, to: json.range.to });
       }
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load the command center");
+      setError(e instanceof Error ? e.message : "Couldn't load the Command Center. Try again.");
     } finally {
       setBusy(false);
     }
@@ -93,7 +93,7 @@ function ClassicCommandCenter() {
               </p>
             )}
             <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">
-              {greeting}, {firstName}! <span aria-hidden>👋</span>
+              {greeting}, {firstName}
             </h1>
             <p className="text-sm text-slate-500 mt-1.5">
               Here&apos;s what&apos;s happening with your SDR team{" "}
@@ -125,7 +125,7 @@ function ClassicCommandCenter() {
                 </div>
               ))}
             </div>
-            <PageLoader label="Building your command center" size="sm" />
+            <PageLoader label="Loading your Command Center" size="sm" />
           </div>
         )}
 

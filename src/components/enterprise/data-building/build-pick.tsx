@@ -74,18 +74,18 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   async function resume() {
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "resume", id: runId }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
-    ctx.say(!!r?.ok, j.message || j.error || "Could not resume.");
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't resume this list. Try again.");
     if (r?.ok) { setRun(null); setTick((x) => x + 1); }
   }
 
   async function go() {
-    if (picked.size === 0) { ctx.say(false, "Select the accounts you want leads for."); return; }
+    if (picked.size === 0) { ctx.say(false, "Select at least one account to find leads for."); return; }
     if (onPicked) { onPicked(Array.from(picked)); return; }
     setBusy(true);
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "findLeads", id: runId, domains: Array.from(picked) }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
-    ctx.say(!!r?.ok, j.message || j.error || "Could not start the lead search.");
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't start the lead search. Try again.");
     if (r?.ok) onDone();
   }
 
@@ -119,8 +119,8 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   if (run.status === "error" || run.status === "cancelled" || run.status === "draft") {
     return (
       <div className="bg-white rounded-xl border border-amber-200 px-6 py-5 flex flex-wrap items-center gap-3">
-        <span className="inline-flex h-6 items-center rounded-md bg-amber-50 border border-amber-200 px-2 text-[11.5px] font-bold text-amber-700">DRAFT</span>
-        <p className="flex-1 min-w-0 text-[13.5px] text-slate-700">{run.message || "This list stopped before it finished. Everything found so far is saved as a draft."}</p>
+        <span className="inline-flex h-6 items-center rounded-md bg-amber-50 border border-amber-200 px-2 text-[11.5px] font-bold text-amber-700">Draft</span>
+        <p className="flex-1 min-w-0 text-[13.5px] text-slate-700">{run.message || "This list stopped before it finished. Results found so far are saved as a draft."}</p>
         <button type="button" onClick={() => void resume()} className="h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18]">Resume</button>
       </div>
     );
@@ -131,7 +131,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
       {stillRunning && (
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-2.5 flex items-center gap-2.5">
           <Loader2 size={14} className="animate-spin text-[#C94C1E] shrink-0" />
-          <p className="min-w-0 flex-1 text-[13px] font-semibold text-slate-800 truncate">Still finding companies · {(items || []).length.toLocaleString()} so far</p>
+          <p className="min-w-0 flex-1 text-[13px] font-semibold text-slate-800 truncate">Finding more companies · {(items || []).length.toLocaleString()} found so far</p>
           <span className="text-[12px] text-slate-500 truncate">{run.stages.find((st) => st.status === "running")?.label || ""}</span>
         </div>
       )}
@@ -139,10 +139,10 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
         <span className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 grid place-items-center shrink-0"><CheckCircle2 size={18} /></span>
         <div className="min-w-0 flex-1">
           <p className="text-[14.5px] font-semibold text-slate-900">{(items || []).length.toLocaleString()} accounts scored · {fits.toLocaleString()} high fit{fits === 1 ? "" : "s"}</p>
-          <p className="text-[12.5px] text-slate-500">Choose the companies to find people for. Harvin finds the number of people you chose at each, following your job titles.</p>
+          <p className="text-[12.5px] text-slate-500">Select the companies to find people at. Harvin finds contacts at each one that match your job titles.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {fits > 0 && <button type="button" onClick={() => setPicked(new Set((items || []).filter((i) => i.passed).map((i) => i.domain)))} className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Select high fits ({fits})</button>}
+          {fits > 0 && <button type="button" onClick={() => setPicked(new Set((items || []).filter((i) => i.passed).map((i) => i.domain)))} className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Select high fit ({fits})</button>}
           {[25, 50, 100].filter((n) => n < (items || []).length).map((n) => <button key={n} type="button" onClick={() => topN(n)} className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Top {n}</button>)}
           {picked.size > 0 && <button type="button" onClick={() => setPicked(new Set())} className="h-9 px-3 rounded-lg text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
         </div>
@@ -179,10 +179,10 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
             <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_var(--color-slate-200)]">
               <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all shown" checked={allVisibleOn} indeterminate={!allVisibleOn && visible.some((i) => picked.has(i.domain))}
                 onChange={() => setPicked((s) => { const n = new Set(s); if (allVisibleOn) visible.forEach((i) => n.delete(i.domain)); else visible.forEach((i) => n.add(i.domain)); return n; })} /></th>
-              <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_var(--color-slate-200),inset_0_-1px_0_var(--color-slate-200)]" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th><th className="px-4 py-3" style={cw.colStyle("fit")}>Fit<ColResizer {...cw.handle("fit")} /></th><th className="px-4 py-3" style={cw.colStyle("industry")}>Industry<ColResizer {...cw.handle("industry")} /></th><th className="px-4 py-3" style={cw.colStyle("employees")}>Employees<ColResizer {...cw.handle("employees")} /></th><th className="px-4 py-3" style={cw.colStyle("revenue")}>Revenue<ColResizer {...cw.handle("revenue")} /></th><th className="px-4 py-3" style={cw.colStyle("funding")}>Funding<ColResizer {...cw.handle("funding")} /></th><th className="px-4 py-3" style={cw.colStyle("location")}>Location<ColResizer {...cw.handle("location")} /></th><th className="px-4 py-3" style={cw.colStyle("why")}>Why<ColResizer {...cw.handle("why")} /></th>
+              <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_var(--color-slate-200),inset_0_-1px_0_var(--color-slate-200)]" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th><th className="px-4 py-3" style={cw.colStyle("fit")}>Fit<ColResizer {...cw.handle("fit")} /></th><th className="px-4 py-3" style={cw.colStyle("industry")}>Industry<ColResizer {...cw.handle("industry")} /></th><th className="px-4 py-3" style={cw.colStyle("employees")}>Employees<ColResizer {...cw.handle("employees")} /></th><th className="px-4 py-3" style={cw.colStyle("revenue")}>Revenue<ColResizer {...cw.handle("revenue")} /></th><th className="px-4 py-3" style={cw.colStyle("funding")}>Funding<ColResizer {...cw.handle("funding")} /></th><th className="px-4 py-3" style={cw.colStyle("location")}>Location<ColResizer {...cw.handle("location")} /></th><th className="px-4 py-3" style={cw.colStyle("why")}>Reason<ColResizer {...cw.handle("why")} /></th>
             </tr></thead>
             <tbody>
-              {visible.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-[13.5px] text-slate-500">No companies match.</td></tr>}
+              {visible.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-[13.5px] text-slate-500">No companies match your filters.</td></tr>}
               {visible.map((i) => {
                 const on = picked.has(i.domain);
                 return (
@@ -210,9 +210,9 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
           <span className="w-9 h-9 rounded-lg bg-amber-50 grid place-items-center shrink-0"><Users size={16} className="text-[#C94C1E]" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select accounts to find leads for"}</p>
-            <p className="text-[12.5px] text-slate-500">{picked.size ? (onPicked ? "Next, choose the job titles, how many people per company and their location." : `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.`) : "Tick accounts in the list, or use Select high fits / Top N above."}</p>
+            <p className="text-[12.5px] text-slate-500">{picked.size ? (onPicked ? "Next, set job titles, people per company and location." : `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.`) : "Select accounts in the list, or use Select high fit or Top N above."}</p>
           </div>
-          <button type="button" onClick={onDone} className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">{onPicked ? "Open the list" : "Skip for now"}</button>
+          <button type="button" onClick={onDone} className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">{onPicked ? "Open list" : "Skip for now"}</button>
           <button type="button" onClick={() => void go()} disabled={busy || picked.size === 0}
             className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-50">
             {busy && <Loader2 size={15} className="animate-spin" />}{onPicked ? "Next: lead details" : "Find leads"}{picked.size ? ` for ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"}` : ""}

@@ -46,7 +46,7 @@ export default function HeadAeAcceptance() {
     ? "No meetings booked in this range yet."
     : held === 0 ? `${booked} meeting${booked === 1 ? "" : "s"} booked, none held yet.` : `${qualified} of ${held} held meetings were accepted by AEs.`;
   const liveItems = booked === 0
-    ? ["Acceptance appears once AEs mark the outcome of held meetings."]
+    ? ["Acceptance rates appear once AEs record the outcome of held meetings."]
     : [
       `${heldRate}% of booked meetings were held.`,
       ...(top ? [`Top rejection reason: ${top.label.toLowerCase()} (${top.pct}%).`] : []),
@@ -66,9 +66,9 @@ export default function HeadAeAcceptance() {
       <PageHeader
         icon={CalendarDays}
         tone="blue"
-        title="Meeting Quality & AE Acceptance"
-        subtitle="Understand how many meetings AEs accept, why they reject, and how to improve quality."
-        breadcrumb={[{ label: "Command Center", href: "/" }, { label: "AE Acceptance" }]}
+        title="Meeting quality and AE acceptance"
+        subtitle="See how many meetings AEs accept, why they reject them, and where to improve quality."
+        breadcrumb={[{ label: "Command Center", href: "/" }, { label: "AE acceptance" }]}
         right={<><RangePicker preset={preset} range={range} onChange={setRange} /><ExportButton onClick={exportCsv} /></>}
       />
 
@@ -78,14 +78,14 @@ export default function HeadAeAcceptance() {
       {data && book && (
         <>
           <div className="grid grid-cols-2 @min-[1060px]:grid-cols-4 gap-4 mb-5">
-            <Kpi icon={Check} tone="green" value={kQual?.display || "—"} label="AE Acceptance Rate" delta={kQual ? deltaProps(kQual.delta, comparison) : undefined} sub={kQual?.sub} />
-            <Kpi icon={BarChart3} tone="purple" value={`${qualified} / ${held}`} label="Meetings Accepted" sub={`${Math.max(0, held - qualified)} rejected`} />
-            <Kpi icon={Target} tone="green" value={`${heldRate}%`} label="Meetings Held Rate" delta={kHeld ? deltaProps(kHeld.delta, comparison) : undefined} />
-            <Kpi icon={Crosshair} tone="orange" value={`${top?.pct ?? 0}%`} label="Rejections due to" sub={top ? top.label.toLowerCase() : "—"} />
+            <Kpi icon={Check} tone="green" value={kQual?.display || "—"} label="AE acceptance rate" delta={kQual ? deltaProps(kQual.delta, comparison) : undefined} sub={kQual?.sub} />
+            <Kpi icon={BarChart3} tone="purple" value={`${qualified} / ${held}`} label="Meetings accepted" sub={`${Math.max(0, held - qualified)} rejected`} />
+            <Kpi icon={Target} tone="green" value={`${heldRate}%`} label="Meeting held rate" delta={kHeld ? deltaProps(kHeld.delta, comparison) : undefined} />
+            <Kpi icon={Crosshair} tone="orange" value={`${top?.pct ?? 0}%`} label="Top rejection reason" sub={top ? top.label.toLowerCase() : "—"} />
           </div>
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5 mb-5">
-            <Card title={<span className="text-[18px]">AE Acceptance Trend</span>} action={<SelectPill options={["Monthly", "Weekly"]} value="Monthly" width={120} />}>
+            <Card title={<span className="text-[18px]">AE acceptance trend</span>} action={<SelectPill options={["Monthly", "Weekly"]} value="Monthly" width={120} />}>
               {!demo ? <CcEmpty title="No trend yet" text="The acceptance trend appears once AEs review meetings over a few months." /> : <LineChart
                 labels={AE_TREND.labels}
                 series={[{ name: "AE Acceptance", color: "#3B82F6", values: AE_TREND.values, area: true, labels: true }]}
@@ -95,7 +95,7 @@ export default function HeadAeAcceptance() {
               />}
             </Card>
             <section className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5">
-              <h3 className="text-[16px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Lightbulb size={20} className="text-rose-500" />AI Insights</h3>
+              <h3 className="text-[16px] font-bold text-slate-900 flex items-center gap-2 mb-3"><Lightbulb size={20} className="text-rose-500" />AI insights</h3>
               <p className="text-[16px] font-bold text-slate-900 leading-snug mb-4">{demo ? AE_INSIGHTS.headline : liveHeadline}</p>
               <ul className="space-y-3.5">
                 {(demo ? [...AE_INSIGHTS.items] : liveItems).map((t) => (
@@ -104,13 +104,13 @@ export default function HeadAeAcceptance() {
                   </li>
                 ))}
               </ul>
-              <Button className="w-full mt-6 !text-rose-600 !border-rose-200" href="/team">View Recommendations</Button>
+              <Button className="w-full mt-6 !text-rose-600 !border-rose-200" href="/team">View recommendations</Button>
             </section>
           </div>
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5 mb-5">
-            <Card title={<span className="text-[18px]">Meetings by SDR</span>} action={<ViewLink href="/team">View Team</ViewLink>}>
-              <Table head={["SDR", "Meetings", "Held", "Accepted", "Acceptance %"]}>
+            <Card title={<span className="text-[18px]">Meetings by SDR</span>} action={<ViewLink href="/team">View team</ViewLink>}>
+              <Table head={["SDR", "Meetings", "Held", "Accepted", "Acceptance"]}>
                 {bySdr.length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-[13px] text-slate-400">No meetings booked in this range.</td></tr>}
                 {bySdr.map((r) => (
                   <tr key={r.name}>
@@ -123,7 +123,7 @@ export default function HeadAeAcceptance() {
                 ))}
               </Table>
             </Card>
-            <Card title={<span className="text-[18px]">Reasons for Rejection</span>}>
+            <Card title={<span className="text-[18px]">Rejection reasons</span>}>
               {reasons.length === 0 ? <CcEmpty title="No rejections yet" text="Reasons appear when AEs reject a meeting." /> : <div className="pt-2">
                 <HBars
                   labelWidth={190}
@@ -135,8 +135,8 @@ export default function HeadAeAcceptance() {
           </div>
 
           <div className="grid grid-cols-1 @min-[1060px]:grid-cols-2 gap-5">
-            <Card title={<span className="text-[18px]">SDR × AE Acceptance</span>} action={<ViewLink href="/meetings">View All</ViewLink>}>
-              <Table head={["SDR", "AE", "Meetings", "Held", "Accepted", "Acceptance %"]}>
+            <Card title={<span className="text-[18px]">SDR × AE Acceptance</span>} action={<ViewLink href="/meetings">View all</ViewLink>}>
+              <Table head={["SDR", "AE", "Meetings", "Held", "Accepted", "Acceptance"]}>
                 {!demo && <tr><td colSpan={6} className="px-3 py-8 text-center text-[13px] text-slate-400">No AE reviews yet.</td></tr>}
                 {(demo ? SDR_X_AE : []).map((r) => (
                   <tr key={`${r.sdr}-${r.ae}`}>
@@ -150,8 +150,8 @@ export default function HeadAeAcceptance() {
                 ))}
               </Table>
             </Card>
-            <Card title={<span className="text-[18px]">Recent Rejected Meetings</span>} action={<ViewLink href="/meetings">View All</ViewLink>}>
-              {!demo && <CcEmpty title="No rejected meetings" text="Meetings rejected by AEs will show here." />}
+            <Card title={<span className="text-[18px]">Recently rejected meetings</span>} action={<ViewLink href="/meetings">View all</ViewLink>}>
+              {!demo && <CcEmpty title="No rejected meetings" text="Meetings that AEs reject appear here." />}
               <ul className="divide-y divide-slate-100">
                 {(demo ? RECENT_REJECTED : []).map((r) => (
                   <li key={`${r.account}-${r.date}`}>

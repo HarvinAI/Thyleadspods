@@ -108,7 +108,7 @@ export function Composer({
 
   async function run(kind: "send" | "schedule" | "archive") {
     const body = html();
-    if (!(ed.current?.textContent || "").trim() && !ed.current?.querySelector("img")) { toast("Write a message first", "warn"); return; }
+    if (!(ed.current?.textContent || "").trim() && !ed.current?.querySelector("img")) { toast("Write a message before sending", "warn"); return; }
     setBusy("send");
     try {
       if (kind === "schedule" && onSchedule) await onSchedule(body, tomorrowNine(), atts);
@@ -118,7 +118,7 @@ export function Composer({
       setAtts([]);
       setEmpty(true);
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Couldn't send", "err");
+      toast(e instanceof Error ? e.message : "Couldn't send your message. Try again.", "err");
     } finally {
       setBusy("");
     }
@@ -129,10 +129,10 @@ export function Composer({
     setBusy("ai");
     try {
       const out = await onGenerate();
-      if (!out) { toast("No draft came back — try again", "warn"); return; }
+      if (!out) { toast("Couldn't generate a draft. Try again.", "warn"); return; }
       if (ed.current) { ed.current.innerHTML = out; sync(); }
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Couldn't draft a reply", "err");
+      toast(e instanceof Error ? e.message : "Couldn't draft a reply. Try again.", "err");
     } finally {
       setBusy("");
     }
@@ -209,7 +209,7 @@ export function Composer({
                 setLinkUrl("");
                 setLinkOpen(false);
               }} className="flex items-center gap-1.5">
-                <input autoFocus value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="Paste or type a link"
+                <input autoFocus value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="Paste or type a URL"
                   className="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#C94C1E]" />
                 <button type="submit" className="h-9 px-3 rounded-lg bg-[#C94C1E] text-white text-[12.5px] font-semibold">Add</button>
               </form>
@@ -240,7 +240,7 @@ export function Composer({
             <button type="button" title="More options" onMouseDown={remember} onClick={() => setMoreOpen((v) => !v)} className={toolBtn}><MoreHorizontal size={17} /></button>
             <Popover open={moreOpen} onClose={() => setMoreOpen(false)} className="bottom-10 mb-1 w-60">
               {signature && <MenuItem icon={PenLine} label="Insert signature" onClick={() => { insertHtml(`<br>${escapeHtml(signature).replace(/\n/g, "<br>")}`); setMoreOpen(false); }} />}
-              {onSchedule && <MenuItem icon={CalendarClock} label="Schedule for tomorrow 9:00 AM" onClick={() => { setMoreOpen(false); void run("schedule"); }} />}
+              {onSchedule && <MenuItem icon={CalendarClock} label="Schedule for tomorrow at 9:00 AM" onClick={() => { setMoreOpen(false); void run("schedule"); }} />}
               <MenuItem icon={Eraser} label="Discard draft" danger onClick={() => { if (ed.current) ed.current.innerHTML = ""; setAtts([]); setEmpty(true); setMoreOpen(false); }} />
             </Popover>
           </div>

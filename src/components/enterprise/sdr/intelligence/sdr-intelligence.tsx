@@ -34,8 +34,8 @@ const CAT_ICON_TONE: Record<Cat, string> = {
   ma: "bg-violet-50 text-violet-600", firing: "bg-rose-50 text-rose-600", product: "bg-indigo-50 text-indigo-600", news: "bg-slate-100 text-slate-600",
 };
 const RANGES: Array<{ days: number; label: string }> = [{ days: 7, label: "Last 7 days" }, { days: 30, label: "Last 30 days" }, { days: 90, label: "Last 90 days" }, { days: 180, label: "Last 180 days" }];
-const ALL_I = "All Industries";
-const ALL_L = "All Locations";
+const ALL_I = "All industries";
+const ALL_L = "All locations";
 
 function CatChip({ cat }: { cat: Cat }) {
   return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-md text-[12.5px] font-medium whitespace-nowrap", CAT_CHIP[cat])}>{CAT_LABEL[cat]}</span>;
@@ -88,7 +88,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
       if (fDomain) p.set("domain", fDomain);
       if (fCompany) p.set("company", fCompany);
       const r = await fetch(`/api/sdr/intelligence?${p.toString()}`, { cache: "no-store" });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't load account intelligence"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't load Account Intelligence. Try again."));
       const j = await r.json();
       setStats(j.stats);
       setNews(j.topNews || []);
@@ -99,9 +99,9 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
       setDemo(!!j.demo);
       setCollectedAt(j.lastUpdated || null);
       setFetchedAt(new Date());
-      if (manual) toast(true, "Signals refreshed");
+      if (manual) toast(true, "Signals refreshed.");
     } catch (e) {
-      toast(false, e instanceof Error ? e.message : "Couldn't load account intelligence");
+      toast(false, e instanceof Error ? e.message : "Couldn't load Account Intelligence. Try again.");
     } finally {
       setLoading(false);
     }
@@ -117,7 +117,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
     if (!r.ok) {
       flip(!starred);
       setStats((s) => (s ? { ...s, starred: Math.max(0, s.starred + (starred ? -1 : 1)) } : s));
-      toast(false, await readError(r, "Couldn't update the star"));
+      toast(false, await readError(r, "Couldn't update the star. Try again."));
       return;
     }
     toast(true, starred ? `Starred ${row.company}` : `Unstarred ${row.company}`);
@@ -126,7 +126,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
 
   async function starSelected() {
     const list = Array.from(selected.values()).filter((r) => !r.starred);
-    if (list.length === 0) { toast(true, "Already starred"); return; }
+    if (list.length === 0) { toast(true, "These accounts are already starred."); return; }
     const results = await Promise.all(list.map((row) => fetch("/api/sdr/intelligence/star", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, ref: row.ref, starred: true }) }).then((r) => r.ok).catch(() => false)));
     const ok = results.filter(Boolean).length;
     if (ok < list.length) toast(false, `Starred ${ok} of ${list.length}`); else toast(true, `Starred ${ok} account${ok === 1 ? "" : "s"}`);
@@ -136,7 +136,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
 
   function openAdd(list: Row[]) {
     if (list.length === 0) return;
-    if (demo) { toast(false, "These are sample accounts. Signals for your own accounts can be added to watchlists."); return; }
+    if (demo) { toast(false, "These are sample accounts. You can add your own accounts to watchlists."); return; }
     setAddRefs({ refs: list.map((r) => r.ref), label: list.length === 1 ? list[0].company : `${list.length} accounts` });
   }
 
@@ -154,15 +154,15 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
 
   const s = stats;
   const cards: Array<{ key: string; label: string; value: number; icon: LucideIcon; tone: string }> = [
-    { key: "all", label: "Total Accounts", value: s?.total ?? 0, icon: Building2, tone: "bg-blue-50 text-blue-600" },
+    { key: "all", label: "Total accounts", value: s?.total ?? 0, icon: Building2, tone: "bg-blue-50 text-blue-600" },
     { key: "funding", label: "Funding", value: s?.funding ?? 0, icon: DollarSign, tone: "bg-amber-50 text-amber-500" },
     { key: "hiring", label: "Hiring", value: s?.hiring ?? 0, icon: Users, tone: "bg-blue-50 text-blue-600" },
-    { key: "scaling", label: "Scaling Signal", value: s?.scaling ?? 0, icon: TrendingUp, tone: "bg-emerald-50 text-emerald-600" },
+    { key: "scaling", label: "Scaling", value: s?.scaling ?? 0, icon: TrendingUp, tone: "bg-emerald-50 text-emerald-600" },
     { key: "ma", label: "M&A", value: s?.ma ?? 0, icon: GitMerge, tone: "bg-rose-50 text-rose-500" },
     { key: "firing", label: "Firing", value: s?.firing ?? 0, icon: AlertTriangle, tone: "bg-rose-50 text-rose-600" },
   ];
   const tabs: Array<{ key: string; label: string; count: number }> = [
-    { key: "all", label: "All Accounts", count: s?.total ?? 0 },
+    { key: "all", label: "All accounts", count: s?.total ?? 0 },
     { key: "funding", label: "Funding", count: s?.funding ?? 0 },
     { key: "hiring", label: "Hiring", count: s?.hiring ?? 0 },
     { key: "scaling", label: "Scaling", count: s?.scaling ?? 0 },
@@ -180,8 +180,8 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
         <div className="flex items-center gap-4 min-w-0">
           <span className="w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Radar size={26} strokeWidth={1.8} /></span>
           <div className="min-w-0">
-            <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{ae ? "Live Signals" : "Account Intelligence"}</h1>
-            {ae && <p className="text-[15px] text-slate-500 mt-1">Accounts scored from live signals — funding, hiring, scaling, M&A and layoffs.</p>}
+            <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{ae ? "Live signals" : "Account Intelligence"}</h1>
+            <p className="text-[15px] text-slate-500 mt-1">{ae ? "Accounts scored on live buying signals: funding, hiring, expansion, M&A and layoffs." : "Track buying signals across your accounts and act while they're still timely."}</p>
             {(fDomain || fCompany) && (
               <span className="mt-2.5 inline-flex items-center gap-2 h-8 pl-3 pr-1.5 rounded-lg bg-[#FEF3EE] border border-[#FDDECB] text-[13px] font-medium text-[#C94C1E]">
                 Showing signals for {fCompany || fDomain}
@@ -206,12 +206,12 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
             <HeadCorner />
           </div>
           <span className="text-[12px] text-slate-500" title={collectedAt ? `Signals last collected ${new Date(collectedAt).toLocaleString("en-GB")}` : undefined}>
-            Last updated: {fetchedAt ? fetchedAt.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) : "—"}
+            Updated {fetchedAt ? fetchedAt.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) : "—"}
           </span>
         </div>
       </div>
 
-      {demo && !loading && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">Sample signals — news and signals for your own accounts will appear here once they’ve been collected.</div>}
+      {demo && !loading && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">These are sample signals. News and signals for your own accounts will appear here once collected.</div>}
 
       <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1100px]:grid-cols-6 gap-4 mb-5">
         {cards.map((c) => (
@@ -228,8 +228,8 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
 
       <div className="grid gap-5 @min-[1060px]:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] mb-5">
         <section className="bg-white rounded-2xl border border-slate-200/80 px-5 pt-4 pb-2 min-w-0">
-          <h2 className="text-[17px] font-bold text-slate-900">Top News</h2>
-          <p className="text-[13px] text-slate-500 mt-0.5 mb-2">Latest and most relevant news from your target accounts.</p>
+          <h2 className="text-[17px] font-bold text-slate-900">Top news</h2>
+          <p className="text-[13px] text-slate-500 mt-0.5 mb-2">The latest and most relevant news from your target accounts.</p>
           {news.length === 0 ? (
             <p className="py-10 text-center text-[13px] text-slate-500">{loading ? "Loading…" : `No news in the ${rangeLabel.toLowerCase()}.`}</p>
           ) : (
@@ -253,7 +253,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
 
         <section className="bg-white rounded-2xl border border-slate-200/80 px-5 pt-4 pb-2 min-w-0">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-[17px] font-bold text-slate-900">Accounts to Watch</h2>
+            <h2 className="text-[17px] font-bold text-slate-900">Accounts to watch</h2>
             <button type="button" onClick={() => { chooseTab("all"); setSort("signals"); setDir("desc"); tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="text-[13px] font-semibold text-blue-600 hover:text-blue-700">View all</button>
           </div>
           {watch.length === 0 ? (
@@ -293,7 +293,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
           <div className="flex items-center gap-2.5 flex-1 min-w-[260px]">
             <label className="flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-0">
               <Search size={15} className="text-slate-400 shrink-0" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts, domains, or keywords..." className="flex-1 min-w-0 bg-transparent text-[13px] focus:outline-none" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts, domains or keywords" className="flex-1 min-w-0 bg-transparent text-[13px] focus:outline-none" />
             </label>
             <div className="relative">
               <button type="button" onClick={() => setFiltersOpen((o) => !o)} className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border bg-white text-[13.5px] font-semibold", filterCount ? "border-[#C94C1E] text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
@@ -332,9 +332,9 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                 <th className={th}>Industry</th>
                 <th className={th}>Location</th>
                 <th className={th}>Employees</th>
-                <th className={th}><SortHead label="Last Signal" active={sort === "last"} dir={dir} onClick={() => sortBy("last")} /></th>
+                <th className={th}><SortHead label="Last signal" active={sort === "last"} dir={dir} onClick={() => sortBy("last")} /></th>
                 <th className={th}><SortHead label={`Signals (${days}d)`} active={sort === "signals"} dir={dir} onClick={() => sortBy("signals")} /></th>
-                <th className={th}>Recent News / Insight</th>
+                <th className={th}>Recent news</th>
                 <th className="pr-5 py-3 text-right text-[12.5px] font-semibold text-slate-500">Actions</th>
               </tr>
             </thead>
@@ -344,7 +344,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
               ) : rows.length === 0 ? (
                 <tr><td colSpan={9} className="py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-800">No accounts here</p>
-                  <p className="text-[13px] text-slate-500 mt-1">{tab === "starred" ? "Star accounts from the menu on each row to keep them here." : "Try another tab, range or search."}</p>
+                  <p className="text-[13px] text-slate-500 mt-1">{tab === "starred" ? "Star accounts from the row menu to keep them here." : "Try another tab, range or search."}</p>
                 </td></tr>
               ) : rows.map((r) => {
                 const on = selected.has(r.ref);

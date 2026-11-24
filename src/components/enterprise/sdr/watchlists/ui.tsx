@@ -238,14 +238,14 @@ export function AccountPicker({ actor, selected, onToggle, onToggleMany }: {
     if (offset === 0) setLoading(true); else setMore(true);
     try {
       const r = await fetch(`/api/sdr/watchlists/accounts?actor=${encodeURIComponent(actor)}&q=${encodeURIComponent(query)}&offset=${offset}&limit=40`, { cache: "no-store" });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't load accounts"));
+      if (!r.ok) throw new Error(await readError(r, "Couldn't load accounts. Try again."));
       const j = await r.json();
       if (id !== reqId.current) return;
       setTotal(Number(j.total) || 0);
       setRows((prev) => (offset === 0 ? j.rows || [] : [...prev, ...(j.rows || [])]));
       setError("");
     } catch (e) {
-      if (id === reqId.current) setError(e instanceof Error ? e.message : "Couldn't load accounts");
+      if (id === reqId.current) setError(e instanceof Error ? e.message : "Couldn't load accounts. Try again.");
     } finally {
       if (id === reqId.current) { setLoading(false); setMore(false); }
     }
@@ -261,7 +261,7 @@ export function AccountPicker({ actor, selected, onToggle, onToggleMany }: {
     <div>
       <label className="flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white">
         <Search size={15} className="text-slate-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your accounts by name or domain…" className="flex-1 min-w-0 bg-transparent text-[13px] focus:outline-none" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts by name or domain" className="flex-1 min-w-0 bg-transparent text-[13px] focus:outline-none" />
       </label>
       <div className="flex items-center justify-between mt-3 mb-2 text-[12.5px] text-slate-500">
         <span>{total.toLocaleString("en-US")} account{total === 1 ? "" : "s"}{q ? " match" : " in your database"}</span>
@@ -275,7 +275,7 @@ export function AccountPicker({ actor, selected, onToggle, onToggleMany }: {
         ) : error ? (
           <p className="py-8 text-center text-[13px] text-rose-600">{error}</p>
         ) : rows.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-slate-500">{q ? "No accounts match that search." : "No accounts in your database yet."}</p>
+          <p className="py-8 text-center text-[13px] text-slate-500">{q ? "No accounts match that search." : "You don't have any accounts yet."}</p>
         ) : rows.map((a) => (
           <div key={a.ref} role="button" tabIndex={0} onClick={() => onToggle(a)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(a); } }}
             className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 cursor-pointer">
@@ -300,10 +300,10 @@ export function AccountPicker({ actor, selected, onToggle, onToggleMany }: {
 
 export function Stepper({ step, watchlistId }: { step: 3 | 4; watchlistId: string }) {
   const steps = [
-    { n: 1, label: "Watchlist Dashboard", href: "/watchlists" },
-    { n: 2, label: "Watchlist Accounts", href: `/watchlists/${encodeURIComponent(watchlistId)}` },
-    { n: 3, label: "Decision-Maker Target Profile Setup", href: `/watchlists/${encodeURIComponent(watchlistId)}?step=icp` },
-    { n: 4, label: "Decision Makers", href: `/watchlists/${encodeURIComponent(watchlistId)}?step=makers` },
+    { n: 1, label: "Watchlists", href: "/watchlists" },
+    { n: 2, label: "Accounts", href: `/watchlists/${encodeURIComponent(watchlistId)}` },
+    { n: 3, label: "Target Profile", href: `/watchlists/${encodeURIComponent(watchlistId)}?step=icp` },
+    { n: 4, label: "Decision makers", href: `/watchlists/${encodeURIComponent(watchlistId)}?step=makers` },
   ];
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 px-5 py-3.5 mb-6 overflow-x-auto">

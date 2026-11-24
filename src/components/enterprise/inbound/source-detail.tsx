@@ -108,14 +108,14 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
     reload();
   };
   const saveMap = async () => {
-    if (!hasContact) { ctx.say(false, "Map at least one field to Email or Phone, or Harvin can't create the lead."); return; }
-    if (dupTargets.length) { ctx.say(false, `Two fields are mapped to the same Harvin field. Pick one for each.`); return; }
+    if (!hasContact) { ctx.say(false, "Map at least one field to Email or Phone so Harvin can create the lead."); return; }
+    if (dupTargets.length) { ctx.say(false, `Two fields are mapped to the same Harvin field. Choose a different field for one of them.`); return; }
     if (await act("updateSource", { fieldMap: Object.fromEntries(fields.map((f) => [f, effective[f] || ""])) }, "Field mapping saved")) setMap(null);
   };
 
   return (
     <div className="pt-4">
-      <Breadcrumb items={[{ label: "Inbound", href: "/inbound" }, { label: "Lead Sources", href: "/inbound?tab=connect" }, { label: s.name }]} />
+      <Breadcrumb items={[{ label: "Inbound", href: "/inbound" }, { label: "Lead sources", href: "/inbound?tab=connect" }, { label: s.name }]} />
       <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div className="flex items-start gap-3">
           <button type="button" aria-label="Back" onClick={() => ctx.go("connect")} className="mt-1 w-9 h-9 rounded-xl border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50"><ArrowLeft size={16} /></button>
@@ -125,7 +125,7 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Btn icon={s.status === "paused" ? Play : Pause} busy={busy === "updateSource" && !settings && !mapDirty} onClick={() => act("updateSource", { paused: s.status !== "paused" }, s.status === "paused" ? "Resumed. New submissions are processed again." : "Paused. Submissions are ignored until you resume.")}>{s.status === "paused" ? "Resume" : "Pause"}</Btn>
+          <Btn icon={s.status === "paused" ? Play : Pause} busy={busy === "updateSource" && !settings && !mapDirty} onClick={() => act("updateSource", { paused: s.status !== "paused" }, s.status === "paused" ? "Source resumed. New submissions will be processed." : "Source paused. Submissions are ignored until you resume it.")}>{s.status === "paused" ? "Resume" : "Pause"}</Btn>
           <Btn icon={KeyRound} onClick={() => setConfirm("rotate")}>New key</Btn>
           <Btn variant="danger" icon={Trash2} onClick={() => setConfirm("delete")}>Disconnect</Btn>
         </div>
@@ -133,7 +133,7 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
         {[
-          { l: "Status", v: s.status === "connected" ? "Connected" : s.status === "paused" ? "Paused" : s.status === "failed" ? "Failed" : "Waiting", tone: s.status === "connected" ? "text-emerald-700" : s.status === "pending" ? "text-amber-700" : "text-slate-800" },
+          { l: "Status", v: s.status === "connected" ? "Connected" : s.status === "paused" ? "Paused" : s.status === "failed" ? "Failed" : "Pending", tone: s.status === "connected" ? "text-emerald-700" : s.status === "pending" ? "text-amber-700" : "text-slate-800" },
           { l: "Last event", v: ago(s.lastEventAt) },
           { l: s.kind === "snippet" ? "Snippet last seen" : "Submissions", v: s.kind === "snippet" ? ago(s.lastPingAt) : String(s.events) },
           { l: "Received", v: String(s.events) },
@@ -149,12 +149,12 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
           {s.kind === "snippet" ? (
             <>
               <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
-                <StepHead n={1} title="Copy your snippet" sub="This snippet is unique to this source. Don't share it between different websites." done={!!s.lastPingAt} />
+                <StepHead n={1} title="Copy your snippet" sub="This snippet is unique to this source. Use it on one website only." done={!!s.lastPingAt} />
                 <Code label="Harvin snippet" copy>{s.snippet}</Code>
               </section>
 
               <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
-                <StepHead n={2} title="Paste it into your website's <head>" sub="Pick your platform for exact steps." done={!!s.lastPingAt} />
+                <StepHead n={2} title="Paste it into your website's <head>" sub="Select your platform for step-by-step instructions." done={!!s.lastPingAt} />
                 <div className="flex flex-wrap gap-1.5 mb-4">
                   {SNIPPET_GUIDES.map((g) => <button key={g.key} type="button" onClick={() => setGuide(g.key)} className={cx("px-3 h-8 rounded-lg text-[12.5px] font-semibold border", guide === g.key ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:border-slate-300")}>{g.label}</button>)}
                 </div>
@@ -163,7 +163,7 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
               </section>
 
               <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
-                <StepHead n={3} title="Verify the installation" done={s.status === "connected"} sub="We load your page and look for the snippet, and check whether it has reported in from a visitor's browser." />
+                <StepHead n={3} title="Verify the installation" done={s.status === "connected"} sub="We load your page to find the snippet and check whether it has reported in from a visitor's browser." />
                 <div className="flex flex-wrap gap-2">
                   <input value={verifyUrl} onChange={(e) => setVerifyUrl(e.target.value)} placeholder={`https://${s.allowedOrigins[0] || "your-site.com"}/contact`} className={cx(inputCls, "flex-1 min-w-[240px]")} aria-label="Page address" />
                   <Btn variant="primary" icon={ShieldCheck} busy={busy === "verify"} onClick={doVerify}>Verify installation</Btn>
@@ -173,20 +173,20 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
                     {verify.ok ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" /> : <XCircle size={16} className="mt-0.5 shrink-0" />}<span>{verify.message}</span>
                   </div>
                 )}
-                {s.lastPingAt && !verify && <p className="mt-3 text-[12.5px] text-emerald-700">The snippet last reported in from {s.lastPingOrigin || "your site"} {ago(s.lastPingAt)}.</p>}
+                {s.lastPingAt && !verify && <p className="mt-3 text-[12.5px] text-emerald-700">Snippet last reported in from {s.lastPingOrigin || "your site"} {ago(s.lastPingAt)}.</p>}
                 <div className="mt-4 space-y-2">
-                  <Fold title="Verification failed? Troubleshooting">
+                  <Fold title="Troubleshoot verification">
                     <ul className="list-disc pl-4 space-y-1">
                       <li>Make sure the site is <b>published</b>. Webflow, Wix and Squarespace only run custom code on the live site.</li>
                       <li>Clear your caching plugin or CDN cache, then reload the page.</li>
-                      <li>The page must be on one of the allowed domains: <b>{s.allowedOrigins.join(", ")}</b>. Add others under Settings.</li>
+                      <li>The page must be on one of the allowed domains: <b>{s.allowedOrigins.join(", ")}</b>. You can add more under Settings.</li>
                       <li>If you use Google Tag Manager, publish the container. The verifier may not see scripts added by Tag Manager, but the “reported in” check will once a visitor loads the page.</li>
                       <li>Ad blockers and strict Content-Security-Policy headers can block third-party scripts. Allow <code className="font-mono">{new URL(s.scriptUrl).host}</code> in script-src and connect-src.</li>
-                      <li>Still stuck? Use Option B with your form tool&apos;s webhook instead.</li>
+                      <li>Still having trouble? Use Option B and connect your form tool&apos;s webhook instead.</li>
                     </ul>
                   </Fold>
                   <Fold title="Advanced: forms that don't use a <form> element">
-                    <p className="mb-2">The snippet listens for the browser&apos;s submit event. If your form sends data another way, call this after a successful submission:</p>
+                    <p className="mb-2">The snippet listens for the browser&apos;s submit event. If your form sends data another way, call this function after a successful submission:</p>
                     <Code copy>{`window.HarvinInbound && window.HarvinInbound.track({\n  name: "Priya Raman",\n  email: "priya@acme.com",\n  company: "Acme"\n}, "contact-form", true);`}</Code>
                     <p className="mt-2">Add <code className="font-mono">data-hv-ignore</code> to any form or field Harvin should never read.</p>
                   </Fold>
@@ -205,7 +205,7 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
           ) : (
             <>
               <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
-                <StepHead n={1} title="Copy your webhook URL" sub="Anyone with this URL can send enquiries to this source, so keep it private. Use New key if it leaks." done={s.events > 0} />
+                <StepHead n={1} title="Copy your webhook URL" sub="Anyone with this URL can send enquiries to this source, so keep it private. If it's exposed, issue a new key." done={s.events > 0} />
                 <div className="flex flex-wrap gap-2 items-center">
                   <input readOnly value={s.hookUrl} className={cx(inputCls, "flex-1 min-w-[260px] font-mono text-[12.5px] bg-slate-50")} aria-label="Webhook URL" onFocus={(e) => e.target.select()} />
                   <CopyBtn text={s.hookUrl} label="Copy URL" size="md" variant="primary" />
@@ -222,7 +222,7 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
           )}
 
           <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
-            <StepHead n={s.kind === "snippet" ? 4 : 3} title="Map fields and send a test" done={fields.length > 0 && hasContact} sub="Paste a sample submission, or submit your real form once, and map each field to a Harvin lead field." />
+            <StepHead n={s.kind === "snippet" ? 4 : 3} title="Map fields and send a test" done={fields.length > 0 && hasContact} sub="Paste a sample submission or submit your live form once, then map each field to a Harvin lead field." />
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               <div>
                 <Label hint="JSON, or one key=value per line. Defaults to the last payload received.">Sample submission</Label>
@@ -231,11 +231,11 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
                   <Btn icon={Search} busy={busy === "preview"} onClick={doPreview}>Preview mapping</Btn>
                   <Btn variant="primary" icon={Send} busy={busy === "test"} onClick={doTest}>Send test submission</Btn>
                 </div>
-                <p className="mt-2 text-[12px] text-slate-500">A test submission runs the full pipeline (store, map, qualify, route) in simulation. It is never assigned, never counted, and no one is notified.</p>
+                <p className="mt-2 text-[12px] text-slate-500">Test submissions run the full pipeline (store, map, qualify and route) as a simulation. They&apos;re never assigned or counted, and no one is notified.</p>
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1.5"><Label>Field mapping</Label>{mapDirty && <span className="text-[12px] font-medium text-amber-700">Unsaved</span>}</div>
-                {fields.length === 0 ? <Note>No fields yet. Click Preview mapping, or submit your form once, and the fields it sends appear here.</Note> : (
+                {fields.length === 0 ? <Note>No fields yet. Click Preview mapping or submit your form once to see its fields here.</Note> : (
                   <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 max-h-[360px] overflow-y-auto">
                     {fields.map((f) => {
                       const t = effective[f] || "";
@@ -278,9 +278,9 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
                   <div className="space-y-4">
                     <p className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400">Test result</p>
                     {test.error && <ErrorBox>{test.error}</ErrorBox>}
-                    {test.evaluation ? <EvaluationView ev={test.evaluation} /> : !test.error && <Note tone="amber">No active qualification profile. Live enquiries from this source will wait for a manual review.</Note>}
+                    {test.evaluation ? <EvaluationView ev={test.evaluation} /> : !test.error && <Note tone="amber">No qualification profile is active. Live enquiries from this source will wait for manual review.</Note>}
                     {test.routing && <RoutingView r={test.routing} simulated />}
-                    <Btn size="sm" variant="ghost" onClick={() => ctx.go("enquiries", { enquiry: test.id })}>Open the full trace</Btn>
+                    <Btn size="sm" variant="ghost" onClick={() => ctx.go("enquiries", { enquiry: test.id })}>View full timeline</Btn>
                   </div>
                 )}
               </div>
@@ -295,7 +295,7 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
               <div className="space-y-3">
                 <label className="block"><Label>Name</Label><Input value={settings.name} onChange={(x) => setSettings({ ...settings, name: x })} /></label>
                 {s.kind === "snippet" && <label className="block"><Label hint="Submissions from any other site are rejected.">Allowed domains</Label><TextArea rows={2} mono value={settings.origins} onChange={(x) => setSettings({ ...settings, origins: x })} /></label>}
-                {s.kind === "snippet" && <label className="block"><Label hint="Form id or name attributes, one per line. Empty means every form on the allowed domains.">Forms to capture</Label><TextArea rows={3} mono value={settings.forms} onChange={(x) => setSettings({ ...settings, forms: x })} placeholder="contact-form" /></label>}
+                {s.kind === "snippet" && <label className="block"><Label hint="Form ID or name attributes, one per line. Leave empty to capture every form on the allowed domains.">Forms to capture</Label><TextArea rows={3} mono value={settings.forms} onChange={(x) => setSettings({ ...settings, forms: x })} placeholder="contact-form" /></label>}
                 <label className="block"><Label>Qualification profile</Label><Select value={settings.profileId} onChange={(x) => setSettings({ ...settings, profileId: x })} placeholder="Use the active profile" options={data.profiles.map((p) => ({ value: p.id, label: `${p.name}${p.status !== "active" ? ` (${p.status})` : ""}` }))} /></label>
                 <div className="flex gap-2 justify-end"><Btn size="sm" onClick={() => setSettings(null)}>Cancel</Btn>
                   <Btn size="sm" variant="primary" busy={busy === "updateSource"} onClick={async () => { if (await act("updateSource", { name: settings.name, profileId: settings.profileId, ...(s.kind === "snippet" ? { allowedOrigins: settings.origins, forms: settings.forms } : {}) }, "Settings saved")) setSettings(null); }}>Save</Btn></div>
@@ -304,7 +304,7 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
               <dl className="text-[12.5px] space-y-2">
                 {s.kind === "snippet" && <div><dt className="text-slate-400">Allowed domains</dt><dd className="text-slate-800">{s.allowedOrigins.join(", ")}</dd></div>}
                 {s.kind === "snippet" && <div><dt className="text-slate-400">Forms captured</dt><dd className="text-slate-800">{s.forms.length ? s.forms.join(", ") : "Every form on those domains"}</dd></div>}
-                <div><dt className="text-slate-400">Qualification profile</dt><dd className="text-slate-800">{s.profileName || "The active profile"}{s.profileId && !data.profiles.some((p) => p.id === s.profileId && p.status === "active") ? <span className="text-amber-700"> · not active, so the active profile is used</span> : null}</dd></div>
+                <div><dt className="text-slate-400">Qualification profile</dt><dd className="text-slate-800">{s.profileName || "The active profile"}{s.profileId && !data.profiles.some((p) => p.id === s.profileId && p.status === "active") ? <span className="text-amber-700"> · Inactive, so the active profile is used</span> : null}</dd></div>
                 <div><dt className="text-slate-400">Site key</dt><dd className="font-mono text-slate-800 break-all">{s.key.slice(0, 14)}…</dd></div>
                 <div><dt className="text-slate-400">Connected</dt><dd className="text-slate-800">{stamp(s.createdAt)}</dd></div>
               </dl>
@@ -313,7 +313,7 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
 
           <section className="bg-white rounded-2xl border border-slate-200/80">
             <div className="flex items-center justify-between px-5 pt-4 pb-2"><h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><Activity size={15} className="text-[#C94C1E]" />Recent submissions</h3><Btn size="sm" variant="ghost" onClick={() => ctx.go("enquiries", { src: s.id })}>View all</Btn></div>
-            {data.recent.length === 0 ? <p className="px-5 pb-5 text-[12.5px] text-slate-500">Nothing received yet.</p> : (
+            {data.recent.length === 0 ? <p className="px-5 pb-5 text-[12.5px] text-slate-500">No submissions received yet.</p> : (
               <ul className="divide-y divide-slate-100">
                 {data.recent.map((r) => (
                   <li key={r.id}><button type="button" onClick={() => ctx.go("enquiries", { enquiry: r.id })} className="w-full flex items-center justify-between gap-2 px-5 py-2.5 text-left hover:bg-slate-50">
@@ -328,10 +328,10 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
       </div>
 
       <Confirm open={confirm === "rotate"} busy={busy === "rotateKey"} onClose={() => setConfirm(null)} tone="danger" title="Issue a new key?" confirm="Issue new key"
-        body={<>The current {s.kind === "snippet" ? "snippet" : "webhook URL"} stops working <b>immediately</b>. You&apos;ll need to replace it on {s.kind === "snippet" ? "your website" : "your form tool"} with the new one.</>}
+        body={<>The current {s.kind === "snippet" ? "snippet" : "webhook URL"} stops working <b>immediately</b>. Replace it on {s.kind === "snippet" ? "your website" : "your form tool"} with the new one.</>}
         onConfirm={async () => { await act("rotateKey", {}, "New key issued. Update your website or form tool now."); setConfirm(null); }} />
       <Confirm open={confirm === "delete"} busy={busy === "deleteSource"} onClose={() => setConfirm(null)} tone="danger" title={`Disconnect "${s.name}"?`} confirm="Disconnect"
-        body="Harvin will reject new submissions from this source straight away. Enquiries already received, and their assignments, are kept."
+        body="Harvin will reject new submissions from this source immediately. Existing enquiries and their assignments are kept."
         onConfirm={async () => { if (await act("deleteSource", {}, "Source disconnected")) { setConfirm(null); ctx.go("connect"); } }} />
     </div>
   );

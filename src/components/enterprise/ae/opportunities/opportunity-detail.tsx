@@ -18,7 +18,7 @@ import { CONTACT_ROLES, ROLE_TONE, type Opp, type OppDetailResponse } from "./ty
 
 const TABS = [
   { k: "overview", t: "Overview" }, { k: "meetings", t: "Meetings" }, { k: "stakeholders", t: "Stakeholders" },
-  { k: "dealroom", t: "Deal Room" }, { k: "activity", t: "Activity" },
+  { k: "dealroom", t: "Deal room" }, { k: "activity", t: "Activity" },
 ];
 
 function Linkedin({ size = 14 }: { size?: number }) {
@@ -51,7 +51,7 @@ function ContactModal({ initial, onClose, onSave }: { initial?: OppPerson; onClo
   const [busy, setBusy] = useState(false);
   const up = (k: keyof OppPerson) => (e: { target: { value: string } }) => setC((s) => ({ ...s, [k]: e.target.value }));
   return (
-    <Modal title={initial ? "Edit Contact" : "Add Contact"} onClose={onClose}
+    <Modal title={initial ? "Edit contact" : "Add contact"} onClose={onClose}
       footer={<><Btn onClick={onClose}>Cancel</Btn><Btn primary disabled={busy || !(c.name.trim() || c.email.trim())} onClick={async () => { setBusy(true); const ok = await onSave(c); setBusy(false); if (ok) onClose(); }}>{busy ? "Saving…" : "Save contact"}</Btn></>}>
       <div className="grid grid-cols-2 gap-4">
         <Field label="Name"><input className={inputCls} value={c.name} onChange={up("name")} autoFocus /></Field>
@@ -96,7 +96,7 @@ function TeamModal({ opp, onClose, onSave }: { opp: Opp; onClose: () => void; on
   const [busy, setBusy] = useState(false);
   const set = (i: number, k: keyof Opp["team"][number], v: string) => setTeam((t) => t.map((m, j) => (j === i ? { ...m, [k]: v } : m)));
   return (
-    <Modal title="Edit Opportunity Team" onClose={onClose} width={680}
+    <Modal title="Edit opportunity team" onClose={onClose} width={680}
       footer={<><Btn onClick={onClose}>Cancel</Btn><Btn primary disabled={busy} onClick={async () => { setBusy(true); const ok = await onSave(team.filter((m) => m.name.trim() || m.email.trim())); setBusy(false); if (ok) onClose(); }}>{busy ? "Saving…" : "Save team"}</Btn></>}>
       <div className="space-y-2">
         {team.map((m, i) => (
@@ -121,7 +121,7 @@ function AccountModal({ opp, onClose, onSave }: { opp: Opp; onClose: () => void;
   const [busy, setBusy] = useState(false);
   const up = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
   return (
-    <Modal title="Edit Account Information" onClose={onClose}
+    <Modal title="Edit account information" onClose={onClose}
       footer={<><Btn onClick={onClose}>Cancel</Btn><Btn primary disabled={busy} onClick={async () => { setBusy(true); const ok = await onSave(v); setBusy(false); if (ok) onClose(); }}>{busy ? "Saving…" : "Save"}</Btn></>}>
       <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2"><Field label="Opportunity name"><input className={inputCls} value={v.name} onChange={up("name")} /></Field></div>
@@ -178,7 +178,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
     setBusy(true);
     const r = await aeSend<{ opportunity: Opp }>("/api/ae/opportunities", "PATCH", actor, { id, ...body });
     setBusy(false);
-    if (!r.ok || !r.data.opportunity) { flash(r.error || "Couldn't save"); return false; }
+    if (!r.ok || !r.data.opportunity) { flash(r.error || "Couldn't save your changes. Try again."); return false; }
     apply(r.data.opportunity);
     if (msg) flash(msg);
     return true;
@@ -188,8 +188,8 @@ export default function OpportunityDetail({ id }: { id: string }) {
   if (error || !opp) {
     return (
       <div className="px-8 py-16 text-center">
-        <p className="text-[14px] text-rose-600">{error || "Opportunity not found"}</p>
-        <Link href="/ae/opportunities" className="mt-3 inline-block text-[13px] font-semibold text-[#C94C1E]">Back to Opportunities</Link>
+        <p className="text-[14px] text-rose-600">{error || "This opportunity couldn't be found."}</p>
+        <Link href="/ae/opportunities" className="mt-3 inline-block text-[13px] font-semibold text-[#C94C1E]">Back to opportunities</Link>
       </div>
     );
   }
@@ -203,7 +203,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
 
   return (
     <div className="px-8 pt-4 pb-10 @container">
-      <Link href="/ae/opportunities" className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> Back to Opportunities</Link>
+      <Link href="/ae/opportunities" className="inline-flex items-center gap-2 text-[14px] text-slate-600 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> Back to opportunities</Link>
       <div className="flex items-start gap-4 mb-5 flex-wrap">
         <CompanyLogo name={opp.company} domain={opp.domain} size={68} />
         <div className="min-w-0 flex-1">
@@ -215,7 +215,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
             <span>{opp.name}</span>
             <StageBadge stage={opp.stage} />
             {opp.amount > 0 && <span className="font-bold text-slate-900">{inrFull(opp.amount)}</span>}
-            {opp.closeDate && <span className="text-slate-500">Close Date: <span className="font-semibold text-slate-800">{fmtDate(Date.parse(opp.closeDate))}</span></span>}
+            {opp.closeDate && <span className="text-slate-500">Close date: <span className="font-semibold text-slate-800">{fmtDate(Date.parse(opp.closeDate))}</span></span>}
           </div>
         </div>
       </div>
@@ -253,7 +253,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
                   </form>
                 )}
               </Stat>
-              <Stat icon={<CalendarDays size={19} />} tone="bg-blue-50 text-blue-600" label="Close Date">
+              <Stat icon={<CalendarDays size={19} />} tone="bg-blue-50 text-blue-600" label="Close date">
                 {closeEdit === null ? (
                   <button type="button" onClick={() => setCloseEdit(opp.closeDate)} className="group text-left">
                     <span className="text-[19px] font-bold text-slate-900">{opp.closeDate ? fmtDate(Date.parse(opp.closeDate)) : "Set date"}</span>
@@ -264,7 +264,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
                     onBlur={() => setTimeout(() => setCloseEdit(null), 200)} className="w-full h-9 px-2 rounded-lg border border-slate-200 text-[13.5px]" />
                 )}
               </Stat>
-              <Stat icon={<CalendarDays size={19} />} tone="bg-sky-50 text-sky-600" label="Next Meeting">
+              <Stat icon={<CalendarDays size={19} />} tone="bg-sky-50 text-sky-600" label="Next meeting">
                 {nextMeeting ? (
                   <Link href={`/ae/meetings/${encodeURIComponent(nextMeeting.key)}`} className="block hover:text-[#C94C1E]">
                     <span className="block text-[17px] font-bold text-slate-900">{fmtDate(nextMeeting.startAt)}</span>
@@ -280,11 +280,11 @@ export default function OpportunityDetail({ id }: { id: string }) {
             </div>
 
             <div className="grid gap-5 @min-[900px]:grid-cols-2">
-              <Box title="Account Information" icon={<Building2 size={18} className="text-slate-600" />} action={<EditBtn onClick={() => setAcctOpen(true)} />}>
+              <Box title="Account information" icon={<Building2 size={18} className="text-slate-600" />} action={<EditBtn onClick={() => setAcctOpen(true)} />}>
                 <dl className="grid grid-cols-[130px_1fr] gap-y-3 text-[13.5px]">
-                  <dt className="text-slate-500">Account Name</dt><dd className="font-semibold text-slate-900">{opp.company}</dd>
+                  <dt className="text-slate-500">Account name</dt><dd className="font-semibold text-slate-900">{opp.company}</dd>
                   <dt className="text-slate-500">Industry</dt><dd className="text-slate-800">{opp.industry || "—"}</dd>
-                  <dt className="text-slate-500">Company Size</dt><dd className="text-slate-800">{opp.companySize || "—"}</dd>
+                  <dt className="text-slate-500">Company size</dt><dd className="text-slate-800">{opp.companySize || "—"}</dd>
                   <dt className="text-slate-500">Location</dt><dd className="text-slate-800">{opp.location || "—"}</dd>
                   <dt className="text-slate-500">Website</dt>
                   <dd>{site ? <a href={site} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline">{site.replace(/^https?:\/\//, "")} <ExternalLink size={12} /></a> : "—"}</dd>
@@ -292,9 +292,9 @@ export default function OpportunityDetail({ id }: { id: string }) {
                 </dl>
               </Box>
 
-              <Box title="Key Contacts" icon={<Users size={18} className="text-slate-600" />}
-                action={<button type="button" onClick={() => setContactEdit({ index: -1 })} className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700"><Plus size={14} /> Add Contact</button>}>
-                {opp.contacts.length === 0 ? <p className="text-[13px] text-slate-500">No contacts yet — add the people involved in this deal.</p> : (
+              <Box title="Key contacts" icon={<Users size={18} className="text-slate-600" />}
+                action={<button type="button" onClick={() => setContactEdit({ index: -1 })} className="inline-flex items-center gap-1 text-[13px] font-semibold text-blue-600 hover:text-blue-700"><Plus size={14} /> Add contact</button>}>
+                {opp.contacts.length === 0 ? <p className="text-[13px] text-slate-500">No contacts yet. Add the people involved in this deal.</p> : (
                   <ul className="divide-y divide-slate-100">
                     {shownContacts.map((c, i) => (
                       <li key={`${c.email}-${i}`} className="py-2.5 flex items-center gap-3">
@@ -314,7 +314,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
                 )}
               </Box>
 
-              <Box title="Opportunity Description" icon={<FileText size={18} className="text-slate-600" />} action={descEdit === null ? <EditBtn onClick={() => setDescEdit(opp.description)} /> : undefined}>
+              <Box title="Opportunity description" icon={<FileText size={18} className="text-slate-600" />} action={descEdit === null ? <EditBtn onClick={() => setDescEdit(opp.description)} /> : undefined}>
                 {descEdit === null ? (
                   <p className="text-[13.5px] text-slate-700 leading-relaxed whitespace-pre-line">{opp.description || "No description yet."}</p>
                 ) : (
@@ -325,7 +325,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
                 )}
               </Box>
 
-              <Box title="Pain Points (from SDR Discovery)" icon={<Lightbulb size={18} className="text-slate-600" />} action={painEdit === null ? <EditBtn onClick={() => setPainEdit(opp.painPoints.join("\n"))} /> : undefined}>
+              <Box title="Pain points from SDR discovery" icon={<Lightbulb size={18} className="text-slate-600" />} action={painEdit === null ? <EditBtn onClick={() => setPainEdit(opp.painPoints.join("\n"))} /> : undefined}>
                 {painEdit === null ? (
                   opp.painPoints.length ? (
                     <ul className="space-y-1.5 text-[13.5px] text-slate-700">{opp.painPoints.map((p) => <li key={p} className="flex gap-2"><span className="mt-2 w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />{p}</li>)}</ul>
@@ -339,12 +339,12 @@ export default function OpportunityDetail({ id }: { id: string }) {
               </Box>
             </div>
 
-            <Box title="Recent Notes" icon={<FileText size={18} className="text-slate-600" />}
+            <Box title="Recent notes" icon={<FileText size={18} className="text-slate-600" />}
               action={opp.notes.length > 2 ? <button type="button" onClick={() => setAllNotes((v) => !v)} className="text-[13px] font-semibold text-blue-600">{allNotes ? "Show fewer" : "View all notes"}</button> : undefined}>
               <form onSubmit={async (e) => { e.preventDefault(); if (note.trim() && await patch({ action: "note", text: note.trim() }, "Note added")) setNote(""); }} className="flex items-center gap-2 mb-3">
                 <Avatar name={data?.me.name || ""} size={34} />
-                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note…" className={cx(inputCls, "flex-1")} />
-                <Btn primary type="submit" disabled={busy || !note.trim()}>Add Note</Btn>
+                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note" className={cx(inputCls, "flex-1")} />
+                <Btn primary type="submit" disabled={busy || !note.trim()}>Add note</Btn>
               </form>
               {sortedNotes.length === 0 ? <p className="text-[13px] text-slate-500">No notes yet.</p> : (
                 <ul className="space-y-3">
@@ -363,7 +363,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
           </div>
 
           <div className="space-y-5 min-w-0">
-            <Box title="Opportunity Team" icon={<Users size={18} className="text-slate-600" />} action={<EditBtn onClick={() => setTeamOpen(true)} />}>
+            <Box title="Opportunity team" icon={<Users size={18} className="text-slate-600" />} action={<EditBtn onClick={() => setTeamOpen(true)} />}>
               <ul className="space-y-3">
                 {opp.team.map((m, i) => (
                   <li key={`${m.email}-${i}`} className="flex items-center gap-3">
@@ -375,13 +375,13 @@ export default function OpportunityDetail({ id }: { id: string }) {
                 {opp.team.length === 0 && <li className="text-[13px] text-slate-500">No team members yet.</li>}
               </ul>
             </Box>
-            <Box title="Quick Links" icon={<Link2 size={18} className="text-slate-600" />}>
+            <Box title="Quick links" icon={<Link2 size={18} className="text-slate-600" />}>
               <ul className="divide-y divide-slate-100 text-[13.5px]">
                 <li>{opp.domain ? <Link href={`/ae/accounts/${encodeURIComponent(opp.domain)}`} className="flex items-center justify-between py-2.5 text-blue-600 hover:text-blue-700">View in CRM <ExternalLink size={14} /></Link>
-                  : <span className="flex items-center justify-between py-2.5 text-slate-400" title="Add the account's domain to open it">View in CRM <ExternalLink size={14} /></span>}</li>
-                <li><a href={linkedinCompany} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between py-2.5 text-blue-600 hover:text-blue-700">View Account in LinkedIn <Linkedin size={14} /></a></li>
-                <li>{opp.sourceMeetingKey ? <Link href={`/ae/meetings/${encodeURIComponent(opp.sourceMeetingKey)}?tab=interactions`} className="flex items-center justify-between py-2.5 text-blue-600 hover:text-blue-700">View SDR Outreach <ExternalLink size={14} /></Link>
-                  : <span className="flex items-center justify-between py-2.5 text-slate-400" title="This opportunity wasn't created from an SDR meeting">View SDR Outreach <ExternalLink size={14} /></span>}</li>
+                  : <span className="flex items-center justify-between py-2.5 text-slate-400" title="Add the account domain to open it in the CRM">View in CRM <ExternalLink size={14} /></span>}</li>
+                <li><a href={linkedinCompany} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between py-2.5 text-blue-600 hover:text-blue-700">View account on LinkedIn <Linkedin size={14} /></a></li>
+                <li>{opp.sourceMeetingKey ? <Link href={`/ae/meetings/${encodeURIComponent(opp.sourceMeetingKey)}?tab=interactions`} className="flex items-center justify-between py-2.5 text-blue-600 hover:text-blue-700">View SDR outreach <ExternalLink size={14} /></Link>
+                  : <span className="flex items-center justify-between py-2.5 text-slate-400" title="This opportunity wasn't created from an SDR meeting">View SDR outreach <ExternalLink size={14} /></span>}</li>
               </ul>
             </Box>
           </div>
@@ -413,7 +413,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
         <div className="bg-white rounded-2xl border border-slate-200/80">
           <div className="px-5 py-4 flex items-center justify-between">
             <h3 className="text-[15.5px] font-bold text-slate-900">Stakeholders ({opp.contacts.length})</h3>
-            <Btn primary onClick={() => setContactEdit({ index: -1 })}><Plus size={15} /> Add Contact</Btn>
+            <Btn primary onClick={() => setContactEdit({ index: -1 })}><Plus size={15} /> Add contact</Btn>
           </div>
           {opp.contacts.length === 0 ? <p className="pb-12 text-center text-[13px] text-slate-500">No stakeholders yet.</p> : (
             <div className="overflow-x-auto">
