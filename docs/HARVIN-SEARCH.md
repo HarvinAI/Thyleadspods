@@ -53,6 +53,7 @@ Same image as web. Command: `node --disable-warning=ExperimentalWarning search.c
 | `SEARCH_VECTOR_MODE` | `view` | `view` reads vectors from disk (low RAM); `memory` loads them |
 | `SEARCH_SQLITE_CACHE_MB` | `16` | Per shard |
 | `SEARCH_HNSW_M` / `SEARCH_HNSW_EF_ADD` / `SEARCH_HNSW_EF` | `24` / `128` / `256` | Graph quality vs speed |
+| `SEARCH_LOAD_PAUSE_MS` | `0` | Pause between full-load batches, to spare the harvest DB (prod: 2000) |
 | `SEARCH_VECTOR_MIN` | `0.2` | Meaning-only matches below this similarity are dropped |
 
 App side:

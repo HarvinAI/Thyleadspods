@@ -32,5 +32,5 @@ docker run -d --name search --restart always \
   --env-file /var/run/thyleads.env \
   --log-opt max-size=20m --log-opt max-file=3 \
   -e NODE_ENV=production -e APP_ROLE=search \
-  -e SEARCH_HOST=0.0.0.0 -e SEARCH_PORT=8790 -e SEARCH_DATA_DIR=/search-data -e SEARCH_SHARDS=8 -e SEARCH_WORKERS=4 \
+  -e SEARCH_HOST=0.0.0.0 -e SEARCH_PORT=8790 -e SEARCH_DATA_DIR=/search-data -e SEARCH_SHARDS=8 -e SEARCH_WORKERS=4 -e SEARCH_LOAD_PAUSE_MS=2000 \
   "$IMAGE" node --disable-warning=ExperimentalWarning search.cjs

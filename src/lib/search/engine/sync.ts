@@ -80,7 +80,7 @@ export class Sync {
     }
     await this.cluster.upsert(rows.map((r) => toIndexDoc(r as never)), true);
     await this.save({ lastId: String(rows[rows.length - 1]._id), loaded: this.st.loaded + rows.length });
-    return 0;
+    return Math.max(0, Number(process.env.SEARCH_LOAD_PAUSE_MS) || 0);
   }
 
   private stopStream() {
