@@ -58,3 +58,27 @@ services:
 #
 #volumes:
 #  solr-data:
+
+# Optional: Harvin Search service (scripts/search-service.ts, docs/HARVIN-SEARCH.md). Same image as web, its own
+# process: BM25 + typo-tolerant names + vectors over the harvest DB, synced by change stream. Set in the app's env:
+#   HARVIN_SEARCH_URL=http://search:8790   HARVIN_SEARCH_TOKEN=<same as SEARCH_TOKEN>
+# Keep port 8790 private. Index files live in the volume; they can always be rebuilt from MongoDB.
+#  search:
+#    image: employee-tracking:latest
+#    container_name: employee-tracking-search
+#    restart: unless-stopped
+#    command: ["node", "--disable-warning=ExperimentalWarning", "search.cjs"]
+#    env_file: .env.local
+#    environment:
+#      SEARCH_HOST: "0.0.0.0"
+#      SEARCH_PORT: "8790"
+#      SEARCH_DATA_DIR: /search-data
+#      SEARCH_SHARDS: "8"
+#      SEARCH_TOKEN: CHANGE_ME
+#    volumes:
+#      - search-data:/search-data
+#    ports:
+#      - "127.0.0.1:8790:8790"
+#
+#volumes:
+#  search-data:

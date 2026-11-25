@@ -26,6 +26,8 @@ RUN npm run build
 # output, which deliberately excludes src/ and scripts/.
 RUN npx esbuild scripts/mail-relay.ts --bundle --platform=node --target=node24 \
       --format=cjs --outfile=relay.cjs --tsconfig=tsconfig.json
+RUN npx esbuild scripts/search-service.ts --bundle --platform=node --target=node24 \
+      --format=cjs --outfile=search.cjs --tsconfig=tsconfig.json --external:usearch
 
 FROM node:24-slim AS runner
 WORKDIR /app
@@ -47,17 +49,21 @@ ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 RUN npm install --prefix /opt/pptr --omit=dev --no-audit --no-fund --no-package-lock \
       puppeteer@^24 puppeteer-extra@^3.3.6 puppeteer-extra-plugin-stealth@^2.11.2 \
     && npm cache clean --force
-ENV NODE_PATH=/opt/pptr/node_modules
+RUN npm install --prefix /opt/search --omit=dev --no-audit --no-fund --no-package-lock usearch@2.26.5 \
+    && npm cache clean --force
+ENV NODE_PATH=/opt/pptr/node_modules:/opt/search/node_modules
 # -m: Chrome needs a writable HOME for its profile, otherwise the process dies at launch
 # with a bare "Failed to launch the browser process: Code: null".
 RUN groupadd -g 1001 nodejs && useradd -u 1001 -g nodejs -m nextjs
 ENV HOME=/home/nextjs
+RUN mkdir -p /search-data && chown nextjs:nodejs /search-data
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/fonts ./fonts
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --chown=nextjs:nodejs server-cluster.js ./
 COPY --from=builder --chown=nextjs:nodejs /app/relay.cjs ./
+COPY --from=builder --chown=nextjs:nodejs /app/search.cjs ./
 USER nextjs
 EXPOSE 3000
 CMD ["node", "server-cluster.js"]

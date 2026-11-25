@@ -24,6 +24,7 @@ const ContactDirectorySchema = new Schema({
 }, { timestamps: true });
 
 ContactDirectorySchema.index({ nameKey: 1, domain: 1 });
+ContactDirectorySchema.index({ updatedAt: 1 });
 
 export default (mongoose.models.ContactDirectory as mongoose.Model<mongoose.InferSchemaType<typeof ContactDirectorySchema>>)
   || mongoose.model("ContactDirectory", ContactDirectorySchema);

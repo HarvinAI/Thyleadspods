@@ -123,6 +123,7 @@ export default function Sidebar() {
     { key: "billing", href: "/billing-admin", icon: CreditCard, label: "Billing", exact: false, roles: ["superadmin"] },
     { key: "data-harvest", href: "/data-harvest", icon: Database, label: "Data Harvest", exact: false, roles: ["superadmin"] },
     { key: "harvest-search", href: "/harvest-search", icon: SearchCode, label: "Harvest Search", exact: false, roles: ["superadmin"] },
+    { key: "harvin-search", href: "/harvin-search", icon: SearchCode, label: "Harvin Search", exact: false, roles: ["superadmin"] },
     { key: "contact-flags", href: "/contact-flags", icon: Flag, label: "Flagged Contacts", exact: false, roles: ["superadmin"] },
     { key: "support", href: "/support", icon: Headphones, label: "Support Inbox", exact: false, roles: [] },
     { key: "settings", href: "/settings", icon: Settings, label: "Settings", exact: false, roles: ["superadmin", "admin", "pod", "client"] },
