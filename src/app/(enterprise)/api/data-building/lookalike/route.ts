@@ -54,8 +54,15 @@ export async function GET(req: NextRequest) {
   if (!harvestDbConfigured()) return NextResponse.json({ error: "The company database isn't connected." }, { status: 503 });
   try {
     let hits: LookalikeHit[] = [];
-    if (looksLikeDomain(q)) hits = await byDomain(normalizeDomain(q));
-    if (!hits.length) hits = await byName(q);
+    if (looksLikeDomain(q)) {
+      const domain = normalizeDomain(q);
+      hits = await byDomain(domain);
+      if (!hits.some((h) => h.industry)) {
+        const brand = domain.split(".")[0];
+        if (brand.length >= 2) hits = [...hits, ...(await byName(brand)).filter((h) => h.industry)];
+      }
+    } else hits = await byName(q);
+    hits.sort((a, b) => Number(!!b.industry) - Number(!!a.industry));
     const seen = new Set<string>();
     hits = hits.filter((h) => {
       const k = h.domain || h.name.toLowerCase();
