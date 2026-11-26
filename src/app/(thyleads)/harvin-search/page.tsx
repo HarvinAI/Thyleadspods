@@ -8,7 +8,7 @@ import HarvinSearch from "@/components/thyleads/harvin-search";
 export default function HarvinSearchPage() {
   const { user, hydrated } = useAuth();
   const router = useRouter();
-  const allowed = user?.role === "superadmin";
+  const allowed = user?.role === "superadmin" || user?.accountType === "enterprise";
   useEffect(() => {
     if (hydrated && user && !allowed) router.replace("/");
   }, [hydrated, user, allowed, router]);

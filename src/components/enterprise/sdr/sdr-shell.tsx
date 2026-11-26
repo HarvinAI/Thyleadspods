@@ -54,6 +54,7 @@ const ALL_NAV: Item[] = [
   { key: "tal", label: "Target List", href: "/active-tal", icon: Target, match: (p) => starts(p, "/active-tal") },
   { key: "intelligence", label: DATA_BUILDING_ONLY ? "Account Intelligence" : "Intelligence", href: "/signals", icon: Radio, match: (p) => starts(p, "/signals") },
   ...(DATA_BUILDING_ONLY ? [{ key: "watchlists", gate: "database", label: "Watchlists", href: "/watchlists", icon: Eye, match: (p: string) => starts(p, "/watchlists") }] : []),
+  { key: "search", gate: "database", label: "Search", href: "/harvin-search", icon: Search, match: (p: string) => starts(p, "/harvin-search") },
   { key: "tasks", label: "Tasks", href: "/tasks", icon: ClipboardList, match: (p) => starts(p, "/tasks") },
   {
     key: "campaigns", label: "Campaigns", href: "/campaigns", icon: Megaphone, match: (p) => starts(p, "/campaigns"),
