@@ -30,7 +30,7 @@ export type IcpDraft = {
   lookalike?: LookalikePick | null;
 };
 
-export type LookalikePick = { name: string; domain: string; industry: string; country: string; employees: number | null };
+export type LookalikePick = { name: string; domain: string; industry: string; country: string; employees: number | null; profile?: string; summary?: string };
 
 export const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business", "category"]);
 export const CRITERION_ADDON: Partial<Record<CriterionKey, string>> = { category: "category", business: "business_type", mau: "mau", stores: "store_count", funding: "funding_stage" };
@@ -324,7 +324,16 @@ function LookalikeInput({ actor, value, onPick, invalid }: { actor: string; valu
     }, 250);
     return () => { live = false; clearTimeout(t); };
   }, [q, actor]);
-  const pick = (h: LookalikePick) => { onPick(h); setQ(""); setHits([]); setOpen(false); };
+  const [reading, setReading] = useState(false);
+  const pick = async (h: LookalikePick) => {
+    setOpen(false); setReading(true);
+    const r = await fetch(`/api/data-building/lookalike?${new URLSearchParams({ actor, profileDomain: h.domain, profileName: h.domain ? "" : h.name })}`, { cache: "no-store" }).catch(() => null);
+    const j = r?.ok ? await r.json().catch(() => ({})) as { hit?: LookalikePick } : {};
+    setReading(false);
+    onPick(j.hit && j.hit.industry === h.industry ? { ...h, profile: j.hit.profile, summary: j.hit.summary } : h);
+    setQ(""); setHits([]);
+  };
+  if (reading) return <p className="max-w-[560px] h-9 flex items-center text-[13px] text-slate-500">Reading what this company does…</p>;
   if (value) {
     return (
       <div className="max-w-[560px] rounded-md border border-slate-200 bg-white px-3 py-2.5">
@@ -334,6 +343,7 @@ function LookalikeInput({ actor, value, onPick, invalid }: { actor: string; valu
             {value.industry
               ? <p className="text-[12.5px] text-slate-600 mt-0.5">Harvin will find companies in <b className="font-semibold text-slate-900">{value.industry}</b>, the same industry as {value.name || value.domain}.</p>
               : <p className="text-[12.5px] text-rose-600 mt-0.5">Harvin doesn&apos;t know this company&apos;s industry. Pick another company or choose industries instead.</p>}
+            {value.industry && value.profile && <p className="text-[12px] text-slate-500 mt-1.5 line-clamp-3">Each company is scored on how closely it matches {value.name || value.domain}{value.summary ? `: ${value.summary}` : "."}</p>}
           </div>
           <button type="button" onClick={() => onPick(null)} aria-label="Change company" title="Change company" className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>
         </div>
@@ -459,14 +469,14 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                 <div role="radiogroup" aria-label="Find companies by" className="inline-flex p-0.5 mb-2.5 rounded-md bg-slate-100 text-[12.5px] font-medium">
                   {([["industry", "Choose industries"], ["lookalike", "Lookalike company"]] as const).map(([k, label]) => (
                     <button key={k} type="button" role="radio" aria-checked={industryMode === k}
-                      onClick={() => { if (k === industryMode) return; setIndustryMode(k); if (k === "industry") onChange({ ...value, lookalike: null }); else onChange({ ...value, industries: [], lookalike: null }); }}
+                      onClick={() => { if (k === industryMode) return; setIndustryMode(k); const wasLookalike = !!value.lookalike?.profile && value.customerProfile === value.lookalike.profile; if (k === "industry") onChange({ ...value, lookalike: null, ...(wasLookalike ? { customerProfile: "" } : {}) }); else onChange({ ...value, industries: [], lookalike: null }); }}
                       className={cx("h-7 px-3 rounded", industryMode === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900")}>{label}</button>
                   ))}
                 </div>
               )}
               {actor && industryMode === "lookalike"
                 ? <LookalikeInput actor={actor} value={value.lookalike || null} invalid={!!errors.industries}
-                    onPick={(h) => onChange({ ...value, lookalike: h, industries: h && h.industry ? [h.industry] : [] })} />
+                    onPick={(h) => onChange({ ...value, lookalike: h, industries: h && h.industry ? [h.industry] : [], customerProfile: h?.profile || "" })} />
                 : <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />}
               {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{industryMode === "lookalike" ? "Pick a company with a known industry." : errors.industries}</p>}
             </div>
