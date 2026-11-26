@@ -4,7 +4,10 @@ import { parseRevenue, type HarvestCriteria } from "@/lib/search/harvest-criteri
 // Apache Solr engine for harvest search (docs/SOLR-SEARCH-PLAN.md). A collection/core (SOLR_COLLECTION,
 // default "companies") created from Solr's built-in _default configset: every field below uses one of its
 // dynamic field types, so no schema has to be uploaded:
-//   *_s string · *_ss strings · *_i int · *_l long · *_b boolean · *_dt date · *_txt_en English text (stemmed).
+//   *_s string · *_ss strings · *_i int · *_l long · *_b boolean · *_dt date.
+// Text fields use one type we add ourselves (ensureSolrSchema): *_txtm, English with only plural stemming.
+// The built-in *_txt_en uses the Porter stemmer, which merges different words ("hospitality" and "hospital"
+// both become "hospit"), so a search for hospitals returned hospitality companies.
 // Env: SOLR_URL (e.g. http://solr:8983/solr), optional SOLR_USER / SOLR_PASSWORD (basic auth), SOLR_COLLECTION.
 // The search copy is filled and kept current by lib/search/solr-sync.ts. MongoDB stays the source of truth.
 
@@ -38,6 +41,29 @@ async function solrFetch(path: string, init: RequestInit & { timeoutMs?: number 
   }
 }
 
+// ---------- schema ----------
+
+// Adds the text_en_min field type and the *_txtm dynamic field if the core doesn't have them yet. Idempotent;
+// called before every full load.
+export async function ensureSolrSchema() {
+  const types = (await solrFetch(`/schema/fieldtypes?wt=json`)) as { fieldTypes?: Array<{ name: string }> };
+  const dyn = (await solrFetch(`/schema/dynamicfields?wt=json`)) as { dynamicFields?: Array<{ name: string }> };
+  const cmds: Record<string, unknown> = {};
+  if (!(types.fieldTypes || []).some((t) => t.name === "text_en_min")) {
+    cmds["add-field-type"] = {
+      name: "text_en_min", class: "solr.TextField", positionIncrementGap: "100",
+      analyzer: {
+        tokenizer: { class: "solr.StandardTokenizerFactory" },
+        filters: [{ class: "solr.EnglishPossessiveFilterFactory" }, { class: "solr.LowerCaseFilterFactory" }, { class: "solr.EnglishMinimalStemFilterFactory" }],
+      },
+    };
+  }
+  if (!(dyn.dynamicFields || []).some((f) => f.name === "*_txtm")) {
+    cmds["add-dynamic-field"] = { name: "*_txtm", type: "text_en_min", indexed: true, stored: true, multiValued: false };
+  }
+  if (Object.keys(cmds).length) await solrFetch(`/schema?wt=json`, { method: "POST", body: JSON.stringify(cmds) });
+}
+
 // ---------- documents ----------
 
 type Company = {
@@ -53,22 +79,44 @@ type Company = {
 
 const BIG = 9_000_000_000_000_000; // stand-in for an open revenue top in a long field
 
+// Top of the LinkedIn size band the company declared ("11-50" -> 50, "10001+" -> Infinity), null if unknown.
+function bandTop(size: string | undefined): number | null {
+  const m = String(size || "").replace(/,/g, "").match(/(\d+)\s*(\+|-\s*(\d+))?/);
+  if (!m) return null;
+  return m[2] === "+" ? Infinity : m[3] ? Number(m[3]) : Number(m[1]);
+}
+
+// Ranking size and a junk flag. LinkedIn "employees" are people who list the page on their profile, so
+// placeholder pages people pick ("Self", "Pune", "Freelance worker", "ANY Company") declare "1-10" yet show
+// thousands. The declared band caps the size used for ranking (3x its top), and a count over 10x the band, or
+// a Self-Employed page, marks the company as junk (ranked far down, not hidden).
+export function sizeSignals(emp: number | null | undefined, size: string | undefined, type: string | undefined): { eff: number | null; junk: boolean } {
+  if (typeof emp !== "number") return { eff: null, junk: /self-employed/i.test(type || "") };
+  const top = bandTop(size);
+  const junk = /self-employed/i.test(type || "") || (top !== null && Number.isFinite(top) && emp > Math.max(50, top * 10));
+  return { eff: top !== null && Number.isFinite(top) ? Math.min(emp, top * 3) : emp, junk };
+}
+
 export function toSolrDoc(c: Company): Record<string, unknown> {
   const rev = parseRevenue(c.revenueRange);
   const tech = (c.tech?.items || []).map((t) => (t.name || "").trim()).filter(Boolean);
   const doc: Record<string, unknown> = {
     id: String(c._id),
-    name_s: c.name || "", name_txt_en: c.name || "",
+    name_s: c.name || "", name_txtm: c.name || "",
     domain_s: c.domain || "", linkedin_s: c.linkedinUrl || "",
     industry_s: c.industry || "", categories_ss: c.categories || [],
+    // The LinkedIn industry and harvest category names as searchable text: "IT services" should find companies in
+    // "IT Services and IT Consulting" even when their own texts never say "IT services". Country harvest labels
+    // ("India (all companies)") aren't about what a company does, so they're left out.
+    ind_txtm: [c.industry || "", ...(c.categories || []).filter((x) => !/\(all companies\)/i.test(x))].filter(Boolean).join(" · "),
     size_s: c.size || "", rev_s: c.revenueRange || "", type_s: c.type || "",
     hq_country_s: c.hq?.countryCode || "", hq_city_s: c.hq?.city || "", hq_region_s: c.hq?.region || "",
     tech_ss: tech, tech_lc_ss: tech.map((t) => t.toLowerCase()),
     tech_cat_ss: Array.from(new Set((c.tech?.items || []).map((t) => (t.category || "").trim()).filter(Boolean))),
-    keywords_ss: c.keywords?.list || [], kw_txt_en: (c.keywords?.list || []).join(" · "),
-    spec_txt_en: (c.specialties || []).join(" · "),
-    site_txt_en: [c.site?.title, c.site?.description, ...(c.site?.h1 || [])].filter(Boolean).join(" · "),
-    about_txt_en: (c.about || "").slice(0, 2000),
+    keywords_ss: c.keywords?.list || [], kw_txtm: (c.keywords?.list || []).join(" · "),
+    spec_txtm: (c.specialties || []).join(" · "),
+    site_txtm: [c.site?.title, c.site?.description, ...(c.site?.h1 || [])].filter(Boolean).join(" · "),
+    about_txtm: (c.about || "").slice(0, 2000),
     parent_s: c.corp?.parent?.name || "", parent_id_s: c.corp?.parent?.companyId ? String(c.corp.parent.companyId) : "",
     ultimate_id_s: c.corp?.ultimate?.companyId ? String(c.corp.ultimate.companyId) : "", relation_s: c.corp?.parent?.relation || "", corp_status_s: c.corp?.status || "",
     staff_top_s: c.workforce?.topCountry || "",
@@ -78,6 +126,9 @@ export function toSolrDoc(c: Company): Record<string, unknown> {
   // string would collapse every domain-less company into one).
   if (!c.domain) delete doc.domain_s;
   if (typeof c.employeesOnLinkedin === "number") doc.emp_i = c.employeesOnLinkedin;
+  const sz = sizeSignals(c.employeesOnLinkedin, c.size, c.type);
+  if (sz.eff !== null) doc.emp_eff_i = sz.eff;
+  doc.junk_b = sz.junk;
   if (typeof c.foundedYear === "number") doc.founded_i = c.foundedYear;
   if (rev) { doc.rev_min_l = Math.round(rev[0]); doc.rev_max_l = Number.isFinite(rev[1]) ? Math.round(rev[1]) : BIG; }
   if (typeof c.workforce?.hqMismatch === "boolean") doc.mismatch_b = c.workforce.hqMismatch;
@@ -126,18 +177,33 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number): U
   if (c.revMin !== null) fq.push(`rev_max_l:{${c.revMin} TO *]`);
   if (c.revMax !== null) fq.push(`rev_min_l:[* TO ${c.revMax}}`);
   if (c.tech.length) fq.push(terms("tech_lc_ss", c.tech.map((t) => t.toLowerCase())));
+  const codes = (v?: string[]) => (v || []).filter((x) => /^[A-Z]{2}$/.test(x));
+  if (codes(c.excludeCountries).length) fq.push(`-hq_country_s:(${codes(c.excludeCountries).join(" OR ")})`);
+  if (codes(c.avoidStaffIn).length) fq.push(`-staff_ss:(${codes(c.avoidStaffIn).join(" OR ")})`);
+  if (c.excludeJunk) fq.push("-junk_b:true");
+  // Exclude words: only the fields that say what a company IS (not the about text, which mentions customers
+  // and partners: a fintech's about may well say "banks").
+  const ex = (c.excludeTerms || []).map(phrase).filter((x) => x !== '""');
+  if (ex.length) fq.push(`-(${["ind_txtm", "name_txtm", "kw_txtm", "spec_txtm"].map((f) => `${f}:(${ex.join(" OR ")})`).join(" OR ")})`);
   // One company per website (several LinkedIn pages can share a domain); companies without a domain all stay.
-  fq.push("{!collapse field=domain_s nullPolicy=expand sort='emp_i desc'}");
+  fq.push("{!collapse field=domain_s nullPolicy=expand sort='emp_eff_i desc'}");
   for (const f of fq) p.append("fq", f);
   if (c.terms.length) {
     p.set("defType", "edismax");
     p.set("q", c.terms.map(phrase).join(" OR "));
-    p.set("qf", "kw_txt_en^4 name_txt_en^3 spec_txt_en^2 site_txt_en^2 about_txt_en^0.5");
-    p.set("pf", "kw_txt_en^6 site_txt_en^3");
-    p.set("sort", "score desc, emp_i desc");
+    p.set("qf", "kw_txtm^4 ind_txtm^3 name_txtm^3 spec_txtm^2 site_txtm^2 about_txtm^0.5");
+    p.set("pf", "kw_txtm^6 ind_txtm^4 site_txtm^3");
+    // Size boost (multiplies the text score): ×1 for no/1-9 employees up to ×~6 for 100k+, so among similar
+    // matches bigger companies come first without a big name outranking a much better text match.
+    // Uses the band-capped size, and junk pages (placeholder pages with inflated counts) get ×0.1.
+    p.set("boost", "product(log(sum(def(emp_eff_i,0),10)),if(def(junk_b,false),0.1,1))");
+    p.set("sort", "score desc, emp_eff_i desc");
+    const bt = (c.boostTerms || []).map(phrase).filter((x) => x !== '""');
+    if (bt.length) p.set("bq", `kw_txtm:(${bt.join(" OR ")})^2 spec_txtm:(${bt.join(" OR ")})^1.5 site_txtm:(${bt.join(" OR ")})^1.5 about_txtm:(${bt.join(" OR ")})`);
   } else {
     p.set("q", "*:*");
-    p.set("sort", "emp_i desc, id asc");
+    // Biggest first by the band-capped size, real companies before junk pages.
+    p.set("sort", "junk_b asc, emp_eff_i desc, id asc");
   }
   p.set("start", String(offset));
   p.set("rows", String(limit));
@@ -163,4 +229,36 @@ export async function searchSolr(c: HarvestCriteria, offset: number, limit: numb
   const j = await solrFetch(`/select`, { method: "POST", body: solrParams(c, offset, limit).toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
   const res = (j.response || {}) as { numFound?: number; docs?: Array<Record<string, unknown>> };
   return { engine: "solr", total: typeof res.numFound === "number" ? res.numFound : null, hits: (res.docs || []).map(hitFromDoc), tookMs: Date.now() - t0 };
+}
+
+// ---------- example companies (for the AI ICP) ----------
+
+export type ExampleCompany = {
+  domain: string; name: string; industry: string; country: string; employees: number | null; size: string; revenue: string;
+  keywords: string[]; specialties: string; site: string; about: string;
+};
+// Looks up companies by website domain (e.g. the user's best customers) and returns one profile per domain.
+// A domain often has several LinkedIn pages (junk or employee-made pages); the real one is the non-junk page
+// with the most employees. Domains not in the index are simply missing from the result.
+export async function solrCompaniesByDomain(domains: string[]): Promise<ExampleCompany[]> {
+  const list = Array.from(new Set(domains.map((d) => d.trim().toLowerCase()).filter(Boolean))).slice(0, 25);
+  if (!list.length) return [];
+  const q = `domain_s:(${list.map((d) => `"${d.replace(/["\\]/g, "")}"`).join(" OR ")})`;
+  const params = new URLSearchParams({ q, rows: String(list.length * 30), sort: "junk_b asc, emp_eff_i desc, id asc", wt: "json",
+    fl: "domain_s,name_s,industry_s,hq_country_s,emp_i,size_s,rev_s,keywords_ss,spec_txtm,site_txtm,about_txtm" });
+  const j = await solrFetch(`/select`, { method: "POST", body: params.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeoutMs: 10_000 });
+  const docs = ((j.response || {}) as { docs?: Array<Record<string, unknown>> }).docs || [];
+  const s = (d: Record<string, unknown>, k: string) => (typeof d[k] === "string" ? (d[k] as string) : "");
+  const out = new Map<string, ExampleCompany>();
+  for (const d of docs) {
+    const domain = s(d, "domain_s");
+    if (!domain || out.has(domain)) continue;
+    out.set(domain, {
+      domain, name: s(d, "name_s"), industry: s(d, "industry_s"), country: s(d, "hq_country_s"),
+      employees: typeof d.emp_i === "number" ? d.emp_i : null, size: s(d, "size_s"), revenue: s(d, "rev_s"),
+      keywords: (Array.isArray(d.keywords_ss) ? (d.keywords_ss as string[]) : []).slice(0, 20),
+      specialties: s(d, "spec_txtm").slice(0, 300), site: s(d, "site_txtm").slice(0, 300), about: s(d, "about_txtm").slice(0, 600),
+    });
+  }
+  return list.map((d) => out.get(d)).filter((c): c is ExampleCompany => !!c);
 }

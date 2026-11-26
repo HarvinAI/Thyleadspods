@@ -1507,3 +1507,36 @@ export function startBuildWorker() {
   };
   setInterval(() => { void tick(); }, 5000);
 }
+
+// ---------- scoring companies found outside a list (Harvest Search) ----------
+// The exact New-list scoring: the same Leadgen score-and-leads request (icpBody: ICP + company profile text,
+// 60 pass mark, research on, no leads) and the same rules on the answer (applyCompany, the business-model
+// guard that caps a mismatch at 35, and the target-range check).
+
+export type ScoringIcp = Icp;
+export type ScoringContext = Ctx;
+export type ExternalScore = { domain: string; score: number | null; confidence: string; reason: string; passed: boolean | null; buyer: string; excluded: string };
+
+export function scoreRequestBody(icp: Icp, context: Ctx, companyName: string, companies: Array<{ company_name: string; domain: string }>) {
+  const run = { icp, context } as unknown as Run;
+  return { ...icpBody(run, companyName), companies, min_score: MIN_SCORE, find_leads: false, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: leadsPerAccount(icp) } };
+}
+
+// `known` carries what we already have per domain (e.g. from the harvest DB: employee_count, annual_revenue),
+// used by the range check like a list's uploaded columns.
+export async function scoreRules(icp: Icp, context: Ctx, results: LeadgenCompany[], known: Map<string, Record<string, string>> = new Map()): Promise<ExternalScore[]> {
+  const run = { icp, context, journey: "enrich", scoring: true } as unknown as Run;
+  const accts: AcctDoc[] = [];
+  for (const c of results) {
+    const d = normalizeDomain(c.domain || "");
+    if (!d) continue;
+    const a: AcctDoc = { domain: d, name: String(c.company_name || d), input: { ...(known.get(d) || {}) }, enriched: {}, estimated: {}, score: null, passed: null, contactStatus: "", leadSearched: false, excluded: "", source: "harvest", confidence: "", reason: "" };
+    applyCompany(a, c, run);
+    accts.push(a);
+  }
+  await guardSellsTo(run, accts);
+  return accts.map((a) => {
+    const out = typeof a.score === "number" ? outOfRange(icp, a, context.sellsTo) : "";
+    return { domain: a.domain, score: a.score, confidence: a.confidence, reason: a.reason, passed: out ? false : a.passed, buyer: a.buyer || "", excluded: out };
+  });
+}

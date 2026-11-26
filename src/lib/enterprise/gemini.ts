@@ -3,12 +3,12 @@ const key = () => (process.env.GEMINI_API_KEY || "").trim();
 
 export const geminiReady = () => !!key();
 
-export async function gemini(input: { system: string; user: string; maxTokens?: number; search?: boolean; model?: string; json?: boolean }): Promise<{ text: string; error?: string; model: string; inputTokens: number; outputTokens: number }> {
+export async function gemini(input: { system: string; user: string; maxTokens?: number; search?: boolean; model?: string; json?: boolean; timeoutMs?: number }): Promise<{ text: string; error?: string; model: string; inputTokens: number; outputTokens: number }> {
   const model = input.model || MODEL();
   if (!geminiReady()) return { text: "", error: "gemini not configured", model, inputTokens: 0, outputTokens: 0 };
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      signal: AbortSignal.timeout(180_000),
+      signal: AbortSignal.timeout(input.timeoutMs ?? 180_000),
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key() },
       body: JSON.stringify({
@@ -24,6 +24,7 @@ export async function gemini(input: { system: string; user: string; maxTokens?: 
     const u = data.usageMetadata || {};
     return { text, model, inputTokens: u.promptTokenCount || 0, outputTokens: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) };
   } catch (err) {
-    return { text: "", error: err instanceof Error ? err.message : "gemini failed", model, inputTokens: 0, outputTokens: 0 };
+    const timedOut = err instanceof Error && err.name === "TimeoutError";
+    return { text: "", error: timedOut ? `gemini timed out after ${Math.round((input.timeoutMs ?? 180_000) / 1000)} s` : err instanceof Error ? err.message : "gemini failed", model, inputTokens: 0, outputTokens: 0 };
   }
 }

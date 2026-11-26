@@ -1,7 +1,7 @@
 import type { ChangeStream, ResumeToken, Timestamp } from "mongodb";
 import { connectHarvestDB, harvestDbConfigured } from "@/lib/harvest-db";
 import { masterCompanies } from "@/lib/models/master-company";
-import { SOLR_SOURCE_FIELDS, solrCommit, solrConfigured, solrCount, solrDelete, solrDeleteAll, solrUpsert, toSolrDoc } from "@/lib/search/solr";
+import { SOLR_SOURCE_FIELDS, ensureSolrSchema, solrCommit, solrConfigured, solrCount, solrDelete, solrDeleteAll, solrUpsert, toSolrDoc } from "@/lib/search/solr";
 
 // Keeps the Solr search copy of master_companies current (docs/SOLR-SEARCH-PLAN.md, Phase 4).
 //   loading: full load in _id order, LOAD_BATCH companies per Solr request, resumable (lastId in harvest_meta).
@@ -44,6 +44,7 @@ const save = async (set: Partial<SolrSyncState>) => { await (await meta()).updat
 export async function startFullLoad(actor: string) {
   const conn = await connectHarvestDB();
   const hello = await conn.db!.admin().command({ hello: 1 }) as { operationTime?: Timestamp };
+  await ensureSolrSchema();
   await solrDeleteAll();
   stopStream();
   await save({ ...EMPTY, status: "loading", startOp: hello.operationTime || null, loadStartedAt: new Date(), updatedBy: actor });
@@ -138,6 +139,12 @@ async function openStream(st: SolrSyncState) {
   });
   s.on("error", (e: Error & { code?: number; codeName?: string }) => {
     stream = null;
+    // 40573: change streams need a replica set; a standalone MongoDB can't send live updates. Stop retrying
+    // (the loaded copy stays searchable) until MongoDB runs as a replica set and sync is resumed.
+    if (e.code === 40573 || /replica set/i.test(e.message || "")) {
+      void save({ status: "paused", error: "Live updates need the harvest MongoDB to run as a replica set (it is standalone). The loaded companies stay searchable but won't refresh; after converting MongoDB, click Resume." }).catch(() => undefined);
+      return;
+    }
     // ChangeStreamHistoryLost (286) / InvalidResumeToken: the saved point is gone from the oplog; reload fully.
     const lost = e.code === 286 || e.code === 280 || /resume|history/i.test(e.message || "");
     void save({ error: `Live updates stopped: ${e.message?.slice(0, 200)}${lost ? " (resume point lost: starting a full reload)" : ""}` })

@@ -53,6 +53,7 @@ export async function mongoFilter(c: HarvestCriteria): Promise<Record<string, un
   const and: Array<Record<string, unknown>> = [];
   if (c.industries.length) and.push({ industry: { $in: c.industries } });
   if (c.countries.length) and.push({ "hq.countryCode": { $in: c.countries } });
+  if (c.excludeCountries?.length) and.push({ "hq.countryCode": { $nin: c.excludeCountries } });
   if (c.empMin !== null || c.empMax !== null) {
     const r: Record<string, number> = {};
     if (c.empMin !== null) r.$gte = c.empMin;

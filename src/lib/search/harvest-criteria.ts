@@ -22,6 +22,13 @@ export type HarvestCriteria = {
   terms: string[]; // free-text "what they do" (the form's Category tags), matched on keywords/specialties/name/site/about
   ignored: string[]; // form criteria the harvest data can't filter on
   unknownLocations: string[];
+  // Optional, set by the "describe your business" search (icp-interpret.ts) or edited by hand. Solr only
+  // (MongoDB applies excludeCountries and excludeJunk is ignored there).
+  excludeCountries?: string[]; // HQ countries to leave out
+  avoidStaffIn?: string[]; // leave out companies with 10%+ of their workforce in these countries (workforce data)
+  boostTerms?: string[]; // rank higher when present, not required
+  excludeTerms?: string[]; // leave out companies whose industry/name/keywords/specialties say this
+  excludeJunk?: boolean; // leave out placeholder pages ("Self", "Freelance"...), see sizeSignals in solr.ts
 };
 
 // Region names offered by the form (icp-form.tsx LOCATIONS) -> HQ countries.
