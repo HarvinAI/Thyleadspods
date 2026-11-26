@@ -333,10 +333,10 @@ function LookalikeInput({ actor, value, onPick, invalid }: { actor: string; valu
     onPick(j.hit && j.hit.industry === h.industry ? { ...h, profile: j.hit.profile, summary: j.hit.summary } : h);
     setQ(""); setHits([]);
   };
-  if (reading) return <p className="max-w-[560px] h-9 flex items-center text-[13px] text-slate-500">Reading what this company does…</p>;
+  if (reading) return <p className="h-9 flex items-center text-[13px] text-slate-500">Reading what this company does…</p>;
   if (value) {
     return (
-      <div className="max-w-[560px] rounded-md border border-slate-200 bg-white px-3 py-2.5">
+      <div className="rounded-md border border-slate-200 bg-white px-3 py-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[13.5px] font-medium text-slate-900 truncate">{value.name || value.domain}{value.domain && <span className="font-normal text-slate-500"> · {value.domain}</span>}</p>
@@ -352,7 +352,7 @@ function LookalikeInput({ actor, value, onPick, invalid }: { actor: string; valu
   }
   const term = q.trim();
   return (
-    <div ref={ref} className="relative max-w-[560px]">
+    <div ref={ref} className="relative">
       <input value={q} placeholder="Type a company name or website, e.g. amoeba.com" role="combobox" aria-controls="lookalike-options" aria-expanded={open && hits.length > 0} aria-autocomplete="list"
         onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
@@ -460,8 +460,8 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         ) : undefined}
         action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} {...(targeting ? { label: noCredits ? "Add criterion" : "Add premium criterion" } : {})} /></div>}>
         {targeting && (
-          <div className="grid grid-cols-1 @min-[760px]:grid-cols-[180px_minmax(0,1fr)_auto] gap-x-5 gap-y-1.5 pb-3">
-            <p className="text-[13px] font-medium text-slate-800 pt-2">Industries<span className="text-rose-500 ml-0.5">*</span></p>
+          <div className={cx("pb-3", !actor && "grid grid-cols-1 @min-[760px]:grid-cols-[180px_minmax(0,1fr)_auto] gap-x-5 gap-y-1.5")}>
+            {!actor && <p className="text-[13px] font-medium text-slate-800 pt-2">Industries<span className="text-rose-500 ml-0.5">*</span></p>}
             <div className="min-w-0">
               {actor ? (() => {
                 const usingLookalike = !!value.lookalike;
@@ -496,7 +496,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
               })() : <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />}
               {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{actor ? (value.lookalike ? "Pick a company with a known industry." : "Choose an industry or a lookalike company.") : errors.industries}</p>}
             </div>
-            <span />
+            {!actor && <span />}
           </div>
         )}
         {fixed.length > 0 && (
