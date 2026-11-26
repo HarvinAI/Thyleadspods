@@ -362,8 +362,7 @@ function LookalikeInput({ actor, value, onPick, invalid }: { actor: string; valu
           else if (e.key === "Escape") setOpen(false);
         }}
         className={cx(inputCls, invalid ? "border-rose-300" : "border-slate-200")} />
-      <p className="text-[12px] text-slate-500 mt-1.5">Harvin uses this company&apos;s industry to find similar companies.</p>
-      {open && term.length >= 2 && (
+            {open && term.length >= 2 && (
         <div className="absolute left-0 right-0 top-10 z-30 bg-white border border-slate-200 rounded-md shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1 max-h-80 overflow-auto">
           {busy && hits.length === 0 ? <p className="px-3 py-2 text-[12.5px] text-slate-500">Looking up companies…</p>
             : err ? <p className="px-3 py-2 text-[12.5px] text-rose-600">{err}</p>
@@ -400,7 +399,6 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
   noCredits?: boolean;
   actor?: string;
 }) {
-  const [industryMode, setIndustryMode] = useState<"industry" | "lookalike">(value.lookalike ? "lookalike" : "industry");
   const set = <K extends keyof IcpDraft>(k: K, v: IcpDraft[K]) => onChange({ ...value, [k]: v });
   const merge = (a: string[] = [], b: string[]) => Array.from(new Set([...a, ...b]));
   const on = (k: CriterionKey) => value.criteria.includes(k);
@@ -465,20 +463,38 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
           <div className="grid grid-cols-1 @min-[760px]:grid-cols-[180px_minmax(0,1fr)_auto] gap-x-5 gap-y-1.5 pb-3">
             <p className="text-[13px] font-medium text-slate-800 pt-2">Industries<span className="text-rose-500 ml-0.5">*</span></p>
             <div className="min-w-0">
-              {actor && (
-                <div role="radiogroup" aria-label="Find companies by" className="inline-flex p-0.5 mb-2.5 rounded-md bg-slate-100 text-[12.5px] font-medium">
-                  {([["industry", "Choose industries"], ["lookalike", "Lookalike company"]] as const).map(([k, label]) => (
-                    <button key={k} type="button" role="radio" aria-checked={industryMode === k}
-                      onClick={() => { if (k === industryMode) return; setIndustryMode(k); const wasLookalike = !!value.lookalike?.profile && value.customerProfile === value.lookalike.profile; if (k === "industry") onChange({ ...value, lookalike: null, ...(wasLookalike ? { customerProfile: "" } : {}) }); else onChange({ ...value, industries: [], lookalike: null }); }}
-                      className={cx("h-7 px-3 rounded", industryMode === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900")}>{label}</button>
-                  ))}
-                </div>
-              )}
-              {actor && industryMode === "lookalike"
-                ? <LookalikeInput actor={actor} value={value.lookalike || null} invalid={!!errors.industries}
-                    onPick={(h) => onChange({ ...value, lookalike: h, industries: h && h.industry ? [h.industry] : [], customerProfile: h?.profile || "" })} />
-                : <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />}
-              {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{industryMode === "lookalike" ? "Pick a company with a known industry." : errors.industries}</p>}
+              {actor ? (() => {
+                const usingLookalike = !!value.lookalike;
+                const fromLookalike = !!value.lookalike?.profile && value.customerProfile === value.lookalike.profile;
+                const pane = (on: boolean) => cx("min-w-0 rounded-lg border p-3.5 transition-colors", on ? "border-[#C94C1E]/50 bg-[#C94C1E]/[0.04]" : "border-slate-200 bg-white");
+                const heading = (title: string, sub: string, on: boolean) => (
+                  <div className="mb-2.5">
+                    <p className={cx("text-[12.5px] font-semibold", on ? "text-[#C94C1E]" : "text-slate-800")}>{title}</p>
+                    <p className="text-[12px] text-slate-500 mt-0.5">{sub}</p>
+                  </div>
+                );
+                return (
+                  <div className="grid grid-cols-1 @min-[900px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3 items-stretch">
+                    <div className={pane(!usingLookalike && value.industries.length > 0)}>
+                      {heading("Choose industries", "Pick one or more industries to search.", !usingLookalike && value.industries.length > 0)}
+                      <TagInput value={usingLookalike ? [] : value.industries}
+                        onChange={(v) => onChange({ ...value, industries: anyAware(usingLookalike ? [] : value.industries, v), lookalike: null, ...(fromLookalike ? { customerProfile: "" } : {}) })}
+                        options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
+                    </div>
+                    <div className="flex @min-[900px]:flex-col items-center justify-center gap-2 text-slate-400" aria-hidden>
+                      <span className="flex-1 h-px @min-[900px]:h-auto @min-[900px]:w-px bg-slate-200" />
+                      <span className="grid place-items-center w-8 h-8 rounded-full border border-slate-200 bg-white text-[11px] font-semibold tracking-wide text-slate-500">OR</span>
+                      <span className="flex-1 h-px @min-[900px]:h-auto @min-[900px]:w-px bg-slate-200" />
+                    </div>
+                    <div className={pane(usingLookalike)}>
+                      {heading("Lookalike company", "Find companies like one you already know.", usingLookalike)}
+                      <LookalikeInput actor={actor} value={value.lookalike || null} invalid={!!errors.industries}
+                        onPick={(h) => onChange(h ? { ...value, lookalike: h, industries: h.industry ? [h.industry] : [], customerProfile: h.profile || "" } : { ...value, lookalike: null, industries: [], ...(fromLookalike ? { customerProfile: "" } : {}) })} />
+                    </div>
+                  </div>
+                );
+              })() : <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />}
+              {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{actor ? (value.lookalike ? "Pick a company with a known industry." : "Choose an industry or a lookalike company.") : errors.industries}</p>}
             </div>
             <span />
           </div>
