@@ -1195,7 +1195,7 @@ function taskDetail(run: Run, kind: Task["kind"]) {
   const done = list.filter((t) => t.status === "done" || t.status === "error").length;
   const cur = list.find((t) => t.status === "running") || list.find((t) => t.status === "pending" && t.progress);
   const total = list.reduce((n, t) => n + t.domains.length, 0);
-  const base = kind === "fresh" ? `Searching every company that matches your Target Profile${run.counts.discovered ? ` · ${run.counts.discovered.toLocaleString()} found so far` : ""}` : `${total.toLocaleString()} accounts in ${list.length} batch${list.length === 1 ? "" : "es"} (${done}/${list.length} done)`;
+  const base = kind === "fresh" ? "Searching every company that matches your Target Profile" : `${total.toLocaleString()} accounts in ${list.length} batch${list.length === 1 ? "" : "es"} (${done}/${list.length} done)`;
   return cur?.progress ? `${base} · ${cur.progress}` : base;
 }
 
@@ -1279,7 +1279,7 @@ export async function advance(runId: string): Promise<void> {
           : stage.key === "find_leads" ? `${(run.counts.leadsFound || 0).toLocaleString()} leads found`
             : stage.key === "extras" ? `${(run.counts.researched || 0).toLocaleString()} values found for the columns you added`
             : stage.key === "enrich_leads" ? [run.journey === "enrich" ? `${(run.counts.linkedinFilled || 0).toLocaleString()} LinkedIn profiles filled` : "Account and lead details collected", run.counts.emailGaps ? `${(run.counts.emailsFound || 0).toLocaleString()} of ${run.counts.emailGaps.toLocaleString()} emails found` : "", run.counts.profilesRead ? `${run.counts.profilesRead.toLocaleString()} lead profiles read` : "", run.counts.companiesRead ? `${run.counts.companiesRead.toLocaleString()} company profiles read` : ""].filter(Boolean).join(" · ")
-              : `${(run.counts.discovered || 0).toLocaleString()} accounts discovered`;
+              : `${(await BuildAccount.countDocuments({ runId: run.id, excluded: "" })).toLocaleString()} accounts found`;
         if (stage.key === "find_leads" && run.leadsBlocked && !failed) { setStage(run, "find_leads", "paused", `${(run.counts.leadsFound || 0) ? `${run.counts.leadsFound} leads found so far. ` : ""}${PAUSED_DETAIL}`); await save(run); return; }
         const none = any.length === 0 && ((run.journey === "enrich" && stage.key === "enrich_leads") || stage.key === "extras");
         setStage(run, stage.key, none ? "skipped" : failed ? "error" : "done", none ? (stage.key === "extras" ? "No extra columns added" : "No lead gaps to fill") : detail);
