@@ -31,12 +31,6 @@ import { nameParts } from "@/lib/enterprise/person-name";
 import { FilterSidebar, FilterToggleButton, LeadFilterSidebar, chipsFor, companyFilterCols, moreFilterCols, parseFilters, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 
 type Stage = { key: string; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: string | null; endedAt: string | null };
-export function matchTotal(run: Pick<Run, "journey" | "discover" | "counts">): number | null {
-  const d = run.discover;
-  const have = run.counts.resultAccounts || run.counts.accounts || 0;
-  return run.journey === "generate" && d && !d.exhausted && d.totalMatches > have ? d.totalMatches : null;
-}
-
 export type Run = {
   id: string; name: string; journey: "enrich" | "generate"; status: string; stages: Stage[]; counts: Record<string, number>; estimateMinutes: number;
   message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string; projectId?: string;
@@ -301,7 +295,6 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const c = data?.counts;
   const leadsFound = run.counts.leadsFound || 0;
   const acctFiltered = !!debQ || !!fParam;
-  const headline = acctFiltered ? null : matchTotal(run);
   const leadFiltered = Object.values(leadF).some(Boolean) || !!leadAfParam;
   const shownLeads = filter === "leads" && (leadFiltered || !!debQ) && typeof leadMeta.total === "number" ? leadMeta.total
     : acctFiltered && typeof data?.filteredLeads === "number" ? data.filteredLeads : run.journey === "enrich" ? Math.max(leadsFound, run.counts.resultLeads || 0, run.uploads?.leads?.kept || 0) : leadsFound;
@@ -360,9 +353,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     <RetryCell.Provider value={live(run.status) ? null : retryCell}>
     <div>
       <div className="grid grid-cols-3 gap-4 mb-4">
-        {headline != null
-          ? kpi("Matching companies", headline, "all")
-          : kpi("Accounts", c?.all ?? "…", "all")}
+        {kpi("Accounts", c?.all ?? "…", "all")}
         {kpi(run.journey === "enrich" && !leadsFound ? "Leads" : "Leads found", shownLeads, "leads")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded")}
       </div>
@@ -390,7 +381,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
           </label>
           {filter !== "leads" && (() => {
             const fitVal = FIT_OPTIONS.some(([k]) => k === filter) ? filter : "all";
-            const count: Record<string, number | undefined> = { all: headline ?? c?.all, strong: c?.fit, medium: c?.medium, low: c?.low };
+            const count: Record<string, number | undefined> = { all: c?.all, strong: c?.fit, medium: c?.medium, low: c?.low };
             return (
               <Dropdown variant="custom" value={fitVal} onChange={pick} ariaLabel="Fit" searchable={false}
                 prefix={<span className="pr-1 font-normal text-slate-500 whitespace-nowrap">Fit:</span>}
@@ -514,7 +505,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </tbody>
           </table>
         </TableShell>
-        {data && data.total > 0 && <Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} companies` : headline != null && filter === "all" ? `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of the ${data.total.toLocaleString()} best matches scored so far` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />}
+        {data && data.total > 0 && <Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }} summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} companies` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} companies`} />}
         </>)}
       </section>
       </div>

@@ -7,7 +7,7 @@ import { Modal, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, EmptyState } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
-import { matchTotal, type Run } from "@/components/enterprise/data-building/build-view";
+import type { Run } from "@/components/enterprise/data-building/build-view";
 import { fmtCompact } from "@/lib/enterprise/data-building-rules";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 
@@ -74,7 +74,7 @@ export function summary(run: Run) {
     step: run.stages.find((x) => x.status === "running")?.label || "Queued",
     meta: [run.journey === "enrich" ? "Enriched data" : "From scratch", run.workspace, `${fmtAgo(run.createdAt)}${run.actorName ? ` by ${run.actorName}` : ""}`].filter(Boolean).join(" · "),
     stats: [
-      { label: "Companies", value: matchTotal(run) ?? (run.counts.resultAccounts || 0), accent: false },
+      { label: "Companies", value: run.counts.resultAccounts || 0, accent: false },
       { label: "People", value: run.counts.leadsFound || 0, accent: false },
       { label: "In Target List", value: run.addedToTal || 0, accent: true },
     ],

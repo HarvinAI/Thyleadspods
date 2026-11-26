@@ -270,7 +270,12 @@ export async function GET(req: NextRequest) {
   if (view === "list") {
     const runs = await BuildRun.find({ companyId: m.companyId, projectId: { $in: m.projectIds } }).sort({ createdAt: -1 }).limit(Math.min(100, Number(sp.get("limit")) || 20))
       .select({ "tasks.domains": 0, "tasks.progress": 0, "tasks.error": 0, "uploads.accounts.mapping": 0, "uploads.leads.mapping": 0, errors: 0, profileFields: 0, customFields: 0, leadCustomFields: 0 }).lean<RunDoc[]>();
-    return NextResponse.json({ runs: runs.map((r) => runOut(r, ws.get(r.projectId) || "")) });
+    const liveIds = runs.filter((r) => r.status === "queued" || r.status === "running").map((r) => r.id);
+    const liveCounts = liveIds.length ? new Map((await BuildAccount.aggregate<{ _id: string; n: number }>([{ $match: { runId: { $in: liveIds }, excluded: "" } }, { $group: { _id: "$runId", n: { $sum: 1 } } }])).map((x) => [x._id, x.n])) : new Map<string, number>();
+    return NextResponse.json({ runs: runs.map((r) => {
+      const out = runOut(r, ws.get(r.projectId) || "");
+      return liveIds.includes(r.id) ? { ...out, counts: { ...out.counts, resultAccounts: liveCounts.get(r.id) || 0 } } : out;
+    }) });
   }
 
   const id = sp.get("id") || "";
