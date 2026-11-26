@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
 import { announceBalance, knownReveal, publishReveal, refreshCredits, useCredits } from "@/components/enterprise/reveal-contact";
 import { contactKeyOf, costOf, isBigSenior, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
+import { creditsLabel } from "@/lib/enterprise/pricing";
 
 export type EnrichLead = {
   id: string;
@@ -225,7 +226,7 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
           <Switch on={on && !empty} onChange={set} disabled={empty} label={`Enrich ${kind}`} />
         </div>
         <div className="mt-3 pt-3 border-t border-slate-200/70 flex items-center justify-between text-[12.5px]">
-          <span className="text-slate-500">{`${costOf(kind)} credits each, charged only when found`}</span>
+          <span className="text-slate-500">{`${creditsLabel(costOf(kind))} each, charged only when found`}</span>
           <span className={cx("font-bold tabular-nums", on && !empty ? "text-slate-900" : "text-slate-400")}>{empty ? "—" : `${fmtRange(p.cost)} credits`}</span>
         </div>
       </div>

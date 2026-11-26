@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, FileSpreadsheet, Loader2, Plus, Sparkles, Trash2, Users, Building2, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, autoMap, normDomain, resolveColumn, type BuildField, type Mapping } from "@/lib/enterprise/build-fields";
-import { CREDIT_RATES } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
 
 export type SheetUpload = { fileName: string; headers: string[]; rows: Array<Record<string, unknown>>; mapping: Mapping; active?: string[]; custom?: Array<{ key: string; label: string }> };
 
@@ -198,7 +198,7 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
             {fields.map((f, i) => (
               <FieldRow key={f.key} f={f} u={value} cov={cov[i]} onPick={(v) => onChange({ ...value, mapping: { ...value.mapping, [f.key]: v } })}
                 onRemove={removable(f.key) ? () => setActive(active.filter((k) => k !== f.key)) : undefined}
-                note={kind === "leads" && f.key === "email" && cov[i].pct < 100 ? `${CREDIT_RATES.verifiedEmail} credits per email found. Remove to reveal emails later instead.` : undefined} />
+                note={kind === "leads" && f.key === "email" && cov[i].pct < 100 ? `${creditsLabel(CREDIT_RATES.verifiedEmail)} per email found. Remove to reveal emails later instead.` : undefined} />
             ))}
           </tbody>
         </table>
