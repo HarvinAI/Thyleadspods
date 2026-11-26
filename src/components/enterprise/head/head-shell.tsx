@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Building2, CalendarDays, CreditCard, Eye, Globe2, Target, FileText, LogOut, Mail, Megaphone, Phone,
-  PanelLeftClose, PanelLeftOpen, Radio, Search, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
+  PanelLeftClose, PanelLeftOpen, Radio, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -38,7 +38,6 @@ export const HEAD_NAV: HeadNavItem[] = [
   },
   { key: "intelligence", href: "/signals", label: "Account Intelligence", icon: Radio, match: ["/signals"] },
   { key: "watchlists", href: "/watchlists", label: "Watchlists", icon: Eye, match: ["/watchlists"] },
-  { key: "search", href: "/harvin-search", label: "Search", icon: Search, match: ["/harvin-search"] },
   { key: "tal", href: "/active-tal", label: "Target List", icon: Target, match: ["/active-tal"] },
   { key: "campaigns", href: "/campaigns", label: "Campaigns", icon: Megaphone, match: ["/campaigns"] },
   { key: "templates", href: "/templates", label: "Templates", icon: FileText, match: ["/templates"] },
@@ -79,7 +78,7 @@ const DB_ITEMS: HeadNavItem[] = DB_SECTIONS.map((s) => ({ key: `db-${s.tab}`, hr
 
 const NAV_GROUPS: Array<{ label: string; keys: string[] }> = DATA_BUILDING_ONLY ? [
   { label: "Data Building", keys: DB_ITEMS.map((i) => i.key) },
-  { label: "Accounts", keys: ["search", "intelligence", "watchlists"] },
+  { label: "Accounts", keys: ["intelligence", "watchlists"] },
 ] : [
   { label: "", keys: ["command", "inbox"] },
   { label: "Prospect", keys: ["database", "intelligence", "tal", "inbound"] },
@@ -88,7 +87,7 @@ const NAV_GROUPS: Array<{ label: string; keys: string[] }> = DATA_BUILDING_ONLY 
 ];
 const FOOTER_KEYS = ["settings", "billing"];
 const NAV_BY_KEY = new Map([...HEAD_NAV, ...DB_ITEMS].map((i) => [i.key, i]));
-const gateOf = (key: string) => (key.startsWith("db-") || key === "watchlists" || key === "search" ? "database" : key);
+const gateOf = (key: string) => (key.startsWith("db-") || key === "watchlists" ? "database" : key);
 
 function NavLink({ item, on, collapsed }: { item: HeadNavItem; on: boolean; collapsed: boolean }) {
   const Icon = item.icon;

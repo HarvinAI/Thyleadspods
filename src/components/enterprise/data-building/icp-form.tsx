@@ -27,7 +27,10 @@ export type IcpDraft = {
   sizeMin: number | null; sizeMax: number | null; revenueMin: number | null; revenueMax: number | null; mauMin: number | null; mauMax: number | null;
   storesMin: number | null; storesMax: number | null;
   technologies: string[]; businessModel: string; fundingStages: string[]; titles: string[]; criteria: CriterionKey[]; categories: string[];
+  lookalike?: LookalikePick | null;
 };
+
+export type LookalikePick = { name: string; domain: string; industry: string; country: string; employees: number | null };
 
 export const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business", "category"]);
 export const CRITERION_ADDON: Partial<Record<CriterionKey, string>> = { category: "category", business: "business_type", mau: "mau", stores: "store_count", funding: "funding_stage" };
@@ -292,19 +295,102 @@ function CriterionRow({ label, onRemove, children, error, premium, price }: { la
   );
 }
 
+const fmtEmployees = (n: number | null) => (n == null ? "" : `${n.toLocaleString("en-US")} employees`);
+
+function LookalikeInput({ actor, value, onPick, invalid }: { actor: string; value: LookalikePick | null; onPick: (h: LookalikePick | null) => void; invalid?: boolean }) {
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<LookalikePick[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [open]);
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) return;
+    let live = true;
+    const t = setTimeout(() => {
+      setBusy(true);
+      fetch(`/api/data-building/lookalike?${new URLSearchParams({ actor, q: term })}`, { cache: "no-store" })
+        .then(async (r) => ({ ok: r.ok, j: await r.json().catch(() => ({})) as { hits?: LookalikePick[]; error?: string } }))
+        .then(({ ok, j }) => { if (!live) return; setBusy(false); setErr(ok ? "" : j.error || "Couldn't look up that company."); setHits(ok ? j.hits || [] : []); setHi(0); })
+        .catch(() => { if (live) { setBusy(false); setErr("Couldn't look up that company."); } });
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, actor]);
+  const pick = (h: LookalikePick) => { onPick(h); setQ(""); setHits([]); setOpen(false); };
+  if (value) {
+    return (
+      <div className="max-w-[560px] rounded-md border border-slate-200 bg-white px-3 py-2.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[13.5px] font-medium text-slate-900 truncate">{value.name || value.domain}{value.domain && <span className="font-normal text-slate-500"> · {value.domain}</span>}</p>
+            {value.industry
+              ? <p className="text-[12.5px] text-slate-600 mt-0.5">Harvin will find companies in <b className="font-semibold text-slate-900">{value.industry}</b>, the same industry as {value.name || value.domain}.</p>
+              : <p className="text-[12.5px] text-rose-600 mt-0.5">Harvin doesn&apos;t know this company&apos;s industry. Pick another company or choose industries instead.</p>}
+          </div>
+          <button type="button" onClick={() => onPick(null)} aria-label="Change company" title="Change company" className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>
+        </div>
+      </div>
+    );
+  }
+  const term = q.trim();
+  return (
+    <div ref={ref} className="relative max-w-[560px]">
+      <input value={q} placeholder="Type a company name or website, e.g. amoeba.com" role="combobox" aria-controls="lookalike-options" aria-expanded={open && hits.length > 0} aria-autocomplete="list"
+        onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHi((h) => Math.min(h + 1, hits.length - 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+          else if (e.key === "Enter") { e.preventDefault(); if (hits[hi]) pick(hits[hi]); }
+          else if (e.key === "Escape") setOpen(false);
+        }}
+        className={cx(inputCls, invalid ? "border-rose-300" : "border-slate-200")} />
+      <p className="text-[12px] text-slate-500 mt-1.5">Harvin uses this company&apos;s industry to find similar companies.</p>
+      {open && term.length >= 2 && (
+        <div className="absolute left-0 right-0 top-10 z-30 bg-white border border-slate-200 rounded-md shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1 max-h-80 overflow-auto">
+          {busy && hits.length === 0 ? <p className="px-3 py-2 text-[12.5px] text-slate-500">Looking up companies…</p>
+            : err ? <p className="px-3 py-2 text-[12.5px] text-rose-600">{err}</p>
+            : hits.length === 0 ? <p className="px-3 py-2 text-[12.5px] text-slate-500">No company found. Try its website, e.g. amoeba.com.</p>
+            : (
+              <ul id="lookalike-options" role="listbox">
+                {hits.map((h, i) => (
+                  <li key={`${h.domain}-${h.name}-${i}`} role="option" aria-selected={i === hi}>
+                    <button type="button" onMouseEnter={() => setHi(i)} onClick={() => pick(h)} className={cx("w-full text-left px-3 py-2", i === hi ? "bg-slate-100" : "")}>
+                      <span className="block text-[13px] font-medium text-slate-900 truncate">{h.name || h.domain}{h.domain && <span className="font-normal text-slate-500"> · {h.domain}</span>}</span>
+                      <span className="block text-[12px] text-slate-500 truncate">{[h.industry || "Industry unknown", h.country, fmtEmployees(h.employees)].filter(Boolean).join(" · ")}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function targetingErrors(d: IcpDraft): Record<string, string> {
   const e = icpErrors(d);
   delete e.name; delete e.customerProfile;
   return e;
 }
 
-export default function IcpForm({ value, onChange, errors, profiles, onPickProfile, options, variant = "full", noCredits = false }: {
+export default function IcpForm({ value, onChange, errors, profiles, onPickProfile, options, variant = "full", noCredits = false, actor = "" }: {
   value: IcpDraft; onChange: (v: IcpDraft) => void; errors: Record<string, string>;
   profiles?: Array<{ id: string; name: string }>; onPickProfile?: (id: string) => void;
   options?: { industries?: string[]; locations?: string[]; tech?: string[] }; variant?: "full" | "targeting";
   // Harvest Search (superadmin test page): same form, without credit prices or "charged per account" text.
   noCredits?: boolean;
+  actor?: string;
 }) {
+  const [industryMode, setIndustryMode] = useState<"industry" | "lookalike">(value.lookalike ? "lookalike" : "industry");
   const set = <K extends keyof IcpDraft>(k: K, v: IcpDraft[K]) => onChange({ ...value, [k]: v });
   const merge = (a: string[] = [], b: string[]) => Array.from(new Set([...a, ...b]));
   const on = (k: CriterionKey) => value.criteria.includes(k);
@@ -369,8 +455,20 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
           <div className="grid grid-cols-1 @min-[760px]:grid-cols-[180px_minmax(0,1fr)_auto] gap-x-5 gap-y-1.5 pb-3">
             <p className="text-[13px] font-medium text-slate-800 pt-2">Industries<span className="text-rose-500 ml-0.5">*</span></p>
             <div className="min-w-0">
-              <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
-              {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.industries}</p>}
+              {actor && (
+                <div role="radiogroup" aria-label="Find companies by" className="inline-flex p-0.5 mb-2.5 rounded-md bg-slate-100 text-[12.5px] font-medium">
+                  {([["industry", "Choose industries"], ["lookalike", "Lookalike company"]] as const).map(([k, label]) => (
+                    <button key={k} type="button" role="radio" aria-checked={industryMode === k}
+                      onClick={() => { if (k === industryMode) return; setIndustryMode(k); if (k === "industry") onChange({ ...value, lookalike: null }); else onChange({ ...value, industries: [], lookalike: null }); }}
+                      className={cx("h-7 px-3 rounded", industryMode === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900")}>{label}</button>
+                  ))}
+                </div>
+              )}
+              {actor && industryMode === "lookalike"
+                ? <LookalikeInput actor={actor} value={value.lookalike || null} invalid={!!errors.industries}
+                    onPick={(h) => onChange({ ...value, lookalike: h, industries: h && h.industry ? [h.industry] : [] })} />
+                : <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />}
+              {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{industryMode === "lookalike" ? "Pick a company with a known industry." : errors.industries}</p>}
             </div>
             <span />
           </div>

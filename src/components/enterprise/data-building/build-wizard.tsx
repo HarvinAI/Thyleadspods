@@ -398,7 +398,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
         )}
 
         {cur === "target" && (
-          <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} />
+          <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} actor={ctx.actor} />
         )}
 
         {cur === "pick" && runId && (journey === "generate"

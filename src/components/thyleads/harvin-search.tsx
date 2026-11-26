@@ -37,7 +37,6 @@ const CHIP: Record<string, string> = {
 export default function HarvinSearch() {
   const { user } = useAuth();
   const actor = user?.email || "";
-  const admin = user?.role === "superadmin";
   const [q, setQ] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
@@ -48,13 +47,13 @@ export default function HarvinSearch() {
   const timer = useRef<number | null>(null);
 
   const loadStatus = useCallback(async () => {
-    if (!actor || !admin) return;
+    if (!actor) return;
     try {
       const r = await fetch(`/api/admin/harvin-search?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
       const j = await r.json();
       if (r.ok) setStatus(j); else setErr(j.error || "Couldn't load the search status.");
     } catch { setErr("Couldn't reach the search service."); }
-  }, [actor, admin]);
+  }, [actor]);
   useEffect(() => { void loadStatus(); }, [loadStatus]);
   useEffect(() => {
     if (status?.sync.status !== "loading") return;
@@ -109,8 +108,8 @@ export default function HarvinSearch() {
       <div className="flex flex-wrap items-center gap-3">
         <span className="w-10 h-10 rounded-xl bg-orange-50 text-orange-700 flex items-center justify-center"><Sparkles size={18} /></span>
         <div className="flex-1 min-w-[260px]">
-          <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Harvin Search {admin && <span className="ml-1 align-middle text-[11px] font-semibold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Test</span>}</h1>
-          <p className="text-[12px] text-slate-500">Describe the companies you want in plain English, or type a company name. Filters, typo-tolerant names and lookalikes in one search. No credits are used.</p>
+          <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Harvin Search <span className="ml-1 align-middle text-[11px] font-semibold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Test</span></h1>
+          <p className="text-[12px] text-slate-500">Search the harvest database in plain English. Keyword relevance, meaning, typo-tolerant names and filters in one query. No credits are used.</p>
         </div>
       </div>
 

@@ -1,21 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { actorRole } from "@/lib/execution/access";
-import { enterpriseActor } from "@/lib/enterprise/enterprise";
 import { harvinCompact, harvinSearch, harvinSearchConfigured, harvinStatus, harvinSuggest, harvinSync } from "@/lib/search/harvin-search";
 
 export const dynamic = "force-dynamic";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
-const canSearch = async (actor: string) => (await actorRole(actor)) === "superadmin" || !!(await enterpriseActor(actor))?.companyId;
 const NOT_SET = "The Harvin search service isn't connected. Set HARVIN_SEARCH_URL (and HARVIN_SEARCH_TOKEN) on the server and restart.";
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const actor = sp.get("actor") || "";
-  const q = sp.get("q");
-  if (q === null ? (await actorRole(actor)) !== "superadmin" : !(await canSearch(actor))) return bad("Forbidden", 403);
+  if ((await actorRole(sp.get("actor") || "")) !== "superadmin") return bad("Forbidden", 403);
   if (!harvinSearchConfigured()) return bad(NOT_SET, 503);
   try {
+    const q = sp.get("q");
     if (q !== null) return NextResponse.json(await harvinSuggest(q, sp.get("mode") === "fuzzy" ? "fuzzy" : "suggest"));
     return NextResponse.json(await harvinStatus());
   } catch (e) {
@@ -26,9 +23,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const actor = String(body.actor || "");
-  const action = String(body.action || "search");
-  if (action === "search" ? !(await canSearch(actor)) : (await actorRole(actor)) !== "superadmin") return bad("Forbidden", 403);
+  if ((await actorRole(actor)) !== "superadmin") return bad("Forbidden", 403);
   if (!harvinSearchConfigured()) return bad(NOT_SET, 503);
+  const action = String(body.action || "search");
   try {
     if (action === "search") {
       const q = String(body.q || "").slice(0, 500);
