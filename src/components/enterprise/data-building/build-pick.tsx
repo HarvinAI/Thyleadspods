@@ -7,7 +7,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Checkbox, ColResizer, CompanyLinks, ScorePill, useColumnWidths } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import type { Run } from "@/components/enterprise/data-building/build-view";
+import { Progress, type Run } from "@/components/enterprise/data-building/build-view";
 
 type Item = { domain: string; name: string; score: number | null; passed: boolean; confidence: string; reason: string; industry: string; employees: string; location: string; searched: boolean; funding?: string; revenue?: string; linkedin?: string };
 type Bucket = "all" | "strong" | "medium" | "weak";
@@ -34,6 +34,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   const [funding, setFunding] = useState("");
   const [shown, setShown] = useState(100);
   const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     let off = false;
@@ -71,6 +72,13 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   const toggle = (d: string) => setPicked((s) => { const n = new Set(s); if (n.has(d)) n.delete(d); else n.add(d); return n; });
   const topN = (n: number) => setPicked(new Set((items || []).slice(0, n).map((i) => i.domain)));
 
+  async function cancel() {
+    setCancelling(true);
+    await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "cancel", id: runId }) }).catch(() => null);
+    setCancelling(false);
+    setTick((x) => x + 1);
+  }
+
   async function resume() {
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "resume", id: runId }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
@@ -90,31 +98,14 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   }
 
   const stillRunning = !!run && live(run.status);
-  if (!run || (stillRunning && (items || []).length === 0)) {
-    const stages = (run?.stages || []).filter((st) => st.key !== "find_leads" && st.key !== "enrich_leads");
-    const done = stages.filter((st) => st.status === "done" || st.status === "skipped").length;
-    const found = Number(run?.counts?.discovered || 0);
-    const scored = Number(run?.counts?.scored || 0);
-    const ratio = found > 0 ? Math.min(1, scored / found) : stages.length ? done / stages.length : null;
-    const pct = ratio == null ? null : Math.max(4, Math.round(ratio * 100));
+  if (!run) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)] px-6 py-14 grid place-items-center text-center">
-        <div className="relative w-16 h-16 grid place-items-center" aria-hidden>
-          <span className="absolute inset-0 rounded-full bg-[#C94C1E]/10 animate-ping [animation-duration:2.4s]" />
-          <span className="absolute inset-1.5 rounded-full border-2 border-[#C94C1E]/15" />
-          <span className="absolute inset-1.5 rounded-full border-2 border-transparent border-t-[#C94C1E] animate-spin [animation-duration:1.4s]" />
-          <span className="w-2.5 h-2.5 rounded-full bg-[#C94C1E]" />
-        </div>
-        <h2 className="mt-6 text-[17px] font-semibold text-slate-900">Finding companies</h2>
-        <p className="mt-1.5 text-[13px] text-slate-500 tabular-nums" aria-live="polite">{found || scored ? `${found.toLocaleString()} found · ${scored.toLocaleString()} scored` : "Starting…"}</p>
-        {pct != null && (
-          <div className="mt-5 w-full max-w-[280px] h-1 rounded-full bg-slate-100 overflow-hidden">
-            <div className="h-full rounded-full bg-[#C94C1E] transition-[width] duration-700" style={{ width: `${pct}%` }} />
-          </div>
-        )}
+      <div className="bg-white rounded-xl border border-slate-200 px-6 py-10 flex items-center justify-center gap-2.5 text-[13px] text-slate-500">
+        <Loader2 size={15} className="animate-spin text-[#C94C1E]" />Loading this list
       </div>
     );
   }
+  if (stillRunning && (items || []).length === 0) return <Progress run={run} onCancel={() => void cancel()} cancelling={cancelling} />;
 
   if (run.status === "error" || run.status === "cancelled" || run.status === "draft") {
     return (

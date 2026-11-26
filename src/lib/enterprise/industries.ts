@@ -11,3 +11,106 @@ export const POPULAR_INDUSTRIES: string[] = [
 ];
 
 export const INDUSTRY_OPTIONS: string[] = Array.from(new Set([...POPULAR_INDUSTRIES, ...STANDARD_INDUSTRIES.filter((x) => x !== "Unknown" && x !== "Other")]));
+
+const EQUIVALENT_INDUSTRIES: string[][] = [
+  ["Hospitals and Health Care", "Hospital and Health Care", "Hospitals"],
+  ["Medical Practices", "Medical Practice", "Physicians"],
+  ["Software Development", "Computer Software"],
+  ["IT Services and IT Consulting", "Information Technology and Services"],
+  ["Technology; Information and Internet", "Internet"],
+  ["Advertising Services", "Marketing and Advertising"],
+  ["E-Learning Providers", "E-learning"],
+  ["Education", "Education Management", "Education Administration Programs"],
+  ["Primary and Secondary Education", "Primary/Secondary Education"],
+  ["Pharmaceutical Manufacturing", "Pharmaceuticals"],
+  ["Medical Equipment Manufacturing", "Medical Device"],
+  ["Wellness and Fitness Services", "Health; Wellness and Fitness"],
+  ["Transportation; Logistics; Supply Chain and Storage", "Logistics and Supply Chain"],
+  ["Truck Transportation", "Transportation/Trucking/Railroad"],
+  ["Freight and Package Transportation", "Package/Freight Delivery"],
+  ["Motor Vehicle Manufacturing", "Automotive"],
+  ["Food and Beverage Services", "Food and Beverages"],
+  ["Food and Beverage Manufacturing", "Food Production", "Food and Beverages"],
+  ["Retail Apparel and Fashion", "Apparel and Fashion"],
+  ["Personal Care Product Manufacturing", "Cosmetics"],
+  ["Entertainment Providers", "Entertainment"],
+  ["Media Production", "Media and Telecommunications"],
+  ["Biotechnology Research", "Biotechnology"],
+  ["Renewable Energy Power Generation", "Renewables and Environment"],
+  ["Oil and Gas", "Oil and Energy", "Oil; Gas; and Mining"],
+  ["Legal Services", "Law Practice"],
+  ["Business Consulting and Services", "Management Consulting"],
+  ["Human Resources Services", "Human Resources"],
+  ["Venture Capital and Private Equity Principals", "Venture Capital and Private Equity"],
+  ["Industrial Machinery Manufacturing", "Machinery", "Machinery Manufacturing"],
+  ["Computers and Electronics Manufacturing", "Electrical and Electronic Manufacturing", "Consumer Electronics"],
+  ["Computer Hardware Manufacturing", "Computer Hardware"],
+  ["Computer Networking Products", "Computer Networking"],
+  ["Semiconductor Manufacturing", "Semiconductors"],
+  ["Telecommunications", "Telecommunications Carriers"],
+  ["Wireless Services", "Wireless"],
+  ["Travel Arrangements", "Leisure; Travel and Tourism"],
+  ["Hotels and Motels", "Hospitality"],
+  ["Real Estate", "Commercial Real Estate", "Real Estate Agents and Brokers"],
+  ["Building Construction", "Construction"],
+  ["Civic and Social Organizations", "Civic and Social Organization"],
+  ["Non-profit Organizations", "Non-profit Organization Management"],
+  ["Political Organizations", "Political Organization"],
+  ["Government Relations Services", "Government Relations"],
+  ["Public Relations and Communications Services", "Public Relations and Communications"],
+  ["Veterinary Services", "Veterinary"],
+  ["Outsourcing and Offshoring Consulting", "Outsourcing/Offshoring"],
+  ["Plastics Manufacturing", "Plastics"],
+  ["Textile Manufacturing", "Textiles"],
+  ["Paper and Forest Product Manufacturing", "Paper and Forest Products"],
+  ["Packaging and Containers Manufacturing", "Packaging and Containers"],
+  ["Dairy Product Manufacturing", "Dairy"],
+  ["Tobacco Manufacturing", "Tobacco"],
+  ["Sporting Goods Manufacturing", "Sporting Goods"],
+  ["Spectator Sports", "Sports"],
+  ["Recreational Facilities", "Recreational Facilities and Services"],
+  ["Gambling Facilities and Casinos", "Gambling and Casinos"],
+  ["Museums; Historical Sites; and Zoos", "Museums and Institutions"],
+  ["Book and Periodical Publishing", "Publishing"],
+  ["Newspaper Publishing", "Newspapers"],
+  ["Online Audio and Video Media", "Online Media"],
+  ["Broadcast Media Production and Distribution", "Broadcast Media"],
+  ["Movies; Videos; and Sound", "Motion Pictures and Film"],
+  ["Printing Services", "Printing"],
+  ["Design Services", "Design"],
+  ["Airlines and Aviation", "Airlines/Aviation"],
+  ["Aviation and Aerospace Component Manufacturing", "Aviation and Aerospace"],
+  ["Defense and Space Manufacturing", "Defense and Space"],
+  ["Maritime Transportation", "Maritime"],
+  ["Warehousing and Storage", "Warehousing"],
+  ["Farming", "Farming; Ranching; Forestry"],
+  ["Ranching and Fisheries", "Ranching", "Fisheries", "Fishery"],
+  ["Wholesale Import and Export", "Import and Export"],
+  ["Glass; Ceramics and Concrete Manufacturing", "Glass; Ceramics and Concrete"],
+  ["Nanotechnology Research", "Nanotechnology"],
+  ["Mining", "Mining and Metals"],
+  ["Animation and Post-production", "Animation"],
+  ["Retail Luxury Goods and Jewelry", "Luxury Goods and Jewelry"],
+  ["Executive Offices", "Executive Office"],
+  ["Security and Investigations", "Security Guards and Patrol Services"],
+  ["Computer Games", "Mobile Games", "Mobile Gaming Apps"],
+];
+
+const EQUIVALENT_BY_NAME = (() => {
+  const known = new Set(STANDARD_INDUSTRIES.map((x) => x.toLowerCase()));
+  const m = new Map<string, string[]>();
+  for (const group of EQUIVALENT_INDUSTRIES) {
+    const names = Array.from(new Set(group.filter((x) => known.has(x.toLowerCase()))));
+    for (const n of names) m.set(n.toLowerCase(), Array.from(new Set([...(m.get(n.toLowerCase()) || []), ...names])));
+  }
+  return m;
+})();
+
+export function expandIndustries(names: string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (x: string) => { const k = x.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(x); } };
+  for (const n of names) add(n);
+  for (const n of names) for (const e of EQUIVALENT_BY_NAME.get(n.trim().toLowerCase()) || []) add(e);
+  return out;
+}

@@ -1,4 +1,5 @@
 import { connectDB } from "@/lib/mongodb";
+import { expandIndustries } from "@/lib/enterprise/industries";
 import { BuildAccount, BuildLead, BuildRun } from "@/lib/models/build-run";
 import TalAccount from "@/lib/models/tal-account";
 import ProjectAccount from "@/lib/models/project-account";
@@ -233,7 +234,7 @@ function icpBody(run: Run, companyName: string) {
   const body: Record<string, unknown> = {
     company_name: clientCompanyName(companyName),
     customer_profile: profile || (icp.industries || []).join(", "),
-    target_industry: withoutAny(icp.industries).length ? withoutAny(icp.industries) : ["Any"],
+    target_industry: withoutAny(icp.industries).length ? expandIndustries(withoutAny(icp.industries)) : ["Any"],
     role_groups: roleGroups(icp.titles),
   };
   if (icp.sizeMin) body.headcount_min = icp.sizeMin;
