@@ -5,7 +5,7 @@ import { CreditWallet } from "@/lib/models/reveal-credits";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { walletOf } from "@/lib/enterprise/reveal";
 import { addLot, setBillingAllowance, setCalendarAllowance } from "@/lib/enterprise/wallet";
-import { CREDIT_PACK, PAID_TIERS, PLAN_TIERS, type TierKey } from "@/lib/enterprise/pricing";
+import { CREDIT_PACK, CREDIT_PACKS, PAID_TIERS, PLAN_TIERS, type TierKey } from "@/lib/enterprise/pricing";
 import { BILLING_CURRENCY } from "@/lib/billing/currency";
 import { sellerFor } from "@/lib/billing/seller";
 import { cleanGstin, isGstin, stateFromGstin } from "@/lib/billing/gstin";
@@ -79,7 +79,7 @@ export function paymentOut(p: PaymentDoc) {
   };
 }
 
-const CATALOG_VERSION = "catalog:harvin-2026-11-24";
+const CATALOG_VERSION = "catalog:harvin-2026-11-27";
 let catalogReady: Promise<void> | null = null;
 
 export function ensureCatalog(): Promise<void> {
@@ -96,8 +96,8 @@ async function syncCatalog() {
   ].map((p) => ({ ...p, description: t.blurb, features: t.inclusions, highlight: !!t.highlight, seats: 0, active: true })));
   for (const p of plans) await BillingPlan.updateOne({ id: p.id }, { $set: p, $setOnInsert: { rzpPlans: [] } }, { upsert: true });
   await BillingPlan.updateMany({ id: { $nin: plans.map((p) => p.id) } }, { $set: { active: false } });
-  await CreditPack.updateOne({ id: CREDIT_PACK.id }, { $set: { name: CREDIT_PACK.name, credits: CREDIT_PACK.credits, price: CREDIT_PACK.priceUsd, months: CREDIT_PACK.months, active: true, sort: 0 } }, { upsert: true });
-  await CreditPack.updateMany({ id: { $ne: CREDIT_PACK.id } }, { $set: { active: false } });
+  for (const [i, k] of CREDIT_PACKS.entries()) await CreditPack.updateOne({ id: k.id }, { $set: { name: k.name, credits: k.credits, price: k.priceUsd, months: k.months, active: true, sort: i } }, { upsert: true });
+  await CreditPack.updateMany({ id: { $nin: CREDIT_PACKS.map((k) => k.id) } }, { $set: { active: false } });
   await BillingEvent.create({ eventId: CATALOG_VERSION, type: "catalog", mode: "" }).catch(() => null);
 }
 

@@ -305,18 +305,30 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
         <p className="mt-4 rounded-xl border border-dashed border-slate-300 px-5 py-8 text-center text-[13.5px] text-slate-500">No credit packs are available right now.</p>
       ) : (
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {data.packs.map((p) => (
-            <section key={p.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-[var(--primary)]">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-light)] text-[var(--primary)]"><Coins size={17} /></span>
-              <p className="mt-4 text-[26px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">{p.credits.toLocaleString()}</p>
-              <p className="mt-1 text-[13px] text-slate-500">credits · last {p.months || 12} months</p>
-              {inr && p.chargePrice ? <p className="mt-0.5 text-[12px] text-slate-400 tabular-nums">{money(p.chargePrice, "INR")} at checkout</p> : null}
-              <button type="button" disabled={!canPay || !!busy} onClick={() => void buyPack(p)}
-                className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 text-[13.5px] font-semibold text-slate-900 transition hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:bg-transparent disabled:hover:text-slate-900">
-                {busy === `pack:${p.id}` && <Loader2 size={14} className="animate-spin" />}Buy · {money(p.price, cur)}
-              </button>
-            </section>
-          ))}
+          {data.packs.map((p) => {
+            const per = (x: Pack) => x.price / Math.max(1, x.credits);
+            const base = data.packs.reduce((m, x) => Math.max(m, per(x)), 0);
+            const save = base ? Math.round((1 - per(p) / base) * 100) : 0;
+            const best = data.packs.length > 1 && p.id === data.packs.reduce((a, x) => (per(x) < per(a) ? x : a)).id;
+            return (
+              <section key={p.id} className={cx("relative flex flex-col rounded-2xl border bg-white p-5 transition-colors hover:border-[var(--primary)]", best ? "border-[var(--primary)] ring-1 ring-[var(--primary)]" : "border-slate-200")}>
+                {best && <span className="absolute -top-2.5 left-5 rounded-full bg-[var(--primary)] px-2.5 py-0.5 text-[11px] font-semibold text-white">Best value</span>}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-light)] text-[var(--primary)]"><Coins size={17} /></span>
+                  {save > 0 && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-700">Save {save}%</span>}
+                </div>
+                <p className="mt-4 text-[26px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">{p.credits.toLocaleString()}</p>
+                <p className="mt-1 text-[13px] text-slate-500">credits · last {p.months || 12} months</p>
+                <p className="mt-3 text-[12.5px] text-slate-500 tabular-nums">{money(per(p) * 1000, cur)} per 1,000 credits</p>
+                {inr && p.chargePrice ? <p className="mt-0.5 text-[12px] text-slate-400 tabular-nums">{money(p.chargePrice, "INR")} at checkout</p> : null}
+                <span className="min-h-5 flex-1" />
+                <button type="button" disabled={!canPay || !!busy} onClick={() => void buyPack(p)}
+                  className={cx("inline-flex h-10 items-center justify-center gap-2 rounded-xl border text-[13.5px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40", best ? "border-[var(--primary)] bg-[var(--primary)] text-white hover:opacity-90" : "border-slate-300 text-slate-900 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white disabled:hover:border-slate-300 disabled:hover:bg-transparent disabled:hover:text-slate-900")}>
+                  {busy === `pack:${p.id}` && <Loader2 size={14} className="animate-spin" />}Buy · {money(p.price, cur)}
+                </button>
+              </section>
+            );
+          })}
         </div>
       )}
 

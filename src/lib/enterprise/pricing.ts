@@ -26,6 +26,13 @@ export const FREE_PLAN = { credits: 250, previewAccounts: PREVIEW_COMPANIES, fre
 
 export const CREDIT_PACK = { id: "pack_2500", name: "2,500 credits", credits: 2_500, priceUsd: 59, months: 12 } as const;
 
+export const CREDIT_PACKS = [
+  CREDIT_PACK,
+  { id: "pack_5000", name: "5,000 credits", credits: 5_000, priceUsd: 109, months: 12 },
+  { id: "pack_10000", name: "10,000 credits", credits: 10_000, priceUsd: 199, months: 12 },
+  { id: "pack_25000", name: "25,000 credits", credits: 25_000, priceUsd: 449, months: 12 },
+] as const;
+
 export type TierKey = "free" | "starter" | "growth" | "enterprise";
 
 export type Feature =
@@ -95,7 +102,8 @@ export const FEATURE_LABEL: Record<Feature, string> = {
 
 export const CREDIT_RULES_TEXT = [
   `Finding companies and decision-makers is free: up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and up to ${MAX_LEADS_PER_COMPANY} on paid plans.`,
-  `Company Fit scoring is optional and uses ${SCORING_RATE_TEXT} (for example 5 credits for 100 companies, 46 for 1,000). A standard research field (category, business model, funding, tech stack) uses ${CREDIT_RATES.standardField} per company, and a deep-research field (store count, monthly active users, location count) ${CREDIT_RATES.deepField}. Industry, employee size, annual revenue, headquarters and country are filled for free.`,
+  `Company Fit scoring is optional and uses 1 credit for every ${CREDIT_RATES.companiesPerScoringCredit} companies scored.`,
+  `A standard research field (category, business model, funding, tech stack) uses ${creditsLabel(CREDIT_RATES.standardField)} per company and a deep-research field (store count, monthly active users, location count) ${creditsLabel(CREDIT_RATES.deepField)}. Industry, employee size, annual revenue, headquarters and country are free.`,
   `A work email found uses ${creditsLabel(CREDIT_RATES.verifiedEmail)} and a phone number ${creditsLabel(CREDIT_RATES.phone)}, only when found. Invalid contacts are refunded automatically.`,
   `Researched companies, and people with a revealed email or phone, export free. A person exported without a revealed contact uses ${CREDIT_RATES.leadExport} credit, once. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,
   "Monthly plan credits roll over for one month, then expire. Annual plans receive all credits up front. Credit packs last 12 months.",

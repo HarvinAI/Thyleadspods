@@ -7,7 +7,7 @@ import { useCompanyContext } from "@/components/enterprise/data-building/company
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, Gauge, Loader2, RotateCw, Play, Plus, Search, Square, UserCog, Users, X,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, Gauge, Loader2, RotateCw, Play, Search, Square, UserCog, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { CellLoading } from "@/components/enterprise/cell-loading";
@@ -671,7 +671,6 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   const [tick, setTick] = useState(0);
   const [showProgress, setShowProgress] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [findingMore, setFindingMore] = useState(false);
   const [resuming, setResuming] = useState(false);
   useEffect(() => {
     let off = false;
@@ -702,15 +701,6 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
     if (r?.ok) { ctx.refresh(); setTick((x) => x + 1); }
   }
 
-  async function findMore() {
-    setFindingMore(true);
-    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "findMore", id }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => ({})) : {};
-    setFindingMore(false);
-    ctx.say(!!r?.ok, j.message || j.error || "Couldn't start. Try again.");
-    if (r?.ok) { ctx.refresh(); setTick((x) => x + 1); }
-  }
-
   const running = run ? live(run.status) : false;
   const finding = running && (run?.followUp?.length || 0) > 0 ? new Set(run!.followUp) : null;
   return (
@@ -730,12 +720,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
             </div>
             <div className="flex items-center gap-2">
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
-              {!running && run.status !== "cancelled" && (run.discover && !run.discover.exhausted ? (
-                <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
-                  title="Find more companies that match this Target Profile. Companies already in this list are skipped.">
-                  Find more accounts
-                </Btn>
-              ) : (run.profileId || run.journey === "generate") ? (
+              {!running && run.status !== "cancelled" && (run.discover && !run.discover.exhausted ? null : (run.profileId || run.journey === "generate") ? (
                 <Btn variant="primary" onClick={() => ctx.go("overview", { mode: "generate", from: run.id })} icon={<RotateCw size={15} />}
                   title="Start a new list with the same Target Profile. Companies already found are skipped.">
                   Rerun to find more

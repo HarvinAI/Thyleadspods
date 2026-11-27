@@ -468,7 +468,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
                   ] as const).map((o) => {
                     const active = scoreAccounts === o.on;
                     return (
-                      <button key={o.title} type="button" role="radio" aria-checked={active} onClick={() => setScoreAccounts(o.on)}
+                      <button key={o.title} type="button" role="radio" aria-checked={active} onClick={() => setScoreAccounts(o.on && !active)}
                         className={cx("relative text-left rounded-xl border-2 p-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/40",
                           active ? "border-[#C94C1E] bg-[#C94C1E]/[0.05]" : "border-slate-200 bg-white hover:border-slate-300")}>
                         <span className="flex items-center gap-2.5">

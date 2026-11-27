@@ -1,5 +1,5 @@
 import type { Audience } from "@/lib/support/core";
-import { CREDIT_PACK, CREDIT_RATES, CREDIT_RULES_TEXT, FREE_PLAN, PAID_TIERS, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
+import { CREDIT_PACKS, CREDIT_RATES, CREDIT_RULES_TEXT, FREE_PLAN, PAID_TIERS, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
 
 export type Place = { label: string; href: string; what: string };
 
@@ -74,7 +74,7 @@ export function placesFor(a: Audience): Place[] {
 
 export const FACTS = `
 - Credits: one shared balance for the whole team. ${CREDIT_RULES_TEXT.join(" ")} Data you already bought can be reused and re-exported free. Calling (the dialer) is billed separately from credits.
-- Creating a list from scratch finds companies that match the Target Profile, up to 1,000 per batch (click Find more accounts for another batch), and scores each one. It stops when the team runs out of credits. Lists from the same Target Profile never repeat companies. If a list stops before it finishes it is saved as a Draft; open it and click Resume.
+- Creating a list from scratch finds companies that match the Target Profile, up to 1,000 per batch (click Rerun to find more for another batch), and scores each one. It stops when the team runs out of credits. Lists from the same Target Profile never repeat companies. If a list stops before it finishes it is saved as a Draft; open it and click Resume.
 - Builds run in the background; you can leave the page. Results appear under Data Building > Lists.
 - Job titles are searched in rank order. If a company has nobody with a title, Harvin finds the closest person who handles that job (e.g. a CTO or VP Engineering for Head of Technology).
 - "Not scored" means no fit score yet; "Not available" means Harvin found nothing for that field.
@@ -85,7 +85,7 @@ export const FACTS = `
 - To get LinkedIn details (headline, past company, education, job change) for an older build, open it and click Get LinkedIn details.
 - Calls with the Harvin team are requested by raising a ticket (Request a call). The team emails a meeting link to the user's login email and posts it on the ticket.
 - Plans: Free (${FREE_PLAN.credits} credits once, ${PREVIEW_COMPANIES} companies previewed per search, ${FREE_PLAN.freeReveals} free contact reveals, 1 seat, no export); ${PAID_TIERS.map((t) => `${t.name} at $${t.monthlyUsd}/month, or $${t.annualUsd}/month billed yearly, with ${(t.credits || 0).toLocaleString()} credits a month`).join("; ")}; and Enterprise (talk to sales). Every paid plan has unlimited seats. Growth adds 3 Company Profiles, Enrich Column and Signals. Annual plans get all credits up front.
-- Plans and credit packs are bought from Account & Billing (sidebar) > Manage Subscription (SDR head only). Monthly plan credits roll over for one month, then expire. Credit packs (${CREDIT_PACK.credits.toLocaleString()} credits for $${CREDIT_PACK.priceUsd}) are for paid plans and last ${CREDIT_PACK.months} months. Plan changes apply from the next billing date; cancelling moves the workspace to Free at the end of the period.
+- Plans and credit packs are bought from Account & Billing (sidebar) > Manage Subscription (SDR head only). Monthly plan credits roll over for one month, then expire. Credit packs (${CREDIT_PACKS.map((k) => `${k.credits.toLocaleString()} credits for $${k.priceUsd}`).join(", ")}) are for paid plans and last ${CREDIT_PACKS[0].months} months. Plan changes apply from the next billing date; cancelling moves the workspace to Free at the end of the period.
 - Tickets (Request a call, Report a problem, Billing) are tracked in the Tickets tab of this chat window.
 - Never mention Smartlead, Instantly, Apollo, Blitz or other vendors by name; Harvin does it in-house.
 `;

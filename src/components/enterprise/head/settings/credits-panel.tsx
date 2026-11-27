@@ -37,7 +37,7 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><Coins size={17} className="text-[#C94C1E]" /> Credits &amp; reveals</h3>
-          <p className="text-[12.5px] text-slate-500 mt-0.5">{CREDIT_RULES_TEXT.join(" ")}</p>
+          <ul className="mt-1.5 max-w-[760px] list-disc space-y-1 pl-4 text-[12.5px] leading-relaxed text-slate-500 marker:text-slate-300">{CREDIT_RULES_TEXT.map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
         <div className="text-right">
           <p className="text-[26px] leading-none font-bold text-slate-900 tabular-nums">{w.teamBalance.toLocaleString()}</p>
