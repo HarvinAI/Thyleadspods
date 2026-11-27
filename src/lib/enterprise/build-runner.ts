@@ -1355,6 +1355,18 @@ async function reopenPausedLeadSearches() {
   }
 }
 
+const STOPPED = ["draft", "cancelled", "error"];
+
+function settleStopped<S extends Stage, T extends Task>(doc: { status: string; stages: S[]; tasks?: T[] }, before: number, keep: Set<StageKey> = new Set()): { stages: S[]; tasks: T[] } {
+  const tasks = doc.tasks || [];
+  if (!STOPPED.includes(doc.status)) return { stages: doc.stages, tasks };
+  const stages = doc.stages.map((st, i) => (i < before && !keep.has(st.key) && st.status !== "done" && st.status !== "skipped"
+    ? { ...st, status: (st.key === "discover" ? "done" : "skipped") as Stage["status"], detail: st.key === "discover" ? "Stopped by you" : "Skipped: the list was stopped", endedAt: st.endedAt || new Date() }
+    : st));
+  const open = new Set<Task["kind"]>(["fresh", "extras", "mau"]);
+  return { stages, tasks: tasks.map((t) => (open.has(t.kind) && (t.status === "pending" || t.status === "running") ? { ...t, status: "done" as const, error: "stopped", endedAt: new Date() } : t)) };
+}
+
 export async function requestLeads(runId: string, domains: string[]): Promise<{ ok: boolean; queued: number; error?: string }> {
   await connectDB();
   const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
@@ -1367,8 +1379,9 @@ export async function requestLeads(runId: string, domains: string[]): Promise<{ 
     await BuildRun.updateOne({ id: runId }, { $addToSet: { queuedLeads: { $each: want } } });
     return { ok: true, queued: want.length };
   }
-  const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
-  const pending = (doc.tasks || []).filter((t) => !(t.kind === "leads" && (t.status === "pending" || t.status === "running")));
+  const settled = settleStopped(doc, order);
+  const stages = settled.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+  const pending = settled.tasks.filter((t) => !(t.kind === "leads" && (t.status === "pending" || t.status === "running")));
   const fresh = chunks(want, CHUNK).map((c) => ({ id: uid(), kind: "leads" as const, domains: c, jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }));
   await BuildAccount.updateMany({ runId, domain: { $in: want } }, { $set: { leadSearched: false } });
   await BuildRun.updateOne({ id: runId }, { $set: { stages, tasks: [...pending, ...fresh], status: "running", leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null, followUp: want, "counts.creditsShort": 0, "counts.leadsShort": 0, "counts.premiumShort": 0 } });
@@ -1460,8 +1473,9 @@ export async function requestProfiles(runId: string): Promise<{ ok: boolean; err
   const pf = doc.profileFields?.leads?.length || doc.profileFields?.accounts?.length ? doc.profileFields : {
     leads: LEAD_FIELDS.filter((f) => f.profile).map((f) => f.key), accounts: ACCOUNT_FIELDS.filter((f) => f.profile).map((f) => f.key),
   };
-  const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
-  const tasks = (doc.tasks || []).filter((t) => t.kind !== "profiles" && t.kind !== "company_profiles");
+  const settled = settleStopped(doc, order);
+  const stages = settled.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+  const tasks = settled.tasks.filter((t) => t.kind !== "profiles" && t.kind !== "company_profiles");
   await BuildRun.updateOne({ id: runId }, { $set: { stages, tasks, profileFields: pf, status: "running", message: "", finishedAt: null, followUp: ["__profiles__"], "counts.profilesRead": 0, "counts.companiesRead": 0 } });
   return { ok: true };
 }
@@ -1483,11 +1497,12 @@ export async function requestColumns(runId: string, keys: string[], only: string
   if (fresh.includes("mau")) for (const c of chunks(domains, CHUNK)) tasks.push(task("mau", c));
   if (fresh.some((k) => k !== "mau")) for (const c of chunks(domains, RESEARCH_CHUNK)) tasks.push(task("extras", c));
   const rerun = new Set<StageKey>(["extras", "fill", "prepare", ...(doc.journey === "generate" ? ["score" as const] : [])]);
-  const stages = doc.stages.map((s) => (rerun.has(s.key) ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
+  const settled = settleStopped(doc, doc.stages.length, rerun);
+  const stages = settled.stages.map((s) => (rerun.has(s.key) ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
   await BuildAccount.updateMany({ runId, tried: { $exists: false } }, { $set: { tried: current.filter((k) => ENRICH_COLUMN_KEYS.includes(k)) } });
   if (only) await BuildAccount.updateMany({ runId, domain: { $in: domains } }, { $pull: { tried: { $in: fresh } } });
   const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
-    $set: { "fields.accounts": Array.from(new Set([...current, ...fresh])), stages, tasks: [...(doc.tasks || []), ...tasks], status: "running", message: "", finishedAt: null, leaseUntil: null, "counts.creditsShort": 0, "counts.premiumShort": 0 },
+    $set: { "fields.accounts": Array.from(new Set([...current, ...fresh])), stages, tasks: [...settled.tasks, ...tasks], status: "running", message: "", finishedAt: null, leaseUntil: null, "counts.creditsShort": 0, "counts.premiumShort": 0 },
   });
   if (r.modifiedCount !== 1) return { ok: false, accounts: 0, columns: [], error: "This list is already being updated." };
   return { ok: true, accounts: domains.length, columns: fresh };

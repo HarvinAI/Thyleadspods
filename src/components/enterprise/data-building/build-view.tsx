@@ -89,7 +89,7 @@ function ProgressStrip({ run, onCancel, cancelling, showSteps, onToggleSteps }: 
           <p className="text-[13.5px] font-semibold text-slate-900 truncate">{run.status === "queued" ? "Queued" : current ? `Step ${Math.min(run.stages.length, done + 1)} of ${run.stages.length}: ${current.label}` : "Finishing up"}<span className="ml-2 font-medium text-slate-500 tabular-nums">{pct}%</span></p>
           {current?.detail && <p className="text-[12px] text-slate-500 truncate">{current.detail}</p>}
         </div>
-        <span className="text-[12px] text-slate-500">Accounts appear below when ready</span>
+        <span className="text-[12px] text-slate-500">{current?.key === "find_leads" || current?.key === "enrich_leads" ? "People appear below as they're found" : "Accounts appear below when ready"}</span>
         <button type="button" onClick={onToggleSteps} className="h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">{showSteps ? "Hide steps" : "Show steps"}</button>
         <button type="button" onClick={onCancel} disabled={cancelling} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Square size={12} />Stop</button>
       </div>
@@ -739,8 +739,8 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
               ) : null)}
             </div>
           </div>
-          {running && !finding && <ProgressStrip run={run} onCancel={cancel} cancelling={cancelling} showSteps={showProgress} onToggleSteps={() => setShowProgress((s) => !s)} />}
-          {running && !finding && showProgress && <div className="mb-6"><Progress run={run} onCancel={cancel} cancelling={cancelling} /></div>}
+          {running && <ProgressStrip run={run} onCancel={cancel} cancelling={cancelling} showSteps={showProgress} onToggleSteps={() => setShowProgress((s) => !s)} />}
+          {running && showProgress && <div className="mb-6"><Progress run={run} onCancel={cancel} cancelling={cancelling} /></div>}
           {finding?.has("__profiles__") && <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-[13px] text-indigo-800 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading LinkedIn profiles. Person and company details appear below as they arrive.</p>}
           {!running && (run.status === "draft" || run.status === "cancelled" || run.status === "error") && (
             <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
