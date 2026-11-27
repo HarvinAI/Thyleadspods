@@ -1,3 +1,4 @@
+import { gzipSync, gunzipSync } from "node:zlib";
 import { connectDB } from "@/lib/mongodb";
 import { expandIndustries } from "@/lib/enterprise/industries";
 import { BuildAccount, BuildLead, BuildRun } from "@/lib/models/build-run";
@@ -186,6 +187,11 @@ const SONNET_RESEARCH = new Set(["store_count", "funding_stage", "location_count
 const GEMINI_RESEARCH: Record<string, string> = { business_type: "gemini-3.5-flash-lite", funding_stage: "gemini-3.8-flash" };
 const cleanValue = (v: unknown) => (v == null ? "" : String(v).replace(/<\/?cite\b[^>]*>/gi, "").replace(/\s+/g, " ").trim());
 const uid = () => Math.random().toString(36).slice(2, 10);
+
+type PackedState = { z: string };
+const isPacked = (v: unknown): v is PackedState => !!v && typeof v === "object" && typeof (v as PackedState).z === "string";
+const packState = (v: Record<string, unknown> | null | undefined): PackedState | null => (v ? (isPacked(v) ? v : { z: gzipSync(Buffer.from(JSON.stringify(v))).toString("base64") }) : null);
+const unpackState = (v: unknown): Record<string, unknown> | null => (isPacked(v) ? JSON.parse(gunzipSync(Buffer.from(v.z, "base64")).toString()) as Record<string, unknown> : (v as Record<string, unknown> | null) || null);
 const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const nameKey = (s: string) => String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z\s]/g, " ").replace(/\b(dr|mr|mrs|ms|jr|sr)\b/g, " ").replace(/\s+/g, " ").trim();
 
@@ -739,7 +745,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
         ...icp, limit, min_score: MIN_SCORE, exclude_domains: known,
         ...(run.scoring ? {} : { score_top: Math.max(0, HIDDEN_RANK_COMPANIES - (run.counts.ranked || 0)) }),
         ...(withoutAny(run.icp.locations).length ? { company_countries: withoutAny(run.icp.locations) } : {}),
-        ...(run.discoverState ? { state: run.discoverState } : {}),
+        ...(run.discoverState ? { state: unpackState(run.discoverState) } : {}),
       },
     };
   }
@@ -1062,12 +1068,14 @@ async function applyExclusions(run: Run) {
 }
 
 async function fill(run: Run) {
+  run.counts.sheetFull = 0;
   const accts = (await BuildAccount.find({ runId: run.id, excluded: "" }).lean<AcctDoc[]>()).map(fixAcct);
   const enrichedAccts = accts.filter((a) => a.source === "discovered" || Object.keys(a.enriched || {}).length > 0 || Object.keys(a.estimated || {}).length > 0);
   let fieldsFilled = 0;
   for (const a of accts) fieldsFilled += new Set([...Object.keys(a.enriched || {}), ...Object.keys(a.estimated || {})]).size;
+  const sheetFull = (e: unknown) => /BSONObj size|BSONObjectTooLarge|document is larger than|exceeds maximum document size/i.test(e instanceof Error ? e.message : String(e));
   if (enrichedAccts.length) {
-    await mergeAccounts(run.projectId, enrichedAccts.map((a) => ({ domain: a.domain, company: a.name, fields: { ...(a.source === "discovered" ? a.input : {}), ...(a.estimated || {}), ...a.enriched } })), customAsFields(run));
+    await mergeAccounts(run.projectId, enrichedAccts.map((a) => ({ domain: a.domain, company: a.name, fields: { ...(a.source === "discovered" ? a.input : {}), ...(a.estimated || {}), ...a.enriched } })), customAsFields(run)).catch((e) => { if (!sheetFull(e)) throw e; run.counts.sheetFull = 1; return { added: 0, updated: 0, filled: 0 }; });
   }
   const excludedDomains = new Set((await BuildAccount.find({ runId: run.id, excluded: { $ne: "" } }).select("domain").lean<Array<{ domain: string }>>()).map((x) => x.domain));
   const found = (await BuildLead.find({ runId: run.id, source: "found" }).lean<LeadDoc[]>()).map(fixLead);
@@ -1076,7 +1084,7 @@ async function fill(run: Run) {
     ...found.filter((l) => !excludedDomains.has(l.accountDomain)).map((l) => ({ fields: { ...l.input, ...l.enriched } })),
     ...fixed.map((l) => ({ fields: { ...l.input, ...l.enriched } })),
   ];
-  if (leadRows.length) await mergeLeads(run.projectId, leadRows, leadExtraFields(run));
+  if (leadRows.length) await mergeLeads(run.projectId, leadRows, leadExtraFields(run)).catch((e) => { if (!sheetFull(e)) throw e; run.counts.sheetFull = 1; });
   run.counts.fieldsFilled = fieldsFilled;
   return { accounts: enrichedAccts.length, fieldsFilled, leads: leadRows.length };
 }
@@ -1137,7 +1145,8 @@ async function finish(run: Run) {
     : waiting > 0 ? `Lead search for ${waiting.toLocaleString()} account${waiting === 1 ? "" : "s"} could not run because the lead provider's limit was reached. Run the build again to find them.` : "";
   const premiumShort = (run.counts.premiumShort || 0) + (run.counts.creditsShort || 0);
   const credits = premiumShort ? await shortMessageFor(run, premiumShort) : "";
-  await save(run, { followUp: [], finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || (failed ? `${failed.toLocaleString()} research step${failed === 1 ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.` : empty) });
+  const full = run.counts.sheetFull ? "Everything is saved in this list, but your workspace's account sheet has reached its size limit, so these companies weren't copied to the Accounts tab." : "";
+  await save(run, { followUp: [], finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || full || (failed ? `${failed.toLocaleString()} research step${failed === 1 ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.` : empty) });
   await DataBuildingActivity.create({
     companyId: run.companyId, projectIds: [run.projectId], kind: "generate", actor: run.actor, actorName: run.actorName,
     title: run.journey === "enrich" ? `Enrichment finished: ${run.name}` : `Accounts generated: ${run.name}`,
@@ -1201,7 +1210,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     run.discoverState = (sum.discover_state as Record<string, unknown> | undefined) || null;
     run.discoverExhausted = !!sum.exhausted || Number(sum.companies_found || 0) === 0;
     run.discoverTotal = Math.max(run.discoverTotal || 0, Number(sum.total_matches || 0));
-    await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: run.discoverState, discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
+    await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: packState(run.discoverState), discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
   }
   await applyResults(run, t, res.json.results || [], res.json.companies || []);
   if (t.kind === "fresh" && !run.discoverExhausted && (run.batches || 1) < MAX_DISCOVER_BATCHES && await keepDiscovering(run)) {
@@ -1231,6 +1240,7 @@ export async function advance(runId: string): Promise<void> {
     { new: true },
   ).lean<Run | null>();
   if (!doc) return;
+  if (doc.discoverState && !isPacked(doc.discoverState)) await BuildRun.updateOne({ id: runId }, { $set: { discoverState: packState(doc.discoverState) } });
   const heartbeat = setInterval(() => {
     void BuildRun.updateOne({ id: runId, leaseUntil: { $ne: null } }, { $set: { leaseUntil: new Date(Date.now() + LEASE_MS) } }).catch(() => undefined);
   }, 30_000);
