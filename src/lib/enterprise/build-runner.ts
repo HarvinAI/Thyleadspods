@@ -261,11 +261,11 @@ async function companyMeta(companyId: string, ctx?: Ctx) {
   return { name: c?.name || "", domain: normalizeDomain(c?.domain || "") };
 }
 
-function applyCompany(a: AcctDoc, c: LeadgenCompany, run?: Run) {
+function applyCompany(a: AcctDoc, c: LeadgenCompany, run?: Run, scoreNow = false) {
   const has = (k: string) => (run ? !wantAcct(run, k) : false) || String(a.input[k] || a.enriched[k] || "").trim().length > 0;
-  if (run && !run.scoring && run.journey === "generate") {
+  if (run && !run.scoring && !scoreNow && run.journey === "generate") {
     if (typeof c.score === "number") a.rank = Math.round(c.score);
-  } else if (!run || run.scoring) {
+  } else if (!run || run.scoring || scoreNow) {
     if (typeof c.score === "number") a.score = Math.round(c.score);
     if (c.confidence) a.confidence = String(c.confidence);
     if (c.reason) a.reason = String(c.reason);
@@ -942,7 +942,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const d = normalizeDomain(c.domain || "");
     const a = byDomain.get(d);
     if (!a || isJunkDomain(d)) continue;
-    if (t.kind === "score") applyCompany(a, c, run);
+    if (t.kind === "score") applyCompany(a, c, run, true);
     else {
       if (c.contact_status === BLOCKED) blocked.add(d); else a.leadSearched = true;
       if (c.contact_status) a.contactStatus = c.contact_status;
@@ -1318,7 +1318,7 @@ export async function advance(runId: string): Promise<void> {
       setStage(run, "score", "running"); await save(run);
       if (run.journey === "generate") await fill(run);
       const n = await recordScores(run);
-      setStage(run, "score", "done", run.scoring ? `${(run.counts.passed || 0).toLocaleString()} of ${n.toLocaleString()} accounts are a high fit` : "Scoring was turned off");
+      setStage(run, "score", "done", run.scoring ? `${(run.counts.passed || 0).toLocaleString()} of ${n.toLocaleString()} accounts are a high fit` : (run.counts.scored || 0) > 0 ? `${(run.counts.scored || 0).toLocaleString()} accounts scored, ${(run.counts.passed || 0).toLocaleString()} a high fit` : "Scoring was turned off");
       await save(run); return;
     }
     if (stage.key === "prepare") { await finish(run); return; }
@@ -1422,28 +1422,27 @@ export async function resumeRun(runId: string): Promise<{ ok: boolean; error?: s
   return r.modifiedCount === 1 ? { ok: true } : { ok: false, error: "This list is already running." };
 }
 
-export async function scoreRun(runId: string): Promise<{ ok: boolean; error?: string; accounts?: number }> {
+export async function scoreRun(runId: string, only: string[] | null = null): Promise<{ ok: boolean; error?: string; accounts?: number }> {
   await connectDB();
   const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
   if (!doc) return { ok: false, error: "List not found" };
   if (doc.journey !== "generate") return { ok: false, error: "Only new lists can be scored here." };
-  if (doc.scoring) return { ok: false, error: "This list is already scored." };
-  if (!["done", "partial"].includes(doc.status)) return { ok: false, error: "Wait for the list to finish, then score it." };
-  const domains = (await BuildAccount.find({ runId, excluded: "" }).sort({ rank: -1, name: 1 }).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
-  if (domains.length === 0) return { ok: false, error: "This list has no accounts to score." };
-  if (!(await isFreePlan(doc.companyId)) && (await walletOf(doc.companyId, doc.actor || "")).balance < scoringCredits(Math.min(domains.length, CREDIT_RATES.companiesPerScoringCredit))) {
-    return { ok: false, error: "You need credits to score this list. Add credits, then try again." };
+  if (doc.status === "queued" || doc.status === "running") return { ok: false, error: "This list is still running. Score it when it finishes or after you stop it." };
+  const pick = only ? only.map((d) => normalizeDomain(d)).filter(Boolean) : null;
+  const domains = (await BuildAccount.find({ runId, excluded: "", score: null, ...(pick ? { domain: { $in: pick } } : {}) }).sort({ rank: -1, name: 1 }).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
+  if (domains.length === 0) return { ok: false, error: pick ? "Those accounts are already scored." : "Every account in this list is already scored." };
+  if (!(await isFreePlan(doc.companyId)) && (await walletOf(doc.companyId, doc.actor || "")).balance < 1) {
+    return { ok: false, error: "You need credits to score accounts. Add credits, then try again." };
   }
   const fresh = (key: StageKey, label: string) => ({ key, label, status: "pending" as const, detail: "", startedAt: null, endedAt: null });
-  const kept = (doc.stages || []).filter((st) => st.key !== "enrich_accounts");
-  const at = kept.findIndex((st) => st.key === "score");
-  const tail = [fresh("enrich_accounts", "Scoring every account against your Target Profile"), fresh("score", "Scoring the results"), fresh("prepare", "Preparing the final results")];
-  const stages = [...(at >= 0 ? kept.slice(0, at) : kept.filter((st) => st.key !== "prepare")), ...tail];
-  const tasks = [...(doc.tasks || []), ...chunks(domains, CHUNK).map((c) => ({ id: uid(), kind: "score" as const, domains: c, jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }))];
-  const r = await BuildRun.updateOne({ id: runId, status: { $in: ["done", "partial"] }, scoring: { $ne: true } }, {
-    $set: { scoring: true, stages, tasks, status: "queued", message: "", finishedAt: null, leaseUntil: null, "counts.scored": 0 },
+  const settled = settleStopped(doc, doc.stages.length);
+  const kept = settled.stages.filter((st) => st.key !== "enrich_accounts" && st.key !== "score" && st.key !== "prepare");
+  const stages = [...kept, fresh("enrich_accounts", "Scoring the accounts against your Target Profile"), fresh("score", "Scoring the results"), fresh("prepare", "Preparing the final results")];
+  const tasks = [...settled.tasks, ...chunks(domains, CHUNK).map((c) => ({ id: uid(), kind: "score" as const, domains: c, jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }))];
+  const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
+    $set: { stages, tasks, status: "queued", message: "", finishedAt: null, leaseUntil: null, followUp: [], "counts.creditsShort": 0, "counts.researchShort": 0 },
   });
-  return r.modifiedCount === 1 ? { ok: true, accounts: domains.length } : { ok: false, error: "This list is already being scored." };
+  return r.modifiedCount === 1 ? { ok: true, accounts: domains.length } : { ok: false, error: "This list is already being updated." };
 }
 
 export async function retryFailed(runId: string): Promise<{ ok: boolean; steps: number; error?: string }> {

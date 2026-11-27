@@ -293,6 +293,18 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   }, [allCols, colPrefs]);
   const loadingKey = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per), ...(fParam ? { f: fParam } : {}), ...(sort ? { sort } : {}) }).toString();
   const c = data?.counts;
+  const showFit = run.scoring || (run.counts.scored || 0) > 0;
+  const canScore = run.journey === "generate" && !live(run.status);
+  const unscored = c?.review || 0;
+  const [scoring, setScoring] = useState(false);
+  async function scoreAccounts(domains: string[] | null) {
+    setScoring(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "score", id, ...(domains ? { domains } : {}) }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setScoring(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't start scoring. Try again.");
+    if (r?.ok) { setPicked(new Map()); onReopened(); }
+  }
   const leadsFound = run.counts.leadsFound || 0;
   const acctFiltered = !!debQ || !!fParam;
   const leadFiltered = Object.values(leadF).some(Boolean) || !!leadAfParam;
@@ -379,7 +391,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             <Search size={16} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={filter === "leads" ? "Search leads, titles or accounts…" : "Search accounts or domains…"} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
           </label>
-          {filter !== "leads" && run.scoring && (() => {
+          {filter !== "leads" && showFit && (() => {
             const fitVal = FIT_OPTIONS.some(([k]) => k === filter) ? filter : "all";
             const count: Record<string, number | undefined> = { all: c?.all, strong: c?.fit, medium: c?.medium, low: c?.low };
             return (
@@ -395,6 +407,12 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </button>
           )}
           <div className="ml-auto flex items-center gap-2 text-[12px] text-slate-500">
+            {filter !== "leads" && canScore && unscored > 0 && (
+              <Btn onClick={() => void scoreAccounts(null)} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
+                title="Give every unscored account in this list a 0–100 fit score and the reason it fits.">
+                Score all · {creditsLabel(scoringCredits(unscored))}
+              </Btn>
+            )}
             {filter !== "leads" && (
               <EnrichColumnsButton align="right" added={picked.size > 0 ? [] : allCols.filter((f) => f.inRun).map((f) => f.key)} accounts={picked.size > 0 ? picked.size : c?.all || 0} scope={picked.size > 0 ? `the ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} you selected` : "every account in this list"}
                 disabled={live(run.status)} disabledNote="This list is still being built. Add columns when it finishes." onEnrich={addColumns} />
@@ -445,7 +463,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && selectable.some((i) => picked.has(i.domain))}
                 onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) selectable.forEach((i) => n.delete(i.domain)); else selectable.forEach((i) => n.set(i.domain, i.leads.length)); return n; })} /></th>
               <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_var(--color-slate-200),inset_0_-1px_0_var(--color-slate-200)]" style={cw.colStyle("company")}><SortLabel label="Company" sortKey="name" sort={sort} onSort={sortBy} /><ColResizer {...cw.handle("company")} /></th>
-              {run.scoring && <th className="px-4 py-3" style={cw.colStyle("fit")}><SortLabel label="Fit" sortKey="score" sort={sort || "-score"} onSort={sortBy} numeric /><ColResizer {...cw.handle("fit")} /></th>}
+              {showFit && <th className="px-4 py-3" style={cw.colStyle("fit")}><SortLabel label="Fit" sortKey="score" sort={sort || "-score"} onSort={sortBy} numeric /><ColResizer {...cw.handle("fit")} /></th>}
               {fields.map((f) => <th key={f.key} className="px-4 py-3 whitespace-nowrap" style={cw.colStyle(f.key)}><SortLabel label={f.label} sortKey={f.key} sort={sort} onSort={sortBy} numeric={NUMERIC_FIELDS.has(f.key)} /><ColResizer {...cw.handle(f.key)} /></th>)}
               <th className="px-4 py-3" style={cw.colStyle("people")}>People<ColResizer {...cw.handle("people")} /></th>
               <th className="px-4 py-3" style={cw.colStyle("signals")}>Signals<ColResizer {...cw.handle("signals")} /></th>
@@ -461,7 +479,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                     <tr className={cx("group border-b border-slate-100 align-middle", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
                       <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-3", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}>{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
                       <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_var(--color-slate-200)]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} />{a.inTal && !DATA_BUILDING_ONLY && <span title="In Target List" className="inline-flex items-center h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">TAL</span>}{a.excluded && <span title={a.excluded} className="inline-flex items-center h-5 px-1.5 rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold shrink-0">Excluded</span>}</span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
-                      {run.scoring && <td className="px-4 py-3" style={cw.colStyle("fit")}><ScorePill n={a.score} reason={a.reason || ""} /></td>}
+                      {showFit && <td className="px-4 py-3" style={cw.colStyle("fit")}><ScorePill n={a.score} reason={a.reason || ""} /></td>}
                       {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} k={f.key} domain={a.domain} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-4 py-3" style={cw.colStyle("people")}>
                         {finding?.has(a.domain) && a.leads.length === 0 ? <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-indigo-50 text-indigo-700 text-[12.5px] font-semibold whitespace-nowrap"><Loader2 size={13} className="animate-spin" />Finding people…</span>
@@ -526,6 +544,8 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <EnrichCompanies actor={ctx.actor} label="Monitor signals" companies={Array.from(picked.keys()).map((d) => ({ domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} className="h-10 px-4 text-[13px]" />
               <WatchlistButton actor={ctx.actor} size="md" className="h-10 px-4 text-[13px] rounded-md" rows={Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} onDone={(text) => { setPicked(new Map()); ctx.say(true, text); }} />
               {DATA_BUILDING_ONLY && <Btn onClick={() => setAssign(Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d })))} icon={<UserCog size={15} />} className="h-10 px-4 text-[13px]">Assign</Btn>}
+              {canScore && <Btn onClick={() => void scoreAccounts(Array.from(picked.keys()))} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
+                title={`Score the selected accounts: ${creditsLabel(scoringCredits(picked.size))} at most. Accounts already scored are skipped.`}>Score ({picked.size.toLocaleString()})</Btn>}
               <Btn variant="primary" title="Finding leads is free" onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find leads ({picked.size.toLocaleString()})</Btn>
             </div>
           </div>
@@ -652,7 +672,6 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   const [showProgress, setShowProgress] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [findingMore, setFindingMore] = useState(false);
-  const [scoringList, setScoringList] = useState(false);
   const [resuming, setResuming] = useState(false);
   useEffect(() => {
     let off = false;
@@ -680,15 +699,6 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
     const j = r ? await r.json().catch(() => ({})) : {};
     setResuming(false);
     ctx.say(!!r?.ok, j.message || j.error || "Couldn't resume this list. Try again.");
-    if (r?.ok) { ctx.refresh(); setTick((x) => x + 1); }
-  }
-
-  async function scoreList() {
-    setScoringList(true);
-    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "score", id }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => ({})) : {};
-    setScoringList(false);
-    ctx.say(!!r?.ok, j.message || j.error || "Couldn't start scoring. Try again.");
     if (r?.ok) { ctx.refresh(); setTick((x) => x + 1); }
   }
 
@@ -720,12 +730,6 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
             </div>
             <div className="flex items-center gap-2">
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
-              {!running && run.journey === "generate" && !run.scoring && (run.status === "done" || run.status === "partial") && (run.counts.resultAccounts || 0) > 0 && (
-                <Btn onClick={() => void scoreList()} busy={scoringList} icon={<Gauge size={15} />}
-                  title="Give every account in this list a 0–100 fit score and the reason it fits.">
-                  Score accounts · {creditsLabel(scoringCredits(run.counts.resultAccounts || 0))}
-                </Btn>
-              )}
               {!running && run.status !== "cancelled" && (run.discover && !run.discover.exhausted ? (
                 <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
                   title="Find more companies that match this Target Profile. Companies already in this list are skipped.">

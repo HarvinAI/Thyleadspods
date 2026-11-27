@@ -858,7 +858,7 @@ async function handlePost(req: NextRequest) {
   }
 
   if (action === "score") {
-    const r = await scoreRun(id);
+    const r = await scoreRun(id, Array.isArray(body.domains) ? (body.domains as unknown[]).map(String).slice(0, 20000) : null);
     if (!r.ok) return bad(r.error || "Could not score this list.");
     runOnce(`build:${id}`, 1000, () => advance(id));
     return NextResponse.json({ ok: true, message: `Scoring ${(r.accounts || 0).toLocaleString()} accounts.` });
