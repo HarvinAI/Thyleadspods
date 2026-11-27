@@ -1,7 +1,7 @@
 "use client";
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
-import { FREE_LEADS_PER_COMPANY, scoringCredits } from "@/lib/enterprise/pricing";
+import { FREE_LEADS_PER_COMPANY, creditsLabel, scoringCredits } from "@/lib/enterprise/pricing";
 import { PeoplePerCompany, peopleCap } from "@/components/enterprise/data-building/people-per-company";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
@@ -723,7 +723,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
               {!running && run.journey === "generate" && !run.scoring && (run.status === "done" || run.status === "partial") && (run.counts.resultAccounts || 0) > 0 && (
                 <Btn onClick={() => void scoreList()} busy={scoringList} icon={<Gauge size={15} />}
                   title="Give every account in this list a 0–100 fit score and the reason it fits.">
-                  Score accounts · {scoringCredits(run.counts.resultAccounts || 0).toLocaleString()} credits
+                  Score accounts · {creditsLabel(scoringCredits(run.counts.resultAccounts || 0))}
                 </Btn>
               )}
               {!running && run.status !== "cancelled" && (run.discover && !run.discover.exhausted ? (

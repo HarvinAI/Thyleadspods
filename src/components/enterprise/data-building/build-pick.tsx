@@ -130,11 +130,11 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
       <div className="bg-white rounded-xl border border-slate-200 px-5 py-4 flex flex-wrap items-center gap-3">
         <span className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 grid place-items-center shrink-0"><CheckCircle2 size={18} /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14.5px] font-semibold text-slate-900">{(items || []).length.toLocaleString()} accounts scored · {fits.toLocaleString()} high fit{fits === 1 ? "" : "s"}</p>
+          <p className="text-[14.5px] font-semibold text-slate-900">{scored ? <>{(items || []).length.toLocaleString()} accounts scored · {fits.toLocaleString()} high fit{fits === 1 ? "" : "s"}</> : <>{(items || []).length.toLocaleString()} accounts found · best matches first</>}</p>
           <p className="text-[12.5px] text-slate-500">Select the companies to find people at. Harvin finds contacts at each one that match your job titles.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {fits > 0 && <button type="button" onClick={() => setPicked(new Set((items || []).filter((i) => i.passed).map((i) => i.domain)))} className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Select high fit ({fits})</button>}
+          {scored && fits > 0 && <button type="button" onClick={() => setPicked(new Set((items || []).filter((i) => i.passed).map((i) => i.domain)))} className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Select high fit ({fits})</button>}
           {[25, 50, 100].filter((n) => n < (items || []).length).map((n) => <button key={n} type="button" onClick={() => topN(n)} className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">Top {n}</button>)}
           {picked.size > 0 && <button type="button" onClick={() => setPicked(new Set())} className="h-9 px-3 rounded-lg text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
         </div>
