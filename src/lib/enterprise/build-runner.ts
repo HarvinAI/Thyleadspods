@@ -198,8 +198,16 @@ export function stagesFor(journey: "enrich" | "generate"): Stage[] {
   return (journey === "enrich" ? ENRICH_STAGES : GENERATE_STAGES).map((s) => ({ ...s, status: "pending", detail: "", startedAt: null, endedAt: null }));
 }
 
+const LIVE = ["queued", "running"];
+
+async function stillLive(runId: string): Promise<boolean> {
+  return !!(await BuildRun.exists({ id: runId, status: { $in: LIVE } }));
+}
+
 async function save(run: Run, extra: Record<string, unknown> = {}) {
-  await BuildRun.updateOne({ id: run.id }, { $set: { stages: run.stages, tasks: run.tasks, counts: run.counts, status: run.status, errors: run.errors.slice(-30), leadsBlocked: !!run.leadsBlocked, ...extra } });
+  const set = { stages: run.stages, tasks: run.tasks, counts: run.counts, status: run.status, errors: run.errors.slice(-30), leadsBlocked: !!run.leadsBlocked, ...extra };
+  const r = await BuildRun.updateOne({ id: run.id, status: { $in: LIVE } }, { $set: set });
+  if (r.matchedCount === 0) await BuildRun.updateOne({ id: run.id }, { $set: { counts: run.counts, errors: run.errors.slice(-30) } });
 }
 
 function setStage(run: Run, key: StageKey, status: Stage["status"], detail?: string) {
@@ -323,6 +331,7 @@ async function markTried(runId: string, domains: string[], keys: string[]) {
 const RESEARCH_KEY = "research";
 
 export async function keepDiscovering(run: Run): Promise<boolean> {
+  if (!(await stillLive(run.id))) return false;
   const found = run.counts.discovered || 0;
   if (await isFreePlan(run.companyId)) return found < FREE_PLAN.discoverAccounts;
   if (found >= BACKGROUND_TARGET + DISCOVER_BATCH * Math.max(0, (run.batchesRequested || 1) - 1)) return false;
@@ -1158,6 +1167,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     t.domains = keep;
     const spec = await taskBody(run, t, companyName);
     if (!spec) { t.status = "done"; t.endedAt = new Date(); return; }
+    if (!(await stillLive(run.id))) return;
     const r = await startFlow(spec.flow, spec.body);
     if (!r.jobId && r.busy) { t.progress = "Waiting for the data service to free up"; return; }
     t.attempts += 1;
@@ -1397,6 +1407,30 @@ export async function resumeRun(runId: string): Promise<{ ok: boolean; error?: s
     $set: { stages, tasks, status: "running", message: "", finishedAt: null, leaseUntil: null, leadsBlocked: false, "counts.creditsShort": 0, "counts.leadsShort": 0, "counts.premiumShort": 0 },
   });
   return r.modifiedCount === 1 ? { ok: true } : { ok: false, error: "This list is already running." };
+}
+
+export async function scoreRun(runId: string): Promise<{ ok: boolean; error?: string; accounts?: number }> {
+  await connectDB();
+  const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
+  if (!doc) return { ok: false, error: "List not found" };
+  if (doc.journey !== "generate") return { ok: false, error: "Only new lists can be scored here." };
+  if (doc.scoring) return { ok: false, error: "This list is already scored." };
+  if (!["done", "partial"].includes(doc.status)) return { ok: false, error: "Wait for the list to finish, then score it." };
+  const domains = (await BuildAccount.find({ runId, excluded: "" }).sort({ rank: -1, name: 1 }).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
+  if (domains.length === 0) return { ok: false, error: "This list has no accounts to score." };
+  if (!(await isFreePlan(doc.companyId)) && (await walletOf(doc.companyId, doc.actor || "")).balance < scoringCredits(Math.min(domains.length, CREDIT_RATES.companiesPerScoringCredit))) {
+    return { ok: false, error: "You need credits to score this list. Add credits, then try again." };
+  }
+  const fresh = (key: StageKey, label: string) => ({ key, label, status: "pending" as const, detail: "", startedAt: null, endedAt: null });
+  const kept = (doc.stages || []).filter((st) => st.key !== "enrich_accounts");
+  const at = kept.findIndex((st) => st.key === "score");
+  const tail = [fresh("enrich_accounts", "Scoring every account against your Target Profile"), fresh("score", "Scoring the results"), fresh("prepare", "Preparing the final results")];
+  const stages = [...(at >= 0 ? kept.slice(0, at) : kept.filter((st) => st.key !== "prepare")), ...tail];
+  const tasks = [...(doc.tasks || []), ...chunks(domains, CHUNK).map((c) => ({ id: uid(), kind: "score" as const, domains: c, jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }))];
+  const r = await BuildRun.updateOne({ id: runId, status: { $in: ["done", "partial"] }, scoring: { $ne: true } }, {
+    $set: { scoring: true, stages, tasks, status: "queued", message: "", finishedAt: null, leaseUntil: null, "counts.scored": 0 },
+  });
+  return r.modifiedCount === 1 ? { ok: true, accounts: domains.length } : { ok: false, error: "This list is already being scored." };
 }
 
 export async function retryFailed(runId: string): Promise<{ ok: boolean; steps: number; error?: string }> {

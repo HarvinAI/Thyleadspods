@@ -15,7 +15,8 @@ import { accountDemoScore, isMeaningfulValue } from "@/lib/account-score";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
 import { isDemoProject, demoAccountsList, demoNewsForDomain, demoAccountCampaigns } from "@/lib/thyleads/demo-data";
 import { normalizeDomain } from "@/lib/accounts-domain";
-import { BuildAccount } from "@/lib/models/build-run";
+import { BuildAccount, BuildRun } from "@/lib/models/build-run";
+import TalAccount from "@/lib/models/tal-account";
 import { runOnce, isRunning } from "@/lib/background-sync";
 import { getScanDb, normalizeScanDomain, scanSingleUrl } from "@/lib/techscan";
 import { techIconUrl } from "@/lib/techscan/tech-icons";
@@ -90,6 +91,8 @@ type DetailPayload = {
   editKeys?: Record<string, string>;
   pushTargets?: Array<{ localId: string; smartleadId: string; name: string; status: string }>;
   scores: { final: number | null; fit: number | null; intent: number | null; whyNow: number | null; reach: number | null; band: string; isDemo: boolean };
+  scoreSource?: { kind: string; label: string };
+  scoresByList?: Array<{ listId: string; list: string; score: number; reason: string }>;
   scoreReasons: Array<{ label: string; detail: string }>;
   leads: LeadRef[];
   accountLeads: AccountLead[];
@@ -184,7 +187,21 @@ export async function GET(req: NextRequest) {
   const leads = Array.isArray(account.leadList) ? account.leadList : [];
 
   const isDemo = !keys.finalScore;
-  const final = account.score ?? null;
+  const listId = (req.nextUrl.searchParams.get("list") || "").trim();
+  const [fromList, tal, listRows] = await Promise.all([
+    listId ? BuildRun.findOne({ id: listId, projectId }).select("id name scoring").lean<{ id: string; name?: string; scoring?: boolean } | null>() : Promise.resolve(null),
+    TalAccount.findOne({ projectId, domain }).select("score outcomes").lean<{ score?: number | null; outcomes?: Array<{ detail?: string }> } | null>(),
+    BuildRun.find({ projectId }).select("id name createdAt").lean<Array<{ id: string; name?: string; createdAt?: Date }>>()
+      .then(async (runs) => ({ runs, rows: runs.length ? await BuildAccount.find({ runId: { $in: runs.map((r) => r.id) }, domain, score: { $ne: null } }).select("runId score reason").lean<Array<{ runId: string; score: number; reason?: string }>>() : [] })),
+  ]);
+  const listNames = new Map(listRows.runs.map((r) => [r.id, { name: r.name || "List", at: r.createdAt ? new Date(r.createdAt).getTime() : 0 }]));
+  const scoresByList = listRows.rows.filter((r) => listNames.has(r.runId)).map((r) => ({ listId: r.runId, list: listNames.get(r.runId)!.name, score: Math.round(r.score), reason: r.reason || "", at: listNames.get(r.runId)!.at }))
+    .sort((a, b) => b.at - a.at).map(({ at, ...rest }) => { void at; return rest; });
+  const ownList = fromList ? scoresByList.find((r) => r.listId === fromList.id) || null : null;
+  const talScore = typeof tal?.score === "number" && tal.score > 0 ? Math.round(tal.score) : null;
+  const scoreSource = ownList ? { kind: "list", label: ownList.list } : fromList && fromList.scoring === false ? { kind: "unscored", label: fromList.name || "" } : talScore != null ? { kind: "target", label: "Target List" } : { kind: "account", label: "" };
+  const final = ownList ? ownList.score : scoreSource.kind === "unscored" ? null : talScore ?? account.score ?? null;
+  const pickedReason = ownList ? ownList.reason : scoreSource.kind === "target" ? (tal?.outcomes || []).map((o) => o.detail || "").find(Boolean) || "" : "";
   const sub = (k?: string) => (k ? parseScore(extras[k]) : null);
 
   const scoreReasons: Array<{ label: string; detail: string }> = [];
@@ -326,8 +343,10 @@ export async function GET(req: NextRequest) {
       name: c.name,
       status: (c.status || "").toLowerCase(),
     })),
-    scores: { final, fit: sub(keys.fit), intent: sub(keys.intent), whyNow: sub(keys.whyNow), reach: sub(keys.reach), band: bandLabel(final), isDemo },
-    scoreReasons,
+    scores: { final, fit: scoreSource.kind === "account" ? sub(keys.fit) : final, intent: sub(keys.intent), whyNow: sub(keys.whyNow), reach: sub(keys.reach), band: bandLabel(final), isDemo },
+    scoreReasons: pickedReason ? [{ label: "Why it fits", detail: pickedReason }, ...scoreReasons.filter((r) => r.detail !== pickedReason)] : scoreReasons,
+    scoreSource,
+    scoresByList,
     leads,
     accountLeads,
     news: { items: (news?.items || []) as NewsItem[], fetchedAt: news?.fetchedAt?.toISOString?.() || null },

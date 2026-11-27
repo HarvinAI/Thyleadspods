@@ -1,13 +1,13 @@
 "use client";
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
-import { FREE_LEADS_PER_COMPANY } from "@/lib/enterprise/pricing";
+import { FREE_LEADS_PER_COMPANY, scoringCredits } from "@/lib/enterprise/pricing";
 import { PeoplePerCompany, peopleCap } from "@/components/enterprise/data-building/people-per-company";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, Loader2, RotateCw, Play, Plus, Search, Square, UserCog, Users, X,
+  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, Gauge, Loader2, RotateCw, Play, Plus, Search, Square, UserCog, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { CellLoading } from "@/components/enterprise/cell-loading";
@@ -652,6 +652,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
   const [showProgress, setShowProgress] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [findingMore, setFindingMore] = useState(false);
+  const [scoringList, setScoringList] = useState(false);
   const [resuming, setResuming] = useState(false);
   useEffect(() => {
     let off = false;
@@ -679,6 +680,15 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
     const j = r ? await r.json().catch(() => ({})) : {};
     setResuming(false);
     ctx.say(!!r?.ok, j.message || j.error || "Couldn't resume this list. Try again.");
+    if (r?.ok) { ctx.refresh(); setTick((x) => x + 1); }
+  }
+
+  async function scoreList() {
+    setScoringList(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "score", id }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setScoringList(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't start scoring. Try again.");
     if (r?.ok) { ctx.refresh(); setTick((x) => x + 1); }
   }
 
@@ -710,6 +720,12 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
             </div>
             <div className="flex items-center gap-2">
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
+              {!running && run.journey === "generate" && !run.scoring && (run.status === "done" || run.status === "partial") && (run.counts.resultAccounts || 0) > 0 && (
+                <Btn onClick={() => void scoreList()} busy={scoringList} icon={<Gauge size={15} />}
+                  title="Give every account in this list a 0–100 fit score and the reason it fits.">
+                  Score accounts · {scoringCredits(run.counts.resultAccounts || 0).toLocaleString()} credits
+                </Btn>
+              )}
               {!running && run.status !== "cancelled" && (run.discover && !run.discover.exhausted ? (
                 <Btn variant="primary" onClick={() => void findMore()} busy={findingMore} icon={<Plus size={15} />}
                   title="Find more companies that match this Target Profile. Companies already in this list are skipped.">

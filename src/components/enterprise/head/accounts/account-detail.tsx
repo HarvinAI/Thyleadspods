@@ -32,6 +32,8 @@ type Detail = {
   pushTargets?: PushTarget[];
   scores: { final: number | null; fit: number | null; intent: number | null; band: string };
   scoreReasons: Array<{ label: string; detail: string }>;
+  scoreSource?: { kind: string; label: string };
+  scoresByList?: Array<{ listId: string; list: string; score: number; reason: string }>;
   leads: Array<{ id: string; name: string; title: string; email?: string }>;
   accountLeads?: Array<{ id: string; name: string; title: string; email: string }>;
   news: { items: NewsItem[] };
@@ -55,6 +57,8 @@ type View = {
   fitScore: number | null; intentScore: number | null; intentDelta: number; engagement: string; engagementSub: string;
   lastActivity: string; lastActivityWhat: string; priority: string;
   reasons: Array<{ label: string; detail: string }>;
+  scoreFor?: string;
+  byList?: Array<{ listId: string; list: string; score: number }>;
   signals: Signal[];
   contactsTotal: number; contacts: Contact[];
   profile: { owner: string; industry: string; employees: string; location: string; revenue: string };
@@ -128,6 +132,8 @@ function toView(d: Detail): View {
     lastActivityWhat: latest ? `via ${latest.source || "news"}` : "No recent activity",
     priority,
     reasons: d.scoreReasons,
+    scoreFor: d.scoreSource?.kind === "list" ? `Scored for ${d.scoreSource.label}` : d.scoreSource?.kind === "unscored" ? `${d.scoreSource.label} was built without fit scoring` : d.scoreSource?.kind === "target" ? "Target List score" : "",
+    byList: (d.scoresByList || []).map(({ listId, list, score }) => ({ listId, list, score })),
     signals: d.news.items.map((n) => ({
       text: n.title, when: ago(n.publishedAt), strength: n.category === "funding" || n.category === "hiring" ? "High" : "Medium",
       color: CAT[n.category] || "#94A3B8", source: n.source, url: n.url, snippet: n.snippet,
@@ -339,7 +345,8 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   useEffect(() => {
     if (!user?.email || !domain) return;
     let cancelled = false;
-    const detailUrl = (p: string) => `/api/accounts/detail?actor=${encodeURIComponent(user.email)}&projectId=${encodeURIComponent(p)}&domain=${encodeURIComponent(domain)}`;
+    const fromList = new URLSearchParams(fromRaw.split("?")[1] || "").get("build") || "";
+    const detailUrl = (p: string) => `/api/accounts/detail?actor=${encodeURIComponent(user.email)}&projectId=${encodeURIComponent(p)}&domain=${encodeURIComponent(domain)}${fromList ? `&list=${encodeURIComponent(fromList)}` : ""}`;
     (async () => {
       try {
         let projectId = pid;
@@ -375,7 +382,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
       } catch { if (!cancelled) { setFailed(true); setReady(true); } }
     })();
     return () => { cancelled = true; };
-  }, [user?.email, projectId, domain, demo]);
+  }, [user?.email, projectId, domain, demo, fromRaw]);
 
   async function addNote() {
     const body = draft.trim();
@@ -596,6 +603,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           <div className="min-w-0">
             <p className="text-[13px] text-slate-600">Fit score</p>
             <p className={cx("text-[18px] font-bold leading-tight", band.color)}>{band.label}</p>
+            {v.scoreFor && <p className="text-[12px] text-slate-500 truncate" title={v.scoreFor}>{v.scoreFor}</p>}
             <button type="button" onClick={() => setModal("fit")} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline inline-flex items-center gap-1 mt-0.5">View breakdown <ArrowRight size={12} /></button>
           </div>
         </div>
@@ -773,8 +781,20 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
               <p className={cx("text-[18px] font-bold", band.color)}>{band.label}</p>
               <p className="text-[13.5px] text-slate-600">{band.text}</p>
               <p className="text-[12.5px] text-slate-500 mt-1">Intent score: {v.intentScore == null ? "not scored" : v.intentScore}</p>
+              {v.scoreFor && <p className="text-[12.5px] text-slate-500">{v.scoreFor}</p>}
             </div>
           </div>
+          {(v.byList?.length || 0) > 1 && (
+            <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <p className="text-[12.5px] font-semibold text-slate-700 mb-1.5">Score in each list</p>
+              <p className="text-[12px] text-slate-500 mb-2">Each list scores against its own Target Profile, so the same company can score differently.</p>
+              <ul className="space-y-1">
+                {v.byList!.map((r) => (
+                  <li key={r.listId} className="flex items-center justify-between gap-3 text-[13px]"><span className="truncate text-slate-700">{r.list}</span><span className="font-semibold tabular-nums text-slate-900">{r.score}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
           <ul className="divide-y divide-slate-100">
             {v.reasons.length === 0 && <li className="py-3 text-[13px] text-slate-500">No scoring factors recorded yet. Add fit or intent score columns to this client&apos;s account data to see them here.</li>}
             {v.reasons.map((r, i) => (

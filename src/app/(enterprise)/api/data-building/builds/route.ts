@@ -11,7 +11,7 @@ import { inScope, logActivity, talScope } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, sellsToOf, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_MENU_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
-import { DISCOVER_BATCH, advance, currentStages, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, stagesFor } from "@/lib/enterprise/build-runner";
+import { DISCOVER_BATCH, advance, currentStages, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, scoreRun, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { bumpResponses } from "@/lib/enterprise/db-response-cache";
 import { runOnce } from "@/lib/background-sync";
@@ -855,6 +855,13 @@ async function handlePost(req: NextRequest) {
     if (run.status !== "queued" && run.status !== "running") return bad("This build has already finished.");
     await BuildRun.updateOne({ id }, { $set: { status: "draft", finishedAt: new Date(), message: "Stopped by you. Everything found so far is saved as a draft; click Resume to carry on." } });
     return NextResponse.json({ ok: true });
+  }
+
+  if (action === "score") {
+    const r = await scoreRun(id);
+    if (!r.ok) return bad(r.error || "Could not score this list.");
+    runOnce(`build:${id}`, 1000, () => advance(id));
+    return NextResponse.json({ ok: true, message: `Scoring ${(r.accounts || 0).toLocaleString()} accounts.` });
   }
 
   if (action === "resume") {

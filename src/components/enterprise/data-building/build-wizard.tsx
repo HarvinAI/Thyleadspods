@@ -459,6 +459,33 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
               </Section>
             )}
             {leadsOnly && collectBlock}
+            {journey === "generate" && (
+              <Section title="Fit scoring" sub="Choose whether Harvin scores each company it finds against your Target Profile.">
+                <div role="radiogroup" aria-label="Fit scoring" className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-3">
+                  {([
+                    { on: false, title: "Don't score", tag: "Free", body: "Find the companies without a fit score. Harvin still puts the best matches at the top of the list." },
+                    { on: true, title: "Score every company", tag: "Uses credits", body: "Each company gets a 0–100 fit score and the reason it fits, so you can sort and filter by fit." },
+                  ] as const).map((o) => {
+                    const active = scoreAccounts === o.on;
+                    return (
+                      <button key={o.title} type="button" role="radio" aria-checked={active} onClick={() => setScoreAccounts(o.on)}
+                        className={cx("relative text-left rounded-xl border-2 p-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/40",
+                          active ? "border-[#C94C1E] bg-[#C94C1E]/[0.05]" : "border-slate-200 bg-white hover:border-slate-300")}>
+                        <span className="flex items-center gap-2.5">
+                          <span className={cx("grid place-items-center w-5 h-5 rounded-full border-2 shrink-0", active ? "border-[#C94C1E]" : "border-slate-300")}>
+                            {active && <span className="w-2.5 h-2.5 rounded-full bg-[#C94C1E]" />}
+                          </span>
+                          <span className="text-[14px] font-semibold text-slate-900">{o.title}</span>
+                          <span className={cx("ml-auto text-[11.5px] font-semibold rounded-full px-2 py-0.5", o.on ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200")}>{o.tag}</span>
+                        </span>
+                        <span className="block text-[12.5px] text-slate-600 mt-2 pl-[30px]">{o.body}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[12px] text-slate-500 mt-3">You can also score a finished list later from its page.</p>
+              </Section>
+            )}
             <Section title="Expected output">
               <dl>
                 {journey === "enrich" ? (
@@ -469,14 +496,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
                   </>
                 ) : (
                   <>
-                    <Row k="Fit scoring" v={
-                      <div className="flex items-start gap-3">
-                        <button type="button" role="switch" aria-checked={scoreAccounts} aria-label="Score accounts" onClick={() => setScoreAccounts((v) => !v)}
-                          className={cx("relative shrink-0 mt-0.5 w-9 h-5 rounded-full transition-colors", scoreAccounts ? "bg-[#C94C1E]" : "bg-slate-300")}>
-                          <span className={cx("absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform", scoreAccounts && "translate-x-4")} />
-                        </button>
-                        <span>{scoreAccounts ? "On. Every company gets a 0–100 fit score and the reason it fits." : "Off. Companies are listed without a fit score; the best matches still come first."}<br /><span className="text-slate-500 text-[12.5px]">Scoring uses {SCORING_RATE_TEXT}, for example 5 credits for 100 companies.</span></span>
-                      </div>} />
                     <Row k="Accounts" v={`Every company that matches your Target Profile${scoreAccounts ? ", each scored 0–100" : ""}. Companies already found by earlier lists for this Target Profile are skipped.`} />
                     <Row k="Leads" v="None yet. After Harvin finds the accounts, you pick the ones you want and choose the job titles, people location and lead details." />
                     <Row k="Excluded" v="Active customers, existing domains, Do Not Contact and your own company" />
