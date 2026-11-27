@@ -13,7 +13,7 @@ import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sel
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { scopeFor } from "@/lib/enterprise/credit-allocation";
-import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, HIDDEN_RANK_COMPANIES, MAX_LEADS_PER_COMPANY, scoringCredits } from "@/lib/enterprise/pricing";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { gemini, geminiReady } from "@/lib/enterprise/gemini";
@@ -39,7 +39,7 @@ export const ENRICH_STAGES: Array<{ key: StageKey; label: string }> = [
 export const GENERATE_STAGES: Array<{ key: StageKey; label: string }> = [
   { key: "company", label: "Analysing your company profile" },
   { key: "criteria", label: "Applying the Target Profile criteria" },
-  { key: "discover", label: "Discovering every matching account and scoring each one" },
+  { key: "discover", label: "Discovering every matching account" },
   { key: "extras", label: "Filling the add-on columns" },
   { key: "find_leads", label: "Finding relevant leads for those accounts" },
   { key: "enrich_leads", label: "Enriching account and lead information" },
@@ -173,8 +173,8 @@ function researchFields(run: Run) {
   return [...base, ...custom];
 }
 
-const onlyPassed = (run: Run) => run.leadMode !== "all" && (run.scoring || run.journey === "generate");
-type AcctDoc = { domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; passed: boolean | null; contactStatus: string; leadSearched: boolean; excluded: string; source: string; confidence: string; reason: string; premiumCharged?: string[]; buyer?: string };
+const onlyPassed = (run: Run) => run.leadMode !== "all" && run.scoring;
+type AcctDoc = { domain: string; name: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>; score: number | null; rank?: number | null; passed: boolean | null; contactStatus: string; leadSearched: boolean; excluded: string; source: string; confidence: string; reason: string; premiumCharged?: string[]; buyer?: string };
 type LeadDoc = { key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string> };
 
 const JUNK_DOMAINS = new Set(["google.com", "linkedin.com", "facebook.com", "instagram.com", "youtube.com", "twitter.com", "x.com", "linktr.ee", "bit.ly", "wikipedia.org", "amazon.com", "amazon.in", "flipkart.com", "myntra.com", "shopify.com", "myshopify.com", "wordpress.com", "blogspot.com", "wixsite.com", "medium.com", "crunchbase.com", "tracxn.com", "zaubacorp.com", "justdial.com", "indiamart.com"]);
@@ -255,7 +255,9 @@ async function companyMeta(companyId: string, ctx?: Ctx) {
 
 function applyCompany(a: AcctDoc, c: LeadgenCompany, run?: Run) {
   const has = (k: string) => (run ? !wantAcct(run, k) : false) || String(a.input[k] || a.enriched[k] || "").trim().length > 0;
-  if (!run || run.scoring || run.journey === "generate") {
+  if (run && !run.scoring && run.journey === "generate") {
+    if (typeof c.score === "number") a.rank = Math.round(c.score);
+  } else if (!run || run.scoring) {
     if (typeof c.score === "number") a.score = Math.round(c.score);
     if (c.confidence) a.confidence = String(c.confidence);
     if (c.reason) a.reason = String(c.reason);
@@ -324,7 +326,7 @@ export async function keepDiscovering(run: Run): Promise<boolean> {
   const found = run.counts.discovered || 0;
   if (await isFreePlan(run.companyId)) return found < FREE_PLAN.discoverAccounts;
   if (found >= BACKGROUND_TARGET + DISCOVER_BATCH * Math.max(0, (run.batchesRequested || 1) - 1)) return false;
-  return (await walletOf(run.companyId, run.actor || "")).balance >= CREDIT_RATES.companyResearch;
+  return !run.scoring || (await walletOf(run.companyId, run.actor || "")).balance >= 1;
 }
 
 export async function shortMessageFor(run: Run, n: number): Promise<string> {
@@ -339,45 +341,54 @@ export async function chargePremium(run: Run, accts: AcctDoc[]) {
   const free = await isFreePlan(run.companyId);
   const due: Array<{ a: AcctDoc; key: string; price: number }> = [];
   const touched = new Set<AcctDoc>();
-  let previewLeft = Math.max(0, PREVIEW_COMPANIES - (run.counts.previewed || 0));
-  let previewed = 0;
+  const newlyScored: AcctDoc[] = [];
   for (const a of accts) {
     if (a.excluded) continue;
     const paid = new Set(a.premiumCharged || []);
     if (typeof a.score === "number" && !paid.has(RESEARCH_KEY)) {
-      if (free || previewLeft > 0) {
-        a.premiumCharged = [...(a.premiumCharged || []), RESEARCH_KEY];
-        touched.add(a);
-        if (!free) { previewLeft -= 1; previewed += 1; }
-      } else due.push({ a, key: RESEARCH_KEY, price: CREDIT_RATES.companyResearch });
+      if (free) { a.premiumCharged = [...(a.premiumCharged || []), RESEARCH_KEY]; touched.add(a); }
+      else newlyScored.push(a);
     }
     for (const key of PREMIUM_KEYS) {
       if (paid.has(key) || String(a.input[key] || "").trim()) continue;
       if (String(a.enriched[key] || a.estimated[key] || "").trim()) due.push({ a, key, price: premiumPrice(key) });
     }
   }
-  run.counts.previewed = (run.counts.previewed || 0) + previewed;
+  let researchPaid = 0, researchShort = 0, scoringSpent = 0;
+  if (newlyScored.length) {
+    const billed = run.counts.scoredBilled || 0, creditsSoFar = run.counts.scoringCredits || 0;
+    const want = scoringCredits(billed + newlyScored.length) - creditsSoFar;
+    const got = want > 0 ? await spendUpTo(run.companyId, want, run.actor || "") : 0;
+    const covered = Math.max(0, Math.min(newlyScored.length, (creditsSoFar + got) * CREDIT_RATES.companiesPerScoringCredit - billed));
+    newlyScored.forEach((a, i) => {
+      touched.add(a);
+      if (i < covered) { a.premiumCharged = [...(a.premiumCharged || []), RESEARCH_KEY]; researchPaid += 1; return; }
+      a.score = null; a.passed = null; a.reason = ""; a.confidence = ""; researchShort += 1;
+    });
+    run.counts.scoredBilled = billed + covered;
+    run.counts.scoringCredits = creditsSoFar + got;
+    scoringSpent = got;
+  }
   if (due.length === 0 && touched.size === 0) return 0;
   const fits = (budget: number) => { let used = 0, k = 0; for (const d of due) { if (used + d.price > budget + 1e-9) break; used += d.price; k += 1; } return { used, k }; };
   const want = due.length ? fits((await walletOf(run.companyId, run.actor || "")).balance) : { used: 0, k: 0 };
   const paidCredits = want.used > 0 ? await spendUpTo(run.companyId, want.used, run.actor || "") : 0;
-  const { used, k: n } = fits(paidCredits);
-  if (paidCredits > used) await refundCredits(run.companyId, 0, paidCredits - used, run.actor || "");
-  let researchPaid = 0, researchShort = 0;
+  const { used: fieldUsed, k: n } = fits(paidCredits);
+  if (paidCredits > fieldUsed) await refundCredits(run.companyId, 0, paidCredits - fieldUsed, run.actor || "");
   due.forEach(({ a, key }, i) => {
     touched.add(a);
-    if (i < n) { a.premiumCharged = [...(a.premiumCharged || []), key]; if (key === RESEARCH_KEY) researchPaid += 1; return; }
-    if (key === RESEARCH_KEY) { a.score = null; a.passed = null; a.reason = ""; a.confidence = ""; researchShort += 1; return; }
+    if (i < n) { a.premiumCharged = [...(a.premiumCharged || []), key]; return; }
     delete a.enriched[key];
     delete a.estimated[key];
   });
+  const used = fieldUsed + scoringSpent;
   const ops = Array.from(touched).map((a) => ({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { premiumCharged: a.premiumCharged || [], score: a.score, passed: a.passed, reason: a.reason, confidence: a.confidence } } } }));
   if (ops.length) await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
   run.counts.creditsUsed = (run.counts.creditsUsed || 0) + used;
   run.counts.researchCharged = (run.counts.researchCharged || 0) + researchPaid;
-  run.counts.premiumValues = (run.counts.premiumValues || 0) + n - researchPaid;
+  run.counts.premiumValues = (run.counts.premiumValues || 0) + n;
   if (researchShort) run.counts.researchShort = (run.counts.researchShort || 0) + researchShort;
-  if (n < due.length) run.counts.premiumShort = (run.counts.premiumShort || 0) + (due.length - n - researchShort);
+  if (n < due.length) run.counts.premiumShort = (run.counts.premiumShort || 0) + (due.length - n);
   return touched.size;
 }
 
@@ -717,6 +728,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
       flow: "discover",
       body: {
         ...icp, limit, min_score: MIN_SCORE, exclude_domains: known,
+        ...(run.scoring ? {} : { score_top: Math.max(0, HIDDEN_RANK_COMPANIES - (run.counts.ranked || 0)) }),
         ...(withoutAny(run.icp.locations).length ? { company_countries: withoutAny(run.icp.locations) } : {}),
         ...(run.discoverState ? { state: run.discoverState } : {}),
       },
@@ -773,7 +785,7 @@ const restrictsModel = (sellsTo: unknown) => { const l = sellsToList(sellsTo); r
 export async function guardSellsTo(run: Run, accts: AcctDoc[]): Promise<string[]> {
   const sellsTo = sellsToList(run.context?.sellsTo);
   if (!restrictsModel(sellsTo)) return [];
-  const scored = accts.filter((a) => typeof a.score === "number" && !a.excluded);
+  const scored = accts.filter((a) => (typeof a.score === "number" || (run.journey === "generate" && !run.scoring)) && !a.excluded);
   const known = (a: AcctDoc) => buyerModelOf(a.buyer || a.input.business_type || a.enriched.business_type || a.estimated.business_type);
   const ask = scored.filter((a) => (run.journey === "generate" || a.passed !== false) && !a.buyer && (!known(a) || known(a) === "B2B2C"));
   const found = await classifyBuyers(ask).catch(() => new Map<string, BuyerModel>());
@@ -869,7 +881,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const dropped = new Set([...gateRanges(run, docs), ...sold]);
     if (docs.length) {
       await BuildAccount.bulkWrite(docs.map((a) => ({
-        updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input, batch: run.batches || 1 }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched, buyer: a.buyer || "", ...(a.excluded ? { excluded: a.excluded } : {}) } }, upsert: true },
+        updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input, batch: run.batches || 1 }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched, buyer: a.buyer || "", ...(typeof a.rank === "number" ? { rank: a.rank } : {}), ...(a.excluded ? { excluded: a.excluded } : {}) } }, upsert: true },
       })) as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
     }
     if (results.length && results.every((c) => c.contact_status === BLOCKED)) run.leadsBlocked = true;
@@ -880,6 +892,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const leads = kept.flatMap((c) => c.contacts.map((p) => contactLead(normalizeDomain(c.domain || ""), String(c.company_name || ""), p)).filter(Boolean) as LeadDoc[]);
     const n = await addFoundLeads(run, leads);
     run.counts.discovered = (run.counts.discovered || 0) + docs.length;
+    if (!run.scoring) run.counts.ranked = (run.counts.ranked || 0) + docs.filter((a) => typeof a.rank === "number").length;
     const fresh = docs.filter((a) => !before.has(a.domain));
     queueColumnTasks(run, fresh.filter((a) => !a.excluded).map((a) => a.domain), fresh.filter((a) => a.passed && !a.excluded).map((a) => a.domain));
     run.counts.leadsFound = (run.counts.leadsFound || 0) + n;
@@ -961,7 +974,7 @@ async function queueLeadTasks(run: Run) {
   if (run.leadMode === "selected" || run.leadMode === "none") return 0;
   const queued = new Set(run.tasks.filter((t) => t.kind === "leads").flatMap((t) => t.domains));
   const candidates = (await BuildAccount.find({ runId: run.id, leadSearched: false, excluded: "", ...(onlyPassed(run) ? { passed: true } : {}) })
-    .sort({ score: -1 }).limit(testLimits().max_lead_accounts ?? (run.journey === "generate" ? MAX_GENERATE_LEAD_ACCOUNTS : MAX_LEAD_ACCOUNTS)).select("domain").lean<Array<{ domain: string }>>()).filter((c) => !queued.has(c.domain));
+    .sort({ score: -1, rank: -1 }).limit(testLimits().max_lead_accounts ?? (run.journey === "generate" ? MAX_GENERATE_LEAD_ACCOUNTS : MAX_LEAD_ACCOUNTS)).select("domain").lean<Array<{ domain: string }>>()).filter((c) => !queued.has(c.domain));
   for (const c of chunks(candidates.map((x) => x.domain), CHUNK)) run.tasks.push({ id: uid(), kind: "leads", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
   return candidates.length;
 }
@@ -1295,7 +1308,7 @@ export async function advance(runId: string): Promise<void> {
       setStage(run, "score", "running"); await save(run);
       if (run.journey === "generate") await fill(run);
       const n = await recordScores(run);
-      setStage(run, "score", "done", run.scoring || run.journey === "generate" ? `${(run.counts.passed || 0).toLocaleString()} of ${n.toLocaleString()} accounts are a high fit` : "Scoring was turned off");
+      setStage(run, "score", "done", run.scoring ? `${(run.counts.passed || 0).toLocaleString()} of ${n.toLocaleString()} accounts are a high fit` : "Scoring was turned off");
       await save(run); return;
     }
     if (stage.key === "prepare") { await finish(run); return; }
@@ -1429,7 +1442,7 @@ export async function requestColumns(runId: string, keys: string[], only: string
   const current = doc.fields?.accounts?.length ? doc.fields.accounts : [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...(doc.customFields || []).map((f) => f.key)];
   const fresh = Array.from(new Set(keys)).filter((k) => ENRICH_COLUMN_KEYS.includes(k) && (only !== null || !current.includes(k)));
   if (fresh.length === 0) return { ok: false, accounts: 0, columns: [], error: "Those columns are already in this list." };
-  const domains = (await BuildAccount.find({ runId, excluded: "", ...(only ? { domain: { $in: only } } : {}) }).sort({ passed: -1, score: -1 }).limit(ENRICH_COLUMN_MAX_ACCOUNTS).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
+  const domains = (await BuildAccount.find({ runId, excluded: "", ...(only ? { domain: { $in: only } } : {}) }).sort({ passed: -1, score: -1, rank: -1 }).limit(ENRICH_COLUMN_MAX_ACCOUNTS).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
   if (domains.length === 0) return { ok: false, accounts: 0, columns: [], error: "This list has no accounts yet." };
   const task = (kind: Task["kind"], list: string[]): Task => ({ id: uid(), kind, domains: list, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null, columns: fresh });
   const tasks: Task[] = [];

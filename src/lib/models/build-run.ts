@@ -81,6 +81,7 @@ const BuildAccountSchema = new Schema({
   enriched: { type: Schema.Types.Mixed, default: {} },
   estimated: { type: Schema.Types.Mixed, default: {} },
   score: { type: Number, default: null },
+  rank: { type: Number, default: null },
   confidence: { type: String, default: "" },
   reason: { type: String, default: "" },
   passed: { type: Boolean, default: null },
@@ -98,6 +99,7 @@ const BuildAccountSchema = new Schema({
 
 BuildAccountSchema.index({ runId: 1, domain: 1 }, { unique: true });
 BuildAccountSchema.index({ runId: 1, score: -1 });
+BuildAccountSchema.index({ runId: 1, score: -1, rank: -1 });
 
 const BuildLeadSchema = new Schema({
   runId: { type: String, required: true, index: true },

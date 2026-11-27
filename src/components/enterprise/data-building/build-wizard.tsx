@@ -12,7 +12,7 @@ import CompanyProfile, { SellsToPicker, useCompanyContext } from "@/components/e
 import { sellsToOf } from "@/lib/enterprise/data-building-rules";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
-import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES, SCORING_RATE_TEXT, scoringCredits } from "@/lib/enterprise/pricing";
 
 const DISCOVER_BATCH_SIZE = 6000;
 
@@ -85,6 +85,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   const [accounts, setAccounts] = useState<SheetUpload | null>(null);
   const [leads, setLeads] = useState<SheetUpload | null>(null);
   const scoring = true;
+  const [scoreAccounts, setScoreAccounts] = useState(false);
   const [skipLeads, setSkipLeads] = useState(false);
   const [ownTitles, setTitles] = useState<string[]>(DEFAULT_TITLES);
   const [leadMode] = useState<"all" | "selected">("all");
@@ -178,7 +179,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   const findsLeads = journey === "enrich" && !noPeople && !pickMode;
   const premiumPerAccount = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium).reduce((n, f) => n + premiumPrice(f.key), 0) : 0;
   const creditCap = premiumPerAccount * allAccounts;
-  const researchCap = scoring ? Math.max(0, allAccounts - PREVIEW_COMPANIES) * CREDIT_RATES.companyResearch : 0;
+  const researchCap = scoring ? scoringCredits(allAccounts) : 0;
   const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps + phoneGaps, scoring: true });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
@@ -226,7 +227,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: true, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
+      ? { journey, scoring: scoreAccounts, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
       : {
         journey, scoring, profileId: "", leadMode: noPeople ? "none" : scoring ? leadMode : "all",
         icp: { titles: noPeople ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
@@ -468,13 +469,21 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
                   </>
                 ) : (
                   <>
-                    <Row k="Accounts" v="Every company that matches your Target Profile, each scored 0–100. Companies already found by earlier lists for this Target Profile are skipped." />
-                    <Row k="Leads" v="None yet. After Harvin finds and scores the accounts, you pick the ones you want and choose the job titles, people location and lead details." />
+                    <Row k="Fit scoring" v={
+                      <div className="flex items-start gap-3">
+                        <button type="button" role="switch" aria-checked={scoreAccounts} aria-label="Score accounts" onClick={() => setScoreAccounts((v) => !v)}
+                          className={cx("relative shrink-0 mt-0.5 w-9 h-5 rounded-full transition-colors", scoreAccounts ? "bg-[#C94C1E]" : "bg-slate-300")}>
+                          <span className={cx("absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform", scoreAccounts && "translate-x-4")} />
+                        </button>
+                        <span>{scoreAccounts ? "On. Every company gets a 0–100 fit score and the reason it fits." : "Off. Companies are listed without a fit score; the best matches still come first."}<br /><span className="text-slate-500 text-[12.5px]">Scoring uses {SCORING_RATE_TEXT}, for example 5 credits for 100 companies.</span></span>
+                      </div>} />
+                    <Row k="Accounts" v={`Every company that matches your Target Profile${scoreAccounts ? ", each scored 0–100" : ""}. Companies already found by earlier lists for this Target Profile are skipped.`} />
+                    <Row k="Leads" v="None yet. After Harvin finds the accounts, you pick the ones you want and choose the job titles, people location and lead details." />
                     <Row k="Excluded" v="Active customers, existing domains, Do Not Contact and your own company" />
                   </>
                 )}
                 {company.plan.free && <Row k="Free plan" v={<>Searches are free on the Free plan. You&apos;ll see the top {company.plan.preview || PREVIEW_COMPANIES} companies per search, why they fit, and their leads.<br /><span className="text-slate-500 text-[12.5px]">You have {(company.plan.balance || 0).toLocaleString()} credits{company.plan.freeReveals ? ` and ${company.plan.freeReveals} free contact reveals` : ""} for emails and phone numbers. Upgrade to see every company and export.</span></>} />}
-                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${(creditCap + researchCap).toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}${phoneGaps ? `, plus ${CREDIT_RATES.phone} per phone found` : ""}` : company.plan.free ? "Free preview" : `${CREDIT_RATES.companyResearch} credits per company researched and scored, after the first ${PREVIEW_COMPANIES}`}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `${scoring ? `Each company scored uses ${CREDIT_RATES.companyResearch} credits (the first ${PREVIEW_COMPANIES} are free). ` : ""}Standard research columns use ${CREDIT_RATES.standardField} credit per company and deep-research columns (store count, MAU, location count) ${CREDIT_RATES.deepField}, only where a value is found. Industry, employee size, revenue and location are free. Finding people is free.` : `Harvin researches and scores up to ${DISCOVER_BATCH_SIZE.toLocaleString()} of the best-matching companies in the background and stops when your credits run out. Finding people is free.${addons.length ? ` Your research criteria (${addonLabels.join(", ")}) also use credits per company where a value is found; the list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} companies to start.` : ""}`}</span></>} />
+                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${(creditCap + researchCap).toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}${phoneGaps ? `, plus ${CREDIT_RATES.phone} per phone found` : ""}` : company.plan.free ? "Free preview" : scoreAccounts ? SCORING_RATE_TEXT.replace(/^1/, "Scoring: 1") : "Finding companies is free"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `${scoring ? `Scoring uses ${SCORING_RATE_TEXT}. ` : ""}Standard research columns use ${CREDIT_RATES.standardField} credit per company and deep-research columns (store count, MAU, location count) ${CREDIT_RATES.deepField}, only where a value is found. Industry, employee size, revenue and location are free. Finding people is free.` : `Harvin finds up to ${DISCOVER_BATCH_SIZE.toLocaleString()} of the best-matching companies in the background${scoreAccounts ? " and scores them until your credits run out" : ""}. Finding people is free.${addons.length ? ` Your research criteria (${addonLabels.join(", ")}) also use credits per company where a value is found; the list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} companies to start.` : ""}`}</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding. The job starts once it's available." : ""}`} />
               </dl>
             </Section>

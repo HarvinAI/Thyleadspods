@@ -2,7 +2,7 @@ export const CREDIT_RATES = {
   findCompanies: 0,
   findLeads: 0,
   targetProfile: 0,
-  companyResearch: 2,
+  companiesPerScoringCredit: 22,
   standardField: 1,
   deepField: 3,
   verifiedEmail: 1,
@@ -13,6 +13,10 @@ export const CREDIT_RATES = {
 } as const;
 
 export const creditsLabel = (n: number) => `${n.toLocaleString("en-US")} credit${n === 1 ? "" : "s"}`;
+
+export const scoringCredits = (companies: number) => (companies > 0 ? Math.ceil(companies / CREDIT_RATES.companiesPerScoringCredit) : 0);
+export const SCORING_RATE_TEXT = `1 credit per ${CREDIT_RATES.companiesPerScoringCredit} companies scored, rounded up per list`;
+export const HIDDEN_RANK_COMPANIES = 100;
 
 export const PREVIEW_COMPANIES = 25;
 export const FREE_LEADS_PER_COMPANY = 3;
@@ -90,8 +94,8 @@ export const FEATURE_LABEL: Record<Feature, string> = {
 };
 
 export const CREDIT_RULES_TEXT = [
-  `Discovery previews (up to ${PREVIEW_COMPANIES} companies per search, with fit reasons) and finding decision-makers are free: up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and up to ${MAX_LEADS_PER_COMPANY} on paid plans.`,
-  `A company researched and scored for Company Fit uses ${CREDIT_RATES.companyResearch} credits. A standard research field (category, business model, funding, tech stack) uses ${CREDIT_RATES.standardField} per company, and a deep-research field (store count, monthly active users, location count) ${CREDIT_RATES.deepField}. Industry, employee size, annual revenue, headquarters and country are filled for free.`,
+  `Finding companies and decision-makers is free: up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and up to ${MAX_LEADS_PER_COMPANY} on paid plans.`,
+  `Company Fit scoring is optional and uses ${SCORING_RATE_TEXT} (for example 5 credits for 100 companies, 46 for 1,000). A standard research field (category, business model, funding, tech stack) uses ${CREDIT_RATES.standardField} per company, and a deep-research field (store count, monthly active users, location count) ${CREDIT_RATES.deepField}. Industry, employee size, annual revenue, headquarters and country are filled for free.`,
   `A work email found uses ${creditsLabel(CREDIT_RATES.verifiedEmail)} and a phone number ${creditsLabel(CREDIT_RATES.phone)}, only when found. Invalid contacts are refunded automatically.`,
   `Researched companies, and people with a revealed email or phone, export free. A person exported without a revealed contact uses ${CREDIT_RATES.leadExport} credit, once. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,
   "Monthly plan credits roll over for one month, then expire. Annual plans receive all credits up front. Credit packs last 12 months.",

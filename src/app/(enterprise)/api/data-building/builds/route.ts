@@ -292,15 +292,16 @@ export async function GET(req: NextRequest) {
   }
 
   if (view === "ranked") {
-    const accts = await BuildAccount.find({ runId: id, excluded: "" }).select("domain name input enriched estimated score passed confidence reason leadSearched")
-      .lean<Array<{ domain: string; name: string; input?: Record<string, string>; enriched?: Record<string, string>; estimated?: Record<string, string>; score: number | null; passed: boolean | null; confidence?: string; reason?: string; leadSearched?: boolean }>>();
+    const accts = await BuildAccount.find({ runId: id, excluded: "" }).select("domain name input enriched estimated score rank passed confidence reason leadSearched")
+      .lean<Array<{ domain: string; name: string; input?: Record<string, string>; enriched?: Record<string, string>; estimated?: Record<string, string>; score: number | null; rank?: number | null; passed: boolean | null; confidence?: string; reason?: string; leadSearched?: boolean }>>();
     const pick = (a: (typeof accts)[number], k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
     const items = accts.map((a) => ({
       domain: a.domain, name: cleanCompanyName(a.name || a.input?.company_name || "") || a.domain, score: typeof a.score === "number" ? a.score : null, passed: !!a.passed,
       confidence: a.confidence || "", reason: a.reason || "", industry: pick(a, "industry") || pick(a, "category"), employees: pick(a, "employee_count"),
       location: pick(a, "location") || pick(a, "country"), searched: !!a.leadSearched,
       funding: pick(a, "funding_stage"), revenue: pick(a, "annual_revenue"), linkedin: pick(a, "company_linkedin_url"),
-    })).sort((x, y) => (y.score ?? -1) - (x.score ?? -1) || x.name.localeCompare(y.name));
+      rank: typeof a.rank === "number" ? a.rank : -1,
+    })).sort((x, y) => (y.score ?? -1) - (x.score ?? -1) || y.rank - x.rank || x.name.localeCompare(y.name)).map(({ rank, ...rest }) => { void rank; return rest; });
     return NextResponse.json({ run: runOut(run, ws.get(run.projectId) || ""), items });
   }
 
@@ -410,7 +411,7 @@ export async function GET(req: NextRequest) {
     if (and.length) base.$and = and;
     const countClauses = qClause ? [...colClauses, qClause] : colClauses;
     if (sp.get("all") === "1" || sp.get("format") === "csv") {
-      const allAccts = await BuildAccount.find(base).sort({ score: -1, name: 1 }).limit(20000).lean<Array<CsvAccount & { name: string; excluded: string }>>();
+      const allAccts = await BuildAccount.find(base).sort({ score: -1, rank: -1, name: 1 }).limit(20000).lean<Array<CsvAccount & { name: string; excluded: string }>>();
       const leadCounts = new Map((await BuildLead.aggregate<{ _id: string; n: number }>([{ $match: { runId: id } }, { $group: { _id: "$accountDomain", n: { $sum: 1 } } }])).map((x) => [x._id, x.n]));
       if (sp.get("all") === "1") return NextResponse.json({ items: allAccts.filter((a) => !a.excluded).map((a) => ({ domain: a.domain, leads: leadCounts.get(a.domain) || 0 })), total: allAccts.length });
       const pick = new Set((sp.get("domains") || "").split(",").map((d) => d.trim()).filter(Boolean));
@@ -452,7 +453,7 @@ export async function GET(req: NextRequest) {
       const byDomain = new Map(docs.map((d) => [d.domain, d]));
       accts = pageDomains.map((d) => byDomain.get(d)).filter((d): d is AcctDoc => !!d);
     } else {
-      accts = await BuildAccount.find(base).sort({ score: sortKey === "score" ? sortDir : -1, name: 1 }).skip((p - 1) * per).limit(per).lean<AcctDoc[]>();
+      accts = await BuildAccount.find(base).sort({ score: sortKey === "score" ? sortDir : -1, rank: sortKey === "score" ? sortDir : -1, name: 1 }).skip((p - 1) * per).limit(per).lean<AcctDoc[]>();
     }
     const leads = await BuildLead.find({ runId: id, accountDomain: { $in: accts.map((a) => a.domain) } }).lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>();
     const leadPhotos = await photosFor(leads.map((l) => String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")));
@@ -753,7 +754,7 @@ async function handlePost(req: NextRequest) {
 
     const id = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const leadMode = journey === "enrich" ? (body.leadMode === "selected" && scoringOn ? "selected" : body.leadMode === "none" ? "none" : "all") : body.leadMode === "selected" ? "selected" : "";
-    const scoring = journey === "generate" ? true : scoringOn;
+    const scoring = journey === "generate" ? body.scoring === true : scoringOn;
     if (icp.mauMin != null && icp.mauMax != null && icp.mauMin > icp.mauMax) return bad("MAU minimum is larger than the maximum.");
     const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;

@@ -26,6 +26,7 @@ const live = (s: string) => s === "queued" || s === "running";
 export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; runId: string; onDone: () => void; onPicked?: (domains: string[]) => void }) {
   const cw = useColumnWidths("pick-accounts");
   const [run, setRun] = useState<Run | null>(null);
+  const scored = !!run?.scoring;
   const [items, setItems] = useState<Item[] | null>(null);
   const [tick, setTick] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -40,7 +41,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
     let off = false;
     const sp = new URLSearchParams({ actor: ctx.actor, view: "ranked", id: runId });
     fetch(`/api/data-building/builds?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json())
-      .then((j: { run?: Run; items?: Item[] }) => { if (off) return; if (j.run) setRun(j.run); if (j.run) setItems(live(j.run.status) ? (j.items || []).filter((i) => i.score !== null) : j.items || []); })
+      .then((j: { run?: Run; items?: Item[] }) => { if (off) return; if (j.run) setRun(j.run); if (j.run) setItems(live(j.run.status) && j.run.scoring ? (j.items || []).filter((i) => i.score !== null) : j.items || []); })
       .catch(() => null);
     return () => { off = true; };
   }, [ctx.actor, runId, tick]);
@@ -139,7 +140,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
         </div>
       </div>
 
-      <div className="grid grid-cols-2 @min-[760px]:grid-cols-4 sm:grid-cols-4 gap-3">
+      {scored && <div className="grid grid-cols-2 @min-[760px]:grid-cols-4 sm:grid-cols-4 gap-3">
         {BUCKETS.map((b) => {
           const active = bucket === b.key;
           return (
@@ -150,7 +151,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
             </button>
           );
         })}
-      </div>
+      </div>}
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100">
@@ -170,7 +171,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
             <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_var(--color-slate-200)]">
               <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all shown" checked={allVisibleOn} indeterminate={!allVisibleOn && visible.some((i) => picked.has(i.domain))}
                 onChange={() => setPicked((s) => { const n = new Set(s); if (allVisibleOn) visible.forEach((i) => n.delete(i.domain)); else visible.forEach((i) => n.add(i.domain)); return n; })} /></th>
-              <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_var(--color-slate-200),inset_0_-1px_0_var(--color-slate-200)]" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th><th className="px-4 py-3" style={cw.colStyle("fit")}>Fit<ColResizer {...cw.handle("fit")} /></th><th className="px-4 py-3" style={cw.colStyle("industry")}>Industry<ColResizer {...cw.handle("industry")} /></th><th className="px-4 py-3" style={cw.colStyle("employees")}>Employees<ColResizer {...cw.handle("employees")} /></th><th className="px-4 py-3" style={cw.colStyle("revenue")}>Revenue<ColResizer {...cw.handle("revenue")} /></th><th className="px-4 py-3" style={cw.colStyle("funding")}>Funding<ColResizer {...cw.handle("funding")} /></th><th className="px-4 py-3" style={cw.colStyle("location")}>Location<ColResizer {...cw.handle("location")} /></th><th className="px-4 py-3" style={cw.colStyle("why")}>Reason<ColResizer {...cw.handle("why")} /></th>
+              <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_var(--color-slate-200),inset_0_-1px_0_var(--color-slate-200)]" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th>{scored && <th className="px-4 py-3" style={cw.colStyle("fit")}>Fit<ColResizer {...cw.handle("fit")} /></th>}<th className="px-4 py-3" style={cw.colStyle("industry")}>Industry<ColResizer {...cw.handle("industry")} /></th><th className="px-4 py-3" style={cw.colStyle("employees")}>Employees<ColResizer {...cw.handle("employees")} /></th><th className="px-4 py-3" style={cw.colStyle("revenue")}>Revenue<ColResizer {...cw.handle("revenue")} /></th><th className="px-4 py-3" style={cw.colStyle("funding")}>Funding<ColResizer {...cw.handle("funding")} /></th><th className="px-4 py-3" style={cw.colStyle("location")}>Location<ColResizer {...cw.handle("location")} /></th>{scored && <th className="px-4 py-3" style={cw.colStyle("why")}>Reason<ColResizer {...cw.handle("why")} /></th>}
             </tr></thead>
             <tbody>
               {visible.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-[13.5px] text-slate-500">No companies match your filters.</td></tr>}
@@ -180,13 +181,13 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
                   <tr key={i.domain} onClick={() => toggle(i.domain)} className={cx("group border-t border-slate-100 text-[13px] cursor-pointer", on ? "bg-amber-50/60" : "hover:bg-slate-50")}>
                     <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-2.5", on ? "bg-amber-50/60" : "bg-white group-hover:bg-slate-50")} onClick={(e) => e.stopPropagation()}><Checkbox label={`Select ${i.name}`} checked={on} onChange={() => toggle(i.domain)} /></td>
                     <td className={cx("sticky left-12 z-[5] px-4 py-2.5 shadow-[inset_-1px_0_0_var(--color-slate-200)]", on ? "bg-amber-50/60" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-2.5 min-w-0"><Logo domain={i.domain} name={i.name} size={26} rounded="rounded-md" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="font-semibold text-slate-900 truncate max-w-[200px]">{i.name}</span><CompanyLinks linkedin={i.linkedin} domain={i.domain} name={i.name} /></span><span className="block text-[11.5px] text-slate-400 truncate max-w-[220px]">{i.domain}{i.searched ? " · leads searched" : ""}</span></span></span></td>
-                    <td className="px-4 py-2.5" style={cw.colStyle("fit")}><ScorePill n={i.score} reason={i.reason || ""} /></td>
+                    {scored && <td className="px-4 py-2.5" style={cw.colStyle("fit")}><ScorePill n={i.score} reason={i.reason || ""} /></td>}
                     <td className="px-4 py-2.5 text-slate-700 max-w-[200px] truncate" style={cw.colStyle("industry")}>{i.industry || "Not available"}</td>
                     <td className="px-4 py-2.5 text-slate-700 tabular-nums" style={cw.colStyle("employees")}>{i.employees || "Not available"}</td>
                     <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap" style={cw.colStyle("revenue")}>{i.revenue || "Not available"}</td>
                     <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap" style={cw.colStyle("funding")}>{i.funding || "Not available"}</td>
                     <td className="px-4 py-2.5 text-slate-700 max-w-[180px] truncate" style={cw.colStyle("location")}>{i.location || "Not available"}</td>
-                    <td className="px-4 py-2.5 text-slate-500 max-w-[320px] truncate" style={cw.colStyle("why")} title={i.reason}>{i.reason || "Not available"}</td>
+                    {scored && <td className="px-4 py-2.5 text-slate-500 max-w-[320px] truncate" style={cw.colStyle("why")} title={i.reason}>{i.reason || "Not available"}</td>}
                   </tr>
                 );
               })}
