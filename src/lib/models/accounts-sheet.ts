@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import { attachChunking } from "@/lib/models/sheet-chunks";
 
 const modelName = "AccountsSheet";
 
@@ -83,7 +84,10 @@ const SheetSchema = new Schema({
   templateLeadsColOrder: { type: [String], default: [] },
   templateDeletedAccountsCols: { type: [String], default: [] },
   templateDeletedLeadsCols: { type: [String], default: [] },
+  ext: { type: Schema.Types.Mixed, default: undefined },
 }, { strict: false, timestamps: true });
+
+attachChunking(SheetSchema, "accounts", ["rows", "leadDerivedRows", "rejectedRows"]);
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];
 const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };

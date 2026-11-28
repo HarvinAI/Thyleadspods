@@ -258,11 +258,11 @@ export async function syncFromGoogleSheet(args: {
   if (existing) {
     await AccountsSheet.updateOne({ _id: existing._id }, { $set });
   } else {
-    await AccountsSheet.create({
-      projectId: args.projectId,
-      manualDnc: [],
-      ...$set,
-    });
+    await AccountsSheet.updateOne(
+      { projectId: args.projectId },
+      { $set: { ...$set, projectId: args.projectId }, $setOnInsert: { manualDnc: [] } },
+      { upsert: true },
+    );
   }
 
   await recordDailySnapshot(args.projectId, {

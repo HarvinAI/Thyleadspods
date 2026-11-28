@@ -1555,10 +1555,22 @@ async function backfillRanges() {
   for (const r of runs) await sweepRanges(r.id).catch(() => 0);
 }
 
+async function recopyFullSheets() {
+  const runs = await BuildRun.find({ "counts.sheetFull": 1, status: { $nin: ["queued", "running"] } }).sort({ createdAt: 1 }).limit(200).lean<Array<Run & { message?: string }>>();
+  for (const run of runs) {
+    try {
+      await fill(run);
+      if (run.counts.sheetFull) continue;
+      const message = /account sheet has reached its size limit/.test(run.message || "") ? "" : run.message || "";
+      await BuildRun.updateOne({ id: run.id, status: { $nin: ["queued", "running"] } }, { $set: { "counts.sheetFull": 0, "counts.fieldsFilled": run.counts.fieldsFilled || 0, message } });
+    } catch {}
+  }
+}
+
 export function startBuildWorker() {
   if (started) return;
   started = true;
-  setTimeout(() => { void connectDB().then(backfillRanges).catch(() => undefined); }, 15_000);
+  setTimeout(() => { void connectDB().then(backfillRanges).then(recopyFullSheets).catch(() => undefined); }, 15_000);
   let busy = false;
   const inFlight = new Set<string>();
   const tick = async () => {

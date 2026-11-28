@@ -152,20 +152,17 @@ export async function POST(req: NextRequest) {
       const raw = r.rawExtras || {};
       return { domain: r.domain, extras: reExtractFromRawExtras(raw, userCols) };
     });
-    const hasAny = fresh.some((r) => Object.keys(r.extras).length > 0);
-    if (hasAny) {
-      const bulk = fresh
-        .filter((r) => Object.keys(r.extras).length > 0)
-        .map((r) => ({
-          updateOne: {
-            filter: { projectId, "rows.domain": r.domain },
-            update: { $set: { "rows.$.extras": r.extras } },
-          },
-        }));
-      if (bulk.length > 0) {
-        await AccountsSheet.bulkWrite(bulk);
-        reExtracted = bulk.length;
-      }
+    const byDomain = new Map(fresh.filter((r) => Object.keys(r.extras).length > 0).map((r) => [r.domain, r.extras]));
+    if (byDomain.size > 0) {
+      const full = await AccountsSheet.findOne({ projectId }).select("rows").lean<{ rows?: Array<Record<string, unknown> & { domain: string }> }>();
+      const seen = new Set<string>();
+      const rows = (full?.rows || []).map((r) => {
+        const extras = seen.has(r.domain) ? undefined : byDomain.get(r.domain);
+        seen.add(r.domain);
+        return extras ? { ...r, extras } : r;
+      });
+      await AccountsSheet.updateOne({ projectId }, { $set: { rows } });
+      reExtracted = byDomain.size;
     }
   }
 
