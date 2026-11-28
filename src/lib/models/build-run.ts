@@ -57,6 +57,7 @@ const BuildRunSchema = new Schema({
   lastBackendAt: { type: Date, default: null },
   addedToTal: { type: Number, default: 0 },
   leadsBlocked: { type: Boolean, default: false },
+  stoppedByUser: { type: Boolean, default: false },
   leadRetryAt: { type: Date, default: null, index: true },
   leadRetries: { type: Number, default: 0 },
   batches: { type: Number, default: 1 },

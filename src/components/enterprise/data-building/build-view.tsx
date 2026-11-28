@@ -36,6 +36,7 @@ export type Run = {
   message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string; projectId?: string;
   addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>; leadMode?: string; followUp?: string[]; columnsOnly?: boolean;
   discover?: { batch: number; exhausted: boolean; totalMatches: number; size: number } | null;
+  stoppedByUser?: boolean;
   fields?: { accounts?: string[]; leads?: string[] };
   uploads?: { leads?: { kept?: number } | null };
   forCompany?: string;
@@ -720,12 +721,12 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
             </div>
             <div className="flex items-center gap-2">
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
-              {!running && run.status !== "cancelled" && (run.discover && !run.discover.exhausted ? null : (run.profileId || run.journey === "generate") ? (
+              {!running && run.stoppedByUser && (run.profileId || run.journey === "generate") ? (
                 <Btn variant="primary" onClick={() => ctx.go("overview", { mode: "generate", from: run.id })} icon={<RotateCw size={15} />}
                   title="Start a new list with the same Target Profile. Companies already found are skipped.">
                   Rerun to find more
                 </Btn>
-              ) : null)}
+              ) : null}
             </div>
           </div>
           {running && <ProgressStrip run={run} onCancel={cancel} cancelling={cancelling} showSteps={showProgress} onToggleSteps={() => setShowProgress((s) => !s)} />}

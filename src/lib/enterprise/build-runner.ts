@@ -1427,7 +1427,7 @@ export async function resumeRun(runId: string): Promise<{ ok: boolean; error?: s
   const stages = doc.stages.map((s, i) => (i >= from ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
   const tasks = (doc.tasks || []).map((t) => (t.status === "error" || t.status === "running" ? { ...t, status: "pending" as const, attempts: 0, jobId: "", error: "", progress: "" } : t));
   const r = await BuildRun.updateOne({ id: runId, status: { $in: ["draft", "error", "cancelled"] } }, {
-    $set: { stages, tasks, status: "running", message: "", finishedAt: null, leaseUntil: null, leadsBlocked: false, "counts.creditsShort": 0, "counts.leadsShort": 0, "counts.premiumShort": 0 },
+    $set: { stages, tasks, status: "running", stoppedByUser: false, message: "", finishedAt: null, leaseUntil: null, leadsBlocked: false, "counts.creditsShort": 0, "counts.leadsShort": 0, "counts.premiumShort": 0 },
   });
   return r.modifiedCount === 1 ? { ok: true } : { ok: false, error: "This list is already running." };
 }

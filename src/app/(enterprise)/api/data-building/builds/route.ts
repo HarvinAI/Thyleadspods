@@ -177,7 +177,7 @@ function runOut(r: RunDoc, workspace: string) {
   return {
     id: r.id, name: r.name, journey: r.journey, status: r.status, stages: currentStages(r.journey, r.stages as Array<{ key: string; label: string; detail?: string }>), counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
     message: (r.message || "").replace(/^(\d[\d,]*) steps? could not finish; results include everything else\.$/, (_, n: string) => `${n} research step${n === "1" ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.`), errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
-    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", leadMode: r.leadMode || "", followUp: r.followUp || [], columnsOnly: (r.tasks || []).some((t) => !!t.columns?.length) && !(r.tasks || []).some((t) => !t.columns?.length && (t.status === "pending" || t.status === "running")), fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""), forCompanyId: String((r.context as { companyProfileId?: string } | undefined)?.companyProfileId || "own"),
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", stoppedByUser: !!(r as { stoppedByUser?: boolean }).stoppedByUser, leadMode: r.leadMode || "", followUp: r.followUp || [], columnsOnly: (r.tasks || []).some((t) => !!t.columns?.length) && !(r.tasks || []).some((t) => !t.columns?.length && (t.status === "pending" || t.status === "running")), fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""), forCompanyId: String((r.context as { companyProfileId?: string } | undefined)?.companyProfileId || "own"),
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
     discover: r.journey === "generate" ? { batch: r.batches || 1, exhausted: !!r.discoverExhausted, totalMatches: r.discoverTotal || 0, size: DISCOVER_BATCH } : null,
   };
@@ -853,7 +853,7 @@ async function handlePost(req: NextRequest) {
 
   if (action === "cancel") {
     if (run.status !== "queued" && run.status !== "running") return bad("This build has already finished.");
-    await BuildRun.updateOne({ id }, { $set: { status: "draft", finishedAt: new Date(), message: "Stopped by you. Everything found so far is saved as a draft; click Resume to carry on." } });
+    await BuildRun.updateOne({ id }, { $set: { status: "draft", stoppedByUser: true, finishedAt: new Date(), message: "Stopped by you. Everything found so far is saved as a draft; click Resume to carry on." } });
     return NextResponse.json({ ok: true });
   }
 
