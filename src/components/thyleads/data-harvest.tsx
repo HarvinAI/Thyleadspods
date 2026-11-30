@@ -13,17 +13,15 @@ type Job = {
   key: string; label: string; filters: Filters; target: number; status: "idle" | "running" | "paused" | "done" | "error" | "quota";
   totalResults: number | null; fetched: number; inserted: number; pages: number; error: string; slice?: number;
   startedAt: string | null; lastPageAt: string | null; finishedAt: string | null;
-  // Country harvest only
   mode?: "category" | "country"; minEmployees?: number; dailyCap?: number; usedToday?: number; sleepUntil?: string | null;
   country?: { slices: number; done: number; toCount: number; toWalk: number; split: number; capped: number; countryTotal: number | null; gap: number; unreachable: number; current: string };
-  // Category jobs once they use adaptive slices (null before their first step under the new slicing)
   category?: { slices: number; done: number; toCount: number; toWalk: number; split: number; capped: number; sliced: number | null; noBand: number; gap: number; unreachable: number; current: string } | null;
 };
 type Data = { workerEnabled: boolean; keyConfigured: boolean; slices: number; maxTarget: number; master: { total: number; perCategory: Record<string, number> }; jobs: Job[] };
 type Draft = { key: string; label: string; industries: string; keywords: string; countries: string; target: string; editing: boolean };
 type CountryDraft = { country: string; label: string; minEmployees: string; dailyCap: string; target: string };
 
-const CAP = 50_000; // Blitz's limit for one search
+const CAP = 50_000;
 const DEFAULT_TARGET = 200_000;
 const EMPTY: Draft = { key: "", label: "", industries: "", keywords: "", countries: "", target: String(DEFAULT_TARGET), editing: false };
 const EMPTY_COUNTRY: CountryDraft = { country: "IN", label: "", minEmployees: "1", dailyCap: "10000", target: "5000000" };
@@ -257,14 +255,11 @@ export default function DataHarvest() {
                 const isCountry = j.mode === "country";
                 const cs = j.country;
                 const cat = j.category;
-                // A match count under the cap is exact; at or above it Blitz may be reporting its cap, so aim for the target.
-                // A country job's count is the whole country (it's split into slices that each fit), so it's always exact.
                 const goal = isCountry || cat ? (j.totalResults != null ? Math.min(j.target, j.totalResults) : j.target) : j.totalResults != null && j.totalResults < CAP ? Math.min(j.target, j.totalResults) : j.target;
                 const sleeping = isCountry && !!j.sleepUntil && new Date(j.sleepUntil).getTime() > Date.now();
                 const slice = typeof j.slice === "number" ? j.slice : null;
                 const pct = goal > 0 ? Math.min(100, Math.round((j.fetched / goal) * 100)) : j.status === "done" ? 100 : 0;
                 const st = STATUS[j.status] || STATUS.idle;
-                // A job that finished below its target can continue (more slices may now be reachable).
                 const canStart = ["idle", "paused", "quota", "error"].includes(j.status) || (j.status === "done" && j.fetched < j.target && (j.totalResults == null || j.totalResults > j.fetched));
                 const canPause = j.status === "running" || j.status === "quota";
                 return (
@@ -323,7 +318,7 @@ export default function DataHarvest() {
                     <td className="px-3 py-3 text-right tabular-nums">{n(data.master.perCategory[j.label])}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap justify-end gap-1.5">
-                        {canStart && <Btn tone="primary" busy={busy === `start:${j.key}`} onClick={() => void act(`start:${j.key}`, { action: "start", key: j.key })}><Play size={12} />{j.status === "idle" ? "Start" : j.status === "done" ? "Continue" : "Resume"}</Btn>}
+                        {canStart && <Btn tone="primary" busy={busy === `start:${j.key}`} onClick={() => { if (j.status === "done" && !window.confirm(`Continue "${j.label}"? It first counts its slices again (about ${data.slices + 1} Blitz records, more if slices need splitting), then fetches companies the old harvest couldn\u2019t reach (1 record each).`)) return; void act(`start:${j.key}`, { action: "start", key: j.key }); }}><Play size={12} />{j.status === "idle" ? "Start" : j.status === "done" ? "Continue" : "Resume"}</Btn>}
                         {canPause && <Btn busy={busy === `pause:${j.key}`} onClick={() => void act(`pause:${j.key}`, { action: "pause", key: j.key })}><Pause size={12} />Pause</Btn>}
                         <Btn busy={busy === `probe:${j.key}`} onClick={() => void probe({ key: j.key }, `probe:${j.key}`)} title="Costs at most 1 Blitz record"><Search size={12} />Count</Btn>
                         {isCountry && (

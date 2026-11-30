@@ -5,33 +5,23 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { categoryRootSlices, categorySliceFilters, categorySliceLabel, nextCategorySlice, splitCategorySlice, type CategorySlice } from "@/lib/enterprise/category-harvest";
 import { COUNTRY_CAP, DEFAULT_COUNTRY_DAILY_CAP, MAX_COUNTRY_TARGET, nextSlice, rootSlice, sliceFilters as countrySliceFilters, sliceLabel as countrySliceLabel, splitSlice, type CountrySlice } from "@/lib/enterprise/country-harvest";
 
-// Bulk company harvest from Blitz Company Search into the global `master_companies` collection.
-// One HarvestJob per category; the worker fetches one page (≤50 companies, 1 Blitz record each) per step,
-// saves the cursor after every page, and stops at the job's target.
-// Blitz stops paginating one search at 50,000 results, so each category is cut into slices: its own filters
-// narrowed to one employee band and one sales region (8 × 4 = 32), and any of those still over the cap is split
-// further (industry, founded year, employee count; lib/enterprise/category-harvest.ts). Country jobs slice the
-// same way from employee count down (lib/enterprise/country-harvest.ts).
 
 const SEARCH_URL = "https://api.blitz-api.ai/v2/search/companies";
 const PAGE = 50;
 export const BLITZ_SEARCH_CAP = 50_000;
 export const DEFAULT_TARGET = 200_000;
 
-export const MAX_TARGET = MAX_COUNTRY_TARGET; // slices are split until each fits, so the 50,000 cap no longer limits a category
+export const MAX_TARGET = MAX_COUNTRY_TARGET;
 const MAX_CONSECUTIVE_ERRORS = 5;
 const LEASE_MS = 60_000;
 const IDLE_MS = 15_000;
 
 const rps = () => Math.max(0.2, Math.min(25, Number(process.env.BLITZ_HARVEST_RPS) || 4));
-// Records kept back for live Data Building lists; the harvest stops when Blitz reports fewer remaining.
 const reserve = () => Math.max(0, Number(process.env.BLITZ_HARVEST_RESERVE) || 20_000);
 const apiKey = () => (process.env.BLITZ_API_KEY || "").trim();
 
 export type HarvestCategory = { key: string; label: string; industries: string[]; keywords?: string[] };
 
-// Blitz only accepts its own industry values (a 422 otherwise). Fintech, Payments, SaaS and D2C are not
-// LinkedIn industries, so they combine broad industries with keywords (filters are AND, values inside one are OR).
 export const DEFAULT_CATEGORIES: HarvestCategory[] = [
   { key: "fintech", label: "Fintech", industries: ["Financial Services", "Banking", "Credit Intermediation", "Loan Brokers", "Software Development", "Technology; Information and Internet"], keywords: ["fintech", "financial technology", "neobank", "lending platform"] },
   { key: "payments", label: "Payments", industries: ["Financial Services", "Banking", "Software Development", "Technology; Information and Internet", "IT Services and IT Consulting"], keywords: ["payments", "payment gateway", "payment processing", "payment solutions"] },
@@ -140,7 +130,6 @@ export async function storeCompanies(rows: BlitzCompany[], category: string): Pr
   return { upserted: res.upsertedCount || 0, skipped };
 }
 
-// `slice` is missing on jobs created before slicing: they finish their original single search first (slice -1).
 type JobDoc = {
   key: string; label: string; filters: Record<string, unknown>; target: number; status: string; cursor: string | null; fetched: number; inserted: number; pages: number; consecutiveErrors: number; totalResults?: number | null; slice?: number; sliceFetched?: number;
   mode?: "category" | "country"; country?: string; minEmployees?: number; dailyCap?: number; day?: string; usedToday?: number; slices?: Array<CountrySlice | CategorySlice>;
@@ -151,7 +140,6 @@ async function pauseAllForQuota(message: string) {
   await HarvestJob.updateMany({ status: "running" }, { $set: { status: "quota", error: message } });
 }
 
-// Non-200 answers from Blitz, the same for category and country jobs. Returns the wait before the next request.
 async function failure(job: JobDoc, status: number, json: SearchResponse | null, where: string): Promise<number> {
   const HarvestJob = await harvestJobs();
   const wait = 1000 / rps();
@@ -178,8 +166,6 @@ async function checkReserve(json: SearchResponse) {
 const utcDay = () => new Date().toISOString().slice(0, 10);
 const nextUtcMidnight = () => { const d = new Date(); d.setUTCHours(24, 0, 0, 0); return d; };
 
-// How a job's slices are made, filtered, split and labelled: country jobs (country-harvest.ts) or category jobs
-// (category-harvest.ts). Both kinds share the step below.
 type AnySlice = CountrySlice | CategorySlice;
 type Kit = {
   roots: () => AnySlice[];
@@ -187,7 +173,7 @@ type Kit = {
   label: (s: AnySlice) => string;
   split: (s: AnySlice) => { by: string; children: Array<Record<string, unknown>> } | null;
   next: (slices: AnySlice[]) => number;
-  rootIsTotal: boolean; // the first slice is the whole search (country), so its count is the job's total
+  rootIsTotal: boolean;
 };
 
 function kitFor(job: JobDoc): Kit {
@@ -212,10 +198,6 @@ function kitFor(job: JobDoc): Kit {
   };
 }
 
-// One request for a sliced job: count a slice (1-record probe; split it if it's over the cap) or fetch the next
-// page of a slice that fits. Slices live on the job document and are only ever appended, so array indexes are
-// stable and each step updates just the fields it changed (native driver: positional paths into a Mixed array).
-// Country jobs also respect a daily record limit.
 async function slicedStep(job: JobDoc): Promise<number> {
   const HarvestJob = await harvestJobs();
   const coll = HarvestJob.collection;
@@ -234,7 +216,6 @@ async function slicedStep(job: JobDoc): Promise<number> {
     await coll.updateOne({ key: job.key }, { $set: { status: "done", finishedAt: new Date(), sleepUntil: null, cursor: null } });
     return 0;
   }
-  // A category's total (shown on the page, and compared with the slices) is one unsliced 1-record probe.
   if (!isCountry && typeof job.totalResults !== "number") {
     const { status, json } = await blitzSearch(job.filters, 1, null);
     if (status !== 200 || !json) return failure(job, status, json, "the category count");
@@ -276,8 +257,6 @@ async function slicedStep(job: JobDoc): Promise<number> {
     if (total === 0) set[`slices.${i}.state`] = "done";
     // Exactly 50,000 may be Blitz reporting its cap rather than the real count, so that is split too.
     else if (total < COUNTRY_CAP) {
-      // Under the cap and already walked to the end by the old fixed-slice harvest: nothing new to buy.
-      // Else walk it, continuing an old in-progress cursor if it has one.
       set[`slices.${i}.state`] = (s as CategorySlice).pre ? "done" : "walk";
     } else {
       const sp = kit.split(s);
@@ -290,7 +269,6 @@ async function slicedStep(job: JobDoc): Promise<number> {
         for (const c of sp.children) push.push({ ...c, state: "count", total: null, fetched: 0, cursor: null, parent: i });
       }
     }
-    // Once every child of a split is counted, compare their sum with the parent's total.
     if (s.parent >= 0) {
       const p = slices[s.parent];
       const totals = (p.children || []).map((k) => (k === i ? total : slices[k]?.total));
@@ -304,18 +282,14 @@ async function slicedStep(job: JobDoc): Promise<number> {
     set[`slices.${i}.cursor`] = done ? null : next;
     if (done) set[`slices.${i}.state`] = "done";
   }
-  // Children are appended first (MongoDB can't $set inside an array and $push to it in one update); if the
-  // second write failed, the parent would simply be counted and split again.
   if (push.length) await coll.updateOne({ key: job.key }, { $push: { slices: { $each: push } } } as Record<string, unknown>);
   await coll.updateOne({ key: job.key }, { $set: set });
   await checkReserve(json);
   return wait;
 }
 
-// Fetches exactly one page (or one count) for one job. Returns how long the caller should wait before the next request.
 export async function harvestStep(job: JobDoc): Promise<number> {
   if (job.mode !== "country" && !(job.slices && job.slices.length)) {
-    // An old unsliced search that already returned every match: slicing would only buy the same companies again.
     const allFetched = typeof job.slice !== "number" && !job.cursor && job.fetched > 0 && job.fetched < BLITZ_SEARCH_CAP && typeof job.totalResults === "number" && job.fetched >= job.totalResults;
     if (allFetched) {
       await (await harvestJobs()).updateOne({ key: job.key }, { $set: { status: "done", finishedAt: new Date(), cursor: null } });
@@ -328,8 +302,6 @@ export async function harvestStep(job: JobDoc): Promise<number> {
 async function claimNext(): Promise<JobDoc | null> {
   const HarvestJob = await harvestJobs();
   const now = new Date();
-  // Round-robin across running categories: the one that fetched least recently goes next. A country job that
-  // reached its daily record limit sleeps until the next UTC day.
   return HarvestJob.findOneAndUpdate(
     { status: "running", $and: [{ $or: [{ leaseUntil: null }, { leaseUntil: { $lt: now } }] }, { $or: [{ sleepUntil: null }, { sleepUntil: { $lt: now } }] }] },
     { $set: { leaseUntil: new Date(now.getTime() + LEASE_MS) } },

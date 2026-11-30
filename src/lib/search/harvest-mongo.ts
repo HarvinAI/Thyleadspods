@@ -2,17 +2,12 @@ import { masterCompanies } from "@/lib/models/master-company";
 import { keywordSearchKeys } from "@/lib/enterprise/keywords";
 import { escapeRegex, parseRevenue, revenueOverlaps, type HarvestCriteria } from "@/lib/search/harvest-criteria";
 
-// Harvest search straight on MongoDB (master_companies), used when Solr isn't configured (no SOLR_URL).
-// Exact filters only, biggest companies first; free-text terms are case-insensitive substring matches.
-// Fine for testing; Solr (lib/search/solr.ts) adds relevance ranking, fast counts and one-per-domain.
 
 export type HarvestHit = {
   id: string; name: string; domain: string; linkedinUrl: string; industry: string; employees: number | null; size: string;
   revenue: string; country: string; city: string; foundedYear: number | null; type: string;
   tech: string[]; keywords: string[]; parent: string; staffTop: string; categories: string[];
 };
-// total: exact count, or null when not known yet; atLeast: a lower bound shown as "10,000+" while the exact
-// count runs separately (action "count").
 export type HarvestResult = { engine: "solr" | "mongo"; total: number | null; atLeast?: number; hits: HarvestHit[]; tookMs: number };
 
 type Row = {
@@ -34,10 +29,6 @@ export function hitFrom(r: Row): HarvestHit {
 
 const FIELDS = "name domain linkedinUrl industry employeesOnLinkedin size revenueRange foundedYear type categories hq.countryCode hq.city tech.items.name keywords.list corp.parent.name workforce.topCountry";
 
-// revenueRange values, cached: a revenue filter becomes `revenueRange $in [matching values]`.
-// Not distinct(): revenueRange has no index, so distinct reads all 8M+ companies (over 45 s, which broke every
-// search with a revenue filter). Blitz uses a fixed set of buckets; a small random sample ($sample is cheap)
-// adds any other spelling that exists.
 const KNOWN_REVENUE = ["<$1M", "$1M-$10M", "$10M-$50M", "$50M-$100M", "$100M-$1B", "$1B+"];
 let revCache: { at: number; values: string[] } | null = null;
 async function revenueValues(): Promise<string[]> {
@@ -66,21 +57,19 @@ export async function mongoFilter(c: HarvestCriteria): Promise<Record<string, un
   }
   if (c.tech.length) and.push({ "tech.items.name": { $in: c.tech.map((t) => new RegExp(`^${escapeRegex(t)}$`, "i")) } });
   if (c.terms.length) {
-    // Category terms are looked up in keywords.list (indexed; lowercase singular phrases built from the site,
-    // specialties and about): exact phrase, or a longer phrase starting with it ("payment gateway" also matches
-    // "payment gateway integration"). A "contains" search over name/about/site text can't use any index and
-    // reads millions of companies, which timed out, so it is not used here (Solr handles full-text matching).
     const keys = [...new Set(c.terms.flatMap(keywordSearchKeys))];
-    if (keys.length) and.push({ "keywords.list": { $in: keys.flatMap((k) => [k, new RegExp(`^${escapeRegex(k)} `)]) } });
+    const ors: Array<Record<string, unknown>> = [];
+    if (keys.length) ors.push({ "keywords.list": { $in: keys.flatMap((k) => [k, new RegExp(`^${escapeRegex(k)} `)]) } });
+    const title = (t: string) => t.replace(/\b([a-z])/g, (m) => m.toUpperCase());
+    const starts = [...new Set(c.terms.map((t) => t.trim()).filter((t) => t.length >= 3).flatMap((t) => [t, title(t)]))];
+    if (starts.length) ors.push({ name: { $in: starts.map((t) => new RegExp(`^${escapeRegex(t)}`)) } });
+    if (ors.length) and.push(ors.length === 1 ? ors[0] : { $or: ors });
   }
   return and.length ? { $and: and } : {};
 }
 
 const TIMEOUT_RX = /exceeded time limit|MaxTimeMSExpired|operation exceeded/i;
 
-// Counting every match of a broad filter on 8M+ companies can take minutes (the index alone is > 1 GB, more than
-// MongoDB's cache), so the search only counts up to QUICK_CAP (stops early, fast) and the page asks for the exact
-// total separately (exactCount, up to 2 minutes). Exact totals are cached for an hour per filter.
 const QUICK_CAP = 10_000;
 const exactCache = new Map<string, { at: number; total: number }>();
 const cacheKey = (f: Record<string, unknown>) => JSON.stringify(f, (_k, v) => (v instanceof RegExp ? `/${v.source}/${v.flags}` : v));
@@ -109,12 +98,12 @@ export async function exactCount(c: HarvestCriteria): Promise<{ total: number | 
   const cached = cachedTotal(filter);
   if (cached !== null) return { total: cached, tookMs: 0 };
   try {
-    const total = Object.keys(filter).length === 0 ? await MC.estimatedDocumentCount() : await MC.collection.countDocuments(filter, { maxTimeMS: 120_000 });
+    const total = Object.keys(filter).length === 0 ? await MC.estimatedDocumentCount() : await MC.collection.countDocuments(filter, { maxTimeMS: 50_000 });
     exactCache.set(cacheKey(filter), { at: Date.now(), total });
     if (exactCache.size > 500) exactCache.delete(exactCache.keys().next().value as string);
     return { total, tookMs: Date.now() - t0 };
   } catch (e) {
-    const msg = e instanceof Error && TIMEOUT_RX.test(e.message) ? "Counting took over 2 minutes, so it stopped." : (e instanceof Error ? e.message : "Count failed");
+    const msg = e instanceof Error && TIMEOUT_RX.test(e.message) ? "Counting took over 50 seconds, so it stopped. Narrow the search (pick industries or countries) to get an exact total." : (e instanceof Error ? e.message : "Count failed");
     return { total: null, tookMs: Date.now() - t0, error: msg };
   }
 }
@@ -123,8 +112,6 @@ export async function searchMongo(c: HarvestCriteria, offset: number, limit: num
   const t0 = Date.now();
   const MC = await masterCompanies();
   const filter = await mongoFilter(c);
-  // The sort matches the indexes { industry | hq.countryCode | -, employeesOnLinkedin: -1, _id: 1 }, so MongoDB
-  // walks the biggest companies first and stops after `limit` (no in-memory sort over millions).
   const find = MC.find(filter).sort({ employeesOnLinkedin: -1, _id: 1 }).skip(offset).limit(limit).select(FIELDS).lean<Row[]>().maxTimeMS(15_000);
   const count = quickCount(filter);
   try {

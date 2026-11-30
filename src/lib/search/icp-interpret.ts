@@ -6,19 +6,12 @@ import type { HarvestCriteria } from "@/lib/search/harvest-criteria";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { solrCompaniesByDomain, solrConfigured, type ExampleCompany } from "@/lib/search/solr";
 
-// "Describe your business (and ICP)" -> harvest search criteria. The AI reads what the user's company sells
-// and who it sells to, and proposes the companies that would BUY it (not companies like the user's own):
-// what those companies do (text terms), industries, HQ countries to include/exclude, size, revenue, plus
-// boost / exclude words. Everything is returned for the user to edit before searching.
-// Uses the project's LLM helper (Gemini or Anthropic, whichever key is configured).
 
 export type IcpInterpretation = {
-  summary: string; // one or two sentences: who we're looking for, and why they'd buy
+  summary: string;
   criteria: HarvestCriteria;
   provider: string;
-  usage?: { inputTokens: number; outputTokens: number }; // outputTokens includes the model's thinking tokens
-  // Example customer domains the user gave: found = looked up in the search index (its profile was given to
-  // the AI); not found = only the domain was given (the AI may still know the company).
+  usage?: { inputTokens: number; outputTokens: number };
   examples?: Array<{ domain: string; found: boolean; name?: string; industry?: string; country?: string; employees?: number | null }>;
   error?: string;
 };
@@ -85,9 +78,6 @@ SELLER'S BUSINESS:
 ${business.trim().slice(0, 6000)}
 
 ${icp.trim() ? `IDEAL CUSTOMER NOTES FROM THE SELLER:\n${icp.trim().slice(0, 4000)}` : "No separate ICP notes: infer the ideal customer from the business description."}${exampleBlock}`;
-  // The main model gets 60 s. If it is busy (503/429/overloaded) or doesn't answer in time, one retry on a
-  // lighter, faster model (Gemini flash-lite, or Haiku when only Anthropic is configured), also 60 s, so the
-  // page answers or fails within about 2 minutes instead of waiting minutes per attempt.
   let out = await llm({ system: SYSTEM, user, jsonOnly: true, maxTokens: 2000, mockOutput: "{}", model: "sonnet", timeoutMs: 60_000 });
   const retryable = () => !!out.error && /\b(503|529|429|500|502|504)\b|overload|high demand|unavailable|rate|timed? ?out|timeout|aborted/i.test(out.error);
   if (retryable()) {

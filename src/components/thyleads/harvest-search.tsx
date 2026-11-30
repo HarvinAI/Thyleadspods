@@ -5,8 +5,6 @@ import { Download, Loader2, Pause, Play, RefreshCw, Search, SearchCode } from "l
 import { useAuth } from "@/lib/auth-context";
 import IcpForm, { EMPTY_ICP, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
 
-// Harvest Search (superadmin test page): the Data Building "New list" Target companies form, run against our own
-// harvest DB (master_companies). No Leadgen, no Blitz, no credits. Solr when configured, else MongoDB.
 
 type Hit = {
   id: string; name: string; domain: string; linkedinUrl: string; industry: string; employees: number | null; size: string; revenue: string;
@@ -43,7 +41,6 @@ export default function HarvestSearch() {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [sync, setSync] = useState<Sync | null>(null);
-  // Exact total for MongoDB searches, fetched after the results (broad counts can take a while on 8M companies).
   const [counting, setCounting] = useState<{ id: number; state: "running" | "done" | "failed"; total?: number | null; error?: string } | null>(null);
 
   const loadSync = useCallback(async () => {
@@ -52,7 +49,7 @@ export default function HarvestSearch() {
       const r = await fetch(`/api/admin/harvest-search?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
       const j = await r.json();
       if (r.ok) setSync(j); else setErr(j.error || "Couldn't load the search status.");
-    } catch { /* the form still works without the status card */ }
+    } catch { return; }
   }, [actor]);
   useEffect(() => { void loadSync(); }, [loadSync]);
   const syncing = sync?.state.status === "loading";
@@ -67,7 +64,6 @@ export default function HarvestSearch() {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       if (j.error) throw new Error(String(j.error));
-      // No JSON body: the request was cut off before the app answered (a proxy/gateway timeout, or a restart).
       throw new Error(r.status === 502 || r.status === 504 ? `The server took too long to answer (HTTP ${r.status}). Try fewer filters at once, or pick industries or countries.` : `Something went wrong (HTTP ${r.status}).`);
     }
     return j;
@@ -81,7 +77,6 @@ export default function HarvestSearch() {
     try {
       const j = (await post({ action: "search", icp, offset: more && result ? result.hits.length : 0 })) as Result;
       if (more && result) {
-        // Keep the total already found for this search (exact, or the count still running).
         setResult({ ...j, total: result.total ?? j.total, atLeast: result.atLeast, hits: [...result.hits, ...j.hits] });
       } else {
         setResult(j);

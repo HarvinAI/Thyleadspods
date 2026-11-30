@@ -41,7 +41,6 @@ export async function GET(req: NextRequest) {
   const HarvestJob = await harvestJobs();
   const MasterCompany = await masterCompanies();
   const raw = await HarvestJob.find({}).select("-_id -__v -leaseUntil").sort({ key: 1 }).lean<Array<Record<string, unknown> & { label: string; mode?: string; slices?: unknown[]; day?: string; usedToday?: number }>>();
-  // Jobs carry their slice list (can be thousands); the page only needs a summary.
   const today = new Date().toISOString().slice(0, 10);
   const jobs = raw.map(({ slices, ...j }) => (j.mode === "country"
     ? { ...j, usedToday: j.day === today ? j.usedToday || 0 : 0, country: { ...summarise((slices || []) as CountrySlice[]) } }
@@ -71,8 +70,6 @@ export async function POST(req: NextRequest) {
   const key = slug(String(body.key || ""));
   const keys = body.all === true ? (await HarvestJob.find({}).select("key").lean<Array<{ key: string }>>()).map((j) => j.key) : key ? [key] : [];
 
-  // Create the default categories (Fintech, Payments, SaaS, E-Commerce, D2C, Healthcare, IT Services).
-  // Existing jobs keep their progress; only idle ones get the new filters and target.
   if (action === "seed") {
     const countries = list(body.countries, 50);
     const target = clampTarget(body.target);
@@ -86,8 +83,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, created, categories: DEFAULT_CATEGORIES.map((c) => c.key) });
   }
 
-  // Add a country harvest: every company headquartered in one country, any industry.
-  // { country: "IN", label?, minEmployees?, dailyCap?, target? }
   if (action === "country") {
     const cc = String(body.country || "").trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(cc)) return bad("Enter a 2-letter country code, e.g. IN.");
@@ -102,7 +97,6 @@ export async function POST(req: NextRequest) {
         label, mode: "country", country: cc, minEmployees,
         dailyCap: Math.max(1, Math.round(Number(body.dailyCap) || DEFAULT_COUNTRY_DAILY_CAP)),
         target: Math.max(50, Math.min(MAX_COUNTRY_TARGET, Math.round(Number(body.target) || DEFAULT_COUNTRY_TARGET))),
-        // Used by Count: the whole country at this minimum size.
         filters: { company: { hq: { country_code: [cc] }, employee_count: { min: minEmployees, max: MAX_EMPLOYEES } } },
         slices: [], updatedBy: actor,
       },
@@ -111,7 +105,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, key: ckey });
   }
 
-  // Add or edit one category: { key, label, industries[], keywords[], countries[], target }
   if (action === "upsert") {
     const label = String(body.label || "").trim().slice(0, 60);
     const industries = list(body.industries);
@@ -124,7 +117,6 @@ export async function POST(req: NextRequest) {
 
   if (keys.length === 0) return bad("Pass key, or all: true.");
 
-  // How many companies match, before spending anything. Costs at most 1 Blitz record per category.
   if (action === "probe") {
     const out: Record<string, number | string> = {};
     for (const k of keys) {
@@ -140,20 +132,14 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "start") {
-    // Pipeline update so startedAt keeps the first start ($min can't: a stored null sorts below any date).
     const r = await HarvestJob.updateMany(
-      // "done" too: a job that finished below its target can continue (e.g. after the slicing change); one with
-      // nothing left is marked done again on its first step.
-      { key: { $in: keys }, $or: [{ status: { $in: ["idle", "paused", "quota", "error"] } }, { status: "done", $expr: { $lt: ["$fetched", "$target"] } }] },
+      { key: { $in: keys }, $or: [{ status: { $in: ["idle", "paused", "quota", "error"] } }, ...(body.all === true ? [] : [{ status: "done", $expr: { $lt: ["$fetched", "$target"] } }])] },
       [{ $set: { status: "running", error: "", consecutiveErrors: 0, finishedAt: null, updatedBy: actor, startedAt: { $ifNull: ["$startedAt", "$$NOW"] } } }],
       { updatePipeline: true },
     );
     return NextResponse.json({ ok: true, started: r.modifiedCount, note: (process.env.BLITZ_HARVEST || "on").toLowerCase() !== "off" ? "" : "BLITZ_HARVEST=off is set on the server, so nothing will run until it's removed." });
   }
 
-  // Change the target of existing categories, e.g. from 50,000 to 200,000. Categories that stopped because they
-  // reached the old target (not those that already got every match) become Paused, so Start harvest picks them up from where they left off.
-  // Records a country harvest may spend per UTC day. Raising it wakes a job that was waiting for tomorrow.
   if (action === "dailyCap") {
     const cap = Math.max(1, Math.round(Number(body.dailyCap) || DEFAULT_COUNTRY_DAILY_CAP));
     const r = await HarvestJob.updateMany({ key: { $in: keys }, mode: "country" }, { $set: { dailyCap: cap, sleepUntil: null, updatedBy: actor } });
@@ -173,7 +159,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, paused: r.modifiedCount });
   }
 
-  // Start a category over from the first page. Companies already stored stay; re-fetching them spends records again.
   if (action === "reset") {
     const fresh = { status: "idle", cursor: null, sliceFetched: 0, fetched: 0, inserted: 0, pages: 0, totalResults: null, error: "", consecutiveErrors: 0, startedAt: null, finishedAt: null, lastPageAt: null, updatedBy: actor };
     const a = await HarvestJob.updateMany({ key: { $in: keys }, status: { $ne: "running" }, mode: { $ne: "country" } }, { $set: { ...fresh, slice: 0, slices: [] } });

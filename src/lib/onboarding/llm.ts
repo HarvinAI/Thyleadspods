@@ -12,7 +12,7 @@ export interface LlmInput {
   cacheSystem?: boolean;
   model?: "sonnet" | "haiku" | "opus";
   webSearch?: number;
-  timeoutMs?: number; // default 180 s
+  timeoutMs?: number;
 }
 
 export interface LlmOutput {

@@ -1,16 +1,8 @@
 import type { ChangeStream, ResumeToken, Timestamp } from "mongodb";
 import { connectHarvestDB, harvestDbConfigured } from "@/lib/harvest-db";
 import { masterCompanies } from "@/lib/models/master-company";
-import { SOLR_SOURCE_FIELDS, ensureSolrSchema, solrCommit, solrConfigured, solrCount, solrDelete, solrDeleteAll, solrUpsert, toSolrDoc } from "@/lib/search/solr";
+import { SOLR_SOURCE_FIELDS, ensureSolrSchema, resetIndexMode, solrCommit, solrConfigured, solrCount, solrDelete, solrDeleteAll, solrUpsert, toSolrDoc } from "@/lib/search/solr";
 
-// Keeps the Solr search copy of master_companies current (docs/SOLR-SEARCH-PLAN.md, Phase 4).
-//   loading: full load in _id order, LOAD_BATCH companies per Solr request, resumable (lastId in harvest_meta).
-//   live:    a MongoDB change stream on master_companies; inserts/updates are re-sent whole, deletes removed,
-//            batched for FLUSH_MS. The resume token is saved after every batch, so a restart continues where it
-//            stopped. Before the full load starts, the cluster time is recorded, and the change stream starts
-//            from it: changes made during the load aren't lost. If the token is too old (oplog rolled over),
-//            it falls back to a fresh full load.
-// Started/paused from the Harvest Search page (superadmin). Runs in the worker; SOLR_SYNC=off disables it.
 
 const META = "harvest_meta";
 const META_ID = "solr_sync";
@@ -38,14 +30,13 @@ async function state(): Promise<SolrSyncState> {
 }
 const save = async (set: Partial<SolrSyncState>) => { await (await meta()).updateOne({ _id: META_ID }, { $set: set }, { upsert: true }); };
 
-// ---------- control (called from the API) ----------
 
-// Full (re)load: clears the Solr copy, records the cluster time, then loads every company.
 export async function startFullLoad(actor: string) {
   const conn = await connectHarvestDB();
   const hello = await conn.db!.admin().command({ hello: 1 }) as { operationTime?: Timestamp };
   await ensureSolrSchema();
   await solrDeleteAll();
+  resetIndexMode();
   stopStream();
   await save({ ...EMPTY, status: "loading", startOp: hello.operationTime || null, loadStartedAt: new Date(), updatedBy: actor });
 }
@@ -53,7 +44,6 @@ export async function pauseSync(actor: string) {
   stopStream();
   await save({ status: "paused", updatedBy: actor });
 }
-// Resume after a pause: back to the load if it hadn't finished, else to live updates from the saved token.
 export async function resumeSync(actor: string) {
   const st = await state();
   await save({ status: st.loadFinishedAt ? "live" : "loading", error: "", updatedBy: actor });
@@ -72,7 +62,6 @@ export async function solrSyncStatus() {
   };
 }
 
-// ---------- full load ----------
 
 async function loadStep(st: SolrSyncState): Promise<number> {
   const MC = await masterCompanies();
@@ -88,10 +77,9 @@ async function loadStep(st: SolrSyncState): Promise<number> {
   return 50;
 }
 
-// ---------- live updates ----------
 
 let stream: ChangeStream | null = null;
-let pending = new Map<string, Record<string, unknown> | null>(); // id -> doc to upsert, or null to delete
+let pending = new Map<string, Record<string, unknown> | null>();
 let lastToken: ResumeToken | null = null;
 let flushing = false;
 
@@ -114,7 +102,6 @@ async function flush() {
     await solrDelete(dels);
     await (await meta()).updateOne({ _id: META_ID }, { $set: { resumeToken: token, lastEventAt: new Date(), error: "" }, $inc: { liveEvents: batch.size } });
   } catch (e) {
-    // Put the batch back (newer events for the same company win) and retry on the next flush.
     for (const [id, doc] of batch) if (!pending.has(id)) pending.set(id, doc);
     await save({ error: e instanceof Error ? e.message.slice(0, 300) : String(e) }).catch(() => undefined);
   } finally {
@@ -139,20 +126,16 @@ async function openStream(st: SolrSyncState) {
   });
   s.on("error", (e: Error & { code?: number; codeName?: string }) => {
     stream = null;
-    // 40573: change streams need a replica set; a standalone MongoDB can't send live updates. Stop retrying
-    // (the loaded copy stays searchable) until MongoDB runs as a replica set and sync is resumed.
     if (e.code === 40573 || /replica set/i.test(e.message || "")) {
       void save({ status: "paused", error: "Live updates need the harvest MongoDB to run as a replica set (it is standalone). The loaded companies stay searchable but won't refresh; after converting MongoDB, click Resume." }).catch(() => undefined);
       return;
     }
-    // ChangeStreamHistoryLost (286) / InvalidResumeToken: the saved point is gone from the oplog; reload fully.
     const lost = e.code === 286 || e.code === 280 || /resume|history/i.test(e.message || "");
     void save({ error: `Live updates stopped: ${e.message?.slice(0, 200)}${lost ? " (resume point lost: starting a full reload)" : ""}` })
       .then(() => (lost ? startFullLoad("system") : undefined)).catch(() => undefined);
   });
 }
 
-// ---------- loop ----------
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

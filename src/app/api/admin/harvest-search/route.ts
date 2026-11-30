@@ -6,8 +6,6 @@ import { exactCount, searchMongo } from "@/lib/search/harvest-mongo";
 import { searchSolr, solrConfigured } from "@/lib/search/solr";
 import { pauseSync, resumeSync, solrSyncStatus, startFullLoad } from "@/lib/search/solr-sync";
 
-// Harvest Search (test page, superadmin only): the Data Building "Target companies" form run against our own
-// harvest DB. No Leadgen, no Blitz, no credits. Solr when SOLR_URL is set (and reachable), else MongoDB directly.
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +19,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(await solrSyncStatus());
 }
 
-// { actor, action: "search", icp, offset?, engine?: "auto" | "mongo" | "solr" }
-// { actor, action: "count", icp }   exact MongoDB total (can take up to 2 minutes)
-// { actor, action: "sync-full" | "sync-pause" | "sync-resume" }
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const actor = String(body.actor || "");

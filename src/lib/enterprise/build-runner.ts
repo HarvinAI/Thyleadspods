@@ -426,7 +426,6 @@ function customAsFields(run: Run) {
 
 const TECH_SCAN_SLOTS = 10;
 let techScansRunning = 0;
-// Live Data Building lists come first: the harvest tech finder waits while any build is scanning.
 export const buildTechScansActive = () => techScansRunning;
 const techScanQueue: Array<() => void> = [];
 
@@ -1591,10 +1590,6 @@ export function startBuildWorker() {
   setInterval(() => { void tick(); }, 5000);
 }
 
-// ---------- scoring companies found outside a list (Harvest Search) ----------
-// The exact New-list scoring: the same Leadgen score-and-leads request (icpBody: ICP + company profile text,
-// 60 pass mark, research on, no leads) and the same rules on the answer (applyCompany, the business-model
-// guard that caps a mismatch at 35, and the target-range check).
 
 export type ScoringIcp = Icp;
 export type ScoringContext = Ctx;
@@ -1605,8 +1600,6 @@ export function scoreRequestBody(icp: Icp, context: Ctx, companyName: string, co
   return { ...icpBody(run, companyName), companies, min_score: MIN_SCORE, find_leads: false, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: leadsPerAccount(icp) } };
 }
 
-// `known` carries what we already have per domain (e.g. from the harvest DB: employee_count, annual_revenue),
-// used by the range check like a list's uploaded columns.
 export async function scoreRules(icp: Icp, context: Ctx, results: LeadgenCompany[], known: Map<string, Record<string, string>> = new Map()): Promise<ExternalScore[]> {
   const run = { icp, context, journey: "enrich", scoring: true } as unknown as Run;
   const accts: AcctDoc[] = [];
