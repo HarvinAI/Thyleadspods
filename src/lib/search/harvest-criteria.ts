@@ -22,6 +22,13 @@ export type HarvestCriteria = {
   terms: string[]; // free-text "what they do" (the form's Category tags), matched on keywords/specialties/name/site/about
   ignored: string[]; // form criteria the harvest data can't filter on
   unknownLocations: string[];
+  // Optional, set by the "describe your business" search (icp-interpret.ts) or edited by hand. Solr only
+  // (MongoDB applies excludeCountries and excludeJunk is ignored there).
+  excludeCountries?: string[]; // HQ countries to leave out
+  avoidStaffIn?: string[]; // leave out companies with 10%+ of their workforce in these countries (workforce data)
+  boostTerms?: string[]; // rank higher when present, not required
+  excludeTerms?: string[]; // leave out companies whose industry/name/keywords/specialties say this
+  excludeJunk?: boolean; // leave out placeholder pages ("Self", "Freelance"...), see sizeSignals in solr.ts
 };
 
 // Region names offered by the form (icp-form.tsx LOCATIONS) -> HQ countries.
@@ -87,7 +94,10 @@ export function parseRevenue(s: string | null | undefined): [number, number] | n
 // A company's revenue range overlaps the wanted [min, max] (either side may be open).
 export function revenueOverlaps(range: [number, number] | null, min: number | null, max: number | null): boolean {
   if (!range) return false;
-  return (max === null || range[0] <= max) && (min === null || range[1] >= min);
+  // Buckets that only touch the edge don't count: for $1M-$100M, "<$1M" and "$100M-$1B" are out.
+  // A single value ("$5M") counts when it is inside the range, edges included.
+  if (range[0] === range[1]) return (max === null || range[0] <= max) && (min === null || range[0] >= min);
+  return (max === null || range[0] < max) && (min === null || range[1] > min);
 }
 
 export const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

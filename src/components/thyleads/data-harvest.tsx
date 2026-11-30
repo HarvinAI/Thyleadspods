@@ -16,6 +16,8 @@ type Job = {
   // Country harvest only
   mode?: "category" | "country"; minEmployees?: number; dailyCap?: number; usedToday?: number; sleepUntil?: string | null;
   country?: { slices: number; done: number; toCount: number; toWalk: number; split: number; capped: number; countryTotal: number | null; gap: number; unreachable: number; current: string };
+  // Category jobs once they use adaptive slices (null before their first step under the new slicing)
+  category?: { slices: number; done: number; toCount: number; toWalk: number; split: number; capped: number; sliced: number | null; noBand: number; gap: number; unreachable: number; current: string } | null;
 };
 type Data = { workerEnabled: boolean; keyConfigured: boolean; slices: number; maxTarget: number; master: { total: number; perCategory: Record<string, number> }; jobs: Job[] };
 type Draft = { key: string; label: string; industries: string; keywords: string; countries: string; target: string; editing: boolean };
@@ -150,7 +152,7 @@ export default function DataHarvest() {
         <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Database size={18} /></span>
         <div className="flex-1 min-w-[260px]">
           <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Data Harvest</h1>
-          <p className="text-[12px] text-slate-500">Pulls companies by category from Blitz into the master companies database. Each company costs 1 Blitz record. Each category is searched in {data.slices} slices (company size × sales region) to get past Blitz&apos;s 50,000-per-search limit.</p>
+          <p className="text-[12px] text-slate-500">Pulls companies by category from Blitz into the master companies database. Each company costs 1 Blitz record. Each category is searched in {data.slices} slices (company size × sales region), and any slice still over Blitz&apos;s 50,000-per-search limit is split further (industry, founded year, employee count).</p>
         </div>
         {jobs.length > 0 && (
           <div className="flex items-center gap-3">
@@ -254,14 +256,16 @@ export default function DataHarvest() {
                 const c = j.filters.company || {};
                 const isCountry = j.mode === "country";
                 const cs = j.country;
+                const cat = j.category;
                 // A match count under the cap is exact; at or above it Blitz may be reporting its cap, so aim for the target.
                 // A country job's count is the whole country (it's split into slices that each fit), so it's always exact.
-                const goal = isCountry ? (j.totalResults != null ? Math.min(j.target, j.totalResults) : j.target) : j.totalResults != null && j.totalResults < CAP ? Math.min(j.target, j.totalResults) : j.target;
+                const goal = isCountry || cat ? (j.totalResults != null ? Math.min(j.target, j.totalResults) : j.target) : j.totalResults != null && j.totalResults < CAP ? Math.min(j.target, j.totalResults) : j.target;
                 const sleeping = isCountry && !!j.sleepUntil && new Date(j.sleepUntil).getTime() > Date.now();
                 const slice = typeof j.slice === "number" ? j.slice : null;
                 const pct = goal > 0 ? Math.min(100, Math.round((j.fetched / goal) * 100)) : j.status === "done" ? 100 : 0;
                 const st = STATUS[j.status] || STATUS.idle;
-                const canStart = ["idle", "paused", "quota", "error"].includes(j.status);
+                // A job that finished below its target can continue (more slices may now be reachable).
+                const canStart = ["idle", "paused", "quota", "error"].includes(j.status) || (j.status === "done" && j.fetched < j.target && (j.totalResults == null || j.totalResults > j.fetched));
                 const canPause = j.status === "running" || j.status === "quota";
                 return (
                   <tr key={j.key} className="border-b border-slate-100 last:border-b-0 align-top">
@@ -291,7 +295,18 @@ export default function DataHarvest() {
                     <td className="px-3 py-3">
                       <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${j.status === "done" ? "bg-emerald-500" : "bg-[#C94C1E]"}`} style={{ width: `${pct}%` }} /></div>
                       <p className="text-[12px] text-slate-600 mt-1 tabular-nums">{n(j.fetched)} of {n(goal)} · {pct}% · {n(j.pages)} pages</p>
-                      {!isCountry && slice !== null && j.status !== "done" && <p className="text-[11.5px] text-slate-400 tabular-nums">Slice {Math.min(slice + 1, data.slices)} of {data.slices}</p>}
+                      {!isCountry && !cat && slice !== null && j.status !== "done" && <p className="text-[11.5px] text-slate-400 tabular-nums">Slice {Math.min(slice + 1, data.slices)} of {data.slices}</p>}
+                      {!isCountry && cat && cat.slices > 0 && (
+                        <>
+                          <p className="text-[11.5px] text-slate-400 tabular-nums" title="32 slices (company size × sales region); any over 50,000 is split by industry, then founded year, then employee count">
+                            Slices: {n(cat.done)} done · {n(cat.toWalk)} to fetch · {n(cat.toCount)} to count · {n(cat.split)} split
+                          </p>
+                          {cat.current && j.status !== "done" && <p className="text-[11.5px] text-slate-400 truncate" title={cat.current}>Now: {cat.current}</p>}
+                          {cat.noBand > 0 && <p className="text-[11.5px] text-slate-400" title="Companies Blitz has no company size or sales region for: none of the 32 slices can select them">No size/region on Blitz: {n(cat.noBand)}</p>}
+                          {cat.unreachable > 0 && <p className="text-[11.5px] text-slate-400" title="Companies in slices that can't be split further (no founded year or employee count on file, or one tiny slice still over 50,000)">Unreachable: {n(cat.unreachable)}</p>}
+                          {cat.gap !== 0 && <p className="text-[11.5px] text-amber-700" title="When a slice is split by industry, its parts should add up to it">Split check: {n(Math.abs(cat.gap))} companies {cat.gap > 0 ? "missing between" : "counted twice across"} slices</p>}
+                        </>
+                      )}
                       {isCountry && cs && cs.slices > 0 && (
                         <>
                           <p className="text-[11.5px] text-slate-400 tabular-nums" title="Slices are cut by employee count, then industry, then founded year until each fits Blitz's 50,000 limit">
@@ -308,7 +323,7 @@ export default function DataHarvest() {
                     <td className="px-3 py-3 text-right tabular-nums">{n(data.master.perCategory[j.label])}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap justify-end gap-1.5">
-                        {canStart && <Btn tone="primary" busy={busy === `start:${j.key}`} onClick={() => void act(`start:${j.key}`, { action: "start", key: j.key })}><Play size={12} />{j.status === "idle" ? "Start" : "Resume"}</Btn>}
+                        {canStart && <Btn tone="primary" busy={busy === `start:${j.key}`} onClick={() => void act(`start:${j.key}`, { action: "start", key: j.key })}><Play size={12} />{j.status === "idle" ? "Start" : j.status === "done" ? "Continue" : "Resume"}</Btn>}
                         {canPause && <Btn busy={busy === `pause:${j.key}`} onClick={() => void act(`pause:${j.key}`, { action: "pause", key: j.key })}><Pause size={12} />Pause</Btn>}
                         <Btn busy={busy === `probe:${j.key}`} onClick={() => void probe({ key: j.key }, `probe:${j.key}`)} title="Costs at most 1 Blitz record"><Search size={12} />Count</Btn>
                         {isCountry && (
@@ -352,7 +367,7 @@ export default function DataHarvest() {
       )}
 
       <p className="text-[12px] text-slate-500">
-        Blitz returns at most 50,000 companies per search, so each category is walked slice by slice, biggest companies first. When Blitz records run low, every category pauses so live Data Building lists keep working; resume after the monthly reset.
+        Blitz returns at most 50,000 companies per search, so each category is walked slice by slice; a slice over that limit is counted (1 record) and split until every part fits. When Blitz records run low, every category pauses so live Data Building lists keep working; resume after the monthly reset.
         {live && " This page refreshes every 5 seconds while a category is running."}
       </p>
 

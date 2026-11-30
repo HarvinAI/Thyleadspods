@@ -119,6 +119,22 @@ function phrases(text: string, whole: boolean, windows: boolean, breaks: (t: str
   return out;
 }
 
+// A search term ("Payment Gateways", "E-commerce Platform") normalised the same way stored keywords are:
+// lowercase, singular words, "e-commerce" -> "ecommerce", broad edge words trimmed ("payroll solution" -> "payroll").
+// Returns the distinct forms to look up in keywords.list (the full phrase and its trimmed core).
+export function keywordSearchKeys(term: string): string[] {
+  const out = new Set<string>();
+  const toks = tokens(term).filter((t) => t !== "'").map(singular);
+  const full = toks.join(" ").trim();
+  if (full.length >= 2) out.add(full);
+  const core = [...toks];
+  while (core.length && (WEAK.has(core[0]) || BREAK.has(core[0]))) core.shift();
+  while (core.length && (WEAK.has(core[core.length - 1]) || BREAK.has(core[core.length - 1]))) core.pop();
+  const c = core.join(" ").trim();
+  if (c.length >= 2) out.add(c);
+  return [...out];
+}
+
 function nameTokens(b: Blitz, site: SiteText | null): Set<string> {
   const s = new Set<string>();
   for (const src of [b.name || "", site?.siteName || "", (b.domain || "").split(".")[0]]) for (const t of tokens(src)) s.add(singular(t));

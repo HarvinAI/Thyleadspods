@@ -51,3 +51,6 @@ service-account*.json
 
 # Accounts Finder run exports — generated, not source
 exports/
+
+# local Solr test load checkpoint (scripts/solr-local-load.ts)
+.solr-local-load.json

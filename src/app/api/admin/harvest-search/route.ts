@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { actorRole } from "@/lib/execution/access";
 import { harvestDbConfigured } from "@/lib/harvest-db";
 import { criteriaFrom, type IcpLike } from "@/lib/search/harvest-criteria";
-import { searchMongo } from "@/lib/search/harvest-mongo";
+import { exactCount, searchMongo } from "@/lib/search/harvest-mongo";
 import { searchSolr, solrConfigured } from "@/lib/search/solr";
 import { pauseSync, resumeSync, solrSyncStatus, startFullLoad } from "@/lib/search/solr-sync";
 
@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
 }
 
 // { actor, action: "search", icp, offset?, engine?: "auto" | "mongo" | "solr" }
+// { actor, action: "count", icp }   exact MongoDB total (can take up to 2 minutes)
 // { actor, action: "sync-full" | "sync-pause" | "sync-resume" }
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
@@ -48,6 +49,10 @@ export async function POST(req: NextRequest) {
     } catch (e) {
       return bad(e instanceof Error ? e.message : "Search failed", 500);
     }
+  }
+
+  if (action === "count") {
+    return NextResponse.json(await exactCount(criteriaFrom((body.icp || {}) as IcpLike)));
   }
 
   if (!solrConfigured() && action.startsWith("sync-")) return bad("SOLR_URL isn't set on the server, so there is no Solr to sync to.", 409);

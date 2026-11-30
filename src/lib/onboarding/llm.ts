@@ -12,6 +12,7 @@ export interface LlmInput {
   cacheSystem?: boolean;
   model?: "sonnet" | "haiku" | "opus";
   webSearch?: number;
+  timeoutMs?: number; // default 180 s
 }
 
 export interface LlmOutput {
@@ -78,7 +79,7 @@ export async function llm(input: LlmInput): Promise<LlmOutput> {
 
   if (provider === "gemini") {
     const model = GEMINI_MODELS[input.model || DEFAULT_MODEL];
-    const out = await gemini({ system: input.system, user: userPrompt, maxTokens, model, search: !!input.webSearch, json: input.jsonOnly });
+    const out = await gemini({ system: input.system, user: userPrompt, maxTokens, model, search: !!input.webSearch, json: input.jsonOnly, timeoutMs: input.timeoutMs });
     if (out.error) return { text: input.mockOutput, provider: "gemini", model, isLive: false, inputTokens: 0, outputTokens: 0, error: out.error };
     return { text: out.text, provider: "gemini", model: out.model, isLive: true, inputTokens: out.inputTokens, outputTokens: out.outputTokens };
   }
@@ -121,7 +122,7 @@ async function callAnthropic(input: LlmInput, userPrompt: string, maxTokens: num
   }
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
-    signal: AbortSignal.timeout(180_000),
+    signal: AbortSignal.timeout(input.timeoutMs ?? 180_000),
     method: "POST",
     headers: {
       "Content-Type": "application/json",
