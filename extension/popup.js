@@ -7,10 +7,7 @@
 // The work happens in the service worker, so closing this window stops nothing.
 
 const MANIFEST = chrome.runtime.getManifest();
-// Unpacked (dev) → the local portal. Packed → production. Worked out from how it was
-// installed, so loading it unpacked IS the switch to local.
-const IS_DEV = !('update_url' in MANIFEST);
-const DEFAULT_API = IS_DEV ? 'http://localhost:3000' : 'https://portal-thyleads.com';
+const DEFAULT_API = 'https://portal-thyleads.com';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -56,6 +53,7 @@ async function api(path, body) {
       ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal }
       : { signal: ctl.signal });
     const json = await res.json().catch(() => ({}));
+    if (res.status === 404 && !json.error) throw new Error(`${settings.api} isn't a Harvin portal: it has no ${path.split('?')[0]}.|Press Change portal and sign in again; it defaults to ${DEFAULT_API}. For a local portal, enter the address it runs on.`);
     if (!res.ok) throw new Error(json.error || `the portal returned ${res.status}`);
     return json;
   } catch (e) {

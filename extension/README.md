@@ -4,8 +4,9 @@ The "Harvin — GTM & Tech Stack Intelligence" extension: scan the page you're o
 for a client) and Find accounts runs that feed a client's Data Building. It talks to the portal's
 `/api/accounts-finder/*` routes.
 
-- **Try it locally:** chrome://extensions → Developer mode → Load unpacked → pick this folder. Loaded unpacked,
-  it talks to `http://localhost:3000`; installed from the store, to `https://portal-thyleads.com`.
+- **Try it locally:** chrome://extensions → Developer mode → Load unpacked → pick this folder. It talks to
+  `https://portal-thyleads.com`; to use a local portal, enter its address under Portal address when signing in
+  (not `localhost:3000` while the marketing site is running there).
 - **Check:** `npm run check` (popup wiring + lint).
 - **Package:** bump `version` in `manifest.json`, then `npm run build` → `dist/harvin-extension-<version>.zip`.
 - **Publish:** upload the zip in the Chrome Web Store developer dashboard; copy and permissions text are in
