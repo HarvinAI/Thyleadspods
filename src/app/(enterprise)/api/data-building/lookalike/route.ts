@@ -75,13 +75,17 @@ async function lookalikeProfile(domain: string, name: string): Promise<Lookalike
   const MC = await masterCompanies();
   const q = domain ? { domain } : { name };
   const rows = await MC.find(q).select(`${FIELDS} about specialties keywords.list`).sort({ employeesOnLinkedin: -1 }).limit(5).maxTimeMS(5_000).lean<ProfileRow[]>();
-  const r: ProfileRow | undefined = (name && rows.find((x) => x.name === name)) || rows.find((x) => x.industry) || rows[0];
-  const seedDomain = domain || r?.domain || "";
+  const seedDomain = domain || rows[0]?.domain || "";
   const facts = seedDomain ? await understandCompany(seedDomain).catch(() => null) : null;
+  const squash = (t: string | undefined) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const brand = squash(seedDomain.split(".")[0]);
+  const wanted = [squash(facts?.name), squash(name), brand].filter((x) => x.length >= 3);
+  const related = (x: ProfileRow) => { const n = squash(x.name); return !!n && wanted.some((w) => n.startsWith(w) || w.startsWith(n)); };
+  const r: ProfileRow | undefined = (name && rows.find((x) => x.name === name)) || rows.find((x) => related(x) && x.industry) || rows.find(related) || (wanted.length ? undefined : rows[0]);
   if (!r && !facts) return null;
   const base: ProfileRow = r || { name: facts?.name || "", domain: seedDomain };
   const terms = lookalikeTerms(facts);
-  const found = seedDomain ? await findLookalikes({ domain: seedDomain, name: base.name || facts?.name, terms }, { limit: 12 }).catch(() => null) : null;
+  const found = seedDomain ? await findLookalikes({ domain: seedDomain, name: facts?.name || base.name, terms }, { limit: 12 }).catch(() => null) : null;
   const similar = found?.companies || [];
   let industry = base.industry || "";
   if (!industry && similar.length) {

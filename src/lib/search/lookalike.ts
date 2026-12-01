@@ -31,11 +31,11 @@ async function seedDoc(seed: LookalikeSeed): Promise<{ id: string; size: number 
   p.append("fq", "-junk_b:true");
   const { docs } = await select(p, 8_000);
   if (!docs.length) return null;
-  const want = (seed.name || "").toLowerCase().trim();
-  const brand = seed.domain.split(".")[0].toLowerCase();
-  const named = docs.find((d) => want && s(d, "name_s").toLowerCase() === want)
-    || docs.find((d) => s(d, "name_s").toLowerCase().replace(/[^a-z0-9]/g, "").startsWith(brand))
-    || docs[0];
+  const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const wanted = [squash(seed.name || ""), squash(seed.domain.split(".")[0])].filter((x) => x.length >= 3);
+  const related = (d: Doc) => { const n = squash(s(d, "name_s")); return !!n && wanted.some((w) => n.startsWith(w) || w.startsWith(n)); };
+  const named = docs.find((d) => wanted[0] && squash(s(d, "name_s")) === wanted[0]) || docs.find(related);
+  if (!named) return null;
   const emp = typeof named.emp_eff_i === "number" ? named.emp_eff_i : 0;
   return { id: String(named.id), size: Math.max(emp, bandLow(s(named, "size_s"))) };
 }
