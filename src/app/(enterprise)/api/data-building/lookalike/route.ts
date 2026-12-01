@@ -6,7 +6,7 @@ import { masterCompanies } from "@/lib/models/master-company";
 import { harvestDbConfigured } from "@/lib/harvest-db";
 import { harvinSearchConfigured, harvinSuggest } from "@/lib/search/harvin-search";
 import { escapeRegex } from "@/lib/search/harvest-criteria";
-import { findLookalikes, lookalikeTerms, understandCompany, type LookalikeCompany } from "@/lib/search/lookalike";
+import { findLookalikes, lookalikeTerms, suggestCompanies, understandCompany, type LookalikeCompany } from "@/lib/search/lookalike";
 import type { SiteFacts } from "@/lib/site-profile-core";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +33,8 @@ async function byDomain(domain: string): Promise<LookalikeHit[]> {
 }
 
 async function byName(q: string): Promise<LookalikeHit[]> {
+  const fromSolr = await suggestCompanies(q, 8).catch(() => []);
+  if (fromSolr.length) return fromSolr.map((h) => ({ name: h.name, domain: h.domain, industry: h.industry, country: h.country, employees: h.employees }));
   if (harvinSearchConfigured()) {
     const r = await harvinSuggest(q, "suggest", 8).catch(() => null);
     const hits = Array.isArray(r?.hits) ? (r!.hits as Array<Record<string, unknown>>) : [];

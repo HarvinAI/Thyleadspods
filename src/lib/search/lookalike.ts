@@ -117,3 +117,17 @@ export function lookalikeTerms(f: SiteFacts | null): string[] {
   const parts = sub.split(/\s*(?:&|,|\/|\band\b)\s*/i).map((x) => x.trim()).filter((x) => x.split(/\s+/).length >= 2);
   return Array.from(new Set([sub, ...parts]));
 }
+
+export async function suggestCompanies(q: string, limit = 8): Promise<LookalikeCompany[]> {
+  if (!solrConfigured()) return [];
+  const words = q.toLowerCase().replace(/[^a-z0-9\s&.-]/g, " ").split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, "")).filter(Boolean).slice(0, 5);
+  if (!words.length) return [];
+  const p = new URLSearchParams({ q: `name_txtm:(${words.map((w, i) => (i === words.length - 1 ? `${w}*` : w)).join(" AND ")})`, sort: "emp_eff_i desc", rows: String(limit), fl: FL });
+  p.append("fq", "-junk_b:true");
+  p.append("fq", "{!collapse field=domain_s nullPolicy=expand sort='emp_eff_i desc'}");
+  const { docs } = await select(p, 5_000);
+  return docs.map((d) => ({
+    name: s(d, "name_s"), domain: s(d, "domain_s"), industry: s(d, "industry_s"), country: s(d, "hq_country_s"),
+    employees: typeof d.emp_i === "number" ? d.emp_i : null, linkedin: s(d, "linkedin_s"),
+  }));
+}
