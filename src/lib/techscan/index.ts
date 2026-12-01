@@ -63,6 +63,36 @@ export function normalizeScanDomain(raw: string): string {
     .toLowerCase();
 }
 
+export async function detectFromPage(url: string, page: ScanPageData): Promise<{ technologies: ScanTech[]; blocked: boolean }> {
+  const { detect } = require("./detect.js");
+  const { extractScriptSrcs, extractMetaMap, normalizeUrl } = require("./fetch.js");
+  const { getDb } = require("./db.js");
+  const html = typeof page.html === "string" ? page.html : "";
+  const m = html.match(/<head[\s>][\s\S]*?<\/head>/i);
+  const bodyAt = html.search(/<body[\s>]/i);
+  const head = m ? m[0] : bodyAt > 0 ? html.slice(0, bodyAt) : html;
+  const cookies = page.cookies || "";
+  const jsGlobals = page.jsGlobals || {};
+  const networkUrls = page.networkUrls || [];
+  let techs: ScanTech[] = detect({ html: head, headers: {}, scriptSrcs: extractScriptSrcs(head), metaMap: extractMetaMap(head), cookies, jsGlobals, networkUrls }) || [];
+  try {
+    const db = await getDb();
+    const corrections: Array<{ type: string; techName: string; category?: string; color?: string }> = await db.collection("corrections").find({ normalizedUrl: normalizeUrl(url) }).toArray();
+    const wrong = new Set(corrections.filter((c) => c.type === "false_positive").map((c) => c.techName));
+    if (wrong.size) techs = techs.filter((t) => !wrong.has(t.name));
+    const have = new Set(techs.map((t) => t.name));
+    for (const c of corrections) if (c.type === "missing" && !have.has(c.techName)) techs.push({ name: c.techName, category: c.category || "Other", color: c.color || "#6B7280" });
+    if (techs.length < 5) {
+      const cached = await db.collection("tech_cache").findOne({ domain: normalizeScanDomain(url) });
+      if (cached && cached.count > techs.length) techs = cached.technologies;
+    }
+  } catch {
+    techs = techs || [];
+  }
+  const usable = (html.length > 2000) || (page.scriptSrcs || []).length > 0 || cookies.length > 10 || Object.keys(jsGlobals).length > 0 || networkUrls.length > 0;
+  return { technologies: techs, blocked: !usable && techs.length === 0 };
+}
+
 export async function detectTechnologies(url: string): Promise<Array<{ name: string; category?: string }>> {
   const { detect } = require("./detect.js");
   const { fetchWithAxios, extractScriptSrcs, extractMetaMap } = require("./fetch.js");
