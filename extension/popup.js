@@ -1,5 +1,13 @@
 const DEFAULT_API = 'https://portal-thyleads.com';
 
+function portalUrl(raw) {
+  let v = String(raw || '').trim().replace(/\/+$/, '');
+  if (!v) return DEFAULT_API;
+  if (!/^https?:\/\//i.test(v)) v = `https://${v}`;
+  if (/^https?:\/\/(www\.)?harvin\.ai$/i.test(v)) return 'https://harvin.ai/dashboard';
+  return v;
+}
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -174,7 +182,7 @@ async function scan() {
 
 async function boot() {
   const got = await chrome.storage.local.get(['actor', 'api']);
-  settings = { actor: got.actor || '', api: got.api || DEFAULT_API };
+  settings = { actor: got.actor || '', api: portalUrl(got.api) };
   $('who').textContent = settings.actor;
   if (!settings.actor) {
     $('api').value = settings.api;
@@ -192,7 +200,7 @@ $('signout').addEventListener('click', async () => {
 $('save').addEventListener('click', async () => {
   const actor = $('actor').value.trim().toLowerCase();
   if (!actor) return $('actor').focus();
-  await chrome.storage.local.set({ actor, api: ($('api').value.trim() || DEFAULT_API).replace(/\/+$/, '') });
+  await chrome.storage.local.set({ actor, api: portalUrl($('api').value) });
   boot();
 });
 $('actor').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('save').click(); });

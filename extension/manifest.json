@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Harvin — GTM & Tech Stack Intelligence",
+  "name": "Harvin \u2014 GTM & Tech Stack Intelligence",
   "short_name": "Harvin",
   "description": "See the company behind any website and its full tech stack: category, business model, app presence, stores and region.",
   "version": "5.0.0",
@@ -11,10 +11,21 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" },
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    },
     "default_title": "Scan this website with Harvin"
   },
-  "permissions": ["activeTab", "scripting", "storage"],
-  "host_permissions": ["https://portal-thyleads.com/*", "http://localhost/*"],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://portal-thyleads.com/*",
+    "https://harvin.ai/*",
+    "http://localhost/*"
+  ],
   "homepage_url": "https://www.harvin.ai"
 }
