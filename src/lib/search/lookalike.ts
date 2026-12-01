@@ -38,7 +38,9 @@ async function seedDoc(seed: LookalikeSeed): Promise<{ id: string; size: number;
   const named = exact || docs.find(related);
   if (!named) return null;
   const emp = typeof named.emp_eff_i === "number" ? named.emp_eff_i : 0;
-  return { id: String(named.id), size: Math.max(emp, bandLow(s(named, "size_s"))), exact: !!exact };
+  const band = bandLow(s(named, "size_s"));
+  const ownPage = !!exact || (emp > 0 && emp >= band / 2);
+  return { id: String(named.id), size: Math.max(emp, band), exact: ownPage };
 }
 
 export async function findLookalikes(seedIn: LookalikeSeed, opts: LookalikeOptions = {}): Promise<{ companies: LookalikeCompany[]; total: number; via: "similar" | "terms" | "none" }> {
