@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync } from 'fs';
 
 const { version } = JSON.parse(readFileSync('manifest.json', 'utf8'));
 const out = `dist/harvin-extension-${version}.zip`;
-const files = ['manifest.json', 'background.js', 'popup.html', 'popup.css', 'popup.js', 'icons.js', 'icons', 'fonts'];
+const files = ['manifest.json', 'popup.html', 'popup.css', 'popup.js', 'icons', 'fonts'];
 
 mkdirSync('dist', { recursive: true });
 rmSync(out, { force: true });

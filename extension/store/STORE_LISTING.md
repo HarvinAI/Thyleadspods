@@ -1,6 +1,6 @@
-# Chrome Web Store listing: Harvin (v4.6.0)
+# Chrome Web Store listing: Harvin (v5.0.0)
 
-Use this copy when you upload `harvin-extension-4.6.0.zip` (built by `npm run build` in this folder, see ../README.md).
+Use this copy when you upload `harvin-extension-5.0.0.zip` (built by `npm run build` in this folder, see ../README.md).
 
 ## Visibility
 
@@ -15,26 +15,26 @@ Harvin — GTM & Tech Stack Intelligence
 
 ## Short description (132 characters max)
 ```
-Scan any site's tech stack, judge the company as a prospect for your client, and find new accounts for Data Building.
+See the company behind any website and its full tech stack: category, business model, app presence, stores and region.
 ```
 
 ## Detailed description
 ```
-Harvin is the browser companion to the Harvin portal, for the team that builds account lists for clients.
+Harvin shows you who is behind the website you're on, in one click.
 
-THIS PAGE
-• Detects the website's technology stack: ecommerce platform, payments, analytics, CRM and engagement tools, CDN and more
-• Shows the company behind it: category, business model, head office, funding, revenue, app presence, offline stores and traffic
-• Judges it against the client you pick: qualified or not, priority, D2C and relevance scores, fit to the client, with reasons
-• Adds it to the client's Data Building in one click, and tells you if it's already known or on the do-not-contact list
+COMPANY
+• Category and sub-category, from what the company actually does
+• What it's known for, in one line
+• Business model: SaaS, D2C brand, marketplace, omnichannel retail and more
+• App presence on iOS and Android
+• Offline stores
+• Region and head office
 
-FIND ACCOUNTS
-• Suggests searches from the client's ideal customer profile; edit them, one per line
-• Works through the search results in its own window, judges every company it opens, and keeps the ones that qualify
-• Filter by head-office country, set a target count, and keep it strictly to your keywords
-• Download the results as a CSV or add them all to the client's Data Building
+TECH STACK
+• Every technology detected on the page, grouped: ecommerce platform, payments, analytics, CRM and engagement, CDN, frameworks and more
+• Real logos and versions where the site exposes them
 
-Needs a Harvin portal account.
+Needs a Harvin team account.
 ```
 
 ## Category
@@ -51,26 +51,24 @@ English
 
 | Permission | Why |
 |---|---|
-| `activeTab`, `scripting` | Read the page you asked Harvin to scan (HTML, script and network URLs, meta tags) to detect its technologies and company details. |
-| `tabs` | Know which tab is active, and open and drive the Find accounts window. |
-| `storage`, `unlimitedStorage` | Keep your settings, the chosen client and a Find accounts run's results (runs can hold thousands of rows) on your machine. |
-| `alarms` | Keep a long Find accounts run going while the popup is closed. |
-| Host permission `<all_urls>` | Prospect websites can be on any domain, and Find accounts opens search results and the company sites they link to. |
+| `activeTab`, `scripting` | Read the page you clicked Harvin on (HTML, script and network URLs, meta tags) to detect its technologies and company details. Only after you click the icon. |
+| `storage` | Remember your Harvin email and light/dark choice on your machine. |
+| Host permission `https://portal-thyleads.com/*` | Send the scan to your Harvin portal and get the results back. (`http://localhost/*` is for local development.) |
 
-Single purpose: research companies' websites as sales prospects for a Harvin client.
+Single purpose: show the company and technology stack behind the website you're viewing.
 
 ## Data disclosure (Privacy practices tab)
 
-Tick **Website content** only. What leaves the browser, and only to the Harvin portal you signed in to:
-- for the page being scanned (or each page a Find accounts run opens): its URL, title, meta tags, HTML without inline scripts, script and network URLs, footer text, and cookie **names** (never cookie values), used to detect technologies and company details;
-- your portal email, the client you picked, and the companies you choose to add.
+Tick **Website content** only. What leaves the browser, only when you click the Harvin icon, and only to the Harvin portal:
+- the page's URL, title, meta tags, HTML without inline scripts, script and network URLs, and cookie **names** (never cookie values);
+- your Harvin email.
 
-Nothing is sold or shared with third parties. Browsing outside a scan or a run is not read or recorded.
+Nothing is sold or shared with third parties. Pages you don't scan are never read.
 Certify: not sold, not used for unrelated purposes, not used for credit decisions.
 
 ## Images
 - Icon: `icons/icon128.png`
-- Screenshots (1280×800): take them from the new design: the This page verdict, the tech stack list, and a Find accounts run. The PNGs in this folder show the old v1 design and the dashboard; don't reuse them as they are.
+- Screenshots (1280×800): take them from the new design: a company card with its facts, and a long tech stack. The PNGs in this folder show the old v1 design and the dashboard; don't reuse them as they are.
 
 ## URLs
 - Privacy policy: https://www.harvin.ai/privacy (check it covers the data listed above)

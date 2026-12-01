@@ -1,8 +1,9 @@
 # Harvin Chrome extension
 
-The "Harvin — GTM & Tech Stack Intelligence" extension: scan the page you're on (tech stack, company, verdict
-for a client) and Find accounts runs that feed a client's Data Building. It talks to the portal's
-`/api/accounts-finder/*` routes.
+The "Harvin — GTM & Tech Stack Intelligence" extension: click it on any website to see the company (category,
+sub-category, business model, app presence, offline stores, region, what it's known for) and its tech stack. It
+calls the portal's `POST /api/extension/scan` (company facts: src/lib/site-profile.ts, cached per domain in
+`site_profiles`).
 
 - **Try it locally:** chrome://extensions → Developer mode → Load unpacked → pick this folder. It talks to
   `https://portal-thyleads.com`; to use a local portal, enter its address under Portal address when signing in
