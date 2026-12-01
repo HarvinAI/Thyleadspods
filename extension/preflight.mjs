@@ -15,7 +15,8 @@ for (const m of js.matchAll(/VIEWS = \[([^\]]+)\]/g)) {
 for (const f of ['popup.html', 'popup.css', 'popup.js', 'fonts/geist-latin.woff2']) if (!existsSync(f)) fail.push(`${f} is missing`);
 for (const [size, p] of Object.entries(manifest.icons || {})) if (!existsSync(p)) fail.push(`icon ${size} missing: ${p}`);
 for (const need of ['activeTab', 'scripting', 'storage']) if (!(manifest.permissions || []).includes(need)) fail.push(`manifest lacks the ${need} permission`);
-if (!(manifest.host_permissions || []).some((h) => h.startsWith('https://portal-thyleads.com'))) fail.push('manifest cannot reach https://portal-thyleads.com');
+if ((manifest.host_permissions || []).length) fail.push('manifest asks for host permissions, which sends the extension to in-depth review; the portal allows the extension via CORS instead');
+if ((manifest.permissions || []).some((p) => !['activeTab', 'scripting', 'storage'].includes(p))) fail.push(`manifest asks for more than activeTab, scripting and storage: ${manifest.permissions.join(', ')}`);
 if (manifest.background) fail.push('manifest declares a background worker, but the extension has none');
 
 if (fail.length) {

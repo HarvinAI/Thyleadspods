@@ -7,6 +7,16 @@ import { siteProfile } from "@/lib/site-profile";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+function cors(req: NextRequest): Record<string, string> {
+  const origin = req.headers.get("origin") || "";
+  if (!/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) return {};
+  return { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400", Vary: "Origin" };
+}
+
+export function OPTIONS(req: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: cors(req) });
+}
+
 type Evidence = {
   url: string; title?: string; meta?: Record<string, string>; html?: string; scriptSrcs?: string[];
   networkUrls?: string[]; jsGlobals?: Record<string, boolean>; cookies?: string;
@@ -43,8 +53,8 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as { actor?: string; evidence?: Evidence };
   const actor = String(body.actor || "").toLowerCase().trim();
   const evidence = body.evidence;
-  if (!(await actorIsStaff(actor))) return NextResponse.json({ error: "This email isn't a Harvin team account." }, { status: 403 });
-  if (!evidence?.url || !/^https?:/i.test(evidence.url)) return NextResponse.json({ error: "No page to scan." }, { status: 400 });
+  if (!(await actorIsStaff(actor))) return NextResponse.json({ error: "This email isn't a Harvin team account." }, { status: 403, headers: cors(req) });
+  if (!evidence?.url || !/^https?:/i.test(evidence.url)) return NextResponse.json({ error: "No page to scan." }, { status: 400, headers: cors(req) });
 
   const domain = normalizeScanDomain(evidence.url);
   const page = { html: evidence.html, scriptSrcs: evidence.scriptSrcs, networkUrls: evidence.networkUrls, jsGlobals: evidence.jsGlobals, cookies: evidence.cookies };
@@ -60,5 +70,5 @@ export async function POST(req: NextRequest) {
     company: profile.harvest ? { employees: profile.harvest.employees, size: profile.harvest.size, hq: [profile.harvest.city, profile.harvest.country].filter(Boolean).join(", ") } : null,
     complete: profile.live,
     tech: { ...tech, blocked: scan.blocked, message: "" },
-  });
+  }, { headers: cors(req) });
 }

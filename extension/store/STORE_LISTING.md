@@ -1,6 +1,6 @@
-# Chrome Web Store listing: Harvin (v5.0.0)
+# Chrome Web Store listing: Harvin (v5.1.0)
 
-Use this copy when you upload `harvin-extension-5.0.0.zip` (built by `npm run build` in this folder, see ../README.md).
+Use this copy when you upload `harvin-extension-5.1.0.zip` (built by `npm run build` in this folder, see ../README.md).
 
 ## Visibility
 
@@ -10,7 +10,7 @@ user, superadmin included. Keep it inside the team until the portal has real ext
 
 ## Name
 ```
-Harvin — GTM & Tech Stack Intelligence
+Harvin: Company & Tech Stack Lookup
 ```
 
 ## Short description (132 characters max)
@@ -53,7 +53,8 @@ English
 |---|---|
 | `activeTab`, `scripting` | Read the page you clicked Harvin on (HTML, script and network URLs, meta tags) to detect its technologies and company details. Only after you click the icon. |
 | `storage` | Remember your Harvin email and light/dark choice on your machine. |
-| Host permission `https://portal-thyleads.com/*` | Send the scan to your Harvin portal and get the results back. (`http://localhost/*` is for local development.) |
+
+No host permissions: the Harvin portal allows the extension to call it (CORS), so the extension never asks for access to websites. That keeps it out of the in-depth review that host permissions trigger.
 
 Single purpose: show the company and technology stack behind the website you're viewing.
 
