@@ -341,19 +341,33 @@ export async function pollPendingPhones(): Promise<number> {
   const pending = await RevealRecord.find({ status: "pending", source: "pipecorn", providerId: { $ne: "" }, token: { $ne: "" } })
     .sort({ updatedAt: 1 }).limit(120).select("token providerId kind").lean<Array<{ token: string; providerId: string; kind: RevealKind }>>();
   let done = 0;
+  const found: RevealCompletion[] = [];
   const one = async (p: { token: string; providerId: string; kind: RevealKind }) => {
     try {
       const res = await settleProvider(p.token, p.kind, p.providerId);
       if (!res.handled) return;
       done += 1;
-      if (res.value && res.projectId) {
-        const { saveRevealToWorkspace } = await import("@/lib/enterprise/reveal-store");
-        await saveRevealToWorkspace(res.companyId, res.projectId, res.kind, res.input, res.value).catch(() => undefined);
-      }
+      if (res.value && res.projectId) found.push(res);
     } catch {}
   };
   for (let i = 0; i < pending.length; i += 12) await Promise.all(pending.slice(i, i + 12).map(one));
+  if (found.length) queueWorkspaceSaves(found);
   return done;
+}
+
+let saving: Promise<void> = Promise.resolve();
+
+function queueWorkspaceSaves(list: RevealCompletion[]) {
+  saving = saving.then(async () => {
+    const { saveRevealToWorkspace } = await import("@/lib/enterprise/reveal-store");
+    const { relinkProjectAccounts } = await import("@/lib/enterprise/build-import");
+    const relink = new Set<string>();
+    for (const r of list) {
+      await saveRevealToWorkspace(r.companyId, r.projectId, r.kind, r.input, r.value, { relink: false }).catch(() => undefined);
+      if (r.kind === "email") relink.add(r.projectId);
+    }
+    for (const projectId of relink) await relinkProjectAccounts(projectId);
+  }).catch(() => undefined);
 }
 
 export async function expirePendingPhones(): Promise<number> {

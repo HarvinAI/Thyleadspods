@@ -148,23 +148,29 @@ function render(data) {
     p.textContent = tech.blocked ? "The site blocked a full read, so no technologies could be detected." : 'No technologies detected on this page.';
     body.appendChild(p);
   }
+  const cols = [document.createElement('div'), document.createElement('div')];
+  const weight = [0, 0];
+  for (const c of cols) c.className = 'stack-col';
   for (const g of tech.groups || []) {
-    const group = document.createElement('div');
+    const group = document.createElement('section');
     group.className = 'group';
-    group.innerHTML = `<div class="group-name">${esc(g.category)}</div>`;
-    const chips = document.createElement('div');
-    chips.className = 'chips';
+    group.innerHTML = `<h3 class="group-name">${esc(g.category)}</h3>`;
+    const list = document.createElement('ul');
+    list.className = 'techs';
     for (const t of g.items) {
-      const chip = document.createElement('span');
-      chip.className = 'chip';
-      chip.title = t.version ? `${t.name} ${t.version}` : t.name;
-      chip.appendChild(logoEl(t.logo, (t.name[0] || '?').toUpperCase(), t.color, 'chip-logo'));
-      chip.insertAdjacentHTML('beforeend', `<span class="chip-name">${esc(t.name)}</span>${t.version ? `<span class="chip-ver">${esc(t.version)}</span>` : ''}`);
-      chips.appendChild(chip);
+      const row = document.createElement('li');
+      row.className = 'tech';
+      row.title = t.version ? `${t.name} ${t.version}` : t.name;
+      row.appendChild(logoEl(t.logo, (t.name[0] || '?').toUpperCase(), t.color, 'tech-logo'));
+      row.insertAdjacentHTML('beforeend', `<span class="tech-name">${esc(t.name)}</span>${t.version ? `<span class="tech-ver">${esc(t.version)}</span>` : ''}`);
+      list.appendChild(row);
     }
-    group.appendChild(chips);
-    body.appendChild(group);
+    group.appendChild(list);
+    const i = weight[0] <= weight[1] ? 0 : 1;
+    cols[i].appendChild(group);
+    weight[i] += 1.6 + g.items.length;
   }
+  if (tech.count) body.append(...cols);
   show('result');
 }
 

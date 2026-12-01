@@ -163,7 +163,11 @@ export async function mergeLeads(projectId: string, raw: ImportLead[], extraFiel
 
 const liSlug = (u: string) => (String(u || "").toLowerCase().match(/linkedin\.com\/(?:in|pub)\/([^/?#\s]+)/) || [])[1] || "";
 
-export async function fillLeadContact(projectId: string, person: Record<string, string>, field: "email" | "phone", value: string): Promise<"filled" | "exists" | "added"> {
+export async function relinkProjectAccounts(projectId: string): Promise<void> {
+  await buildAccountLeadLinks(projectId).then(() => rebuildProjectAccounts(projectId)).catch(() => 0);
+}
+
+export async function fillLeadContact(projectId: string, person: Record<string, string>, field: "email" | "phone", value: string, opts: { relink?: boolean } = {}): Promise<"filled" | "exists" | "added"> {
   await connectDB();
   const doc = await LeadsSheet.findOne({ projectId }).select("rows columns").lean<{ rows?: Array<{ id: string; extras?: Record<string, unknown>; importedAt?: Date | null }>; columns?: Col[] } | null>();
   const rows = doc?.rows || [];
@@ -182,6 +186,6 @@ export async function fillLeadContact(projectId: string, person: Record<string, 
   const ck = map.get(field);
   if (!ck || get(rows[idx], field)) return "exists";
   await LeadsSheet.updateOne({ projectId, "rows.id": rows[idx].id }, { $set: { [`rows.$.extras.${ck}`]: value, columns, updatedAt: new Date() } });
-  if (field === "email") await buildAccountLeadLinks(projectId).then(() => rebuildProjectAccounts(projectId)).catch(() => 0);
+  if (field === "email" && opts.relink !== false) await relinkProjectAccounts(projectId);
   return "filled";
 }
