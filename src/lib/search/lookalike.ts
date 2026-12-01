@@ -26,7 +26,7 @@ async function select(params: URLSearchParams, timeoutMs = 15_000): Promise<{ do
   return { docs: res.docs || [], total: Number(res.numFound) || 0 };
 }
 
-async function seedDoc(seed: LookalikeSeed): Promise<{ id: string; size: number } | null> {
+async function seedDoc(seed: LookalikeSeed): Promise<{ id: string; size: number; exact: boolean } | null> {
   const p = new URLSearchParams({ q: `domain_s:${quote(seed.domain)}`, rows: "10", fl: "id,name_s,emp_eff_i,size_s", sort: "emp_eff_i desc" });
   p.append("fq", "-junk_b:true");
   const { docs } = await select(p, 8_000);
@@ -34,10 +34,11 @@ async function seedDoc(seed: LookalikeSeed): Promise<{ id: string; size: number 
   const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
   const wanted = [squash(seed.name || ""), squash(seed.domain.split(".")[0])].filter((x) => x.length >= 3);
   const related = (d: Doc) => { const n = squash(s(d, "name_s")); return !!n && wanted.some((w) => n.startsWith(w) || w.startsWith(n)); };
-  const named = docs.find((d) => wanted[0] && squash(s(d, "name_s")) === wanted[0]) || docs.find(related);
+  const exact = docs.find((d) => wanted[0] && squash(s(d, "name_s")) === wanted[0]);
+  const named = exact || docs.find(related);
   if (!named) return null;
   const emp = typeof named.emp_eff_i === "number" ? named.emp_eff_i : 0;
-  return { id: String(named.id), size: Math.max(emp, bandLow(s(named, "size_s"))) };
+  return { id: String(named.id), size: Math.max(emp, bandLow(s(named, "size_s"))), exact: !!exact };
 }
 
 export async function findLookalikes(seedIn: LookalikeSeed, opts: LookalikeOptions = {}): Promise<{ companies: LookalikeCompany[]; total: number; via: "similar" | "terms" | "none" }> {
@@ -49,11 +50,12 @@ export async function findLookalikes(seedIn: LookalikeSeed, opts: LookalikeOptio
   if (!doc && !terms.length) return { companies: [], total: 0, via: "none" };
 
   const p = new URLSearchParams();
-  if (doc) {
-    p.set("q", `{!mlt qf=${TEXT_FIELDS} mintf=1 mindf=5 maxqt=40}${doc.id}`);
+  const similar = !!doc && (doc.exact || !terms.length);
+  if (similar) {
+    p.set("q", `{!mlt qf=${TEXT_FIELDS} mintf=1 mindf=5 maxqt=40}${doc!.id}`);
   } else {
     p.set("defType", "edismax");
-    p.set("q", terms.map(quote).join(" OR "));
+    p.set("q", terms.map((t, i) => (i === 0 ? `${quote(t)}^2` : quote(t))).join(" OR "));
     p.set("qf", "kw_txtm^4 spec_txtm^3 ind_txtm^2 site_txtm^2 about_txtm");
   }
   const base = doc?.size || 0;
@@ -70,7 +72,7 @@ export async function findLookalikes(seedIn: LookalikeSeed, opts: LookalikeOptio
   p.set("fl", FL);
   const { docs, total } = await select(p);
   return {
-    via: doc ? "similar" : "terms",
+    via: similar ? "similar" : "terms",
     total,
     companies: docs.map((d) => ({
       name: s(d, "name_s"), domain: s(d, "domain_s"), industry: s(d, "industry_s"), country: s(d, "hq_country_s"),
@@ -108,6 +110,8 @@ export async function understandCompany(domain: string): Promise<SiteFacts | nul
 }
 
 export function lookalikeTerms(f: SiteFacts | null): string[] {
-  if (!f) return [];
-  return Array.from(new Set([f.subCategory, f.category].filter((x) => x && x !== "Unknown")));
+  const sub = f && f.subCategory !== "Unknown" ? f.subCategory.trim() : "";
+  if (!sub) return [];
+  const parts = sub.split(/\s*(?:&|,|\/|\band\b)\s*/i).map((x) => x.trim()).filter((x) => x.split(/\s+/).length >= 2);
+  return Array.from(new Set([sub, ...parts]));
 }
