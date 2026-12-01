@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Harvin</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+
+  <!-- ── Header ────────────────────────────────────────────────────────── -->
+  <div class="header">
+    <div class="header-left">
+      <img src="icons/icon48.png" alt="Harvin" class="header-logo" />
+      <div class="header-text">
+        <span class="header-title">Harvin</span>
+        <span class="header-subtitle" id="site-url">Loading…</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="theme-btn" title="Toggle dark/light mode">
+        <svg class="sun-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="moon-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" id="refresh-btn" title="Re-scan this page">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 2v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 12a9 9 0 0115.36-6.36L21 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 22v-6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 12a9 9 0 01-15.36 6.36L3 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Modes ─────────────────────────────────────────────────────────── -->
+  <nav class="modes hidden" id="modes">
+    <button data-mode="page" class="mode on">This page</button>
+    <button data-mode="run" class="mode">Find accounts</button>
+  </nav>
+
+  <!-- ── Loading ───────────────────────────────────────────────────────── -->
+  <div class="loading-state" id="loading-state">
+    <div class="loading-logo-wrap">
+      <img src="icons/icon48.png" alt="" class="loading-logo" />
+      <div class="loading-ring"></div>
+    </div>
+    <p class="loading-title" id="loading-title">Scanning technologies…</p>
+    <p class="loading-sub" id="loading-sub">Analyzing tech stack, store data &amp; company info</p>
+    <div class="loading-dots"><span></span><span></span><span></span></div>
+  </div>
+
+  <!-- ── Error ─────────────────────────────────────────────────────────── -->
+  <div class="error-state hidden" id="error-state">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M10 6.5v4M10 13.5h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <div>
+      <p class="error-text" id="error-text"></p>
+      <p class="muted small" id="error-hint"></p>
+      <div class="row" style="margin-top:8px">
+        <button id="retry" class="primary">Try again</button>
+        <button id="reset" class="ghost">Change portal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Sign in ───────────────────────────────────────────────────────── -->
+  <div class="pane hidden" id="setup">
+    <p class="lead">Who are you?</p>
+    <p class="muted small">Your portal email, so Harvin knows which clients you can file against.</p>
+    <input id="actor" type="email" placeholder="you@thyleads.com" />
+    <label class="label" for="api">Portal address</label>
+    <input id="api" type="text" placeholder="http://localhost:3000" />
+    <button id="save" class="primary">Save</button>
+  </div>
+
+  <!-- ── This page ─────────────────────────────────────────────────────── -->
+  <div class="pane hidden" id="page">
+    <select id="client" class="client-pick" title="Which client are we judging this against?"></select>
+    <div>
+      <label class="label" for="geoPage">Head office in</label>
+      <select id="geoPage" class="client-pick">
+        <option value="">Anywhere</option>
+        <option value="India">India</option>
+        <option value="US">US</option>
+        <option value="UK">UK</option>
+        <option value="UAE">UAE</option>
+        <option value="Singapore">Singapore</option>
+        <option value="Australia">Australia</option>
+        <option value="Canada">Canada</option>
+      </select>
+      <p class="muted small">A global brand counts only if it is run from here — not merely selling here.</p>
+    </div>
+
+    <div class="verdict" id="pVerdict">
+      <p class="verdict-line" id="pVerdictLine"></p>
+      <ul class="reasons" id="pReasons"></ul>
+    </div>
+
+    <div class="scores">
+      <div class="sc"><b id="pD2C">—</b><span id="pD2CBand">D2C</span></div>
+      <div class="sc"><b id="pRel">—</b><span id="pRelBand">Relevance</span></div>
+      <div class="sc"><b id="pFit">—</b><span>Fit to client</span></div>
+    </div>
+
+    <div class="details-content" id="details-content"></div>
+
+    <div class="tech-summary" id="tech-summary"></div>
+    <div class="categories" id="categories"></div>
+
+    <button id="pAdd" class="primary">Add to Data Building</button>
+    <p class="muted small center" id="pAddNote"></p>
+  </div>
+
+  <!-- ── Find accounts ─────────────────────────────────────────────────── -->
+  <div class="pane hidden" id="idle">
+    <select id="client2" class="client-pick" title="Which client are we finding accounts for?"></select>
+    <div>
+      <label class="label" for="queries">What should Harvin search for?</label>
+      <textarea id="queries" rows="6" spellcheck="false"></textarea>
+      <p class="muted small" id="queriesFrom"></p>
+    </div>
+    <div>
+      <label class="label" for="geo">Head office in</label>
+      <select id="geo" class="client-pick">
+        <option value="">Anywhere</option>
+        <option value="India">India</option>
+        <option value="US">US</option>
+        <option value="UK">UK</option>
+        <option value="UAE">UAE</option>
+        <option value="Singapore">Singapore</option>
+        <option value="Australia">Australia</option>
+        <option value="Canada">Canada</option>
+      </select>
+      <p class="muted small">A global brand counts only if it is run from here — not merely selling here.</p>
+    </div>
+    <div>
+      <label class="label" for="target">How many accounts do you want?</label>
+      <input id="target" type="number" min="0" step="10" placeholder="Leave blank to run until the search is exhausted" />
+    </div>
+    <label class="strict">
+      <input type="checkbox" id="strict" checked />
+      <span>Stick strictly to these keywords — refuse companies the page does not connect to them</span>
+    </label>
+    <button id="start" class="primary">Find accounts</button>
+    <p class="muted small center">Opens its own window, works through the results, and writes a CSV when it's done.</p>
+  </div>
+
+  <div class="pane hidden" id="run">
+    <div class="stats">
+      <div class="stat"><b id="sSearched">0</b><span>searches</span></div>
+      <div class="stat"><b id="sChecked">0</b><span>checked</span></div>
+      <div class="stat"><b id="sFound">0</b><span>worth adding</span></div>
+      <div class="stat"><b id="sQueued">0</b><span>queued</span></div>
+    </div>
+    <p class="note" id="note"></p>
+    <div class="found" id="found"></div>
+    <details class="problems hidden" id="runProblems">
+      <summary><span id="runProblemCount">0 pages</span> could not be read</summary>
+      <ul id="runProblemList"></ul>
+    </details>
+    <div class="row">
+      <button id="stop" class="ghost">Stop</button>
+      <button id="resume" class="primary hidden">Resume</button>
+    </div>
+  </div>
+
+  <div class="pane hidden" id="done">
+    <p class="lead" id="doneLine"></p>
+    <p class="muted small" id="csvLine"></p>
+    <div class="found" id="doneFound"></div>
+    <details class="problems hidden" id="doneProblems">
+      <summary><span id="doneProblemCount">0 pages</span> could not be read</summary>
+      <ul id="doneProblemList"></ul>
+    </details>
+    <div class="row">
+      <button id="saveCsv" class="primary">Download CSV</button>
+      <button id="addAll" class="ghost">Add them to Data Building</button>
+    </div>
+    <p class="muted small center" id="addNote"></p>
+    <button id="again" class="ghost">New run</button>
+  </div>
+
+  <!-- ── Footer ────────────────────────────────────────────────────────── -->
+  <div class="footer">
+    <span>Powered by</span>
+    <a href="https://harvin.ai" target="_blank" rel="noopener">Harvin</a>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

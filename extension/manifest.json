@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Harvin — GTM & Tech Stack Intelligence",
+  "short_name": "Harvin",
+  "description": "Scan any website's tech stack, see the company behind it, judge it as a prospect for your client — or send Harvin out to find accounts on its own.",
+  "version": "4.6.0",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" },
+    "default_title": "Scan this website with Harvin"
+  },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["activeTab", "scripting", "storage", "unlimitedStorage", "tabs", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "homepage_url": "https://www.harvin.ai",
+  "offline_enabled": false
+}
