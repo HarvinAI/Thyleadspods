@@ -1,3 +1,4 @@
+import { normalizeDomain } from "@/lib/accounts-domain";
 import { NextRequest, NextResponse } from "next/server";
 import { shortMessage } from "@/lib/enterprise/wallet";
 import { connectDB } from "@/lib/mongodb";
@@ -31,6 +32,13 @@ import { ensurePoolProject, ensureSdrProject } from "@/lib/enterprise/enterprise
 import type { BuildField } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, accountFilterQuery, placeOf, stateOf, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
 
+const lookalikeIn = (v: unknown): { domain: string; name: string; terms: string[] } | null => {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const domain = normalizeDomain(String(o.domain || ""));
+  if (!domain) return null;
+  const terms = Array.isArray(o.terms) ? o.terms.map((t) => String(t || "").trim().slice(0, 80)).filter(Boolean).slice(0, 8) : [];
+  return { domain, name: String(o.name || "").trim().slice(0, 120), terms };
+};
 const peopleCapFor = async (companyId: string) => ((await isFreePlan(companyId)) ? FREE_LEADS_PER_COMPANY : MAX_LEADS_PER_COMPANY);
 
 export const dynamic = "force-dynamic";
@@ -645,6 +653,7 @@ async function handlePost(req: NextRequest) {
       sizeMin: num(icpIn.sizeMin), sizeMax: num(icpIn.sizeMax), revenueMin: num(icpIn.revenueMin), revenueMax: num(icpIn.revenueMax),
       mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(icpIn.leadsPerAccount) ?? undefined }, peopleCap),
       businessModel: "", titles: list(icpIn.titles, 25), categories: list(icpIn.categories, 20),
+      ...(lookalikeIn(icpIn.lookalike) ? { lookalike: lookalikeIn(icpIn.lookalike)! } : {}),
     };
     const fieldsIn = (body.fields || {}) as Record<string, unknown>;
     const customFields = (Array.isArray(body.customFields) ? (body.customFields as Array<Record<string, unknown>>) : []).map((f) => ({ label: str(f.label, 60) })).filter((f) => f.label).slice(0, 10).map((f) => ({ key: customKey(f.label), label: f.label }));
@@ -677,7 +686,7 @@ async function handlePost(req: NextRequest) {
       });
     }
     if (journey === "generate") {
-      if (icp.industries.length === 0) return bad("Pick at least one target industry.");
+      if (icp.industries.length === 0 && !icp.lookalike) return bad("Pick at least one target industry or a lookalike company.");
       const need = premiumCreditsNeeded(fields.accounts);
       if (need > 0) {
         const { balance } = await walletOf(m.companyId, m.email);

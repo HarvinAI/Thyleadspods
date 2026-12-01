@@ -11,7 +11,7 @@ function headers(json = true): Record<string, string> {
   return h;
 }
 
-async function solrFetch(path: string, init: RequestInit & { timeoutMs?: number } = {}) {
+export async function solrFetch(path: string, init: RequestInit & { timeoutMs?: number } = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), init.timeoutMs ?? 20_000);
   try {

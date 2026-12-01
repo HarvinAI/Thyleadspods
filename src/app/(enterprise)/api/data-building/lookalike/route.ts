@@ -6,10 +6,15 @@ import { masterCompanies } from "@/lib/models/master-company";
 import { harvestDbConfigured } from "@/lib/harvest-db";
 import { harvinSearchConfigured, harvinSuggest } from "@/lib/search/harvin-search";
 import { escapeRegex } from "@/lib/search/harvest-criteria";
+import { findLookalikes, lookalikeTerms, understandCompany, type LookalikeCompany } from "@/lib/search/lookalike";
+import type { SiteFacts } from "@/lib/site-profile-core";
 
 export const dynamic = "force-dynamic";
 
-export type LookalikeHit = { name: string; domain: string; industry: string; country: string; employees: number | null; profile?: string; summary?: string };
+export type LookalikeHit = {
+  name: string; domain: string; industry: string; country: string; employees: number | null; profile?: string; summary?: string;
+  knownFor?: string; businessModel?: string; category?: string; subCategory?: string; terms?: string[]; similar?: LookalikeCompany[]; similarTotal?: number;
+};
 
 type Row = { name?: string; domain?: string; industry?: string; employeesOnLinkedin?: number | null; hq?: { countryCode?: string } };
 
@@ -48,13 +53,17 @@ type ProfileRow = Row & { about?: string; specialties?: string[]; keywords?: { l
 
 const clip = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, n).replace(/\s+\S*$/, "")}…`);
 
-function profileOf(r: ProfileRow): { profile: string; summary: string } {
-  const name = r.name || r.domain || "this company";
+function profileOf(r: ProfileRow, facts: SiteFacts | null = null): { profile: string; summary: string } {
+  const name = facts?.name || r.name || r.domain || "this company";
   const about = clip((r.about || "").replace(/\s+/g, " ").trim(), 700);
   const terms = Array.from(new Set([...(r.specialties || []), ...(r.keywords?.list || [])].map((x) => String(x || "").trim()).filter(Boolean))).slice(0, 15);
-  const summary = [about, terms.length ? `Focus: ${terms.join(", ")}.` : ""].filter(Boolean).join(" ");
+  const known = (v: string | undefined) => (v && v !== "Unknown" ? v : "");
+  const summary = [known(facts?.knownFor) || about, known(facts?.businessModel) ? `Business model: ${facts!.businessModel}.` : "", terms.length ? `Focus: ${terms.join(", ")}.` : ""].filter(Boolean).join(" ");
   const profile = [
     `Companies like ${name}${r.domain ? ` (${r.domain})` : ""}${r.industry ? `, in the ${r.industry} industry` : ""}.`,
+    known(facts?.knownFor) ? `${name} is known for: ${facts!.knownFor}` : "",
+    known(facts?.subCategory) ? `What it offers: ${facts!.subCategory}${known(facts?.category) ? ` (${facts!.category})` : ""}.` : "",
+    known(facts?.businessModel) ? `Business model: ${facts!.businessModel}.` : "",
     about ? `What ${name} does: ${about}` : "",
     terms.length ? `Its focus: ${terms.join(", ")}.` : "",
     `Score each company on how closely its business, customers and offering match ${name}. Companies that only share the broad industry but do something different score low.`,
@@ -66,8 +75,27 @@ async function lookalikeProfile(domain: string, name: string): Promise<Lookalike
   const MC = await masterCompanies();
   const q = domain ? { domain } : { name };
   const rows = await MC.find(q).select(`${FIELDS} about specialties keywords.list`).sort({ employeesOnLinkedin: -1 }).limit(5).maxTimeMS(5_000).lean<ProfileRow[]>();
-  const r = (name && rows.find((x) => x.name === name)) || rows.find((x) => x.industry) || rows[0];
-  return r ? { ...hitOf(r), ...profileOf(r) } : null;
+  const r: ProfileRow | undefined = (name && rows.find((x) => x.name === name)) || rows.find((x) => x.industry) || rows[0];
+  const seedDomain = domain || r?.domain || "";
+  const facts = seedDomain ? await understandCompany(seedDomain).catch(() => null) : null;
+  if (!r && !facts) return null;
+  const base: ProfileRow = r || { name: facts?.name || "", domain: seedDomain };
+  const terms = lookalikeTerms(facts);
+  const found = seedDomain ? await findLookalikes({ domain: seedDomain, name: base.name || facts?.name, terms }, { limit: 12 }).catch(() => null) : null;
+  const similar = found?.companies || [];
+  let industry = base.industry || "";
+  if (!industry && similar.length) {
+    const tally = new Map<string, number>();
+    for (const c of similar) if (c.industry) tally.set(c.industry, (tally.get(c.industry) || 0) + 1);
+    industry = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+  }
+  const known = (v: string | undefined) => (v && v !== "Unknown" ? v : undefined);
+  return {
+    ...hitOf({ ...base, industry }), name: facts?.name || base.name || seedDomain, domain: seedDomain,
+    ...profileOf({ ...base, industry }, facts),
+    knownFor: known(facts?.knownFor), businessModel: known(facts?.businessModel), category: known(facts?.category), subCategory: known(facts?.subCategory),
+    terms, similar, similarTotal: found?.total || 0,
+  };
 }
 
 export async function GET(req: NextRequest) {

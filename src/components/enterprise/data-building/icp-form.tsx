@@ -30,7 +30,12 @@ export type IcpDraft = {
   lookalike?: LookalikePick | null;
 };
 
-export type LookalikePick = { name: string; domain: string; industry: string; country: string; employees: number | null; profile?: string; summary?: string };
+export type LookalikeCompany = { name: string; domain: string; industry: string; country: string; employees: number | null };
+export type LookalikePick = {
+  name: string; domain: string; industry: string; country: string; employees: number | null; profile?: string; summary?: string;
+  knownFor?: string; businessModel?: string; category?: string; subCategory?: string; terms?: string[]; similar?: LookalikeCompany[]; similarTotal?: number;
+};
+const lookalikeReady = (l: LookalikePick | null | undefined) => !!l && (!!l.industry || !!l.similar?.length);
 
 export const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business", "category"]);
 export const CRITERION_ADDON: Partial<Record<CriterionKey, string>> = { category: "category", business: "business_type", mau: "mau", stores: "store_count", funding: "funding_stage" };
@@ -98,7 +103,7 @@ export function icpErrors(d: IcpDraft): Record<string, string> {
   const e: Record<string, string> = {};
   if (!d.name.trim()) e.name = "Give this profile a name.";
   if (!d.customerProfile.trim()) e.customerProfile = "Describe the companies you want to target.";
-  if (d.industries.length === 0) e.industries = "Add at least one industry.";
+  if (d.industries.length === 0 && !lookalikeReady(d.lookalike)) e.industries = "Add at least one industry.";
   const bad = (a: number | null, b: number | null) => a != null && b != null && a > b;
   if (d.criteria.includes("size") && bad(d.sizeMin, d.sizeMax)) e.size = "Minimum must be less than maximum.";
   if (d.criteria.includes("revenue") && bad(d.revenueMin, d.revenueMax)) e.revenue = "Minimum must be less than maximum.";
@@ -330,23 +335,45 @@ function LookalikeInput({ actor, value, onPick, invalid }: { actor: string; valu
     const r = await fetch(`/api/data-building/lookalike?${new URLSearchParams({ actor, profileDomain: h.domain, profileName: h.domain ? "" : h.name })}`, { cache: "no-store" }).catch(() => null);
     const j = r?.ok ? await r.json().catch(() => ({})) as { hit?: LookalikePick } : {};
     setReading(false);
-    onPick(j.hit && j.hit.industry === h.industry ? { ...h, profile: j.hit.profile, summary: j.hit.summary } : h);
+    onPick(j.hit ? { ...h, ...j.hit, name: j.hit.name || h.name, industry: j.hit.industry || h.industry } : h);
     setQ(""); setHits([]);
   };
-  if (reading) return <p className="h-9 flex items-center text-[13px] text-slate-500">Reading what this company does…</p>;
+  if (reading) return <p className="h-9 flex items-center text-[13px] text-slate-500">Reading what this company does and finding companies like it…</p>;
   if (value) {
+    const who = value.name || value.domain;
+    const similar = value.similar || [];
+    const facts = [value.subCategory, value.businessModel].filter(Boolean);
     return (
-      <div className="rounded-md border border-slate-200 bg-white px-3 py-2.5">
-        <div className="flex items-start justify-between gap-3">
+      <div className="rounded-md border border-slate-200 bg-white">
+        <div className="flex items-start justify-between gap-3 px-3 py-2.5">
           <div className="min-w-0">
-            <p className="text-[13.5px] font-medium text-slate-900 truncate">{value.name || value.domain}{value.domain && <span className="font-normal text-slate-500"> · {value.domain}</span>}</p>
-            {value.industry
-              ? <p className="text-[12.5px] text-slate-600 mt-0.5">Harvin will find companies in <b className="font-semibold text-slate-900">{value.industry}</b>, the same industry as {value.name || value.domain}.</p>
-              : <p className="text-[12.5px] text-rose-600 mt-0.5">Harvin doesn&apos;t know this company&apos;s industry. Pick another company or choose industries instead.</p>}
-            {value.industry && value.profile && <p className="text-[12px] text-slate-500 mt-1.5 line-clamp-3">Each company is scored on how closely it matches {value.name || value.domain}{value.summary ? `: ${value.summary}` : "."}</p>}
+            <p className="text-[13.5px] font-medium text-slate-900 truncate">{who}{value.domain && <span className="font-normal text-slate-500"> · {value.domain}</span>}</p>
+            {value.knownFor && <p className="text-[12.5px] text-slate-700 mt-0.5">{value.knownFor}</p>}
+            {facts.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                {value.subCategory && <span className="text-[11.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{value.subCategory}</span>}
+                {value.businessModel && <span className="text-[11.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{value.businessModel}</span>}
+                {value.industry && <span className="text-[11.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">{value.industry}</span>}
+              </div>
+            )}
+            {!lookalikeReady(value) && <p className="text-[12.5px] text-rose-600 mt-1">Harvin couldn&apos;t find companies like {who}. Pick another company or choose industries instead.</p>}
           </div>
           <button type="button" onClick={() => onPick(null)} aria-label="Change company" title="Change company" className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>
         </div>
+        {similar.length > 0 && (
+          <div className="border-t border-slate-100 px-3 py-2.5">
+            <p className="text-[12px] font-medium text-slate-600">Companies like {who}{value.similarTotal && value.similarTotal > similar.length ? <span className="font-normal text-slate-400"> · {value.similarTotal.toLocaleString("en-US")} found</span> : null}</p>
+            <ul className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+              {similar.slice(0, 10).map((c) => (
+                <li key={c.domain} className="min-w-0 text-[12.5px] truncate" title={[c.name, c.domain, c.industry, c.country, fmtEmployees(c.employees)].filter(Boolean).join(" · ")}>
+                  <span className="text-slate-900">{c.name || c.domain}</span>
+                  <span className="text-slate-400"> · {[c.country, fmtEmployees(c.employees)].filter(Boolean).join(" · ") || c.domain}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[12px] text-slate-500 mt-2">Harvin builds this list from companies like these{value.profile ? ` and scores each one on how closely it matches ${who}` : ""}.</p>
+          </div>
+        )}
       </div>
     );
   }
@@ -489,12 +516,12 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                     <div className={pane(usingLookalike)}>
                       {heading("Lookalike company", "Find companies like one you already know.", usingLookalike)}
                       <LookalikeInput actor={actor} value={value.lookalike || null} invalid={!!errors.industries}
-                        onPick={(h) => onChange(h ? { ...value, lookalike: h, industries: h.industry ? [h.industry] : [], customerProfile: h.profile || "" } : { ...value, lookalike: null, industries: [], ...(fromLookalike ? { customerProfile: "" } : {}) })} />
+                        onPick={(h) => onChange(h ? { ...value, lookalike: h, industries: h.industry ? [h.industry] : [], customerProfile: h.profile || value.customerProfile } : { ...value, lookalike: null, industries: [], ...(fromLookalike ? { customerProfile: "" } : {}) })} />
                     </div>
                   </div>
                 );
               })() : <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />}
-              {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{actor ? (value.lookalike ? "Pick a company with a known industry." : "Choose an industry or a lookalike company.") : errors.industries}</p>}
+              {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{actor ? (value.lookalike ? "Pick a company Harvin can find lookalikes for." : "Choose an industry or a lookalike company.") : errors.industries}</p>}
             </div>
             {!actor && <span />}
           </div>

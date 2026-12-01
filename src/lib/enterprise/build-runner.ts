@@ -23,6 +23,10 @@ import { titleMatches } from "@/lib/enterprise/title-match";
 import { loadExclusions } from "@/lib/enterprise/exclusions";
 import { detectTechnologies } from "@/lib/techscan";
 import { blitzCompany, blitzPerson, blitzReady } from "@/lib/enterprise/blitz";
+import { findLookalikes } from "@/lib/search/lookalike";
+import { criteriaFrom } from "@/lib/search/harvest-criteria";
+import { solrConfigured } from "@/lib/search/solr";
+import { countryName } from "@/lib/enterprise/countries";
 
 export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "extras" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
 
@@ -81,6 +85,7 @@ type Icp = {
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
   storesMin?: number | null; storesMax?: number | null; categories?: string[]; leadLocations?: string[]; leadsPerAccount?: number; fallbacks?: Record<string, string[]>;
+  lookalike?: { domain: string; name?: string; terms?: string[] };
 };
 
 export function roleGroups(titles: string[] | undefined): string {
@@ -771,6 +776,65 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
 
 const compact = (n: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 
+const lookalikeOf = (run: Run) => (run.journey === "generate" && run.icp?.lookalike?.domain && solrConfigured() ? run.icp.lookalike : null);
+
+async function continueDiscovery(run: Run, t: Task) {
+  if (t.kind === "fresh" && !run.discoverExhausted && (run.batches || 1) < MAX_DISCOVER_BATCHES && await keepDiscovering(run)) {
+    run.batches = (run.batches || 1) + 1;
+    await BuildRun.updateOne({ id: run.id }, { $set: { batches: run.batches } });
+    run.tasks.push({ id: uid(), kind: "fresh", domains: [], jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
+  }
+}
+
+async function lookalikeBatch(run: Run, t: Task, companyName: string) {
+  const seed = lookalikeOf(run)!;
+  const state = (unpackState(run.discoverState) || {}) as { solrOffset?: number };
+  const offset = Number(state.solrOffset) || 0;
+  const first = offset === 0 && (run.counts.discovered || 0) === 0;
+  const room = await isFreePlan(run.companyId) ? Math.max(1, FREE_PLAN.discoverAccounts - (run.counts.discovered || 0)) : DISCOVER_BATCH;
+  const limit = Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : run.scoring ? CHUNK : DISCOVER_BATCH)));
+  t.attempts += 1;
+  let found: Awaited<ReturnType<typeof findLookalikes>>;
+  try {
+    found = await findLookalikes(seed, { offset, limit, countries: criteriaFrom({ locations: withoutAny(run.icp.locations) }).countries, sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
+  } catch (e) {
+    t.error = e instanceof Error ? e.message : String(e);
+    if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`fresh: ${t.error}`); }
+    return;
+  }
+  run.counts.searched = (run.counts.searched || 0) + found.companies.length;
+  run.discoverState = { solrOffset: offset + limit, via: found.via };
+  run.discoverExhausted = found.companies.length < limit;
+  run.discoverTotal = Math.max(run.discoverTotal || 0, found.total);
+  await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: packState(run.discoverState), discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
+  if (found.companies.length === 0) { t.status = "done"; t.endedAt = new Date(); t.progress = ""; return; }
+  const companies: LeadgenCompany[] = found.companies.map((c, i) => ({
+    company_name: c.name, domain: c.domain, industry: c.industry || null, employee_count: c.employees,
+    location: c.country ? countryName(c.country) : null, profile_estimated: true, company_linkedin: c.linkedin || null,
+    ...(run.scoring ? {} : { score: Math.max(1, 100 - Math.floor((offset + i) / 10)) }),
+  }));
+  if (run.scoring) {
+    const body = { ...icpBody(run, companyName), companies: companies.map((c) => ({ company_name: c.company_name, domain: c.domain })), min_score: MIN_SCORE, find_leads: false, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: leadsPerAccount(run.icp) } };
+    if (!(await stillLive(run.id))) return;
+    const r = await startFlow("score-and-leads", body);
+    if (!r.jobId) {
+      run.discoverState = { solrOffset: offset, via: found.via };
+      await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: packState(run.discoverState) } });
+      if (r.busy) { t.attempts -= 1; t.progress = "Waiting for the data service to free up"; return; }
+      t.error = r.error;
+      if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`fresh: ${r.error}`); }
+      return;
+    }
+    t.jobId = r.jobId; t.status = "running"; t.startedAt = new Date(); t.progress = "Scoring companies like the one you picked";
+    await BuildRun.updateOne({ id: run.id }, { $set: { lastBackendAt: new Date() } });
+    return;
+  }
+  t.status = "running"; t.startedAt = t.startedAt || new Date();
+  await applyResults(run, t, [], companies);
+  await continueDiscovery(run, t);
+  t.status = "done"; t.endedAt = new Date(); t.progress = "";
+}
+
 const BUYER_CHUNK = 40;
 
 async function classifyBuyers(list: AcctDoc[]): Promise<Map<string, BuyerModel>> {
@@ -1170,6 +1234,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     return;
   }
   if (t.status === "pending") {
+    if (t.kind === "fresh" && lookalikeOf(run)) return lookalikeBatch(run, t, companyName);
     const keep = await affordable(run, t);
     if (!keep) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; if (t.kind === "fresh") run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
     t.domains = keep;
@@ -1203,7 +1268,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     run.errors.push(`${t.kind}: ${t.error}`);
     return;
   }
-  if (t.kind === "fresh") {
+  if (t.kind === "fresh" && !lookalikeOf(run)) {
     const sum = (res.json.summary || {}) as Record<string, unknown>;
     run.counts.searched = (run.counts.searched || 0) + Number(sum.companies_found || 0);
     run.discoverState = (sum.discover_state as Record<string, unknown> | undefined) || null;
@@ -1212,11 +1277,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: packState(run.discoverState), discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
   }
   await applyResults(run, t, res.json.results || [], res.json.companies || []);
-  if (t.kind === "fresh" && !run.discoverExhausted && (run.batches || 1) < MAX_DISCOVER_BATCHES && await keepDiscovering(run)) {
-    run.batches = (run.batches || 1) + 1;
-    await BuildRun.updateOne({ id: run.id }, { $set: { batches: run.batches } });
-    run.tasks.push({ id: uid(), kind: "fresh", domains: [], jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
-  }
+  await continueDiscovery(run, t);
   if (res.json.status === "partial") run.errors.push(`${t.kind}: ${(res.json.errors || []).map((e) => e.error).filter(Boolean).join("; ") || "partial results"}`);
   t.status = "done"; t.endedAt = new Date(); t.progress = "";
 }
