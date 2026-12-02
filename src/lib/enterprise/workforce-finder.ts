@@ -134,9 +134,10 @@ export async function setWorkforceSettings(actor: string, opts: { dailyCap?: unk
 // ---------- one company ----------
 
 type Dist = { country?: string; count?: number; percentage_ratio?: number };
+export type DistributionResponse = Resp;
 type Resp = { found?: boolean; total_employees?: number; distribution?: Dist[]; message?: string; fair_usage?: { records_used?: number; records_remaining?: number; next_reset_at?: string } };
 
-async function fetchDistribution(linkedinUrl: string): Promise<{ status: number; json: Resp | null }> {
+export async function fetchDistribution(linkedinUrl: string): Promise<{ status: number; json: Resp | null }> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 30_000);
   try {

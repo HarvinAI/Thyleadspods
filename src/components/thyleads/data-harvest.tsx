@@ -7,6 +7,7 @@ import { PageLoader } from "@/components/page-loader";
 import TechFinderPanel from "@/components/thyleads/tech-finder-panel";
 import CorpLinksPanel from "@/components/thyleads/corp-links-panel";
 import WorkforcePanel from "@/components/thyleads/workforce-panel";
+import WorkforceSweepPanel from "@/components/thyleads/workforce-sweep-panel";
 
 type Filters = { company?: { industry?: { include?: string[] }; keywords?: { include?: string[] }; hq?: { country_code?: string[] } } };
 type Job = {
@@ -194,6 +195,7 @@ export default function DataHarvest() {
       <TechFinderPanel actor={actor} />
       <CorpLinksPanel actor={actor} />
       <WorkforcePanel actor={actor} />
+      <WorkforceSweepPanel actor={actor} />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[

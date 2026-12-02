@@ -41,6 +41,10 @@ export async function register() {
     const { startWorkforceWorker } = await import("@/lib/enterprise/workforce-finder");
     startWorkforceWorker();
   }
+  if ((process.env.WORKFORCE_SWEEP || "on").toLowerCase() !== "off") {
+    const { startWorkforceSweepWorker } = await import("@/lib/enterprise/workforce-sweep");
+    startWorkforceSweepWorker();
+  }
   if ((process.env.SOLR_SYNC || "on").toLowerCase() !== "off" && (process.env.SOLR_URL || "").trim()) {
     const { startSolrSyncWorker } = await import("@/lib/search/solr-sync");
     startSolrSyncWorker();
