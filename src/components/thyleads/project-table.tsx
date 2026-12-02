@@ -691,7 +691,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
 
   function handleAddClient() {
     if (!newClient.clientName.trim()) return;
-    const nextNum = projects.length + 1;
+    const nextNum = projects.reduce((max, p) => { const m = /^CLT-(\d+)$/.exec(String(p.clientId || "").trim()); return m ? Math.max(max, Number(m[1]) - 1000) : max; }, 0) + 1;
 
     const inferredPodIds = new Set<string>();
     for (const m of newClientMembers) {
