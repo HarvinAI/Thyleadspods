@@ -25,7 +25,7 @@ import { getWeeklyTargetFromMonthly, getExpectedMeetingsToDate } from "@/lib/wee
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
 import { staticLogoForName, extractDomain, logoFromWebsite } from "@/lib/client-logo";
-import { singleMonthKey, targetForMonths } from "@/lib/monthly-target";
+import { anyTargetSet, monthKey, singleMonthKey, targetForMonths } from "@/lib/monthly-target";
 import { memberLabel, useTeamMembers } from "@/lib/thyleads/team-members";
 
 type HealthStatus = "red" | "amber" | "green";
@@ -455,7 +455,7 @@ function AssignedMembersCell({ members, owner, editable, onSave }: { members: st
   );
 }
 
-function EditableTargetCell({ value, editable, onSave, title }: { value: number; editable: boolean; onSave: (v: number) => void; title?: string }) {
+function EditableTargetCell({ value, editable, onSave, title, unset }: { value: number; editable: boolean; onSave: (v: number) => void; title?: string; unset?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
 
@@ -463,10 +463,10 @@ function EditableTargetCell({ value, editable, onSave, title }: { value: number;
     return (
       <td
         className={`px-3 py-4 text-center tabular-nums font-medium text-slate-900 overflow-hidden truncate ${editable ? "cursor-pointer hover:bg-[#C94C1E]/5 transition-colors" : ""}`}
-        onDoubleClick={() => { if (editable) { setDraft(String(value)); setEditing(true); } }}
-        title={editable ? `${title ? `${title}. ` : ""}Double-click to edit` : title}
+        onDoubleClick={() => { if (editable) { setDraft(unset ? "" : String(value)); setEditing(true); } }}
+        title={editable ? `${title ? `${title}. ` : ""}${unset ? "Not set yet. " : ""}Double-click to ${unset ? "set" : "edit"}` : title}
       >
-        {value}
+        {unset ? <span className="text-slate-300">—</span> : value}
       </td>
     );
   }
@@ -478,9 +478,9 @@ function EditableTargetCell({ value, editable, onSave, title }: { value: number;
         autoFocus
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => { onSave(Number(draft) || 0); setEditing(false); }}
+        onBlur={() => { if (draft.trim() !== "") onSave(Number(draft) || 0); setEditing(false); }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") { onSave(Number(draft) || 0); setEditing(false); }
+          if (e.key === "Enter") { if (draft.trim() !== "") onSave(Number(draft) || 0); setEditing(false); }
           if (e.key === "Escape") setEditing(false);
         }}
         className="w-full px-3 py-2 text-center text-sm font-medium border-2 border-[#C94C1E] rounded-lg bg-white focus:outline-none tabular-nums"
@@ -716,6 +716,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
       monthlyTargetExternal: monthlyInt,
       weeklyTargetExternal: getWeeklyTargetFromMonthly(monthlyInt),
       monthlyTargetInternal: monthlyInt,
+      ...(monthlyInt > 0 ? { monthlyTargets: { [monthKey(new Date().getFullYear(), new Date().getMonth())]: monthlyInt } } : {}),
       targetsAchieved: 0,
       meetingCompleted: 0,
       meetingBooked: 0,
@@ -987,7 +988,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                         />
                       )}
 
-                      <EditableTargetCell value={targetOf(project)} editable={isAdmin && !!editKey} title={editKey ? `Target for ${selectedMonths[0]} ${selectedYear}` : "Pick one month to edit its target"} onSave={(v) => editKey && updateProject(project.id, { monthlyTargets: { ...(project.monthlyTargets || {}), [editKey]: v } })} />
+                      <EditableTargetCell value={targetOf(project)} unset={!anyTargetSet(project, selectedMonths, selectedYear)} editable={isAdmin && !!editKey} title={editKey ? `Target for ${selectedMonths[0]} ${selectedYear}` : "Pick one month to edit its target"} onSave={(v) => editKey && updateProject(project.id, { monthlyTargets: { ...(project.monthlyTargets || {}), [editKey]: v } })} />
                       <EditableTargetCell value={weeklyTarget} editable={false} onSave={() => {}} />
 
                       <td className="px-3 py-4 overflow-hidden">

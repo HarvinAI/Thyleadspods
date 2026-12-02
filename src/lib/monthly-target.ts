@@ -1,25 +1,31 @@
 export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-type Targeted = { monthlyTargetInternal?: number; monthlyTargets?: Record<string, number> };
+type Targeted = { monthlyTargets?: Record<string, number> };
 
 export const monthKey = (year: number, monthIndex: number) => `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
 
+export function targetIsSet(p: Targeted, year: number, monthIndex: number): boolean {
+  return typeof (p.monthlyTargets || {})[monthKey(year, monthIndex)] === "number";
+}
+
 export function targetForMonth(p: Targeted, year: number, monthIndex: number): number {
-  const map = p.monthlyTargets || {};
-  const key = monthKey(year, monthIndex);
-  if (typeof map[key] === "number") return map[key];
-  const earlier = Object.keys(map).filter((k) => /^\d{4}-\d{2}$/.test(k) && k < key && typeof map[k] === "number").sort();
-  if (earlier.length) return map[earlier[earlier.length - 1]];
-  return p.monthlyTargetInternal || 0;
+  const v = (p.monthlyTargets || {})[monthKey(year, monthIndex)];
+  return typeof v === "number" ? v : 0;
+}
+
+function indexes(monthNames: string[], year: number): Array<[number, number]> {
+  const idx = monthNames.map((m) => MONTH_NAMES.indexOf(m)).filter((i) => i >= 0);
+  if (idx.length) return idx.map((i) => [year, i]);
+  const now = new Date();
+  return [[now.getFullYear(), now.getMonth()]];
 }
 
 export function targetForMonths(p: Targeted, monthNames: string[], year: number): number {
-  const idx = monthNames.map((m) => MONTH_NAMES.indexOf(m)).filter((i) => i >= 0);
-  if (!idx.length) {
-    const now = new Date();
-    return targetForMonth(p, now.getFullYear(), now.getMonth());
-  }
-  return idx.reduce((sum, i) => sum + targetForMonth(p, year, i), 0);
+  return indexes(monthNames, year).reduce((sum, [y, i]) => sum + targetForMonth(p, y, i), 0);
+}
+
+export function anyTargetSet(p: Targeted, monthNames: string[], year: number): boolean {
+  return indexes(monthNames, year).some(([y, i]) => targetIsSet(p, y, i));
 }
 
 export function singleMonthKey(monthNames: string[], year: number): string | null {
@@ -30,4 +36,10 @@ export function singleMonthKey(monthNames: string[], year: number): string | nul
 
 export function currentMonthTarget(p: Targeted, now: Date = new Date()): number {
   return targetForMonth(p, now.getFullYear(), now.getMonth());
+}
+
+export function targetForLabel(p: Targeted, label: string): number {
+  const [m, y] = String(label || "").trim().split(/\s+/);
+  const i = MONTH_NAMES.indexOf(m);
+  return i >= 0 && /^\d{4}$/.test(y || "") ? targetForMonth(p, Number(y), i) : currentMonthTarget(p);
 }

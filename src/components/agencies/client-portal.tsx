@@ -38,6 +38,7 @@ import CampaignIntelligence from "@/components/client/campaign-intelligence";
 import { PageLoader } from "@/components/page-loader";
 import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
+import { targetForLabel } from "@/lib/monthly-target";
 
 interface RemarkData {
   remark: string;
@@ -735,7 +736,7 @@ export default function ClientPortal() {
             upcomingMeetings={upcomingMeetings}
             onOpen={openMeeting}
             clientName={project?.clientName || ""}
-            monthlyTarget={project?.monthlyTargetInternal || 0}
+            monthlyTargets={project?.monthlyTargets || {}}
             showOutcome={user?.orgRole === "org_admin" || user?.orgRole === "member"}
             orgAssign={canAssignMembers ? { members: orgMembersList, overrides: assignOverride, onAssign: orgAssignMeeting, onOpenMember: (email, name) => setMemberDetail({ email, name }) } : undefined}
           />
@@ -1808,7 +1809,7 @@ function DashboardView({
   upcomingMeetings,
   onOpen,
   clientName,
-  monthlyTarget,
+  monthlyTargets,
   orgAssign,
   showOutcome,
 }: {
@@ -1816,7 +1817,7 @@ function DashboardView({
   upcomingMeetings: ClientDetail[];
   onOpen: (m: ClientDetail) => void;
   clientName: string;
-  monthlyTarget: number;
+  monthlyTargets: Record<string, number>;
   orgAssign?: OrgAssign;
   showOutcome?: boolean;
 }) {
@@ -1856,6 +1857,7 @@ function DashboardView({
   const [statusFilter, setStatusFilter] = useState<"all" | MeetingStatus | "thisMonth">("all");
   const [tableFlipped, setTableFlipped] = useState(false);
   const [monthFilter, setMonthFilter] = useState<string>(currentMonthLabel);
+  const monthlyTarget = monthFilter === "all" ? 0 : targetForLabel({ monthlyTargets }, monthFilter);
   const [search, setSearch] = useState<string>("");
 
   const monthScopedMeetings = useMemo(() => {

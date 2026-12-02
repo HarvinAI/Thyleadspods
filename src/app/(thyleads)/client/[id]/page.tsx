@@ -57,6 +57,7 @@ import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
 import UploadScopePicker, { fetchUploadScope, uploadLabel, type UploadScope } from "@/components/thyleads/client/upload-scope-picker";
 import { EnterpriseMailboxes } from "@/components/client/enterprise-mailboxes";
 import { ownerOf, useTeamMembers } from "@/lib/thyleads/team-members";
+import { targetForLabel, targetForMonths } from "@/lib/monthly-target";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
 
@@ -676,7 +677,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     resetDetailForm();
     const canCelebrate = user?.role === "pod" || user?.role === "admin" || user?.role === "superadmin";
     if (wasNew && canCelebrate) {
-      const target = project?.monthlyTargetInternal || 0;
+      const target = project ? targetForLabel(project, `${payload.month} ${payload.year}`) : 0;
       let message: string;
       if (payload.meetingStatus === "done") {
         const newDoneCount = monthCounts.done + 1;
@@ -1207,7 +1208,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
 
           {(() => {
-            const target = project?.monthlyTargetInternal || 0;
+            const target = project ? targetForMonths(project, monthFilters, new Date().getFullYear()) : 0;
             const achievedStatus = achievedStatusFor(clientName, id);
             const achievedCount = achievedStatus === "signupCompleted" ? monthCounts.signupCompleted : monthCounts.done;
             const remaining = Math.max(0, target - achievedCount);
