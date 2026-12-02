@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Layers, Loader2, Pause, Play } from "lucide-react";
 
-type Band = { label: string; total: number | null; fetched: number; finished: boolean; started: boolean; unreachable: number };
+type Band = { key: string; label: string; total: number | null; fetched: number; finished: boolean; started: boolean; unreachable: number; paused: boolean; position: number };
 type Status = {
   enabled: boolean; keySet: boolean; reserve: number; parallel: number; rps: number; bands: Band[];
-  db: { total: number | null; checked: number; finished: boolean };
+  db: { key: string; total: number | null; checked: number; finished: boolean; paused: boolean; position: number };
   state: {
-    status: "idle" | "running" | "paused" | "done"; waiting: "" | "daily_cap"; phase: "db" | "search"; country: string; minEmployees: number; refreshDays: number; dailyCap: number;
+    status: "idle" | "running" | "paused" | "done"; waiting: "" | "daily_cap" | "all_paused"; phase: "db" | "search"; currentRow: string | null; country: string; minEmployees: number; refreshDays: number; dailyCap: number;
     usedToday: number; recordsUsed: number; searchRecords: number; workforceRecords: number; current: string;
     counts: { dbChecked?: number; companies?: number; inserted?: number; updated?: number; noLinkedin?: number; found?: number; notFound?: number; failed?: number; skippedFresh?: number; missed?: number; mismatch?: number };
     top: Record<string, number>; recordsRemaining: number | null; nextResetAt: string; lastStepAt: string | null; finishedAt: string | null; error: string;
@@ -65,6 +65,16 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
     } catch { setErr("Network error"); } finally { setBusy(""); }
   }
   const saveOnBlur = () => { if (running) void act("settings"); };
+  // Per batch: start now (front of the queue) / pause; or every batch at once.
+  async function rowAct(action: "row_start" | "row_pause" | "pause_all" | "resume_all", key = "") {
+    setBusy(`${action}:${key}`); setErr("");
+    try {
+      const r = await fetch("/api/admin/workforce-sweep", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action, key }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) setErr(String(j.error || "Something went wrong."));
+      await load();
+    } catch { setErr("Network error"); } finally { setBusy(""); }
+  }
 
   if (!s) {
     return (
@@ -86,7 +96,7 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
   const c = st.counts || {};
   const restart = st.status === "done" || country.toUpperCase() !== st.country || (Number(minEmp) || 1) !== st.minEmployees;
   const label = !s.enabled ? "Switched off on the server" : !s.keySet ? "BLITZ_API_KEY isn't set on the server"
-    : running ? (st.waiting === "daily_cap" ? `Today's limit reached (${n(st.dailyCap)} records); continues tomorrow (UTC)` : `Running${st.current ? `: ${st.current}` : ""}`)
+    : running ? (st.waiting === "daily_cap" ? `Today's limit reached (${n(st.dailyCap)} records); continues tomorrow (UTC)` : st.waiting === "all_paused" ? "Waiting: every unfinished batch is paused (start one below)" : `Running${st.current ? `: ${st.current}` : ""}`)
     : st.status === "done" ? `Finished${st.finishedAt ? ` ${new Date(st.finishedAt).toLocaleDateString("en-IN")}` : ""}` : st.status === "paused" ? "Paused" : "Not started";
   const dot = running ? (st.waiting ? "bg-emerald-500" : "bg-blue-600 animate-pulse") : st.status === "done" ? "bg-emerald-500" : "bg-slate-300";
   const topList = Object.entries(st.top || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
@@ -160,42 +170,52 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
         <p className="text-[12.5px] text-slate-600"><b>Most staff in</b> (companies with workforce found): {topList.map(([k, v]) => `${k} ${n(v)}`).join(" · ")}</p>
       )}
       {s.bands.length > 0 && (
-        <details className="rounded-lg border border-slate-200" open={running}>
-          <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-slate-700">Progress (step 1 {s.db.finished ? "finished" : "in progress"} · {s.bands.filter((b) => b.finished).length} of {s.bands.length} search bands finished)</summary>
+        <details className="rounded-lg border border-slate-200" open={running || st.status === "paused"}>
+          <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-slate-700">Batches (step 1 {s.db.finished ? "finished" : "not finished"} · {s.bands.filter((b) => b.finished).length} of {s.bands.length} search bands finished) · <span className="font-normal text-slate-500">Start now moves a batch to the front; Pause skips it</span></summary>
+          <div className="flex flex-wrap gap-2 px-3 pb-2">
+            <button type="button" onClick={() => void rowAct("pause_all")} disabled={!!busy} className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-slate-300 bg-white text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Pause size={12} />Pause all batches</button>
+            <button type="button" onClick={() => void rowAct("resume_all")} disabled={!!busy} className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-slate-300 bg-white text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Play size={12} />Resume all batches</button>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-[12px]">
               <thead className="text-left text-slate-500">
-                <tr><th className="px-3 py-1.5 font-semibold">Step 2: employees</th><th className="px-3 py-1.5 font-semibold">Companies</th><th className="px-3 py-1.5 font-semibold">Fetched</th><th className="px-3 py-1.5 font-semibold w-[40%]">Progress</th></tr>
+                <tr><th className="px-3 py-1.5 font-semibold">Batch</th><th className="px-3 py-1.5 font-semibold">Companies</th><th className="px-3 py-1.5 font-semibold">Done</th><th className="px-3 py-1.5 font-semibold w-[30%]">Progress</th><th className="px-3 py-1.5 font-semibold text-right">Control</th></tr>
               </thead>
               <tbody>
-                {(() => {
-                  const pct = s.db.finished ? 100 : s.db.total ? Math.min(100, Math.round((100 * s.db.checked) / s.db.total)) : 0;
+                {[
+                  { key: s.db.key, label: "Step 1: already in the database", total: s.db.total, done: s.db.checked, started: s.db.checked > 0, finished: s.db.finished, paused: s.db.paused, position: s.db.position, unreachable: 0, title: "Companies of this country in the harvest database with a LinkedIn URL; 1 record each" },
+                  ...s.bands.map((b) => ({ key: b.key, label: `Step 2: ${b.label}`, total: b.started ? b.total : null, done: b.fetched, started: b.started, finished: b.finished, paused: b.paused, position: b.position, unreachable: b.unreachable, title: "Blitz search for this employee band; up to 2 records per company" })),
+                ].map((r) => {
+                  const pct = r.finished ? 100 : r.total ? Math.min(100, Math.round((100 * r.done) / r.total)) : 0;
+                  const current = running && st.currentRow === r.key && !st.waiting;
+                  const btn = "inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[12px] font-semibold disabled:opacity-50";
                   return (
-                    <tr className="border-t border-slate-100 bg-slate-50/60">
-                      <td className="px-3 py-1.5 font-semibold text-slate-800">Step 1: already in the database</td>
-                      <td className="px-3 py-1.5 tabular-nums text-slate-700" title="Companies of this country in the harvest database with a LinkedIn URL">{n(s.db.total)}</td>
-                      <td className="px-3 py-1.5 tabular-nums text-slate-700">{n(s.db.checked)}</td>
+                    <tr key={r.key} className={`border-t border-slate-100 ${current ? "bg-blue-50/70" : r.paused && !r.finished ? "bg-slate-50 text-slate-400" : ""}`}>
+                      <td className="px-3 py-1.5" title={r.title}>
+                        <p className={`font-semibold ${r.paused && !r.finished ? "text-slate-500" : "text-slate-800"}`}>{r.label}</p>
+                        <p className="text-[11px] text-slate-400">{r.finished ? "Finished" : current ? "Working on it now" : r.paused ? "Paused" : `Queue #${r.position + 1}`}</p>
+                      </td>
+                      <td className="px-3 py-1.5 tabular-nums text-slate-700">{n(r.total)}{r.unreachable ? <span className="text-amber-700" title="Over Blitz's per-search cap even after splitting"> ({n(r.unreachable)} unreachable)</span> : null}</td>
+                      <td className="px-3 py-1.5 tabular-nums text-slate-700">{n(r.done)}</td>
                       <td className="px-3 py-1.5">
                         <div className="flex items-center gap-2">
-                          <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${s.db.finished ? "bg-emerald-500" : "bg-[#C94C1E]"}`} style={{ width: `${pct}%` }} /></div>
-                          <span className="tabular-nums text-slate-500 w-10 text-right">{s.db.checked || s.db.finished ? `${pct}%` : ""}</span>
+                          <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${r.finished ? "bg-emerald-500" : r.paused ? "bg-slate-300" : "bg-[#C94C1E]"}`} style={{ width: `${pct}%` }} /></div>
+                          <span className="tabular-nums text-slate-500 w-10 text-right">{r.started || r.finished ? `${pct}%` : ""}</span>
                         </div>
                       </td>
-                    </tr>
-                  );
-                })()}
-                {s.bands.map((b, i) => {
-                  const pct = b.finished ? 100 : b.total ? Math.min(100, Math.round((100 * b.fetched) / b.total)) : 0;
-                  return (
-                    <tr key={i} className="border-t border-slate-100">
-                      <td className="px-3 py-1.5 font-semibold text-slate-800">{b.label}</td>
-                      <td className="px-3 py-1.5 tabular-nums text-slate-700">{b.started ? n(b.total) : "—"}{b.unreachable ? <span className="text-amber-700" title="Over Blitz's 50,000-per-search cap even after splitting"> ({n(b.unreachable)} unreachable)</span> : null}</td>
-                      <td className="px-3 py-1.5 tabular-nums text-slate-700">{n(b.fetched)}</td>
-                      <td className="px-3 py-1.5">
-                        <div className="flex items-center gap-2">
-                          <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${b.finished ? "bg-emerald-500" : "bg-[#C94C1E]"}`} style={{ width: `${pct}%` }} /></div>
-                          <span className="tabular-nums text-slate-500 w-10 text-right">{b.started || b.finished ? `${pct}%` : ""}</span>
-                        </div>
+                      <td className="px-3 py-1.5 text-right whitespace-nowrap">
+                        {r.finished ? <span className="text-[12px] font-semibold text-emerald-700">Done</span> : (
+                          <span className="inline-flex gap-1.5">
+                            {!current && (
+                              <button type="button" onClick={() => void rowAct("row_start", r.key)} disabled={!!busy || !s.enabled || !s.keySet} title="Unpause this batch and work on it next (after the batch in progress)"
+                                className={`${btn} bg-[#C94C1E] hover:bg-[#A93D18] text-white`}>{busy === `row_start:${r.key}` ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}Start now</button>
+                            )}
+                            {!r.paused && (
+                              <button type="button" onClick={() => void rowAct("row_pause", r.key)} disabled={!!busy} title="Skip this batch until it's started again"
+                                className={`${btn} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}>{busy === `row_pause:${r.key}` ? <Loader2 size={12} className="animate-spin" /> : <Pause size={12} />}Pause</button>
+                            )}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   );

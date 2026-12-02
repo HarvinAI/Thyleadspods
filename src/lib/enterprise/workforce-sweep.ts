@@ -21,6 +21,9 @@ import { fetchDistribution, summarise, type DistributionResponse } from "@/lib/e
 // not_found or failed for good. A company fetched within `refreshDays` is skipped (0 = always refetch).
 // Bounded by a daily record limit (default 1,000,000, both calls count), the harvest reserve (BLITZ_HARVEST_RESERVE:
 // stops when Blitz reports fewer records left) and a full stop on 402 or a rejected key.
+// Order and pausing: step 1 ("db") and each band ("b0", "b1"...) can be paused on their own or moved to the front of
+// the queue (`order`). The sweep works on the first unpaused, unfinished one; when every unfinished one is paused it
+// waits (no records spent). Defaults: step 1, then the bands biggest first.
 // State lives in harvest_meta (_id "workforce_sweep"). WORKFORCE_SWEEP=off on the server switches the worker off.
 
 const META = "harvest_meta";
@@ -58,8 +61,11 @@ type Counts = {
 };
 export type SweepState = {
   status: "idle" | "running" | "paused" | "done";
-  waiting: "" | "daily_cap";
-  phase: "db" | "search";
+  waiting: "" | "daily_cap" | "all_paused";
+  phase: "db" | "search"; // what the last step worked on (display only)
+  dbDone: boolean;
+  paused: string[]; // keys of paused rows: "db", "b0", "b1"...
+  order: string[]; // queue order of rows; the first unpaused, unfinished one is worked on
   country: string; minEmployees: number; refreshDays: number; dailyCap: number;
   dbCursor: DbCursor | null; dbTotal: number | null;
   bands: Array<[number, number]>;
@@ -72,7 +78,7 @@ export type SweepState = {
   updatedBy: string; error: string;
 };
 const EMPTY: SweepState = {
-  status: "idle", waiting: "", phase: "db", country: "US", minEmployees: 1, refreshDays: REFRESH_DEFAULT, dailyCap: SWEEP_DAILY_CAP,
+  status: "idle", waiting: "", phase: "db", dbDone: false, paused: [], order: [], country: "US", minEmployees: 1, refreshDays: REFRESH_DEFAULT, dailyCap: SWEEP_DAILY_CAP,
   dbCursor: null, dbTotal: null, bands: [], slices: [],
   day: "", usedToday: 0, recordsUsed: 0, searchRecords: 0, workforceRecords: 0, counts: {}, top: {},
   recordsRemaining: null, nextResetAt: "", startedAt: null, finishedAt: null, lastStepAt: null, updatedBy: "", error: "",
@@ -87,7 +93,27 @@ async function load(): Promise<SweepState> {
   const doc = await (await meta()).findOne({ _id: META_ID });
   const { _id, ...rest } = { ...EMPTY, ...(doc || {}), _id: META_ID };
   void _id;
-  return rest as SweepState;
+  const st = rest as SweepState;
+  // Docs from before per-row control: step 1 was finished when the phase had moved on to search.
+  if (doc && doc.dbDone === undefined) st.dbDone = doc.phase === "search";
+  st.order = queue(st);
+  return st;
+}
+
+// Row keys in queue order: the saved order first, then any rows it doesn't list yet, in the default order.
+const rowKeys = (st: Pick<SweepState, "bands">) => ["db", ...st.bands.map((_, i) => `b${i}`)];
+function queue(st: Pick<SweepState, "bands" | "order">): string[] {
+  const all = rowKeys(st);
+  return [...(st.order || []).filter((k) => all.includes(k)), ...all.filter((k) => !(st.order || []).includes(k))];
+}
+const bandFinished = (st: SweepState, band: number) => {
+  const mine = st.slices.filter((x) => x.band === band);
+  return mine.length > 0 && mine.every((x) => x.state === "done" || x.state === "split");
+};
+const rowFinished = (st: SweepState, key: string) => (key === "db" ? st.dbDone : bandFinished(st, Number(key.slice(1))));
+// The row to work on: first in the queue that's neither paused nor finished; null when none.
+function nextRow(st: SweepState): string | null {
+  return queue(st).find((k) => !st.paused.includes(k) && !rowFinished(st, k)) ?? null;
 }
 
 const cleanCountry = (v: unknown) => (/^[A-Za-z]{2}$/.test(String(v || "").trim()) ? String(v).trim().toUpperCase() : "US");
@@ -95,12 +121,13 @@ const clampCap = (v: unknown) => Math.max(1, Math.min(MAX_DAILY_CAP, Math.round(
 const clampMin = (v: unknown) => Math.max(1, Math.min(MAX_EMPLOYEES, Math.round(Number(v) || 1)));
 const clampRefresh = (v: unknown) => (v === "" || v === undefined || v === null ? REFRESH_DEFAULT : Math.max(0, Math.min(3650, Math.round(Number(v) || 0))));
 
-// The next slice: the lowest unfinished band; within it, count before walking, oldest first.
-function nextSlice(slices: SweepSlice[]): number {
+// The next slice of a band (or of the lowest unfinished band); count before walking, oldest first.
+function nextSlice(slices: SweepSlice[], band?: number): number {
   let best = -1;
   for (let i = 0; i < slices.length; i++) {
     const s = slices[i];
     if (s.state !== "count" && s.state !== "walk") continue;
+    if (band !== undefined && s.band !== band) continue;
     if (best < 0) { best = i; continue; }
     const b = slices[best];
     if (s.band < b.band || (s.band === b.band && s.state === "count" && b.state === "walk")) best = i;
@@ -125,15 +152,17 @@ export async function sweepStatus() {
     const fetched = mine.filter((s) => s.state !== "split").reduce((sum, s) => sum + (s.fetched || 0), 0);
     const finished = mine.length > 0 && mine.every((s) => s.state === "done" || s.state === "split");
     const capped = mine.filter((s) => s.capped).reduce((sum, s) => sum + Math.max(0, (s.total || 0) - searchCap()), 0);
-    return { label: bandLabel(b), total: root?.total ?? null, fetched, finished, started: mine.some((s) => s.total !== null), unreachable: capped };
+    const key = `b${i}`;
+    return { key, label: bandLabel(b), total: root?.total ?? null, fetched, finished, started: mine.some((s) => s.total !== null), unreachable: capped, paused: st.paused.includes(key), position: st.order.indexOf(key) };
   });
-  const i = nextSlice(st.slices);
+  const row = nextRow(st);
+  const i = row && row !== "db" ? nextSlice(st.slices, Number(row.slice(1))) : -1;
   const { slices, dbCursor, ...rest } = st;
   void slices;
   return {
     enabled: workforceSweepEnabled(), keySet: !!apiKey(), reserve: reserve(), parallel: WF_PARALLEL, rps: workforceRps(),
-    state: { ...rest, current: st.phase === "db" ? dbLabel(dbCursor) : i >= 0 ? sliceLabel(st.slices[i]) : "" },
-    db: { total: st.dbTotal, checked: st.counts.dbChecked || 0, finished: st.phase === "search" || st.status === "done" },
+    state: { ...rest, current: row === "db" ? dbLabel(dbCursor) : i >= 0 ? sliceLabel(st.slices[i]) : "", currentRow: st.status === "running" ? row : null },
+    db: { key: "db", total: st.dbTotal, checked: st.counts.dbChecked || 0, finished: st.dbDone, paused: st.paused.includes("db"), position: st.order.indexOf("db") },
     bands,
   };
 }
@@ -154,7 +183,7 @@ export async function startSweep(actor: string, opts: Opts) {
   if (fresh) {
     const bands = sweepBands(minEmployees);
     Object.assign(set, {
-      phase: "db", dbCursor: null, dbTotal: null,
+      phase: "db", dbCursor: null, dbTotal: null, dbDone: false, paused: [], order: [],
       bands, slices: bands.map((emp, band) => ({ emp, band, state: "count", total: null, fetched: 0, cursor: null, parent: -1 })),
       counts: {}, top: {}, recordsUsed: 0, searchRecords: 0, workforceRecords: 0, startedAt: new Date(), finishedAt: null,
     });
@@ -171,6 +200,32 @@ export async function setSweepSettings(actor: string, opts: Opts) {
   if (opts.dailyCap !== undefined) set.dailyCap = clampCap(opts.dailyCap);
   if (opts.refreshDays !== undefined) set.refreshDays = clampRefresh(opts.refreshDays);
   await (await meta()).updateOne({ _id: META_ID }, { $set: set, $setOnInsert: { status: "idle" } }, { upsert: true });
+}
+
+// Per-row control. "start": unpause the row and move it to the front of the queue (the sweep switches to it after
+// the batch in progress), and run the sweep if it was paused. "pause": skip the row until resumed.
+// "pause_all" / "resume_all": every row. Returns an error message, or "" when done.
+export async function controlRows(actor: string, action: string, key = ""): Promise<string> {
+  const st = await load();
+  if (!st.bands.length) return "Start the sweep first.";
+  const keys = rowKeys(st);
+  if ((action === "start" || action === "pause") && !keys.includes(key)) return "Unknown batch.";
+  const set: Record<string, unknown> = { updatedBy: actor, waiting: "" };
+  if (action === "start") {
+    if (rowFinished(st, key)) return "That batch is already finished.";
+    set.paused = st.paused.filter((k) => k !== key);
+    set.order = [key, ...queue(st).filter((k) => k !== key)];
+    if (st.status !== "running") { set.status = "running"; set.error = ""; }
+  } else if (action === "pause") {
+    set.paused = Array.from(new Set([...st.paused, key]));
+  } else if (action === "pause_all") {
+    set.paused = keys;
+  } else if (action === "resume_all") {
+    set.paused = [];
+    if (st.status === "paused") { set.status = "running"; set.error = ""; }
+  } else return "Unknown action.";
+  await (await meta()).updateOne({ _id: META_ID }, { $set: set });
+  return "";
 }
 
 // ---------- workforce for a list of companies (parallel, rate limited) ----------
@@ -307,7 +362,7 @@ async function dbStep(st: SweepState, room: number): Promise<number> {
   }
   const rows = await dbBatch(st, Math.min(DB_BATCH, Math.max(1, room)));
   if (!rows.length) {
-    await m.updateOne({ _id: META_ID }, { $set: { phase: "search", dbCursor: null, lastStepAt: new Date() } });
+    await m.updateOne({ _id: META_ID }, { $set: { dbDone: true, phase: "search", dbCursor: null, lastStepAt: new Date() } });
     return 0;
   }
   const last = rows[rows.length - 1];
@@ -316,7 +371,7 @@ async function dbStep(st: SweepState, room: number): Promise<number> {
   const wf = await workforceFor(items, st, room);
   // A stop mid-batch keeps the cursor, so the unfinished companies are picked up again on resume.
   const cursor: DbCursor = { emp: typeof last.employeesOnLinkedin === "number" ? last.employeesOnLinkedin : null, id: String(last._id) };
-  await record(st, { search: 0, workforce: wf.used }, wf, wf.usage, { set: wf.stop ? {} : { dbCursor: cursor }, inc: wf.stop ? {} : { "counts.dbChecked": rows.length } });
+  await record(st, { search: 0, workforce: wf.used }, wf, wf.usage, { set: { phase: "db", ...(wf.stop ? {} : { dbCursor: cursor }) }, inc: wf.stop ? {} : { "counts.dbChecked": rows.length } });
   return 0;
 }
 
@@ -324,13 +379,10 @@ async function dbStep(st: SweepState, room: number): Promise<number> {
 
 type Row = { linkedin_url?: string; hq?: { country_code?: string | null } | null };
 
-async function searchStep(st: SweepState, room: number): Promise<number> {
+async function searchStep(st: SweepState, room: number, band: number): Promise<number> {
   const m = await meta();
-  const i = nextSlice(st.slices);
-  if (i < 0) {
-    await m.updateOne({ _id: META_ID }, { $set: { status: "done", finishedAt: new Date(), waiting: "" } });
-    return 10_000;
-  }
+  const i = nextSlice(st.slices, band);
+  if (i < 0) return 0; // the band just finished; the next step picks the next row
   const cap = searchCap();
   const s = st.slices[i];
   const counting = s.state === "count";
@@ -353,7 +405,7 @@ async function searchStep(st: SweepState, room: number): Promise<number> {
   const items = rows.map((r) => ({ url: canonicalLinkedin(r.linkedin_url || ""), hq: String(r.hq?.country_code || st.country).toUpperCase() })).filter((x) => x.url);
   const wf = await workforceFor(items, st, Math.max(0, room - searchUsed));
 
-  const set: Record<string, unknown> = {};
+  const set: Record<string, unknown> = { phase: "search" };
   const inc: Record<string, number> = { "counts.companies": before, "counts.inserted": upserted, "counts.updated": Math.max(0, before - upserted - skipped), "counts.noLinkedin": before - items.length };
   const push: SweepSlice[] = [];
   if (counting) {
@@ -390,7 +442,8 @@ async function searchStep(st: SweepState, room: number): Promise<number> {
 
 // ---------- loop ----------
 
-// One batch of work (phase A: up to 1,000 companies; phase B: one search page). Exported for tests.
+// One batch of work on the first unpaused, unfinished row (step 1: up to 1,000 companies; a band: one search page).
+// Exported for tests.
 export async function sweepStep(): Promise<number> {
   if (!harvestDbConfigured()) return 60_000;
   const m = await meta();
@@ -404,7 +457,14 @@ export async function sweepStep(): Promise<number> {
     if (st.waiting !== "daily_cap") await m.updateOne({ _id: META_ID }, { $set: { waiting: "daily_cap" } });
     return 60_000;
   }
-  return st.phase === "db" ? dbStep(st, room) : searchStep(st, room);
+  const row = nextRow(st);
+  if (!row) {
+    const left = rowKeys(st).filter((k) => !rowFinished(st, k));
+    if (!left.length) { await m.updateOne({ _id: META_ID }, { $set: { status: "done", finishedAt: new Date(), waiting: "" } }); return 10_000; }
+    if (st.waiting !== "all_paused") await m.updateOne({ _id: META_ID }, { $set: { waiting: "all_paused" } });
+    return 10_000; // everything left is paused: wait, spending nothing
+  }
+  return row === "db" ? dbStep(st, room) : searchStep(st, room, Number(row.slice(1)));
 }
 
 let started = false;
