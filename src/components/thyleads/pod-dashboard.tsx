@@ -79,7 +79,8 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
 
   const totalTarget = podProjects.reduce((s, p) => s + targetForMonths(p, [selectedMonth], selectedYear), 0);
   const totalCompleted = podProjects.reduce((s, p) => s + (completedByProject[p.id] || 0), 0);
-  const avgCompletion = totalTarget > 0 ? Math.round((totalCompleted / totalTarget) * 100) : 0;
+  const completedOnTarget = podProjects.filter((p) => targetForMonths(p, [selectedMonth], selectedYear) > 0).reduce((s, p) => s + (completedByProject[p.id] || 0), 0);
+  const avgCompletion = totalTarget > 0 ? Math.round((completedOnTarget / totalTarget) * 100) : 0;
   const atRisk = podProjects.filter((p) => {
     const expected = getExpectedMeetingsToDate(targetForMonths(p, [selectedMonth], selectedYear));
     if (expected === 0) return false;

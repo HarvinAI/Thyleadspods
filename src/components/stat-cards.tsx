@@ -74,7 +74,11 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
   const totalCompleted = projectStats
     ? scopedProjects.reduce((s, p) => s + (projectStats[p.id]?.completed || 0), 0)
     : scopedProjects.reduce((s, p) => s + (p.meetingCompleted || 0), 0);
-  const avgCompletion = totalTarget > 0 ? Math.round((totalCompleted / totalTarget) * 100) : 0;
+  const targeted = scopedProjects.filter((p) => targetForMonths(p, selectedMonths, selectedYear) > 0);
+  const completedOnTarget = projectStats
+    ? targeted.reduce((s, p) => s + (projectStats[p.id]?.completed || 0), 0)
+    : targeted.reduce((s, p) => s + (p.meetingCompleted || 0), 0);
+  const avgCompletion = totalTarget > 0 ? Math.round((completedOnTarget / totalTarget) * 100) : 0;
   const atRisk = scopedProjects.filter((p) => {
     const expected = getExpectedMeetingsToDate(targetForMonths(p, selectedMonths, selectedYear));
     if (expected === 0) return false;
