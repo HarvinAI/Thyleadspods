@@ -3,12 +3,11 @@
 import { withBase } from "@/lib/base-path";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, Loader2, Plus } from "lucide-react";
-import Link from "next/link";
 import { cx } from "@/components/enterprise/head/kit";
 import { useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
 import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
-import CompanyProfile, { SellsToPicker, useCompanyContext } from "@/components/enterprise/data-building/company-profile";
+import CompanyProfile, { NewCompany, SellsToPicker, useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { sellsToOf } from "@/lib/enterprise/data-building-rules";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
@@ -28,6 +27,29 @@ import BuildPick from "@/components/enterprise/data-building/build-pick";
 import { PeoplePerCompany } from "@/components/enterprise/data-building/people-per-company";
 
 type Step = { key: "upload" | "titles" | "review" | "pick" | "target" | "leads"; title: string; sub: string };
+
+const COUNTRY_ALIASES: Record<string, string> = {
+  us: "United States", usa: "United States", "u.s.": "United States", "u.s.a.": "United States", america: "United States", "united states of america": "United States",
+  uk: "United Kingdom", "u.k.": "United Kingdom", england: "United Kingdom", britain: "United Kingdom", "great britain": "United Kingdom",
+  uae: "United Arab Emirates", emirates: "United Arab Emirates", dubai: "United Arab Emirates", korea: "South Korea", bharat: "India",
+};
+const profileTokens = (s: string) => String(s || "").split(/[\n,;|]+/).map((x) => x.replace(/^[\s\-•*\d.)]+/, "").trim()).filter(Boolean);
+
+export function titlesFromProfile(c: { topTitles?: string; leadTargets?: string }): string[] {
+  const pick = (s?: string) => profileTokens(s || "").filter((t) => t.length <= 60);
+  const top = pick(c.topTitles);
+  return Array.from(new Set(top.length ? top : pick(c.leadTargets))).slice(0, 25);
+}
+
+export function countriesFromProfile(regions?: string): string[] {
+  const out: string[] = [];
+  for (const raw of profileTokens(regions || "")) {
+    const t = raw.toLowerCase().replace(/\s+/g, " ");
+    const hit = COUNTRIES.find((c) => c.name.toLowerCase() === t)?.name || COUNTRY_ALIASES[t] || (/^[a-z]{2}$/.test(t) ? COUNTRIES.find((c) => c.code === t.toUpperCase())?.name : "");
+    if (hit && !out.includes(hit)) out.push(hit);
+  }
+  return out;
+}
 
 const range = (a: number | null, b: number | null, money?: boolean, unit = "") => (a == null && b == null ? "" : `${a != null ? fmtCompact(a, money) : "Any"} – ${b != null ? fmtCompact(b, money) : "Any"}${unit}`);
 
@@ -84,8 +106,8 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   const [icp, setIcp] = useState<IcpDraft>(journey === "generate" ? { ...EMPTY_ICP, criteria: [] } : EMPTY_ICP);
   const [accounts, setAccounts] = useState<SheetUpload | null>(null);
   const [leads, setLeads] = useState<SheetUpload | null>(null);
-  const scoring = true;
   const [scoreAccounts, setScoreAccounts] = useState(false);
+  const scoring = scoreAccounts;
   const [skipLeads, setSkipLeads] = useState(false);
   const [ownTitles, setTitles] = useState<string[]>(DEFAULT_TITLES);
   const [leadMode] = useState<"all" | "selected">("all");
@@ -110,6 +132,15 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   const health = useHealth(ctx.actor);
   const profiles = useMemo(() => profilesResp.data?.profiles || [], [profilesResp.data]);
   const titles = ownTitles;
+  const [addingProfile, setAddingProfile] = useState(false);
+  const [appliedProfile, setAppliedProfile] = useState("");
+  const profileKey = forProfile ? `${forProfile.id}|${forProfile.context.topTitles}|${forProfile.context.leadTargets}|${forProfile.context.leadRegions}` : "";
+  if (forProfile && profileKey !== appliedProfile) {
+    setAppliedProfile(profileKey);
+    const t = titlesFromProfile(forProfile.context);
+    setTitles(t.length ? t : DEFAULT_TITLES);
+    setLeadPlaces(countriesFromProfile(forProfile.context.leadRegions));
+  }
   const [seeded, setSeeded] = useState("");
   useEffect(() => {
     if (journey !== "generate" || !fromRun || seeded === fromRun || !profilesResp.data) return;
@@ -179,8 +210,15 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   const findsLeads = journey === "enrich" && !noPeople && !pickMode;
   const premiumPerAccount = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium).reduce((n, f) => n + premiumPrice(f.key), 0) : 0;
   const creditCap = premiumPerAccount * allAccounts;
+  const premiumPicked = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium) : [];
+  const enrichCreditNote = [
+    scoring ? `Scoring uses ${SCORING_RATE_TEXT}.` : "",
+    premiumPicked.length ? `${premiumPicked.map((f) => `${f.label} ${premiumPrice(f.key)} credit${premiumPrice(f.key) === 1 ? "" : "s"}`).join(", ")} per company, only where a value is found.` : "",
+    emailGaps || phoneGaps ? "Emails and phone numbers are charged only when found." : "",
+    !noPeople && !pickMode ? "Finding people is free." : "",
+  ].filter(Boolean).join(" ");
   const researchCap = scoring ? scoringCredits(allAccounts) : 0;
-  const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps + phoneGaps, scoring: true });
+  const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps + phoneGaps, scoring });
   const gaps = [...acctCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Account" })), ...leadCov.filter((c) => c.enrichable && c.pct < 100).map((c) => ({ ...c, kind: "Lead" }))];
 
   function validate(key: Step["key"]): boolean {
@@ -320,13 +358,24 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
 
   return (
     <div className="w-full min-w-0">
+      {addingProfile && (
+        <div>
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <button type="button" onClick={() => setAddingProfile(false)} className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-slate-900"><ArrowLeft size={14} />Back to {journey === "enrich" ? "Enrich existing data" : "Create a new list"}</button>
+            <HeadCorner />
+          </div>
+          <p className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[13px] text-slate-600">Your {journey === "enrich" ? "uploaded file and " : ""}progress are kept. Once you add this company, you go straight back to your list with it selected.</p>
+          <NewCompany ctx={ctx} onCancel={() => setAddingProfile(false)} onSaved={(id) => { setAddingProfile(false); if (id) setForCompany(id); setCtxVersion((v) => v + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+        </div>
+      )}
+      <div className={addingProfile ? "hidden" : undefined}>
       <div className="flex items-center justify-between gap-4 mb-4">
         <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-slate-900"><ArrowLeft size={14} />Data Building</button>
         <HeadCorner />
       </div>
       <div className="mb-4">
         <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-slate-900">{journey === "enrich" ? "Enrich existing data" : "Create a new list"}</h1>
-        <p className="text-[13.5px] text-slate-500 mt-1">{journey === "enrich" ? "Upload companies or people. Harvin fills missing data, scores every company and finds the right contacts." : "Describe your ideal companies. Harvin finds and scores them, then surfaces the right contacts."}</p>
+        <p className="text-[13.5px] text-slate-500 mt-1">{journey === "enrich" ? "Upload companies or people. Harvin fills missing data, finds the right contacts and, if you choose, scores every company." : "Describe your ideal companies. Harvin finds and scores them, then surfaces the right contacts."}</p>
       </div>
       {company.profiles.length > 0 && !runId && (
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-slate-200 bg-white px-4 py-3">
@@ -344,9 +393,9 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
               );
             })}
             {company.data?.head && (
-              <Link href="/data-building?tab=company" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-slate-300 text-[13px] font-medium text-slate-600 hover:border-[#C94C1E] hover:text-[#C94C1E]">
+              <button type="button" onClick={() => { setAddingProfile(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-slate-300 text-[13px] font-medium text-slate-600 hover:border-[#C94C1E] hover:text-[#C94C1E]">
                 <Plus size={13} />Add a company profile
-              </Link>
+              </button>
             )}
           </div>
         </div>
@@ -389,7 +438,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
 
         {cur === "titles" && (
           <>
-            <Section title="Job titles" sub="Rank the roles to find at each company. Harvin searches in this order and stops once it has the number of people you choose below, so put the most important role first.">
+            <Section title="Job titles" sub={`Rank the roles to find at each company. Harvin searches in this order and stops once it has the number of people you choose below, so put the most important role first. If a title isn't at a company, Harvin takes someone more senior in the same department, never someone from another department.${forProfile && titlesFromProfile(forProfile.context).length ? ` Filled in from ${forProfile.own ? "your" : `${forProfile.name}'s`} Company Profile.` : ""}`}>
               <TitlesField value={titles} onChange={setTitles} error={errors.titles} />
             </Section>
             {perAccountBlock}
@@ -408,7 +457,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
 
         {cur === "leads" && runId && (
           <>
-            <Section title="Job titles" sub={`Rank the roles to find at each of the ${chosen.length.toLocaleString()} accounts you picked. Harvin searches in this order. If a title isn't found at a company, it finds the closest equivalent role.`}>
+            <Section title="Job titles" sub={`Rank the roles to find at each of the ${chosen.length.toLocaleString()} accounts you picked. Harvin searches in this order. If a title isn't at a company, it takes someone more senior in the same department (for VP of Finance: SVP Finance or CFO), otherwise it marks the company Not available. It never fills the count with people from other departments.`}>
               <TitlesField value={titles} onChange={setTitles} error={errors.titles} />
             </Section>
             {perAccountBlock}
@@ -449,7 +498,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
                   {accounts && <Row k="Company file" v={<>{accounts.fileName} · {acctRows.length.toLocaleString()} accounts<br /><span className="text-slate-500 text-[12.5px]">{acctCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
                   {leads && <Row k="People file" v={<>{leads.fileName} · {leadRows.length.toLocaleString()} leads{fromLeads ? ` (${fromLeads} companies from leads)` : ""}<br /><span className="text-slate-500 text-[12.5px]">{leadCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
                   <Row k="Fields to fill" v={gaps.length ? gaps.map((c) => `${c.kind} ${c.label.toLowerCase()} (${c.column ? `${100 - c.pct}% empty` : "missing"})`).join(", ") : "None"} />
-                  <Row k="Scoring" v={`Against ${forProfile && !forProfile.own ? `${forProfile.name}'s` : "your"} Company Profile`} />
+                  <Row k="Scoring" v={scoring ? `Against ${forProfile && !forProfile.own ? `${forProfile.name}'s` : "your"} Company Profile` : "Off"} />
                   {!noPeople && <Row k="Job titles" v={titles.map((t, i) => `${i + 1}. ${t}`).join("  ")} />}
                   {!noPeople && <Row k="People per company" v={pickMode ? `Up to ${perAccount} at each company you pick` : `Up to ${perAccount}`} />}
                   {!noPeople && <Row k="Lead location" v={leadPlaces.length ? leadPlaces.join(", ") : "Anywhere"} />}
@@ -459,11 +508,11 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
               </Section>
             )}
             {leadsOnly && collectBlock}
-            {journey === "generate" && (
-              <Section title="Fit scoring" sub="Choose whether Harvin scores each company it finds against your Target Profile.">
+            {(journey === "generate" || journey === "enrich") && (
+              <Section title="Fit scoring" sub={journey === "generate" ? "Choose whether Harvin scores each company it finds against your Target Profile." : `Choose whether Harvin scores each uploaded company against ${forProfile && !forProfile.own ? `${forProfile.name}'s` : "your"} Company Profile.`}>
                 <div role="radiogroup" aria-label="Fit scoring" className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-3">
                   {([
-                    { on: false, title: "Don't score", tag: "Free", body: "Find the companies without a fit score. Harvin still puts the best matches at the top of the list." },
+                    { on: false, title: "Don't score", tag: "Free", body: journey === "generate" ? "Find the companies without a fit score. Harvin still puts the best matches at the top of the list." : "Fill in the missing details without a fit score." },
                     { on: true, title: "Score every company", tag: "Uses credits", body: "Each company gets a 0–100 fit score and the reason it fits, so you can sort and filter by fit." },
                   ] as const).map((o) => {
                     const active = scoreAccounts === o.on;
@@ -502,7 +551,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
                   </>
                 )}
                 {company.plan.free && <Row k="Free plan" v={<>Searches are free on the Free plan. You&apos;ll see the top {company.plan.preview || PREVIEW_COMPANIES} companies per search, why they fit, and their leads.<br /><span className="text-slate-500 text-[12.5px]">You have {(company.plan.balance || 0).toLocaleString()} credits{company.plan.freeReveals ? ` and ${company.plan.freeReveals} free contact reveals` : ""} for emails and phone numbers. Upgrade to see every company and export.</span></>} />}
-                <Row k="Credits" v={<>{journey === "enrich" ? `Up to ${(creditCap + researchCap).toLocaleString()} credits${emailGaps ? `, plus ${CREDIT_RATES.verifiedEmail} per email found` : ""}${phoneGaps ? `, plus ${CREDIT_RATES.phone} per phone found` : ""}` : company.plan.free ? "Free preview" : scoreAccounts ? SCORING_RATE_TEXT.replace(/^1/, "Scoring: 1") : "Finding companies is free"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? `${scoring ? `Scoring uses ${SCORING_RATE_TEXT}. ` : ""}Standard research columns use ${CREDIT_RATES.standardField} credit per company and deep-research columns (store count, MAU, location count) ${CREDIT_RATES.deepField}, only where a value is found. Industry, employee size, revenue and location are free. Finding people is free.` : `Harvin finds up to ${DISCOVER_BATCH_SIZE.toLocaleString()} of the best-matching companies in the background${scoreAccounts ? " and scores them until your credits run out" : ""}. Finding people is free.${addons.length ? ` Your research criteria (${addonLabels.join(", ")}) also use credits per company where a value is found; the list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} companies to start.` : ""}`}</span></>} />
+                <Row k="Credits" v={<>{journey === "enrich" ? (creditCap + researchCap > 0 ? `Up to ${(creditCap + researchCap).toLocaleString()} credits` : emailGaps || phoneGaps ? "" : "No credits needed") + (creditCap + researchCap > 0 && (emailGaps || phoneGaps) ? ", plus " : "") + [emailGaps ? `${CREDIT_RATES.verifiedEmail} per email found` : "", phoneGaps ? `${CREDIT_RATES.phone} per phone found` : ""].filter(Boolean).join(" and ") : company.plan.free ? "Free preview" : scoreAccounts ? SCORING_RATE_TEXT.replace(/^1/, "Scoring: 1") : "Finding companies is free"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? enrichCreditNote : `Harvin finds up to ${DISCOVER_BATCH_SIZE.toLocaleString()} of the best-matching companies in the background${scoreAccounts ? " and scores them until your credits run out" : ""}. Finding people is free.${addons.length ? ` Your research criteria (${addonLabels.join(", ")}) also use credits per company where a value is found; the list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} companies to start.` : ""}`}</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding. The job starts once it's available." : ""}`} />
               </dl>
             </Section>
@@ -531,6 +580,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
           </div>
         </Modal>
       )}
+      </div>
     </div>
   );
 }

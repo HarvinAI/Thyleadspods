@@ -59,3 +59,60 @@ export function titleMatches(title: string, wanted: string[]): boolean {
     });
   });
 }
+
+type Dept = "executive" | "finance" | "technology" | "marketing" | "sales" | "operations" | "people" | "product" | "data" | "legal" | "customer" | "security" | "design" | "strategy";
+
+const DEPTS: Array<[Dept, RegExp]> = [
+  ["finance", /\b(cfo|finance|financial|accounting|accounts|accountant|controller|comptroller|treasury|treasurer|fp ?& ?a|tax|audit|payroll|investor relations)\b/],
+  ["security", /\b(ciso|security|infosec|cyber ?security|cybersecurity)\b/],
+  ["data", /\b(chief data officer|data|analytics|bi|business intelligence|machine learning|ml|ai)\b/],
+  ["technology", /\b(cto|cio|technology|technical|tech|engineering|engineer|it|information technology|software|platform|infrastructure|devops|cloud|architecture|systems)\b/],
+  ["product", /\b(cpo|product)\b/],
+  ["design", /\b(design|ux|ui|creative)\b/],
+  ["marketing", /\b(cmo|marketing|brand|growth|demand gen(eration)?|digital marketing|communications|content|seo|performance marketing|pr|public relations)\b/],
+  ["sales", /\b(cro|cco|cbo|sales|revenue|business development|bd|commercial|partnerships?|alliances|account management|key accounts?|channel)\b/],
+  ["customer", /\b(customer success|customer experience|cx|customer support|support|service delivery|client services)\b/],
+  ["people", /\b(chro|cpeo|human resources|people|talent|recruiting|recruitment|hiring|culture|learning and development|l&d)\b/],
+  ["legal", /\b(general counsel|legal|compliance|counsel|regulatory|risk)\b/],
+  ["operations", /\b(coo|operations|ops|supply chain|logistics|procurement|purchasing|manufacturing|production|plant|quality|facilities|fulfil?ment|warehouse)\b/],
+  ["strategy", /\b(strategy|strategic|transformation|corporate development|cso)\b/],
+  ["executive", /\b(ceo|cofounder|founder|owner|president|md|gm|chairman|chairperson|proprietor|principal|partner|director general)\b/],
+];
+
+function deptOf(t: string): Dept | "" {
+  for (const [d, rx] of DEPTS) if (rx.test(t)) return d;
+  return "";
+}
+
+function levelOf(t: string): number {
+  if (/\b(ceo|cofounder|founder|owner|chairman|chairperson|proprietor)\b/.test(t)) return 8;
+  if (/\b(cfo|cto|cio|cmo|cro|coo|cpo|cco|cbo|cgo|chro|cpeo|ciso|cso)\b|\bchief\b/.test(t)) return 7;
+  if (/\bpresident\b/.test(t) && !/\bvp\b/.test(t)) return 7;
+  if (/\b(evp|svp)\b/.test(t)) return 6;
+  if (/\b(vp|head|md|gm|general counsel|partner)\b/.test(t)) return 5;
+  if (/\bdirector\b/.test(t)) return 4;
+  if (/\b(manager|lead|principal)\b/.test(t)) return 3;
+  return 1;
+}
+
+export type TitleFit = { ok: boolean; kind: "exact" | "senior" | ""; rank: number };
+
+export function titleFit(title: string, wanted: string[]): TitleFit {
+  if (!wanted.length) return { ok: true, kind: "exact", rank: 0 };
+  const raw = norm(title);
+  if (!raw || BLOCK.test(raw)) return { ok: false, kind: "", rank: -1 };
+  for (let i = 0; i < wanted.length; i++) if (titleMatches(title, [wanted[i]])) return { ok: true, kind: "exact", rank: i };
+  const segs = segments(title);
+  for (let i = 0; i < wanted.length; i++) {
+    const w = norm(wanted[i]);
+    const wd = deptOf(w);
+    if (!wd) continue;
+    const wl = levelOf(w);
+    for (const seg of segs) {
+      const sd: Dept | "" = deptOf(seg) || (wd === "executive" ? "" : deptOf(raw));
+      if (sd !== wd) continue;
+      if (levelOf(seg) >= wl && levelOf(seg) >= 3) return { ok: true, kind: "senior", rank: wanted.length + i };
+    }
+  }
+  return { ok: false, kind: "", rank: -1 };
+}

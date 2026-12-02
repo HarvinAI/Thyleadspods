@@ -19,7 +19,7 @@ import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { gemini, geminiReady } from "@/lib/enterprise/gemini";
 import { rangeOf, type NumKind } from "@/lib/enterprise/account-filters";
-import { titleMatches } from "@/lib/enterprise/title-match";
+import { titleFit } from "@/lib/enterprise/title-match";
 import { loadExclusions } from "@/lib/enterprise/exclusions";
 import { detectTechnologies } from "@/lib/techscan";
 import { blitzCompany, blitzPerson, blitzReady } from "@/lib/enterprise/blitz";
@@ -98,7 +98,7 @@ async function fallbackTitles(titles: string[]): Promise<Record<string, string[]
   if (!titles.length || !isLlmLive()) return {};
   const out = await llm({
     model: "haiku", maxTokens: 1500, jsonOnly: true, mockOutput: "{}",
-    system: "You map B2B job titles to the closest alternative titles that usually own the same responsibility at companies where the exact title does not exist (one level up or down, or the same job under another name). Never return the same title. Return only JSON.",
+    system: "You map B2B job titles to alternative titles in the SAME department that are the same level or MORE senior (e.g. VP of Finance -> Head of Finance, SVP Finance, CFO). Never return a junior title and never a title from another department or a general leadership title such as CEO or Founder unless the requested title is itself general leadership. Never return the same title. Return only JSON.",
     user: `Titles:\n${titles.map((t) => `- ${t}`).join("\n")}\n\nReturn {"<title>": ["alt 1", "alt 2", ...]} with up to 6 alternatives per title, most likely first.`,
   });
   if (out.error) return {};
@@ -115,8 +115,6 @@ async function fallbackTitles(titles: string[]): Promise<Record<string, string[]
   }
 }
 
-const LEADERSHIP = ["CEO", "Chief Executive Officer", "Founder", "Co-Founder", "Managing Director", "Owner", "President"];
-
 async function personasFor(run: Run) {
   const titles = Array.from(new Set((run.icp.titles?.length ? run.icp.titles : ["CEO"]).map(cleanTitle).filter(Boolean))).slice(0, 20);
   let fb = run.icp.fallbacks;
@@ -131,9 +129,6 @@ async function personasFor(run: Run) {
     fallback: (fb?.[t] || []).map((x) => `[${x}]`),
     fallback_relaxed: false,
   }));
-  const have = new Set(titles.map((t) => t.toLowerCase()));
-  const leaders = LEADERSHIP.filter((t) => !have.has(t.toLowerCase()));
-  if (leaders.length && personas.length < 20) personas.push({ name: "LEADERSHIP", titles: leaders, fallback: [], fallback_relaxed: false });
   return personas;
 }
 
@@ -150,7 +145,7 @@ type Run = {
 };
 
 const wantedPerson = (run: Run, p: LeadgenContact) => {
-  const ok = p.match_type === "fallback" || typeof p.persona_rank === "number" || titleMatches(String(p.title || ""), run.icp?.titles || []);
+  const ok = titleFit(String(p.title || ""), run.icp?.titles || []).ok;
   if (!ok) run.counts.titleFiltered = (run.counts.titleFiltered || 0) + 1;
   return ok;
 };
@@ -185,9 +180,6 @@ type LeadDoc = { key: string; accountDomain: string; source: string; input: Reco
 
 const JUNK_DOMAINS = new Set(["google.com", "linkedin.com", "facebook.com", "instagram.com", "youtube.com", "twitter.com", "x.com", "linktr.ee", "bit.ly", "wikipedia.org", "amazon.com", "amazon.in", "flipkart.com", "myntra.com", "shopify.com", "myshopify.com", "wordpress.com", "blogspot.com", "wixsite.com", "medium.com", "crunchbase.com", "tracxn.com", "zaubacorp.com", "justdial.com", "indiamart.com"]);
 const isJunkDomain = (d: string) => !d || JUNK_DOMAINS.has(d) || /\.(myshopify|wixsite|wordpress|blogspot)\.com$/.test(d);
-const SENIOR_TITLE = /\b(chief|c[a-z]o|founder|co-?founder|owner|proprietor|partner|president|director|head|vp|vice president|general manager|gm|managing director|md)\b/i;
-const JUNIOR_TITLE = /\b(as+is?tant|shop owner|store owner|intern|trainee|stylist|designer|executive assistant|apprentice|student|freelance|consultant to)\b/i;
-const seniorPerson = (title: string) => SENIOR_TITLE.test(title) && !JUNIOR_TITLE.test(title);
 const SONNET_RESEARCH = new Set(["store_count", "funding_stage", "location_count", "countries_served"]);
 const GEMINI_RESEARCH: Record<string, string> = { business_type: "gemini-3.5-flash-lite", funding_stage: "gemini-3.8-flash" };
 const cleanValue = (v: unknown) => (v == null ? "" : String(v).replace(/<\/?cite\b[^>]*>/gi, "").replace(/\s+/g, " ").trim());
@@ -1011,7 +1003,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const d = normalizeDomain(c.domain || "");
     const a = byDomain.get(d);
     if (!a || isJunkDomain(d)) continue;
-    if (t.kind === "score") applyCompany(a, c, run, true);
+    if (t.kind === "score") applyCompany(a, c, run, run.journey === "generate" || run.scoring);
     else {
       if (c.contact_status === BLOCKED) blocked.add(d); else a.leadSearched = true;
       if (c.contact_status) a.contactStatus = c.contact_status;
@@ -1019,7 +1011,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     }
     let kept = 0;
     for (const p of c.contacts || []) {
-      if (t.relaxed ? !seniorPerson(String(p.title || "")) : !wantedPerson(run, p)) continue;
+      if (!wantedPerson(run, p)) continue;
       const l = contactLead(d, a.name || a.input.company_name || "", p);
       if (l) { found.push(l); kept += 1; }
     }
@@ -1039,7 +1031,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
   await saveAccts(run.id, Array.from(byDomain.values()));
   const n = await addFoundLeads(run, found);
   run.counts.leadsFound = (run.counts.leadsFound || 0) + n;
-  if (t.kind === "score") run.counts.scored = (run.counts.scored || 0) + rows.filter((r) => typeof r.score === "number").length;
+  if (t.kind === "score" && (run.journey === "generate" || run.scoring)) run.counts.scored = (run.counts.scored || 0) + rows.filter((r) => typeof r.score === "number").length;
 }
 
 function queueColumnTasks(run: Run, all: string[], strong: string[]) {
@@ -1496,7 +1488,7 @@ export async function scoreRun(runId: string, only: string[] | null = null): Pro
   await connectDB();
   const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
   if (!doc) return { ok: false, error: "List not found" };
-  if (doc.journey !== "generate") return { ok: false, error: "Only new lists can be scored here." };
+  if (doc.journey !== "generate" && doc.journey !== "enrich") return { ok: false, error: "This list can't be scored." };
   if (doc.status === "queued" || doc.status === "running") return { ok: false, error: "This list is still running. Score it when it finishes or after you stop it." };
   const pick = only ? only.map((d) => normalizeDomain(d)).filter(Boolean) : null;
   const domains = (await BuildAccount.find({ runId, excluded: "", score: null, ...(pick ? { domain: { $in: pick } } : {}) }).sort({ rank: -1, name: 1 }).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
@@ -1507,10 +1499,10 @@ export async function scoreRun(runId: string, only: string[] | null = null): Pro
   const fresh = (key: StageKey, label: string) => ({ key, label, status: "pending" as const, detail: "", startedAt: null, endedAt: null });
   const settled = settleStopped(doc, doc.stages.length);
   const kept = settled.stages.filter((st) => st.key !== "enrich_accounts" && st.key !== "score" && st.key !== "prepare");
-  const stages = [...kept, fresh("enrich_accounts", "Scoring the accounts against your Target Profile"), fresh("score", "Scoring the results"), fresh("prepare", "Preparing the final results")];
+  const stages = [...kept, fresh("enrich_accounts", `Scoring the accounts against your ${doc.journey === "enrich" ? "Company Profile" : "Target Profile"}`), fresh("score", "Scoring the results"), fresh("prepare", "Preparing the final results")];
   const tasks = [...settled.tasks, ...chunks(domains, CHUNK).map((c) => ({ id: uid(), kind: "score" as const, domains: c, jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }))];
   const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
-    $set: { stages, tasks, status: "queued", message: "", finishedAt: null, leaseUntil: null, followUp: [], "counts.creditsShort": 0, "counts.researchShort": 0 },
+    $set: { stages, tasks, status: "queued", message: "", finishedAt: null, leaseUntil: null, followUp: [], "counts.creditsShort": 0, "counts.researchShort": 0, ...(doc.journey === "enrich" ? { scoring: true } : {}) },
   });
   return r.modifiedCount === 1 ? { ok: true, accounts: domains.length } : { ok: false, error: "This list is already being updated." };
 }

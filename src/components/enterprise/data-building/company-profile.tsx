@@ -451,7 +451,7 @@ function Identity({ ctx, p, head, companyName, onSaved, onDeleted }: { ctx: Ctx;
   );
 }
 
-function NewCompany({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (id: string) => void; onCancel: () => void }) {
+export function NewCompany({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (id: string) => void; onCancel: () => void }) {
   const name = "";
   const [domain, setDomain] = useState("");
   const [context, setContext] = useState<CompanyCtx>({ ...EMPTY_CTX });

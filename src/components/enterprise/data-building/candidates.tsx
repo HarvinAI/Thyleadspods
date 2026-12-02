@@ -21,6 +21,7 @@ import {
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
+import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { FilterSidebar, FilterToggleButton, OptionRow, chipsFor, countActive, serializeFilters, type AccountFilters, type FacetCounts } from "@/components/enterprise/data-building/filter-sidebar";
 
 type Resp = Base & {
@@ -234,6 +235,8 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   const [exportOpen, setExportOpen] = useState(false);
   const creditExport = useCreditExport(ctx.actor, ctx.say);
   const [build, setBuild] = useState(params.get("build") || "");
+  const [cprofile, setCprofile] = useState(params.get("cprofile") || "");
+  const companyProfiles = useCompanyContext(ctx.actor);
   const [allBusy, setAllBusy] = useState(false);
   const cw = useColumnWidths("discover-companies");
   const show = (k: string) => !!k;
@@ -249,7 +252,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   const sortBy = (next: string) => { setSort(next); setPage(1); };
   const setPanelKey = (k: string, v: string) => { setPanel((p) => { const n = { ...p }; if (v) n[k] = v; else delete n[k]; return n; }); setPage(1); };
 
-  const query = { view: "candidates", q: debQ, sort, page, per, status: view.status, state: view.state, build, ...panel, f: fParam };
+  const query = { view: "candidates", q: debQ, sort, page, per, status: view.status, state: view.state, build, cprofile, ...panel, f: fParam };
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
   const extraCols = (data?.extraColumns || []).filter((c) => !BASE_DUPES.has(c.key));
   const extraShown = extraCols;
@@ -259,7 +262,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   const selected = Array.from(checked.values());
   const [assign, setAssign] = useState<AccountRow[] | null>(null);
   const setV = (k: keyof View, v: string) => { setView((x) => ({ ...x, [k]: v })); setPage(1); };
-  const anyFilter = !!(debQ || view.status || build || Object.keys(panel).length || fParam);
+  const anyFilter = !!(debQ || view.status || build || cprofile || Object.keys(panel).length || fParam);
 
   async function selectAll() {
     setAllBusy(true);
@@ -371,9 +374,9 @@ function Accounts({ ctx }: { ctx: Ctx }) {
           <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} width={150} />
           <FilterSelect label="Fit" value={view.status} onChange={(v) => setV("status", v)} allLabel="All" width={112}
             options={[{ value: "strong", label: "High fit", count: st?.strong }, { value: "medium", label: "Medium fit", count: st?.medium }, { value: "low", label: "Low fit", count: st?.low }]} />
-          <FilterSelect label="Show" value={view.state === "all" ? "" : view.state} onChange={(v) => setV("state", v)} allLabel={view.state === "all" ? "All" : "Net new"} width={140}
-            options={[{ value: "all", label: "All companies" }, { value: "active", label: "In Target List" }, { value: "rejected", label: "Rejected", count: st?.rejected }, { value: "archived", label: "Archived", count: st?.archived }]} />
-          {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setFilters({}); setBuild(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
+          {companyProfiles.profiles.length > 1 && <FilterSelect label="Company profile" value={cprofile} onChange={(v) => { setCprofile(v); setPage(1); }} allLabel="All" width={210}
+            options={companyProfiles.profiles.map((p) => ({ value: p.id, label: p.own ? `${p.name} (you)` : p.name }))} />}
+          {anyFilter && <button type="button" onClick={() => { setQ(""); setDebQ(""); setPanel({}); setFilters({}); setBuild(""); setCprofile(""); setView((v) => ({ ...NO_VIEW, state: v.state })); setPage(1); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
           <div className="ml-auto flex items-center gap-1.5">
             <EnrichColumnsButton size="sm" align="right" added={[]} accounts={data?.total || 0} scope="every account matching your filters" onEnrich={enrichColumns} />
             <div className="relative">

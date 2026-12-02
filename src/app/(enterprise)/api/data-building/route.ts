@@ -108,7 +108,7 @@ function sanitizeRules(raw: unknown): IcpRule[] {
 const strList = (v: unknown, max = 50) => (Array.isArray(v) ? v.map((x) => String(x || "").trim()).filter(Boolean).slice(0, max) : []);
 const numOrNull = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
-async function listScope(me: SdrIdentity, buildId: string) {
+async function listScope(me: SdrIdentity, buildId: string, profileId = "") {
   const runs = await BuildRun.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, status: { $in: ["done", "partial", "running"] } })
     .sort({ createdAt: -1 }).limit(40).select("id name projectId journey createdAt startedAt uploads counts").lean<Array<{ id: string; name?: string; projectId: string; journey?: string; createdAt?: Date; startedAt?: Date | null; uploads?: { accounts?: { fileName?: string } | null; leads?: { fileName?: string } | null }; counts?: Record<string, number> }>>();
   const latestRun = runs[0];
@@ -118,6 +118,18 @@ async function listScope(me: SdrIdentity, buildId: string) {
     const run = runs.find((r) => r.id === buildId);
     keys = new Set();
     if (run) for (const d of await BuildAccount.distinct("domain", { runId: run.id })) keys.add(keyOf(run.projectId, String(d)));
+  }
+  if (profileId) {
+    const own = profileId === "own";
+    const forProfile = await BuildRun.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, ...(own ? { $or: [{ "context.companyProfileId": "own" }, { "context.companyProfileId": { $exists: false } }, { "context.companyProfileId": "" }] } : { "context.companyProfileId": profileId }) })
+      .select("id projectId").lean<Array<{ id: string; projectId: string }>>();
+    const pk = new Set<string>();
+    const projectOf = new Map(forProfile.map((r) => [r.id, r.projectId]));
+    if (forProfile.length) {
+      const rows = await BuildAccount.find({ runId: { $in: forProfile.map((r) => r.id) } }).select("runId domain").lean<Array<{ runId: string; domain: string }>>();
+      for (const r of rows) pk.add(keyOf(projectOf.get(r.runId) || "", String(r.domain)));
+    }
+    keys = keys ? new Set(Array.from(keys).filter((k) => pk.has(k))) : pk;
   }
   const label = (r: (typeof runs)[number]) => r.uploads?.accounts?.fileName || r.uploads?.leads?.fileName || r.name || "Build";
   return {
@@ -1095,7 +1107,7 @@ async function handleGet(req: NextRequest) {
     });
   }
 
-  const lists = view === "candidates" || view === "dbleads" ? await listScope(scope.base, sp.get("build") || "") : null;
+  const lists = view === "candidates" || view === "dbleads" ? await listScope(scope.base, sp.get("build") || "", sp.get("cprofile") || "") : null;
 
   if (view === "candidates") {
     const status = fitParam(sp.get("status") || "");
@@ -1103,7 +1115,7 @@ async function handleGet(req: NextRequest) {
     const missing = sp.get("missing") || "";
     const state = sp.get("state") || "";
     const fp = await talFingerprint(me);
-    const baseFor = (st: string) => candidateBase(`${me.companyId}|${me.email}|${me.projectIds.join(",")}|${st}|${sp.get("build") || ""}`, fp, fresh, () => buildCandidateBase(me, universe, lists!, profileName, st, fresh));
+    const baseFor = (st: string) => candidateBase(`${me.companyId}|${me.email}|${me.projectIds.join(",")}|${st}|${sp.get("build") || ""}|${sp.get("cprofile") || ""}`, fp, fresh, () => buildCandidateBase(me, universe, lists!, profileName, st, fresh));
     const cb = await baseFor(state);
     const { pool, filterRows, recsInUniverse } = cb;
     const panel: TalFilters = {};

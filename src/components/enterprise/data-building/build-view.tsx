@@ -288,14 +288,34 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const allCols = useMemo(() => (data?.accountFields || []).filter((f) => f.key !== "company_linkedin_url").map((f) => ({ ...f, label: COL_LABEL[f.key] || f.label })), [data]);
   const filling = useMemo(() => fillingKeys(run, allCols.filter((f) => f.inRun).map((f) => f.key)), [run, allCols]);
   const fields = useMemo(() => {
-    const on = allCols.filter((f) => (colPrefs.off.includes(f.key) ? false : colPrefs.on.includes(f.key) || DEFAULT_ACCT.includes(f.key) || (!!f.inRun && !!f.extra)));
+    const on = allCols.filter((f) => (colPrefs.off.includes(f.key) ? false : colPrefs.on.includes(f.key) || (!!f.inRun && (DEFAULT_ACCT.includes(f.key) || !!f.extra))));
     const base = DEFAULT_ACCT.map((k) => on.find((f) => f.key === k)).filter((f): f is (typeof on)[number] => !!f);
     return [...base, ...on.filter((f) => !DEFAULT_ACCT.includes(f.key))];
   }, [allCols, colPrefs]);
+  const filterSections = useMemo(() => {
+    const inRun = new Set(allCols.filter((f) => f.inRun).map((f) => f.key));
+    const facets = data?.facets || {};
+    const has = (k: keyof NonNullable<Results["facets"]>) => (facets[k] || []).some((v) => v.value && v.value !== "unknown" && v.count > 0);
+    const want: Array<[string, boolean]> = [
+      ["name", true],
+      ["industry", inRun.has("industry") || has("industry")],
+      ["location", inRun.has("location") || inRun.has("country") || has("country") || has("city") || has("state")],
+      ["size", inRun.has("employee_count") || has("size")],
+      ["revenue", inRun.has("annual_revenue") || has("revenue")],
+      ["mau", inRun.has("mau") || has("mau")],
+      ["funding", inRun.has("funding_stage") || has("funding")],
+      ["stores", inRun.has("store_count") || has("stores")],
+      ["category", inRun.has("category") || has("category")],
+      ["businessModel", inRun.has("business_type") || has("businessModel")],
+      ["tech", inRun.has("technologies") || has("tech")],
+      ["leads", true],
+    ];
+    return want.filter(([, on]) => on).map(([k]) => k);
+  }, [allCols, data?.facets]);
   const loadingKey = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per), ...(fParam ? { f: fParam } : {}), ...(sort ? { sort } : {}) }).toString();
   const c = data?.counts;
   const showFit = run.scoring || (run.counts.scored || 0) > 0;
-  const canScore = run.journey === "generate" && !live(run.status);
+  const canScore = (run.journey === "generate" || run.journey === "enrich") && !live(run.status);
   const unscored = c?.review || 0;
   const [scoring, setScoring] = useState(false);
   async function scoreAccounts(domains: string[] | null) {
@@ -383,7 +403,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
       )}
       {filter !== "leads" && sideOpen && (
         <FilterSidebar value={filters} onChange={applyFilters} facets={data?.facets} loading={loadedKey !== loadingKey} onClose={() => setSideOpen(false)} defaultOpen={["industry"]}
-          sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "leads"]} />
+          sections={filterSections} />
       )}
       <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
@@ -484,7 +504,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                       {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} k={f.key} domain={a.domain} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-4 py-3" style={cw.colStyle("people")}>
                         {finding?.has(a.domain) && a.leads.length === 0 ? <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-indigo-50 text-indigo-700 text-[12.5px] font-semibold whitespace-nowrap"><Loader2 size={13} className="animate-spin" />Finding people…</span>
-                          : a.leads.length === 0 ? <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-amber-50 text-amber-700 text-[12px] font-semibold whitespace-nowrap">None yet</span>
+                          : a.leads.length === 0 ? (!live(run.status) && run.leadMode !== "none" ? <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-slate-100 text-slate-500 text-[12px] font-semibold whitespace-nowrap" title="No one with these job titles, or a more senior title in the same department, was found at this company.">Not available</span> : <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-amber-50 text-amber-700 text-[12px] font-semibold whitespace-nowrap">None yet</span>)
                           : <button type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; })}
                               aria-expanded={isOpen} aria-label={`${a.leads.length} ${a.leads.length === 1 ? "person" : "people"} at ${a.name}`} title={a.leads.slice(0, 3).map((l) => l.name).filter(Boolean).join(", ")}
                               className="inline-flex items-center gap-1.5 p-1 pr-2 rounded-full hover:bg-slate-100 text-slate-400">
