@@ -293,25 +293,24 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     return [...base, ...on.filter((f) => !DEFAULT_ACCT.includes(f.key))];
   }, [allCols, colPrefs]);
   const filterSections = useMemo(() => {
-    const inRun = new Set(allCols.filter((f) => f.inRun).map((f) => f.key));
     const facets = data?.facets || {};
     const has = (k: keyof NonNullable<Results["facets"]>) => (facets[k] || []).some((v) => v.value && v.value !== "unknown" && v.count > 0);
     const want: Array<[string, boolean]> = [
       ["name", true],
-      ["industry", inRun.has("industry") || has("industry")],
-      ["location", inRun.has("location") || inRun.has("country") || has("country") || has("city") || has("state")],
-      ["size", inRun.has("employee_count") || has("size")],
-      ["revenue", inRun.has("annual_revenue") || has("revenue")],
-      ["mau", inRun.has("mau") || has("mau")],
-      ["funding", inRun.has("funding_stage") || has("funding")],
-      ["stores", inRun.has("store_count") || has("stores")],
-      ["category", inRun.has("category") || has("category")],
-      ["businessModel", inRun.has("business_type") || has("businessModel")],
-      ["tech", inRun.has("technologies") || has("tech")],
+      ["industry", has("industry")],
+      ["location", has("country") || has("city") || has("state")],
+      ["size", has("size")],
+      ["revenue", has("revenue")],
+      ["mau", has("mau")],
+      ["funding", has("funding")],
+      ["stores", has("stores")],
+      ["category", has("category")],
+      ["businessModel", has("businessModel")],
+      ["tech", has("tech")],
       ["leads", true],
     ];
     return want.filter(([, on]) => on).map(([k]) => k);
-  }, [allCols, data?.facets]);
+  }, [data?.facets]);
   const loadingKey = new URLSearchParams({ actor: ctx.actor, view: "results", id, q: debQ, filter, page: String(page), per: String(per), ...(fParam ? { f: fParam } : {}), ...(sort ? { sort } : {}) }).toString();
   const c = data?.counts;
   const showFit = run.scoring || (run.counts.scored || 0) > 0;

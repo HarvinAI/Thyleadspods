@@ -1252,7 +1252,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     return;
   }
   if (!st.ok || !st.json) { t.progress = "Waiting for the enrichment service"; return; }
-  if (st.json.status === "processing") { t.progress = st.json.progress_message || "Working"; return; }
+  if (st.json.status === "processing") { const msg = st.json.progress_message || "Working"; t.progress = t.kind === "score" && run.journey !== "generate" && !run.scoring ? msg.replace(/Scoring/g, "Researching").replace(/scoring/g, "researching") : msg; return; }
   const res = await jobResults(t.jobId);
   if (!res.ok || !res.json) { t.progress = "Fetching results"; return; }
   if (res.json.status === "error") {
