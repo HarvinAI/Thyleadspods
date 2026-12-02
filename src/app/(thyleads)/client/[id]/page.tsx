@@ -622,6 +622,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     }
   }
 
+  useEffect(() => {
+    if (!ownerName || !showDetailForm || editingDetailId) return;
+    setDetailForm((f) => (!f.salesRep || f.salesRep === (user?.name || "") ? { ...f, salesRep: ownerName } : f));
+  }, [ownerName, showDetailForm, editingDetailId, user?.name]);
+
   function resetDetailForm() {
     setDetailForm({
       month: new Date().toLocaleString("en-US", { month: "long" }),
