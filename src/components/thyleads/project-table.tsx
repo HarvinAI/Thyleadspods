@@ -746,7 +746,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
       const pct = targetOf(p) > 0 ? Math.round((achieved / targetOf(p)) * 100) : 0;
       const expectedToDate = getExpectedMeetingsToDate(targetOf(p));
       const healthPct = expectedToDate === 0 ? 0 : Math.round((achieved / expectedToDate) * 100);
-      const health = healthPct >= 75 ? "On Track" : healthPct >= 50 ? "Needs Attention" : "At Risk";
+      const health = targetOf(p) === 0 ? "No target" : healthPct >= 75 ? "On Track" : healthPct >= 50 ? "Needs Attention" : "At Risk";
       const weekly = getWeeklyTargetFromMonthly(targetOf(p));
       const members = (p.assignedMembers || []).join(" · ");
       const pipeline = getFilteredPipeline(p);
@@ -1041,13 +1041,19 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
 
                       <td className="px-3 py-4 overflow-hidden">
                         <div className="flex justify-center items-center gap-1.5">
+                          {targetOf(project) === 0 ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium border whitespace-nowrap bg-slate-50 text-slate-500 border-slate-200" title="No target set for this month">
+                              No target
+                            </span>
+                          ) : (
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border whitespace-nowrap ${hc.bg} ${hc.text} ${hc.border}`}
-                            title={expectedToDate === 0 ? "No monthly target set" : `${achievedNow} of ${expectedToDate} expected by today (${healthPct}%)`}
+                            title={`${achievedNow} of ${expectedToDate} expected by today (${healthPct}%)`}
                           >
                             <StatusIcon size={14} className={`shrink-0 ${hc.iconColor}`} />
                             <span className="truncate">{hc.label} · {achievedNow}/{expectedToDate || "?"} <span className="opacity-60">today</span></span>
                           </span>
+                          )}
                           {isAdmin && (
                             <button
                               onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleArchive(project, !project.archived); }}
