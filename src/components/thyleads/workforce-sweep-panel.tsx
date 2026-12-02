@@ -5,11 +5,12 @@ import { Layers, Loader2, Pause, Play } from "lucide-react";
 
 type Band = { label: string; total: number | null; fetched: number; finished: boolean; started: boolean; unreachable: number };
 type Status = {
-  enabled: boolean; keySet: boolean; reserve: number; bands: Band[];
+  enabled: boolean; keySet: boolean; reserve: number; parallel: number; rps: number; bands: Band[];
+  db: { total: number | null; checked: number; finished: boolean };
   state: {
-    status: "idle" | "running" | "paused" | "done"; waiting: "" | "daily_cap"; country: string; minEmployees: number; refreshDays: number; dailyCap: number;
+    status: "idle" | "running" | "paused" | "done"; waiting: "" | "daily_cap"; phase: "db" | "search"; country: string; minEmployees: number; refreshDays: number; dailyCap: number;
     usedToday: number; recordsUsed: number; searchRecords: number; workforceRecords: number; current: string;
-    counts: { companies?: number; inserted?: number; updated?: number; noLinkedin?: number; found?: number; notFound?: number; failed?: number; skippedFresh?: number; missed?: number; mismatch?: number };
+    counts: { dbChecked?: number; companies?: number; inserted?: number; updated?: number; noLinkedin?: number; found?: number; notFound?: number; failed?: number; skippedFresh?: number; missed?: number; mismatch?: number };
     top: Record<string, number>; recordsRemaining: number | null; nextResetAt: string; lastStepAt: string | null; finishedAt: string | null; error: string;
   };
 };
@@ -90,7 +91,8 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
   const dot = running ? (st.waiting ? "bg-emerald-500" : "bg-blue-600 animate-pulse") : st.status === "done" ? "bg-emerald-500" : "bg-slate-300";
   const topList = Object.entries(st.top || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const tiles: Array<{ k: string; v: string; title?: string }> = [
-    { k: "Companies", v: n(c.companies), title: "Companies returned by the Blitz search so far" },
+    { k: "Checked in DB", v: n(c.dbChecked), title: "Step 1: companies already in the database that were checked (fetched or already fresh)" },
+    { k: "From search", v: n(c.companies), title: "Step 2: companies returned by the Blitz search so far" },
     { k: "New / updated", v: `${n(c.inserted)} / ${n(c.updated)}`, title: "Saved to the harvest database: new companies / existing ones updated" },
     { k: "Workforce found", v: n(c.found) },
     { k: "Not in Blitz", v: n(c.notFound), title: "Blitz has no employees for the company; costs 0 records" },
@@ -107,7 +109,7 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
         <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Layers size={16} /></span>
         <div className="flex-1 min-w-[260px]">
           <p className="text-[14px] font-bold text-slate-900">Workforce sweep by country</p>
-          <p className="text-[12px] text-slate-500">Searches Blitz for every company with its <b>HQ in the country below</b>, biggest first: 501+, 401–500, 301–400, 201–300, 101–200 employees, then 10 at a time (91–100 … 11–20), then 1–10, down to the lowest band you set. Each company is <b>saved to the harvest database</b> (new ones added, existing ones updated) and its <b>workforce</b> fetched (which countries its staff are in), with <b>at most 2 tries per company</b>, then it moves on. <b>Costs up to 2 Blitz records per company</b>: 1 for the search result and 1 for the workforce (0 when Blitz doesn&apos;t know it). Stops at the daily limit and whenever Blitz reports fewer than {n(s.reserve)} records left.</p>
+          <p className="text-[12px] text-slate-500">Fetches the <b>workforce</b> (which countries the staff are in) of every company with its <b>HQ in the country below</b> and saves it in the harvest database. <b>Step 1:</b> companies of that country already in the database, biggest first: 1 Blitz record each, no search. <b>Step 2:</b> Blitz search for the rest, biggest first: 501+, 401–500, 301–400, 201–300, 101–200 employees, then 10 at a time (91–100 … 11–20), then 1–10, down to the lowest band you set; each company is saved (new ones added, existing ones updated) with its workforce, up to 2 records per company. <b>At most 2 tries per company</b>, then it moves on. {s.parallel} calls at a time, up to {s.rps} per second. Stops at the daily limit and whenever Blitz reports fewer than {n(s.reserve)} records left.</p>
           <p className={`mt-1.5 inline-flex items-center gap-1.5 text-[12.5px] font-semibold ${running && !st.waiting ? "text-blue-700" : "text-slate-500"}`}>
             <span className={`w-2 h-2 rounded-full ${dot}`} />{label}{st.lastStepAt && running && !st.waiting ? <span className="font-normal text-slate-400">· last page {new Date(st.lastStepAt).toLocaleTimeString("en-IN")}</span> : null}
           </p>
@@ -138,7 +140,7 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
             <button type="button" disabled={!!busy || !s.enabled || !s.keySet || !/^[A-Z]{2}$/.test(country)}
               onClick={() => {
                 const what = restart && st.status !== "idle" ? `Start a NEW sweep for ${country} (progress of the current one is reset)?` : st.status === "paused" ? `Resume the ${st.country} sweep?` : `Start the ${country} workforce sweep?`;
-                if (window.confirm(`${what}\n\nUp to ${n(Number(cap) || st.dailyCap)} Blitz records a day (about 2 per company: search + workforce).`)) void act("start");
+                if (window.confirm(`${what}\n\nUp to ${n(Number(cap) || st.dailyCap)} Blitz records a day: 1 per company already in the database, up to 2 for companies found by search.`)) void act("start");
               }}
               className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold disabled:opacity-50">
               {busy === "start" ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}{st.status === "paused" && !restart ? "Resume" : "Start sweep"}
@@ -146,7 +148,7 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
           )}
         </div>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2">
         {tiles.map((t) => (
           <div key={t.k} title={t.title} className="rounded-lg border border-slate-200 px-3 py-2">
             <p className="text-[10.5px] font-semibold text-slate-500 uppercase tracking-wide">{t.k}</p>
@@ -159,13 +161,29 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
       )}
       {s.bands.length > 0 && (
         <details className="rounded-lg border border-slate-200" open={running}>
-          <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-slate-700">Bands ({s.bands.filter((b) => b.finished).length} of {s.bands.length} finished)</summary>
+          <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-slate-700">Progress (step 1 {s.db.finished ? "finished" : "in progress"} · {s.bands.filter((b) => b.finished).length} of {s.bands.length} search bands finished)</summary>
           <div className="overflow-x-auto">
             <table className="w-full text-[12px]">
               <thead className="text-left text-slate-500">
-                <tr><th className="px-3 py-1.5 font-semibold">Employees</th><th className="px-3 py-1.5 font-semibold">Companies in Blitz</th><th className="px-3 py-1.5 font-semibold">Fetched</th><th className="px-3 py-1.5 font-semibold w-[40%]">Progress</th></tr>
+                <tr><th className="px-3 py-1.5 font-semibold">Step 2: employees</th><th className="px-3 py-1.5 font-semibold">Companies</th><th className="px-3 py-1.5 font-semibold">Fetched</th><th className="px-3 py-1.5 font-semibold w-[40%]">Progress</th></tr>
               </thead>
               <tbody>
+                {(() => {
+                  const pct = s.db.finished ? 100 : s.db.total ? Math.min(100, Math.round((100 * s.db.checked) / s.db.total)) : 0;
+                  return (
+                    <tr className="border-t border-slate-100 bg-slate-50/60">
+                      <td className="px-3 py-1.5 font-semibold text-slate-800">Step 1: already in the database</td>
+                      <td className="px-3 py-1.5 tabular-nums text-slate-700" title="Companies of this country in the harvest database with a LinkedIn URL">{n(s.db.total)}</td>
+                      <td className="px-3 py-1.5 tabular-nums text-slate-700">{n(s.db.checked)}</td>
+                      <td className="px-3 py-1.5">
+                        <div className="flex items-center gap-2">
+                          <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${s.db.finished ? "bg-emerald-500" : "bg-[#C94C1E]"}`} style={{ width: `${pct}%` }} /></div>
+                          <span className="tabular-nums text-slate-500 w-10 text-right">{s.db.checked || s.db.finished ? `${pct}%` : ""}</span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })()}
                 {s.bands.map((b, i) => {
                   const pct = b.finished ? 100 : b.total ? Math.min(100, Math.round((100 * b.fetched) / b.total)) : 0;
                   return (

@@ -69,14 +69,14 @@ type SearchResponse = {
   message?: string; errors?: Array<{ field?: string; message?: string }>;
 };
 
-export async function blitzSearch(filters: Record<string, unknown>, maxResults: number, cursor: string | null) {
+export async function blitzSearch(filters: Record<string, unknown>, maxResults: number, cursor: string | null, pageMax = PAGE) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 30_000);
   try {
     const r = await fetch(SEARCH_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-api-key": apiKey() },
-      body: JSON.stringify({ ...filters, max_results: Math.max(1, Math.min(PAGE, maxResults)), cursor }),
+      body: JSON.stringify({ ...filters, max_results: Math.max(1, Math.min(pageMax, maxResults)), cursor }),
       signal: ctrl.signal,
       cache: "no-store",
     });
