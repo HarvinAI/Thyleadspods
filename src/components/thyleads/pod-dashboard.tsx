@@ -17,6 +17,7 @@ import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { resolveProjectLogo } from "@/lib/client-logo";
 import { getExpectedMeetingsToDate } from "@/lib/week-range";
+import { targetForMonths } from "@/lib/monthly-target";
 import NotificationBell from "@/components/notification-bell";
 
 const MONTH_OPTIONS = [
@@ -76,18 +77,18 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
     ).length;
   }
 
-  const totalTarget = podProjects.reduce((s, p) => s + p.monthlyTargetInternal, 0);
+  const totalTarget = podProjects.reduce((s, p) => s + targetForMonths(p, [selectedMonth], selectedYear), 0);
   const totalCompleted = podProjects.reduce((s, p) => s + (completedByProject[p.id] || 0), 0);
   const avgCompletion = totalTarget > 0 ? Math.round((totalCompleted / totalTarget) * 100) : 0;
   const atRisk = podProjects.filter((p) => {
-    const expected = getExpectedMeetingsToDate(p.monthlyTargetInternal);
+    const expected = getExpectedMeetingsToDate(targetForMonths(p, [selectedMonth], selectedYear));
     if (expected === 0) return false;
     const done = completedByProject[p.id] || 0;
     return Math.round((done / expected) * 100) < 50;
   }).length;
 
   function getHealth(p: typeof podProjects[0]) {
-    const expected = getExpectedMeetingsToDate(p.monthlyTargetInternal);
+    const expected = getExpectedMeetingsToDate(targetForMonths(p, [selectedMonth], selectedYear));
     if (expected === 0) return { color: "bg-slate-400", label: "N/A" };
     const done = completedByProject[p.id] || 0;
     const pct = Math.round((done / expected) * 100);
@@ -187,7 +188,7 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
               {podProjects.map((project) => {
                 const health = getHealth(project);
                 const completed = completedByProject[project.id] || 0;
-                const pct = project.monthlyTargetInternal > 0 ? Math.round((completed / project.monthlyTargetInternal) * 100) : 0;
+                const pct = targetForMonths(project, [selectedMonth], selectedYear) > 0 ? Math.round((completed / targetForMonths(project, [selectedMonth], selectedYear)) * 100) : 0;
                 const detailCount = details[project.id]?.length ?? 0;
                 const metricDays = metrics[project.id]?.reduce((s, m) => s + m.dailyMetrics.length, 0) ?? 0;
 
@@ -236,7 +237,7 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
                       <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
                         <div>
                           <p className="text-[10px] text-slate-400 uppercase">Total Target</p>
-                          <p className="text-sm font-semibold text-slate-700 tabular-nums">{project.monthlyTargetInternal}</p>
+                          <p className="text-sm font-semibold text-slate-700 tabular-nums">{targetForMonths(project, [selectedMonth], selectedYear)}</p>
                         </div>
                         <div>
                           <p className="text-[10px] text-slate-400 uppercase">Achieved</p>

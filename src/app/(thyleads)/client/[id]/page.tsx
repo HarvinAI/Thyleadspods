@@ -20,7 +20,7 @@ import { meetingMonthYear } from "@/lib/meeting-month";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/thyleads/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { achievedStatusFor, isZaggleClient, isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClevertapC4sClient, isImportOnlyClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { achievedStatusFor, isZaggleClient, isWiseClient, usesDealPipeline, isLocate365Client, isPazoClient, isClevertapC4sClient, isImportOnlyClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { canWriteClient } from "@/lib/admin-tabs";
@@ -56,6 +56,7 @@ import TechScanner from "@/components/thyleads/client/tech-scanner";
 import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
 import UploadScopePicker, { fetchUploadScope, uploadLabel, type UploadScope } from "@/components/thyleads/client/upload-scope-picker";
 import { EnterpriseMailboxes } from "@/components/client/enterprise-mailboxes";
+import { ownerOf, useTeamMembers } from "@/lib/thyleads/team-members";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
 
@@ -190,6 +191,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const canEdit = isPod && canWriteThis;
   const project = projects.find((p) => p.id === id);
+  const team = useTeamMembers(user?.email);
+  const ownerName = project ? ownerOf(project, team)?.name || "" : "";
   const records = useMemo(() => details[id] ?? [], [details, id]);
   const clientName = project?.clientName ?? records[0]?.clientName ?? "Unknown Client";
   const isPazo = isPazoClient(clientName);
@@ -213,7 +216,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       const geoIdx = cols.findIndex((c) => c.label === "Geo");
       cols.splice(geoIdx + 1, 0, { label: "Headquarter", short: "HQ", bp: 110, w: 150 });
     }
-    if (isThyLeadsClient(clientName)) {
+    if (usesDealPipeline(clientName)) {
       cols.push({ label: "Amount", short: "Amt", bp: 90, w: 130 });
     }
     cols.push({ label: "Followup", short: "Followup", bp: 130, w: 200 });
@@ -250,7 +253,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     year: String(new Date().getFullYear()),
     geo: "India",
     headquarter: "",
-    salesRep: user?.name || "",
+    salesRep: ownerName || user?.name || "",
     assignedAe: "",
     accountManager: "",
     meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
@@ -582,7 +585,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }, [records, monthFilters]);
 
   const isWise = isWiseClient(clientName);
-  const isThyLeads = isThyLeadsClient(clientName);
+  const isThyLeads = usesDealPipeline(clientName);
   const isLocate365 = isLocate365Client(clientName);
   const isSuperadmin = user?.role === "superadmin";
 
@@ -624,7 +627,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       year: String(new Date().getFullYear()),
       geo: "India",
       headquarter: "",
-      salesRep: user?.name || "",
+      salesRep: ownerName || user?.name || "",
       assignedAe: "",
       accountManager: "",
       meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
@@ -1239,7 +1242,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   stages={[
                     { status: "pipeline", label: MEETING_STATUS_LABELS.pipeline, short: "Pipeline", value: monthCounts.pipeline },
                     { status: "scheduled", label: MEETING_STATUS_LABELS.scheduled, short: "Scheduled", value: monthCounts.scheduled },
-                    { status: "done", label: MEETING_STATUS_LABELS.done, short: "Meeting", value: monthCounts.done },
+                    { status: "done", label: MEETING_STATUS_LABELS.done, short: "Happened", value: monthCounts.done },
                     { status: "opportunity", label: MEETING_STATUS_LABELS.opportunity, short: "Opp.", value: monthCounts.opportunity },
                     { status: "contractSent", label: MEETING_STATUS_LABELS.contractSent, short: "Contract", value: monthCounts.contractSent },
                     { status: "dealWon", label: MEETING_STATUS_LABELS.dealWon, short: "Won", value: monthCounts.dealWon },
@@ -1370,11 +1373,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 ) : (
                 <select value={detailForm.salesRep} onChange={(e) => setDetailForm({ ...detailForm, salesRep: e.target.value })} className={inputClass}>
                   <option value="">Select Harvin Rep</option>
-                  {(() => {
-                    const allMembers = Array.from(new Set(pods.flatMap((p) => p.members))).sort((a, b) => a.localeCompare(b));
-                    return allMembers.map((m) => <option key={m} value={m}>{m}</option>);
-                  })()}
-                  {detailForm.salesRep && !pods.some((p) => p.members.includes(detailForm.salesRep)) && (
+                  {team.slice().sort((a, b) => a.name.localeCompare(b.name)).map((m) => <option key={m.email} value={m.name}>{m.name}{m.name === ownerName ? " (owner)" : ""}</option>)}
+                  {detailForm.salesRep && !team.some((m) => m.name === detailForm.salesRep) && (
                     <option value={detailForm.salesRep}>{detailForm.salesRep} (legacy)</option>
                   )}
                 </select>

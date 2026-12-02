@@ -8,6 +8,7 @@ import { nextMeetingId } from "@/lib/meeting-id";
 import { resolveAccountAndLead } from "@/lib/thyleads/master-registry";
 import { isClevertapC4sClient } from "@/lib/client-data";
 import ClientCampaign from "@/lib/models/client-campaign";
+import { ownerOfProject } from "@/lib/client-owner";
 
 const TRACKED_CATEGORIES = new Set([
   "interested",
@@ -257,7 +258,7 @@ export async function recordPipelineLead(args: {
         month,
         year,
         geo: DEFAULT_GEO,
-        salesRep: salesRepForClient(project.clientName),
+        salesRep: (await ownerOfProject(project.projectId).catch(() => null))?.name || salesRepForClient(project.clientName),
         contactEmail: email,
         contactName,
         contactTitle: (lead.job_title || "").trim(),
@@ -412,7 +413,7 @@ export async function dropoffPipelineAccount(args: {
         month,
         year,
         geo: DEFAULT_GEO,
-        salesRep: salesRepForClient(project.clientName),
+        salesRep: (await ownerOfProject(project.projectId).catch(() => null))?.name || salesRepForClient(project.clientName),
         contactEmail: email,
         contactName,
         contactTitle: (title || "").trim(),

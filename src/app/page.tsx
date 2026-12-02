@@ -14,6 +14,7 @@ import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import DashboardHeader from "@/components/thyleads/dashboard-header";
 import StatCards from "@/components/stat-cards";
 import PodDashboard from "@/components/thyleads/pod-dashboard";
+import { teamRows, useTeamMembers } from "@/lib/thyleads/team-members";
 import SendPortalCredentials from "@/components/thyleads/send-portal-credentials";
 import { Eye, Sparkles, Loader2, BarChart3 } from "lucide-react";
 
@@ -28,22 +29,8 @@ export default function Dashboard() {
   const [selectedMonths, setSelectedMonths] = useState<string[]>(() => [new Date().toLocaleString("en-US", { month: "long" })]);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
-  const allMembers = useMemo(() => {
-    const m = new Map<string, { firstName: string; podName: string }>();
-    for (const pod of pods) {
-      for (const member of pod.members) {
-        const key = member.split(" ")[0];
-        if (!m.has(key.toLowerCase())) m.set(key.toLowerCase(), { firstName: key, podName: pod.name });
-      }
-    }
-    for (const p of projects) {
-      for (const member of p.assignedMembers || []) {
-        const key = member.split(" ")[0];
-        if (!m.has(key.toLowerCase())) m.set(key.toLowerCase(), { firstName: key, podName: "" });
-      }
-    }
-    return Array.from(m.values()).sort((a, b) => a.firstName.localeCompare(b.firstName));
-  }, [pods, projects]);
+  const team = useTeamMembers(user?.email);
+  const allMembers = useMemo(() => teamRows(team, projects), [team, projects]);
 
   const availableYears = useMemo(() => {
     const years = new Set<number>();
@@ -107,7 +94,7 @@ export default function Dashboard() {
               className="px-3 py-1.5 text-xs font-medium bg-[#C94C1E]/5 border border-[#C94C1E]/20 rounded-lg text-[#C94C1E] focus:outline-none"
             >
               {allMembers.map((m) => (
-                <option key={m.firstName} value={m.firstName}>{m.firstName}{m.podName ? ` · ${m.podName}` : ""}</option>
+                <option key={m.email} value={m.first}>{m.first}</option>
               ))}
             </select>
           </div>
@@ -144,22 +131,17 @@ export default function Dashboard() {
           <div className="flex items-start gap-2 flex-wrap">
             <span className="text-xs text-slate-400 mt-1.5">View as:</span>
             <div className="flex flex-wrap gap-1.5">
-              {allMembers.map((m) => {
-                const projectsForMember = projects.filter((p) => (p.assignedMembers || []).some((mm) => mm.toLowerCase() === m.firstName.toLowerCase()));
-                const pod = pods.find((pp) => pp.name === m.podName);
-                return (
-                  <button
-                    key={m.firstName}
-                    onClick={() => impersonate(m.firstName)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-200 hover:bg-[#C94C1E]/10 hover:border-[#C94C1E]/30 hover:text-[#C94C1E] text-slate-600 transition-colors group"
-                    title={`${m.firstName} — ${projectsForMember.length} project${projectsForMember.length === 1 ? "" : "s"}${m.podName ? ` · ${m.podName}` : ""}`}
-                  >
-                    {pod && <span className={`w-1.5 h-1.5 rounded-full ${pod.color}`} />}
-                    <span>{m.firstName}</span>
-                    <span className="text-[10px] text-slate-400 group-hover:text-[#C94C1E]/70 tabular-nums">({projectsForMember.length})</span>
-                  </button>
-                );
-              })}
+              {allMembers.map((m) => (
+                <button
+                  key={m.email}
+                  onClick={() => impersonate(m.first)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-200 hover:bg-[#C94C1E]/10 hover:border-[#C94C1E]/30 hover:text-[#C94C1E] text-slate-600 transition-colors group"
+                  title={`${m.name} — ${m.projects} active client${m.projects === 1 ? "" : "s"}`}
+                >
+                  <span>{m.first}</span>
+                  <span className="text-[10px] text-slate-400 group-hover:text-[#C94C1E]/70 tabular-nums">({m.projects})</span>
+                </button>
+              ))}
             </div>
           </div>
         )}

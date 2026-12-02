@@ -11,6 +11,7 @@ import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
 import { getExpectedMeetingsToDate } from "@/lib/week-range";
 import { countsAsAchieved } from "@/lib/client-data";
+import { targetForMonths } from "@/lib/monthly-target";
 import { useAuth } from "@/lib/auth-context";
 
 interface StatCardsProps {
@@ -69,13 +70,13 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
   );
 
   const totalProjects = scopedProjects.length;
-  const totalTarget = scopedProjects.reduce((s, p) => s + p.monthlyTargetInternal, 0);
+  const totalTarget = scopedProjects.reduce((s, p) => s + targetForMonths(p, selectedMonths, selectedYear), 0);
   const totalCompleted = projectStats
     ? scopedProjects.reduce((s, p) => s + (projectStats[p.id]?.completed || 0), 0)
     : scopedProjects.reduce((s, p) => s + (p.meetingCompleted || 0), 0);
   const avgCompletion = totalTarget > 0 ? Math.round((totalCompleted / totalTarget) * 100) : 0;
   const atRisk = scopedProjects.filter((p) => {
-    const expected = getExpectedMeetingsToDate(p.monthlyTargetInternal);
+    const expected = getExpectedMeetingsToDate(targetForMonths(p, selectedMonths, selectedYear));
     if (expected === 0) return false;
     const done = projectStats ? (projectStats[p.id]?.completed || 0) : (p.meetingCompleted || 0);
     return Math.round((done / expected) * 100) < 50;

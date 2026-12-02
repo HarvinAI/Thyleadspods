@@ -25,6 +25,8 @@ import { getWeeklyTargetFromMonthly, getExpectedMeetingsToDate } from "@/lib/wee
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
 import { staticLogoForName, extractDomain, logoFromWebsite } from "@/lib/client-logo";
+import { singleMonthKey, targetForMonths } from "@/lib/monthly-target";
+import { memberLabel, useTeamMembers } from "@/lib/thyleads/team-members";
 
 type HealthStatus = "red" | "amber" | "green";
 
@@ -298,20 +300,24 @@ function EditableNameCell({ project, editable, onSave, href, remarkCount, static
   );
 }
 
-function AssignedMembersCell({ members, editable, onSave }: { members: string[]; editable: boolean; onSave: (members: string[]) => void }) {
+function AssignedMembersCell({ members, owner, editable, onSave }: { members: string[]; owner: string; editable: boolean; onSave: (patch: { assignedMembers: string[]; owner: string }) => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<string[]>(members);
+  const [ownerDraft, setOwnerDraft] = useState(owner);
+  const team = useTeamMembers(useAuth().user?.email);
+  const ownerMember = team.find((m) => m.email === (owner || "").toLowerCase());
   const [search, setSearch] = useState("");
   const [users, setUsers] = useState<{ id: string; name: string; email: string; role: string }[]>([]);
   const { user } = useAuth();
 
   function open() {
     setDraft(members);
+    setOwnerDraft(owner);
     setEditing(true);
     setSearch("");
   }
   function commit() {
-    onSave(draft);
+    onSave({ assignedMembers: draft, owner: ownerDraft });
     setEditing(false);
   }
   function cancel() {
@@ -335,6 +341,12 @@ function AssignedMembersCell({ members, editable, onSave }: { members: string[];
 
   return (
     <td className="px-6 py-4 overflow-hidden">
+      {ownerMember && (
+        <div className="mb-1.5 flex items-center gap-1 text-[11px] text-slate-500" title="New inbox replies and meetings for this client are assigned to the owner">
+          <span className="font-semibold uppercase tracking-wide text-[9.5px] text-slate-400">Owner</span>
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#C94C1E]/10 text-[#C94C1E] border border-[#C94C1E]/25">{ownerMember.first}</span>
+        </div>
+      )}
       {members.length === 0 ? (
         editable ? (
           <button onClick={open} className="text-xs text-slate-400 hover:text-[#C94C1E] inline-flex items-center gap-1 px-2 py-1 rounded border border-dashed border-slate-300 hover:border-[#C94C1E]">
@@ -344,7 +356,7 @@ function AssignedMembersCell({ members, editable, onSave }: { members: string[];
       ) : (
         <div className="flex items-center gap-1.5 flex-wrap">
           {members.slice(0, 3).map((m) => (
-            <span key={m} className={`inline-flex items-center px-2 py-0.5 border rounded-md text-[11px] font-semibold ${memberChipColor(m)}`}>{m}</span>
+            <span key={m} className={`inline-flex items-center px-2 py-0.5 border rounded-md text-[11px] font-semibold ${memberChipColor(m)}`}>{memberLabel(m, team)}</span>
           ))}
           {members.length > 3 && (
             <span className="text-[10px] text-slate-500 font-semibold">+{members.length - 3}</span>
@@ -361,7 +373,16 @@ function AssignedMembersCell({ members, editable, onSave }: { members: string[];
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40" onClick={cancel}>
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md p-5 max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-base font-semibold text-slate-900 mb-1">Assign members</h3>
-            <p className="text-xs text-slate-500 mb-4">Pick the people who actually handle this client. They&apos;ll see it in their pod dashboard regardless of which pod they belong to.</p>
+            <p className="text-xs text-slate-500 mb-4">Pick the people who handle this client. They see it on their dashboard.</p>
+
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Owner</label>
+            <select value={ownerDraft} onChange={(e) => setOwnerDraft(e.target.value)} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 mb-1 bg-white">
+              <option value="">No owner</option>
+              {team.slice().sort((a, b) => a.name.localeCompare(b.name)).map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
+            </select>
+            <p className="text-[11px] text-slate-500 mb-4">New inbox replies and new meetings for this client are assigned to the owner automatically.</p>
+
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Members</label>
 
             {draft.length > 0 && (
               <div className="flex flex-wrap gap-1 mb-3">
@@ -434,7 +455,7 @@ function AssignedMembersCell({ members, editable, onSave }: { members: string[];
   );
 }
 
-function EditableTargetCell({ value, editable, onSave }: { value: number; editable: boolean; onSave: (v: number) => void }) {
+function EditableTargetCell({ value, editable, onSave, title }: { value: number; editable: boolean; onSave: (v: number) => void; title?: string }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
 
@@ -443,7 +464,7 @@ function EditableTargetCell({ value, editable, onSave }: { value: number; editab
       <td
         className={`px-3 py-4 text-center tabular-nums font-medium text-slate-900 overflow-hidden truncate ${editable ? "cursor-pointer hover:bg-[#C94C1E]/5 transition-colors" : ""}`}
         onDoubleClick={() => { if (editable) { setDraft(String(value)); setEditing(true); } }}
-        title={editable ? "Double-click to edit" : undefined}
+        title={editable ? `${title ? `${title}. ` : ""}Double-click to edit` : title}
       >
         {value}
       </td>
@@ -474,6 +495,8 @@ interface ProjectTableProps {
 }
 
 export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTableProps) {
+  const targetOf = (p: ClientProject) => targetForMonths(p, selectedMonths, selectedYear);
+  const editKey = singleMonthKey(selectedMonths, selectedYear);
   const { pods, podMap } = usePods();
   const { projects, addProject, updateProject, details } = useData();
   const { user } = useAuth();
@@ -567,7 +590,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
   }
 
   function getWeeklyTarget(project: ClientProject): number {
-    return getWeeklyTargetFromMonthly(project.monthlyTargetInternal);
+    return getWeeklyTargetFromMonthly(targetOf(project));
   }
 
   function getFilteredPipeline(project: ClientProject): number {
@@ -719,14 +742,14 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
     const headers = ["Client ID", "Client Name", "Members", "Monthly Target", "Weekly Target", "Achieved", "Completion %", "Pipeline", "Health"];
     const rows = filteredProjects.map((p) => {
       const achieved = achievedFor(p).value;
-      const pct = p.monthlyTargetInternal > 0 ? Math.round((achieved / p.monthlyTargetInternal) * 100) : 0;
-      const expectedToDate = getExpectedMeetingsToDate(p.monthlyTargetInternal);
+      const pct = targetOf(p) > 0 ? Math.round((achieved / targetOf(p)) * 100) : 0;
+      const expectedToDate = getExpectedMeetingsToDate(targetOf(p));
       const healthPct = expectedToDate === 0 ? 0 : Math.round((achieved / expectedToDate) * 100);
       const health = healthPct >= 75 ? "On Track" : healthPct >= 50 ? "Needs Attention" : "At Risk";
-      const weekly = getWeeklyTargetFromMonthly(p.monthlyTargetInternal);
+      const weekly = getWeeklyTargetFromMonthly(targetOf(p));
       const members = (p.assignedMembers || []).join(" · ");
       const pipeline = getFilteredPipeline(p);
-      return [p.clientId, p.clientName, members, String(p.monthlyTargetInternal), String(weekly), String(achieved), `${pct}%`, String(pipeline), health];
+      return [p.clientId, p.clientName, members, String(targetOf(p)), String(weekly), String(achieved), `${pct}%`, String(pipeline), health];
     });
     const csv = [headers.join(","), ...rows.map((r) => r.map((v) => v.includes(",") ? `"${v}"` : v).join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -926,9 +949,9 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                 {filteredProjects.map((project) => {
                   const achievedNow = achievedFor(project).value;
                   const booked = getFilteredBooked(project);
-                  const percent = project.monthlyTargetInternal === 0 ? 0 : Math.round((achievedNow / project.monthlyTargetInternal) * 100);
+                  const percent = targetOf(project) === 0 ? 0 : Math.round((achievedNow / targetOf(project)) * 100);
                   const weeklyTarget = getWeeklyTarget(project);
-                  const expectedToDate = getExpectedMeetingsToDate(project.monthlyTargetInternal);
+                  const expectedToDate = getExpectedMeetingsToDate(targetOf(project));
                   const healthPct = expectedToDate === 0 ? 0 : Math.round((achievedNow / expectedToDate) * 100);
                   const completionStatus = getHealthStatus(percent);
                   const health = getHealthStatus(healthPct);
@@ -958,16 +981,17 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                       ) : (
                         <AssignedMembersCell
                           members={project.assignedMembers || []}
+                          owner={project.owner || ""}
                           editable={isAdmin}
-                          onSave={(members) => updateProject(project.id, { assignedMembers: members })}
+                          onSave={(patch) => updateProject(project.id, patch)}
                         />
                       )}
 
-                      <EditableTargetCell value={project.monthlyTargetInternal} editable={isAdmin} onSave={(v) => updateProject(project.id, { monthlyTargetInternal: v })} />
+                      <EditableTargetCell value={targetOf(project)} editable={isAdmin && !!editKey} title={editKey ? `Target for ${selectedMonths[0]} ${selectedYear}` : "Pick one month to edit its target"} onSave={(v) => editKey && updateProject(project.id, { monthlyTargets: { ...(project.monthlyTargets || {}), [editKey]: v } })} />
                       <EditableTargetCell value={weeklyTarget} editable={false} onSave={() => {}} />
 
                       <td className="px-3 py-4 overflow-hidden">
-                        <div className="flex items-center gap-2 min-w-0" title={`${achievedNow} of ${project.monthlyTargetInternal} monthly target (${percent}%)`}>
+                        <div className="flex items-center gap-2 min-w-0" title={`${achievedNow} of ${targetOf(project)} monthly target (${percent}%)`}>
                           <div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all duration-500 ease-out ${
@@ -987,8 +1011,8 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                           const ach = achievedFor(project);
                           return (
                             <>
-                              <span className="text-base font-semibold text-slate-900 tabular-nums" title={ach.isSignup ? `${ach.value} signups completed of ${project.monthlyTargetInternal} monthly target` : `${ach.value} meetings held of ${project.monthlyTargetInternal} monthly target`}>
-                                {ach.value}/{project.monthlyTargetInternal || "?"}
+                              <span className="text-base font-semibold text-slate-900 tabular-nums" title={ach.isSignup ? `${ach.value} signups completed of ${targetOf(project)} monthly target` : `${ach.value} meetings held of ${targetOf(project)} monthly target`}>
+                                {ach.value}/{targetOf(project) || "?"}
                               </span>
                               {!ach.isSignup && booked > 0 && (
                                 <span className="text-[10px] text-amber-500 font-medium ml-1.5">+{booked}</span>

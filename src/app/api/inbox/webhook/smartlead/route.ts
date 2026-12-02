@@ -6,6 +6,7 @@ import InboxMessage from "@/lib/models/inbox-message";
 import { syncThreadMessages, refreshThreadCategory } from "@/lib/inbox-sync";
 import { fetchLeadCategories } from "@/lib/smartlead";
 import { syncPipelineForCategory } from "@/lib/pipeline-leads";
+import { assignOnInsert } from "@/lib/client-owner";
 
 function authorized(req: NextRequest): boolean {
   const expected = (process.env.INBOX_WEBHOOK_SECRET || "").trim();
@@ -201,6 +202,7 @@ async function persistInlineReply({ leadId, campaignId, event }: { leadId: numbe
   await InboxThread.updateOne(
     { threadKey },
     {
+      ...(await assignOnInsert(campaignId)),
       $set: setFields,
       $inc: { replyCount: 1 },
     },

@@ -17,6 +17,7 @@ import {
 } from "@/lib/smartlead";
 import { syncPipelineForCategory } from "@/lib/pipeline-leads";
 import { isSurrogateId } from "@/lib/provider-ids";
+import { assignOnInsert } from "@/lib/client-owner";
 
 const CATEGORY_REFRESH_TTL_MS = 30_000;
 let cachedCategories: { fetchedAt: number; map: Map<number, string> } | null = null;
@@ -374,6 +375,7 @@ async function persistThreadFromMessages(args: {
   await InboxThread.updateOne(
     { threadKey },
     {
+      ...(await assignOnInsert(campaignId)),
       $set: {
         threadKey,
         leadId,
@@ -758,7 +760,7 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
         if (leadMeta?.phone_number) setFields.leadPhone = leadMeta.phone_number;
       }
     }
-    await InboxThread.updateOne({ threadKey }, { $set: setFields }, { upsert: true });
+    await InboxThread.updateOne({ threadKey }, { ...(await assignOnInsert(campaignId)), $set: setFields }, { upsert: true });
 
     return { messages: history.length };
   } catch (e) {

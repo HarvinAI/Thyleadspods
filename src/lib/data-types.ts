@@ -17,6 +17,8 @@ export interface ClientProject {
   notificationEmails?: string[];
   archived?: boolean;
   archivedAt?: string;
+  monthlyTargets?: Record<string, number>;
+  owner?: string;
 }
 
 export const ALL_PORTAL_TABS = [

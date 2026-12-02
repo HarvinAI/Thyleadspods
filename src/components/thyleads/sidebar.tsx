@@ -8,6 +8,7 @@ import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, Pane
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
+import { teamRows, useTeamMembers } from "@/lib/thyleads/team-members";
 import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
 import { SDR_SECTIONS, sdrWorkspaceId } from "@/lib/enterprise/sdr-workspace";
@@ -22,24 +23,8 @@ export default function Sidebar() {
   const { pods } = usePods();
   const { projects } = useData();
 
-  const allMembers = useMemo(() => {
-    const m = new Map<string, { firstName: string; podId: string; podName: string; podColor: string }>();
-    for (const pod of pods) {
-      for (const member of pod.members) {
-        const firstName = member.split(" ")[0];
-        const key = firstName.toLowerCase();
-        if (!m.has(key)) m.set(key, { firstName, podId: pod.id, podName: pod.name, podColor: pod.color });
-      }
-    }
-    for (const p of projects) {
-      for (const member of p.assignedMembers || []) {
-        const firstName = member.split(" ")[0];
-        const key = firstName.toLowerCase();
-        if (!m.has(key)) m.set(key, { firstName, podId: "", podName: "", podColor: "bg-slate-500" });
-      }
-    }
-    return Array.from(m.values()).sort((a, b) => a.firstName.localeCompare(b.firstName));
-  }, [pods, projects]);
+  const team = useTeamMembers(user?.email);
+  const allMembers = useMemo(() => teamRows(team, projects), [team, projects]);
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const isSuperadmin = user?.role === "superadmin";
   const isEnterprise = user?.accountType === "enterprise";
@@ -272,22 +257,18 @@ export default function Sidebar() {
 
             {podsOpen && (
               <div className="space-y-1 mt-1">
-                {allMembers.map((m) => {
-                  const projectsForMember = projects.filter((p) => (p.assignedMembers || []).some((x) => x.toLowerCase() === m.firstName.toLowerCase()));
-                  return (
-                    <Link
-                      key={m.firstName}
-                      href={`/?as=${encodeURIComponent(m.firstName)}`}
-                      className="px-3 py-2 rounded-lg hover:bg-white/5 transition-all flex items-center gap-2.5 group/mem"
-                    >
-                      <div className={`w-2 h-2 rounded-full shrink-0 ${m.podColor}`} />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-slate-200 group-hover/mem:text-[#F48E56] transition-colors truncate">{m.firstName}</p>
-                        <p className="text-[10px] text-slate-500 truncate">{projectsForMember.length} project{projectsForMember.length === 1 ? "" : "s"}{m.podName ? ` · ${m.podName}` : ""}</p>
-                      </div>
-                    </Link>
-                  );
-                })}
+                {allMembers.map((m) => (
+                  <Link
+                    key={m.email}
+                    href={`/?as=${encodeURIComponent(m.first)}`}
+                    className="px-3 py-2 rounded-lg hover:bg-white/5 transition-all flex items-center gap-2.5 group/mem"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-slate-200 group-hover/mem:text-[#F48E56] transition-colors truncate">{m.first}</p>
+                      <p className="text-[10px] text-slate-500 truncate">{m.projects} active client{m.projects === 1 ? "" : "s"}</p>
+                    </div>
+                  </Link>
+                ))}
 
               </div>
             )}

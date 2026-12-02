@@ -109,6 +109,15 @@ export function isThyLeadsClient(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase() === "thyleads";
 }
 
+export function isHarvinClient(clientName?: string | null): boolean {
+  const n = (clientName || "").trim().toLowerCase().replace(/[^a-z]/g, "");
+  return n === "harvinai" || n === "harvin";
+}
+
+export function usesDealPipeline(clientName?: string | null): boolean {
+  return isThyLeadsClient(clientName) || isHarvinClient(clientName);
+}
+
 export function isLocate365Client(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "locate365";
 }
