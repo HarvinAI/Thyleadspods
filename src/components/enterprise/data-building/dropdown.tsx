@@ -52,9 +52,9 @@ export function useFloating(open: boolean, anchor: React.RefObject<HTMLElement |
   return style;
 }
 
-export function Dropdown({ value, onChange, options, placeholder = "Select…", ariaLabel, variant = "field", className, menuWidth = 220, searchable, disabled, invalid, prefix, title }: {
+export function Dropdown({ value, onChange, options, placeholder = "Select…", ariaLabel, variant = "field", className, menuWidth = 220, searchable, disabled, invalid, prefix, title, accent }: {
   value: string; onChange: (v: string) => void; options: DropdownOption[]; placeholder?: string; ariaLabel?: string; variant?: Variant; className?: string;
-  menuWidth?: number; searchable?: boolean; disabled?: boolean; invalid?: boolean; prefix?: ReactNode; title?: string;
+  menuWidth?: number; searchable?: boolean; disabled?: boolean; invalid?: boolean; prefix?: ReactNode; title?: string; accent?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -129,7 +129,7 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div ref={menu} style={style} onKeyDown={onKey}
-          className="flex flex-col overflow-hidden rounded-xl border border-slate-300 bg-white ring-1 ring-black/5 shadow-[0_16px_40px_rgba(15,23,42,0.28)] animate-[ddIn_120ms_ease-out]">
+          className={cx("flex flex-col overflow-hidden rounded-xl bg-white animate-[ddIn_120ms_ease-out]", accent ? "border-2 border-[#C94C1E] shadow-[0_0_0_4px_rgba(201,76,30,0.18),0_24px_60px_rgba(0,0,0,0.55)]" : "border border-slate-300 ring-1 ring-black/5 shadow-[0_16px_40px_rgba(15,23,42,0.28)]")}>
           {canSearch && (
             <div className="relative shrink-0 border-b border-slate-100 p-2">
               <Search size={14} className="absolute left-4.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />

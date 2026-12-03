@@ -2,7 +2,7 @@
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, CircleAlert, FileSpreadsheet, Loader2, Plus, Sparkles, Trash2, Users, Building2, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleAlert, FileSpreadsheet, Loader2, Plus, RefreshCw, Sparkles, Trash2, Users, Building2, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, autoMap, normDomain, resolveColumn, type BuildField, type Mapping } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
@@ -83,47 +83,76 @@ async function parseFile(file: File): Promise<{ headers: string[]; rows: Array<R
   return { headers, rows };
 }
 
+type Tone = "done" | "part" | "harvin" | "later";
+const TONE: Record<Tone, { pill: string; bar: string; edge: string }> = {
+  done: { pill: "bg-emerald-50 text-emerald-700 border-emerald-200", bar: "bg-emerald-500", edge: "bg-emerald-500" },
+  part: { pill: "bg-amber-50 text-amber-700 border-amber-200", bar: "bg-amber-500", edge: "bg-amber-500" },
+  harvin: { pill: "bg-[#C94C1E]/10 text-[#C94C1E] border-[#C94C1E]/25", bar: "bg-[#C94C1E]", edge: "bg-[#C94C1E]" },
+  later: { pill: "bg-slate-50 text-slate-600 border-slate-200", bar: "bg-slate-400", edge: "bg-slate-300" },
+};
+
+function toneOf(f: BuildField, cov: Coverage): Tone {
+  if (!cov.column) return f.key === "phone" ? "later" : "harvin";
+  return cov.pct === 100 ? "done" : "part";
+}
+
+const samplesOf = (u: SheetUpload, col: string, n = 3) => {
+  if (!col) return [] as string[];
+  const out: string[] = [];
+  for (const r of u.rows) { const v = String(r[col] ?? "").trim(); if (v && !out.includes(v)) out.push(v); if (out.length >= n) break; }
+  return out;
+};
+
 function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: SheetUpload; onPick: (v: { column: string; manual?: boolean } | undefined) => void; cov: Coverage; onRemove?: () => void; note?: string }) {
   const pick = u.mapping[f.key];
   const added = !!f.optional || f.key.startsWith("x_");
   const sel = pick?.column && u.headers.includes(pick.column) ? pick.column : NONE;
   const phone = f.key === "phone";
-  const sample = cov.column ? String(u.rows.find((r) => String(r[cov.column] ?? "").trim())?.[cov.column] ?? "") : "";
-  const status = !cov.column
-    ? phone ? { text: "Reveal later from the people list", cls: "text-slate-500", icon: Sparkles } : { text: added ? "Harvin researches this" : "Harvin fills this", cls: "text-slate-600", icon: Sparkles }
-    : cov.pct === 100 ? { text: "Already existed", cls: "text-emerald-600", icon: CheckCircle2 }
-      : { text: phone ? `${cov.pct}% filled` : `${cov.pct}% filled. Harvin fills the rest`, cls: "text-slate-600", icon: Sparkles };
-  const Icon = status.icon;
+  const tone = toneOf(f, cov);
+  const t = TONE[tone];
+  const text = tone === "later" ? "Reveal later" : tone === "harvin" ? (added ? "Harvin researches this" : "Harvin fills this") : tone === "done" ? "Already existed" : phone ? `${cov.pct}% filled` : `${cov.pct}% filled · Harvin fills the rest`;
+  const Icon = tone === "done" ? CheckCircle2 : Sparkles;
+  const samples = samplesOf(u, cov.column);
   return (
-    <tr className="group border-t border-slate-100">
-      <td className="px-4 py-2 align-middle">
-        <span className="text-[13px] font-medium text-slate-800">{f.label}</span>
-        {(f.required || f.premium) && (
-          <span className="block text-[11.5px] text-slate-500" title={f.premium ? "Charged for each account where Harvin finds a value" : undefined}>
-            {[f.required ? "Required" : "", f.premium ? "Premium" : ""].filter(Boolean).join(" · ")}
-          </span>
-        )}
-      </td>
-      <td className="px-4 py-2 align-middle">
-        <div className="flex flex-col gap-1.5 min-w-[200px]">
-          <Dropdown variant="compact" value={sel} ariaLabel={`Column for ${f.label}`} menuWidth={260}
-            onChange={(v) => onPick(v === NONE ? undefined : { column: v })}
-            className={cx("w-full", !cov.column && "!border-dashed text-slate-500")}
-            options={[{ value: NONE, label: "Enrich with Harvin", hint: "Harvin fills this column", group: "Harvin" }, ...u.headers.map((h) => {
-              const ex = String(u.rows.find((r) => String(r[h] ?? "").trim())?.[h] ?? "").trim();
-              return { value: h, label: h, hint: ex ? `e.g. ${ex.length > 40 ? `${ex.slice(0, 40)}…` : ex}` : "Empty in your file", group: "Columns in your file" };
-            })]} />
+    <div className="group relative grid grid-cols-[minmax(240px,1.25fr)_28px_minmax(170px,0.9fr)_minmax(210px,0.95fr)_32px] items-center gap-x-3 px-4 py-3 border-t border-slate-100 hover:bg-slate-50/60">
+      <span className={cx("absolute left-0 top-2 bottom-2 w-[3px] rounded-r", t.edge)} />
+      <div className="min-w-0">
+        <Dropdown variant="compact" accent value={sel} ariaLabel={`Column for ${f.label}`} menuWidth={300}
+          onChange={(v) => onPick(v === NONE ? undefined : { column: v })}
+          className={cx("w-full !h-9", !cov.column && "!border-dashed text-slate-500")}
+          prefix={<FileSpreadsheet size={14} className={cx("mr-2 shrink-0", cov.column ? "text-emerald-600" : "text-slate-400")} />}
+          options={[{ value: NONE, label: "Enrich with Harvin", hint: "No column. Harvin fills it", group: "Harvin" }, ...u.headers.map((h) => {
+            const ex = samplesOf(u, h, 1)[0] || "";
+            return { value: h, label: h, hint: ex ? `e.g. ${ex.length > 40 ? `${ex.slice(0, 40)}…` : ex}` : "Empty in your file", group: "Columns in your file" };
+          })]} />
+        <div className="mt-1.5 flex flex-wrap gap-1 min-h-[20px]">
+          {samples.length ? samples.map((v) => (
+            <span key={v} title={v} className="max-w-[150px] truncate rounded border border-slate-200 bg-slate-50 px-1.5 py-px text-[11px] text-slate-500">{v}</span>
+          )) : <span className="text-[11px] text-slate-400">{cov.column ? "No values in this column" : "No column picked"}</span>}
         </div>
-      </td>
-      <td className="px-4 py-2 align-middle text-[12.5px] text-slate-500 max-w-[220px] truncate" title={sample}>{sample || <span className="text-slate-300">—</span>}</td>
-      <td className="px-4 py-2 align-middle">
-        <span className={cx("inline-flex items-center gap-1.5 text-[12.5px] whitespace-nowrap", status.cls)}><Icon size={13} />{status.text}</span>
-        {note && <span className="block text-[11.5px] text-slate-500 mt-0.5">{note}</span>}
-      </td>
-      <td className="pr-3 py-2 align-middle w-10">
-        {onRemove && <button type="button" onClick={onRemove} aria-label={`Remove ${f.label}`} title="Remove column" className="p-1 rounded text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>}
-      </td>
-    </tr>
+      </div>
+      <span className="grid place-items-center self-start mt-2 h-6 w-6 rounded-full border border-slate-200 bg-white text-slate-400"><ArrowRight size={13} /></span>
+      <div className="min-w-0 self-start mt-1.5">
+        <p className="text-[13.5px] font-medium text-slate-900 truncate">{f.label}</p>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {f.required && <span className="rounded px-1.5 py-px text-[10.5px] font-semibold uppercase tracking-wide bg-rose-50 text-rose-600 border border-rose-200">Required</span>}
+          {f.premium && <span title="Charged for each account where Harvin finds a value" className="rounded px-1.5 py-px text-[10.5px] font-semibold uppercase tracking-wide bg-amber-50 text-amber-700 border border-amber-200">Premium</span>}
+        </div>
+      </div>
+      <div className="min-w-0 self-start mt-1">
+        <span className={cx("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium whitespace-nowrap", t.pill)}><Icon size={13} />{text}</span>
+        {cov.column && (
+          <div className="mt-2 flex items-center gap-2 max-w-[220px]">
+            <div className="h-1.5 flex-1 rounded-full bg-slate-100 overflow-hidden"><div className={cx("h-full rounded-full", t.bar)} style={{ width: `${cov.pct}%` }} /></div>
+            <span className="text-[11px] tabular-nums text-slate-500">{cov.filled.toLocaleString()}/{u.rows.length.toLocaleString()}</span>
+          </div>
+        )}
+        {note && <span className="block text-[11.5px] text-slate-500 mt-1">{note}</span>}
+      </div>
+      <div className="self-start mt-1.5">
+        {onRemove && <button type="button" onClick={onRemove} aria-label={`Remove ${f.label}`} title="Remove field" className="p-1 rounded text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>}
+      </div>
+    </div>
   );
 }
 
@@ -131,6 +160,7 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [view, setView] = useState<"all" | "file" | "harvin">("all");
   const fields = fieldsFor(kind, value);
   const Icon = kind === "accounts" ? Building2 : Users;
 
@@ -144,6 +174,7 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
       if (rows.length > MAX_ROWS[kind]) { onError(`${file.name} has ${rows.length.toLocaleString()} rows. Upload up to ${MAX_ROWS[kind].toLocaleString()} at a time.`); return; }
       const mapping = autoMap(allFieldsFor(kind), headers);
       onChange({ fileName: file.name, headers, rows, mapping, active: defaultActive(kind, mapping), custom: [] });
+      setView("all");
     } catch {
       onError(`Couldn't read ${file.name}. Save it as CSV (UTF-8) or Excel and try again.`);
     } finally { setBusy(false); if (ref.current) ref.current.value = ""; }
@@ -175,35 +206,59 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
     onChange({ ...value, custom, active: [...active, key] });
   };
   const problems = uploadProblems(kind, value);
-  const mapped = cov.filter((c) => c.column).length;
+  const tones = fields.map((f, i) => toneOf(f, cov[i]));
+  const nDone = tones.filter((x) => x === "done").length, nPart = tones.filter((x) => x === "part").length, nHarvin = tones.length - nDone - nPart;
+  const shown = fields.map((f, i) => ({ f, i })).filter(({ i }) => view === "all" || (view === "file" ? cov[i].column : !cov[i].column));
+  const total = Math.max(1, fields.length);
   return (
-    <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
-      <header className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-slate-200">
-        <FileSpreadsheet size={18} className="text-emerald-600 shrink-0" />
+    <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <header className="flex flex-wrap items-center gap-3 px-4 py-3.5 border-b border-slate-200">
+        <span className="grid place-items-center h-10 w-10 rounded-lg bg-emerald-50 border border-emerald-200 shrink-0"><FileSpreadsheet size={19} className="text-emerald-600" /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[13.5px] font-medium text-slate-900 truncate">{value.fileName}</p>
-          <p className="text-[12px] text-slate-500">{value.rows.length.toLocaleString()} rows, {value.headers.length} columns. {mapped} of {fields.length} fields matched.</p>
+          <p className="text-[14px] font-semibold text-slate-900 truncate">{value.fileName}</p>
+          <p className="text-[12px] text-slate-500">{value.rows.length.toLocaleString()} rows · {value.headers.length} columns in your file</p>
         </div>
-        <button type="button" onClick={() => onChange(null)} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 text-[12.5px] font-medium text-slate-600 hover:bg-slate-50"><Trash2 size={13} />Remove file</button>
+        <button type="button" onClick={() => ref.current?.click()} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 text-[12.5px] font-medium text-slate-600 hover:bg-slate-50"><RefreshCw size={13} />Replace file</button>
+        <input ref={ref} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => void take(e.target.files?.[0])} />
+        <button type="button" onClick={() => onChange(null)} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 text-[12.5px] font-medium text-slate-600 hover:bg-slate-50"><Trash2 size={13} />Remove</button>
       </header>
+      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/60">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <p className="text-[13px] font-medium text-slate-800">Map your columns <span className="font-normal text-slate-500">· {nDone + nPart} of {fields.length} fields come from your file</span></p>
+          <div className="ml-auto inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            {([["all", "All fields", fields.length], ["file", "From your file", nDone + nPart], ["harvin", "Harvin fills", nHarvin]] as const).map(([k, l, n]) => (
+              <button key={k} type="button" onClick={() => setView(k)} className={cx("h-7 px-2.5 rounded-md text-[12px] font-medium transition-colors", view === k ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}>{l} <span className="opacity-70 tabular-nums">{n}</span></button>
+            ))}
+          </div>
+        </div>
+        <div className="mt-2.5 flex h-2 overflow-hidden rounded-full bg-slate-200">
+          <div className="bg-emerald-500" style={{ width: `${(nDone / total) * 100}%` }} />
+          <div className="bg-amber-500" style={{ width: `${(nPart / total) * 100}%` }} />
+          <div className="bg-[#C94C1E]" style={{ width: `${(nHarvin / total) * 100}%` }} />
+        </div>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-600">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" />{nDone} already existed</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-500" />{nPart} partly filled</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#C94C1E]" />{nHarvin} Harvin fills</span>
+        </div>
+      </div>
       {problems.length > 0 && (
         <div className="px-4 py-2.5 bg-rose-50 border-b border-rose-100 space-y-1">
           {problems.map((p) => <p key={p} className="text-[13px] text-rose-700 flex items-center gap-2"><CircleAlert size={14} />{p}</p>)}
         </div>
       )}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px]">
-          <thead><tr className="text-left text-[12px] font-medium text-slate-500">
-            <th className="px-4 h-9 w-[200px] font-medium">Field</th><th className="px-4 h-9 font-medium">Your column</th><th className="px-4 h-9 font-medium">Sample</th><th className="px-4 h-9 w-[230px] font-medium">Status</th><th className="w-10" />
-          </tr></thead>
-          <tbody>
-            {fields.map((f, i) => (
-              <FieldRow key={f.key} f={f} u={value} cov={cov[i]} onPick={(v) => onChange({ ...value, mapping: { ...value.mapping, [f.key]: v } })}
-                onRemove={removable(f.key) ? () => setActive(active.filter((k) => k !== f.key)) : undefined}
-                note={kind === "leads" && f.key === "email" && cov[i].pct < 100 ? `${creditsLabel(CREDIT_RATES.verifiedEmail)} per email found. Remove to reveal emails later instead.` : undefined} />
-            ))}
-          </tbody>
-        </table>
+        <div className="min-w-[820px]">
+          <div className="grid grid-cols-[minmax(240px,1.25fr)_28px_minmax(170px,0.9fr)_minmax(210px,0.95fr)_32px] gap-x-3 px-4 h-9 items-center text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
+            <span>Column in your file</span><span /><span>Harvin field</span><span>Status</span><span />
+          </div>
+          {shown.length === 0 && <p className="px-4 py-8 text-center text-[13px] text-slate-500 border-t border-slate-100">{view === "file" ? "None of these fields come from your file yet." : "Every field comes from your file."}</p>}
+          {shown.map(({ f, i }) => (
+            <FieldRow key={f.key} f={f} u={value} cov={cov[i]} onPick={(v) => onChange({ ...value, mapping: { ...value.mapping, [f.key]: v } })}
+              onRemove={removable(f.key) ? () => setActive(active.filter((k) => k !== f.key)) : undefined}
+              note={kind === "leads" && f.key === "email" && cov[i].pct < 100 ? `${creditsLabel(CREDIT_RATES.verifiedEmail)} per email found. Remove to reveal emails later instead.` : undefined} />
+          ))}
+        </div>
       </div>
       <AddColumn kind={kind} hidden={hidden} onAdd={(k) => setActive([...active, k])} onCustom={addCustom} />
     </section>

@@ -4,6 +4,7 @@ import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { FREE_LEADS_PER_COMPANY, creditsLabel, scoringCredits } from "@/lib/enterprise/pricing";
 import { PeoplePerCompany, peopleCap } from "@/components/enterprise/data-building/people-per-company";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
+import { countriesFromProfile, titlesFromProfile } from "@/components/enterprise/data-building/build-wizard";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -559,7 +560,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
 
       {creditExport.modal}
       {assign && <AssignModal ctx={ctx} rows={assign} onClose={() => setAssign(null)} onDone={() => { setAssign(null); setPicked(new Map()); onReopened(); }} />}
-      {leadForm && <LeadDetailsModal run={run} count={picked.size} free={!!companyCtx.plan.free} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
+      {leadForm && <LeadDetailsModal run={run} count={picked.size} free={!!companyCtx.plan.free} profile={companyCtx.profiles.find((p) => p.id === (run.forCompanyId || "own"))?.context} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
       {filter !== "leads" && picked.size > 0 && (
         <div className="sticky bottom-4 z-30 mt-5 flex justify-center" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
           <div role="toolbar" aria-label="Selected accounts" className="w-full max-w-[880px] flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-[0_10px_30px_rgba(15,23,42,0.12),0_1px_3px_rgba(15,23,42,0.06)]">
@@ -792,12 +793,14 @@ function StepsList({ run }: { run: Run }) {
 
 type LeadDetails = { titles: string[]; leadLocations: string[]; leadsPerAccount: number; profileFields: { leads: string[]; accounts: string[] } };
 
-function LeadDetailsModal({ run, count, free, onClose, onSubmit }: { run: Run; count: number; free: boolean; onClose: () => void; onSubmit: (lead: LeadDetails) => void }) {
+function LeadDetailsModal({ run, count, free, profile, onClose, onSubmit }: { run: Run; count: number; free: boolean; profile?: { topTitles?: string; leadTargets?: string; leadRegions?: string }; onClose: () => void; onSubmit: (lead: LeadDetails) => void }) {
   const icp = (run.icp || {}) as { titles?: string[]; leadsPerAccount?: number; leadLocations?: string[] };
-  const [titles, setTitles] = useState<string[]>(icp.titles?.length ? icp.titles : DEFAULT_TITLES);
+  const fromProfile = profile ? titlesFromProfile(profile) : [];
+  const [titles, setTitles] = useState<string[]>(fromProfile.length ? fromProfile : icp.titles?.length ? icp.titles : DEFAULT_TITLES);
   const [per, setPer] = useState(Math.min(peopleCap(free), Number(icp.leadsPerAccount) || FREE_LEADS_PER_COMPANY));
-  const [places, setPlaces] = useState<string[]>((icp.leadLocations || []).map((c) => COUNTRIES.find((x) => x.code === c)?.name || c));
-  const [collect, setCollect] = useState<string[]>(LEAD_FIELDS.filter((f) => f.profile).map((f) => f.key));
+  const profilePlaces = profile ? countriesFromProfile(profile.leadRegions) : [];
+  const [places, setPlaces] = useState<string[]>(profilePlaces.length ? profilePlaces : (icp.leadLocations || []).map((c) => COUNTRIES.find((x) => x.code === c)?.name || c));
+  const collect = LEAD_FIELDS.filter((f) => f.profile).map((f) => f.key);
   const [err, setErr] = useState("");
   const submit = () => {
     if (titles.length === 0) { setErr("Add at least one job title."); return; }
@@ -829,16 +832,6 @@ function LeadDetailsModal({ run, count, free, onClose, onSubmit }: { run: Run; c
             <div>
               <span className="text-[13.5px] font-semibold text-slate-800">People location</span>
               <div className="mt-1.5"><TagInput value={places} onChange={setPlaces} options={COUNTRIES.map((c) => c.name)} placeholder="Anywhere" addLabel="Add country" /></div>
-            </div>
-          </div>
-          <div>
-            <p className="text-[13.5px] font-semibold text-slate-800 mb-2">Collect from LinkedIn</p>
-            <div className="flex flex-wrap gap-2">
-              {LEAD_FIELDS.filter((f) => f.profile).map((f) => {
-                const on = collect.includes(f.key);
-                return <button key={f.key} type="button" aria-pressed={on} onClick={() => setCollect(on ? collect.filter((k) => k !== f.key) : [...collect, f.key])}
-                  className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", on ? "border-[#F0C9B5] bg-[#FBEEE7] text-[#C94C1E]" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50")}>{f.label}</button>;
-              })}
             </div>
           </div>
         </div>

@@ -415,7 +415,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
           </div>
         )}
 
-        <div className="overflow-auto max-h-[352px] border-b border-slate-100 rounded-b-2xl">
+        <div className="overflow-auto h-[352px] border-b border-slate-100 rounded-b-2xl">
           <table className="w-full text-[13.5px] min-w-[1100px]">
             <thead className="sticky top-0 z-10">
               <tr className="border-y border-slate-200 bg-slate-50">
