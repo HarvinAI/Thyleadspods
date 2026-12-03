@@ -28,7 +28,7 @@ export type Tab = "overview" | "builds" | "exclusions" | "activity" | "company" 
 type TabDef = { key: Tab; label: string };
 
 const BUILDING_TABS: TabDef[] = [
-  { key: "overview", label: "Overview" },
+  { key: "overview", label: "Build" },
   { key: "candidates", label: "Discover" },
   { key: "builds", label: "Lists" },
   { key: "exclusions", label: "Exclusions" },

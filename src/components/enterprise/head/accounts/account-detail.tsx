@@ -8,8 +8,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import IcpBadge from "@/components/enterprise/data-building/tal-panel";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import {
-  ArrowLeft, ArrowRight, BarChart3, Building, CalendarDays, CalendarCheck, Check, ChevronDown, Copy, Download, ExternalLink, FileText, Flame,
-  Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, UserRound, Users, Clock, Megaphone, NotebookPen, X,
+  ArrowLeft, ArrowRight, BarChart3, Building, CalendarDays, Check, ChevronDown, Copy, Download, ExternalLink, FileText, Flame,
+  Globe, Link2, Loader2, Mail, MapPin, Newspaper, Briefcase, Star, Target, UserRound, Users, Megaphone, NotebookPen, X,
   Cpu, RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -531,9 +531,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const drafts = v.pushTargets.filter((t) => !t.smartleadId);
   const priorityValue = priority ? "Priority" : v.priority;
   const KPIS = [
-    { icon: Flame, cls: "bg-orange-50 text-orange-500", label: "Intent score", value: v.intentScore == null || v.intentScore === 0 ? "Not scored" : String(v.intentScore), sub: v.intentDelta ? <span className="text-emerald-600 font-semibold">↑ {v.intentDelta}% from last week</span> : "From live signals" },
     { icon: BarChart3, cls: "bg-blue-50 text-blue-600", label: "Engagement", value: v.engagement, sub: v.engagementSub },
-    { icon: CalendarCheck, cls: "bg-orange-50 text-orange-500", label: "Last activity", value: v.lastActivity, sub: v.lastActivityWhat },
     { icon: Star, cls: "bg-amber-50 text-amber-500", label: "Account priority", value: priorityValue, sub: priority ? "Marked by your team" : v.priority === "High" ? "Reach out this week" : "Keep nurturing" },
   ];
 
@@ -597,7 +595,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
         </div>
       </div>
 
-      <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-[1.25fr_1fr_1fr_1fr_1fr] gap-4 mb-5">
+      <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-[1.25fr_1fr_1fr] gap-4 mb-5">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-4 min-w-0 @min-[620px]:col-span-2 @min-[1060px]:col-span-1">
           <FitRing score={v.fitScore} size={64} />
           <div className="min-w-0">
@@ -694,22 +692,6 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           </Card>
         </div>
         <div className="break-inside-avoid mb-4 min-w-0">
-          <Card title="Recent activity" icon={<Clock size={18} className="text-[#C94C1E]" />} action={v.activity.length > 3 ? <ViewAll onClick={() => setModal("activity")} /> : undefined}>
-            <ul className="space-y-4">
-              {v.activity.length === 0 && <li className="text-[13px] text-slate-500">No activity yet.</li>}
-              {v.activity.slice(0, 3).map((a, i) => {
-                const Icon = ACT_ICON[a.icon] || Globe;
-                return (
-                  <li key={i} className="flex items-start gap-4 text-[13.5px] text-slate-800">
-                    <Icon size={19} className="text-slate-700 shrink-0 mt-0.5" />
-                    <div className="min-w-0"><p className="line-clamp-2">{a.text}</p>{a.sub && <p className="text-[12.5px] text-slate-500">{a.sub}</p>}</div>
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-        </div>
-        <div className="break-inside-avoid mb-4 min-w-0">
             <Card title={`Technologies${techList.length ? ` (${techList.length})` : ""}`} icon={<Cpu size={18} className="text-[#C94C1E]" />}
               action={<button type="button" onClick={() => void scanTech()} disabled={scanning || !(v.domain || domain)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">{scanning ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}{scanning ? "Scanning…" : techList.length ? "Rescan" : "Scan now"}</button>}>
               {scanning && techList.length === 0 ? <p className="text-[13px] text-slate-500">Scanning {v.domain || domain}. This takes about 10 seconds.</p>
@@ -746,27 +728,6 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
                   </div>
                 </li>
               ))}
-            </ul>
-          </Card>
-        </div>
-        <div className="break-inside-avoid mb-4 min-w-0">
-          <Card title={`Active Campaigns (${v.campaigns.length})`} icon={<Megaphone size={18} className="text-[#C94C1E]" />} action={v.campaigns.length > 3 ? <ViewAll onClick={() => setModal("campaigns")} /> : undefined}>
-            <ul className="space-y-4">
-              {v.campaigns.length === 0 && <li className="text-[13px] text-slate-500">{ae || !canCampaign ? "None of this account's contacts are in a campaign yet." : <>None of this account&apos;s contacts are in a campaign yet. Use <span className="font-semibold">Add to campaign</span> above.</>}</li>}
-              {v.campaigns.slice(0, 3).map((c) => {
-                const body = (
-                  <>
-                    <span className="w-9 h-9 rounded-lg bg-violet-50 text-violet-500 grid place-items-center shrink-0"><Megaphone size={16} /></span>
-                    <div className="flex-1 min-w-0"><p className="text-[14px] font-semibold text-slate-900 truncate">{c.name}</p><p className="text-[12.5px] text-slate-500">{c.sub}</p></div>
-                    <Badge tone={campTone(c.status)}>{c.status}</Badge>
-                  </>
-                );
-                return (
-                  <li key={c.id}>
-                    {c.href && !ae ? <Link href={c.href} className="flex items-center gap-3 rounded-lg -mx-1 px-1 hover:bg-slate-50">{body}</Link> : <div className="flex items-center gap-3">{body}</div>}
-                  </li>
-                );
-              })}
             </ul>
           </Card>
         </div>

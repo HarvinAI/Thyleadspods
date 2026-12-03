@@ -24,6 +24,7 @@ import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { TitlesField } from "@/components/enterprise/data-building/icp-form";
+import { titleSlot } from "@/lib/enterprise/title-match";
 import { TableShell, TagInput } from "@/components/enterprise/data-building/shared";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
 import { ACCOUNT_FIELDS, DEFAULT_TITLES, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
@@ -315,6 +316,8 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const c = data?.counts;
   const showFit = run.scoring || (run.counts.scored || 0) > 0;
   const canScore = (run.journey === "generate" || run.journey === "enrich") && !live(run.status);
+  const wantTitles = ((run.icp || {}) as { titles?: string[] }).titles || [];
+  const missingTitles = (leads: Lead[]) => (leads.some((l) => l.source === "uploaded") ? [] : wantTitles.filter((_, i) => !leads.some((l) => titleSlot(l.fields.job_title?.value || "", wantTitles)?.index === i)));
   const unscored = c?.review || 0;
   const [scoring, setScoring] = useState(false);
   async function scoreAccounts(domains: string[] | null) {
@@ -529,6 +532,12 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                                     <td className="px-3 py-2">{l.fields.email?.value ? <CellView c={l.fields.email} /> : live(run.status) && (run.fields?.leads || []).includes("email") ? <Enriching /> : <RevealContact kind="email" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
                                     <td className="px-3 py-2">{l.fields.phone?.value ? <CellView c={l.fields.phone} /> : live(run.status) && (run.fields?.leads || []).includes("phone") ? <Enriching /> : <RevealContact kind="phone" projectId={run.projectId} contact={{ name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: a.name, domain: a.domain, employeeCount: a.fields.employee_count?.value }} />}</td>
                                     <td className="px-3 py-2"><SourceChip source={l.source} tier={l.tier} /></td>
+                                  </tr>
+                                ))}
+                                {!live(run.status) && run.leadMode !== "none" && missingTitles(a.leads).map((t) => (
+                                  <tr key={`missing-${t}`} className="border-t border-slate-100 text-[13px]">
+                                    <td className="px-3 py-2"><span className="inline-flex items-center h-6 px-2 rounded-full bg-slate-100 text-slate-500 text-[12px] font-semibold">Not available</span></td>
+                                    <td className="px-3 py-2 text-slate-500" colSpan={4}>No {t}, or anyone more senior in the same department, was found at {a.name}.</td>
                                   </tr>
                                 ))}
                               </tbody>

@@ -19,7 +19,7 @@ import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { gemini, geminiReady } from "@/lib/enterprise/gemini";
 import { rangeOf, type NumKind } from "@/lib/enterprise/account-filters";
-import { titleFit } from "@/lib/enterprise/title-match";
+import { seniorLadder, titleSlot, type TitleSlot } from "@/lib/enterprise/title-match";
 import { loadExclusions } from "@/lib/enterprise/exclusions";
 import { detectTechnologies } from "@/lib/techscan";
 import { blitzCompany, blitzPerson, blitzReady } from "@/lib/enterprise/blitz";
@@ -124,12 +124,61 @@ async function personasFor(run: Run) {
     await BuildRun.updateOne({ id: run.id }, { $set: { "icp.fallbacks": fb } });
   }
   const personas = titles.map((t, i) => ({
-    name: `P${i + 1}_${t.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`,
+    name: personaName(t, i),
     titles: [t],
-    fallback: (fb?.[t] || []).map((x) => `[${x}]`),
+    fallback: fallbackLadder(t, fb?.[t] || []).map((x) => `[${x}]`),
     fallback_relaxed: false,
   }));
   return personas;
+}
+
+const personaName = (t: string, i: number) => `P${i + 1}_${t.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`;
+
+function fallbackLadder(title: string, extra: string[]): string[] {
+  const seen = new Set<string>([title.toLowerCase()]);
+  const ranked: Array<{ t: string; gap: number; at: number }> = [];
+  [...seniorLadder(title), ...extra].forEach((t, at) => {
+    const k = t.toLowerCase();
+    if (seen.has(k)) return;
+    const fit = titleSlot(t, [title]);
+    if (!fit) return;
+    seen.add(k);
+    ranked.push({ t, gap: fit.gap, at });
+  });
+  return ranked.sort((a, b) => a.gap - b.gap || a.at - b.at).map((r) => r.t).slice(0, 12);
+}
+
+function relaxedPersonas(run: Run) {
+  const titles = Array.from(new Set((run.icp.titles?.length ? run.icp.titles : ["CEO"]).map(cleanTitle).filter(Boolean))).slice(0, 20);
+  return titles.map((t, i) => ({ name: `${personaName(t, i)}_UP`, titles: fallbackLadder(t, run.icp.fallbacks?.[t] || []), fallback: [], fallback_relaxed: true })).filter((p) => p.titles.length > 0);
+}
+
+type TitlePick = { p: LeadgenContact; fit: TitleSlot };
+
+function pickLeads(run: Run, contacts: LeadgenContact[], titles: string[], cap: number, filled: Set<number>, extras: boolean): { picked: LeadgenContact[]; missing: number[] } {
+  const fits: TitlePick[] = [];
+  for (const p of contacts) {
+    const fit = titleSlot(String(p.title || ""), titles);
+    if (!fit) { run.counts.titleFiltered = (run.counts.titleFiltered || 0) + 1; continue; }
+    fits.push({ p, fit });
+  }
+  const better = (a: TitlePick, b: TitlePick) => (a.fit.kind === b.fit.kind ? 0 : a.fit.kind === "exact" ? -1 : 1) || a.fit.gap - b.fit.gap || a.fit.index - b.fit.index;
+  const used = new Set<TitlePick>();
+  const picked: LeadgenContact[] = [];
+  const have = new Set(filled);
+  if (!titles.length) return { picked: fits.slice(0, cap).map((f) => f.p), missing: [] };
+  for (let i = 0; i < titles.length && picked.length < cap; i++) {
+    if (have.has(i)) continue;
+    const best = fits.filter((f) => !used.has(f) && f.fit.index === i).sort(better)[0];
+    if (!best) continue;
+    used.add(best); picked.push(best.p); have.add(i);
+  }
+  if (extras) for (const f of fits.filter((x) => !used.has(x) && x.fit.kind === "exact").sort(better)) {
+    if (picked.length >= cap) break;
+    used.add(f); picked.push(f.p);
+  }
+  const missing = titles.map((_, i) => i).filter((i) => !have.has(i));
+  return { picked, missing };
 }
 
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string; sellsTo?: string; companyName?: string; domain?: string };
@@ -144,11 +193,6 @@ type Run = {
   batches?: number; batchesRequested?: number; discoverState?: Record<string, unknown> | null; discoverExhausted?: boolean; discoverTotal?: number;
 };
 
-const wantedPerson = (run: Run, p: LeadgenContact) => {
-  const ok = titleFit(String(p.title || ""), run.icp?.titles || []).ok;
-  if (!ok) run.counts.titleFiltered = (run.counts.titleFiltered || 0) + 1;
-  return ok;
-};
 const PREMIUM = new Set<string>(PREMIUM_KEYS);
 const wantAcct = (run: Run, k: string) => (PREMIUM.has(k) ? !!run.fields?.accounts?.includes(k) : !run.fields?.accounts?.length || run.fields.accounts.includes(k));
 const wantLead = (run: Run, k: string) => !run.fields?.leads?.length || run.fields.leads.includes(k);
@@ -755,7 +799,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
     return { flow: "mau", body: { label: `${run.name || "Data Builder"} MAU`, companies: accts.map((a) => ({ company_name: a.name || a.input.company_name || a.domain, domain: a.domain, employees: a.input.employee_count || a.enriched.employee_count || a.estimated.employee_count || "" })) } };
   }
   if (t.kind === "leads" && t.relaxed) {
-    return { flow: "leads", body: { label: `${run.name || "Data Builder"} wider`, companies, personas: [{ name: "SENIOR", titles: ["Chief", "Founder", "Owner", "Managing Director", "Director", "Head", "Vice President", "VP", "General Manager", "President", "Partner"], fallback: [], fallback_relaxed: true }], ...(run.icp.leadLocations?.length ? { region: run.icp.leadLocations.join(", ") } : {}), limits: { max_people_per_company: Math.min(3, leadsPerAccount(run.icp)) } } };
+    return { flow: "leads", body: { label: `${run.name || "Data Builder"} wider`, companies, personas: relaxedPersonas(run), ...(run.icp.leadLocations?.length ? { region: run.icp.leadLocations.join(", ") } : {}), limits: { max_people_per_company: leadsPerAccount(run.icp) } } };
   }
   if (t.kind === "leads") {
     return { flow: "leads", body: { label: run.name || "Data Builder", companies, personas: await personasFor(run), ...(run.icp.leadLocations?.length ? { region: run.icp.leadLocations.join(", ") } : {}), limits: { max_people_per_company: leadsPerAccount(run.icp) } } };
@@ -958,7 +1002,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const charged = await loadAccts(run.id, docs.map((a) => a.domain));
     await chargePremium(run, charged);
     await saveAccts(run.id, charged);
-    const kept = results.map((c) => ({ ...c, contacts: dropped.has(normalizeDomain(c.domain || "")) ? [] : (c.contacts || []).filter((p) => wantedPerson(run, p)) }));
+    const kept = results.map((c) => ({ ...c, contacts: dropped.has(normalizeDomain(c.domain || "")) ? [] : pickLeads(run, c.contacts || [], run.icp?.titles || [], leadsPerAccount(run.icp), new Set<number>(), true).picked }));
     const leads = kept.flatMap((c) => c.contacts.map((p) => contactLead(normalizeDomain(c.domain || ""), String(c.company_name || ""), p)).filter(Boolean) as LeadDoc[]);
     const n = await addFoundLeads(run, leads);
     run.counts.discovered = (run.counts.discovered || 0) + docs.length;
@@ -999,6 +1043,19 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
   const found: LeadDoc[] = [];
   const blocked = new Set<string>();
   const empty: string[] = [];
+  const wantTitles = run.icp?.titles || [];
+  const cap = leadsPerAccount(run.icp);
+  const prior = new Map<string, { n: number; filled: Set<number> }>();
+  if (t.kind === "leads" && t.relaxed) {
+    const have = await BuildLead.find({ runId: run.id, source: "found", accountDomain: { $in: t.domains } }).select("accountDomain input.job_title enriched.job_title").lean<Array<{ accountDomain: string; input?: { job_title?: string }; enriched?: { job_title?: string } }>>();
+    for (const l of have) {
+      const e = prior.get(l.accountDomain) || { n: 0, filled: new Set<number>() };
+      e.n += 1;
+      const fit = titleSlot(String(l.input?.job_title || l.enriched?.job_title || ""), wantTitles);
+      if (fit) e.filled.add(fit.index);
+      prior.set(l.accountDomain, e);
+    }
+  }
   for (const c of rows) {
     const d = normalizeDomain(c.domain || "");
     const a = byDomain.get(d);
@@ -1009,13 +1066,13 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
       if (c.contact_status) a.contactStatus = c.contact_status;
       if (c.company_linkedin && !a.input.company_linkedin_url && !a.enriched.company_linkedin_url) a.enriched.company_linkedin_url = String(c.company_linkedin);
     }
-    let kept = 0;
-    for (const p of c.contacts || []) {
-      if (!wantedPerson(run, p)) continue;
+    const before = prior.get(d) || { n: 0, filled: new Set<number>() };
+    const { picked, missing } = pickLeads(run, c.contacts || [], wantTitles, Math.max(0, cap - before.n), before.filled, !(t.kind === "leads" && t.relaxed));
+    for (const p of picked) {
       const l = contactLead(d, a.name || a.input.company_name || "", p);
-      if (l) { found.push(l); kept += 1; }
+      if (l) found.push(l);
     }
-    if (t.kind === "leads" && !t.relaxed && kept === 0 && c.contact_status !== BLOCKED) empty.push(d);
+    if (t.kind === "leads" && !t.relaxed && missing.length > 0 && c.contact_status !== BLOCKED) empty.push(d);
   }
   if (t.kind === "score") {
     const sold = await guardSellsTo(run, Array.from(byDomain.values()));

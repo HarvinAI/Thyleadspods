@@ -114,8 +114,8 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
   const [leadPlaces, setLeadPlaces] = useState<string[]>([]);
   const [perAccount, setPerAccount] = useState(FREE_LEADS_PER_COMPANY);
   const [uploadKind, setUploadKind] = useState<"accounts" | "leads">("accounts");
-  const [collectLeads, setCollectLeads] = useState<string[]>(LEAD_PROFILE.map((f) => f.key));
-  const [collectAccts, setCollectAccts] = useState<string[]>(ACCOUNT_PROFILE.map((f) => f.key));
+  const collectLeads = LEAD_PROFILE.map((f) => f.key);
+  const collectAccts = ACCOUNT_PROFILE.map((f) => f.key);
   const [runId, setRunId] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -311,34 +311,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
       </div>
     </Section>
   );
-  const chipGroup = (title: string, all: typeof LEAD_PROFILE, on: string[], set: (v: string[]) => void) => (
-    <div>
-      <div className="flex flex-wrap items-center gap-3 mb-2">
-        <p className="text-[13px] font-medium text-slate-800">{title}</p>
-        <span className="text-[12px] text-slate-400 tabular-nums">{on.length} of {all.length}</span>
-        <button type="button" onClick={() => set(on.length === all.length ? [] : all.map((f) => f.key))} className="ml-auto text-[12.5px] font-medium text-slate-500 hover:text-slate-900">{on.length === all.length ? "Clear all" : "Select all"}</button>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {all.map((f) => {
-          const sel = on.includes(f.key);
-          return (
-            <button key={f.key} type="button" aria-pressed={sel} onClick={() => set(sel ? on.filter((k) => k !== f.key) : [...on, f.key])}
-              className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[12.5px] font-medium", sel ? "border-slate-400 bg-slate-100 text-slate-900" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50")}>
-              {sel && <Check size={12} />}{f.label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-  const collectBlock = (
-    <Section title="Details to collect" sub="Read from each person's and company's LinkedIn profile. Included in your credits.">
-      <div className="space-y-5">
-        {chipGroup("Lead details", LEAD_PROFILE, collectLeads, setCollectLeads)}
-        {chipGroup("Company details", ACCOUNT_PROFILE, collectAccts, setCollectAccts)}
-      </div>
-    </Section>
-  );
   const isLast = cur === "review";
   const nextLabel = isLast
     ? journey === "generate" ? (runId ? "Back to companies" : "Find companies") : noPeople ? (skipLeads ? "Score companies" : "Start enrichment") : pickMode ? (runId ? "Back to company picker" : "Score companies") : "Start enrichment"
@@ -443,7 +415,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
             </Section>
             {perAccountBlock}
             {leadLocationBlock}
-            {collectBlock}
           </>
         )}
 
@@ -462,7 +433,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
             </Section>
             {perAccountBlock}
             {leadLocationBlock}
-            {collectBlock}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
               <SecondaryButton onClick={() => setStep(2)}><ArrowLeft size={14} />Back to accounts</SecondaryButton>
               <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Up to {(chosen.length * perAccount).toLocaleString()} leads · finding leads is free.</span>
@@ -507,7 +477,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
                 <p className="text-[12.5px] text-slate-500 mt-3">Values Harvin can&apos;t confirm are marked as estimates. Anything it can&apos;t find stays empty.</p>
               </Section>
             )}
-            {leadsOnly && collectBlock}
             {(journey === "generate" || journey === "enrich") && (
               <Section title="Fit scoring" sub={journey === "generate" ? "Choose whether Harvin scores each company it finds against your Target Profile." : `Choose whether Harvin scores each uploaded company against ${forProfile && !forProfile.own ? `${forProfile.name}'s` : "your"} Company Profile.`}>
                 <div role="radiogroup" aria-label="Fit scoring" className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-3">

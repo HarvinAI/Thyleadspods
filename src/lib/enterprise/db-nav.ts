@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 export type DbSection = { tab: string; label: string; icon: LucideIcon; sub: string };
 
 export const DB_SECTIONS: DbSection[] = [
-  { tab: "overview", label: "Overview", icon: LayoutDashboard, sub: "Track pipeline health, review new matches and pick up where your team left off." },
+  { tab: "overview", label: "Build", icon: LayoutDashboard, sub: "Track pipeline health, review new matches and pick up where your team left off." },
   { tab: "candidates", label: "Discover", icon: Compass, sub: "Browse every company in your database, scored against your Target Profiles." },
   { tab: "builds", label: "Lists", icon: ListChecks, sub: "Build new lists from your Target Profile or enrich the data you already have." },
   { tab: "exclusions", label: "Exclusions", icon: Ban, sub: "Control which companies are kept out of every list you build." },

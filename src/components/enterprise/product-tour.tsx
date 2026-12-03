@@ -52,7 +52,7 @@ export function tourSteps(role: TourRole): Step[] {
       body: "Harvin finds the companies that fit your business and the right people to contact at each. This short tour shows you where everything is.",
     },
     {
-      key: "overview", target: ["nav-db-overview"], side: "right", icon: LayoutDashboard, title: "Overview",
+      key: "overview", target: ["nav-db-overview"], side: "right", icon: LayoutDashboard, title: "Build",
       body: "Your home base. See how many companies are in your database, how many are scored and high fit, your recent lists and anything that needs attention.",
     },
     {

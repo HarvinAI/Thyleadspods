@@ -91,7 +91,7 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
   const sample = cov.column ? String(u.rows.find((r) => String(r[cov.column] ?? "").trim())?.[cov.column] ?? "") : "";
   const status = !cov.column
     ? phone ? { text: "Reveal later from the people list", cls: "text-slate-500", icon: Sparkles } : { text: added ? "Harvin researches this" : "Harvin fills this", cls: "text-slate-600", icon: Sparkles }
-    : cov.pct === 100 ? { text: "Complete", cls: "text-emerald-600", icon: CheckCircle2 }
+    : cov.pct === 100 ? { text: "Already existed", cls: "text-emerald-600", icon: CheckCircle2 }
       : { text: phone ? `${cov.pct}% filled` : `${cov.pct}% filled. Harvin fills the rest`, cls: "text-slate-600", icon: Sparkles };
   const Icon = status.icon;
   return (
@@ -109,7 +109,10 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
           <Dropdown variant="compact" value={sel} ariaLabel={`Column for ${f.label}`} menuWidth={260}
             onChange={(v) => onPick(v === NONE ? undefined : { column: v })}
             className={cx("w-full", !cov.column && "!border-dashed text-slate-500")}
-            options={[{ value: NONE, label: "Enrich with Harvin", hint: "Harvin fills this column" }, ...u.headers.map((h) => ({ value: h, label: h }))]} />
+            options={[{ value: NONE, label: "Enrich with Harvin", hint: "Harvin fills this column", group: "Harvin" }, ...u.headers.map((h) => {
+              const ex = String(u.rows.find((r) => String(r[h] ?? "").trim())?.[h] ?? "").trim();
+              return { value: h, label: h, hint: ex ? `e.g. ${ex.length > 40 ? `${ex.slice(0, 40)}…` : ex}` : "Empty in your file", group: "Columns in your file" };
+            })]} />
         </div>
       </td>
       <td className="px-4 py-2 align-middle text-[12.5px] text-slate-500 max-w-[220px] truncate" title={sample}>{sample || <span className="text-slate-300">—</span>}</td>
@@ -173,7 +176,6 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
   };
   const problems = uploadProblems(kind, value);
   const mapped = cov.filter((c) => c.column).length;
-  const toFill = cov.filter((c) => c.enrichable && c.pct < 100);
   return (
     <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
       <header className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-slate-200">
@@ -204,11 +206,6 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
         </table>
       </div>
       <AddColumn kind={kind} hidden={hidden} onAdd={(k) => setActive([...active, k])} onCustom={addCustom} />
-      {toFill.length > 0 && (
-        <p className="px-4 py-2.5 border-t border-slate-200 text-[12.5px] text-slate-600">
-          Harvin will try to fill: {toFill.map((c) => c.label).join(", ")}. Values it can&apos;t verify stay empty.
-        </p>
-      )}
     </section>
   );
 }

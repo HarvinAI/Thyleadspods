@@ -91,8 +91,66 @@ function levelOf(t: string): number {
   if (/\b(evp|svp)\b/.test(t)) return 6;
   if (/\b(vp|head|md|gm|general counsel|partner)\b/.test(t)) return 5;
   if (/\bdirector\b/.test(t)) return 4;
-  if (/\b(manager|lead|principal)\b/.test(t)) return 3;
+  if (/\bmanager\b/.test(t)) return 3;
+  if (/\b(lead|principal)\b/.test(t)) return 2;
   return 1;
+}
+
+export type TitleSlot = { index: number; kind: "exact" | "senior"; gap: number };
+
+export function titleSlot(title: string, wanted: string[]): TitleSlot | null {
+  if (!wanted.length) return { index: 0, kind: "exact", gap: 0 };
+  const raw = norm(title);
+  if (!raw || BLOCK.test(raw)) return null;
+  for (let i = 0; i < wanted.length; i++) if (titleMatches(title, [wanted[i]])) return { index: i, kind: "exact", gap: 0 };
+  const segs = segments(title);
+  let best: TitleSlot | null = null;
+  for (let i = 0; i < wanted.length; i++) {
+    const w = norm(wanted[i]);
+    const wd = deptOf(w);
+    if (!wd) continue;
+    const wl = levelOf(w);
+    for (const seg of segs) {
+      const sd: Dept | "" = deptOf(seg) || (wd === "executive" ? "" : deptOf(raw));
+      if (sd !== wd) continue;
+      const sl = levelOf(seg);
+      if (sl < wl || sl < 2) continue;
+      const gap = sl - wl;
+      if (!best || gap < best.gap) best = { index: i, kind: "senior", gap };
+    }
+  }
+  return best;
+}
+
+const LADDER: Partial<Record<Dept, { fn: string[]; cxo: string[] }>> = {
+  finance: { fn: ["Finance"], cxo: ["CFO", "Chief Financial Officer"] },
+  technology: { fn: ["Engineering", "Technology"], cxo: ["CTO", "Chief Technology Officer"] },
+  sales: { fn: ["Sales"], cxo: ["Chief Revenue Officer", "CRO", "Chief Sales Officer"] },
+  marketing: { fn: ["Marketing"], cxo: ["CMO", "Chief Marketing Officer"] },
+  people: { fn: ["Human Resources", "HR", "People"], cxo: ["CHRO", "Chief Human Resources Officer", "Chief People Officer"] },
+  operations: { fn: ["Operations"], cxo: ["COO", "Chief Operating Officer"] },
+  product: { fn: ["Product"], cxo: ["CPO", "Chief Product Officer"] },
+  data: { fn: ["Data", "Analytics"], cxo: ["Chief Data Officer"] },
+  security: { fn: ["Security", "Information Security"], cxo: ["CISO", "Chief Information Security Officer"] },
+  legal: { fn: ["Legal"], cxo: ["General Counsel", "Chief Legal Officer"] },
+  customer: { fn: ["Customer Success"], cxo: ["Chief Customer Officer"] },
+  design: { fn: ["Design"], cxo: ["Chief Design Officer"] },
+  strategy: { fn: ["Strategy"], cxo: ["Chief Strategy Officer"] },
+};
+
+export function seniorLadder(title: string): string[] {
+  const t = norm(title);
+  const d = deptOf(t);
+  const spec = d ? LADDER[d] : undefined;
+  if (!spec) return [];
+  const wl = levelOf(t);
+  const out: string[] = [];
+  for (const fn of spec.fn) if (wl < 3) out.push(`${fn} Manager`);
+  for (const fn of spec.fn) if (wl < 4) out.push(`Director of ${fn}`, `${fn} Director`);
+  for (const fn of spec.fn) if (wl < 5) out.push(`Head of ${fn}`, `VP of ${fn}`, `VP ${fn}`);
+  for (const fn of spec.fn) if (wl < 6) out.push(`SVP ${fn}`);
+  if (wl < 7) out.push(...spec.cxo);
+  return Array.from(new Set(out)).filter((x) => norm(x) !== t);
 }
 
 export type TitleFit = { ok: boolean; kind: "exact" | "senior" | ""; rank: number };

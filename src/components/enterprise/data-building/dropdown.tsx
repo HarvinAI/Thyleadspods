@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 
-export type DropdownOption = { value: string; label: string; count?: number | null; disabled?: boolean; hint?: string };
+export type DropdownOption = { value: string; label: string; count?: number | null; disabled?: boolean; hint?: string; group?: string };
 
 type Variant = "field" | "tall" | "compact" | "custom" | "bare";
 
@@ -129,7 +129,7 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div ref={menu} style={style} onKeyDown={onKey}
-          className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.16)] animate-[ddIn_120ms_ease-out]">
+          className="flex flex-col overflow-hidden rounded-xl border border-slate-300 bg-white ring-1 ring-black/5 shadow-[0_16px_40px_rgba(15,23,42,0.28)] animate-[ddIn_120ms_ease-out]">
           {canSearch && (
             <div className="relative shrink-0 border-b border-slate-100 p-2">
               <Search size={14} className="absolute left-4.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -141,8 +141,11 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
             {list.length === 0 && <p className="px-3 py-6 text-center text-[12.5px] text-slate-400">No matches</p>}
             {list.map((o, i) => {
               const on = o.value === value;
+              const heading = o.group && (i === 0 || list[i - 1].group !== o.group) ? o.group : "";
               return (
-                <button key={o.value || `__${i}`} type="button" role="option" aria-selected={on} aria-disabled={o.disabled} data-i={i} disabled={o.disabled}
+                <Fragment key={o.value || `__${i}`}>
+                {heading && <p className={cx("px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400", i === 0 ? "pt-1.5" : "mt-1 pt-2.5 border-t border-slate-100")}>{heading}</p>}
+                <button type="button" role="option" aria-selected={on} aria-disabled={o.disabled} data-i={i} disabled={o.disabled}
                   onMouseEnter={() => !o.disabled && setActive(i)} onClick={() => choose(o)}
                   className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors",
                     o.disabled ? "cursor-not-allowed text-slate-400" : i === active ? "bg-slate-100 text-slate-900" : "text-slate-700",
@@ -154,6 +157,7 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
                   </span>
                   {o.count != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{o.count.toLocaleString()}</span>}
                 </button>
+                </Fragment>
               );
             })}
           </div>

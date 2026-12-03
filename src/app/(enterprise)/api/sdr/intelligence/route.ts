@@ -18,7 +18,7 @@ type Cat = "funding" | "hiring" | "scaling" | "ma" | "firing" | "product" | "new
 const CAT_OF: Record<string, Cat> = { funding: "funding", hiring: "hiring", scaling: "scaling", acquisition: "ma", layoff: "firing", product: "product", other: "news" };
 const SIGNAL_CATS: Cat[] = ["funding", "hiring", "scaling", "ma", "firing"];
 
-type Item = { title: string; url: string; source: string; at: number; cat: Cat };
+type Item = { title: string; url: string; source: string; snippet: string; at: number; cat: Cat };
 type Acc = { ref: string; projectId: string; domain: string; company: string; industry: string; location: string; employees: string; items: Item[] };
 
 function when(publishedAt: string, fallback: number): number {
@@ -39,7 +39,7 @@ async function revealedAccounts(companyId: string, member: string): Promise<{ ac
     if (domains.length === 0) return { accs: [], lastUpdated: null };
   }
   const reveals = await SignalReveal.find({ companyId, ...(domains ? { domain: { $in: domains } } : {}) })
-    .select("domain name signals revealedAt").lean<Array<{ domain: string; name?: string; signals?: Array<{ type?: string; title?: string; url?: string; source?: string; publishedAt?: string }>; revealedAt?: Date | null }>>();
+    .select("domain name signals revealedAt").lean<Array<{ domain: string; name?: string; signals?: Array<{ type?: string; title?: string; url?: string; source?: string; snippet?: string; publishedAt?: string }>; revealedAt?: Date | null }>>();
   if (reveals.length === 0) return { accs: [], lastUpdated: null };
   const projectIds = (await Project.find({ companyId }).select("id").lean<Array<{ id: string }>>()).map((p) => p.id);
   const pas = await ProjectAccount.find({ projectId: { $in: projectIds }, domain: { $in: reveals.map((r) => r.domain) } }).select("projectId domain acctKey company extras").lean<PaDoc[]>();
@@ -55,7 +55,7 @@ async function revealedAccounts(companyId: string, member: string): Promise<{ ac
     return {
       ref: refOf(pa?.projectId || "", pa?.acctKey || r.domain), projectId: pa?.projectId || "", domain: r.domain, company: pa?.company || r.name || r.domain,
       industry: industryOf(ex), location: city && country && city !== country ? `${city}, ${country}` : city || country, employees: employeesOf(ex),
-      items: (r.signals || []).map((it) => ({ title: it.title || "", url: it.url || "", source: it.source || "", at: when(it.publishedAt || "", at), cat: REVEAL_CAT[it.type || ""] || "news" })),
+      items: (r.signals || []).map((it) => ({ title: it.title || "", url: it.url || "", source: it.source || "", snippet: it.snippet || "", at: when(it.publishedAt || "", at), cat: REVEAL_CAT[it.type || ""] || "news" })),
     };
   });
   return { accs, lastUpdated: latest ? new Date(latest).toISOString() : null };
@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
   } else if (me.projectIds.length > 0) {
     const [pas, news] = await Promise.all([
       ProjectAccount.find({ projectId: { $in: me.projectIds }, junk: { $ne: true } }).select("projectId domain acctKey company extras").lean<PaDoc[]>(),
-      AccountNews.find({ projectId: { $in: me.projectIds } }).select("projectId domain company items fetchedAt").lean<Array<{ projectId: string; domain: string; company?: string; items?: Array<{ title?: string; url?: string; source?: string; publishedAt?: string; category?: string }>; fetchedAt?: Date | null }>>(),
+      AccountNews.find({ projectId: { $in: me.projectIds } }).select("projectId domain company items fetchedAt").lean<Array<{ projectId: string; domain: string; company?: string; items?: Array<{ title?: string; url?: string; source?: string; snippet?: string; publishedAt?: string; category?: string }>; fetchedAt?: Date | null }>>(),
     ]);
     const newsBy = new Map(news.map((n) => [`${n.projectId}|${n.domain}`, n]));
     let maxFetched = 0;
@@ -98,7 +98,7 @@ export async function GET(req: NextRequest) {
         return {
           ref: refOf(pa.projectId, pa.acctKey || pa.domain), projectId: pa.projectId, domain: pa.domain, company: pa.company || pa.domain,
           industry: industryOf(ex), location: city && country && city !== country ? `${city}, ${country}` : city || country, employees: employeesOf(ex),
-          items: (n?.items || []).map((it) => ({ title: it.title || "", url: it.url || "", source: it.source || "", at: when(it.publishedAt || "", fetched), cat: CAT_OF[it.category || "other"] || "news" })),
+          items: (n?.items || []).map((it) => ({ title: it.title || "", url: it.url || "", source: it.source || "", snippet: it.snippet || "", at: when(it.publishedAt || "", fetched), cat: CAT_OF[it.category || "other"] || "news" })),
         };
       });
     }
@@ -109,7 +109,7 @@ export async function GET(req: NextRequest) {
     accs = DEMO_INTEL_ACCOUNTS.map((a) => ({
       ref: refOf(DEMO_INTEL_PROJECT, a.domain), projectId: DEMO_INTEL_PROJECT, domain: a.domain, company: a.company, industry: a.industry,
       location: a.location, employees: a.employees,
-      items: a.items.map((it) => ({ title: it.title, url: it.url, source: it.source, at: Date.now() - it.hoursAgo * 3_600_000, cat: CAT_OF[it.category] || "news" })),
+      items: a.items.map((it) => ({ title: it.title, url: it.url, source: it.source, snippet: "", at: Date.now() - it.hoursAgo * 3_600_000, cat: CAT_OF[it.category] || "news" })),
     }));
   }
 
@@ -117,6 +117,14 @@ export async function GET(req: NextRequest) {
   const onlyCompany = (sp.get("company") || "").trim().toLowerCase();
   if (onlyDomain || onlyCompany) {
     accs = accs.filter((a) => (onlyDomain && a.domain.toLowerCase() === onlyDomain) || (!onlyDomain && onlyCompany && a.company.toLowerCase() === onlyCompany));
+  }
+
+  const detailRef = sp.get("detail") || "";
+  if (detailRef) {
+    const a = accs.find((x) => x.ref === detailRef);
+    if (!a) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+    const items = [...a.items].sort((x, y) => y.at - x.at).filter((i, k, all) => all.findIndex((x) => x.title.trim().toLowerCase() === i.title.trim().toLowerCase()) === k).map((i) => ({ ...i, at: new Date(i.at).toISOString() }));
+    return NextResponse.json({ account: { ref: a.ref, projectId: a.projectId, domain: a.domain, company: a.company, industry: a.industry, location: a.location, employees: a.employees, starred: starred.has(a.ref) }, items });
   }
 
   const rowsAll = accs.map((a) => {
@@ -149,10 +157,17 @@ export async function GET(req: NextRequest) {
     none: rowsAll.filter((r) => r.signalCount === 0).length,
   };
 
-  const topNews = rowsAll.flatMap((r) => r.items.map((i) => ({ ...i, company: r.company, domain: r.domain, projectId: r.projectId })))
+  const topNews = rowsAll.flatMap((r) => r.items.map((i) => ({ ...i, ref: r.ref, company: r.company, domain: r.domain, projectId: r.projectId })))
     .sort((a, b) => (a.cat === "news" ? 1 : 0) - (b.cat === "news" ? 1 : 0) || b.at - a.at)
-    .slice(0, 5)
-    .map((i) => ({ title: i.title, url: i.url, source: i.source, at: new Date(i.at).toISOString(), cat: i.cat, company: i.company, domain: i.domain, projectId: i.projectId }));
+    .filter((i, k, all) => all.findIndex((x) => x.domain === i.domain && x.title.trim().toLowerCase() === i.title.trim().toLowerCase()) === k)
+    .slice(0, 200)
+    .map((i) => ({ title: i.title, url: i.url, source: i.source, at: new Date(i.at).toISOString(), cat: i.cat, ref: i.ref, company: i.company, domain: i.domain, projectId: i.projectId }));
+
+  const mix = (["funding", "hiring", "scaling", "ma", "firing", "product", "news"] as Cat[]).map((c) => ({
+    cat: c,
+    news: rowsAll.reduce((n, r) => n + (r.counts[c] || 0), 0),
+    accounts: rowsAll.filter((r) => has(r, c)).length,
+  })).filter((m) => m.news > 0);
 
   const watch = rowsAll.filter((r) => r.signalCount > 0)
     .sort((a, b) => b.signalCount - a.signalCount || (b.lastSignalAt || "").localeCompare(a.lastSignalAt || ""))
@@ -189,7 +204,7 @@ export async function GET(req: NextRequest) {
   const limit = Math.max(1, Math.min(100, Number(sp.get("limit")) || 10));
   const page = Math.max(1, Number(sp.get("page")) || 1);
   const strip = (r: (typeof rowsAll)[number]) => ({ ...r, items: undefined });
-  if (sp.get("all") === "1") rows = rows.slice(0, 5000);
+  if (sp.get("all") === "1") rows = rows.slice(0, 2000);
   else rows = rows.slice((page - 1) * limit, page * limit);
-  return NextResponse.json({ demo, days, lastUpdated, stats, topNews, watch, facets, total, page, limit, rows: rows.map(strip) });
+  return NextResponse.json({ demo, days, lastUpdated, stats, topNews, mix, watch, facets, total, page, limit, rows: rows.map(strip) });
 }

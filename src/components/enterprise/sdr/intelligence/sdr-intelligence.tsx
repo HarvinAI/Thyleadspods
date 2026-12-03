@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle, Building2, CalendarDays, ChevronDown, ChevronRight, DollarSign, ExternalLink, Eye, Filter, GitMerge, Laptop, ListPlus,
+  AlertTriangle, Briefcase, Building2, CalendarDays, ChevronDown, DollarSign, ExternalLink, Eye, Filter, Laptop, ListPlus,
   Loader2, Newspaper, Radar, Search, Star, TrendingUp, Unplug, Users, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { SelectPill, cx } from "@/components/enterprise/head/kit";
 import AddToWatchlistModal from "@/components/enterprise/sdr/watchlists/add-to-watchlist-modal";
-import { Checkbox, Kebab, Logo, Pager, Popover, SortHead, ago, readError, useToast } from "@/components/enterprise/sdr/watchlists/ui";
+import { Checkbox, Kebab, Logo, Popover, SortHead, ago, readError, useToast } from "@/components/enterprise/sdr/watchlists/ui";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
 type Cat = "funding" | "hiring" | "scaling" | "ma" | "firing" | "product" | "news";
@@ -19,8 +19,10 @@ type Row = {
   lastSignalAt: string | null; signalCount: number; cats: Cat[]; counts: Partial<Record<Cat, number>>;
   recent: { title: string; at: string; url: string } | null; starred: boolean;
 };
-type News = { title: string; url: string; source: string; at: string; cat: Cat; company: string; domain: string; projectId: string };
-type Watch = { ref: string; projectId: string; domain: string; company: string; cat: Cat; signals: number };
+type News = { title: string; url: string; source: string; at: string; cat: Cat; ref: string; company: string; domain: string; projectId: string };
+type Mix = { cat: Cat; news: number; accounts: number };
+type DetailItem = { title: string; url: string; source: string; snippet: string; at: string; cat: Cat };
+type Detail = { account: { ref: string; projectId: string; domain: string; company: string; industry: string; location: string; employees: string; starred: boolean }; items: DetailItem[] };
 type Stats = { total: number; funding: number; hiring: number; scaling: number; ma: number; firing: number; starred: number; none: number };
 
 const CAT_LABEL: Record<Cat, string> = { funding: "Funding", hiring: "Hiring", scaling: "Scaling", ma: "M&A", firing: "Firing", product: "Product", news: "News" };
@@ -28,7 +30,21 @@ const CAT_CHIP: Record<Cat, string> = {
   funding: "bg-orange-50 text-orange-600", hiring: "bg-blue-50 text-blue-600", scaling: "bg-emerald-50 text-emerald-600",
   ma: "bg-indigo-50 text-indigo-600", firing: "bg-rose-50 text-rose-600", product: "bg-sky-50 text-sky-700", news: "bg-slate-100 text-slate-600",
 };
-const CAT_ICON: Record<Cat, LucideIcon> = { funding: DollarSign, hiring: Users, scaling: TrendingUp, ma: GitMerge, firing: AlertTriangle, product: Laptop, news: Newspaper };
+const CAT_ICON: Record<Cat, LucideIcon> = { funding: DollarSign, hiring: Users, scaling: TrendingUp, ma: Briefcase, firing: AlertTriangle, product: Laptop, news: Newspaper };
+const CAT_ORDER: Cat[] = ["funding", "hiring", "scaling", "ma", "firing", "product", "news"];
+const GROUP_LABEL: Record<Cat, string> = { funding: "Funding", hiring: "Hiring", scaling: "Scaling & Expansion", ma: "M&A", firing: "Firing", product: "Product", news: "News" };
+const CAT_HEX: Record<Cat, string> = { funding: "#C2532B", hiring: "#4BA3E3", scaling: "#52B788", ma: "#E07B3F", firing: "#E5484D", product: "#6E7FD8", news: "#94A3B8" };
+const GROUP_TONE: Record<Cat, { band: string; icon: string; text: string }> = {
+  funding: { band: "bg-orange-50/70", icon: "bg-orange-100 text-orange-600", text: "text-orange-600" },
+  hiring: { band: "bg-blue-50/70", icon: "bg-blue-100 text-blue-600", text: "text-blue-600" },
+  scaling: { band: "bg-emerald-50/70", icon: "bg-emerald-100 text-emerald-600", text: "text-emerald-600" },
+  ma: { band: "bg-amber-50/70", icon: "bg-amber-100 text-amber-600", text: "text-amber-600" },
+  firing: { band: "bg-rose-50/70", icon: "bg-rose-100 text-rose-600", text: "text-rose-600" },
+  product: { band: "bg-indigo-50/70", icon: "bg-indigo-100 text-indigo-600", text: "text-indigo-600" },
+  news: { band: "bg-slate-50", icon: "bg-slate-100 text-slate-600", text: "text-slate-600" },
+};
+const shortDate = (iso: string) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""; };
+const amountOf = (title: string) => (title.match(/[$₹€£]\s?\d[\d,.]*\s?(?:bn|mn|billion|million|crore|cr|[KMB])\b/i) || [""])[0].replace(/\s+/g, "");
 const CAT_ICON_TONE: Record<Cat, string> = {
   funding: "bg-emerald-50 text-emerald-600", hiring: "bg-blue-50 text-blue-600", scaling: "bg-emerald-50 text-emerald-600",
   ma: "bg-violet-50 text-violet-600", firing: "bg-rose-50 text-rose-600", product: "bg-indigo-50 text-indigo-600", news: "bg-slate-100 text-slate-600",
@@ -36,10 +52,6 @@ const CAT_ICON_TONE: Record<Cat, string> = {
 const RANGES: Array<{ days: number; label: string }> = [{ days: 7, label: "Last 7 days" }, { days: 30, label: "Last 30 days" }, { days: 90, label: "Last 90 days" }, { days: 180, label: "Last 180 days" }];
 const ALL_I = "All industries";
 const ALL_L = "All locations";
-
-function CatChip({ cat }: { cat: Cat }) {
-  return <span className={cx("inline-flex items-center h-7 px-2.5 rounded-md text-[12.5px] font-medium whitespace-nowrap", CAT_CHIP[cat])}>{CAT_LABEL[cat]}</span>;
-}
 
 export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter }: {
   variant?: "sdr" | "ae"; filter?: { domain?: string; company?: string }; onClearFilter?: () => void;
@@ -53,7 +65,11 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
   const [rangeOpen, setRangeOpen] = useState(false);
   const [stats, setStats] = useState<Stats | null>(null);
   const [news, setNews] = useState<News[]>([]);
-  const [watch, setWatch] = useState<Watch[]>([]);
+  const [mix, setMix] = useState<Mix[]>([]);
+  const [mixCat, setMixCat] = useState<Cat | "">("");
+  const [mixOpen, setMixOpen] = useState(false);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [detailLoading, setDetailLoading] = useState<string>("");
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [facets, setFacets] = useState<{ industries: string[]; locations: string[] }>({ industries: [], locations: [] });
@@ -69,20 +85,18 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState("last");
   const [dir, setDir] = useState<"asc" | "desc">("desc");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
   const [selected, setSelected] = useState<Map<string, Row>>(new Map());
   const [addRefs, setAddRefs] = useState<{ refs: string[]; label: string } | null>(null);
   const tableRef = useRef<HTMLElement | null>(null);
   const [toastNode, toast] = useToast();
 
-  useEffect(() => { const t = window.setTimeout(() => { setQd(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
+  useEffect(() => { const t = window.setTimeout(() => { setQd(q); }, 250); return () => window.clearTimeout(t); }, [q]);
 
   const load = useCallback(async (manual = false) => {
     if (!actor) return;
     setLoading(true);
     try {
-      const p = new URLSearchParams({ actor, days: String(days), tab, q: qd, sort, dir, page: String(page), limit: String(limit) });
+      const p = new URLSearchParams({ actor, days: String(days), tab, q: qd, sort, dir, all: "1" });
       if (industry !== ALL_I) p.set("industry", industry);
       if (location !== ALL_L) p.set("location", location);
       if (fDomain) p.set("domain", fDomain);
@@ -92,7 +106,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
       const j = await r.json();
       setStats(j.stats);
       setNews(j.topNews || []);
-      setWatch(j.watch || []);
+      setMix(j.mix || []);
       setRows(j.rows || []);
       setTotal(Number(j.total) || 0);
       setFacets(j.facets || { industries: [], locations: [] });
@@ -105,7 +119,24 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
     } finally {
       setLoading(false);
     }
-  }, [actor, days, tab, qd, sort, dir, page, limit, industry, location, toast, fDomain, fCompany]);
+  }, [actor, days, tab, qd, sort, dir, industry, location, toast, fDomain, fCompany]);
+
+  async function openDetail(ref: string) {
+    if (!ref || !actor) return;
+    setDetailLoading(ref);
+    try {
+      const p = new URLSearchParams({ actor, detail: ref });
+      if (fDomain) p.set("domain", fDomain);
+      if (fCompany) p.set("company", fCompany);
+      const r = await fetch(`/api/sdr/intelligence?${p.toString()}`, { cache: "no-store" });
+      if (!r.ok) throw new Error(await readError(r, "Couldn't load this account's news. Try again."));
+      setDetail(await r.json());
+    } catch (e) {
+      toast(false, e instanceof Error ? e.message : "Couldn't load this account's news. Try again.");
+    } finally {
+      setDetailLoading("");
+    }
+  }
 
   useEffect(() => { void load(); }, [load]);
 
@@ -140,11 +171,10 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
     setAddRefs({ refs: list.map((r) => r.ref), label: list.length === 1 ? list[0].company : `${list.length} accounts` });
   }
 
-  function chooseTab(k: string) { setTab(k); setPage(1); setSelected(new Map()); }
+  function chooseTab(k: string) { setTab(k); setSelected(new Map()); }
   function sortBy(key: string) {
     if (sort === key) setDir((d) => (d === "asc" ? "desc" : "asc"));
     else { setSort(key); setDir(key === "name" ? "asc" : "desc"); }
-    setPage(1);
   }
 
   const pageAll = rows.length > 0 && rows.every((r) => selected.has(r.ref));
@@ -158,7 +188,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
     { key: "funding", label: "Funding", value: s?.funding ?? 0, icon: DollarSign, tone: "bg-amber-50 text-amber-500" },
     { key: "hiring", label: "Hiring", value: s?.hiring ?? 0, icon: Users, tone: "bg-blue-50 text-blue-600" },
     { key: "scaling", label: "Scaling", value: s?.scaling ?? 0, icon: TrendingUp, tone: "bg-emerald-50 text-emerald-600" },
-    { key: "ma", label: "M&A", value: s?.ma ?? 0, icon: GitMerge, tone: "bg-rose-50 text-rose-500" },
+    { key: "ma", label: "M&A", value: s?.ma ?? 0, icon: Briefcase, tone: "bg-rose-50 text-rose-500" },
     { key: "firing", label: "Firing", value: s?.firing ?? 0, icon: AlertTriangle, tone: "bg-rose-50 text-rose-600" },
   ];
   const tabs: Array<{ key: string; label: string; count: number }> = [
@@ -170,6 +200,17 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
     { key: "firing", label: "Firing", count: s?.firing ?? 0 },
   ];
   const rangeLabel = RANGES.find((r) => r.days === days)?.label || `Last ${days} days`;
+  const groups = CAT_ORDER.filter((c) => !mixCat || c === mixCat).map((c) => {
+    const items = news.filter((n) => n.cat === c);
+    return { cat: c, items, accounts: new Set(items.map((n) => n.ref)).size };
+  }).filter((g) => g.items.length > 0);
+  const mixShown = mix.filter((m) => !mixCat || m.cat === mixCat);
+  const mixTotal = mixShown.reduce((n, m) => n + m.news, 0);
+  const donut = mixShown.reduce<Array<Mix & { start: number; len: number }>>((acc, m) => {
+    const start = acc.length ? acc[acc.length - 1].start + acc[acc.length - 1].len : 0;
+    return [...acc, { ...m, start, len: mixTotal ? (m.news / mixTotal) * 100 : 0 }];
+  }, []);
+  const detailCats = detail ? CAT_ORDER.map((c) => [c, detail.items.filter((i) => i.cat === c).length] as [Cat, number]).filter(([, n]) => n > 0) : [];
   const filterCount = (industry !== ALL_I ? 1 : 0) + (location !== ALL_L ? 1 : 0);
   const th = "px-3 py-3 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap";
   const acctHref = (r: { domain: string; projectId: string }) => `${ae ? "/ae/accounts" : "/accounts"}/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}`;
@@ -198,7 +239,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
               </button>
               <Popover open={rangeOpen} onClose={() => setRangeOpen(false)} className="right-0 w-44 py-1">
                 {RANGES.map((r) => (
-                  <button key={r.days} type="button" onClick={() => { setDays(r.days); setPage(1); setRangeOpen(false); }}
+                  <button key={r.days} type="button" onClick={() => { setDays(r.days); setRangeOpen(false); }}
                     className={cx("block w-full text-left px-3.5 py-2 text-[13px] hover:bg-slate-50", r.days === days ? "font-semibold text-slate-900" : "text-slate-700")}>{r.label}</button>
                 ))}
               </Popover>
@@ -217,7 +258,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
         {cards.map((c) => (
           <button key={c.key} type="button" onClick={() => { chooseTab(c.key); tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
             className={cx("@container flex items-center gap-4 bg-white rounded-2xl border px-4 py-4 text-left hover:border-slate-300 transition-colors min-w-0", tab === c.key ? "border-[#F3B79B]" : "border-slate-200/80")}>
-            <span className={cx("hidden @min-[170px]:grid w-12 h-12 rounded-xl place-items-center shrink-0", c.tone)}><c.icon size={24} strokeWidth={1.8} /></span>
+            <span className={cx("grid w-11 h-11 rounded-xl place-items-center shrink-0", c.tone)}><c.icon size={21} strokeWidth={1.8} /></span>
             <span className="min-w-0">
               <span className="block text-[13.5px] text-slate-600 truncate">{c.label}</span>
               <span className="block text-[26px] leading-tight font-bold text-slate-900 tabular-nums">{loading && !s ? "—" : c.value.toLocaleString("en-US")}</span>
@@ -227,50 +268,101 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
       </div>
 
       <div className="grid gap-5 @min-[1060px]:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] mb-5">
-        <section className="bg-white rounded-2xl border border-slate-200/80 px-5 pt-4 pb-2 min-w-0">
-          <h2 className="text-[17px] font-bold text-slate-900">Top news</h2>
-          <p className="text-[13px] text-slate-500 mt-0.5 mb-2">The latest and most relevant news from your target accounts.</p>
-          {news.length === 0 ? (
-            <p className="py-10 text-center text-[13px] text-slate-500">{loading ? "Loading…" : `No news in the ${rangeLabel.toLowerCase()}.`}</p>
+        <section className="bg-white rounded-2xl border border-slate-200/80 min-w-0 flex flex-col">
+          <div className="flex items-baseline gap-2.5 px-5 pt-4 pb-3 border-b border-slate-100">
+            <h2 className="text-[19px] font-bold text-slate-900">Top News</h2>
+            <span className="text-[13px] text-slate-500">{rangeLabel.toLowerCase()}</span>
+          </div>
+          {groups.length === 0 ? (
+            <p className="py-16 text-center text-[13px] text-slate-500">{loading ? "Loading…" : `No news in the ${rangeLabel.toLowerCase()}.`}</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {news.map((n, i) => (
-                <li key={`${n.domain}-${i}`} className="flex items-center gap-4 py-3">
-                  <Logo domain={n.domain} name={n.company} size={44} rounded="rounded-xl" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[14.5px] font-medium text-slate-900 truncate" title={n.title}>{n.title}</p>
-                    <p className="text-[13px] text-slate-500 truncate"><Link href={acctHref(n)} className="hover:text-[#C94C1E]">{n.company}</Link> | {ago(n.at)}</p>
+            <div className="max-h-[520px] overflow-y-auto px-4 py-4 space-y-3">
+              {groups.map((g) => {
+                const Icon = CAT_ICON[g.cat];
+                const tone = GROUP_TONE[g.cat];
+                return (
+                  <div key={g.cat} className="space-y-2">
+                    <div className={cx("flex items-center gap-3 rounded-xl px-4 py-3", tone.band)}>
+                      <span className={cx("w-9 h-9 rounded-lg grid place-items-center shrink-0", tone.icon)}><Icon size={18} /></span>
+                      <span className={cx("text-[16px] font-bold", tone.text)}>{GROUP_LABEL[g.cat]}</span>
+                      <span className="text-[13px] text-slate-500">{g.items.length} news · {g.accounts} account{g.accounts === 1 ? "" : "s"}</span>
+                    </div>
+                    {g.items.map((n, k) => (
+                      <div key={`${n.ref}-${k}`} className="flex items-center gap-3.5 rounded-xl border border-slate-200/80 px-4 py-3">
+                        <Logo domain={n.domain} name={n.company} size={36} rounded="rounded-lg" />
+                        <button type="button" onClick={() => void openDetail(n.ref)} className="min-w-0 flex-1 text-left group">
+                          <span className="flex items-center gap-2 text-[14.5px] font-semibold text-slate-900 group-hover:text-[#C94C1E]">
+                            <span className="truncate">{n.company}</span>
+                            {detailLoading === n.ref && <Loader2 size={13} className="animate-spin text-slate-400 shrink-0" />}
+                          </span>
+                          <span className="block text-[13px] text-slate-500 truncate" title={n.title}>{n.title}</span>
+                        </button>
+                        <span className="hidden @min-[820px]:block text-[12px] text-slate-400 whitespace-nowrap">{ago(n.at)}</span>
+                        {n.url
+                          ? <a href={n.url} target="_blank" rel="noopener noreferrer" aria-label="Open article" className="w-9 h-9 grid place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 shrink-0"><ExternalLink size={16} /></a>
+                          : <span className="w-9 shrink-0" />}
+                      </div>
+                    ))}
                   </div>
-                  <span className="hidden @min-[820px]:inline-flex"><CatChip cat={n.cat} /></span>
-                  {n.url
-                    ? <a href={n.url} target="_blank" rel="noopener noreferrer" aria-label="Open article" className="w-9 h-9 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 shrink-0"><ExternalLink size={17} /></a>
-                    : <span className="w-9 shrink-0" />}
-                </li>
-              ))}
-            </ul>
+                );
+              })}
+            </div>
           )}
         </section>
 
-        <section className="bg-white rounded-2xl border border-slate-200/80 px-5 pt-4 pb-2 min-w-0">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="text-[17px] font-bold text-slate-900">Accounts to watch</h2>
-            <button type="button" onClick={() => { chooseTab("all"); setSort("signals"); setDir("desc"); tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="text-[13px] font-semibold text-blue-600 hover:text-blue-700">View all</button>
+        <section className="bg-white rounded-2xl border border-slate-200/80 min-w-0 flex flex-col">
+          <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3 border-b border-slate-100">
+            <h2 className="text-[19px] font-bold text-slate-900">News Mix</h2>
+            <div className="relative">
+              <button type="button" onClick={() => setMixOpen((o) => !o)} className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium", mixCat ? "border-[#C94C1E] text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+                {mixCat ? GROUP_LABEL[mixCat] : "Filter"}<ChevronDown size={14} />
+              </button>
+              <Popover open={mixOpen} onClose={() => setMixOpen(false)} className="right-0 w-52 py-1">
+                <button type="button" onClick={() => { setMixCat(""); setMixOpen(false); }} className={cx("block w-full text-left px-3.5 py-2 text-[13px] hover:bg-slate-50", !mixCat ? "font-semibold text-slate-900" : "text-slate-700")}>All news</button>
+                {mix.map((m) => (
+                  <button key={m.cat} type="button" onClick={() => { setMixCat(m.cat); setMixOpen(false); }} className={cx("flex items-center gap-2 w-full text-left px-3.5 py-2 text-[13px] hover:bg-slate-50", mixCat === m.cat ? "font-semibold text-slate-900" : "text-slate-700")}>
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: CAT_HEX[m.cat] }} />{GROUP_LABEL[m.cat]}
+                  </button>
+                ))}
+              </Popover>
+            </div>
           </div>
-          {watch.length === 0 ? (
-            <p className="py-10 text-center text-[13px] text-slate-500">{loading ? "Loading…" : "No accounts with signals yet."}</p>
+          {mixShown.length === 0 ? (
+            <p className="py-16 text-center text-[13px] text-slate-500">{loading ? "Loading…" : "No news to chart yet."}</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {watch.map((w) => (
-                <li key={w.ref}>
-                  <Link href={acctHref(w)} className="flex items-center gap-3 py-3 group">
-                    <Logo domain={w.domain} name={w.company} size={40} rounded="rounded-xl" />
-                    <span className="min-w-0 flex-1 text-[14.5px] font-semibold text-slate-900 truncate group-hover:text-[#C94C1E]">{w.company}</span>
-                    <CatChip cat={w.cat} />
-                    <span className="inline-flex items-center gap-1 text-[13px] text-slate-600 whitespace-nowrap ml-2">{w.signals} signal{w.signals === 1 ? "" : "s"}<ChevronRight size={15} /></span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className="flex-1 flex flex-col px-5 py-5">
+              <div className="grid place-items-center py-2">
+                <div className="relative w-[210px] h-[210px]">
+                  <svg viewBox="0 0 42 42" className="w-full h-full -rotate-90">
+                    <circle cx="21" cy="21" r="15.915" fill="none" stroke="currentColor" strokeWidth="5" className="text-slate-100" />
+                    {donut.map((d) => (
+                      <circle key={d.cat} cx="21" cy="21" r="15.915" fill="none" stroke={CAT_HEX[d.cat]} strokeWidth="5" strokeDasharray={`${d.len} ${100 - d.len}`} strokeDashoffset={-d.start}>
+                        <title>{`${GROUP_LABEL[d.cat]}: ${d.news} news`}</title>
+                      </circle>
+                    ))}
+                  </svg>
+                  <div className="absolute inset-0 grid place-items-center text-center">
+                    <div>
+                      <p className="text-[38px] leading-none font-bold text-slate-900 tabular-nums">{mixTotal.toLocaleString("en-US")}</p>
+                      <p className="text-[13px] text-slate-500 mt-1.5">total news</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <ul className="mt-auto pt-4 divide-y divide-slate-100">
+                {mixShown.map((m) => (
+                  <li key={m.cat}>
+                    <button type="button" onClick={() => setMixCat(mixCat === m.cat ? "" : m.cat)} className="flex items-center gap-3 w-full py-2.5 text-left hover:bg-slate-50/70 rounded-md px-1">
+                      <span className="w-3 h-3 rounded-full shrink-0" style={{ background: CAT_HEX[m.cat] }} />
+                      <span className="flex-1 min-w-0 text-[14px] text-slate-800 truncate">{GROUP_LABEL[m.cat]}</span>
+                      <span className="text-[12.5px] text-slate-400 whitespace-nowrap w-16 text-right">{m.accounts} acct</span>
+                      <span className="text-[14px] font-bold text-slate-900 tabular-nums w-8 text-right">{m.news}</span>
+                      <span className="text-[12.5px] text-slate-400">news</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
       </div>
@@ -302,13 +394,13 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
               <Popover open={filtersOpen} onClose={() => setFiltersOpen(false)} className="right-0 w-72 p-4 space-y-3">
                 <div>
                   <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Industry</p>
-                  <SelectPill options={[ALL_I, ...facets.industries]} value={industry} onChange={(v) => { setIndustry(v); setPage(1); }} />
+                  <SelectPill options={[ALL_I, ...facets.industries]} value={industry} onChange={(v) => setIndustry(v)} />
                 </div>
                 <div>
                   <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Location</p>
-                  <SelectPill options={[ALL_L, ...facets.locations]} value={location} onChange={(v) => { setLocation(v); setPage(1); }} />
+                  <SelectPill options={[ALL_L, ...facets.locations]} value={location} onChange={(v) => setLocation(v)} />
                 </div>
-                <button type="button" onClick={() => { setIndustry(ALL_I); setLocation(ALL_L); setPage(1); }} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Reset filters</button>
+                <button type="button" onClick={() => { setIndustry(ALL_I); setLocation(ALL_L); }} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Reset filters</button>
               </Popover>
             </div>
           </div>
@@ -323,11 +415,11 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
           </div>
         )}
 
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[352px] border-b border-slate-100 rounded-b-2xl">
           <table className="w-full text-[13.5px] min-w-[1100px]">
-            <thead>
-              <tr className="border-y border-slate-200 bg-slate-50/50">
-                <th className="pl-5 pr-2 py-3 w-10"><Checkbox checked={pageAll} indeterminate={!pageAll && pageSome} onChange={togglePage} label="Select page" /></th>
+            <thead className="sticky top-0 z-10">
+              <tr className="border-y border-slate-200 bg-slate-50">
+                <th className="pl-5 pr-2 py-3 w-10"><Checkbox checked={pageAll} indeterminate={!pageAll && pageSome} onChange={togglePage} label="Select all" /></th>
                 <th className={th}><SortHead label="Account" active={sort === "name"} dir={dir} onClick={() => sortBy("name")} /></th>
                 <th className={th}>Industry</th>
                 <th className={th}>Location</th>
@@ -354,13 +446,13 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                   <tr key={r.ref} className={cx(on ? "bg-[#C94C1E]/[0.07] hover:bg-[#C94C1E]/[0.1]" : "hover:bg-slate-50/70")}>
                     <td className="pl-5 pr-2 py-2.5"><Checkbox checked={on} onChange={() => toggleOne(r)} label={`Select ${r.company}`} /></td>
                     <td className="px-3 py-2.5">
-                      <Link href={acctHref(r)} className="inline-flex items-center gap-3 min-w-0 max-w-[220px] group">
+                      <button type="button" onClick={() => void openDetail(r.ref)} className="inline-flex items-center gap-3 min-w-0 max-w-[220px] text-left group">
                         <Logo domain={r.domain} name={r.company} size={34} rounded="rounded-lg" />
                         <span className="min-w-0">
-                          <span className="flex items-center gap-1 font-semibold text-slate-900 truncate group-hover:text-[#C94C1E]">{r.company}{r.starred && <Star size={12} className="text-amber-400 fill-amber-400 shrink-0" />}</span>
+                          <span className="flex items-center gap-1 font-semibold text-slate-900 truncate group-hover:text-[#C94C1E]">{r.company}{r.starred && <Star size={12} className="text-amber-400 fill-amber-400 shrink-0" />}{detailLoading === r.ref && <Loader2 size={12} className="animate-spin text-slate-400 shrink-0" />}</span>
                           <span className="block text-[12px] text-slate-500 truncate">{r.domain}</span>
                         </span>
-                      </Link>
+                      </button>
                     </td>
                     <td className="px-3 py-2.5 text-slate-600 max-w-[150px] truncate">{r.industry || "—"}</td>
                     <td className="px-3 py-2.5 text-slate-600 max-w-[170px] truncate">{r.location || "—"}</td>
@@ -403,10 +495,67 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
             </tbody>
           </table>
         </div>
-        <div className="border-t border-slate-100">
-          <Pager page={page} total={total} limit={limit} onPage={setPage} onLimit={(n) => { setLimit(n); setPage(1); }} noun="accounts" />
-        </div>
+        <p className="px-5 py-3 text-[12.5px] text-slate-500">{total.toLocaleString("en-US")} account{total === 1 ? "" : "s"}</p>
       </section>
+
+      {detail && (
+        <div className="fixed inset-0 z-[70] bg-slate-900/40 grid place-items-center p-4" onMouseDown={() => setDetail(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[680px] max-h-[88vh] flex flex-col" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={`${detail.account.company} news`}>
+            <div className="flex items-start gap-4 px-6 pt-5 pb-4 border-b border-slate-100">
+              <Logo domain={detail.account.domain} name={detail.account.company} size={52} rounded="rounded-xl" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[21px] font-bold text-slate-900 truncate">{detail.account.company}</h2>
+                <p className="text-[13.5px] text-slate-500 truncate">{[detail.account.domain, detail.account.industry, detail.account.location].filter(Boolean).join(" · ")}</p>
+              </div>
+              <button type="button" aria-label="Close" onClick={() => setDetail(null)} className="w-9 h-9 rounded-lg grid place-items-center text-slate-500 hover:bg-slate-100 shrink-0"><X size={18} /></button>
+            </div>
+            {detailCats.length > 0 && (
+              <div className="flex flex-wrap gap-2 px-6 py-3.5 border-b border-slate-100">
+                {detailCats.map(([c, n]) => {
+                  const Icon = CAT_ICON[c];
+                  return <span key={c} className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-semibold", CAT_CHIP[c])}><Icon size={14} />{GROUP_LABEL[c]} · {n}</span>;
+                })}
+              </div>
+            )}
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
+              <p className="text-[12px] font-semibold uppercase tracking-wider text-slate-400 mb-3">{detail.items.length} news item{detail.items.length === 1 ? "" : "s"}</p>
+              {detail.items.length === 0 ? (
+                <p className="py-10 text-center text-[13px] text-slate-500">No news for this account yet.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {detail.items.map((it, k) => {
+                    const amt = it.cat === "funding" || it.cat === "ma" ? amountOf(it.title) : "";
+                    const body = (
+                      <>
+                        <div className="flex items-center justify-between gap-3 mb-1.5">
+                          <span className={cx("inline-flex items-center h-6 px-2 rounded-md text-[12px] font-semibold", CAT_CHIP[it.cat])}>{GROUP_LABEL[it.cat]}</span>
+                          <span className="text-[12px] text-slate-500 truncate">{[it.source, shortDate(it.at)].filter(Boolean).join(" · ")}</span>
+                        </div>
+                        <p className="text-[15px] font-semibold text-slate-900 leading-snug">{amt && <span className="text-orange-600 mr-1.5">{amt}</span>}{it.title}</p>
+                        {it.snippet && <p className="text-[13px] text-slate-500 mt-1 line-clamp-2">{it.snippet}</p>}
+                      </>
+                    );
+                    return (
+                      <li key={k}>
+                        {it.url
+                          ? <a href={it.url} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-slate-200/80 px-4 py-3.5 hover:border-slate-300 hover:bg-slate-50/60">{body}</a>
+                          : <div className="rounded-xl border border-slate-200/80 px-4 py-3.5">{body}</div>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-slate-100">
+              {!ae ? (
+                <button type="button" onClick={() => { const a = detail.account; setDetail(null); if (demo) { toast(false, "These are sample accounts. You can add your own accounts to watchlists."); return; } setAddRefs({ refs: [a.ref], label: a.company }); }}
+                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-amber-300 text-[13.5px] font-semibold text-amber-600 hover:bg-amber-50"><Star size={15} />Add to watchlist</button>
+              ) : <span />}
+              <Link href={acctHref(detail.account)} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#B04318]">Open account page<ExternalLink size={15} /></Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {addRefs && actor && (
         <AddToWatchlistModal actor={actor} refs={addRefs.refs} label={addRefs.label} onClose={() => setAddRefs(null)}

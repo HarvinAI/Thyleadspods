@@ -223,7 +223,7 @@ export function RevealSignalsPanel({ domain, name }: { domain: string; name: str
         </div>
         {st.status === "loading" ? <WaterfallBuffer kind="signal" /> : <MonitorControl st={st} start={start} stop={stop} name={name} />}
       </div>
-      {st.signals.length > 0 && <div className="mt-2"><SignalList signals={st.signals} /></div>}
+      {st.signals.length > 0 && <div className="mt-2 max-h-[420px] overflow-y-auto pr-1 rounded-lg"><SignalList signals={st.signals} /></div>}
       {st.signals.length === 0 && st.monitoring.active && st.status !== "loading" && <p className="mt-2 text-[12.5px] text-slate-500">No news yet. Harvin checks this company every day.</p>}
       {st.message && <p className="mt-2 text-[12.5px] text-amber-700">{st.message}</p>}
     </div>
