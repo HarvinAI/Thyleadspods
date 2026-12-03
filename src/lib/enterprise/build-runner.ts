@@ -1101,7 +1101,7 @@ async function queueLeadTasks(run: Run) {
   if (run.leadMode === "selected" || run.leadMode === "none") return 0;
   const queued = new Set(run.tasks.filter((t) => t.kind === "leads").flatMap((t) => t.domains));
   const candidates = (await BuildAccount.find({ runId: run.id, leadSearched: false, excluded: "", ...(onlyPassed(run) ? { passed: true } : {}) })
-    .sort({ score: -1, rank: -1 }).limit(testLimits().max_lead_accounts ?? (run.journey === "generate" ? MAX_GENERATE_LEAD_ACCOUNTS : MAX_LEAD_ACCOUNTS)).select("domain").lean<Array<{ domain: string }>>()).filter((c) => !queued.has(c.domain));
+    .sort({ score: -1, rank: -1 }).limit(testLimits().max_lead_accounts ?? (run.leadMode === "all" ? 0 : run.journey === "generate" ? MAX_GENERATE_LEAD_ACCOUNTS : MAX_LEAD_ACCOUNTS)).select("domain").lean<Array<{ domain: string }>>()).filter((c) => !queued.has(c.domain));
   for (const c of chunks(candidates.map((x) => x.domain), CHUNK)) run.tasks.push({ id: uid(), kind: "leads", domains: c, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
   return candidates.length;
 }
@@ -1335,8 +1335,12 @@ function taskDetail(run: Run, kind: Task["kind"]) {
   const list = run.tasks.filter((t) => t.kind === kind);
   const done = list.filter((t) => t.status === "done" || t.status === "error").length;
   const cur = list.find((t) => t.status === "running") || list.find((t) => t.status === "pending" && t.progress);
-  const total = list.reduce((n, t) => n + t.domains.length, 0);
-  const base = kind === "fresh" ? "Searching every company that matches your Target Profile" : `${total.toLocaleString()} accounts in ${list.length} batch${list.length === 1 ? "" : "es"} (${done}/${list.length} done)`;
+  const total = new Set(list.flatMap((t) => t.domains)).size;
+  const finished = new Set(list.filter((t) => t.status === "done" || t.status === "error").flatMap((t) => t.domains)).size;
+  const wider = kind === "leads" && list.some((t) => t.relaxed && (t.status === "pending" || t.status === "running")) ? " · widening the title search where a title had no match" : "";
+  const base = kind === "fresh" ? "Searching every company that matches your Target Profile"
+    : kind === "leads" ? `${finished.toLocaleString()} of ${total.toLocaleString()} accounts searched (batch ${Math.min(done + 1, list.length)} of ${list.length})${wider}`
+      : `${total.toLocaleString()} accounts in ${list.length} batch${list.length === 1 ? "" : "es"} (${done}/${list.length} done)`;
   return cur?.progress ? `${base} · ${cur.progress}` : base;
 }
 
