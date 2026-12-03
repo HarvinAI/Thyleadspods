@@ -1161,7 +1161,7 @@ async function applyExclusions(run: Run) {
   const nameSet = (list: string[]) => new Set(list.filter((x) => !x.includes(".")).map(nameKey).filter(Boolean));
   const clientNames = nameSet(clients), dncNames = nameSet(dnc);
   const accts = (await BuildAccount.find({ runId: run.id }).select("domain name input enriched estimated buyer").lean<AcctDoc[]>()).map(fixAcct);
-  const lists = await loadExclusions(run.companyId);
+  const lists = await loadExclusions(run.companyId, { profileLists: false });
   const ops: Array<Record<string, unknown>> = [];
   let n = 0;
   for (const a of accts) {

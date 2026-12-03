@@ -8,6 +8,7 @@ import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, Modal, Pager, PrimaryBtn, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, Checkbox, EmptyState, ScorePill, TableShell, dbPost, tdCls, thCls, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import { changeState } from "@/components/enterprise/data-building/candidates";
+import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
 type Item = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null; logoDomain?: string };
@@ -172,8 +173,10 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [v, setV] = useState(0);
+  const [cprofile, setCprofile] = useState("own");
+  const companyProfiles = useCompanyContext(ctx.actor);
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "exclusions", tab, q: debQ, page, per }, ctx.version + v);
+  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "exclusions", tab, q: debQ, page, per, cprofile }, ctx.version + v);
   const meta = TABS.find((t) => t.key === tab)!;
   const rows = data?.items || [];
   const restorable = rows.filter((r) => r.restorable);
@@ -201,7 +204,12 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
             {t.label} <sup className="tabular-nums opacity-70">{(data?.counts[t.key] || 0).toLocaleString()}</sup>
           </button>
         ))}
-        {meta.kind && <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />} className="ml-auto h-10">{tab === "existing" ? "Paste domains" : "Add companies"}</Btn>}
+        {companyProfiles.profiles.length > 1 && (
+          <Dropdown value={cprofile} onChange={(val) => { setCprofile(val); setPage(1); setChecked(new Map()); }} ariaLabel="Company profile" menuWidth={240} variant="field"
+            className="ml-auto !w-auto min-w-[220px]" prefix={<span className="text-slate-500 mr-1.5 shrink-0">Company profile</span>}
+            options={[{ value: "all", label: "All profiles" }, ...companyProfiles.profiles.map((p) => ({ value: p.id, label: p.own ? `${p.name} (you)` : p.name }))]} />
+        )}
+        {meta.kind && <Btn variant="primary" onClick={() => setAdding(true)} icon={<Plus size={16} />} className={cx("h-10", companyProfiles.profiles.length > 1 ? "" : "ml-auto")}>{tab === "existing" ? "Paste domains" : "Add companies"}</Btn>}
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">

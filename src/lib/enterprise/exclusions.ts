@@ -50,7 +50,7 @@ export function describeRule(r: Rule): string {
 const tokens = (s?: string) => String(s || "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
 const OPEN = ["discovery", "qualification", "evaluation", "solutioning", "proposal", "negotiation"];
 
-export async function loadExclusions(companyId: string) {
+export async function loadExclusions(companyId: string, opts: { profileLists?: boolean } = {}) {
   await connectDB();
   const [entries, rules, ctx, opps] = await Promise.all([
     Exclusion.find({ companyId }).lean<Array<{ kind: ExclusionKind; key: string; domain: string; name: string }>>(),
@@ -62,8 +62,10 @@ export async function loadExclusions(companyId: string) {
   const byName = new Map<string, string>();
   const put = (raw: string, reason: string) => { const k = entryKey(raw); if (!k) return; if (k.domain) { if (!byDomain.has(k.domain)) byDomain.set(k.domain, reason); } else if (!byName.has(nameKey(k.name))) byName.set(nameKey(k.name), reason); };
   for (const e of entries) { const reason = KIND_LABEL[e.kind]; if (e.domain) { if (!byDomain.has(e.domain)) byDomain.set(e.domain, reason); } else if (e.name) put(e.name, reason); }
-  for (const t of tokens(ctx?.clients)) put(t, KIND_LABEL.customer);
-  for (const t of tokens(ctx?.dnc)) put(t, KIND_LABEL.dnc);
+  if (opts.profileLists !== false) {
+    for (const t of tokens(ctx?.clients)) put(t, KIND_LABEL.customer);
+    for (const t of tokens(ctx?.dnc)) put(t, KIND_LABEL.dnc);
+  }
   for (const o of opps) { if (o.domain) put(o.domain, KIND_LABEL.opportunity); else if (o.company) put(o.company, KIND_LABEL.opportunity); }
   return {
     reasonFor(f: Facts): string {

@@ -28,7 +28,8 @@ import {
 } from "@/lib/enterprise/data-building";
 import { buildTal, companyOwners, filterTal, fitReasonOf, sortTal, talKpis, talOptions, talRowOf, type TalFilters } from "@/lib/enterprise/data-building-tal";
 import Notification from "@/lib/models/notification";
-import { BuildAccount, BuildContext, BuildLead, BuildRun } from "@/lib/models/build-run";
+import { BuildAccount, BuildContext, BuildLead, BuildRun, ClientCompanyProfile } from "@/lib/models/build-run";
+import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { EXCLUSION_KINDS, Exclusion, ExclusionRule, RULE_FIELDS, RULE_OPS, type ExclusionKind } from "@/lib/models/exclusion";
 import Opportunity from "@/lib/models/opportunity";
 import { describeRule, entryKey, loadExclusions, nameKey } from "@/lib/enterprise/exclusions";
@@ -1007,22 +1008,27 @@ async function handleGet(req: NextRequest) {
     const tab = sp.get("tab") || "customers";
     const ws = new Map(me.projects.map((x) => [x.id, x.clientName]));
     const tokens = (t?: string) => String(t || "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
-    const [entries, rules, ctxDoc, opps, recs, dnc] = await Promise.all([
+    const cprofile = sp.get("cprofile") || "own";
+    const [entries, rules, ctxDoc, opps, recs, dnc, clientProfiles] = await Promise.all([
       Exclusion.find({ companyId: me.companyId }).sort({ createdAt: -1 }).lean<Array<{ _id: unknown; kind: ExclusionKind; domain: string; name: string; note?: string; addedBy?: string; createdAt?: Date }>>(),
       ExclusionRule.find({ companyId: me.companyId }).sort({ createdAt: -1 }).lean<Array<{ id: string; field: string; op: string; value: string; active: boolean; createdBy?: string; createdAt?: Date }>>(),
       BuildContext.findOne({ companyId: me.companyId }).select("clients dnc").lean<{ clients?: string; dnc?: string } | null>(),
       Opportunity.find({ companyId: me.companyId, stage: { $nin: ["closed_won", "closed_lost"] } }).select("company domain stage updatedAt").lean<Array<{ company?: string; domain?: string; stage?: string; updatedAt?: Date }>>().catch(() => []),
       TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: { $in: ["rejected", "archived"] } }).lean<TalDoc[]>(),
       ProjectAccount.find({ projectId: { $in: me0.projectIds }, $or: [{ dnc: true }, { junk: true }] }).select("projectId domain company dnc junk updatedAt").lean<Array<{ projectId: string; domain: string; company?: string; dnc?: boolean; junk?: boolean; updatedAt?: Date }>>(),
+      ClientCompanyProfile.find({ companyId: me.companyId }).select("id name clients dnc").lean<Array<{ id: string; name?: string; clients?: string; dnc?: string }>>(),
     ]);
     type X = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null; logoDomain?: string };
-    const manual = (k: ExclusionKind): X[] => entries.filter((e) => e.kind === k).map((e) => ({ id: String(e._id), domain: e.domain, name: e.name || e.domain, source: `Added${e.addedBy ? ` by ${e.addedBy}` : ""}`, note: e.note || "", at: iso(e.createdAt), removable: true }));
-    const fromProfile = (t?: string, label = "Company profile"): X[] => tokens(t).map((v, i) => { const k = entryKey(v); return { id: `p${i}`, domain: k?.domain || "", name: k?.domain ? v : v, source: label, note: "Edit in Company profile", at: null, removable: false }; });
+    const manual = (k: ExclusionKind): X[] => entries.filter((e) => e.kind === k).map((e) => ({ id: String(e._id), domain: e.domain, name: e.name || e.domain, source: `Added${e.addedBy ? ` by ${e.addedBy}` : ""}`, note: e.note || (k === "customer" || k === "dnc" ? "Applies to every company profile" : ""), at: iso(e.createdAt), removable: true }));
+    const ownName = (await EnterpriseCompany.findOne({ companyId: me.companyId }).select("name").lean<{ name?: string } | null>())?.name || "Your company";
+    const profileSrc = [{ id: "own", name: ownName, clients: ctxDoc?.clients, dnc: ctxDoc?.dnc }, ...clientProfiles.map((p) => ({ id: String(p.id), name: p.name || "Untitled company", clients: p.clients, dnc: p.dnc }))]
+      .filter((p) => cprofile === "all" || p.id === cprofile);
+    const fromProfile = (field: "clients" | "dnc"): X[] => profileSrc.flatMap((p) => tokens(p[field]).map((v, i) => { const k = entryKey(v); return { id: `p${p.id}-${field}-${i}`, domain: k?.domain || "", name: v, source: `Company profile · ${p.name}`, note: "Edit in Company profile", at: null, removable: false }; }));
     const lists: Record<string, X[]> = {
-      customers: [...manual("customer"), ...fromProfile(ctxDoc?.clients)],
+      customers: [...fromProfile("clients"), ...manual("customer")],
       existing: manual("existing"),
       opportunities: [...manual("opportunity"), ...opps.map((o, i) => ({ id: `o${i}`, domain: normalizeDomain(o.domain || ""), name: cleanCompanyName(o.company || "") || o.domain || "", source: `Opportunity · ${String(o.stage || "").replace(/_/g, " ")}`, note: "", at: iso(o.updatedAt), removable: false }))],
-      dnc: [...manual("dnc"), ...fromProfile(ctxDoc?.dnc), ...dnc.map((d) => ({ id: `w${d.projectId}|${d.domain}`, domain: d.domain, name: cleanCompanyName(d.company || "") || d.domain, source: d.dnc ? `Workspace DNC${me.head ? ` · ${ws.get(d.projectId) || ""}` : ""}` : "Junk", note: "", at: iso(d.updatedAt), removable: false }))],
+      dnc: [...fromProfile("dnc"), ...manual("dnc"), ...dnc.map((d) => ({ id: `w${d.projectId}|${d.domain}`, domain: d.domain, name: cleanCompanyName(d.company || "") || d.domain, source: d.dnc ? `Workspace DNC${me.head ? ` · ${ws.get(d.projectId) || ""}` : ""}` : "Junk", note: "", at: iso(d.updatedAt), removable: false }))],
       competitors: manual("competitor"),
       rejected: recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).map((r) => ({
         id: `${r.projectId}|${r.domain}`, projectId: r.projectId, domain: r.domain, name: cleanCompanyName(r.name || "") || r.domain, source: r.state === "rejected" ? "Rejected" : r.stateNote === "Replaced" ? "Replaced" : "Archived",
