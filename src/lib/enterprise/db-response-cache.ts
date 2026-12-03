@@ -18,7 +18,7 @@ export function responseKey(companyId: string, ver: string, sp: URLSearchParams)
 }
 
 export function cacheable(sp: URLSearchParams): boolean {
-  return sp.get("fresh") !== "1" && !sp.has("format") && sp.get("view") !== "warm";
+  return sp.get("fresh") !== "1" && !sp.has("format") && sp.get("view") !== "warm" && sp.get("view") !== "activity";
 }
 
 export async function bumpResponses(companyId: string): Promise<void> {

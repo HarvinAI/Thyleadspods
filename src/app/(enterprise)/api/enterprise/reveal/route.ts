@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logAudit } from "@/lib/enterprise/audit-log";
 import { enterpriseActor } from "@/lib/enterprise/enterprise";
 import { contactKeyOf, flagContact, reveal, revealedFor, walletOf, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal";
 import { saveRevealToWorkspace } from "@/lib/enterprise/reveal-store";
@@ -26,6 +27,10 @@ export async function POST(req: NextRequest) {
   }
   const projectId = String(body.projectId || "");
   const result = await reveal({ companyId: me.companyId, actor: me.email, projectId, kind, input, retry: body.retry === true, webhookBase: req.nextUrl.origin.includes("localhost") ? "" : req.nextUrl.origin });
+  if ((result.status === "revealed" && result.source !== "history") || result.status === "pending") {
+    const who = [input.name, input.company || input.domain].filter(Boolean).join(" at ") || input.linkedin || "a contact";
+    void logAudit({ companyId: me.companyId, actor: me.email, kind: "reveal", title: `${result.status === "pending" ? "Requested" : "Revealed"} ${kind === "phone" ? "phone number" : "email"} for ${who}`, detail: result.status === "pending" ? "Still searching" : result.credits ? `${result.credits} credit${result.credits === 1 ? "" : "s"}` : "Free reveal", count: 1, credits: result.credits || 0, projectIds: projectId ? [projectId] : [] });
+  }
   if (result.status === "revealed" && result.value && projectId) {
     await saveRevealToWorkspace(me.companyId, projectId, kind, input, result.value).catch(() => undefined);
   }

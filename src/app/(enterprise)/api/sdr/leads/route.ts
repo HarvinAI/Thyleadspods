@@ -102,7 +102,7 @@ export async function GET(req: NextRequest) {
     let out = pick.size > 0 ? rows.filter((l) => pick.has(l.id)) : filtered;
     const total = out.length;
     if (live && me.companyId) {
-      const paid = await chargeLeadExport(me.companyId, me.email, out.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })), { partial: sp.get("partial") === "1" });
+      const paid = await chargeLeadExport(me.companyId, me.email, out.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })), { partial: sp.get("partial") === "1", source: "Leads" });
       if (paid.denied) return paid.denied;
       if (paid.skipped) out = out.filter((_, i) => paid.keep[i]);
     }

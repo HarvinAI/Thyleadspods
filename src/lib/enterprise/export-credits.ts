@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logAudit } from "@/lib/enterprise/audit-log";
 import { connectDB } from "@/lib/mongodb";
 import { LeadExportCharge } from "@/lib/models/reveal-credits";
 import { normDomain } from "@/lib/enterprise/build-fields";
@@ -43,7 +44,7 @@ export function leadExportDue(leads: ExportLead[]): string[] {
 
 export type ExportCharge = { denied: NextResponse; keep?: undefined; skipped?: undefined } | { denied?: undefined; keep: boolean[]; skipped: number };
 
-export async function chargeLeadExport(companyId: string, actor: string, leads: ExportLead[], opts: { partial?: boolean } = {}): Promise<ExportCharge> {
+async function chargeLeadExportInner(companyId: string, actor: string, leads: ExportLead[], opts: { partial?: boolean } = {}): Promise<ExportCharge> {
   const rate = CREDIT_RATES.leadExport;
   const all = { keep: leads.map(() => true), skipped: 0 };
   const due = leadExportDue(leads);
@@ -110,7 +111,7 @@ export function accountExportKey(g: { domain?: string; company?: string }): stri
   return c ? `acct:name:${c}` : "";
 }
 
-export async function chargeExport(companyId: string, actor: string, groups: ExportGroup[], opts: { partial?: boolean; withLeads?: boolean } = {}): Promise<GroupCharge> {
+async function chargeExportInner(companyId: string, actor: string, groups: ExportGroup[], opts: { partial?: boolean; withLeads?: boolean } = {}): Promise<GroupCharge> {
   const acctRate = CREDIT_RATES.accountExport;
   const leadRate = CREDIT_RATES.leadExport;
   const due: Array<{ key: string; rate: number }> = [];
@@ -183,4 +184,26 @@ export async function chargeExport(companyId: string, actor: string, groups: Exp
     }
   }
   return plan(new Set(pay.map((d) => d.key)), already);
+}
+
+const plural2 = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+
+export async function chargeLeadExport(companyId: string, actor: string, leads: ExportLead[], opts: { partial?: boolean; source?: string } = {}): Promise<ExportCharge> {
+  const r = await chargeLeadExportInner(companyId, actor, leads, opts);
+  if (!r.denied) {
+    const n = r.keep.filter(Boolean).length;
+    const emails = leads.filter((l, i) => r.keep[i] && l.email).length, phones = leads.filter((l, i) => r.keep[i] && l.phone).length;
+    void logAudit({ companyId, actor, kind: "export", title: `Exported ${plural2(n, "lead")}`, detail: [opts.source, `${plural2(emails, "email")} · ${plural2(phones, "phone number")}`].filter(Boolean).join(" · "), count: n });
+  }
+  return r;
+}
+
+export async function chargeExport(companyId: string, actor: string, groups: ExportGroup[], opts: { partial?: boolean; withLeads?: boolean; source?: string } = {}): Promise<GroupCharge> {
+  const r = await chargeExportInner(companyId, actor, groups, opts);
+  if (!r.denied) {
+    const accts = r.keepAccount.filter(Boolean).length;
+    const leads = r.keepLead.flat().filter(Boolean).length;
+    void logAudit({ companyId, actor, kind: "export", title: `Exported ${plural2(accts, "account")}${opts.withLeads && leads ? ` and ${plural2(leads, "lead")}` : ""}`, detail: opts.source || "", count: accts + leads });
+  }
+  return r;
 }

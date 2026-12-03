@@ -753,7 +753,7 @@ type LeadExportCtx = {
 
 async function leadsExportCsv(me: SdrIdentity, rows: SdrLeadRow[], ctx: LeadExportCtx, partial: boolean, fileName: string) {
   if (rows.length === 0) return bad(NO_LEADS_TO_EXPORT);
-  const paid = await chargeLeadExport(me.companyId, me.email, rows.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })), { partial });
+  const paid = await chargeLeadExport(me.companyId, me.email, rows.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })), { partial, source: "Leads" });
   if (paid.denied) return paid.denied;
   const out = paid.skipped ? rows.filter((_, i) => paid.keep[i]) : rows;
   const accts = Array.from(new Map(out.map((l) => ctx.accountOf(l)).filter((u): u is UniverseEntry => !!u).map((u) => [u.key, u])).values());
@@ -818,7 +818,7 @@ async function accountsExport(me: SdrIdentity, rows: Array<{ u: UniverseEntry; r
     for (const l of book.rows) { const k = keyOf(l.projectId, l.accountDomain); const list = leadsBy.get(k); if (list) list.push(l); else leadsBy.set(k, [l]); }
   }
   const groups = rows.map(({ u }) => ({ u, leads: opts.withLeads ? leadsBy.get(u.key) || [] : [] }));
-  const paid = await chargeExport(me.companyId, me.email, groups.map((g) => ({ domain: g.u.row.domain, company: g.u.row.name, leads: g.leads.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: opts.partial, withLeads: opts.withLeads });
+  const paid = await chargeExport(me.companyId, me.email, groups.map((g) => ({ domain: g.u.row.domain, company: g.u.row.name, leads: g.leads.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: opts.partial, withLeads: opts.withLeads, source: "Discover" });
   if (paid.denied) return paid.denied;
   const kept = rows.map((x, i) => ({ ...x, leads: groups[i].leads.filter((_, j) => paid.keepLead[i][j]) })).filter((_, i) => paid.keepAccount[i]);
   const sheet = await accountsSheet(me, kept, profileName, opts.withLeads);
@@ -922,6 +922,34 @@ async function handleGet(req: NextRequest) {
     const finder = projectId.endsWith("__pool") ? null : (await companyOwners(me)).byProject.get(projectId) || null;
     const owner = t?.ownerEmail ? { email: t.ownerEmail, name: t.ownerName || t.ownerEmail } : finder ? { email: finder.email, name: finder.name } : null;
     return NextResponse.json({ head: !!me.head, owner });
+  }
+
+  if (view === "activity") {
+    const GROUPS: Record<string, string[]> = { lists: ["generate", "enrich", "icp"], exports: ["export"], reveals: ["reveal"], target: ["tal_add", "tal_remove", "archive", "reject", "assign", "dnc"], uploads: ["upload"] };
+    const visibleTo = me.head ? { companyId: me.companyId } : { companyId: me.companyId, $or: [{ projectIds: { $in: scope.base.projectIds } }, { actor: me.email }] };
+    const group = sp.get("group") || "";
+    const who = (sp.get("who") || "").toLowerCase();
+    const days = Math.min(365, Math.max(0, Number(sp.get("days")) || 0));
+    const since = days ? new Date(Date.now() - days * 86400000) : null;
+    const filter: Record<string, unknown> = { ...visibleTo, ...(GROUPS[group] ? { kind: { $in: GROUPS[group] } } : {}), ...(who ? { actor: who } : {}), ...(since ? { createdAt: { $gte: since } } : {}) };
+    const rx = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+    if (q) filter.$and = [{ $or: [{ title: rx }, { detail: rx }, { actorName: rx }] }];
+    const statsMatch: Record<string, unknown> = { ...visibleTo, ...(since ? { createdAt: { $gte: since } } : {}), ...(who ? { actor: who } : {}) };
+    const [total, byKind, people] = await Promise.all([
+      DataBuildingActivity.countDocuments(filter),
+      DataBuildingActivity.aggregate<{ _id: string; n: number; count: number; credits: number }>([{ $match: statsMatch }, { $group: { _id: "$kind", n: { $sum: 1 }, count: { $sum: "$count" }, credits: { $sum: "$credits" } } }]),
+      DataBuildingActivity.aggregate<{ _id: string; name: string; n: number; last: Date }>([{ $match: { ...visibleTo, ...(since ? { createdAt: { $gte: since } } : {}) } }, { $match: { actor: { $ne: "" } } }, { $group: { _id: "$actor", name: { $last: "$actorName" }, n: { $sum: 1 }, last: { $max: "$createdAt" } } }, { $sort: { n: -1 } }, { $limit: 50 }]),
+    ]);
+    const { pages, page: p, from } = clampPage(total, page, per);
+    const items = await DataBuildingActivity.find(filter).sort({ createdAt: -1 }).skip(from).limit(per).lean<Array<{ kind: string; title: string; detail?: string; actor?: string; actorName?: string; count?: number; credits?: number; createdAt?: Date }>>();
+    const kindStat = (ks: string[]) => byKind.filter((k) => ks.includes(k._id)).reduce((o, k) => ({ events: o.events + k.n, count: o.count + (k.count || 0), credits: o.credits + (k.credits || 0) }), { events: 0, count: 0, credits: 0 });
+    const groups = Object.fromEntries(Object.entries(GROUPS).map(([g, ks]) => [g, kindStat(ks)]));
+    const allEvents = byKind.reduce((n, k) => n + k.n, 0);
+    return NextResponse.json({
+      head: !!me.head, total, page: p, pages, per,
+      items: items.map((a) => ({ kind: a.kind, title: a.title, detail: a.detail || "", actor: a.actorName || "", actorEmail: a.actor || "", count: a.count || 0, credits: a.credits || 0, at: iso(a.createdAt) })),
+      groups, allEvents, people: people.map((x) => ({ email: x._id, name: x.name || x._id.split("@")[0], events: x.n, last: iso(x.last) })),
+    });
   }
 
   const universe = await loadUniverse(me, fresh, { only: (p, d) => inScope(scope, p, d), stale: true });
@@ -1331,18 +1359,12 @@ async function handleGet(req: NextRequest) {
     });
   }
 
-  if (view === "activity") {
-    const filter = { companyId: me.companyId, ...seen };
-    const total = await DataBuildingActivity.countDocuments(filter);
-    const { pages, page: p, from } = clampPage(total, page, per);
-    const items = await DataBuildingActivity.find(filter).sort({ createdAt: -1 }).skip(from).limit(per).lean<Array<{ kind: string; title: string; detail?: string; actorName?: string; createdAt?: Date }>>();
+  if (view === "activity_health") {
     const actives = await TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds }, state: "active" }).select("projectId domain").lean<Item[]>();
     const talEntries = actives.map((a) => universe.get(keyOf(a.projectId, a.domain))).filter(Boolean) as UniverseEntry[];
     const gap = (fn: (u: UniverseEntry) => boolean) => talEntries.filter(fn).length;
     return NextResponse.json({
       ...base,
-      total, page: p, pages, per,
-      items: items.map((a) => ({ kind: a.kind, title: a.title, detail: a.detail || "", actor: a.actorName || "", at: iso(a.createdAt) })),
       enrichment: {
         tal: talEntries.length,
         aiScored: talEntries.filter((u) => !!u.extra.aiAt).length,
@@ -1676,7 +1698,7 @@ async function handlePost(req: NextRequest) {
     const include = (body.include || {}) as Record<string, boolean>;
     const withPeople = !!(include.stakeholders || include.emails || include.phones);
     const peopleOf = (r: { projectId: string; domain: string }) => (withPeople ? tal.leadsByKey.get(keyOf(r.projectId, r.domain)) || [] : []);
-    const paid = await chargeExport(me.companyId, me.email, rows.map((r) => ({ domain: r.domain, company: r.name, leads: peopleOf(r).map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: body.partial === true, withLeads: withPeople });
+    const paid = await chargeExport(me.companyId, me.email, rows.map((r) => ({ domain: r.domain, company: r.name, leads: peopleOf(r).map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: body.partial === true, withLeads: withPeople, source: "Target List" });
     if (paid.denied) return paid.denied;
     const leadsByKey = new Map(tal.leadsByKey);
     if (withPeople) rows.forEach((r, i) => leadsByKey.set(keyOf(r.projectId, r.domain), peopleOf(r).filter((_, j) => paid.keepLead[i][j])));

@@ -225,7 +225,7 @@ const BUILD_LEAD_META: Col[] = [{ key: "lead_source", label: "Source" }];
 
 async function buildLeadsCsv(run: RunDoc, actor: string, rows: CsvLead[], accounts: Map<string, CsvAccount>, partial: boolean, fileName: string): Promise<NextResponse> {
   if (rows.length === 0) return bad("There are no leads to export.");
-  const paid = await chargeLeadExport(run.companyId, actor, rows.map(fromBuildLead), { partial });
+  const paid = await chargeLeadExport(run.companyId, actor, rows.map(fromBuildLead), { partial, source: `List: ${run.name}` });
   if (paid.denied) return paid.denied;
   const exportable = paid.skipped ? rows.filter((_, i) => paid.keep[i]) : rows;
   const v = (l: CsvLead, k: string) => String(l.input?.[k] || l.enriched?.[k] || "").trim();
@@ -425,7 +425,7 @@ export async function GET(req: NextRequest) {
       const pick = new Set((sp.get("domains") || "").split(",").map((d) => d.trim()).filter(Boolean));
       const chosen = pick.size ? allAccts.filter((a) => pick.has(a.domain)) : allAccts;
       if (chosen.length === 0) return bad("There are no accounts to export.");
-      const paid = await chargeExport(run.companyId, m.email, chosen.map((a) => ({ domain: a.domain, company: a.name, leads: [] })), { partial: sp.get("partial") === "1" });
+      const paid = await chargeExport(run.companyId, m.email, chosen.map((a) => ({ domain: a.domain, company: a.name, leads: [] })), { partial: sp.get("partial") === "1", source: `List: ${run.name}` });
       if (paid.denied) return paid.denied;
       const exported = chosen.filter((_, i) => paid.keepAccount[i]);
       const custom: Col[] = (run.customFields || []).filter((f) => !ACCOUNT_FIELDS.some((x) => x.key === f.key)).map((f) => ({ key: `c:${f.key}`, label: f.label }));
