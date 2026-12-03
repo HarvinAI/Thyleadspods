@@ -33,6 +33,23 @@ function detectScoreKeys(columns: ColumnConfig[], sampleExtras: Record<string, s
   };
 }
 
+const COMPARED = ["domain", "company", "rootKey", "dnc", "extras", "tags", "leadCount", "leadList", "verified", "junk", "inSheet", "leadDerived", "addedOn"] as const;
+
+function stable(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(stable);
+  if (v && typeof v === "object" && !(v instanceof Date)) return Object.fromEntries(Object.keys(v as Record<string, unknown>).filter((k) => k !== "_id").sort().map((k) => [k, stable((v as Record<string, unknown>)[k])]));
+  return v;
+}
+
+function fingerprint(d: Record<string, unknown>): string {
+  return JSON.stringify({
+    domain: String(d.domain || ""), company: String(d.company || ""), rootKey: String(d.rootKey || ""),
+    dnc: !!d.dnc, verified: !!d.verified, junk: !!d.junk, inSheet: !!d.inSheet, leadDerived: !!d.leadDerived,
+    leadCount: Number(d.leadCount) || 0, addedOn: String(d.addedOn || ""),
+    tags: stable(Array.isArray(d.tags) ? d.tags : []), leadList: stable(Array.isArray(d.leadList) ? d.leadList : []), extras: stable(d.extras || {}),
+  });
+}
+
 async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const snapshot = await AccountsSheet.findOne({ projectId }).lean<{
     rows?: StoredRow[];
@@ -130,14 +147,16 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     };
   });
 
-  if (ops.length > 0) {
+  const existing = await ProjectAccount.find({ projectId }).select(`acctKey ${COMPARED.join(" ")}`).lean<Array<Record<string, unknown> & { acctKey?: string }>>();
+  const stored = new Map(existing.map((e) => [String(e.acctKey || ""), fingerprint(e)]));
+  const changed = ops.filter((o) => stored.get(o.updateOne.filter.acctKey) !== fingerprint(o.updateOne.update.$set));
+  if (changed.length > 0) {
     const BATCH = 1000;
-    for (let i = 0; i < ops.length; i += BATCH) {
-      await ProjectAccount.bulkWrite(ops.slice(i, i + BATCH), { ordered: false });
+    for (let i = 0; i < changed.length; i += BATCH) {
+      await ProjectAccount.bulkWrite(changed.slice(i, i + BATCH), { ordered: false });
     }
   }
   const currentKeys = new Set<string>(rows.map((r) => accountKeyFor(r.domain, r.company)));
-  const existing = await ProjectAccount.find({ projectId }).select("acctKey").lean<{ acctKey?: string }[]>();
   const stale = existing.map((e) => e.acctKey || "").filter((k) => k && !currentKeys.has(k));
   if (stale.length > 0) {
     if (hasMandatory) {

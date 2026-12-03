@@ -11,7 +11,7 @@ import { normalizeDomain, rootKeyFor, groupAccountRows, pickDisplayDomain } from
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { resyncAllSheets, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
-import { runOnce } from "@/lib/background-sync";
+import { runOnceShared } from "@/lib/background-sync";
 
 const ACCT_SYNC_TTL_MS = 60_000;
 const ACCT_LINKS_TTL_MS = 60_000;
@@ -110,7 +110,7 @@ export async function GET(req: NextRequest) {
   const syncError = "";
   const gs = snapshot?.googleSheet;
   if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
-    runOnce(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, () => resyncAllSheets(projectId, actor));
+    runOnceShared(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, () => resyncAllSheets(projectId, actor));
   }
 
   if (!snapshot) {
@@ -158,7 +158,7 @@ export async function GET(req: NextRequest) {
 
     const links: Record<string, LeadRef[]> = snapshot.leadLinks || {};
     if (hasLeadsSheet && isStale) {
-      runOnce(`acct-links:${projectId}`, ACCT_LINKS_TTL_MS, () => buildAccountLeadLinks(projectId));
+      runOnceShared(`acct-links:${projectId}`, ACCT_LINKS_TTL_MS, () => buildAccountLeadLinks(projectId));
     }
     for (const [domain, refs] of Object.entries(links)) {
       leadsByDomain.set(normalizeDomain(domain), Array.isArray(refs) ? refs : []);

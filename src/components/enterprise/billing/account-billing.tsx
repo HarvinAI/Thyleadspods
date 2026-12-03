@@ -1,5 +1,6 @@
 "use client";
 
+import { peekJson, rememberJson } from "@/lib/client-swr";
 import { withBase } from "@/lib/base-path";
 import { money } from "@/lib/billing/currency";
 import { tierOfKey } from "@/lib/enterprise/pricing";
@@ -50,7 +51,7 @@ function methodView(m: Instrument): { mark: React.ReactNode; title: string; sub:
 
 export default function AccountBilling({ actor, fallbackName, initialView = "overview", bare = false }: { actor: string; fallbackName: string; initialView?: "overview" | "plans"; bare?: boolean }) {
   const [view, setView] = useState<"overview" | "plans">(initialView);
-  const [data, setData] = useState<Summary | null>(null);
+  const [data, setData] = useState<Summary | null>(() => (actor ? peekJson<Summary>(`/api/billing?actor=${encodeURIComponent(actor)}`) || null : null));
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
   const [usageTab, setUsageTab] = useState<"credits" | "phone" | "mailboxes">("credits");
@@ -65,12 +66,14 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
   useEffect(() => {
     if (!actor) return;
     let off = false;
-    fetch(`/api/billing?actor=${encodeURIComponent(actor)}`, { cache: "no-store" })
+    const url = `/api/billing?actor=${encodeURIComponent(actor)}`;
+    fetch(url, { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (off) return;
         if (!r.ok) { setError(j.error || "Couldn't load billing details. Refresh the page to try again."); return; }
         setError("");
+        rememberJson(url, j);
         setData(j as Summary);
       })
       .catch(() => { if (!off) setError("Couldn't load billing details. Refresh the page to try again."); });

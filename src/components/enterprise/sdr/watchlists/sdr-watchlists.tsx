@@ -1,5 +1,6 @@
 "use client";
 
+import { peekJson, rememberJson } from "@/lib/client-swr";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Copy, ExternalLink, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
@@ -40,14 +41,16 @@ export default function SdrWatchlists() {
 
   const load = useCallback(async () => {
     if (!actor) return;
-    setLoading(true);
+    const url = `/api/sdr/watchlists?actor=${encodeURIComponent(actor)}&page=${page}&limit=${limit}&sort=${sort}&dir=${dir}`;
+    const apply = (j: { watchlists?: Row[]; total?: number; demo?: boolean }) => { setRows(j.watchlists || []); setTotal(Number(j.total) || 0); setDemo(!!j.demo); };
+    const hit = peekJson<{ watchlists?: Row[]; total?: number; demo?: boolean }>(url);
+    if (hit) { apply(hit); setLoading(false); } else setLoading(true);
     try {
-      const r = await fetch(`/api/sdr/watchlists?actor=${encodeURIComponent(actor)}&page=${page}&limit=${limit}&sort=${sort}&dir=${dir}`, { cache: "no-store" });
+      const r = await fetch(url, { cache: "no-store" });
       if (!r.ok) throw new Error(await readError(r, "Couldn't load your watchlists. Try again."));
       const j = await r.json();
-      setRows(j.watchlists || []);
-      setTotal(Number(j.total) || 0);
-      setDemo(!!j.demo);
+      rememberJson(url, j);
+      apply(j);
     } catch (e) {
       toast(false, e instanceof Error ? e.message : "Couldn't load your watchlists. Try again.");
     } finally {

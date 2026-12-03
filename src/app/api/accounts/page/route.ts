@@ -16,7 +16,7 @@ import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { isDemoProject, demoAccountsList, demoAccountItems, demoWatchlistDomains } from "@/lib/thyleads/demo-data";
 import { resyncAllSheets, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
-import { runOnce, isRunning } from "@/lib/background-sync";
+import { runOnceShared, isRunning } from "@/lib/background-sync";
 import { clientOwnsProject } from "@/lib/agencies/portal-access";
 import ClientCampaign from "@/lib/models/client-campaign";
 
@@ -131,7 +131,7 @@ export async function GET(req: NextRequest) {
       .lean<{ googleSheet?: { spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string }; updatedAt?: Date | null; leadsMappedAt?: Date | null }>();
     const gs = sheetMeta?.googleSheet;
     if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
-      runOnce(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, async () => {
+      runOnceShared(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, async () => {
         try {
           await resyncAllSheets(projectId, actor);
           await buildAccountLeadLinks(projectId);
@@ -141,7 +141,7 @@ export async function GET(req: NextRequest) {
         }
       });
     } else if (await linksStale(projectId, sheetMeta)) {
-      runOnce(`acct-links:${projectId}`, ACCT_SYNC_TTL_MS, async () => {
+      runOnceShared(`acct-links:${projectId}`, ACCT_SYNC_TTL_MS, async () => {
         try {
           await buildAccountLeadLinks(projectId);
           await rebuildProjectAccounts(projectId);

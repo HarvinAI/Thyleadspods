@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: projectRoot,
   turbopack: { root: projectRoot },
+  experimental: { staleTimes: { dynamic: 180, static: 600 } },
   // puppeteer* are required DYNAMICALLY inside the tech-scan browser fallback, so Next's
   // tracer cannot see them — keep them external and force them into the standalone
   // output, otherwise the fallback silently fails in the container.

@@ -1,5 +1,8 @@
 "use client";
 
+import { peekJson, rememberJson } from "@/lib/client-swr";
+
+type IntelResp = Awaited<ReturnType<Response["json"]>>;
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -94,16 +97,13 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
 
   const load = useCallback(async (manual = false) => {
     if (!actor) return;
-    setLoading(true);
-    try {
-      const p = new URLSearchParams({ actor, days: String(days), tab, q: qd, sort, dir, all: "1" });
-      if (industry !== ALL_I) p.set("industry", industry);
-      if (location !== ALL_L) p.set("location", location);
-      if (fDomain) p.set("domain", fDomain);
-      if (fCompany) p.set("company", fCompany);
-      const r = await fetch(`/api/sdr/intelligence?${p.toString()}`, { cache: "no-store" });
-      if (!r.ok) throw new Error(await readError(r, "Couldn't load Account Intelligence. Try again."));
-      const j = await r.json();
+    const p = new URLSearchParams({ actor, days: String(days), tab, q: qd, sort, dir, all: "1" });
+    if (industry !== ALL_I) p.set("industry", industry);
+    if (location !== ALL_L) p.set("location", location);
+    if (fDomain) p.set("domain", fDomain);
+    if (fCompany) p.set("company", fCompany);
+    const url = `/api/sdr/intelligence?${p.toString()}`;
+    const apply = (j: IntelResp) => {
       setStats(j.stats);
       setNews(j.topNews || []);
       setMix(j.mix || []);
@@ -112,6 +112,15 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
       setFacets(j.facets || { industries: [], locations: [] });
       setDemo(!!j.demo);
       setCollectedAt(j.lastUpdated || null);
+    };
+    const hit = manual ? undefined : peekJson<IntelResp>(url);
+    if (hit) { apply(hit); setLoading(false); } else setLoading(true);
+    try {
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) throw new Error(await readError(r, "Couldn't load Account Intelligence. Try again."));
+      const j = await r.json();
+      rememberJson(url, j);
+      apply(j);
       setFetchedAt(new Date());
       if (manual) toast(true, "Signals refreshed.");
     } catch (e) {

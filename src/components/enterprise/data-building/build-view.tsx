@@ -431,10 +431,10 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             </button>
           )}
           <div className="ml-auto flex items-center gap-2 text-[12px] text-slate-500">
-            {filter !== "leads" && canScore && unscored > 0 && (
+            {filter !== "leads" && canScore && unscored > 0 && unscored >= (c?.all || 0) && !(run.counts.scored > 0) && (
               <Btn onClick={() => void scoreAccounts(null)} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
                 title="Give every unscored account in this list a 0–100 fit score and the reason it fits.">
-                Score all · {creditsLabel(scoringCredits(unscored))}
+                Score
               </Btn>
             )}
             {filter !== "leads" && (

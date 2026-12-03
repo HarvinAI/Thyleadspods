@@ -1,3 +1,5 @@
+import { getRedis } from "@/lib/redis";
+
 const LAST_RUN = new Map<string, number>();
 const RUNNING = new Set<string>();
 
@@ -37,6 +39,25 @@ export function runOnce(key: string, ttlMs: number, task: () => Promise<unknown>
     try {
       await task();
       LAST_RUN.set(key, Date.now());
+    } catch {
+    } finally {
+      RUNNING.delete(key);
+    }
+  })();
+  return true;
+}
+
+export function runOnceShared(key: string, ttlMs: number, task: () => Promise<unknown>): boolean {
+  if (RUNNING.has(key) || !staleAfter(LAST_RUN.get(key), ttlMs)) return false;
+  const r = getRedis();
+  if (!r) return runOnce(key, ttlMs, task);
+  RUNNING.add(key);
+  void (async () => {
+    try {
+      const got = await r.set(`once:${key}`, "1", "PX", ttlMs, "NX").catch(() => "OK");
+      LAST_RUN.set(key, Date.now());
+      if (got !== "OK") return;
+      await task();
     } catch {
     } finally {
       RUNNING.delete(key);

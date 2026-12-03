@@ -29,13 +29,17 @@ function projectIdFor(companyId: string, email: string): string {
   return companyId ? `${companyId}__${local}` : "";
 }
 
+type TeamState = { sdrs: TeamSdr[]; loading: boolean; real: boolean; company: string };
+const TEAM_CACHE = new Map<string, TeamState>();
+
 export function useTeam(): { sdrs: TeamSdr[]; loading: boolean; real: boolean; company: string; demo: boolean } {
   const { user } = useAuth();
   const demo = isDemoCompanyUser(user);
   const padded = isDemoLogin(user?.email);
-  const [state, setState] = useState<{ sdrs: TeamSdr[]; loading: boolean; real: boolean; company: string }>({
+  const [state, setState] = useState<TeamState>(() => TEAM_CACHE.get(user?.email || "") || {
     sdrs: [], loading: true, real: false, company: "",
   });
+  useEffect(() => { if (user?.email && !state.loading) TEAM_CACHE.set(user.email, state); }, [state, user?.email]);
   useEffect(() => {
     if (!user?.email) return;
     let cancelled = false;
