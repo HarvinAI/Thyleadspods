@@ -75,7 +75,7 @@ export function summary(run: Run) {
     meta: [run.journey === "enrich" ? "Enriched data" : "From scratch", run.workspace, `${fmtAgo(run.createdAt)}${run.actorName ? ` by ${run.actorName}` : ""}`].filter(Boolean).join(" · "),
     stats: [
       { label: "Companies", value: run.counts.resultAccounts || 0, accent: false },
-      { label: "People", value: run.counts.leadsFound || 0, accent: false },
+      { label: "People", value: Math.max(run.counts.resultLeads || 0, run.counts.leadsFound || 0, run.counts.uploadedLeads || 0), accent: false },
       { label: "In Target List", value: run.addedToTal || 0, accent: true },
     ],
   };
