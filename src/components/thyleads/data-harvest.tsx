@@ -8,6 +8,7 @@ import TechFinderPanel from "@/components/thyleads/tech-finder-panel";
 import CorpLinksPanel from "@/components/thyleads/corp-links-panel";
 import WorkforcePanel from "@/components/thyleads/workforce-panel";
 import WorkforceSweepPanel from "@/components/thyleads/workforce-sweep-panel";
+import DataCleanButton from "@/components/thyleads/data-clean";
 
 type Filters = { company?: { industry?: { include?: string[] }; keywords?: { include?: string[] }; hq?: { country_code?: string[] } } };
 type Job = {
@@ -153,6 +154,7 @@ export default function DataHarvest() {
           <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Data Harvest</h1>
           <p className="text-[12px] text-slate-500">Pulls companies by category from Blitz into the master companies database. Each company costs 1 Blitz record. Each category is searched in {data.slices} slices (company size × sales region), and any slice still over Blitz&apos;s 50,000-per-search limit is split further (industry, founded year, employee count).</p>
         </div>
+        <DataCleanButton actor={actor} />
         {jobs.length > 0 && (
           <div className="flex items-center gap-3">
             <span className={`inline-flex items-center gap-1.5 text-[12.5px] font-semibold ${live ? "text-blue-700" : "text-slate-500"}`}>

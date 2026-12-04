@@ -2,6 +2,7 @@ import { harvestDbConfigured } from "@/lib/harvest-db";
 import { masterCompanies } from "@/lib/models/master-company";
 import { harvestJobs } from "@/lib/models/harvest-job";
 import { normalizeDomain } from "@/lib/accounts-domain";
+import { movedLinkedinUrls } from "@/lib/enterprise/data-clean";
 import { categoryRootSlices, categorySliceFilters, categorySliceLabel, nextCategorySlice, splitCategorySlice, type CategorySlice } from "@/lib/enterprise/category-harvest";
 import { COUNTRY_CAP, DEFAULT_COUNTRY_DAILY_CAP, MAX_COUNTRY_TARGET, nextSlice, rootSlice, sliceFilters as countrySliceFilters, sliceLabel as countrySliceLabel, splitSlice, type CountrySlice } from "@/lib/enterprise/country-harvest";
 
@@ -97,13 +98,16 @@ export function canonicalLinkedin(url: string): string {
 const txt = (v: unknown, max = 500) => String(v ?? "").trim().slice(0, max);
 const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-export async function storeCompanies(rows: BlitzCompany[], category: string): Promise<{ upserted: number; skipped: number }> {
+// Companies moved out by Clean data (non_relevent_accounts) are skipped and returned in `excluded`, so they aren't
+// added back; `skipped` counts them together with rows without a LinkedIn URL.
+export async function storeCompanies(rows: BlitzCompany[], category: string): Promise<{ upserted: number; skipped: number; excluded: Set<string> }> {
   const now = new Date();
   const ops: Array<Record<string, unknown>> = [];
   let skipped = 0;
+  const excluded = await movedLinkedinUrls(rows.map((c) => canonicalLinkedin(c.linkedin_url || "")).filter(Boolean));
   for (const c of rows) {
     const linkedinUrl = canonicalLinkedin(c.linkedin_url || "");
-    if (!linkedinUrl) { skipped += 1; continue; }
+    if (!linkedinUrl || excluded.has(linkedinUrl)) { skipped += 1; continue; }
     const hq = c.hq || {};
     ops.push({
       updateOne: {
@@ -124,10 +128,10 @@ export async function storeCompanies(rows: BlitzCompany[], category: string): Pr
       },
     });
   }
-  if (ops.length === 0) return { upserted: 0, skipped };
+  if (ops.length === 0) return { upserted: 0, skipped, excluded };
   const MasterCompany = await masterCompanies();
   const res = await MasterCompany.bulkWrite(ops as Parameters<typeof MasterCompany.bulkWrite>[0], { ordered: false });
-  return { upserted: res.upsertedCount || 0, skipped };
+  return { upserted: res.upsertedCount || 0, skipped, excluded };
 }
 
 type JobDoc = {

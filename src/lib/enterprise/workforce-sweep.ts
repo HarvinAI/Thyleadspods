@@ -400,13 +400,15 @@ async function searchStep(st: SweepState, room: number, band: number): Promise<n
 
   const rows = (json.results || []) as Row[];
   const before = rows.length;
-  const { upserted, skipped } = await storeCompanies(json.results || [], `workforce_sweep_${st.country}`);
+  const { upserted, skipped, excluded } = await storeCompanies(json.results || [], `workforce_sweep_${st.country}`);
   const searchUsed = typeof json.fair_usage?.records_used === "number" ? json.fair_usage.records_used : before;
-  const items = rows.map((r) => ({ url: canonicalLinkedin(r.linkedin_url || ""), hq: String(r.hq?.country_code || st.country).toUpperCase() })).filter((x) => x.url);
+  // Companies moved out by Clean data aren't saved, so their workforce isn't fetched either.
+  const linked = rows.map((r) => ({ url: canonicalLinkedin(r.linkedin_url || ""), hq: String(r.hq?.country_code || st.country).toUpperCase() })).filter((x) => x.url);
+  const items = linked.filter((x) => !excluded.has(x.url));
   const wf = await workforceFor(items, st, Math.max(0, room - searchUsed));
 
   const set: Record<string, unknown> = { phase: "search" };
-  const inc: Record<string, number> = { "counts.companies": before, "counts.inserted": upserted, "counts.updated": Math.max(0, before - upserted - skipped), "counts.noLinkedin": before - items.length };
+  const inc: Record<string, number> = { "counts.companies": before, "counts.inserted": upserted, "counts.updated": Math.max(0, before - upserted - skipped), "counts.noLinkedin": before - linked.length };
   const push: SweepSlice[] = [];
   if (counting) {
     const total = typeof json.total_results === "number" ? json.total_results : before;
