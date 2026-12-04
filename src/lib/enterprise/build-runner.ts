@@ -8,6 +8,7 @@ import EnterpriseCompany from "@/lib/models/enterprise-company";
 import DataBuildingActivity from "@/lib/models/data-building-activity";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
+import { blitzFindLeads, blitzLeadsReady } from "@/lib/enterprise/blitz-leads";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
 import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
@@ -182,7 +183,7 @@ function pickLeads(run: Run, contacts: LeadgenContact[], titles: string[], cap: 
 }
 
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string; sellsTo?: string; companyName?: string; domain?: string };
-type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "phones" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean; columns?: string[] };
+type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "phones" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean; via?: "blitz"; columns?: string[] };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
   id: string; companyId: string; projectId: string; actor: string; actorName: string; journey: "enrich" | "generate"; name: string; profileId: string;
@@ -1046,7 +1047,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
   const wantTitles = run.icp?.titles || [];
   const cap = leadsPerAccount(run.icp);
   const prior = new Map<string, { n: number; filled: Set<number> }>();
-  if (t.kind === "leads" && t.relaxed) {
+  if (t.kind === "leads" && (t.relaxed || t.via === "blitz")) {
     const have = await BuildLead.find({ runId: run.id, source: "found", accountDomain: { $in: t.domains } }).select("accountDomain input.job_title enriched.job_title").lean<Array<{ accountDomain: string; input?: { job_title?: string }; enriched?: { job_title?: string } }>>();
     for (const l of have) {
       const e = prior.get(l.accountDomain) || { n: 0, filled: new Set<number>() };
@@ -1067,7 +1068,9 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
       if (c.company_linkedin && !a.input.company_linkedin_url && !a.enriched.company_linkedin_url) a.enriched.company_linkedin_url = String(c.company_linkedin);
     }
     const before = prior.get(d) || { n: 0, filled: new Set<number>() };
-    const { picked, missing } = pickLeads(run, c.contacts || [], wantTitles, Math.max(0, cap - before.n), before.filled, !(t.kind === "leads" && t.relaxed));
+    const { picked, missing } = t.via === "blitz"
+      ? { picked: (c.contacts || []).slice(0, Math.max(0, cap - before.n)), missing: [] as number[] }
+      : pickLeads(run, c.contacts || [], wantTitles, Math.max(0, cap - before.n), before.filled, !(t.kind === "leads" && t.relaxed));
     for (const p of picked) {
       const l = contactLead(d, a.name || a.input.company_name || "", p);
       if (l) found.push(l);
@@ -1266,6 +1269,37 @@ async function finish(run: Run) {
   }).catch(() => null);
 }
 
+async function blitzLeadTask(run: Run, t: Task): Promise<void> {
+  const keep = await affordable(run, t);
+  if (!keep) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; return; }
+  t.domains = keep;
+  if (!(await stillLive(run.id))) return;
+  t.status = "running"; t.startedAt = t.startedAt || new Date(); t.attempts += 1; t.via = "blitz";
+  const cap = leadsPerAccount(run.icp);
+  try {
+    const accts = await loadAccts(run.id, t.domains);
+    const have = await BuildLead.aggregate<{ _id: string; n: number }>([{ $match: { runId: run.id, source: "found", accountDomain: { $in: t.domains } } }, { $group: { _id: "$accountDomain", n: { $sum: 1 } } }]);
+    const count = new Map(have.map((h) => [h._id, h.n]));
+    const companies = accts.filter((a) => !isJunkDomain(a.domain)).map((a) => ({
+      domain: a.domain,
+      name: a.name || String(a.input.company_name || "") || a.domain,
+      linkedin: String(a.enriched.company_linkedin_url || a.input.company_linkedin_url || ""),
+      need: Math.max(0, cap - (count.get(a.domain) || 0)),
+    }));
+    const titles = Array.from(new Set((run.icp.titles?.length ? run.icp.titles : ["CEO"]).map(cleanTitle).filter(Boolean))).slice(0, 20);
+    const rows = await blitzFindLeads(companies, { titles, fallbacks: run.icp.fallbacks || {}, locations: run.icp.leadLocations || [], cap }, (n) => {
+      t.progress = `Finding contacts at ${n} of ${companies.length} companies…`;
+      void BuildRun.updateOne({ id: run.id, "tasks.id": t.id }, { $set: { "tasks.$.progress": t.progress, lastBackendAt: new Date() } }).catch(() => undefined);
+    });
+    await applyResults(run, t, rows, []);
+    t.status = "done"; t.progress = ""; t.endedAt = new Date();
+  } catch (e) {
+    t.progress = "";
+    if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); t.error = e instanceof Error ? e.message : String(e); run.errors.push(`leads: ${t.error}`); }
+    else t.status = "pending";
+  }
+}
+
 async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
   if (t.kind === "extras" || t.kind === "lead_extras" || t.kind === "emails" || t.kind === "phones" || t.kind === "profiles" || t.kind === "company_profiles") {
     if (t.kind === "extras" && !(await affordable(run, t))) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; return; }
@@ -1282,6 +1316,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     t.endedAt = t.status === "done" || t.status === "error" ? new Date() : null;
     return;
   }
+  if (t.status === "pending" && t.kind === "leads" && blitzLeadsReady()) return blitzLeadTask(run, t);
   if (t.status === "pending") {
     if (t.kind === "fresh" && lookalikeOf(run)) return lookalikeBatch(run, t, companyName);
     const keep = await affordable(run, t);
