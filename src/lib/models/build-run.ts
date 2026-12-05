@@ -22,6 +22,7 @@ const TaskSchema = new Schema({
   endedAt: { type: Date, default: null },
   relaxed: { type: Boolean, default: false },
   via: { type: String, default: undefined },
+  movedAt: { type: Date, default: null },
   columns: { type: [String], default: undefined },
 }, { _id: false });
 

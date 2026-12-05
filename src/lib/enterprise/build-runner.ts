@@ -183,7 +183,7 @@ function pickLeads(run: Run, contacts: LeadgenContact[], titles: string[], cap: 
 }
 
 type Ctx = { overview?: string; products?: string; won?: string; lost?: string; clients?: string; dnc?: string; leadTargets?: string; topTitles?: string; seniority?: string; leadRegions?: string; leadAvoid?: string; pitch?: string; sellsTo?: string; companyName?: string; domain?: string };
-type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "phones" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean; via?: "blitz"; columns?: string[] };
+type Task = { id: string; kind: "score" | "leads" | "fresh" | "linkedin" | "extras" | "lead_extras" | "emails" | "phones" | "profiles" | "company_profiles" | "mau"; domains: string[]; jobId: string; status: "pending" | "running" | "done" | "error"; attempts: number; progress: string; error: string; startedAt: Date | null; endedAt: Date | null; relaxed?: boolean; via?: "blitz"; movedAt?: Date | null; columns?: string[] };
 type Stage = { key: StageKey; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: Date | null; endedAt: Date | null };
 type Run = {
   id: string; companyId: string; projectId: string; actor: string; actorName: string; journey: "enrich" | "generate"; name: string; profileId: string;
@@ -637,6 +637,7 @@ async function queueProfiles(run: Run): Promise<number> {
 const IN_PROCESS = new Set<Task["kind"]>(["extras", "lead_extras", "emails", "phones", "profiles", "company_profiles"]);
 const PARALLEL: Partial<Record<Task["kind"], number>> = { extras: 10, lead_extras: 10, emails: 5, phones: 5, profiles: 4, company_profiles: 4 };
 const LEASE_MS = 90_000;
+const STALL_MS = 45 * 60_000;
 
 async function pool<T>(list: T[], n: number, fn: (x: T) => Promise<void>) {
   for (let i = 0; i < list.length; i += n) await Promise.all(list.slice(i, i + n).map(fn));
@@ -1333,7 +1334,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
       if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`${t.kind}: ${r.error}`); }
       return;
     }
-    t.jobId = r.jobId; t.status = "running"; t.startedAt = new Date(); t.progress = "Queued";
+    t.jobId = r.jobId; t.status = "running"; t.startedAt = new Date(); t.movedAt = new Date(); t.progress = "Queued";
     await BuildRun.updateOne({ id: run.id }, { $set: { lastBackendAt: new Date() } });
     return;
   }
@@ -1344,7 +1345,17 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
     return;
   }
   if (!st.ok || !st.json) { t.progress = "Waiting for the enrichment service"; return; }
-  if (st.json.status === "processing") { const msg = st.json.progress_message || "Working"; t.progress = t.kind === "score" && run.journey !== "generate" && !run.scoring ? msg.replace(/Scoring/g, "Researching").replace(/scoring/g, "researching") : msg; return; }
+  if (st.json.status === "processing") {
+    const msg = st.json.progress_message || "Working";
+    const shown = t.kind === "score" && run.journey !== "generate" && !run.scoring ? msg.replace(/Scoring/g, "Researching").replace(/scoring/g, "researching") : msg;
+    if (shown !== t.progress || !t.movedAt) t.movedAt = new Date();
+    t.progress = shown;
+    if (Date.now() - new Date(t.movedAt || t.startedAt || Date.now()).getTime() > STALL_MS) {
+      t.status = "pending"; t.jobId = ""; t.progress = "Restarting"; t.movedAt = null;
+      if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); t.error = "the enrichment service stopped responding"; run.errors.push(`${t.kind}: ${t.error}`); }
+    }
+    return;
+  }
   const res = await jobResults(t.jobId);
   if (!res.ok || !res.json) { t.progress = "Fetching results"; return; }
   if (res.json.status === "error") {
