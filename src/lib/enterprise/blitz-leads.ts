@@ -26,22 +26,11 @@ async function post<T>(path: string, body: Record<string, unknown>, ms = 20_000)
 
 type Person = { full_name?: string; first_name?: string; last_name?: string; linkedin_url?: string; headline?: string; experiences?: Array<{ job_title?: string; job_is_current?: boolean }> };
 
-const FUNCTIONS: Array<[RegExp, string]> = [
-  [/\b(financ\w*|accounts?|accounting|accountant|controller|cfo|treasur\w*|tax|audit\w*|fp&a)\b/i, "Finance & Accounting"],
-  [/\b(sales|business development|bdm|bdr|sdr|revenue|account executive|partnerships?)\b/i, "Sales & Business Development"],
-  [/\b(marketing|growth|brand|cmo|demand gen\w*|communications?|pr)\b/i, "Advertising & Marketing"],
-  [/\b(hr|human resources?|people|talent|recruit\w*|chro)\b/i, "Human Resources"],
-  [/\b(it|information technology|cio|infrastructure|security|ciso)\b/i, "Information Technology"],
-  [/\b(engineering|engineer|cto|developer|software)\b/i, "Engineering"],
-  [/\b(operations?|coo)\b/i, "Operations"],
-  [/\b(procurement|purchas\w*|sourcing)\b/i, "Purchasing"],
-  [/\b(supply chain|logistics|warehouse)\b/i, "Supply Chain & Logistics"],
-  [/\b(legal|counsel|compliance)\b/i, "Legal"],
-  [/\b(customer success|customer service|support|client services?)\b/i, "Customer/Client Service"],
-];
+const norm = (v: string) => ` ${String(v || "").toLowerCase().replace(/vice president/g, "vp").replace(/\bof\b/g, " ").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim()} `;
 
-function functionsFor(titles: string[]): Array<[RegExp, string]> {
-  return FUNCTIONS.filter(([rx]) => titles.some((t) => rx.test(t)));
+export function titleMatches(title: string, wanted: string[]): boolean {
+  const t = norm(title);
+  return wanted.some((w) => norm(w).trim() && t.includes(norm(w)));
 }
 
 function uniq(list: string[], max = 50): string[] {
@@ -79,27 +68,30 @@ async function searchCompany(li: string, q: BlitzLeadQuery, need: number): Promi
   const cascade = [exact, wider].filter((x) => x.length).map(tier);
   const out: LeadgenContact[] = [];
   const seen = new Set<string>();
-  const add = (p: Person, level: string) => {
+  const add = (p: Person) => {
+    const title = titleOf(p);
+    const level = titleMatches(title, exact) ? "exact" : titleMatches(title, wider) ? "fallback" : "";
+    if (!level) return;
     const linkedin = String(p.linkedin_url || "").trim();
     const name = nameOf(p);
     const k = (linkedin || name).toLowerCase();
-    if (!k || seen.has(k) || out.length >= need) return;
+    if (!k || seen.has(k)) return;
     seen.add(k);
-    out.push({ name, title: titleOf(p), linkedin_url: linkedin, matched_tier: level, persona_rank: out.length + 1, match_type: "blitz" });
+    out.push({ name, title, linkedin_url: linkedin, matched_tier: level, persona_rank: 0, match_type: "blitz" });
   };
   if (cascade.length) {
-    const r = await post<{ results?: Array<{ icp?: number; person?: Person }> }>("/search/waterfall-icp-keyword", { company_linkedin_url: li, cascade, max_results: Math.min(100, need) });
-    for (const x of r.json?.results || []) if (x.person) add(x.person, x.icp === 1 ? "exact" : "fallback");
+    const r = await post<{ results?: Array<{ person?: Person }> }>("/search/waterfall-icp-keyword", { company_linkedin_url: li, cascade, max_results: Math.min(100, need * 3) });
+    for (const x of r.json?.results || []) if (x.person) add(x.person);
   }
-  const fns = functionsFor([...exact, ...wider]);
-  if (out.length < need && fns.length) {
-    const r = await post<{ results?: Person[] }>("/search/employee-finder", {
-      company_linkedin_url: li, job_function: fns.map(([, fn]) => fn), job_level: ["C-Team", "VP", "Director", "Manager"],
-      job_title: { include: [], exclude: NOISE }, ...(countries.length ? { country_code: countries } : {}), max_results: Math.min(50, need * 2), page: 1,
-    });
-    for (const p of r.json?.results || []) if (fns.some(([rx]) => rx.test(titleOf(p)))) add(p, "department");
-  }
-  return out;
+  const rank = (c: LeadgenContact) => {
+    const i = exact.findIndex((t) => titleMatches(c.title || "", [t]));
+    if (i >= 0) return i;
+    const j = exact.findIndex((t) => titleMatches(c.title || "", q.fallbacks?.[t] || []));
+    return j >= 0 ? exact.length + j : exact.length * 2;
+  };
+  const picked = out.sort((a, b) => rank(a) - rank(b)).slice(0, need);
+  picked.forEach((c, i) => { c.persona_rank = i + 1; });
+  return picked;
 }
 
 export async function blitzFindLeads(companies: Array<{ domain: string; name: string; linkedin?: string; need: number }>, q: BlitzLeadQuery, onProgress?: (done: number) => void): Promise<LeadgenCompany[]> {
