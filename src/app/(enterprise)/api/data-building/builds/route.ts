@@ -31,6 +31,7 @@ import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/ti
 import { ensurePoolProject, ensureSdrProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, accountFilterQuery, placeOf, stateOf, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
+import { LIST_EXCLUDED } from "@/lib/enterprise/exclusions";
 
 const lookalikeIn = (v: unknown): { domain: string; name: string; terms: string[] } | null => {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
@@ -404,7 +405,7 @@ export async function GET(req: NextRequest) {
     if (filter === "low") { base.passed = { $ne: true }; base.score = { $lt: 40 }; }
     if (filter === "not_relevant") { base.passed = { $ne: true }; base.score = { $lt: 20 }; }
     if (filter === "review") base.score = null;
-    if (filter === "excluded") base.excluded = { $ne: "" };
+    if (filter === "excluded") base.excluded = { $in: LIST_EXCLUDED };
     else base.excluded = "";
     if (filter === "pending") base.addedToTal = false;
     if (filter === "leads") and.push({ domain: { $in: leadDomains || [] } });
@@ -498,7 +499,7 @@ export async function GET(req: NextRequest) {
           low: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $lt: ["$score", 40] }] }, 1, 0] } },
           notRelevant: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $lt: ["$score", 20] }] }, 1, 0] } },
           review: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$scored"] }] }, 1, 0] } },
-          excluded: { $sum: { $cond: [{ $ne: ["$excluded", ""] }, 1, 0] } },
+          excluded: { $sum: { $cond: [{ $in: ["$excluded", LIST_EXCLUDED] }, 1, 0] } },
           added: { $sum: { $cond: ["$addedToTal", 1, 0] } },
         } },
       ]),

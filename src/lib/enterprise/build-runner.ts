@@ -21,7 +21,7 @@ import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { gemini, geminiReady } from "@/lib/enterprise/gemini";
 import { rangeOf, type NumKind } from "@/lib/enterprise/account-filters";
 import { seniorLadder, titleSlot, type TitleSlot } from "@/lib/enterprise/title-match";
-import { loadExclusions } from "@/lib/enterprise/exclusions";
+import { LIST_EXCLUDED, loadExclusions } from "@/lib/enterprise/exclusions";
 import { detectTechnologies } from "@/lib/techscan";
 import { blitzCompany, blitzPerson, blitzReady } from "@/lib/enterprise/blitz";
 import { findLookalikes } from "@/lib/search/lookalike";
@@ -1176,7 +1176,7 @@ async function applyExclusions(run: Run) {
         : dncDomains.has(a.domain) || dncNames.has(nk) ? "Do Not Contact"
           : lists.reasonFor({ domain: a.domain, name: a.name || f("company_name"), industry: f("industry"), country: f("country") || f("location"), employees: f("employee_count"), revenue: f("annual_revenue") })
             || (run.journey === "generate" ? outOfRange(run.icp, a, run.context?.sellsTo) : "");
-    if (reason) { ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason, ...(/outside your Target Profile|does not match your Company Profile/.test(reason) ? { passed: false } : {}) } } } }); n += 1; }
+    if (reason) { if (LIST_EXCLUDED.includes(reason)) n += 1; ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason, ...(/outside your Target Profile|does not match your Company Profile/.test(reason) ? { passed: false } : {}) } } } }); }
   }
   if (ops.length) await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
   run.counts.excluded = n;
@@ -1240,7 +1240,7 @@ async function finish(run: Run) {
     BuildAccount.countDocuments({ runId: run.id, excluded: "" }),
     BuildLead.countDocuments({ runId: run.id }),
     BuildLead.countDocuments({ runId: run.id, source: "found" }),
-    BuildAccount.countDocuments({ runId: run.id, excluded: { $ne: "" } }),
+    BuildAccount.countDocuments({ runId: run.id, excluded: { $in: LIST_EXCLUDED } }),
   ]);
   run.counts.resultAccounts = accounts;
   run.counts.resultLeads = leads;
