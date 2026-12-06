@@ -2,7 +2,7 @@
   "name": "harvin-extension",
   "private": true,
   "scripts": {
-    "check": "node preflight.mjs && npx --yes eslint@9 popup.js",
+    "check": "node preflight.mjs && npx --yes eslint@9 panel.js background.js",
     "build": "npm run check && node build.mjs"
   }
 }

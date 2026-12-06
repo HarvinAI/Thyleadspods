@@ -118,3 +118,110 @@ export async function blitzCompany(domain: string, linkedinUrl?: string): Promis
   if (!j?.found || !j.company) return null;
   return { ...companyFields(j.company), company_linkedin_url: li };
 }
+
+type RawExp = Exp & { company_linkedin_url?: string; company_domain?: string | null; company_website?: string; job_description?: string | null; job_duration_months?: number | null; job_contract_type?: string | null; job_work_arrangement?: string | null; job_location?: Loc | null };
+type RawPerson = Omit<Person, "experiences" | "education" | "location"> & {
+  first_name?: string; last_name?: string; full_name?: string; name?: string; about_me?: string | null; linkedin_url?: string;
+  location?: Loc & { continent?: string | null; postal_code?: string | null; street_address?: string | null };
+  experiences?: RawExp[]; education?: Array<{ school_name?: string; degree?: string; start_date?: string | null; end_date?: string | null }>;
+};
+type RawCompany = Company & { linkedin_url?: string; website?: string; hq?: { city?: string; state?: string; country_name?: string; region?: string; continent?: string }; mx?: Array<{ priority?: number; host?: string }> };
+
+export type BlitzJob = { company: string; title: string; companyLinkedin: string; domain: string; description: string; start: string; end: string; current: boolean; months: number; contract: string; arrangement: string; location: string };
+export type BlitzCompanyProfile = { name: string; linkedin: string; about: string; specialties: string[]; industry: string; type: string; size: string; revenue: string; employeesOnLinkedin: number; followers: number; founded: number; hq: string; region: string; domain: string; website: string; emailProvider: string };
+export type BlitzProfile = {
+  first: string; last: string; name: string; headline: string; about: string; linkedin: string; location: string; continent: string; connections: number; photo: string;
+  jobs: BlitzJob[]; education: Array<{ school: string; degree: string; start: string; end: string }>; skills: string[]; certifications: string[];
+  company: BlitzCompanyProfile | null;
+};
+
+const placeOf = (l?: Loc | null) => (l ? [l.city, l.state_code, l.country_code ? countryName(l.country_code) : ""].filter(Boolean).join(", ") : "");
+const words = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
+
+function mailProvider(mx?: Array<{ host?: string }>): string {
+  const hosts = (mx || []).map((m) => String(m.host || "").toLowerCase()).join(" ");
+  if (!hosts) return "";
+  if (/google|googlemail/.test(hosts)) return "Google Workspace";
+  if (/outlook|microsoft/.test(hosts)) return "Microsoft 365";
+  if (/zoho/.test(hosts)) return "Zoho Mail";
+  if (/pphosted|proofpoint/.test(hosts)) return "Proofpoint";
+  if (/mimecast/.test(hosts)) return "Mimecast";
+  if (/secureserver/.test(hosts)) return "GoDaddy";
+  return String((mx || [])[0]?.host || "");
+}
+
+function cleanCompany(c: RawCompany, li: string): BlitzCompanyProfile {
+  return {
+    name: words(c.name), linkedin: words(c.linkedin_url || li), about: words(c.about),
+    specialties: (Array.isArray(c.specialties) ? c.specialties : String(c.specialties || "").split(",")).map(words).filter(Boolean),
+    industry: words(c.industry), type: words(c.type), size: words(c.size), revenue: words(c.revenue_range),
+    employeesOnLinkedin: Number(c.employees_on_linkedin) || 0, followers: Number(c.followers) || 0, founded: Number(c.founded_year) || 0,
+    hq: [c.hq?.city, c.hq?.state, c.hq?.country_name].filter(Boolean).join(", "), region: words(c.hq?.region),
+    domain: normalizeDomain(String(c.domain || c.website || "")), website: words(c.website), emailProvider: mailProvider(c.mx),
+  };
+}
+
+const PROFILE_TTL = 6 * 3_600_000;
+const profileCache = new Map<string, { at: number; value: Promise<BlitzProfile | null> }>();
+
+export function blitzProfile(linkedinUrl: string): Promise<BlitzProfile | null> {
+  const url = String(linkedinUrl || "").trim();
+  const slug = (url.match(/linkedin\.com\/in\/([^/?#]+)/i)?.[1] || "").toLowerCase();
+  if (!slug) return Promise.resolve(null);
+  const hit = profileCache.get(slug);
+  if (hit && Date.now() - hit.at < PROFILE_TTL) return hit.value;
+  const value = loadProfile(/^https?:/i.test(url) ? url : `https://${url}`);
+  profileCache.set(slug, { at: Date.now(), value });
+  if (profileCache.size > 2000) profileCache.delete(profileCache.keys().next().value as string);
+  void value.then((v) => { if (!v) profileCache.delete(slug); });
+  return value;
+}
+
+async function loadProfile(url: string): Promise<BlitzProfile | null> {
+  const j = await call<{ found?: boolean; person?: RawPerson | null }>("/enrichment/person", { person_linkedin_url: url });
+  const p = j?.found ? j.person : null;
+  if (!p) return null;
+  const exps = (p.experiences || []).slice().sort((a, b) => Number(!!b.job_is_current) - Number(!!a.job_is_current) || ts(b.job_start_date) - ts(a.job_start_date));
+  const cur = exps.find((e) => e.job_is_current) || exps[0];
+  const full = words(p.full_name || p.name || `${p.first_name || ""} ${p.last_name || ""}`);
+  const parts = full.split(" ");
+  const companyLi = String(cur?.company_linkedin_url || "");
+  let company: BlitzCompanyProfile | null = null;
+  if (/linkedin\.com\/company\//i.test(companyLi)) {
+    const c = await call<{ found?: boolean; company?: RawCompany | null }>("/enrichment/company", { company_linkedin_url: companyLi });
+    if (c?.found && c.company) company = cleanCompany(c.company, companyLi);
+  }
+  const jobs: BlitzJob[] = exps.map((e) => ({
+    company: words(e.company_name), title: words(e.job_title), companyLinkedin: words(e.company_linkedin_url),
+    domain: normalizeDomain(String(e.company_domain || e.company_website || "")) || (e === cur && company ? company.domain : ""),
+    description: String(e.job_description || "").trim(), start: month(e.job_start_date), end: e.job_is_current ? "" : month(e.job_end_date),
+    current: !!e.job_is_current, months: Number(e.job_duration_months) || 0, contract: words(e.job_contract_type), arrangement: words(e.job_work_arrangement),
+    location: placeOf(e.job_location),
+  }));
+  const loc = p.location || {};
+  const place = joinPlace(await placeParts(loc).catch(() => ({ city: "", state: "", country: "" }))) || placeOf(loc);
+  return {
+    first: words(p.first_name || parts[0]), last: words(p.last_name || (parts.length > 1 ? parts[parts.length - 1] : "")), name: full,
+    headline: words(p.headline), about: String(p.about_me || "").trim(), linkedin: words(p.linkedin_url || url),
+    location: place, continent: words(loc.continent), connections: Number(p.connections_count) || 0,
+    photo: p.profile_picture_url && /^https?:\/\//i.test(p.profile_picture_url) ? p.profile_picture_url : "",
+    jobs,
+    education: (p.education || []).filter((e) => e.school_name).map((e) => ({ school: words(e.school_name), degree: words(e.degree), start: month(e.start_date), end: month(e.end_date) })),
+    skills: (p.skills || []).map((s) => words(typeof s === "string" ? s : (s as { name?: string })?.name)).filter(Boolean),
+    certifications: (p.certifications || []).map((c) => words(typeof c === "string" ? c : c?.name)).filter(Boolean),
+    company,
+  };
+}
+
+export type MappedPerson = { first: string; last: string; name: string; title: string; company: string; companyLinkedin: string; domain: string; headline: string; location: string; photo: string };
+
+export async function blitzMapPerson(linkedinUrl: string): Promise<MappedPerson | null> {
+  const p = await blitzProfile(linkedinUrl);
+  if (!p) return null;
+  const cur = p.jobs.find((j) => j.current) || p.jobs[0];
+  return {
+    first: p.first, last: p.last, name: p.name, title: cur?.title || "", company: cur?.company || "",
+    companyLinkedin: cur?.companyLinkedin || "", domain: cur?.domain || p.company?.domain || "",
+    headline: p.headline, location: p.location, photo: p.photo,
+  };
+}

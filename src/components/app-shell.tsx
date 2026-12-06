@@ -21,7 +21,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useSdrView(user?.email);
 
   const isPublic = pathname?.startsWith("/onboarding-form/") || pathname === "/privacy" || pathname === "/terms"
-    || pathname === "/auth/magic";
+    || pathname === "/auth/magic" || pathname === "/extension/connect";
   if (isPublic) {
     return <main className="flex-1 overflow-auto bg-slate-50">{children}</main>;
   }

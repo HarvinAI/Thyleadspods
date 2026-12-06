@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extensionGrant } from "@/lib/extension-auth";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { consumeByCode } from "@/lib/login-challenge";
@@ -7,7 +8,7 @@ import { publicUserPayload } from "@/lib/auth-payload";
 
 export async function POST(req: NextRequest) {
   await connectDB();
-  const { email, otp, type } = await req.json();
+  const { email, otp, type, extension } = await req.json();
 
   if (!email || !otp || !type) {
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       message: type === "verify" ? "Email verified" : "Login verified",
       user: await publicUserPayload(user.toObject ? user.toObject() : user),
+      ...(await extensionGrant(extension, user.email)),
     });
   }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { finishExtensionConnect, pendingExtension } from "@/lib/extension-connect";
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { clearCachedFetch } from "@/lib/use-cached-fetch";
 import { useRouter } from "next/navigation";
@@ -152,7 +153,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, extension: pendingExtension() || undefined }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -161,6 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (data.needsLoginOtp) return "NEEDS_LOGIN_OTP";
       setUserState(data.user);
+      if (await finishExtensionConnect(data)) return null;
       router.push("/");
       return null;
     } catch {
@@ -173,11 +175,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/auth/google", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ credential }),
+        body: JSON.stringify({ credential, extension: pendingExtension() || undefined }),
       });
       const data = await res.json();
       if (!res.ok) return data.error || "Google login failed";
       setUserState(data.user);
+      if (await finishExtensionConnect(data)) return null;
       router.push("/");
       return null;
     } catch {
@@ -206,11 +209,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/auth/microsoft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessToken }),
+        body: JSON.stringify({ accessToken, extension: pendingExtension() || undefined }),
       });
       const data = await res.json();
       if (!res.ok) return data.error || "Microsoft login failed";
       setUserState(data.user);
+      if (await finishExtensionConnect(data)) return null;
       router.push("/");
       return null;
     } catch (e) {

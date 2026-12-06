@@ -59,20 +59,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return projects.find((p) => p.id === projectId)?.clientName || projectId;
   }, [projects]);
 
+  const email = user?.email;
   const fetchAll = useCallback(async () => {
-    if (!user?.email) return -1;
-    const who = `?actor=${encodeURIComponent(user.email)}`;
-    const [pRes, dRes, mRes] = await Promise.all([
-      fetch(`/api/projects${who}`, { cache: "no-store" }),
-      fetch(`/api/details${who}`, { cache: "no-store" }),
-      fetch(`/api/metrics${who}`, { cache: "no-store" }),
-    ]);
-    const [pJson, dJson, mJson] = await Promise.all([pRes.json(), dRes.json(), mRes.json()]);
+    if (!email) return -1;
+    const who = `?actor=${encodeURIComponent(email)}`;
+    const read = (path: string) => fetch(`${path}${who}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    const [pJson, dJson, mJson] = await Promise.all([read("/api/projects"), read("/api/details"), read("/api/metrics")]);
+    if (!pJson || !dJson || !mJson) return -1;
     setProjects(pJson.projects ?? []);
     setDetails(dJson.details ?? {});
     setMetrics(mJson.metrics ?? {});
     return (pJson.projects ?? []).length as number;
-  }, [user?.email]);
+  }, [email]);
 
   const refresh = useCallback(async () => {
     await fetchAll();

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extensionGrant } from "@/lib/extension-auth";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
@@ -21,7 +22,7 @@ async function verifyGoogleToken(credential: string): Promise<GooglePayload> {
 
 export async function POST(req: NextRequest) {
   await connectDB();
-  const { credential } = await req.json();
+  const { credential, extension } = await req.json();
 
   if (!credential) {
     return NextResponse.json({ error: "Missing credential" }, { status: 400 });
@@ -88,6 +89,7 @@ export async function POST(req: NextRequest) {
   UserModel.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => {});
 
   return NextResponse.json({
+    ...(await extensionGrant(extension, user.email)),
     user: {
       name: user.name,
       email: user.email,

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extensionGrant } from "@/lib/extension-auth";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
@@ -19,7 +20,7 @@ async function fetchMsProfile(accessToken: string): Promise<MsProfile> {
 
 export async function POST(req: NextRequest) {
   await connectDB();
-  const { accessToken } = await req.json();
+  const { accessToken, extension } = await req.json();
   if (!accessToken) return NextResponse.json({ error: "Missing token" }, { status: 400 });
 
   let profile: MsProfile;
@@ -77,6 +78,7 @@ export async function POST(req: NextRequest) {
   UserModel.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => {});
 
   return NextResponse.json({
+    ...(await extensionGrant(extension, user.email)),
     user: {
       name: user.name,
       email: user.email,

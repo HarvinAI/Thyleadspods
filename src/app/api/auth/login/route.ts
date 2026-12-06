@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extensionGrant } from "@/lib/extension-auth";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import bcrypt from "bcryptjs";
@@ -25,7 +26,7 @@ function clientUserPayload(user: { name?: string; email: string; role: string; p
 
 export async function POST(req: NextRequest) {
   await connectDB();
-  const { email, password } = await req.json();
+  const { email, password, extension } = await req.json();
 
   if (!email || !password) {
     return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
@@ -83,6 +84,7 @@ export async function POST(req: NextRequest) {
       user: user.role === "client"
         ? clientUserPayload(user)
         : await publicUserPayload(user.toObject ? user.toObject() : user),
+      ...(await extensionGrant(extension, user.email)),
     });
   }
 

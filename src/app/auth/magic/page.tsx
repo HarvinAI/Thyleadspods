@@ -1,5 +1,6 @@
 "use client";
 
+import { finishExtensionConnect, pendingExtension } from "@/lib/extension-connect";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
@@ -9,13 +10,14 @@ function MagicLanding() {
   const params = useSearchParams();
   const router = useRouter();
   const { setUser } = useAuth();
-  const [error, setError] = useState("");
+  const [failure, setError] = useState("");
+  const missing = !params.get("token");
+  const error = missing ? "This link is missing its sign-in code." : failure;
   const startedRef = useRef(false);
 
   useEffect(() => {
     const token = params.get("token") || "";
-    if (!token) { setError("This link is missing its sign-in code."); return; }
-    if (startedRef.current) return;
+    if (!token || startedRef.current) return;
     startedRef.current = true;
 
     (async () => {
@@ -23,7 +25,7 @@ function MagicLanding() {
         const res = await fetch("/api/auth/magic", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
+          body: JSON.stringify({ token, extension: pendingExtension() || undefined }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.user) {
@@ -31,6 +33,7 @@ function MagicLanding() {
           return;
         }
         setUser(data.user);
+        if (await finishExtensionConnect(data)) return;
         router.replace("/");
       } catch {
         setError("Could not reach the server. Check your connection and try the link again.");

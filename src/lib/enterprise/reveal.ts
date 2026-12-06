@@ -7,6 +7,7 @@ import { DEFAULT_ALLOWANCE, refundCredits, refundParts, returnFreeReveal, shortM
 import { normDomain } from "@/lib/enterprise/build-fields";
 import { pipecornReady, pipecornResult, pipecornStart } from "@/lib/enterprise/pipecorn";
 import { signalhireFind, signalhireReady } from "@/lib/enterprise/signalhire";
+import { blitzMapPerson } from "@/lib/enterprise/blitz";
 
 import { contactKeyOf, costOf, linkedinKey, nameKey, splitName, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
@@ -213,11 +214,11 @@ function baseRecord(companyId: string, key: string, kind: RevealKind, input: Rev
 export async function revealedFor(companyId: string, keys: string[]) {
   await connectDB();
   const rows = await RevealRecord.find({ companyId, contactKey: { $in: keys } })
-    .select("contactKey kind status value credits flagStatus").lean<Array<{ contactKey: string; kind: RevealKind; status: string; value: string; credits?: number; flagStatus?: string }>>();
-  return rows.map((r) => ({ contactKey: r.contactKey, kind: r.kind, status: r.status, value: r.value, credits: r.credits, flag: r.flagStatus || "" }));
+    .select("contactKey kind status value credits flagStatus source").lean<Array<{ contactKey: string; kind: RevealKind; status: string; value: string; credits?: number; flagStatus?: string; source?: string }>>();
+  return rows.map((r) => ({ contactKey: r.contactKey, kind: r.kind, status: r.status, value: r.value, credits: r.credits, flag: r.flagStatus || "", source: r.source || "" }));
 }
 
-export async function reveal(opts: { companyId: string; actor: string; projectId?: string; kind: RevealKind; input: RevealInput; webhookBase?: string; wait?: number; retry?: boolean }): Promise<RevealResult> {
+export async function reveal(opts: { companyId: string; actor: string; projectId?: string; kind: RevealKind; input: RevealInput; webhookBase?: string; wait?: number; retry?: boolean; via?: "pipecorn" }): Promise<RevealResult> {
   await connectDB();
   const { companyId, actor, kind, input } = opts;
   const projectId = opts.projectId || "";
@@ -227,12 +228,14 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     ({ ok: status === "revealed" || status === "pending", kind, status, value, credits, balance, message, source });
   if (!key) return out("error", "", 0, "Add a LinkedIn URL, or a name and company domain, to reveal this contact.", wallet.balance);
 
-  const prior = await RevealRecord.findOne({ companyId, contactKey: key, kind }).lean<{ status: string; value: string; createdAt: Date } | null>();
+  const viaPipecorn = opts.via === "pipecorn";
+  const stored = await RevealRecord.findOne({ companyId, contactKey: key, kind }).lean<{ status: string; value: string; createdAt: Date; source?: string } | null>();
+  const prior = viaPipecorn && stored?.status === "revealed" && stored.source !== "pipecorn" ? null : stored;
   if (prior?.status === "revealed") return out("revealed", prior.value, 0, "Already revealed.", wallet.balance, "history");
   if (prior?.status === "pending" && Date.now() - new Date(prior.createdAt).getTime() < PHONE_PENDING_TTL) return out("pending", "", 0, "Still looking for this phone number.", wallet.balance);
 
   const dir = await findInDirectory(input);
-  const hit = dir.find((d) => (kind === "email" ? usableEmail(d.email, d.emailStatus) : !!d.phone));
+  const hit = viaPipecorn ? undefined : dir.find((d) => (kind === "email" ? usableEmail(d.email, d.emailStatus) : !!d.phone));
   const employees = input.employeeCount || hit?.employeeCount || dir.find((d) => d.employeeCount)?.employeeCount || "";
 
   const charge = async (value: string, source: string) => {
@@ -258,8 +261,19 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   const estimate = costOf(kind);
   if (wallet.balance < estimate && wallet.freeReveals <= 0) return out("no_credits", "", estimate, shortMessage(wallet, estimate, "This"), wallet.balance);
 
-  const blitz = kind === "email" ? await blitzEmail(input.linkedin || "") : await blitzPhone(input.linkedin || "");
-  const blitzValue = "email" in blitz ? blitz.email : blitz.phone;
+  if (viaPipecorn && input.linkedin && (!input.domain || !splitName(input).first)) {
+    const mapped = await blitzMapPerson(input.linkedin).catch(() => null);
+    if (mapped) {
+      input.name = input.name || mapped.name;
+      input.firstName = input.firstName || mapped.first;
+      input.lastName = input.lastName || mapped.last;
+      input.company = input.company || mapped.company;
+      input.domain = input.domain || mapped.domain;
+      input.title = input.title || mapped.title;
+    }
+  }
+  const blitz = viaPipecorn ? { email: "", phone: "", error: "" } : kind === "email" ? await blitzEmail(input.linkedin || "") : await blitzPhone(input.linkedin || "");
+  const blitzValue = kind === "email" ? ("email" in blitz ? blitz.email : "") : ("phone" in blitz ? blitz.phone : "");
   if (blitzValue) {
     await upsertContact({ ...input, employeeCount: employees ? String(employees) : "", ...(kind === "email" ? { email: blitzValue, emailStatus: "verified" } : { phone: blitzValue }), source: "blitz" });
     return charge(blitzValue, "blitz");
@@ -272,6 +286,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   };
   const busy = async () => out("error", "", 0, "The lookup service is busy right now. Try again in a minute; no credits used.", (await walletOf(companyId, actor)).balance);
   const lastLayer = async () => {
+    if (!signalhireReady() && !pipecornReady()) return out("error", "", 0, "Contact lookups aren't set up on this server yet. No credits used.", (await walletOf(companyId, actor)).balance);
     const sh = await signalhireFind(kind, input.linkedin || "");
     if (!sh.value) return isTransient(blitz.error) || isTransient(sh.error) ? busy() : missing();
     await upsertContact({ ...input, ...(kind === "email" ? { email: sh.value, emailStatus: "unknown" } : { phone: sh.value }), source: "signalhire" });

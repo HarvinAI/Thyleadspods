@@ -1,5 +1,6 @@
 "use client";
 
+import { finishExtensionConnect, pendingExtension } from "@/lib/extension-connect";
 import { withBase } from "@/lib/base-path";
 import { useState, useRef, useEffect } from "react";
 import { AlertCircle, Check, Eye, EyeOff, ArrowLeft, Loader2, CheckCircle2, ChevronDown, Mail } from "lucide-react";
@@ -214,13 +215,14 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, otp: code, type: otpType }),
+        body: JSON.stringify({ email, otp: code, type: otpType, extension: pendingExtension() || undefined }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error); setLoading(false); return; }
 
       if ((otpType === "verify" || otpType === "login") && data.user) {
         setUser(data.user);
+        if (await finishExtensionConnect(data)) return;
         setView("success");
         setSuccess(otpType === "login" ? "Signed in. Redirecting…" : "Account verified. Redirecting…");
         setTimeout(() => window.location.href = withBase("/"), 1500);

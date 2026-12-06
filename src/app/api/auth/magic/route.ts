@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extensionGrant } from "@/lib/extension-auth";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { consumeByToken } from "@/lib/login-challenge";
@@ -6,7 +7,7 @@ import { reconcileRoleFromSeed } from "@/lib/thyleads/seed-users";
 
 export async function POST(req: NextRequest) {
   await connectDB();
-  const { token } = await req.json().catch(() => ({ token: "" }));
+  const { token, extension } = await req.json().catch(() => ({ token: "", extension: "" }));
 
   const spent = await consumeByToken(String(token || ""));
   if (!spent.ok) {
@@ -30,6 +31,7 @@ export async function POST(req: NextRequest) {
   await UserModel.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => {});
 
   return NextResponse.json({
+    ...(await extensionGrant(extension, user.email)),
     message: "Login verified",
     user: {
       name: user.name,

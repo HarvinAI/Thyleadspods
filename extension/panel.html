@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Harvin</title>
-  <link rel="stylesheet" href="popup.css" />
+  <link rel="stylesheet" href="panel.css" />
 </head>
 <body>
   <header class="header">
@@ -13,78 +13,128 @@
       <span class="brand-name">Harvin</span>
     </div>
     <div class="header-actions">
+      <span class="credits hidden" id="credits" title="Credits left for your workspace"></span>
+      <button class="btn primary sm hidden" id="signin-head">Sign in</button>
       <button class="icon-btn" id="theme-btn" title="Switch light / dark" aria-label="Switch light or dark theme">
         <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
         <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       </button>
-      <button class="icon-btn" id="refresh-btn" title="Scan again" aria-label="Scan this page again">
+      <button class="icon-btn" id="refresh-btn" title="Read this page again" aria-label="Read this page again">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>
       </button>
     </div>
   </header>
 
-  <section class="state" id="loading">
-    <div class="spinner"><img src="icons/icon48.png" alt="" /></div>
-    <p class="state-title" id="loading-title">Scanning this site…</p>
-    <p class="state-sub" id="loading-sub">Reading the company and its tech stack</p>
-  </section>
+  <main class="main">
+    <section class="state" id="loading">
+      <div class="spinner"><img src="icons/icon48.png" alt="" /></div>
+      <p class="state-title" id="loading-title">Reading this page…</p>
+      <p class="state-sub" id="loading-sub"></p>
+    </section>
 
-  <section class="pane hidden" id="error">
-    <div class="alert">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16.5h.01"/></svg>
-      <div>
-        <p class="alert-title" id="error-text"></p>
-        <p class="alert-sub" id="error-hint"></p>
+    <section class="pane hidden" id="error">
+      <div class="alert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16.5h.01"/></svg>
+        <div>
+          <p class="alert-title" id="error-text"></p>
+          <p class="alert-sub" id="error-hint"></p>
+        </div>
       </div>
-    </div>
-    <div class="row">
-      <button id="retry" class="btn primary">Try again</button>
-      <button id="signout" class="btn ghost">Change account</button>
-    </div>
-  </section>
-
-  <section class="pane hidden" id="setup">
-    <div>
-      <p class="title">Sign in to Harvin</p>
-      <p class="sub">Use your Harvin team email.</p>
-    </div>
-    <label class="field">
-      <span class="field-label">Email</span>
-      <input id="actor" type="email" placeholder="you@thyleads.com" autocomplete="email" />
-    </label>
-    <details class="advanced">
-      <summary>Portal address</summary>
-      <input id="api" type="text" placeholder="https://portal-thyleads.com" />
-    </details>
-    <button id="save" class="btn primary">Continue</button>
-  </section>
-
-  <section class="pane hidden" id="result">
-    <div class="company">
-      <div class="company-logo" id="c-logo"></div>
-      <div class="company-text">
-        <p class="company-name" id="c-name"></p>
-        <a class="company-domain" id="c-domain" target="_blank" rel="noopener"></a>
+      <div class="row">
+        <button id="retry" class="btn primary">Try again</button>
       </div>
-    </div>
-    <p class="known" id="c-known"></p>
+    </section>
 
-    <div class="facts" id="facts"></div>
-
-    <div class="stack">
-      <div class="stack-head">
-        <span class="stack-title">Tech stack</span>
-        <span class="stack-count" id="t-count"></span>
+    <section class="pane hidden" id="signin">
+      <div class="hero">
+        <img src="icons/icon128.png" alt="" class="hero-logo" />
+        <p class="title">Sign in to Harvin</p>
+        <p class="reason hidden" id="signin-reason"></p>
+        <p class="sub">Find emails and phone numbers on LinkedIn, and see the company behind any website.</p>
       </div>
-      <div class="stack-body" id="t-body"></div>
-    </div>
-  </section>
+      <div id="signin-start" class="stack-form">
+        <button id="signin-back" class="btn ghost hidden">Not now</button>
+        <button id="signin-btn" class="btn primary big">
+          <img src="icons/icon48.png" alt="" class="btn-logo" />
+          Sign in with Harvin
+        </button>
+        <p class="hint">Opens the Harvin login in a new tab. Use Google, Microsoft or your email and password, just like the Harvin app.</p>
+        <p class="hint">New to Harvin? <button id="signup-link" class="link-btn">Create a free account</button></p>
+      </div>
+      <div id="signin-wait" class="stack-form hidden">
+        <div class="wait">
+          <span class="mini-spin"></span>
+          <div>
+            <p class="wait-title">Finish signing in in the Harvin tab</p>
+            <p class="hint">This panel connects on its own once you're in.</p>
+          </div>
+        </div>
+        <div class="row">
+          <button id="signin-again" class="btn ghost">Open the login again</button>
+          <button id="signin-cancel" class="btn ghost">Back</button>
+        </div>
+      </div>
+      <p class="form-error hidden" id="signin-error"></p>
+    </section>
+
+    <section class="pane hidden" id="contact">
+      <div class="person">
+        <div class="avatar" id="p-avatar"></div>
+        <div class="person-text">
+          <p class="person-name" id="p-name"></p>
+          <p class="person-headline" id="p-headline"></p>
+        </div>
+      </div>
+      <div class="meta" id="p-meta"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Contact details</span>
+          <button id="reveal-both" class="link-btn hidden">Reveal both</button>
+        </div>
+        <div class="reveal-row" id="row-email"></div>
+        <div class="reveal-row" id="row-phone"></div>
+      </div>
+      <p class="note" id="contact-note"></p>
+      <div class="details" id="p-details"></div>
+    </section>
+
+    <section class="pane hidden" id="idle">
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        </div>
+        <p class="title" id="idle-title">Open a LinkedIn profile</p>
+        <p class="sub" id="idle-sub">Go to anyone's profile on LinkedIn and Harvin shows their email and phone number here.</p>
+        <button id="scan-site" class="btn ghost hidden">Look up this website</button>
+      </div>
+    </section>
+
+    <section class="pane hidden" id="result">
+      <div class="company">
+        <div class="company-logo" id="c-logo"></div>
+        <div class="company-text">
+          <p class="company-name" id="c-name"></p>
+          <a class="company-domain" id="c-domain" target="_blank" rel="noopener"></a>
+        </div>
+      </div>
+      <p class="known" id="c-known"></p>
+      <div class="facts" id="facts"></div>
+      <div class="stack">
+        <div class="stack-head">
+          <span class="stack-title">Tech stack</span>
+          <span class="stack-count" id="t-count"></span>
+        </div>
+        <div class="stack-body" id="t-body"></div>
+      </div>
+    </section>
+  </main>
 
   <footer class="footer">
     <span id="who"></span>
-    <a href="https://www.harvin.ai" target="_blank" rel="noopener">harvin.ai</a>
+    <button id="signout" class="link-btn hidden">Sign out</button>
   </footer>
 
-  <script src="popup.js"></script>
+  <script src="panel.js"></script>
 </body>
 </html>
