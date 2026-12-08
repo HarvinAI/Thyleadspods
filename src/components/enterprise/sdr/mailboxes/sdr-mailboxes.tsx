@@ -75,7 +75,7 @@ function Stat({ icon: Icon, iconCls, label, value, sub, active, onClick }: {
   return (
     <button type="button" onClick={onClick}
       className={cx("@container w-full min-w-0 text-left bg-white rounded-2xl border px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors",
-        active ? "border-[#C94C1E]/50 ring-2 ring-[#C94C1E]/10" : "border-slate-200/80 hover:border-slate-300")}>
+        active ? "border-[#8B2E3A]/50 ring-2 ring-[#8B2E3A]/10" : "border-slate-200/80 hover:border-slate-300")}>
       <div className="flex items-center gap-4">
         <span className={cx("hidden @min-[180px]:grid w-14 h-14 rounded-2xl place-items-center shrink-0", iconCls)}><Icon size={26} strokeWidth={1.7} /></span>
         <div className="min-w-0">
@@ -254,18 +254,18 @@ export default function SdrMailboxes() {
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
       <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div className="flex items-center gap-4 min-w-0">
-          <span className="w-14 h-14 rounded-2xl bg-orange-50 border border-orange-100 text-[#C94C1E] grid place-items-center shrink-0"><Mail size={27} strokeWidth={1.8} /></span>
+          <span className="w-14 h-14 rounded-2xl bg-orange-50 border border-orange-100 text-[#8B2E3A] grid place-items-center shrink-0"><Mail size={27} strokeWidth={1.8} /></span>
           <div className="min-w-0">
             <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Mailboxes</h1>
             <p className="text-[15px] text-slate-500 mt-0.5">Connect sending mailboxes and monitor health and deliverability.</p>
           </div>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
-          <button type="button" onClick={() => setManage(true)} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm">
+          <button type="button" onClick={() => setManage(true)} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] shadow-sm">
             <Plus size={17} />Add mailbox
           </button>
           <button type="button" onClick={() => { setBuyState("idle"); setBuyErr(""); setBuy(true); }}
-            className="inline-flex items-center gap-2 h-11 px-5 rounded-xl border border-[#C94C1E] bg-white text-[#C94C1E] text-[14px] font-semibold hover:bg-[#FEF3EE]">
+            className="inline-flex items-center gap-2 h-11 px-5 rounded-xl border border-[#8B2E3A] bg-white text-[#8B2E3A] text-[14px] font-semibold hover:bg-[#FAEFF1]">
             <ShoppingCart size={17} />Buy mailboxes
           </button>
         </div>
@@ -274,7 +274,7 @@ export default function SdrMailboxes() {
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-700">{error}</div>}
 
       <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
-        <Stat icon={Mail} iconCls="bg-orange-50 text-[#C94C1E]" label="Total mailboxes" value={total} active={status === "All statuses" && !q && domain === "All domains" && provider === "All providers"}
+        <Stat icon={Mail} iconCls="bg-orange-50 text-[#8B2E3A]" label="Total mailboxes" value={total} active={status === "All statuses" && !q && domain === "All domains" && provider === "All providers"}
           onClick={() => { setStatus("All statuses"); setProvider("All providers"); setDomain("All domains"); setSearch(""); setQ(""); setPage(1); }}
           sub={stats && stats.totalDelta !== 0
             ? <span className={cx("inline-flex items-center gap-1 font-semibold", stats.totalDelta > 0 ? "text-emerald-600" : "text-rose-600")}><ArrowUp size={12} className={stats.totalDelta < 0 ? "rotate-180" : ""} />{Math.abs(stats.totalDelta)}% from last week</span>
@@ -368,7 +368,7 @@ export default function SdrMailboxes() {
           <table className="w-full text-[13px] min-w-[1100px]">
             <thead>
               <tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 border-y border-slate-200 bg-slate-50/50">
-                <th className="pl-5 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={rows.length > 0 && rows.every((m) => selected.has(m.id))}
+                <th className="pl-5 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={rows.length > 0 && rows.every((m) => selected.has(m.id))}
                   onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const m of rows) { if (e.target.checked) n.add(m.id); else n.delete(m.id); } return n; })} /></th>
                 <th className="px-3 py-3">Mailbox</th><th className="px-3 py-3">Provider</th><th className="px-3 py-3">Domain</th>
                 <th className="px-3 py-3">Health</th><th className="px-3 py-3">Daily limit</th><th className="px-3 py-3">Sent (7d)</th>
@@ -384,13 +384,13 @@ export default function SdrMailboxes() {
                 <tr><td colSpan={12} className="px-5 py-12 text-center">
                   <p className="text-[14px] font-semibold text-slate-800">{total === 0 ? "No mailboxes connected yet" : "No mailboxes match your filters"}</p>
                   {total === 0
-                    ? <button type="button" onClick={() => setManage(true)} className="mt-3 inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#C94C1E] text-white text-[13px] font-semibold"><Plus size={15} />Add mailbox</button>
-                    : <button type="button" onClick={() => { setStatus("All statuses"); setProvider("All providers"); setOwner("All SDRs"); setDomain("All domains"); setSearch(""); setQ(""); }} className="mt-2 text-[13px] font-semibold text-[#C94C1E] hover:underline">Clear filters</button>}
+                    ? <button type="button" onClick={() => setManage(true)} className="mt-3 inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13px] font-semibold"><Plus size={15} />Add mailbox</button>
+                    : <button type="button" onClick={() => { setStatus("All statuses"); setProvider("All providers"); setOwner("All SDRs"); setDomain("All domains"); setSearch(""); setQ(""); }} className="mt-2 text-[13px] font-semibold text-[#8B2E3A] hover:underline">Clear filters</button>}
                 </td></tr>
               )}
               {rows.map((m) => (
                 <tr key={m.id} className={cx("hover:bg-slate-50/60", selected.has(m.id) && "bg-orange-50/40")}>
-                  <td className="pl-5 pr-2 py-3"><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={selected.has(m.id)}
+                  <td className="pl-5 pr-2 py-3"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={selected.has(m.id)}
                     onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })} /></td>
                   <td className="px-3 py-3">
                     <span className="flex items-center gap-2.5 min-w-0">
@@ -457,7 +457,7 @@ export default function SdrMailboxes() {
             <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40">‹</button>
             {Array.from({ length: data?.pages || 1 }, (_, i) => i + 1).slice(Math.max(0, Math.min(page - 3, (data?.pages || 1) - 5)), Math.max(0, Math.min(page - 3, (data?.pages || 1) - 5)) + 5).map((n) => (
               <button key={n} type="button" onClick={() => setPage(n)}
-                className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "border border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE]" : "text-slate-600 hover:bg-slate-50")}>{n}</button>
+                className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "border border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "text-slate-600 hover:bg-slate-50")}>{n}</button>
             ))}
             <button type="button" disabled={page >= (data?.pages || 1)} onClick={() => setPage((p) => Math.min(data?.pages || 1, p + 1))} className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40">›</button>
           </div>
@@ -484,24 +484,24 @@ export default function SdrMailboxes() {
               <p className="text-[13.5px] text-slate-600 leading-relaxed">Your workspace admin purchases and warms up mailboxes. Send a request and your head of sales will set them up for you.</p>
               <label className="block text-[13px] font-semibold text-slate-700">How many mailboxes?
                 <input type="number" min={1} max={100} value={buyCount} onChange={(e) => setBuyCount(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
-                  className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#C94C1E]" />
+                  className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#8B2E3A]" />
               </label>
               <div>
                 <p className="text-[13px] font-semibold text-slate-700 mb-1.5">Provider</p>
                 <div className="grid grid-cols-3 gap-2">
                   {["Any", "Google", "Microsoft"].map((p) => (
                     <button key={p} type="button" onClick={() => setBuyProvider(p)}
-                      className={cx("h-9 rounded-lg border text-[13px] font-semibold", buyProvider === p ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{p}</button>
+                      className={cx("h-9 rounded-lg border text-[13px] font-semibold", buyProvider === p ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{p}</button>
                   ))}
                 </div>
               </div>
               <label className="block text-[13px] font-semibold text-slate-700">Note (optional)
                 <textarea value={buyNote} onChange={(e) => setBuyNote(e.target.value)} rows={2} placeholder="e.g. For the new EMEA campaign"
-                  className="mt-1.5 w-full px-3 py-2 rounded-xl border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#C94C1E]" />
+                  className="mt-1.5 w-full px-3 py-2 rounded-xl border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#8B2E3A]" />
               </label>
               {buyErr && <p className="text-[12.5px] text-rose-600">{buyErr}</p>}
               <button type="button" onClick={() => void requestMailboxes()} disabled={buyState === "busy"}
-                className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
+                className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] disabled:opacity-60">
                 {buyState === "busy" ? <Loader2 size={16} className="animate-spin" /> : <ShoppingCart size={16} />}Request mailboxes
               </button>
             </div>

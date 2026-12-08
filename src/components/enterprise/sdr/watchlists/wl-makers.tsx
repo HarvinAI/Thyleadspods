@@ -233,7 +233,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
           {!DATA_BUILDING_ONLY && <>
           <div className="relative">
             <button type="button" onClick={() => void openCampaigns()} disabled={!!pushing}
-              className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-[#C94C1E] bg-white text-[14px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE] disabled:opacity-60">
+              className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-[#8B2E3A] bg-white text-[14px] font-semibold text-[#8B2E3A] hover:bg-[#FAEFF1] disabled:opacity-60">
               {pushing && <Loader2 size={15} className="animate-spin" />}Add to Existing Campaign<ChevronDown size={16} />
             </button>
             <Popover open={campOpen} onClose={() => setCampOpen(false)} className="right-0 w-80 py-1.5 max-h-80 overflow-y-auto">
@@ -251,7 +251,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
                   ))}
             </Popover>
           </div>
-          <button type="button" onClick={startNewCampaign} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm"><Send size={16} />New campaign</button>
+          <button type="button" onClick={startNewCampaign} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] shadow-sm"><Send size={16} />New campaign</button>
           </>}
         </div>
       </div>
@@ -259,9 +259,9 @@ export default function WatchlistMakers({ id }: { id: string }) {
       {demo && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">These are sample contacts. Build a watchlist from your own accounts to see real people.</div>}
 
       <div className="border-b border-slate-200 mb-4">
-        <span className="relative inline-block px-5 pb-3 text-[15px] font-semibold text-[#C94C1E]">
+        <span className="relative inline-block px-5 pb-3 text-[15px] font-semibold text-[#8B2E3A]">
           {DATA_BUILDING_ONLY ? "People" : "Decision makers"} ({matched.toLocaleString("en-US")})
-          <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E] rounded" />
+          <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A] rounded" />
         </span>
       </div>
 
@@ -275,7 +275,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
         <SelectPill options={opts(ALL.location, facets.locations)} value={location} onChange={(v) => { setLocation(v); setPage(1); }} width={170} />
         <SelectPill options={opts(ALL.account, facets.accounts)} value={account} onChange={(v) => { setAccount(v); setPage(1); }} width={170} />
         <div className="relative">
-          <button type="button" onClick={() => setMoreOpen((o) => !o)} className={cx("inline-flex items-center gap-2 h-11 px-4 rounded-xl border bg-white text-[13.5px] font-semibold", moreCount ? "border-[#C94C1E] text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+          <button type="button" onClick={() => setMoreOpen((o) => !o)} className={cx("inline-flex items-center gap-2 h-11 px-4 rounded-xl border bg-white text-[13.5px] font-semibold", moreCount ? "border-[#8B2E3A] text-[#8B2E3A]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
             <Filter size={15} />More Filters{moreCount ? ` (${moreCount})` : ""}
           </button>
           <Popover open={moreOpen} onClose={() => setMoreOpen(false)} className="right-0 w-72 p-4">
@@ -284,18 +284,18 @@ export default function WatchlistMakers({ id }: { id: string }) {
             <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Minimum fit score</p>
             <div className="flex flex-wrap gap-2 mb-4">
               {[0, 60, 70, 80, 90].map((v) => (
-                <button key={v} type="button" onClick={() => { setMinFit(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", minFit === v ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v ? `${v}+` : "Any"}</button>
+                <button key={v} type="button" onClick={() => { setMinFit(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", minFit === v ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v ? `${v}+` : "Any"}</button>
               ))}
             </div>
             <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Account signal</p>
             <div className="flex flex-wrap gap-2">
               {["", "Hiring", "Funding", "Tech stack", "Expansion", "News"].map((v) => (
-                <button key={v || "any"} type="button" onClick={() => { setSignal(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", signal === v ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v || "Any"}</button>
+                <button key={v || "any"} type="button" onClick={() => { setSignal(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", signal === v ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v || "Any"}</button>
               ))}
             </div>
           </Popover>
         </div>
-        <button type="button" onClick={clearAll} className="h-11 px-2 text-[14px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
+        <button type="button" onClick={clearAll} className="h-11 px-2 text-[14px] font-semibold text-[#8B2E3A] hover:underline">Clear all</button>
       </div>
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -323,7 +323,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
               ) : noIcp ? (
                 <tr><td colSpan={10} className="py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-800">Set up your decision-maker Target Profile first</p>
-                  <Link href={`/watchlists/${encodeURIComponent(id)}?step=icp`} className="inline-block mt-2 text-[13px] font-semibold text-[#C94C1E] hover:underline">Go to Target Profile setup</Link>
+                  <Link href={`/watchlists/${encodeURIComponent(id)}?step=icp`} className="inline-block mt-2 text-[13px] font-semibold text-[#8B2E3A] hover:underline">Go to Target Profile setup</Link>
                 </td></tr>
               ) : rows.length === 0 ? (
                 <tr><td colSpan={10} className="py-14 text-center">
@@ -334,7 +334,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
                 const on = selected.has(c.key);
                 const acctHref = `/accounts/${encodeURIComponent(c.domain)}?p=${encodeURIComponent(c.projectId)}&from=${encodeURIComponent(`/watchlists/${id}`)}`;
                 return (
-                  <tr key={c.key} className={cx("hover:bg-slate-50/70", on && "bg-[#FEF3EE]/50")}>
+                  <tr key={c.key} className={cx("hover:bg-slate-50/70", on && "bg-[#FAEFF1]/50")}>
                     <td className="pl-5 pr-2 py-3"><Checkbox checked={on} onChange={() => toggleOne(c)} label={`Select ${c.name}`} /></td>
                     <td className="px-3 py-3">
                       <span className="inline-flex items-center gap-3 min-w-0 max-w-[200px]"><Avatar name={c.name} size={34} /><span className="font-semibold text-slate-900 truncate">{c.name}</span></span>
@@ -343,7 +343,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
                     <td className="px-3 py-3">
                       <span className="inline-flex items-center gap-2.5 min-w-0 max-w-[180px]"><Logo domain={c.domain} name={c.company} size={30} rounded="rounded-lg" /><span className="font-semibold text-slate-900 truncate">{c.company}</span></span>
                     </td>
-                    <td className="px-3 py-3 max-w-[150px] truncate"><Link href={acctHref} className="text-slate-600 hover:text-[#C94C1E]">{c.company}</Link></td>
+                    <td className="px-3 py-3 max-w-[150px] truncate"><Link href={acctHref} className="text-slate-600 hover:text-[#8B2E3A]">{c.company}</Link></td>
                     <td className="px-3 py-3 text-slate-600">
                       {c.location ? <span className="inline-flex items-center gap-1.5 max-w-[190px]"><MapPin size={15} className="text-slate-500 shrink-0" /><span className="truncate">{c.location}</span></span> : "—"}
                     </td>
@@ -382,7 +382,7 @@ export default function WatchlistMakers({ id }: { id: string }) {
             summaryLeft={(
               <span className="inline-flex items-center gap-3">
                 <span className="font-medium text-slate-700">{selected.size} selected</span>
-                {total > 0 && <button type="button" onClick={() => void selectAllMatching()} className="font-semibold text-[#C94C1E] hover:underline">Select all {total.toLocaleString("en-US")}</button>}
+                {total > 0 && <button type="button" onClick={() => void selectAllMatching()} className="font-semibold text-[#8B2E3A] hover:underline">Select all {total.toLocaleString("en-US")}</button>}
                 {selected.size > 0 && <button type="button" onClick={() => setSelected(new Map())} className="font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
               </span>
             )} />

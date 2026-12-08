@@ -39,7 +39,7 @@ export default function Activity({ ctx }: { ctx: InCtx }) {
                     {a.detail && <p className="text-[12.5px] text-slate-500">{a.detail}</p>}
                     <p className="text-[11.5px] text-slate-400 mt-0.5">{stamp(a.at)}{a.actor ? ` · ${a.actor}` : " · System"}</p>
                   </div>
-                  {a.enquiryId && <button type="button" onClick={() => ctx.go("enquiries", { enquiry: a.enquiryId })} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline shrink-0">Open enquiry</button>}
+                  {a.enquiryId && <button type="button" onClick={() => ctx.go("enquiries", { enquiry: a.enquiryId })} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline shrink-0">Open enquiry</button>}
                 </li>
               ))}
             </ul>

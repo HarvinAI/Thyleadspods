@@ -32,7 +32,7 @@ export default function AccountsTable({ accounts }: { accounts: PilotAccountRow[
         <input
           type="text" value={q} onChange={(e) => setQ(e.target.value)}
           placeholder="Search by domain, name, or industry…"
-          className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15"
+          className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15"
         />
       </div>
 

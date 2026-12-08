@@ -19,7 +19,7 @@ type Sync = {
 const n = (v: number | null | undefined) => (typeof v === "number" ? v.toLocaleString("en-IN") : "—");
 const btn = "inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[12.5px] font-semibold disabled:opacity-50";
 const light = `${btn} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`;
-const primary = `${btn} border-transparent bg-[#C94C1E] hover:bg-[#A93D18] text-white`;
+const primary = `${btn} border-transparent bg-[#8B2E3A] hover:bg-[#70232E] text-white`;
 
 function csv(hits: Hit[]) {
   const cols: Array<[string, (h: Hit) => unknown]> = [
@@ -123,7 +123,7 @@ export default function HarvestSearch() {
   return (
     <div className="p-6 space-y-5 max-w-[1280px] @container">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><SearchCode size={18} /></span>
+        <span className="w-10 h-10 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center"><SearchCode size={18} /></span>
         <div className="flex-1 min-w-[260px]">
           <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Harvest Search <span className="ml-1 align-middle text-[11px] font-semibold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Test</span></h1>
           <p className="text-[12px] text-slate-500">The Create a new list form, searched against our own harvest database only. No Leadgen, no Blitz records, no credits.</p>

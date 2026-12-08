@@ -53,7 +53,7 @@ export function ChannelChip({ channel }: { channel: HeadCampaignCard["channel"] 
       <span className="w-5 h-5 rounded bg-[#0A66C2] text-white grid place-items-center text-[10px] font-bold">in</span>LinkedIn
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#FEF3EE] text-[#C94C1E] text-[12.5px] font-medium">
+    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#FAEFF1] text-[#8B2E3A] text-[12.5px] font-medium">
       <Mail size={12} />Email
     </span>
   );
@@ -109,7 +109,7 @@ function CampaignCard({ c, onMenu }: { c: HeadCampaignCard; onMenu: (c: HeadCamp
           <ChannelChip channel={c.channel} />
           <span className="text-[12.5px] text-slate-500">Campaign #{c.number}</span>
         </div>
-        <Link href={`/campaigns/${encodeURIComponent(c.id)}`} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">
+        <Link href={`/campaigns/${encodeURIComponent(c.id)}`} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#8B2E3A] hover:text-[#70232E]">
           <Eye size={15} />Open
         </Link>
       </div>
@@ -301,7 +301,7 @@ export default function HeadCampaigns() {
                 <Td>{fmt(c.positive)}</Td>
                 <Td>{fmt(c.bounces)}</Td>
                 <Td>{fmtDate(c.startedAt)}</Td>
-                <Td><Link href={`/campaigns/${encodeURIComponent(c.id)}`} className="font-semibold text-[#C94C1E]">Open</Link></Td>
+                <Td><Link href={`/campaigns/${encodeURIComponent(c.id)}`} className="font-semibold text-[#8B2E3A]">Open</Link></Td>
               </tr>
             ))}
           </Table>

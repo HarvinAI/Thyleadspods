@@ -26,14 +26,14 @@ function joinEmailHtml(args: { inviteUrl: string; orgName: string; recipientEmai
   return `<!doctype html>
 <html><body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5;color:#0f172a;background:#f8fafc;padding:24px">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden">
-    <div style="background:linear-gradient(135deg,#C94C1E 0%,#9b00ff 100%);padding:24px 28px;color:#fff">
+    <div style="background:linear-gradient(135deg,#8B2E3A 0%,#9b00ff 100%);padding:24px 28px;color:#fff">
       <p style="margin:0;font-size:13px;opacity:0.85;letter-spacing:.04em;text-transform:uppercase;font-weight:700">Harvin workspace</p>
       <h1 style="margin:6px 0 0;font-size:22px;font-weight:700">Join the ${escapeHtml(orgName)} workspace</h1>
     </div>
     <div style="padding:24px 28px">
       <p style="margin:0 0 12px">You've been invited to join <strong>${escapeHtml(orgName)}</strong> on Harvin as a Team Member.</p>
       <p style="margin:0 0 18px">Click below and sign in with your Google account (${escapeHtml(recipientEmail)}) to accept and access the workspace.</p>
-      <p style="margin:0 0 18px"><a href="${inviteUrl}" style="display:inline-block;background:#C94C1E;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:8px">Join Workspace &rarr;</a></p>
+      <p style="margin:0 0 18px"><a href="${inviteUrl}" style="display:inline-block;background:#8B2E3A;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:8px">Join Workspace &rarr;</a></p>
       <p style="margin:0 0 4px;font-size:12px;color:#64748b">If the button doesn't work, copy this link into your browser:</p>
       <p style="margin:0;font-size:11px;font-family:ui-monospace,Menlo,monospace;color:#475569;word-break:break-all">${inviteUrl}</p>
       <hr style="margin:20px 0;border:none;border-top:1px solid #e2e8f0">

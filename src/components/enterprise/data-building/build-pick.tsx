@@ -102,7 +102,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   if (!run) {
     return (
       <div className="bg-white rounded-xl border border-slate-200 px-6 py-10 flex items-center justify-center gap-2.5 text-[13px] text-slate-500">
-        <Loader2 size={15} className="animate-spin text-[#C94C1E]" />Loading this list
+        <Loader2 size={15} className="animate-spin text-[#8B2E3A]" />Loading this list
       </div>
     );
   }
@@ -113,7 +113,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
       <div className="bg-white rounded-xl border border-amber-200 px-6 py-5 flex flex-wrap items-center gap-3">
         <span className="inline-flex h-6 items-center rounded-md bg-amber-50 border border-amber-200 px-2 text-[11.5px] font-bold text-amber-700">Draft</span>
         <p className="flex-1 min-w-0 text-[13.5px] text-slate-700">{run.message || "This list stopped before it finished. Results found so far are saved as a draft."}</p>
-        <button type="button" onClick={() => void resume()} className="h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18]">Resume</button>
+        <button type="button" onClick={() => void resume()} className="h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E]">Resume</button>
       </div>
     );
   }
@@ -122,7 +122,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
     <div className="space-y-4">
       {stillRunning && (
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-2.5 flex items-center gap-2.5">
-          <Loader2 size={14} className="animate-spin text-[#C94C1E] shrink-0" />
+          <Loader2 size={14} className="animate-spin text-[#8B2E3A] shrink-0" />
           <p className="min-w-0 flex-1 text-[13px] font-semibold text-slate-800 truncate">Finding more companies · {(items || []).length.toLocaleString()} found so far</p>
           <span className="text-[12px] text-slate-500 truncate">{run.stages.find((st) => st.status === "running")?.label || ""}</span>
         </div>
@@ -145,7 +145,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
           const active = bucket === b.key;
           return (
             <button key={b.key} type="button" onClick={() => { setBucket(active && b.key !== "all" ? "all" : b.key); setShown(100); }} aria-pressed={active}
-              className={cx("text-left rounded-xl border px-4 py-3.5 transition-colors", active ? "border-[#C94C1E] bg-[#FEF6F1] ring-1 ring-[#C94C1E]/30" : "border-slate-200 bg-white hover:bg-slate-50")}>
+              className={cx("text-left rounded-xl border px-4 py-3.5 transition-colors", active ? "border-[#8B2E3A] bg-[#FBF2F4] ring-1 ring-[#8B2E3A]/30" : "border-slate-200 bg-white hover:bg-slate-50")}>
               <p className="text-[12.5px] font-medium text-slate-500 flex items-center gap-1.5"><span className={cx("w-2 h-2 rounded-full", b.dot)} />{b.label}</p>
               <p className={cx("text-[24px] font-bold tabular-nums mt-1", b.tone)}>{counts[b.key].toLocaleString()}</p>
             </button>
@@ -155,7 +155,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100">
-          <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-slate-300 bg-white w-[280px] max-w-full focus-within:border-[#C94C1E]">
+          <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-slate-300 bg-white w-[280px] max-w-full focus-within:border-[#8B2E3A]">
             <Search size={15} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => { setQ(e.target.value); setShown(100); }} placeholder="Search companies or industry" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
             {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
@@ -199,14 +199,14 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
 
       <div className="sticky bottom-4 z-30">
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur px-5 py-3.5 shadow-[0_12px_40px_rgba(15,23,42,0.18)]">
-          <span className="w-9 h-9 rounded-lg bg-amber-50 grid place-items-center shrink-0"><Users size={16} className="text-[#C94C1E]" /></span>
+          <span className="w-9 h-9 rounded-lg bg-amber-50 grid place-items-center shrink-0"><Users size={16} className="text-[#8B2E3A]" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select accounts to find leads for"}</p>
             <p className="text-[12.5px] text-slate-500">{picked.size ? (onPicked ? "Next, set job titles, people per company and location." : `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.`) : "Select accounts in the list, or use Select high fit or Top N above."}</p>
           </div>
           <button type="button" onClick={onDone} className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">{onPicked ? "Open list" : "Skip for now"}</button>
           <button type="button" onClick={() => void go()} disabled={busy || picked.size === 0}
-            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-50">
+            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] disabled:opacity-50">
             {busy && <Loader2 size={15} className="animate-spin" />}{onPicked ? "Next: lead details" : "Find leads"}{picked.size ? ` for ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"}` : ""}
           </button>
         </div>

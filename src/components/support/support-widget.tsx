@@ -491,10 +491,10 @@ export default function SupportWidget() {
       <button type="button" onClick={() => { if (dragged.current) { dragged.current = false; return; } setOpen((o) => !o); if (!open) void loadHome(); }} aria-label={open ? "Close support" : "Open support"}
         title={open ? undefined : "Support. Drag to move"}
         onPointerDown={onFabDown} onPointerMove={onFabMove} onPointerUp={onFabUp} onPointerCancel={() => { drag.current = null; }}
-        className={cx("print:hidden fixed z-[80] w-[52px] h-[52px] rounded-full bg-[#C94C1E] text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)] grid place-items-center hover:bg-[#A93D18] transition-colors touch-none select-none cursor-grab active:cursor-grabbing", !fab && "bottom-5 right-5 sm:bottom-6 sm:right-6")}
+        className={cx("print:hidden fixed z-[80] w-[52px] h-[52px] rounded-full bg-[#8B2E3A] text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)] grid place-items-center hover:bg-[#70232E] transition-colors touch-none select-none cursor-grab active:cursor-grabbing", !fab && "bottom-5 right-5 sm:bottom-6 sm:right-6")}
         style={fab ? { right: fab.right, bottom: fab.bottom } : { marginBottom: "env(safe-area-inset-bottom, 0px)" }}>
         {open ? <X size={22} /> : <MessageSquare size={21} />}
-        {!open && (unread > 0 || ticketDot) && <span className="absolute -top-0.5 -right-0.5 min-w-[19px] h-[19px] px-1 rounded-full bg-neutral-900 text-white ring-2 ring-[#C94C1E] text-[10.5px] font-bold grid place-items-center">{unread || "•"}</span>}
+        {!open && (unread > 0 || ticketDot) && <span className="absolute -top-0.5 -right-0.5 min-w-[19px] h-[19px] px-1 rounded-full bg-neutral-900 text-white ring-2 ring-[#8B2E3A] text-[10.5px] font-bold grid place-items-center">{unread || "•"}</span>}
       </button>
     </>
   );

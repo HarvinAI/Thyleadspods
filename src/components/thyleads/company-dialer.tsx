@@ -55,7 +55,7 @@ export default function CompanyDialerCard({ actor, companyId }: { actor: string;
 
   return (
     <div className="mt-3 rounded-lg border border-slate-200 px-3 py-2.5">
-      <p className="text-[12px] font-semibold text-slate-700 flex items-center gap-1.5"><PhoneCall size={13} className="text-[#C94C1E]" /> Calling</p>
+      <p className="text-[12px] font-semibold text-slate-700 flex items-center gap-1.5"><PhoneCall size={13} className="text-[#8B2E3A]" /> Calling</p>
 
       <div className="mt-2 flex items-center gap-2 text-[12px] text-slate-600">
         <span>Seats</span>

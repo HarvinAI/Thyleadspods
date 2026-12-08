@@ -29,7 +29,7 @@ export type AccountRow = {
   profileId: string; profileName: string; updatedAt: string | null; addedToTalAt: string | null;
 };
 
-export const ORANGE = "#C94C1E";
+export const ORANGE = "#8B2E3A";
 
 type DbParams = Record<string, string | number | undefined>;
 type DbResult = { ok: boolean; data: unknown; error: string };
@@ -138,7 +138,7 @@ export function SortLabel({ label, sortKey, sort, onSort, numeric }: { label: Re
   return (
     <button type="button" onClick={() => onSort(next)} aria-label={`Sort by ${typeof label === "string" ? label : sortKey}`}
       className={cx("group/sort inline-flex items-center gap-1.5 hover:text-slate-800", active && "text-slate-800")}>
-      {label}<Icon size={13} className={active ? "text-[#C94C1E]" : "text-slate-300 group-hover/sort:text-slate-500"} />
+      {label}<Icon size={13} className={active ? "text-[#8B2E3A]" : "text-slate-300 group-hover/sort:text-slate-500"} />
     </button>
   );
 }
@@ -230,7 +230,7 @@ export function Checkbox({ checked, onChange, label, indeterminate }: { checked:
   return (
     <button type="button" role="checkbox" aria-checked={indeterminate ? "mixed" : checked} aria-label={label} onClick={(e) => { e.stopPropagation(); onChange(); }}
       className={cx("w-[18px] h-[18px] rounded-[5px] border grid place-items-center transition-colors shrink-0",
-        checked || indeterminate ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "bg-white border-slate-300 hover:border-slate-400")}>
+        checked || indeterminate ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "bg-white border-slate-300 hover:border-slate-400")}>
       {checked ? <Check size={12} strokeWidth={3} /> : indeterminate ? <span className="w-2 h-0.5 bg-white rounded" /> : null}
     </button>
   );
@@ -270,11 +270,11 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
     <div ref={wrap} className="relative">
       <div onClick={() => { setOpen(true); input.current?.focus(); }}
         className={cx("min-h-[40px] w-full flex flex-wrap items-center gap-1.5 pl-2 pr-9 py-1.5 rounded-lg border bg-white cursor-text transition-colors",
-          open ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
+          open ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
         {value.map((v) => (
-          <span key={v} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-[#C94C1E]/10 text-[#A93D18] text-[12.5px] font-medium">
+          <span key={v} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-[#8B2E3A]/10 text-[#70232E] text-[12.5px] font-medium">
             {v}
-            <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((x) => x !== v)); }} className="p-0.5 rounded text-[#C94C1E]/70 hover:text-[#A93D18] hover:bg-[#C94C1E]/15"><X size={12} /></button>
+            <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((x) => x !== v)); }} className="p-0.5 rounded text-[#8B2E3A]/70 hover:text-[#70232E] hover:bg-[#8B2E3A]/15"><X size={12} /></button>
           </span>
         ))}
         <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }} onFocus={() => setOpen(true)}
@@ -296,12 +296,12 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
           <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 py-2 text-[12px] text-slate-500">
             <Search size={13} className="text-slate-400" />
             <span className="min-w-0 flex-1 truncate">{needle ? `${list.length.toLocaleString()} match${list.length === 1 ? "" : "es"} for “${q.trim()}”` : `${options.length.toLocaleString()} options · type to search`}</span>
-            {value.length > 0 && <button type="button" onClick={() => onChange([])} className="shrink-0 font-medium text-[#C94C1E] hover:underline">Clear {value.length}</button>}
+            {value.length > 0 && <button type="button" onClick={() => onChange([])} className="shrink-0 font-medium text-[#8B2E3A] hover:underline">Clear {value.length}</button>}
           </div>
           <div role="listbox" aria-multiselectable className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
             {canAdd && (
               <button type="button" data-i={0} onMouseEnter={() => setActive(0)} onClick={() => toggle(q)}
-                className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold text-[#C94C1E]", active === 0 && "bg-slate-100")}>
+                className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold text-[#8B2E3A]", active === 0 && "bg-slate-100")}>
                 <Plus size={14} />{addLabel || "Add"} “{q.trim()}”
               </button>
             )}
@@ -313,9 +313,9 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
               return (
                 <button key={o} type="button" role="option" aria-selected={on} data-i={i} onMouseEnter={() => setActive(i)} onClick={() => toggle(o)}
                   className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors", i === active ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
-                  <span className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", on ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
+                  <span className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", on ? "border-[#8B2E3A] bg-[#8B2E3A] text-white" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
                   <span className={cx("min-w-0 flex-1 truncate", on && "font-medium text-slate-900")} title={o}>
-                    {at >= 0 ? <>{o.slice(0, at)}<mark className="bg-transparent text-[#C94C1E] font-semibold">{o.slice(at, at + needle.length)}</mark>{o.slice(at + needle.length)}</> : o}
+                    {at >= 0 ? <>{o.slice(0, at)}<mark className="bg-transparent text-[#8B2E3A] font-semibold">{o.slice(at, at + needle.length)}</mark>{o.slice(at + needle.length)}</> : o}
                   </span>
                   {counts?.[o] != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{counts[o].toLocaleString()}</span>}
                 </button>
@@ -332,7 +332,7 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
 export function EmptyState({ icon, title, body, action }: { icon: ReactNode; title: string; body: ReactNode; action?: ReactNode }) {
   return (
     <div className="px-6 py-14 text-center">
-      <span className="mx-auto w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center">{icon}</span>
+      <span className="mx-auto w-14 h-14 rounded-2xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center">{icon}</span>
       <p className="mt-4 text-[16px] font-bold text-slate-900">{title}</p>
       <p className="mt-1.5 text-[13.5px] text-slate-500 max-w-md mx-auto">{body}</p>
       {action && <div className="mt-5 flex flex-wrap justify-center gap-2.5">{action}</div>}
@@ -343,9 +343,9 @@ export function EmptyState({ icon, title, body, action }: { icon: ReactNode; tit
 export function Btn({ children, onClick, variant = "outline", icon, disabled, busy, className, title, size = "md" }: {
   children: ReactNode; onClick?: () => void; variant?: "primary" | "outline" | "danger" | "soft"; icon?: ReactNode; disabled?: boolean; busy?: boolean; className?: string; title?: string; size?: "md" | "sm";
 }) {
-  const cls = variant === "primary" ? "bg-[#C94C1E] text-white border-[#C94C1E] hover:bg-[#A93D18] shadow-sm"
+  const cls = variant === "primary" ? "bg-[#8B2E3A] text-white border-[#8B2E3A] hover:bg-[#70232E] shadow-sm"
     : variant === "danger" ? "bg-white text-rose-600 border-rose-200 hover:bg-rose-50"
-      : variant === "soft" ? "bg-[#FEF3EE] text-[#C94C1E] border-[#F6D3C4] hover:bg-[#FDE7DC]"
+      : variant === "soft" ? "bg-[#FAEFF1] text-[#8B2E3A] border-[#EED5D9] hover:bg-[#F6E4E7]"
         : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300";
   return (
     <button type="button" onClick={onClick} disabled={disabled || busy} title={title}
@@ -387,7 +387,7 @@ export function stickyTh(col: 0 | 1, extra?: string) {
 export function stickyTd(col: 0 | 1, selected?: boolean, extra?: string) {
   return cx("sticky z-[5] py-2.5 text-[13px] text-slate-700 border-b border-slate-100 align-middle",
     col === 0 ? "left-0 w-11 min-w-[44px] max-w-[44px] pl-4 pr-1" : "left-11 px-4 shadow-[inset_-1px_0_0_var(--color-slate-100)]",
-    selected ? "bg-[#FFF8F4]" : "bg-white group-hover:bg-slate-50", extra);
+    selected ? "bg-[#FCF6F7]" : "bg-white group-hover:bg-slate-50", extra);
 }
 
 export function useColumnWidths(tableKey: string) {
@@ -431,7 +431,7 @@ export function ColResizer({ onResize, onReset }: { onResize: (w: number) => voi
     <span role="separator" aria-orientation="vertical" aria-label="Resize column" title="Drag to resize, double-click to reset"
       onPointerDown={start} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); onReset(); }}
       className="group/rs absolute -right-1.5 top-0 h-full w-3 cursor-col-resize select-none touch-none z-30 flex items-center justify-center">
-      <span className={cx("block rounded-full transition-all", drag ? "w-[3px] h-full bg-[#C94C1E]" : "w-px h-[60%] bg-slate-300 group-hover/rs:w-[3px] group-hover/rs:h-full group-hover/rs:bg-[#C94C1E]")} />
+      <span className={cx("block rounded-full transition-all", drag ? "w-[3px] h-full bg-[#8B2E3A]" : "w-px h-[60%] bg-slate-300 group-hover/rs:w-[3px] group-hover/rs:h-full group-hover/rs:bg-[#8B2E3A]")} />
     </span>
   );
 }
@@ -473,10 +473,10 @@ export function CompanyLinks({ linkedin, domain, name }: { linkedin?: string; do
   );
 }
 
-const AV_BG = ["#FDE7DC", "#FEF3C7", "#DCFCE7", "#DBEAFE", "#EDE9FE", "#FCE7F3", "#CCFBF1", "#E0F2FE", "#FFEDD5", "#ECFCCB"];
+const AV_BG = ["#F6E4E7", "#FEF3C7", "#DCFCE7", "#DBEAFE", "#EDE9FE", "#FCE7F3", "#CCFBF1", "#E0F2FE", "#FFEDD5", "#ECFCCB"];
 const AV_SKIN = ["#FFDBB4", "#F9D7B9", "#EDB98A", "#D08B5B", "#AE5D29", "#8D5524"];
 const AV_HAIR = ["#2C1B18", "#4A312C", "#724133", "#A55728", "#B58143", "#D6B370", "#71717A"];
-const AV_SHIRT = ["#C94C1E", "#334155", "#0F766E", "#1D4ED8", "#7C3AED", "#BE185D", "#B45309", "#475569"];
+const AV_SHIRT = ["#8B2E3A", "#334155", "#0F766E", "#1D4ED8", "#7C3AED", "#BE185D", "#B45309", "#475569"];
 const avatarCache = new Map<string, string>();
 
 function hashOf(s: string): number {
@@ -521,10 +521,10 @@ export function SelectAllBar({ pageCount, total, allPicked, selectedCount, busy,
   return (
     <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 bg-slate-50 border-b border-slate-100 text-[12.5px] text-slate-700">
       {selectedCount >= total ? (
-        <>All <b className="tabular-nums">{total.toLocaleString()}</b> {noun} are selected.<button type="button" onClick={onClear} className="font-semibold text-[#C94C1E] hover:underline">Clear selection</button></>
+        <>All <b className="tabular-nums">{total.toLocaleString()}</b> {noun} are selected.<button type="button" onClick={onClear} className="font-semibold text-[#8B2E3A] hover:underline">Clear selection</button></>
       ) : (
         <>All <b className="tabular-nums">{pageCount.toLocaleString()}</b> {noun} on this page are selected.
-          <button type="button" disabled={busy || allPicked} onClick={onSelectAll} className="font-semibold text-[#C94C1E] hover:underline disabled:opacity-60">{busy ? "Selecting…" : `Select all ${total.toLocaleString()} ${noun}`}</button></>
+          <button type="button" disabled={busy || allPicked} onClick={onSelectAll} className="font-semibold text-[#8B2E3A] hover:underline disabled:opacity-60">{busy ? "Selecting…" : `Select all ${total.toLocaleString()} ${noun}`}</button></>
       )}
     </div>
   );
@@ -587,12 +587,12 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
             </header>
             <div className="px-6 py-5">
               {phase === "setup" ? (
-                <label className={cx("flex items-start gap-3 rounded-xl border px-4 py-3.5 cursor-pointer", signals ? "border-[#F0C9B5] bg-[#FDF6F2]" : "border-slate-200")}>
-                  <input type="checkbox" checked={signals} onChange={(e) => setSignals(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#C94C1E]" />
+                <label className={cx("flex items-start gap-3 rounded-xl border px-4 py-3.5 cursor-pointer", signals ? "border-[#EACACF] bg-[#FDF6F2]" : "border-slate-200")}>
+                  <input type="checkbox" checked={signals} onChange={(e) => setSignals(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#8B2E3A]" />
                   <span className="min-w-0">
                     <span className="block text-[14px] font-semibold text-slate-900">Monitor news signals</span>
                     <span className="block text-[12.5px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion news, checked daily. Renews monthly until you stop it.</span>
-                    <span className="block text-[12.5px] font-semibold text-[#C94C1E] mt-1.5">Up to {(n * CREDIT_RATES.signalMonitorMonth).toLocaleString()} credits this month · {CREDIT_RATES.signalMonitorMonth} per company per month, however many signals are found · companies already monitored this month are free</span>
+                    <span className="block text-[12.5px] font-semibold text-[#8B2E3A] mt-1.5">Up to {(n * CREDIT_RATES.signalMonitorMonth).toLocaleString()} credits this month · {CREDIT_RATES.signalMonitorMonth} per company per month, however many signals are found · companies already monitored this month are free</span>
                     {wallet && <span className={cx("block text-[12px] mt-1", wallet.balance < CREDIT_RATES.signalMonitorMonth ? "text-amber-700" : "text-slate-500")}>{Math.floor(wallet.balance).toLocaleString()} credits available{wallet.scoped === "member" ? " (assigned to you by your admin)" : ""}{wallet.balance < n * CREDIT_RATES.signalMonitorMonth && wallet.balance >= CREDIT_RATES.signalMonitorMonth ? `, enough for ${Math.floor(wallet.balance / CREDIT_RATES.signalMonitorMonth).toLocaleString()} of ${n.toLocaleString()} companies` : ""}</span>}
                   </span>
                 </label>
@@ -602,7 +602,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
                     <span className="font-semibold text-slate-800">{phase === "running" ? "Starting monitoring" : "Monitoring started"} {tally.done.toLocaleString()} / {n.toLocaleString()}</span>
                     <span className="text-slate-500 tabular-nums">{pct}%</span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E] transition-all duration-300" style={{ width: `${Math.max(phase === "running" ? 3 : 0, pct)}%` }} /></div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#8B2E3A] transition-all duration-300" style={{ width: `${Math.max(phase === "running" ? 3 : 0, pct)}%` }} /></div>
                   <dl className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {[["Signals found", tally.found, "text-emerald-700"], ["No news yet", tally.none, "text-slate-700"], ["Skipped", tally.skipped, "text-amber-700"], ["Failed", tally.failed, "text-rose-700"]].map(([k, v, cls]) => (
                       <div key={k as string} className="rounded-lg bg-slate-50 px-3 py-2"><dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{k}</dt><dd className={cx("text-[16px] font-bold tabular-nums", cls as string)}>{(v as number).toLocaleString()}</dd></div>
@@ -653,8 +653,8 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   return (
     <div className="relative">
       <button type="button" onClick={() => { if (!open) void refreshCredits(); setOpen((o) => !o); }} aria-expanded={open}
-        className={cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[#C94C1E] bg-[#FFFAF7] text-[#C94C1E]" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
-        <Sparkles size={size === "sm" ? 14 : 15} className="text-[#C94C1E]" />Enrichment
+        className={cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[#8B2E3A] bg-[#FDF8F9] text-[#8B2E3A]" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
+        <Sparkles size={size === "sm" ? 14 : 15} className="text-[#8B2E3A]" />Enrichment
         <ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
@@ -680,7 +680,7 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
                     </span>
                     {isAdded
                       ? <span className="shrink-0 mt-0.5 h-5 px-2 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-500 inline-flex items-center">Added</span>
-                      : <span className={cx("shrink-0 mt-0.5 h-5 px-2 rounded-full text-[11px] font-semibold inline-flex items-center whitespace-nowrap", c.price ? "border border-[#F0C9B5] bg-[#FBEEE7] text-[#C94C1E]" : "border border-emerald-200 bg-emerald-50 text-emerald-700")}>{creditText(c.price)}</span>}
+                      : <span className={cx("shrink-0 mt-0.5 h-5 px-2 rounded-full text-[11px] font-semibold inline-flex items-center whitespace-nowrap", c.price ? "border border-[#EACACF] bg-[#F7ECEE] text-[#8B2E3A]" : "border border-emerald-200 bg-emerald-50 text-emerald-700")}>{creditText(c.price)}</span>}
                   </div>
                 );
               })}

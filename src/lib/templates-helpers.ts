@@ -112,7 +112,7 @@ function sampleFor(rawKey: string): string {
 }
 
 const VAR_CHIP = (label: string) =>
-  `<span style="display:inline-block;padding:0 6px;border-radius:5px;background:#FEF3EE;color:#C94C1E;font-size:0.82em;font-weight:600;line-height:1.7;white-space:nowrap">${label}</span>`;
+  `<span style="display:inline-block;padding:0 6px;border-radius:5px;background:#FAEFF1;color:#8B2E3A;font-size:0.82em;font-weight:600;line-height:1.7;white-space:nowrap">${label}</span>`;
 
 export function templateBodyToHtml(body: string, mode: "chips" | "sample" = "chips"): string {
   if (!body) return "";

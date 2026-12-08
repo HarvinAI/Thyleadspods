@@ -50,7 +50,7 @@ export default function OutcomeSelect({ value, onChange, busy }: { value: string
                   <span className={cx("w-2 h-2 rounded-full", DOT[OUTCOME_TONE[k] || "slate"] || DOT.slate)} />
                   {OUTCOME_TEXT[k]}
                 </span>
-                {k === value && <Check size={14} className="text-[#C94C1E]" />}
+                {k === value && <Check size={14} className="text-[#8B2E3A]" />}
               </button>
             ))}
             {value && (

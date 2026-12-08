@@ -35,7 +35,7 @@ export function useCompanyContext(actor: string, version = 0) {
   return { data, context, ready: !!data, filled: !!context.overview.trim(), profiles: data?.profiles || [], plan: data?.plan || { free: false } };
 }
 
-const fieldCls = "w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 disabled:opacity-70";
+const fieldCls = "w-full px-3.5 py-2.5 rounded-lg border bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15 disabled:opacity-70";
 
 function Field({ label, hint, required, error, children }: { label: string; hint?: string; required?: boolean; error?: string; children: ReactNode }) {
   return (
@@ -66,10 +66,10 @@ export function SellsToPicker({ value, onChange, disabled }: { value: string; on
         return (
           <button key={o.value} type="button" aria-pressed={on} disabled={disabled} onClick={() => onChange(sellsToOf((on ? cur.filter((x) => x !== o.value) : [...cur, o.value]).join(",")))}
             className={cx("flex items-start gap-2.5 text-left rounded-lg border px-3.5 py-2.5 transition-colors disabled:opacity-60",
-              on ? "border-[#C94C1E] bg-[#C94C1E]/[0.06] ring-2 ring-[#C94C1E]/15" : "border-slate-200 bg-white hover:border-slate-300")}>
-            <span className={cx("mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border", on ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
+              on ? "border-[#8B2E3A] bg-[#8B2E3A]/[0.06] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 bg-white hover:border-slate-300")}>
+            <span className={cx("mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border", on ? "border-[#8B2E3A] bg-[#8B2E3A] text-white" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
             <span className="min-w-0">
-              <span className={cx("block text-[13.5px] font-semibold", on ? "text-[#C94C1E]" : "text-slate-800")}>{o.label}</span>
+              <span className={cx("block text-[13.5px] font-semibold", on ? "text-[#8B2E3A]" : "text-slate-800")}>{o.label}</span>
               <span className="block text-[12px] text-slate-500 mt-0.5">{o.hint}</span>
             </span>
           </button>
@@ -124,7 +124,7 @@ export function CompanyFields({ value, onChange, companyName, error, sellsToErro
               return (
                 <button key={lvl} type="button" aria-pressed={on} disabled={disabled} onClick={() => onChange({ ...value, seniority: (on ? list.filter((x) => x !== lvl) : [...list, lvl]).join(", ") })}
                   className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] font-medium transition-colors disabled:opacity-60",
-                    on ? "border-[#C94C1E] bg-[#C94C1E]/10 text-[#C94C1E]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900")}>
+                    on ? "border-[#8B2E3A] bg-[#8B2E3A]/10 text-[#8B2E3A]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900")}>
                   {on && <Check size={13} strokeWidth={2.5} />}{lvl}
                 </button>
               );
@@ -207,8 +207,8 @@ function ModelView({ value }: { value: string }) {
         {SELLS_TO.map((o) => {
           const on = cur.includes(o.value);
           return (
-            <div key={o.value} className={cx("flex items-start gap-3 rounded-lg border px-4 py-3", on ? "border-[#C94C1E]/40 bg-[#C94C1E]/[0.05]" : "border-dashed border-slate-200 bg-slate-50/60")}>
-              <span className={cx("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full", on ? "bg-[#C94C1E] text-white" : "border border-slate-300 bg-white")}>{on && <Check size={12} strokeWidth={3} />}</span>
+            <div key={o.value} className={cx("flex items-start gap-3 rounded-lg border px-4 py-3", on ? "border-[#8B2E3A]/40 bg-[#8B2E3A]/[0.05]" : "border-dashed border-slate-200 bg-slate-50/60")}>
+              <span className={cx("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full", on ? "bg-[#8B2E3A] text-white" : "border border-slate-300 bg-white")}>{on && <Check size={12} strokeWidth={3} />}</span>
               <span className="min-w-0">
                 <span className={cx("block text-[15px] font-semibold", on ? "text-slate-900" : "text-slate-400")}>{o.label}</span>
                 <span className={cx("block text-[12.5px] mt-0.5 leading-snug", on ? "text-slate-600" : "text-slate-400")}>{o.hint}</span>
@@ -244,7 +244,7 @@ function LongText({ value }: { value: string }) {
   return (
     <div>
       <p className={cx("text-[14.5px] leading-[1.7] text-slate-800 whitespace-pre-line break-words", long && !open && "line-clamp-6")}>{value}</p>
-      {long && <button type="button" onClick={() => setOpen(!open)} className="mt-1.5 text-[12.5px] font-medium text-[#C94C1E] hover:underline">{open ? "Show less" : "Show more"}</button>}
+      {long && <button type="button" onClick={() => setOpen(!open)} className="mt-1.5 text-[12.5px] font-medium text-[#8B2E3A] hover:underline">{open ? "Show less" : "Show more"}</button>}
     </div>
   );
 }
@@ -260,7 +260,7 @@ function FieldEdit({ f, value, onChange, error }: { f: FieldDef; value: string; 
           return (
             <button key={lvl} type="button" aria-pressed={on} onClick={() => onChange((on ? list.filter((x) => x !== lvl) : [...list, lvl]).join(", "))}
               className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] font-medium transition-colors",
-                on ? "border-[#C94C1E] bg-[#C94C1E]/10 text-[#C94C1E]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900")}>
+                on ? "border-[#8B2E3A] bg-[#8B2E3A]/10 text-[#8B2E3A]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900")}>
               {on && <Check size={13} strokeWidth={2.5} />}{lvl}
             </button>
           );
@@ -298,9 +298,9 @@ function SectionCard({ s, value, editing, readOnly, busy, onEdit, onCancel, onSa
   const Icon = s.icon;
   const filled = s.fields.filter((f) => value[f.k].trim()).length;
   return (
-    <section className={cx("bg-white rounded-xl border transition-colors min-w-0", editing ? "border-[#C94C1E]/50 ring-4 ring-[#C94C1E]/[0.06]" : "border-slate-200")}>
+    <section className={cx("bg-white rounded-xl border transition-colors min-w-0", editing ? "border-[#8B2E3A]/50 ring-4 ring-[#8B2E3A]/[0.06]" : "border-slate-200")}>
       <header className="flex items-center gap-3 px-5 pt-5 pb-4 border-b border-slate-100">
-        <span className="grid place-items-center w-10 h-10 rounded-xl bg-[#C94C1E]/[0.08] text-[#C94C1E] shrink-0"><Icon size={18} strokeWidth={1.9} /></span>
+        <span className="grid place-items-center w-10 h-10 rounded-xl bg-[#8B2E3A]/[0.08] text-[#8B2E3A] shrink-0"><Icon size={18} strokeWidth={1.9} /></span>
         <div className="min-w-0 flex-1">
           <h3 className="text-[17px] font-semibold tracking-tight text-slate-900">{s.title}</h3>
           <p className="text-[13px] text-slate-500 truncate mt-0.5">{s.sub}</p>
@@ -326,7 +326,7 @@ function SectionCard({ s, value, editing, readOnly, busy, onEdit, onCancel, onSa
         <footer className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-100">
           <button type="button" onClick={onCancel} className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
           <button type="button" disabled={busy} onClick={() => { if (!draft.overview.trim()) { setError("Say what this company does."); return; } if (s.fields.some((f) => f.k === "sellsTo") && !sellsToOf(draft.sellsTo)) { setError("Select who the customers are."); return; } onSave(draft); }}
-            className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
+            className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E] disabled:opacity-60">
             {busy && <Loader2 size={14} className="animate-spin" />}Save
           </button>
         </footer>
@@ -342,7 +342,7 @@ function Ring({ value }: { value: CompanyCtx }) {
     <div className="flex items-center gap-3">
       <svg width="56" height="56" viewBox="0 0 56 56" className="-rotate-90 shrink-0" aria-hidden>
         <circle cx="28" cy="28" r={r} fill="none" stroke="currentColor" strokeWidth="5" className="text-slate-100" />
-        <circle cx="28" cy="28" r={r} fill="none" stroke="#C94C1E" strokeWidth="5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - n / SCORED.length)} className="transition-[stroke-dashoffset] duration-500" />
+        <circle cx="28" cy="28" r={r} fill="none" stroke="#8B2E3A" strokeWidth="5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - n / SCORED.length)} className="transition-[stroke-dashoffset] duration-500" />
       </svg>
       <div>
         <p className="text-[15px] font-semibold text-slate-900 tabular-nums">{n} of {SCORED.length}</p>
@@ -363,14 +363,14 @@ function Switcher({ list, sel, head, onPick, onAdd }: { list: CompanyProfileRow[
               on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300")}>
             <Logo domain={p.domain} name={p.name} size={30} rounded="rounded-lg" />
             <span className="max-w-[180px] truncate">{p.name}</span>
-            {p.own && <span className={cx("text-[11px] font-semibold", on ? "text-white/60" : "text-[#C94C1E]")}>You</span>}
+            {p.own && <span className={cx("text-[11px] font-semibold", on ? "text-white/60" : "text-[#8B2E3A]")}>You</span>}
           </button>
         );
       })}
       {head && (
         <button type="button" onClick={onAdd}
           className={cx("shrink-0 inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-dashed text-[13.5px] font-medium transition-colors",
-            sel === "new" ? "border-[#C94C1E] text-[#C94C1E] bg-[#C94C1E]/5" : "border-slate-300 text-slate-600 hover:border-slate-400 hover:text-slate-900")}>
+            sel === "new" ? "border-[#8B2E3A] text-[#8B2E3A] bg-[#8B2E3A]/5" : "border-slate-300 text-slate-600 hover:border-slate-400 hover:text-slate-900")}>
           <Plus size={15} />Add a company profile
         </button>
       )}
@@ -404,7 +404,7 @@ function Identity({ ctx, p, head, companyName, onSaved, onDeleted }: { ctx: Ctx;
   const site = p.domain ? `https://${p.domain}` : "";
   return (
     <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white mb-5">
-      <div aria-hidden className="absolute inset-x-0 top-0 h-16 bg-[linear-gradient(90deg,rgba(201,76,30,0.10),rgba(201,76,30,0.02)_60%,transparent)]" />
+      <div aria-hidden className="absolute inset-x-0 top-0 h-16 bg-[linear-gradient(90deg,rgba(139, 46, 58,0.10),rgba(139, 46, 58,0.02)_60%,transparent)]" />
       <div className="relative flex flex-wrap items-center gap-x-6 gap-y-4 px-6 pt-6 pb-5">
         <div className="rounded-2xl ring-4 ring-white bg-white"><Logo domain={p.domain} name={title} size={64} rounded="rounded-2xl" /></div>
         <div className="min-w-0 flex-1">
@@ -413,13 +413,13 @@ function Identity({ ctx, p, head, companyName, onSaved, onDeleted }: { ctx: Ctx;
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Company name" aria-label="Company name" className={cx(fieldCls, "h-9 py-0 w-56 border-slate-200")} />
               <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="acme.com" aria-label="Website" className={cx(fieldCls, "h-9 py-0 w-48 border-slate-200")} />
               <button type="button" onClick={() => { setEdit(false); setName(p.name); setDomain(p.domain); }} className="h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-              <button type="button" onClick={() => void save()} disabled={busy === "save"} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">{busy === "save" && <Loader2 size={13} className="animate-spin" />}Save</button>
+              <button type="button" onClick={() => void save()} disabled={busy === "save"} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E] disabled:opacity-60">{busy === "save" && <Loader2 size={13} className="animate-spin" />}Save</button>
             </div>
           ) : (
             <>
               <div className="flex items-center gap-2 min-w-0">
                 <h2 className="text-[22px] font-semibold tracking-tight text-slate-900 truncate">{title}</h2>
-                <span className={cx("shrink-0 px-2 py-0.5 rounded-md text-[11.5px] font-medium", p.own ? "bg-[#C94C1E]/10 text-[#C94C1E]" : "bg-slate-100 text-slate-600")}>{p.own ? "Your company" : "Client"}</span>
+                <span className={cx("shrink-0 px-2 py-0.5 rounded-md text-[11.5px] font-medium", p.own ? "bg-[#8B2E3A]/10 text-[#8B2E3A]" : "bg-slate-100 text-slate-600")}>{p.own ? "Your company" : "Client"}</span>
               </div>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-500">
                 {site ? <a href={site} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-slate-900"><Globe size={13} />{p.domain}</a> : <span>No website added</span>}
@@ -485,7 +485,7 @@ export function NewCompany({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (id:
         <span className="text-[13px] text-slate-500">New client company</span>
         <span className="flex items-center gap-2">
           <button type="button" onClick={onCancel} className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="button" onClick={() => void save()} disabled={busy} className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">{busy && <Loader2 size={14} className="animate-spin" />}Add company</button>
+          <button type="button" onClick={() => void save()} disabled={busy} className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E] disabled:opacity-60">{busy && <Loader2 size={14} className="animate-spin" />}Add company</button>
         </span>
       </div>
     </div>
@@ -593,7 +593,7 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
           <div className="sticky bottom-4 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
             <button type="button" onClick={onBack} className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
             <button type="button" onClick={() => void save()} disabled={busy}
-              className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
+              className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E] disabled:opacity-60">
               {busy && <Loader2 size={14} className="animate-spin" />}{first ? "Save and continue" : "Save Company Profile"}
             </button>
           </div>

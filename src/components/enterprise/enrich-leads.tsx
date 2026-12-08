@@ -45,7 +45,7 @@ const fmtRange = ([a, b]: [number, number]) => (a === b ? a.toLocaleString() : `
 function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={cx("relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-40", on ? "bg-[#C94C1E]" : "bg-slate-300")}>
+      className={cx("relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-40", on ? "bg-[#8B2E3A]" : "bg-slate-300")}>
       <span className={cx("absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
     </button>
   );
@@ -144,7 +144,7 @@ export function EnrichProgressBar() {
   return createPortal(
     <div role="status" aria-live="polite" className="fixed top-3 left-1/2 -translate-x-1/2 z-[85] w-[min(680px,calc(100vw-32px))] rounded-2xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.16)] px-4 py-3">
       <div className="flex items-center gap-3">
-        <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0">{running ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}</span>
+        <span className="w-8 h-8 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center shrink-0">{running ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}</span>
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] font-semibold text-slate-900 truncate">
             {running ? `Enriching ${what} · ${j.done.toLocaleString()} of ${j.total.toLocaleString()}` : `Enrichment complete · ${j.total.toLocaleString()} lookups`}
@@ -159,7 +159,7 @@ export function EnrichProgressBar() {
           : <button type="button" onClick={() => setJob(null)} aria-label="Dismiss" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={15} /></button>}
       </div>
       <div className="mt-2.5 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-        <div className="h-full rounded-full bg-[#C94C1E] transition-all duration-500" style={{ width: `${Math.max(3, pct)}%` }} />
+        <div className="h-full rounded-full bg-[#8B2E3A] transition-all duration-500" style={{ width: `${Math.max(3, pct)}%` }} />
       </div>
     </div>,
     document.body,
@@ -211,10 +211,10 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
     const Icon = kind === "email" ? Mail : Phone;
     const empty = p.list.length === 0;
     return (
-      <div className={cx("rounded-2xl border p-4 transition-colors", on && !empty ? "border-[#C94C1E] bg-[#FFFAF7]" : "border-slate-200 bg-white")}>
+      <div className={cx("rounded-2xl border p-4 transition-colors", on && !empty ? "border-[#8B2E3A] bg-[#FDF8F9]" : "border-slate-200 bg-white")}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <span className={cx("w-10 h-10 rounded-xl grid place-items-center shrink-0", on && !empty ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-500")}><Icon size={18} /></span>
+            <span className={cx("w-10 h-10 rounded-xl grid place-items-center shrink-0", on && !empty ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-500")}><Icon size={18} /></span>
             <div className="min-w-0">
               <p className="text-[14.5px] font-bold text-slate-900">Enrich {kind === "email" ? "email" : "phone number"}</p>
               <p className="text-[12.5px] text-slate-500 mt-0.5">
@@ -253,13 +253,13 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
         <footer className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/60">
           <div className="text-[12.5px]">
             <p className="text-slate-500">Total cost</p>
-            <p className="text-[16px] font-bold text-slate-900 tabular-nums flex items-center gap-1.5"><Coins size={15} className="text-[#C94C1E]" />{fmtRange(total)} credits</p>
+            <p className="text-[16px] font-bold text-slate-900 tabular-nums flex items-center gap-1.5"><Coins size={15} className="text-[#8B2E3A]" />{fmtRange(total)} credits</p>
             {balance != null && <p className={cx("text-[11.5px]", short ? "text-amber-700" : "text-slate-400")}>{`${short ? `You have ${balance.toLocaleString()}` : `${balance.toLocaleString()} credits available`}${wallet?.scoped === "member" ? " (assigned to you by your admin)" : ""}${short ? ". Lookups stop when credits run out." : ""}`}</p>}
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
             <button type="button" onClick={start} disabled={tasks.length === 0 || busy}
-              className="h-10 px-5 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2">
+              className="h-10 px-5 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2">
               <ScanSearch size={15} />Enrich {tasks.length ? `${tasks.length.toLocaleString()} lookup${tasks.length === 1 ? "" : "s"}` : ""}
             </button>
           </div>
@@ -274,7 +274,7 @@ export function EnrichButton({ leads, onDone, className }: { leads: EnrichLead[]
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} disabled={leads.length === 0}
-        className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#C94C1E] text-white text-[12.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-50", className)}>
+        className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#8B2E3A] text-white text-[12.5px] font-semibold hover:bg-[#70232E] disabled:opacity-50", className)}>
         <ScanSearch size={14} />Enrich{leads.length ? ` (${leads.length.toLocaleString()})` : ""}
       </button>
       {open && <EnrichLeadsModal leads={leads} onClose={() => setOpen(false)} onDone={onDone} />}

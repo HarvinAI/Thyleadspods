@@ -82,16 +82,16 @@ export default function Dashboard() {
     return (
       <div className="min-h-full">
         <div className="px-8 pt-6 flex items-center justify-between gap-4 flex-wrap">
-          <button onClick={() => impersonate(null)} className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#C94C1E] transition-colors">
+          <button onClick={() => impersonate(null)} className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#8B2E3A] transition-colors">
             ← Back to Admin Dashboard
           </button>
           <div className="flex items-center gap-2">
-            <Eye size={14} className="text-[#C94C1E]" />
-            <span className="text-xs font-semibold text-[#C94C1E]">Viewing as Member</span>
+            <Eye size={14} className="text-[#8B2E3A]" />
+            <span className="text-xs font-semibold text-[#8B2E3A]">Viewing as Member</span>
             <select
               value={viewAsMember}
               onChange={(e) => impersonate(e.target.value)}
-              className="px-3 py-1.5 text-xs font-medium bg-[#C94C1E]/5 border border-[#C94C1E]/20 rounded-lg text-[#C94C1E] focus:outline-none"
+              className="px-3 py-1.5 text-xs font-medium bg-[#8B2E3A]/5 border border-[#8B2E3A]/20 rounded-lg text-[#8B2E3A] focus:outline-none"
             >
               {allMembers.map((m) => (
                 <option key={m.email} value={m.first}>{m.first}</option>
@@ -135,11 +135,11 @@ export default function Dashboard() {
                 <button
                   key={m.email}
                   onClick={() => impersonate(m.first)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-200 hover:bg-[#C94C1E]/10 hover:border-[#C94C1E]/30 hover:text-[#C94C1E] text-slate-600 transition-colors group"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-200 hover:bg-[#8B2E3A]/10 hover:border-[#8B2E3A]/30 hover:text-[#8B2E3A] text-slate-600 transition-colors group"
                   title={`${m.name} — ${m.projects} active client${m.projects === 1 ? "" : "s"}`}
                 >
                   <span>{m.first}</span>
-                  <span className="text-[10px] text-slate-400 group-hover:text-[#C94C1E]/70 tabular-nums">({m.projects})</span>
+                  <span className="text-[10px] text-slate-400 group-hover:text-[#8B2E3A]/70 tabular-nums">({m.projects})</span>
                 </button>
               ))}
             </div>
@@ -187,7 +187,7 @@ function SeedDemoClientButton({ actorEmail, refresh }: { actorEmail: string; ref
         type="button"
         onClick={seed}
         disabled={seeding}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 rounded-lg transition-colors"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 rounded-lg transition-colors"
         title="Create a fully-populated Demo Client (Acme Demo) with sample accounts, meetings, campaigns and leads"
       >
         {seeding ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}

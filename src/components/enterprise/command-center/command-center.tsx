@@ -88,7 +88,7 @@ function ClassicCommandCenter() {
         <div className="flex items-start justify-between gap-8 flex-wrap">
           <div>
             {data?.company && (
-              <p className="text-[11px] font-semibold text-[#C94C1E] tracking-[0.12em] uppercase mb-1.5">
+              <p className="text-[11px] font-semibold text-[#8B2E3A] tracking-[0.12em] uppercase mb-1.5">
                 {data.company}
               </p>
             )}

@@ -16,7 +16,7 @@ export const KIND_LABEL: Record<KindKey, string> = {
 };
 
 export const DEFAULT_COLORS: Record<KindKey, string> = {
-  discovery: "#C94C1E",
+  discovery: "#8B2E3A",
   evaluation: "#2F7D5B",
   solutioning: "#3A5F8F",
   proposal: "#8A6A3B",
@@ -26,7 +26,7 @@ export const DEFAULT_COLORS: Record<KindKey, string> = {
   google: "#2E7680",
 };
 
-export const SWATCHES = ["#C94C1E", "#2F7D5B", "#3A5F8F", "#8A6A3B", "#9E3A3A", "#6B6158", "#8A7E70", "#2E7680", "#1A1714", "#B7791F", "#6B4E9B", "#A0457A"];
+export const SWATCHES = ["#8B2E3A", "#2F7D5B", "#3A5F8F", "#8A6A3B", "#9E3A3A", "#6B6158", "#8A7E70", "#2E7680", "#1A1714", "#B7791F", "#6B4E9B", "#A0457A"];
 
 export function kindOf(m: Pick<AeMeeting, "source" | "stage">): KindKey {
   if (m.source === "google") return "google";

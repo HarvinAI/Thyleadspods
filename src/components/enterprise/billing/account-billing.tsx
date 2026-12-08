@@ -27,7 +27,7 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-
 const nextReset = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 1).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
 const isIndia = (c: string) => /^india$/i.test(String(c || "").trim());
 const EMPTY_ADDRESS: Address = { name: "", company: "", email: "", gstin: "", line1: "", line2: "", city: "", state: "", pincode: "", country: "India" };
-const inputCls = "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:outline-none focus:border-[#C94C1E]";
+const inputCls = "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] text-slate-800 focus:outline-none focus:border-[#8B2E3A]";
 
 function CardMark({ network }: { network: string }) {
   const n = network.toLowerCase();
@@ -204,7 +204,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
     <div>
       {header}
       <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.5fr_1fr] gap-5 items-stretch">
-        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Subscription" icon={iconBox(Receipt, "bg-[#FEF3EE] text-[#C94C1E]")}
+        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Subscription" icon={iconBox(Receipt, "bg-[#FAEFF1] text-[#8B2E3A]")}
           action={<button type="button" onClick={openPlans} className="text-[13px] font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Compare plans →</button>}>
           <div className="rounded-xl border border-slate-200 p-5 @min-[820px]:p-6 flex-1 flex flex-col">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -255,7 +255,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                   <span className="tabular-nums font-medium text-slate-800">{used.toLocaleString()} / {w.monthlyAllowance.toLocaleString()}</span>
                 </div>
                 <div className="h-2 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100} aria-label="Monthly credits used">
-                  <div className={cx("h-full rounded-full", usedPct >= 90 ? "bg-rose-500" : usedPct >= 70 ? "bg-amber-500" : "bg-[#C94C1E]")} style={{ width: `${Math.min(100, usedPct)}%` }} />
+                  <div className={cx("h-full rounded-full", usedPct >= 90 ? "bg-rose-500" : usedPct >= 70 ? "bg-amber-500" : "bg-[#8B2E3A]")} style={{ width: `${Math.min(100, usedPct)}%` }} />
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-1 @min-[480px]:grid-cols-3 gap-2.5">
@@ -313,7 +313,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                         <td className="px-4 py-3 text-slate-900">{p.label}{p.mode === "test" && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">TEST</span>}</td>
                         <td className="px-4 py-3 text-right tabular-nums font-medium text-slate-900 whitespace-nowrap">{money(p.amount, p.currency)}</td>
                         <td className="px-4 py-3">{p.status === "paid" ? pill("green", "Paid") : <span title={p.error}>{pill("red", "Failed")}</span>}</td>
-                        <td className="px-4 py-3 text-right">{p.status === "paid" ? <a href={withBase(`/billing/receipt/${p.id}`)} target="_blank" rel="noreferrer" className="font-semibold text-[#C94C1E] hover:underline">View</a> : <span className="text-slate-400">Not available</span>}</td>
+                        <td className="px-4 py-3 text-right">{p.status === "paid" ? <a href={withBase(`/billing/receipt/${p.id}`)} target="_blank" rel="noreferrer" className="font-semibold text-[#8B2E3A] hover:underline">View</a> : <span className="text-slate-400">Not available</span>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -323,7 +323,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
           </Card>
         </div>
 
-        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Payment method" icon={iconBox(CreditCard, "bg-[#FEF3EE] text-[#C94C1E]")}>
+        <Card className="h-full flex flex-col" bodyClassName="flex-1 flex flex-col" title="Payment method" icon={iconBox(CreditCard, "bg-[#FAEFF1] text-[#8B2E3A]")}>
           <div className="flex items-center gap-4 rounded-xl border border-slate-200 p-4">
             <span className="w-14 h-10 rounded-lg bg-slate-100 grid place-items-center shrink-0">{pm ? pm.mark : <CreditCard size={20} className="text-slate-400" />}</span>
             <div className="flex-1 min-w-0">
@@ -338,7 +338,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
           {methodNote && (
             <div className="mt-3 rounded-lg bg-slate-50 px-4 py-3 text-[12.5px] text-slate-600">
               {sub ? "Your plan renews on the card or UPI you subscribed with. To change it, cancel and resubscribe with the new method, or contact our team for help." : "You choose a payment method each time you buy a plan or credits, so there's nothing to update."}
-              {sub && <button type="button" onClick={() => window.dispatchEvent(new Event("harvin:support"))} className="ml-1 font-semibold text-[#C94C1E] hover:underline">Contact support</button>}
+              {sub && <button type="button" onClick={() => window.dispatchEvent(new Event("harvin:support"))} className="ml-1 font-semibold text-[#8B2E3A] hover:underline">Contact support</button>}
             </div>
           )}
           <div className="mt-4 flex-1 rounded-xl border border-slate-200 p-4">
@@ -357,7 +357,7 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
                 </div>
                 {addrErr && <p className="text-[12.5px] text-rose-600">{addrErr}</p>}
                 <div className="flex gap-2">
-                  <button type="button" disabled={addrBusy} onClick={() => void saveAddress()} className="h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">{addrBusy && <Loader2 size={13} className="animate-spin" />}Save address</button>
+                  <button type="button" disabled={addrBusy} onClick={() => void saveAddress()} className="h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">{addrBusy && <Loader2 size={13} className="animate-spin" />}Save address</button>
                   <button type="button" onClick={() => { setEditAddr(null); setAddrErr(""); }} className="h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700">Cancel</button>
                 </div>
               </div>

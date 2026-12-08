@@ -56,7 +56,7 @@ export const DEFAULT_SCHEDULE: Schedule = {
   enabledMonday: true, enabledTuesday: true, enabledWednesday: true, enabledThursday: true, enabledFriday: true, enabledSaturday: false, enabledSunday: false,
 };
 
-const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
+const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]";
 
 function scheduleSummary(s: Schedule): string {
   const days = WEEKDAYS.filter((d) => s[d.key]).map((d) => d.label);
@@ -240,7 +240,7 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
           </div>
           <button
             onClick={() => setSteps((p) => [...p, { type: "MESSAGE", message: "", subject: "", delayDays: 1 }])}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-xl"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA] rounded-xl"
           >
             <Plus size={14} /> Add step
           </button>
@@ -252,10 +252,10 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
               <button
                 key={i}
                 onClick={() => setActive(i)}
-                className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${i === active ? "border-[#C94C1E] bg-[#FEF3EE]/60" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${i === active ? "border-[#8B2E3A] bg-[#FAEFF1]/60" : "border-slate-200 bg-white hover:bg-slate-50"}`}
               >
                 <div className="flex items-center gap-2">
-                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${i === active ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-500"}`}>{i + 1}</span>
+                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${i === active ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-500"}`}>{i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[12.5px] font-semibold text-slate-800 truncate">{STEP_LABELS[s.type]}</span>
                     <span className="block text-[10.5px] text-slate-400">{s.delayDays === 0 ? "immediately" : `after ${s.delayDays} day${s.delayDays === 1 ? "" : "s"}`}</span>
@@ -299,7 +299,7 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
                 {needsMessage(cur.type) && (
                   <button
                     onClick={() => { void loadTemplates(); setTplOpen(true); }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA] rounded-lg"
                   >
                     <Sparkles size={13} /> Use a template
                   </button>
@@ -325,7 +325,7 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
                     rows={10}
                     maxLength={cur.type === "CONNECTION_REQUEST" ? 300 : undefined}
                     placeholder="Write the message. Use {{firstName}}, {{companyName}} to personalise."
-                    className="w-full px-3.5 py-3 text-[13.5px] leading-relaxed border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] resize-y"
+                    className="w-full px-3.5 py-3 text-[13.5px] leading-relaxed border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A] resize-y"
                   />
                   <p className="text-[11px] text-slate-400 mt-1.5">{cur.message.length} characters{cur.type === "CONNECTION_REQUEST" ? " / 300" : ""}</p>
                 </div>
@@ -363,7 +363,7 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
 
 function SetupRow({ done, title, subtitle, action, onClick }: { done: boolean; title: string; subtitle: string; action: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="w-full flex items-center gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 hover:border-[#C94C1E] transition-colors text-left">
+    <button onClick={onClick} className="w-full flex items-center gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 hover:border-[#8B2E3A] transition-colors text-left">
       <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${done ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-400"}`}>
         {done ? <Check size={15} /> : <Clock size={14} />}
       </span>
@@ -371,7 +371,7 @@ function SetupRow({ done, title, subtitle, action, onClick }: { done: boolean; t
         <span className="block text-[14px] font-bold text-slate-900">{title}</span>
         <span className="block text-[12px] text-slate-500 mt-0.5 truncate">{subtitle}</span>
       </span>
-      <span className="text-[12.5px] font-semibold text-[#C94C1E] shrink-0">{action}</span>
+      <span className="text-[12.5px] font-semibold text-[#8B2E3A] shrink-0">{action}</span>
     </button>
   );
 }
@@ -446,9 +446,9 @@ function SetupStep({ name, setName, clientName, senders, accountIds, setAccountI
                   <button
                     key={s.id}
                     onClick={() => setAccountIds((p) => { const n = new Set(p); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); return n; })}
-                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left border transition-colors ${on ? "border-[#C94C1E] bg-[#FEF3EE]/60" : "border-slate-200 hover:bg-slate-50"}`}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left border transition-colors ${on ? "border-[#8B2E3A] bg-[#FAEFF1]/60" : "border-slate-200 hover:bg-slate-50"}`}
                   >
-                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-transparent"}`}><Check size={12} /></span>
+                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-transparent"}`}><Check size={12} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-semibold text-slate-800 truncate">{s.name}</span>
                       <span className="block text-[11px] text-slate-400 truncate">{s.authIsValid ? "Connected" : "Auth invalid"}{s.activeCampaigns ? ` · ${s.activeCampaigns} active` : ""}</span>
@@ -467,10 +467,10 @@ function SetupStep({ name, setName, clientName, senders, accountIds, setAccountI
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Sending window</label>
               <div className="flex items-center gap-2 flex-wrap">
-                <input type="time" value={schedule.dailyStartTime.slice(0, 5)} onChange={(e) => setSchedule((s) => ({ ...s, dailyStartTime: `${e.target.value}:00` }))} className="px-3 py-2 text-[13px] border border-slate-200 rounded-xl focus:outline-none focus:border-[#C94C1E]" />
+                <input type="time" value={schedule.dailyStartTime.slice(0, 5)} onChange={(e) => setSchedule((s) => ({ ...s, dailyStartTime: `${e.target.value}:00` }))} className="px-3 py-2 text-[13px] border border-slate-200 rounded-xl focus:outline-none focus:border-[#8B2E3A]" />
                 <span className="text-[12.5px] text-slate-400">to</span>
-                <input type="time" value={schedule.dailyEndTime.slice(0, 5)} onChange={(e) => setSchedule((s) => ({ ...s, dailyEndTime: `${e.target.value}:00` }))} className="px-3 py-2 text-[13px] border border-slate-200 rounded-xl focus:outline-none focus:border-[#C94C1E]" />
-                <select value={schedule.timeZoneId} onChange={(e) => setSchedule((s) => ({ ...s, timeZoneId: e.target.value }))} className="px-3 py-2 text-[13px] border border-slate-200 rounded-xl focus:outline-none focus:border-[#C94C1E]">
+                <input type="time" value={schedule.dailyEndTime.slice(0, 5)} onChange={(e) => setSchedule((s) => ({ ...s, dailyEndTime: `${e.target.value}:00` }))} className="px-3 py-2 text-[13px] border border-slate-200 rounded-xl focus:outline-none focus:border-[#8B2E3A]" />
+                <select value={schedule.timeZoneId} onChange={(e) => setSchedule((s) => ({ ...s, timeZoneId: e.target.value }))} className="px-3 py-2 text-[13px] border border-slate-200 rounded-xl focus:outline-none focus:border-[#8B2E3A]">
                   {(COMMON_TZ.includes(schedule.timeZoneId) ? COMMON_TZ : [schedule.timeZoneId, ...COMMON_TZ]).map((tz) => <option key={tz} value={tz}>{tz}</option>)}
                 </select>
               </div>
@@ -481,7 +481,7 @@ function SetupStep({ name, setName, clientName, senders, accountIds, setAccountI
                 {WEEKDAYS.map((d) => {
                   const on = schedule[d.key] as boolean;
                   return (
-                    <button key={String(d.key)} onClick={() => setSchedule((s) => ({ ...s, [d.key]: !s[d.key] }))} className={`px-3 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${on ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
+                    <button key={String(d.key)} onClick={() => setSchedule((s) => ({ ...s, [d.key]: !s[d.key] }))} className={`px-3 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${on ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
                       {d.label}
                     </button>
                   );
@@ -526,7 +526,7 @@ function FinalReviewStep({ name, senders, accountIds, listName, listCount, steps
         <div className="max-w-3xl space-y-4">
           <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 space-y-3">
             <ReviewRow label="Campaign" value={name || "—"} />
-            <ReviewRow label="Channel" value={<span className="inline-flex items-center gap-1.5"><Users size={13} className="text-[#C94C1E]" /> LinkedIn</span>} />
+            <ReviewRow label="Channel" value={<span className="inline-flex items-center gap-1.5"><Users size={13} className="text-[#8B2E3A]" /> LinkedIn</span>} />
             <ReviewRow label="Senders" value={senderNames.length ? senderNames.join(", ") : "—"} warn={senderNames.length ? "" : "Pick at least one sender"} />
             <ReviewRow
               label="Leads"
@@ -539,7 +539,7 @@ function FinalReviewStep({ name, senders, accountIds, listName, listCount, steps
 
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
             <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
-              <Send size={14} className="text-[#C94C1E]" />
+              <Send size={14} className="text-[#8B2E3A]" />
               <h3 className="text-[13.5px] font-bold text-slate-900">Sequence</h3>
             </div>
             <ul className="divide-y divide-slate-100">
@@ -568,7 +568,7 @@ function FinalReviewStep({ name, senders, accountIds, listName, listCount, steps
           )}
 
           <label className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 cursor-pointer">
-            <input type="checkbox" checked={launch} onChange={(e) => setLaunch(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#C94C1E]" />
+            <input type="checkbox" checked={launch} onChange={(e) => setLaunch(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#8B2E3A]" />
             <span>
               <span className="block text-[13.5px] font-semibold text-slate-900">Launch as soon as it is created</span>
               <span className="block text-[12px] text-slate-500 mt-0.5">Leave this off to save it as a draft and start it yourself later.</span>
@@ -712,18 +712,18 @@ export default function LinkedInCampaignWizard({ projectId, clientName, actorEma
     <div className="fixed inset-0 z-50 bg-[#F8F9FA] flex flex-col">
       <header className="bg-white border-b border-slate-200 px-5 py-3 flex items-center gap-4">
         <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100" title="Back to campaigns"><ArrowLeft size={18} /></button>
-        <div className="h-9 w-9 rounded-xl bg-[#C94C1E] flex items-center justify-center flex-shrink-0"><Megaphone size={16} className="text-white" /></div>
+        <div className="h-9 w-9 rounded-xl bg-[#8B2E3A] flex items-center justify-center flex-shrink-0"><Megaphone size={16} className="text-white" /></div>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-[300px] max-w-[36vw] px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+          className="w-[300px] max-w-[36vw] px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]"
           placeholder={defaultCampaignName(clientName)}
         />
         <div className="flex-1 flex items-center justify-center">
           <Stepper steps={LI_STEPS} step={step} done={done} onJump={(k) => setStep(k)} />
         </div>
         <div className="w-[300px] max-w-[36vw] flex items-center justify-end">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C94C1E] bg-[#C94C1E]/10 px-2.5 py-1 rounded-lg">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#8B2E3A] bg-[#8B2E3A]/10 px-2.5 py-1 rounded-lg">
             <Users size={12} /> LinkedIn
           </span>
         </div>

@@ -63,9 +63,9 @@ function Detail({ ctx, item }: { ctx: Ctx; item: Interaction }) {
           <div className="mt-4 flex items-center gap-6 border-b border-slate-200">
             {(["recording", "transcript"] as const).map((v) => (
               <button key={v} type="button" onClick={() => setView(v)}
-                className={cx("relative pb-2.5 text-[13.5px] font-semibold flex-1", view === v ? "text-[#C94C1E]" : "text-slate-500 hover:text-slate-800")}>
+                className={cx("relative pb-2.5 text-[13.5px] font-semibold flex-1", view === v ? "text-[#8B2E3A]" : "text-slate-500 hover:text-slate-800")}>
                 {v === "recording" ? "Recording" : "Notes"}
-                {view === v && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E]" />}
+                {view === v && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A]" />}
               </button>
             ))}
           </div>
@@ -172,7 +172,7 @@ export default function InteractionsTab({ ctx }: { ctx: Ctx }) {
           <div className="inline-flex rounded-xl border border-slate-200 p-0.5 bg-white" title="Filter by your SDR's conversations or your own">
             {(["all", "sdr", "you"] as const).map((w) => (
               <button key={w} type="button" onClick={() => setWho(w)}
-                className={cx("px-3.5 py-1.5 rounded-lg text-[13px] font-semibold", who === w ? "bg-[#E56B2C] text-white" : "text-slate-600 hover:text-slate-900")}>
+                className={cx("px-3.5 py-1.5 rounded-lg text-[13px] font-semibold", who === w ? "bg-[#B65463] text-white" : "text-slate-600 hover:text-slate-900")}>
                 {w === "all" ? "All" : w === "sdr" ? "SDR" : "You"}
               </button>
             ))}

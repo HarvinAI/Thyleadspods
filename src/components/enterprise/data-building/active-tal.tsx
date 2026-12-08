@@ -74,7 +74,7 @@ const join = (v: string[]) => v.join("|");
 export function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex items-center gap-3 text-left">
-      <span className={cx("relative w-11 h-6 rounded-full transition-colors shrink-0", on ? "bg-[#C94C1E]" : "bg-slate-300")}>
+      <span className={cx("relative w-11 h-6 rounded-full transition-colors shrink-0", on ? "bg-[#8B2E3A]" : "bg-slate-300")}>
         <span className={cx("absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
       </span>
       <span><span className="block text-[13.5px] font-semibold text-slate-800">{label}</span>{sub && <span className="block text-[12px] text-slate-500">{sub}</span>}</span>
@@ -126,7 +126,7 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
   const applied = PANEL_KEYS.filter((k) => f[k]).length;
   return (
     <Modal title="Filters" subtitle={applied ? `${applied} filter${applied === 1 ? "" : "s"} set` : subtitle} onClose={onClose} width={980}
-      footer={<><button type="button" onClick={() => setF(Object.fromEntries(Object.entries(f).filter(([k]) => !PANEL_KEYS.includes(k))))} className="mr-auto text-[13.5px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
+      footer={<><button type="button" onClick={() => setF(Object.fromEntries(Object.entries(f).filter(([k]) => !PANEL_KEYS.includes(k))))} className="mr-auto text-[13.5px] font-semibold text-[#8B2E3A] hover:underline">Clear all</button>
         <GhostBtn onClick={() => setF(value)}>Reset</GhostBtn><PrimaryBtn onClick={() => onApply(f)}>Apply filters</PrimaryBtn></>}>
       <div className="grid grid-cols-1 @min-[700px]:grid-cols-[220px_minmax(0,1fr)] gap-6">
         <nav className="flex @min-[700px]:flex-col gap-1 overflow-x-auto">
@@ -134,7 +134,7 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
             const Icon = s.icon;
             return (
               <button key={s.key} type="button" onClick={() => setSec(s.key)}
-                className={cx("flex items-center gap-3 h-11 px-3.5 rounded-xl text-[13.5px] font-semibold whitespace-nowrap text-left", sec === s.key ? "bg-[#FEF3EE] text-[#C94C1E]" : "text-slate-600 hover:bg-slate-50")}>
+                className={cx("flex items-center gap-3 h-11 px-3.5 rounded-xl text-[13.5px] font-semibold whitespace-nowrap text-left", sec === s.key ? "bg-[#FAEFF1] text-[#8B2E3A]" : "text-slate-600 hover:bg-slate-50")}>
                 <Icon size={17} />{s.label}
               </button>
             );
@@ -233,9 +233,9 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
         <div className="space-y-5">
           <p className="text-[14px] font-bold text-slate-900">Assignment options</p>
           <div className="grid grid-cols-1 @min-[480px]:grid-cols-[minmax(0,1fr)_240px] gap-x-5 gap-y-4 items-center">
-            <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-5 h-5 accent-[#C94C1E]" /><span className="text-[14px] font-semibold text-slate-800">Assign all to one SDR</span></label>
+            <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-5 h-5 accent-[#8B2E3A]" /><span className="text-[14px] font-semibold text-slate-800">Assign all to one SDR</span></label>
             <Dropdown value={sdr} onChange={setSdr} disabled={mode !== "one"} ariaLabel="Select SDR" className="rounded-xl" options={[...owners.map((o) => ({ value: o.email, label: o.name })), { value: "unassigned", label: "Unassigned" }]} />
-            <label className="flex items-start gap-3 cursor-pointer"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-5 h-5 mt-0.5 accent-[#C94C1E]" />
+            <label className="flex items-start gap-3 cursor-pointer"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-5 h-5 mt-0.5 accent-[#8B2E3A]" />
               <span><span className="block text-[14px] font-semibold text-slate-800">Distribute across team</span><span className="block text-[12.5px] text-slate-500">Split companies across your SDRs</span></span></label>
             <Dropdown value={strategy} onChange={(v) => setStrategy(v as "even" | "balance")} disabled={mode !== "distribute"} ariaLabel="Distribution" className="rounded-xl" options={[{ value: "even", label: "Evenly" }, { value: "balance", label: "Balance by current load" }]} />
           </div>
@@ -244,7 +244,7 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
               {owners.map((o) => {
                 const on = team.includes(o.email);
                 return <button key={o.email} type="button" onClick={() => setTeam((t) => (on ? t.filter((x) => x !== o.email) : [...t, o.email]))}
-                  className={cx("inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full border text-[13px] font-semibold", on ? "border-[#F3C3AE] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-500")}>
+                  className={cx("inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full border text-[13px] font-semibold", on ? "border-[#E9C3C8] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-500")}>
                   <Avatar name={o.name} size={24} />{o.name}</button>;
               })}
             </div>
@@ -278,14 +278,14 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
   const cost = scope === "all" ? total : scope === "filtered" ? filtered : selected.length;
   const radio = (v: typeof scope, label: string, disabled = false) => (
     <label className={cx("flex items-center gap-3 text-[14px] cursor-pointer", disabled ? "text-slate-300" : "text-slate-700")}>
-      <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[#C94C1E]" />{label}
+      <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[#8B2E3A]" />{label}
     </label>
   );
   return (
     <>
     {creditExport.modal}
     <Modal title="Export companies" onClose={onClose} width={760}
-      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#C94C1E]">{withPeople ? "1 credit per account · 1 per lead without an email or phone" : `Up to ${cost.toLocaleString()} credit${cost === 1 ? "" : "s"} · 1 per account`}</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Export</PrimaryBtn></>}>
+      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#8B2E3A]">{withPeople ? "1 credit per account · 1 per lead without an email or phone" : `Up to ${cost.toLocaleString()} credit${cost === 1 ? "" : "s"} · 1 per account`}</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Export</PrimaryBtn></>}>
       <div className="grid grid-cols-1 @min-[600px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-6">
         <div className="space-y-5">
           <div className="space-y-2.5">
@@ -311,7 +311,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Format</p>
             <div className="flex gap-6">
               {(["csv", "xlsx"] as const).map((f) => (
-                <label key={f} className="flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer"><input type="radio" checked={format === f} onChange={() => setFormat(f)} className="w-[18px] h-[18px] accent-[#C94C1E]" />{f.toUpperCase()}</label>
+                <label key={f} className="flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer"><input type="radio" checked={format === f} onChange={() => setFormat(f)} className="w-[18px] h-[18px] accent-[#8B2E3A]" />{f.toUpperCase()}</label>
               ))}
             </div>
           </div>
@@ -539,7 +539,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
                 {rows.map((r) => {
                   const on = checked.has(key(r));
                   return (
-                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer transition-colors", on ? "bg-[#FFF8F4]" : "hover:bg-slate-50")}>
+                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer transition-colors", on ? "bg-[#FCF6F7]" : "hover:bg-slate-50")}>
                       <td className={stickyTd(0, on)}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} /></td>
                       {shown.map((c) => <td key={c.key} className={c.key === "company" ? stickyTd(1, on) : tdCls} style={cw.colStyle(c.key)}>{cell(c.key, r)}</td>)}
                       <td className={cx(tdCls, "text-center")} onClick={(e) => e.stopPropagation()}>

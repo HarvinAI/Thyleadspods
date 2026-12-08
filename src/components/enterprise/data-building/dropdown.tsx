@@ -21,7 +21,7 @@ function highlight(text: string, needle: string): ReactNode {
   if (!needle) return text;
   const i = text.toLowerCase().indexOf(needle);
   if (i < 0) return text;
-  return <>{text.slice(0, i)}<mark className="bg-transparent text-[#C94C1E] font-semibold">{text.slice(i, i + needle.length)}</mark>{text.slice(i + needle.length)}</>;
+  return <>{text.slice(0, i)}<mark className="bg-transparent text-[#8B2E3A] font-semibold">{text.slice(i, i + needle.length)}</mark>{text.slice(i + needle.length)}</>;
 }
 
 export function useFloating(open: boolean, anchor: React.RefObject<HTMLElement | null>, minWidth = 0, maxHeight = 320) {
@@ -133,7 +133,7 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
       <button ref={btn} type="button" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel} title={title}
         onClick={() => (open ? close() : openMenu())} onKeyDown={onKey}
         className={cx("relative inline-flex items-center text-left transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed", TRIGGER[variant],
-          variant !== "bare" && (open ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300 focus-visible:border-[#C94C1E] focus-visible:ring-2 focus-visible:ring-[#C94C1E]/15"),
+          variant !== "bare" && (open ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300 focus-visible:border-[#8B2E3A] focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/15"),
           className)}>
         {prefix}
         <span className={cx("min-w-0 flex-1 truncate", !current && "text-slate-400")}>{current ? current.label : placeholder}</span>
@@ -142,12 +142,12 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div ref={menu} style={style} onKeyDown={onKey}
-          className={cx("flex flex-col overflow-hidden rounded-xl bg-white animate-[ddIn_120ms_ease-out]", accent ? "border-2 border-[#C94C1E] shadow-[0_0_0_4px_rgba(201,76,30,0.18),0_24px_60px_rgba(0,0,0,0.55)]" : "border border-slate-300 ring-1 ring-black/5 shadow-[0_16px_40px_rgba(15,23,42,0.28)]")}>
+          className={cx("flex flex-col overflow-hidden rounded-xl bg-white animate-[ddIn_120ms_ease-out]", accent ? "border-2 border-[#8B2E3A] shadow-[0_0_0_4px_rgba(139, 46, 58,0.18),0_24px_60px_rgba(0,0,0,0.55)]" : "border border-slate-300 ring-1 ring-black/5 shadow-[0_16px_40px_rgba(15,23,42,0.28)]")}>
           {canSearch && (
             <div className="relative shrink-0 border-b border-slate-100 p-2">
               <Search size={14} className="absolute left-4.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input ref={search} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="Search…" aria-label="Search options"
-                className="h-8 w-full rounded-md border border-slate-200 bg-slate-50 pl-8 pr-2.5 text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:bg-white" />
+                className="h-8 w-full rounded-md border border-slate-200 bg-slate-50 pl-8 pr-2.5 text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#8B2E3A] focus:bg-white" />
             </div>
           )}
           <div role="listbox" aria-label={ariaLabel} aria-multiselectable={multi ? true : undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
@@ -163,7 +163,7 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
                   className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors",
                     o.disabled ? "cursor-not-allowed text-slate-400" : i === active ? "bg-slate-100 text-slate-900" : "text-slate-700",
                     on && "font-semibold text-slate-900")}>
-                  <span className="grid w-4 shrink-0 place-items-center">{on && <Check size={14} strokeWidth={2.5} className="text-[#C94C1E]" />}</span>
+                  <span className="grid w-4 shrink-0 place-items-center">{on && <Check size={14} strokeWidth={2.5} className="text-[#8B2E3A]" />}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{highlight(o.label, needle)}</span>
                     {o.hint && <span className="block truncate text-[11.5px] font-normal text-slate-400">{o.hint}</span>}

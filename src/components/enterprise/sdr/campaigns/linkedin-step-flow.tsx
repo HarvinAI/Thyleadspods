@@ -32,8 +32,8 @@ const SPINE = "w-[260px]";
 function VLine({ on, h, arrow }: { on: boolean; h: number; arrow?: boolean }) {
   return (
     <div className="flex flex-col items-center shrink-0" aria-hidden>
-      <div className={cx("w-0.5 transition-colors", on ? "bg-[#C94C1E]" : "bg-slate-300")} style={{ height: h }} />
-      {arrow && <div className={cx("w-0 h-0 border-x-[5px] border-x-transparent border-t-[7px] transition-colors", on ? "border-t-[#C94C1E]" : "border-t-slate-300")} />}
+      <div className={cx("w-0.5 transition-colors", on ? "bg-[#8B2E3A]" : "bg-slate-300")} style={{ height: h }} />
+      {arrow && <div className={cx("w-0 h-0 border-x-[5px] border-x-transparent border-t-[7px] transition-colors", on ? "border-t-[#8B2E3A]" : "border-t-slate-300")} />}
     </div>
   );
 }
@@ -41,8 +41,8 @@ function VLine({ on, h, arrow }: { on: boolean; h: number; arrow?: boolean }) {
 function HLine({ on, w, arrow }: { on: boolean; w: number; arrow?: boolean }) {
   return (
     <div className="flex items-center shrink-0" aria-hidden>
-      <div className={cx("h-0.5 transition-colors", on ? "bg-[#C94C1E]" : "bg-slate-300")} style={{ width: w }} />
-      {arrow && <div className={cx("w-0 h-0 border-y-[5px] border-y-transparent border-l-[7px] transition-colors", on ? "border-l-[#C94C1E]" : "border-l-slate-300")} />}
+      <div className={cx("h-0.5 transition-colors", on ? "bg-[#8B2E3A]" : "bg-slate-300")} style={{ width: w }} />
+      {arrow && <div className={cx("w-0 h-0 border-y-[5px] border-y-transparent border-l-[7px] transition-colors", on ? "border-l-[#8B2E3A]" : "border-l-slate-300")} />}
     </div>
   );
 }
@@ -50,7 +50,7 @@ function HLine({ on, w, arrow }: { on: boolean; w: number; arrow?: boolean }) {
 function Wait({ label, on }: { label: string; on: boolean }) {
   return (
     <span className={cx("inline-flex items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-[11.5px] font-semibold whitespace-nowrap transition-colors",
-      on ? "border-[#C94C1E]/40 text-[#C94C1E]" : "border-slate-200 text-slate-500")}>
+      on ? "border-[#8B2E3A]/40 text-[#8B2E3A]" : "border-slate-200 text-slate-500")}>
       <Clock size={12} />{label}
     </span>
   );
@@ -84,13 +84,13 @@ function Node({ id, kind, ui, label, children }: { id: NodeId; kind: "start" | "
       onClick={() => ui.select(id)}
       onMouseEnter={() => ui.hover(id)} onMouseLeave={() => ui.hover(null)}
       onFocus={() => ui.hover(id)} onBlur={() => ui.hover(null)}
-      className={cx("text-left border transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/50",
+      className={cx("text-left border transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/50",
         kind === "action" ? "w-[260px] rounded-xl bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
-          : kind === "start" ? "w-[210px] rounded-full bg-[#C94C1E] text-white px-3 py-2"
+          : kind === "start" ? "w-[210px] rounded-full bg-[#8B2E3A] text-white px-3 py-2"
             : "w-[180px] rounded-full bg-slate-50 px-3 py-2",
-        selected ? "ring-2 ring-[#C94C1E]/25 border-[#C94C1E]"
-          : on ? "border-[#C94C1E]/60"
-            : kind === "start" ? "border-[#C94C1E] hover:bg-[#B5441B]" : "border-slate-200 hover:border-slate-300",
+        selected ? "ring-2 ring-[#8B2E3A]/25 border-[#8B2E3A]"
+          : on ? "border-[#8B2E3A]/60"
+            : kind === "start" ? "border-[#8B2E3A] hover:bg-[#7A2833]" : "border-slate-200 hover:border-slate-300",
         dim && "opacity-40")}>
       {children}
     </button>
@@ -114,7 +114,7 @@ function Terminal({ icon: Icon, title, sub, light }: { icon: LucideIcon; title: 
 function ActionHead({ icon: Icon, step, title }: { icon: LucideIcon; step: string; title: string }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Icon size={16} /></span>
+      <span className="w-8 h-8 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center shrink-0"><Icon size={16} /></span>
       <div className="min-w-0">
         <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">{step}</p>
         <p className="text-[14px] font-bold text-slate-900 leading-tight">{title}</p>
@@ -253,7 +253,7 @@ export default function LinkedInStepFlow({ flow }: { flow: SdrLinkedInFlow }) {
               <VLine on={on("message1")} h={14} />
             </Spine>
 
-            <div className={cx("relative -mx-[22px] w-max rounded-2xl border-2 border-dashed px-5 pb-5 transition-colors", on("message1") ? "border-[#C94C1E]/35" : "border-slate-200")}>
+            <div className={cx("relative -mx-[22px] w-max rounded-2xl border-2 border-dashed px-5 pb-5 transition-colors", on("message1") ? "border-[#8B2E3A]/35" : "border-slate-200")}>
               <span className="absolute -top-2.5 left-[290px] bg-white px-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
                 Messages · combined totals
               </span>

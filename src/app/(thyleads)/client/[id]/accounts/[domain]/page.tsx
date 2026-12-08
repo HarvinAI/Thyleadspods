@@ -47,8 +47,8 @@ const CATEGORY_LABEL: Record<string, string> = {
 
 const CATEGORY_CHIP: Record<string, string> = {
   funding: "bg-emerald-50 text-emerald-700", hiring: "bg-sky-50 text-sky-700",
-  layoff: "bg-rose-50 text-rose-700", scaling: "bg-[#FEF3EE] text-[#832F13]",
-  acquisition: "bg-amber-50 text-amber-700", product: "bg-[#FEF3EE] text-[#832F13]",
+  layoff: "bg-rose-50 text-rose-700", scaling: "bg-[#FAEFF1] text-[#561C24]",
+  acquisition: "bg-amber-50 text-amber-700", product: "bg-[#FAEFF1] text-[#561C24]",
   other: "bg-slate-100 text-slate-600",
 };
 
@@ -58,7 +58,7 @@ const MTG_STATUS: Record<string, { label: string; cls: string }> = {
   done: { label: "Meeting Happened", cls: "bg-emerald-50 text-emerald-700" },
   noShow: { label: "No Show", cls: "bg-rose-50 text-rose-700" },
   notInterested: { label: "Not Interested", cls: "bg-rose-50 text-rose-700" },
-  signupInitiated: { label: "Signup Initiated", cls: "bg-[#FEF3EE] text-[#832F13]" },
+  signupInitiated: { label: "Signup Initiated", cls: "bg-[#FAEFF1] text-[#561C24]" },
   signupCompleted: { label: "Signup Completed", cls: "bg-emerald-50 text-emerald-700" },
   firstTransactionDone: { label: "First Transaction", cls: "bg-emerald-50 text-emerald-700" },
 };
@@ -148,7 +148,7 @@ function CompanyLogo({ domain, size = 48 }: { domain: string; size?: number }) {
   const [step, setStep] = useState(0);
   if (!domain || step >= 2) {
     return (
-      <div style={{ width: size, height: size }} className="rounded-xl bg-gradient-to-br from-[#C94C1E] to-[#C94C1E] text-white flex items-center justify-center shrink-0">
+      <div style={{ width: size, height: size }} className="rounded-xl bg-gradient-to-br from-[#8B2E3A] to-[#8B2E3A] text-white flex items-center justify-center shrink-0">
         <Building2 size={Math.round(size * 0.46)} />
       </div>
     );
@@ -193,7 +193,7 @@ function Card({ title, icon, action, children, className, bodyClassName }: { tit
 }
 
 function ViewAll({ onClick, label = "View all" }: { onClick: () => void; label?: string }) {
-  return <button onClick={onClick} className="text-[11.5px] font-semibold text-[#C94C1E] hover:underline whitespace-nowrap">{label} →</button>;
+  return <button onClick={onClick} className="text-[11.5px] font-semibold text-[#8B2E3A] hover:underline whitespace-nowrap">{label} →</button>;
 }
 
 function fmtDate(iso: string | null): string {
@@ -224,7 +224,7 @@ function SignalsTable({ items }: { items: NewsItem[] }) {
           <li key={i} className="py-2.5 first:pt-0">
             <a href={it.url} target="_blank" rel="noreferrer" className="group block">
               <div className="flex items-start gap-2">
-                <p className="flex-1 text-[12.5px] font-semibold text-slate-800 group-hover:text-[#C94C1E] leading-snug line-clamp-2">{it.title}</p>
+                <p className="flex-1 text-[12.5px] font-semibold text-slate-800 group-hover:text-[#8B2E3A] leading-snug line-clamp-2">{it.title}</p>
                 <span className="text-[10.5px] text-slate-400 whitespace-nowrap shrink-0 mt-0.5">{ageOf(it.publishedAt)}</span>
               </div>
               {it.snippet && <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{it.snippet}</p>}
@@ -391,7 +391,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
     return (
       <div className="min-h-screen bg-[#F8F8F7] flex flex-col items-center justify-center gap-3">
         <p className="text-sm text-rose-600">{error || "Account not found"}</p>
-        <button onClick={() => router.push(`/client/${id}?tab=accounts`)} className="text-[13px] font-semibold text-[#C94C1E]">← Back to Accounts</button>
+        <button onClick={() => router.push(`/client/${id}?tab=accounts`)} className="text-[13px] font-semibold text-[#8B2E3A]">← Back to Accounts</button>
       </div>
     );
   }
@@ -425,7 +425,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold ${isActive ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{isActive ? "Active" : data.scores.band}</span>
               </div>
               <div className="flex items-center gap-x-3 gap-y-1 flex-wrap mt-1.5">
-                <Chip icon={<Globe size={11} />}><a href={`https://${data.domain}`} target="_blank" rel="noreferrer" className="hover:text-[#C94C1E]">{data.domain}</a></Chip>
+                <Chip icon={<Globe size={11} />}><a href={`https://${data.domain}`} target="_blank" rel="noreferrer" className="hover:text-[#8B2E3A]">{data.domain}</a></Chip>
                 <Chip icon={<Briefcase size={11} />}>{p.industry}</Chip>
                 <Chip icon={<Users size={11} />}>{p.employees && `${p.employees} Employees`}</Chip>
                 <Chip icon={<MapPin size={11} />}>{p.location}</Chip>
@@ -450,7 +450,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 </div>
               )}
             </div>
-            <button onClick={goToCampaign} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] rounded-lg hover:bg-[#A93D18]">
+            <button onClick={goToCampaign} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#8B2E3A] rounded-lg hover:bg-[#70232E]">
               <Plus size={13} /> Add to Campaign
             </button>
           </div>
@@ -458,9 +458,9 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
         <div className="flex items-center gap-1 border-b border-slate-200 mb-5 overflow-x-auto">
           {TABS.filter((t) => !(isClient && t === "notes")).map((t) => (
-            <button key={t} onClick={() => setTab(t)} className={`relative px-3.5 py-2.5 text-[13px] font-medium capitalize whitespace-nowrap transition-colors ${tab === t ? "text-[#C94C1E]" : "text-slate-500 hover:text-slate-800"}`}>
+            <button key={t} onClick={() => setTab(t)} className={`relative px-3.5 py-2.5 text-[13px] font-medium capitalize whitespace-nowrap transition-colors ${tab === t ? "text-[#8B2E3A]" : "text-slate-500 hover:text-slate-800"}`}>
               {t}{typeof tabCount[t] === "number" && tabCount[t]! > 0 && <span className="ml-1 text-[10px] text-slate-400">({tabCount[t]})</span>}
-              {tab === t && <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-[#C94C1E] rounded-full" />}
+              {tab === t && <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-[#8B2E3A] rounded-full" />}
             </button>
           ))}
           {SOON_TABS.map((t) => (
@@ -477,7 +477,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
               </div>
 
               <div className="grid grid-cols-1 gap-4">
-                <Card title="Why this account scored high" icon={<Sparkles size={14} className="text-[#C94C1E]" />}>
+                <Card title="Why this account scored high" icon={<Sparkles size={14} className="text-[#8B2E3A]" />}>
                   {data.scoreReasons.length > 0 ? (
                     <ul className="space-y-2.5">
                       {data.scoreReasons.map((r, i) => (
@@ -493,12 +493,12 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="relative min-h-[280px]">
-                  <Card title="Top Signals" icon={<Radar size={14} className="text-[#C94C1E]" />} className="absolute inset-0 flex flex-col" bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1 -mr-1" action={data.news.items.length > 0 ? <ViewAll label="View all signals" onClick={() => setTab("intelligence")} /> : undefined}>
+                  <Card title="Top Signals" icon={<Radar size={14} className="text-[#8B2E3A]" />} className="absolute inset-0 flex flex-col" bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1 -mr-1" action={data.news.items.length > 0 ? <ViewAll label="View all signals" onClick={() => setTab("intelligence")} /> : undefined}>
                     {topSignals.length > 0 ? <SignalsTable items={topSignals} /> : <EmptyState title="No signals yet" hint="Refresh intelligence to pull the latest signals." />}
                   </Card>
                 </div>
 
-                <Card title="Best Fit Personas" icon={<Users size={14} className="text-[#C94C1E]" />} action={data.accountLeads.length > 0 ? <ViewAll label="View all leads" onClick={() => setTab("leads")} /> : undefined}>
+                <Card title="Best Fit Personas" icon={<Users size={14} className="text-[#8B2E3A]" />} action={data.accountLeads.length > 0 ? <ViewAll label="View all leads" onClick={() => setTab("leads")} /> : undefined}>
                   {data.accountLeads.length > 0 ? (
                     <ul className="space-y-2.5">
                       {data.accountLeads.slice(0, 5).map((l) => (
@@ -513,7 +513,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <Card title="Recent Campaigns & Outreach Performance" icon={<Megaphone size={14} className="text-[#C94C1E]" />} action={data.campaigns.length > 0 ? <ViewAll label="View all campaigns" onClick={() => setTab("campaigns")} /> : undefined}>
+                <Card title="Recent Campaigns & Outreach Performance" icon={<Megaphone size={14} className="text-[#8B2E3A]" />} action={data.campaigns.length > 0 ? <ViewAll label="View all campaigns" onClick={() => setTab("campaigns")} /> : undefined}>
                   {data.campaigns.length > 0 ? (
                     <div className="overflow-x-auto">
                       <table className="w-full text-[12.5px]">
@@ -533,7 +533,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                   ) : <EmptyState title="No campaigns for this client yet" />}
                 </Card>
 
-                <Card title="Learning from this Account" icon={<FileText size={14} className="text-[#C94C1E]" />}>
+                <Card title="Learning from this Account" icon={<FileText size={14} className="text-[#8B2E3A]" />}>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-lg bg-emerald-50/60 border border-emerald-100 p-3">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 flex items-center gap-1.5 mb-2"><CheckCircle2 size={12} /> What&apos;s working</p>
@@ -580,11 +580,11 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                             ))}
                             <div className="flex items-start justify-between gap-2">
                               <dt className="text-slate-400 shrink-0">Email</dt>
-                              <dd className="text-right truncate">{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#C94C1E] hover:underline">{m.contactEmail}</a> : <span className="text-slate-700 font-medium">—</span>}</dd>
+                              <dd className="text-right truncate">{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#8B2E3A] hover:underline">{m.contactEmail}</a> : <span className="text-slate-700 font-medium">—</span>}</dd>
                             </div>
                           </dl>
                           {m.meetingLink && (
-                            <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg"><ExternalLink size={11} /> Join meeting</a>
+                            <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA] rounded-lg"><ExternalLink size={11} /> Join meeting</a>
                           )}
                         </div>
                       );
@@ -642,7 +642,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                     <ul className="space-y-2.5">
                       {items.map((it, i) => (
                         <li key={i}>
-                          <a href={it.url} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-slate-800 hover:text-[#C94C1E] flex items-start gap-1">{it.title} <ExternalLink size={11} className="mt-0.5 shrink-0 text-slate-400" /></a>
+                          <a href={it.url} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-slate-800 hover:text-[#8B2E3A] flex items-start gap-1">{it.title} <ExternalLink size={11} className="mt-0.5 shrink-0 text-slate-400" /></a>
                           {it.snippet && <p className="text-[11.5px] text-slate-500 mt-0.5 line-clamp-2">{it.snippet}</p>}
                           <p className="text-[10.5px] text-slate-400 mt-0.5">{it.source}{it.publishedAt ? ` · ${fmtDate(it.publishedAt)}` : ""}</p>
                         </li>
@@ -671,13 +671,13 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                             <div className="flex items-center gap-2 text-[11.5px] text-slate-500">
                               {l.title && <span className="truncate">{l.title}</span>}
                               {l.title && l.email && <span className="text-slate-300">·</span>}
-                              {l.email && <a href={`mailto:${l.email}`} className="text-[#C94C1E] hover:underline truncate">{l.email}</a>}
+                              {l.email && <a href={`mailto:${l.email}`} className="text-[#8B2E3A] hover:underline truncate">{l.email}</a>}
                             </div>
                           </div>
                           {l.campaigns.length > 0 && (
                             <div className="hidden sm:flex flex-wrap gap-1 justify-end max-w-[45%]">
                               {l.campaigns.map((c) => (
-                                <span key={c} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FEF3EE] text-[#C94C1E] text-[10.5px] font-medium truncate max-w-[160px]" title={c}>
+                                <span key={c} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FAEFF1] text-[#8B2E3A] text-[10.5px] font-medium truncate max-w-[160px]" title={c}>
                                   <Megaphone size={9} /> {c}
                                 </span>
                               ))}
@@ -690,7 +690,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 ))}
               </div>
             ) : data.campaignsSyncing ? (
-              <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#C94C1E]" />} title="Building lead list…" hint="Pulling this account's leads and their campaigns from the lead source. This page updates automatically." />
+              <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#8B2E3A]" />} title="Building lead list…" hint="Pulling this account's leads and their campaigns from the lead source. This page updates automatically." />
             ) : <EmptyState title="No leads linked to this account" hint="Leads are matched to accounts by domain. Map your leads sheet to populate this." />}
           </div>
         )}
@@ -723,7 +723,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 </ul>
               </>
             ) : data.campaignsSyncing ? (
-              <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#C94C1E]" />} title="Finding campaigns…" hint="Pulling the campaigns this account's leads have run in. This page updates automatically." />
+              <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#8B2E3A]" />} title="Finding campaigns…" hint="Pulling the campaigns this account's leads have run in. This page updates automatically." />
             ) : <EmptyState title="No campaigns for this account yet" hint="This account's leads haven't been added to any campaign." />}
           </div>
         )}

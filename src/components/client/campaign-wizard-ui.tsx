@@ -57,11 +57,11 @@ export function Stepper<K extends string>({ steps, step, done, onJump }: {
               className={`inline-flex items-center gap-2 ${reachable ? "cursor-pointer" : "cursor-default"}`}
             >
               <span className={`h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                isDone ? "bg-[#C94C1E] text-white" : isActive ? "border-2 border-[#C94C1E] text-[#C94C1E]" : "border-2 border-slate-300 text-slate-400"
+                isDone ? "bg-[#8B2E3A] text-white" : isActive ? "border-2 border-[#8B2E3A] text-[#8B2E3A]" : "border-2 border-slate-300 text-slate-400"
               }`}>
                 {isDone ? <Check size={11} /> : i + 1}
               </span>
-              <span className={`text-[13px] font-semibold ${isActive ? "text-[#C94C1E]" : isDone ? "text-slate-700" : "text-slate-400"}`}>{s.label}</span>
+              <span className={`text-[13px] font-semibold ${isActive ? "text-[#8B2E3A]" : isDone ? "text-slate-700" : "text-slate-400"}`}>{s.label}</span>
             </button>
             {i < steps.length - 1 && <span className="w-10 h-px bg-slate-200 mx-3" />}
           </div>
@@ -81,7 +81,7 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
 
 export function PrimaryBtn({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} disabled={disabled} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold rounded-xl">
+    <button onClick={onClick} disabled={disabled} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold rounded-xl">
       {children}
     </button>
   );
@@ -115,7 +115,7 @@ export function PickerOverlay({ title, subtitle, count, adding, onCancel, onAdd,
         </span>
         <div className="flex items-center gap-2">
           <button onClick={onCancel} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
-          <button onClick={onAdd} disabled={count === 0 || adding} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
+          <button onClick={onAdd} disabled={count === 0 || adding} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 rounded-lg">
             {adding ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Add {count > 0 ? count.toLocaleString() : ""} lead{count === 1 ? "" : "s"}
           </button>
         </div>
@@ -126,11 +126,11 @@ export function PickerOverlay({ title, subtitle, count, adding, onCancel, onAdd,
 
 export function SourceCard({ icon, title, desc, cta, onClick }: { icon: React.ReactNode; title: string; desc: string; cta: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="group text-left rounded-2xl border border-slate-200 bg-white p-5 hover:border-[#C94C1E] hover:shadow-sm transition-all">
-      <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] inline-flex items-center justify-center">{icon}</span>
+    <button onClick={onClick} className="group text-left rounded-2xl border border-slate-200 bg-white p-5 hover:border-[#8B2E3A] hover:shadow-sm transition-all">
+      <span className="w-10 h-10 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] inline-flex items-center justify-center">{icon}</span>
       <h3 className="text-[14.5px] font-bold text-slate-900 mt-3">{title}</h3>
       <p className="text-[12px] text-slate-500 mt-1 leading-relaxed">{desc}</p>
-      <span className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#C94C1E]">{cta} <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" /></span>
+      <span className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#8B2E3A]">{cta} <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" /></span>
     </button>
   );
 }
@@ -234,7 +234,7 @@ export function WatchlistPicker({ projectId, actorEmail, alreadyStaged, channel 
             <button
               key={w.id}
               onClick={() => { setActiveId(w.id); setQ(""); }}
-              className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${activeId === w.id ? "border-[#C94C1E] bg-[#FEF3EE]/60" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+              className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${activeId === w.id ? "border-[#8B2E3A] bg-[#FAEFF1]/60" : "border-slate-200 bg-white hover:bg-slate-50"}`}
             >
               <div className="flex items-center gap-2">
                 <Star size={14} className="text-amber-500 shrink-0" />
@@ -249,12 +249,12 @@ export function WatchlistPicker({ projectId, actorEmail, alreadyStaged, channel 
           <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
             <div className="relative flex-1 max-w-sm">
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contacts…" className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contacts…" className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]" />
             </div>
             <button
               onClick={() => setPicked((prev) => { const n = new Set(prev); if (allShown) for (const c of rows) n.delete(keyOf(c)); else for (const c of rows) n.add(keyOf(c)); return n; })}
               disabled={rows.length === 0}
-              className="text-[12px] font-semibold text-[#C94C1E] hover:underline disabled:text-slate-300"
+              className="text-[12px] font-semibold text-[#8B2E3A] hover:underline disabled:text-slate-300"
             >
               {allShown ? "Clear all" : `Select all ${rows.length.toLocaleString()}`}
             </button>
@@ -283,15 +283,15 @@ export function WatchlistPicker({ projectId, actorEmail, alreadyStaged, channel 
                     const on = picked.has(k);
                     const already = alreadyStaged.has(k);
                     return (
-                      <tr key={k} onClick={() => setPicked((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; })} className={`border-t border-slate-50 cursor-pointer ${on ? "bg-[#FEF3EE]/50" : "hover:bg-slate-50"}`}>
-                        <td className="w-10 px-3 py-2 text-center"><input type="checkbox" readOnly checked={on} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" /></td>
+                      <tr key={k} onClick={() => setPicked((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; })} className={`border-t border-slate-50 cursor-pointer ${on ? "bg-[#FAEFF1]/50" : "hover:bg-slate-50"}`}>
+                        <td className="w-10 px-3 py-2 text-center"><input type="checkbox" readOnly checked={on} className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]" /></td>
                         <td className="px-4 py-2 font-semibold text-slate-800">
                           {c.name || "—"}
                           {already && <span className="ml-2 text-[9.5px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">already added</span>}
                         </td>
                         <td className="px-4 py-2 text-slate-600">{c.title || "—"}</td>
                         <td className="px-4 py-2 text-slate-600">{c.company || "—"}</td>
-                        <td className="px-4 py-2 text-[#C94C1E] truncate max-w-[280px]">{k}</td>
+                        <td className="px-4 py-2 text-[#8B2E3A] truncate max-w-[280px]">{k}</td>
                       </tr>
                     );
                   })}
@@ -356,13 +356,13 @@ export function SelectedLeads({ leads, channel = "email", sourceByKey, alreadyKe
       <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <h3 className="text-[14px] font-bold text-slate-900">Selected leads</h3>
-          <span className="text-[11px] font-bold text-white bg-[#C94C1E] px-2 py-0.5 rounded-full tabular-nums">{leads.length.toLocaleString()}</span>
+          <span className="text-[11px] font-bold text-white bg-[#8B2E3A] px-2 py-0.5 rounded-full tabular-nums">{leads.length.toLocaleString()}</span>
         </div>
         {leads.length > 0 && (
           <div className="flex items-center gap-2">
             <div className="relative">
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search selected…" className="w-56 pl-8 pr-3 py-1.5 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search selected…" className="w-56 pl-8 pr-3 py-1.5 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]" />
             </div>
             <button onClick={onClear} className="text-[12px] font-semibold text-slate-500 hover:text-rose-600">Clear all</button>
           </div>
@@ -398,7 +398,7 @@ export function SelectedLeads({ leads, channel = "email", sourceByKey, alreadyKe
                     </td>
                     <td className="px-4 py-2 text-slate-600">{l.job_title || "—"}</td>
                     <td className="px-4 py-2 text-slate-600">{l.company_name || "—"}</td>
-                    <td className="px-4 py-2 text-[#C94C1E] truncate max-w-[280px]">{k || "—"}</td>
+                    <td className="px-4 py-2 text-[#8B2E3A] truncate max-w-[280px]">{k || "—"}</td>
                     <td className="px-4 py-2 text-slate-400 text-[11.5px]">{src === "watchlist" ? "Watchlist" : src === "verified" ? "Verified DB" : "—"}</td>
                     <td className="px-3 py-2 text-center">
                       <button onClick={() => onRemove(k)} title="Remove from this campaign" className="text-slate-300 hover:text-rose-600"><Trash2 size={13} /></button>

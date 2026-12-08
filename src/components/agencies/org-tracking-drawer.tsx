@@ -74,7 +74,7 @@ export default function OrgTrackingDrawer({ actorEmail, orgId, orgName, onClose 
       <div className="fixed z-[60] top-0 right-0 h-full w-full max-w-3xl bg-[#F8F8F7] shadow-2xl flex flex-col">
         <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#C94C1E] flex items-center gap-1.5"><Building2 size={12} /> Organization tracking</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#8B2E3A] flex items-center gap-1.5"><Building2 size={12} /> Organization tracking</p>
             <h2 className="text-[18px] font-bold text-slate-900 truncate mt-0.5">{org?.name || orgName}</h2>
             <p className="text-[11.5px] text-slate-500 mt-0.5">{org ? <><span className="capitalize">{org.plan}</span> plan · {org.projectId}{org.archived && <span className="ml-1.5 text-[9px] font-bold uppercase text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">archived</span>}</> : ""}</p>
           </div>
@@ -106,7 +106,7 @@ export default function OrgTrackingDrawer({ actorEmail, orgId, orgName, onClose 
                 <h3 className="text-[13px] font-bold text-slate-900 mb-2">Organization Admin</h3>
                 <div className="flex items-center justify-between gap-3 flex-wrap text-[12.5px]">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-9 h-9 rounded-full bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center text-[13px] font-bold">{(data.admin.name || data.admin.email || "?").charAt(0).toUpperCase()}</span>
+                    <span className="w-9 h-9 rounded-full bg-[#8B2E3A]/10 text-[#8B2E3A] flex items-center justify-center text-[13px] font-bold">{(data.admin.name || data.admin.email || "?").charAt(0).toUpperCase()}</span>
                     <div><p className="font-semibold text-slate-900">{data.admin.name || "—"}</p><p className="text-slate-500">{data.admin.email}</p></div>
                   </div>
                   <div className="flex items-center gap-4 text-slate-500">
@@ -140,7 +140,7 @@ export default function OrgTrackingDrawer({ actorEmail, orgId, orgName, onClose 
                           <tr key={m.email} className="border-b border-slate-50 last:border-0">
                             <td className="px-5 py-2.5"><p className="font-semibold text-slate-900 truncate max-w-[160px]">{m.name || m.email.split("@")[0]}</p><p className="text-[11px] text-slate-400 truncate max-w-[160px]">{m.email}</p></td>
                             <td className="px-3 py-2.5">{m.status === "active" ? <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><Check size={11} /> Active</span> : <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700"><Clock size={11} /> Invited</span>}</td>
-                            <td className="px-3 py-2.5">{m.access === "write" ? <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C94C1E]"><ShieldCheck size={11} /> Write</span> : <span className="inline-flex items-center gap-1 text-[11px] text-slate-500"><Eye size={11} /> Read</span>}</td>
+                            <td className="px-3 py-2.5">{m.access === "write" ? <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8B2E3A]"><ShieldCheck size={11} /> Write</span> : <span className="inline-flex items-center gap-1 text-[11px] text-slate-500"><Eye size={11} /> Read</span>}</td>
                             <td className="px-3 py-2.5 text-center tabular-nums text-slate-700">{m.target || "—"}</td>
                             <td className="px-3 py-2.5 text-slate-500 truncate max-w-[150px]">{m.invitedBy || "—"}</td>
                             <td className="px-3 py-2.5 text-slate-500">{fmtDay(m.invitedAt)}</td>
@@ -161,7 +161,7 @@ export default function OrgTrackingDrawer({ actorEmail, orgId, orgName, onClose 
                   <ul className="space-y-0">
                     {data.audit.map((a, i) => (
                       <li key={i} className="flex items-start gap-3 py-2 border-b border-slate-50 last:border-0">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#C94C1E] mt-1.5 shrink-0" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#8B2E3A] mt-1.5 shrink-0" />
                         <div className="min-w-0 flex-1">
                           <p className="text-[12.5px] text-slate-800">{auditLabel(a)}</p>
                           <p className="text-[11px] text-slate-400">{a.actorEmail || "system"} · {fmtDate(a.at)}</p>

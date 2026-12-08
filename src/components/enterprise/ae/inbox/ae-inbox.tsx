@@ -35,11 +35,11 @@ function Inner() {
         {channel === "email" && (
           <div className="relative flex">
             <button type="button" onClick={() => emailRef.current?.compose()}
-              className="inline-flex items-center gap-2 h-11 pl-5 pr-4 rounded-l-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14.5px] font-semibold">
+              className="inline-flex items-center gap-2 h-11 pl-5 pr-4 rounded-l-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14.5px] font-semibold">
               <Plus size={17} /> New email
             </button>
             <button type="button" onClick={() => setMenu((m) => !m)} aria-label="More options"
-              className="h-11 px-2.5 rounded-r-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white border-l border-white/25"><ChevronDown size={16} /></button>
+              className="h-11 px-2.5 rounded-r-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white border-l border-white/25"><ChevronDown size={16} /></button>
             <Popover open={menu} onClose={() => setMenu(false)} align="right" className="top-12 w-48">
               <MenuItem icon={Plus} label="New email" onClick={() => { setMenu(false); emailRef.current?.compose(); }} />
               <MenuItem icon={RefreshCw} label="Refresh inbox" onClick={() => { setMenu(false); setEmailKey((k) => k + 1); }} />
@@ -53,7 +53,7 @@ function Inner() {
           <div className="flex w-[300px] @min-[1300px]:w-[360px] bg-white rounded-t-2xl border border-b-0 border-slate-200/80 shrink-0">
             {(["email", "linkedin"] as const).map((c) => (
               <button key={c} type="button" onClick={() => go(c)}
-                className={cx("flex-1 h-12 text-[14.5px] font-semibold border-b-2 transition-colors", channel === c ? "text-[#C94C1E] border-[#C94C1E]" : "text-slate-600 border-transparent hover:text-slate-900")}>
+                className={cx("flex-1 h-12 text-[14.5px] font-semibold border-b-2 transition-colors", channel === c ? "text-[#8B2E3A] border-[#8B2E3A]" : "text-slate-600 border-transparent hover:text-slate-900")}>
                 {c === "email" ? "Email" : "LinkedIn"}
               </button>
             ))}

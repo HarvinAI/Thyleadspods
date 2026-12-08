@@ -657,7 +657,7 @@ export default function AttendancePage() {
               type="date"
               value={podAttendanceDate || todayDate}
               onChange={(e) => setPodAttendanceDate(e.target.value)}
-              className="px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] shadow-sm"
+              className="px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A] shadow-sm"
             />
           )}
           <button
@@ -667,7 +667,7 @@ export default function AttendancePage() {
                 return !v;
               });
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-[#C94C1E] hover:bg-[#A93D18] text-white transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-[#8B2E3A] hover:bg-[#70232E] text-white transition-colors shadow-sm"
           >
             <Users size={14} />
             {podViewMode ? "Back to My Attendance" : "View Member Attendance"}
@@ -717,7 +717,7 @@ export default function AttendancePage() {
             const todayPendingLeave = memberLeaveHistory.find((lr) => lr.leaveDate === todayStr && lr.status === "approved");
             const todayStatus: { label: string; cls: string; dot: string } =
               todayRec?.status === "present" && !todayIsWfh ? { label: "Present today", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" }
-              : todayIsWfh ? { label: "WFH today", cls: "bg-[#FEF3EE] text-[#832F13] border-[#FBBA93]", dot: "bg-[#A93D18]" }
+              : todayIsWfh ? { label: "WFH today", cls: "bg-[#FAEFF1] text-[#561C24] border-[#E7B2B9]", dot: "bg-[#70232E]" }
               : todayRec?.status === "half-day" ? { label: "Half-day today", cls: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" }
               : todayRec?.status === "leave" || todayPendingLeave ? { label: "On leave today", cls: "bg-red-50 text-red-700 border-red-200", dot: "bg-red-500" }
               : { label: "Not punched in", cls: "bg-slate-50 text-slate-500 border-slate-200", dot: "bg-slate-400" };
@@ -839,7 +839,7 @@ export default function AttendancePage() {
                     <p className="text-[10px] text-slate-500 mt-2.5">Partial days</p>
                   </div>
                   <div className="bg-white border border-slate-200 rounded-xl p-4">
-                    <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-[#C94C1E]" />WFH</p>
+                    <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-[#8B2E3A]" />WFH</p>
                     <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{wfh}</p>
                     <p className="text-[10px] text-slate-500 mt-2.5">Remote days</p>
                   </div>
@@ -873,7 +873,7 @@ export default function AttendancePage() {
                       <div className="flex flex-wrap gap-2.5 text-[10px] font-medium text-slate-600">
                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-emerald-400" />Present</span>
                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-amber-400" />Half</span>
-                        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-[#E56B2C]" />WFH</span>
+                        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-[#B65463]" />WFH</span>
                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-red-400" />Leave</span>
                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-sky-400" />Holiday</span>
                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-rose-300" />Absent</span>
@@ -893,8 +893,8 @@ export default function AttendancePage() {
                         if (isFuture) {
                           cls = "bg-white text-slate-300 border-slate-100";
                         } else if (isWfh) {
-                          cls = "bg-[#FEF3EE] text-[#3D160A] border-[#FBBA93]";
-                          dotColor = "bg-[#C94C1E]";
+                          cls = "bg-[#FAEFF1] text-[#260D11] border-[#E7B2B9]";
+                          dotColor = "bg-[#8B2E3A]";
                         } else if (rec?.status === "present") {
                           cls = "bg-emerald-50 text-emerald-900 border-emerald-200";
                           dotColor = "bg-emerald-500";
@@ -949,7 +949,7 @@ export default function AttendancePage() {
                         {[
                           { label: "Present", value: present, color: "bg-emerald-500" },
                           { label: "Half-day", value: halfDay, color: "bg-amber-500" },
-                          { label: "WFH", value: wfh, color: "bg-[#C94C1E]" },
+                          { label: "WFH", value: wfh, color: "bg-[#8B2E3A]" },
                           { label: "Leave", value: leave, color: "bg-red-500" },
                           { label: "Absent", value: absent, color: "bg-rose-400" },
                         ].map((row) => {
@@ -1029,7 +1029,7 @@ export default function AttendancePage() {
                                 </td>
                                 <td className="px-5 py-3 text-slate-700 tabular-nums">{r.totalMinutes ? `${mh}h ${mrem}m` : <span className="text-slate-300">—</span>}</td>
                                 <td className="px-5 py-3">
-                                  {isWfh ? <span className="text-[10px] font-bold text-[#832F13] bg-[#FEF3EE] border border-[#FDDECB] px-2 py-0.5 rounded">WFH</span> : <span className="text-[10px] font-semibold text-slate-500">Office</span>}
+                                  {isWfh ? <span className="text-[10px] font-bold text-[#561C24] bg-[#FAEFF1] border border-[#F2D6DA] px-2 py-0.5 rounded">WFH</span> : <span className="text-[10px] font-semibold text-slate-500">Office</span>}
                                 </td>
                                 <td className="px-5 py-3 text-right">
                                   <span className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-1 rounded-md capitalize ${
@@ -1242,7 +1242,7 @@ export default function AttendancePage() {
                   userId: rec?.userId || getUserId(u.name),
                   podId: "",
                   podName: label,
-                  podColor: u.role === "superadmin" ? "bg-[#C94C1E]" : "bg-[#C94C1E]",
+                  podColor: u.role === "superadmin" ? "bg-[#8B2E3A]" : "bg-[#8B2E3A]",
                   roleLabel: label,
                   rec,
                   status,
@@ -1270,7 +1270,7 @@ export default function AttendancePage() {
                   : "absent";
                 const pod = m.podId ? pods.find((p) => p.id === m.podId) : undefined;
                 const label = pod ? pod.name : m.role === "superadmin" ? "Super admin" : m.role === "admin" ? "Admin" : "Unassigned";
-                const color = pod ? pod.color : m.role === "superadmin" ? "bg-[#C94C1E]" : m.role === "admin" ? "bg-[#C94C1E]" : "bg-slate-400";
+                const color = pod ? pod.color : m.role === "superadmin" ? "bg-[#8B2E3A]" : m.role === "admin" ? "bg-[#8B2E3A]" : "bg-slate-400";
                 rows.push({
                   key: `member:${m.email || key}`,
                   userName: rec?.userName || m.name,
@@ -1322,12 +1322,12 @@ export default function AttendancePage() {
                       <p className="text-xs text-slate-500 mt-0.5">{pretty} · {rows.length} member{rows.length === 1 ? "" : "s"}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      {podAttendanceLoading && <Loader2 className="text-[#C94C1E] animate-spin" size={16} />}
+                      {podAttendanceLoading && <Loader2 className="text-[#8B2E3A] animate-spin" size={16} />}
                       <input
                         type="date"
                         value={podAttendanceDate || todayDate}
                         onChange={(e) => setPodAttendanceDate(e.target.value)}
-                        className="px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] shadow-sm"
+                        className="px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A] shadow-sm"
                       />
                     </div>
                   </div>
@@ -1336,7 +1336,7 @@ export default function AttendancePage() {
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full border border-emerald-100"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />{counts.present} Present</span>
                     {counts.half > 0 && <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-amber-50 text-amber-700 px-3 py-1.5 rounded-full border border-amber-100"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" />{counts.half} Half-day</span>}
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-red-50 text-red-700 px-3 py-1.5 rounded-full border border-red-100"><span className="w-1.5 h-1.5 rounded-full bg-red-500" />{counts.leave} Leave</span>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#FEF3EE] text-[#C94C1E] px-3 py-1.5 rounded-full border border-[#FDDECB]"><span className="w-1.5 h-1.5 rounded-full bg-[#C94C1E]" />{counts.wfh} WFH</span>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#FAEFF1] text-[#8B2E3A] px-3 py-1.5 rounded-full border border-[#F2D6DA]"><span className="w-1.5 h-1.5 rounded-full bg-[#8B2E3A]" />{counts.wfh} WFH</span>
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-rose-50 text-rose-600 px-3 py-1.5 rounded-full border border-rose-100"><span className="w-1.5 h-1.5 rounded-full bg-rose-400" />{counts.absent} Absent</span>
                   </div>
 
@@ -1349,7 +1349,7 @@ export default function AttendancePage() {
                         "present": { pill: "bg-emerald-50 text-emerald-700 border-emerald-100", ring: "ring-emerald-100", dot: "bg-emerald-500", label: "Present" },
                         "half-day": { pill: "bg-amber-50 text-amber-700 border-amber-100", ring: "ring-amber-100", dot: "bg-amber-500", label: "Half-day" },
                         "leave": { pill: "bg-red-50 text-red-700 border-red-100", ring: "ring-red-100", dot: "bg-red-500", label: "On leave" },
-                        "wfh": { pill: "bg-[#FEF3EE] text-[#C94C1E] border-[#FDDECB]", ring: "ring-[#FDDECB]", dot: "bg-[#C94C1E]", label: "WFH" },
+                        "wfh": { pill: "bg-[#FAEFF1] text-[#8B2E3A] border-[#F2D6DA]", ring: "ring-[#F2D6DA]", dot: "bg-[#8B2E3A]", label: "WFH" },
                         "absent": { pill: "bg-rose-50 text-rose-600 border-rose-100", ring: "ring-rose-100", dot: "bg-rose-400", label: "Absent" },
                       };
                       const s = statusStyles[status];
@@ -1368,11 +1368,11 @@ export default function AttendancePage() {
                           key={key}
                           type="button"
                           onClick={() => setSelectedMember({ userName, userId, podId, podName, podColor })}
-                          className={`group text-left relative rounded-2xl border border-slate-200 bg-white p-5 hover:border-[#C94C1E]/40 hover:shadow-md transition-all ring-1 ring-transparent hover:${s.ring}`}
+                          className={`group text-left relative rounded-2xl border border-slate-200 bg-white p-5 hover:border-[#8B2E3A]/40 hover:shadow-md transition-all ring-1 ring-transparent hover:${s.ring}`}
                         >
                           <div className="flex items-start justify-between gap-3 mb-4">
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center text-lg font-bold shrink-0">
+                              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center text-lg font-bold shrink-0">
                                 {userName[0]}
                               </div>
                               <div className="min-w-0">
@@ -1406,7 +1406,7 @@ export default function AttendancePage() {
 
                           <div className="flex items-center justify-between pt-3 border-t border-slate-100">
                             <p className="text-xs text-slate-500 font-medium">{summaryLine}</p>
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C94C1E] opacity-0 group-hover:opacity-100 transition-opacity">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8B2E3A] opacity-0 group-hover:opacity-100 transition-opacity">
                               View details <ChevronRight size={12} />
                             </span>
                           </div>
@@ -1447,7 +1447,7 @@ export default function AttendancePage() {
                         ))}
                         {adminRequests.map((r) => (
                           <div key={r._id} className="px-4 py-2.5 flex items-center gap-3">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-[#FEF3EE] text-[#C94C1E] px-1.5 py-0.5 rounded shrink-0"><FileText size={10} /> Reg</span>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-[#FAEFF1] text-[#8B2E3A] px-1.5 py-0.5 rounded shrink-0"><FileText size={10} /> Reg</span>
                             <div className="min-w-0 flex-1">
                               <p className="text-[13px] font-semibold text-slate-800 truncate">{r.userName} · {r.punchIn} → {r.punchOut}</p>
                               <p className="text-[11px] text-slate-500 truncate">{r.date} · {r.reason}</p>
@@ -1521,7 +1521,7 @@ export default function AttendancePage() {
           <div className="relative w-full h-full transition-transform duration-600" style={{ transformStyle: "preserve-3d", transform: attendanceFlipped ? "rotateY(180deg)" : "rotateY(0deg)" }}>
 
           <div className="bg-white rounded-4xl p-8 shadow-sm relative flex flex-col items-center h-full" style={{ backfaceVisibility: "hidden" }}>
-          <button onClick={() => setAttendanceFlipped(true)} className="absolute top-5 right-5 flex items-center gap-1.5 text-xs text-slate-400 hover:text-[#C94C1E] transition-colors group">
+          <button onClick={() => setAttendanceFlipped(true)} className="absolute top-5 right-5 flex items-center gap-1.5 text-xs text-slate-400 hover:text-[#8B2E3A] transition-colors group">
             <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-medium">View Report</span>
             <RefreshCw size={15} />
           </button>
@@ -1531,8 +1531,8 @@ export default function AttendancePage() {
           <div className="relative w-64 h-64 mb-10">
             <svg className="w-full h-full drop-shadow-sm" viewBox="0 0 100 100">
               <circle cx="50" cy="50" r={radius} fill="none" stroke="#09090b" strokeWidth="8" />
-              <circle cx="50" cy="50" r={radius} fill="none" stroke="#C94C1E" strokeWidth="8" strokeDasharray={`${(livePct / 100) * circumference} ${circumference}`} strokeLinecap="round" className="transition-all duration-1000 ease-out" transform="rotate(-90 50 50)" />
-              <circle cx={knobX} cy={knobY} r="5" fill="#C94C1E" stroke="#ffffff" strokeWidth="2.5" className="transition-all duration-1000 ease-out drop-shadow-md" />
+              <circle cx="50" cy="50" r={radius} fill="none" stroke="#8B2E3A" strokeWidth="8" strokeDasharray={`${(livePct / 100) * circumference} ${circumference}`} strokeLinecap="round" className="transition-all duration-1000 ease-out" transform="rotate(-90 50 50)" />
+              <circle cx={knobX} cy={knobY} r="5" fill="#8B2E3A" stroke="#ffffff" strokeWidth="2.5" className="transition-all duration-1000 ease-out drop-shadow-md" />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center pt-2">
               <p className="text-[2rem] font-medium text-slate-900 tabular-nums tracking-tight">{liveStr}</p>
@@ -1577,7 +1577,7 @@ export default function AttendancePage() {
             <button
               onClick={() => handlePunch(isPunchedIn ? "punchOut" : "punchIn")}
               disabled={loading || (!isPunchedIn && !isPunchTimeAllowed)}
-              className="w-full py-4 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white font-semibold text-lg rounded-full transition-all shadow-[0_8px_20px_-6px_rgba(249,115,22,0.5)] mt-auto"
+              className="w-full py-4 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white font-semibold text-lg rounded-full transition-all shadow-[0_8px_20px_-6px_rgba(249,115,22,0.5)] mt-auto"
             >
               {loading ? "Processing..." : isPunchedIn ? "Punch out" : "Punch in"}
             </button>
@@ -1611,7 +1611,7 @@ export default function AttendancePage() {
                         <p className="text-sm font-medium text-slate-800">{dayLabel}</p>
                         <p className="text-[11px] text-slate-400">
                           {r.status === "leave" ? "On Leave" : `${r.punchIn ? to12h(r.punchIn) : "--"} → ${r.punchOut ? to12h(r.punchOut) : "active"}`}
-                          {(r as AttendanceRecord & { isWfh?: boolean }).isWfh && <span className="ml-1 text-[#C94C1E] font-semibold">WFH</span>}
+                          {(r as AttendanceRecord & { isWfh?: boolean }).isWfh && <span className="ml-1 text-[#8B2E3A] font-semibold">WFH</span>}
                         </p>
                       </div>
                     </div>
@@ -1637,7 +1637,7 @@ export default function AttendancePage() {
                 <p className="text-[10px] text-slate-400 uppercase font-semibold">Leaves</p>
               </div>
               <div>
-                <p className="text-lg font-bold text-[#C94C1E] tabular-nums">{wfhDays}</p>
+                <p className="text-lg font-bold text-[#8B2E3A] tabular-nums">{wfhDays}</p>
                 <p className="text-[10px] text-slate-400 uppercase font-semibold">WFH</p>
               </div>
             </div>
@@ -1659,10 +1659,10 @@ export default function AttendancePage() {
                   <svg viewBox="0 0 200 200" className="w-full h-full opacity-90">
                     <path d="M60 20 L140 20 L140 40 L110 90 L140 140 L140 180 L60 180 L60 140 L90 90 L60 40 Z" fill="#fff" stroke="#1e293b" strokeWidth="4" />
                     <path d="M60 20 L140 20 L140 40 Q100 110 60 40 Z" fill="#fbd38d" />
-                    <path d="M60 180 L140 180 L140 140 Q100 80 60 140 Z" fill="#C94C1E" />
-                    <circle cx="160" cy="120" r="15" fill="#C94C1E" />
+                    <path d="M60 180 L140 180 L140 140 Q100 80 60 140 Z" fill="#8B2E3A" />
+                    <circle cx="160" cy="120" r="15" fill="#8B2E3A" />
                     <rect x="155" y="115" width="10" height="10" fill="#fff" rx="2" />
-                    <path d="M40 160 Q30 140 20 170" stroke="#C94C1E" strokeWidth="3" fill="none" />
+                    <path d="M40 160 Q30 140 20 170" stroke="#8B2E3A" strokeWidth="3" fill="none" />
                     <rect x="20" y="50" width="30" height="20" rx="4" fill="#e2e8f0" />
                     <rect x="160" y="40" width="20" height="30" rx="4" fill="#e2e8f0" />
                   </svg>
@@ -1671,7 +1671,7 @@ export default function AttendancePage() {
             </div>
 
             <div className="md:col-span-1 bg-white rounded-4xl p-4 shadow-sm relative flex flex-col">
-              <button onClick={() => setCalExpanded(true)} className="absolute top-3 right-3 flex items-center gap-1 text-slate-400 hover:text-[#C94C1E] transition-colors group">
+              <button onClick={() => setCalExpanded(true)} className="absolute top-3 right-3 flex items-center gap-1 text-slate-400 hover:text-[#8B2E3A] transition-colors group">
                 <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-medium">Regularize</span>
                 <Maximize2 size={14} />
               </button>
@@ -1701,8 +1701,8 @@ export default function AttendancePage() {
                         onClick={() => { if (isPast || hasRecord) { setSelectedDay(dateStr); setCalExpanded(true); } }}
                         title={holidayTitle || undefined}
                         className={`w-6 h-6 flex items-center justify-center rounded-full text-xs font-semibold transition-all ${
-                          selectedDay === dateStr ? "ring-2 ring-[#C94C1E] ring-offset-1" :
-                          isToday ? "bg-[#C94C1E] text-white shadow-sm" :
+                          selectedDay === dateStr ? "ring-2 ring-[#8B2E3A] ring-offset-1" :
+                          isToday ? "bg-[#8B2E3A] text-white shadow-sm" :
                           isMissed ? "bg-red-100 text-red-700 border border-red-300" :
                           hasRecord ? "border border-[#09090b] text-slate-900" :
                           isOffDay ? "bg-sky-50 text-sky-700 border border-sky-200" :
@@ -1724,7 +1724,7 @@ export default function AttendancePage() {
               <h2 className="text-lg font-bold text-slate-900 mb-3 px-1">Quick status</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1 auto-rows-fr">
                 {[
-                  { icon: ArrowRight, title: "Holiday", extra: <><p className="text-sm font-semibold text-[#C94C1E] mb-0.5">{nextHoliday.date.split("-")[2]} {nextHoliday.name}</p><p className="text-sm font-semibold text-slate-900">{nextHoliday.day}</p></>, onClick: () => setShowHolidays(true) },
+                  { icon: ArrowRight, title: "Holiday", extra: <><p className="text-sm font-semibold text-[#8B2E3A] mb-0.5">{nextHoliday.date.split("-")[2]} {nextHoliday.name}</p><p className="text-sm font-semibold text-slate-900">{nextHoliday.day}</p></>, onClick: () => setShowHolidays(true) },
                   { icon: ArrowUpRight, title: "Leave", extra: (() => {
                     const latest = myLeaveRequests[0];
                     if (!latest) return <p className="text-sm text-slate-400">No leave requests</p>;
@@ -1745,7 +1745,7 @@ export default function AttendancePage() {
                     return (
                       <div>
                         <p className="text-sm font-semibold text-slate-700 truncate max-w-45">{nextMeeting.summary}</p>
-                        <p className={`text-sm font-bold ${live ? "text-emerald-500" : "text-[#C94C1E]"}`}>
+                        <p className={`text-sm font-bold ${live ? "text-emerald-500" : "text-[#8B2E3A]"}`}>
                           {live ? "Live Now" : fmtMeetTime(nextMeeting.start)}
                         </p>
                       </div>
@@ -1782,7 +1782,7 @@ export default function AttendancePage() {
                 style={{ transformStyle: "preserve-3d", transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}
               >
                 <div className="bg-white rounded-4xl p-8 shadow-sm flex flex-col items-center relative" style={{ backfaceVisibility: "hidden" }}>
-                  <button onClick={() => setFlipped(true)} className="absolute top-4 right-4 flex items-center gap-1 text-slate-400 hover:text-[#C94C1E] transition-colors group">
+                  <button onClick={() => setFlipped(true)} className="absolute top-4 right-4 flex items-center gap-1 text-slate-400 hover:text-[#8B2E3A] transition-colors group">
                     <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-medium">WFH Stats</span>
                     <RefreshCw size={14} />
                   </button>
@@ -1790,7 +1790,7 @@ export default function AttendancePage() {
                   <div className="relative w-36 h-36 mb-4">
                     <svg className="w-full h-full drop-shadow-sm" viewBox="0 0 100 100">
                       <circle cx="50" cy="50" r="42" fill="none" stroke="#09090b" strokeWidth="8" />
-                      <circle cx="50" cy="50" r="42" fill="none" stroke="#C94C1E" strokeWidth="8" strokeDasharray={`${Math.min(leavesTaken / Math.max(leavesTaken, 1), 1) * (2 * Math.PI * 42)} ${2 * Math.PI * 42}`} strokeLinecap="round" transform="rotate(-90 50 50)" className="transition-all duration-700" />
+                      <circle cx="50" cy="50" r="42" fill="none" stroke="#8B2E3A" strokeWidth="8" strokeDasharray={`${Math.min(leavesTaken / Math.max(leavesTaken, 1), 1) * (2 * Math.PI * 42)} ${2 * Math.PI * 42}`} strokeLinecap="round" transform="rotate(-90 50 50)" className="transition-all duration-700" />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center leading-tight">
                       <span className="text-4xl font-medium text-slate-900 tracking-tight">{leavesTaken}</span>
@@ -1800,14 +1800,14 @@ export default function AttendancePage() {
                   <p className="text-2xl font-medium text-slate-900 mb-6">{leavesTaken} <span className="text-sm text-slate-400">days</span></p>
                   <button
                     onClick={() => { setShowLeavePopup(true); setLeaveStep("select"); setLeaveType(""); setCustomReason(""); setLeaveBody(""); }}
-                    className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] text-white font-semibold rounded-full transition-colors mt-auto"
+                    className="w-full py-3 bg-[#8B2E3A] hover:bg-[#70232E] text-white font-semibold rounded-full transition-colors mt-auto"
                   >
                     Apply for leave
                   </button>
                 </div>
 
                 <div className="bg-white rounded-4xl p-8 shadow-sm flex flex-col items-center absolute inset-0" style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}>
-                  <button onClick={() => setFlipped(false)} className="absolute top-4 right-4 flex items-center gap-1 text-slate-400 hover:text-[#C94C1E] transition-colors group">
+                  <button onClick={() => setFlipped(false)} className="absolute top-4 right-4 flex items-center gap-1 text-slate-400 hover:text-[#8B2E3A] transition-colors group">
                     <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-medium">Leave Stats</span>
                     <RefreshCw size={14} />
                   </button>
@@ -1834,7 +1834,7 @@ export default function AttendancePage() {
                       fetchToday();
                       fetchMonth();
                     }}
-                    className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] text-white font-semibold rounded-full transition-colors mt-auto flex items-center justify-center gap-2"
+                    className="w-full py-3 bg-[#8B2E3A] hover:bg-[#70232E] text-white font-semibold rounded-full transition-colors mt-auto flex items-center justify-center gap-2"
                   >
                     <Home size={16} /> Mark WFH Today
                   </button>
@@ -1886,7 +1886,7 @@ export default function AttendancePage() {
                             onClick={() => { setSelectedDay(dateStr); setShowRegForm(false); }}
                             title={holidayTitle || undefined}
                             className={`w-10 h-10 flex items-center justify-center rounded-xl text-sm font-semibold transition-all ${
-                              isSelected ? "bg-[#C94C1E] text-white shadow-lg shadow-[#C94C1E]/20" :
+                              isSelected ? "bg-[#8B2E3A] text-white shadow-lg shadow-[#8B2E3A]/20" :
                               isToday ? "bg-slate-900 text-white" :
                               isMissed ? "bg-red-100 text-red-700 border border-red-200 hover:bg-red-200" :
                               hasRecord ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" :
@@ -1957,7 +1957,7 @@ export default function AttendancePage() {
                               {(missed || dayRecord.status === "half-day") && !dayReg && !showRegForm && (
                                 <button
                                   onClick={() => { setShowRegForm(true); setRegForm({ punchIn: dayRecord.punchIn || "", punchOut: dayRecord.punchOut || "", reason: "" }); }}
-                                  className="w-full mt-2 py-2.5 bg-[#C94C1E] hover:bg-[#A93D18] text-white font-semibold text-sm rounded-lg transition-colors flex items-center justify-center gap-2"
+                                  className="w-full mt-2 py-2.5 bg-[#8B2E3A] hover:bg-[#70232E] text-white font-semibold text-sm rounded-lg transition-colors flex items-center justify-center gap-2"
                                 >
                                   <FileText size={14} /> Regularize Attendance
                                 </button>
@@ -1986,7 +1986,7 @@ export default function AttendancePage() {
                         {(!dayReg && (!dayRecord || isMissedPunchOut(dayRecord) || dayRecord.status === "half-day")) && (
                           <>
                             {!showRegForm && !dayRecord ? (
-                              <button onClick={() => setShowRegForm(true)} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
+                              <button onClick={() => setShowRegForm(true)} className="w-full py-3 bg-[#8B2E3A] hover:bg-[#70232E] text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                                 <FileText size={16} /> Regularize Attendance
                               </button>
                             ) : showRegForm ? (
@@ -1995,19 +1995,19 @@ export default function AttendancePage() {
                                 <div className="grid grid-cols-2 gap-3">
                                   <div>
                                     <label className="text-xs font-semibold text-slate-400 uppercase mb-1 block">Punch In</label>
-                                    <input type="time" value={regForm.punchIn} onChange={(e) => setRegForm({ ...regForm, punchIn: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E]" />
+                                    <input type="time" value={regForm.punchIn} onChange={(e) => setRegForm({ ...regForm, punchIn: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A]" />
                                   </div>
                                   <div>
                                     <label className="text-xs font-semibold text-slate-400 uppercase mb-1 block">Punch Out</label>
-                                    <input type="time" value={regForm.punchOut} onChange={(e) => setRegForm({ ...regForm, punchOut: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E]" />
+                                    <input type="time" value={regForm.punchOut} onChange={(e) => setRegForm({ ...regForm, punchOut: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A]" />
                                   </div>
                                 </div>
                                 <div>
                                   <label className="text-xs font-semibold text-slate-400 uppercase mb-1 block">Reason</label>
-                                  <textarea value={regForm.reason} onChange={(e) => setRegForm({ ...regForm, reason: e.target.value })} rows={3} placeholder="Explain why you missed punching in/out..." className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] resize-none" />
+                                  <textarea value={regForm.reason} onChange={(e) => setRegForm({ ...regForm, reason: e.target.value })} rows={3} placeholder="Explain why you missed punching in/out..." className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] resize-none" />
                                 </div>
                                 <div className="flex gap-2">
-                                  <button onClick={submitRegularize} disabled={regLoading} className="flex-1 py-2.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
+                                  <button onClick={submitRegularize} disabled={regLoading} className="flex-1 py-2.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-200 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                                     <Send size={14} /> {regLoading ? "Submitting..." : "Submit Request"}
                                   </button>
                                   <button onClick={() => { setShowRegForm(false); setRegForm({ punchIn: "", punchOut: "", reason: "" }); }} className="px-4 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-xl transition-colors">Cancel</button>
@@ -2054,7 +2054,7 @@ export default function AttendancePage() {
                       value={leaveDate}
                       onChange={(e) => setLeaveDate(e.target.value)}
                       min={new Date().toISOString().split("T")[0]}
-                      className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-1 focus:ring-[#C94C1E]/20"
+                      className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-1 focus:ring-[#8B2E3A]/20"
                     />
                   </div>
 
@@ -2067,13 +2067,13 @@ export default function AttendancePage() {
                           onClick={() => setLeaveType(lt.value)}
                           className={`flex items-start gap-3 p-4 rounded-xl border-2 text-left transition-all ${
                             leaveType === lt.value
-                              ? "border-[#C94C1E] bg-[#C94C1E]/5 shadow-sm"
+                              ? "border-[#8B2E3A] bg-[#8B2E3A]/5 shadow-sm"
                               : "border-slate-100 hover:border-slate-200 hover:bg-slate-50"
                           }`}
                         >
                           <span className="text-2xl mt-0.5">{lt.icon}</span>
                           <div>
-                            <p className={`text-sm font-semibold ${leaveType === lt.value ? "text-[#C94C1E]" : "text-slate-800"}`}>{lt.value}</p>
+                            <p className={`text-sm font-semibold ${leaveType === lt.value ? "text-[#8B2E3A]" : "text-slate-800"}`}>{lt.value}</p>
                             <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">{lt.desc}</p>
                           </div>
                         </button>
@@ -2089,7 +2089,7 @@ export default function AttendancePage() {
                         value={customReason}
                         onChange={(e) => setCustomReason(e.target.value)}
                         placeholder="Enter your reason for leave..."
-                        className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-1 focus:ring-[#C94C1E]/20"
+                        className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-1 focus:ring-[#8B2E3A]/20"
                       />
                     </div>
                   )}
@@ -2105,7 +2105,7 @@ export default function AttendancePage() {
                       }
                     }}
                     disabled={!leaveType || !leaveDate || (leaveType === "Other" && !customReason.trim())}
-                    className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
+                    className="w-full py-3.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
                   >
                     <ArrowRight size={16} /> Review Application
                   </button>
@@ -2142,7 +2142,7 @@ export default function AttendancePage() {
                 <div className="space-y-5">
                   <div className="bg-slate-50 rounded-xl p-6 border border-slate-100">
                     <div className="flex items-center gap-3 mb-4 pb-4 border-b border-slate-200">
-                      <div className="w-10 h-10 rounded-full bg-[#FDDECB] text-[#C94C1E] flex items-center justify-center text-sm font-bold">
+                      <div className="w-10 h-10 rounded-full bg-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center text-sm font-bold">
                         {user.name[0]}
                       </div>
                       <div>
@@ -2153,9 +2153,9 @@ export default function AttendancePage() {
 
                     <div className="space-y-4 text-sm text-slate-700 leading-relaxed">
                       {user.approverId && (
-                        <div className="flex items-center justify-between bg-[#C94C1E]/5 rounded-lg p-3 border border-[#C94C1E]/10">
+                        <div className="flex items-center justify-between bg-[#8B2E3A]/5 rounded-lg p-3 border border-[#8B2E3A]/10">
                           <span className="text-xs font-semibold text-slate-400 uppercase">Addressed to</span>
-                          <span className="font-semibold text-[#C94C1E]">{user.approverId.charAt(0).toUpperCase() + user.approverId.slice(1)}</span>
+                          <span className="font-semibold text-[#8B2E3A]">{user.approverId.charAt(0).toUpperCase() + user.approverId.slice(1)}</span>
                         </div>
                       )}
                       <div className="flex items-center justify-between bg-white rounded-lg p-3 border border-slate-100">
@@ -2185,7 +2185,7 @@ export default function AttendancePage() {
                           value={leaveBody}
                           onChange={(e) => setLeaveBody(e.target.value)}
                           rows={10}
-                          className="w-full px-4 py-3 bg-white border border-slate-200 rounded-lg text-sm text-slate-700 leading-relaxed focus:outline-none focus:border-[#C94C1E] focus:ring-1 focus:ring-[#C94C1E]/20 resize-none"
+                          className="w-full px-4 py-3 bg-white border border-slate-200 rounded-lg text-sm text-slate-700 leading-relaxed focus:outline-none focus:border-[#8B2E3A] focus:ring-1 focus:ring-[#8B2E3A]/20 resize-none"
                         />
                       </div>
                     </div>
@@ -2201,7 +2201,7 @@ export default function AttendancePage() {
                     <button
                       onClick={submitLeaveApplication}
                       disabled={leaveLoading}
-                      className="flex-1 py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
+                      className="flex-1 py-3 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-200 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
                     >
                       <Send size={15} /> {leaveLoading ? "Submitting..." : "Send Application to Admin"}
                     </button>
@@ -2232,12 +2232,12 @@ export default function AttendancePage() {
             <div className="flex-1 overflow-y-auto p-6">
               {calendarConnected === false && (
                 <div className="text-center py-8">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#C94C1E]/10 flex items-center justify-center">
-                    <CalendarIcon size={28} className="text-[#C94C1E]" />
+                  <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#8B2E3A]/10 flex items-center justify-center">
+                    <CalendarIcon size={28} className="text-[#8B2E3A]" />
                   </div>
                   <h4 className="text-base font-bold text-slate-900 mb-1">Connect Your Calendar</h4>
                   <p className="text-sm text-slate-500 mb-6 max-w-xs mx-auto">Link your Google Calendar to see meetings and join calls from here</p>
-                  <button onClick={connectCalendar} disabled={calendarConnecting} className="inline-flex items-center gap-2 px-6 py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white font-semibold rounded-xl transition-colors">
+                  <button onClick={connectCalendar} disabled={calendarConnecting} className="inline-flex items-center gap-2 px-6 py-3 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white font-semibold rounded-xl transition-colors">
                     {calendarConnecting ? <><Loader2 size={16} className="animate-spin" /> Connecting...</> : <><Video size={16} /> Connect Google Calendar</>}
                   </button>
                 </div>
@@ -2290,19 +2290,19 @@ export default function AttendancePage() {
                           <div className="flex flex-col gap-1.5 shrink-0">
                             {event.meetLink && !isPast && (
                               <a href={event.meetLink} target="_blank" rel="noopener noreferrer" className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 ${
-                                live ? "bg-emerald-500 hover:bg-emerald-600 text-white" : "bg-[#C94C1E] hover:bg-[#A93D18] text-white"
+                                live ? "bg-emerald-500 hover:bg-emerald-600 text-white" : "bg-[#8B2E3A] hover:bg-[#70232E] text-white"
                               }`}>
                                 <Video size={13} /> {live ? "Join Now" : "Join"}
                               </a>
                             )}
-                            <a href={event.htmlLink} target="_blank" rel="noopener noreferrer" className="px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-500 hover:text-[#C94C1E] hover:border-[#C94C1E]/30 transition-colors flex items-center gap-1.5">
+                            <a href={event.htmlLink} target="_blank" rel="noopener noreferrer" className="px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-500 hover:text-[#8B2E3A] hover:border-[#8B2E3A]/30 transition-colors flex items-center gap-1.5">
                               <ExternalLink size={11} /> Open
                             </a>
                           </div>
                         </div>
                         {event.meetLink && (
                           <div className="mt-2 pt-2 border-t border-slate-100">
-                            <a href={event.meetLink} target="_blank" rel="noopener noreferrer" className="text-[11px] text-[#C94C1E] hover:text-[#A93D18] flex items-center gap-1 truncate">
+                            <a href={event.meetLink} target="_blank" rel="noopener noreferrer" className="text-[11px] text-[#8B2E3A] hover:text-[#70232E] flex items-center gap-1 truncate">
                               <LinkIcon size={10} /> {event.meetLink}
                             </a>
                           </div>
@@ -2351,7 +2351,7 @@ export default function AttendancePage() {
                         <td className="py-3 text-slate-600">{h.day}</td>
                         <td className="py-3 font-medium text-slate-900">
                           {h.name}
-                          {isNext && <span className="ml-2 text-[10px] bg-[#C94C1E] text-white px-2 py-0.5 rounded-full font-bold">Next</span>}
+                          {isNext && <span className="ml-2 text-[10px] bg-[#8B2E3A] text-white px-2 py-0.5 rounded-full font-bold">Next</span>}
                         </td>
                       </tr>
                     );

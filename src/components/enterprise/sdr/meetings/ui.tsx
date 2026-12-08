@@ -108,7 +108,7 @@ export function Kebab({ items, label = "More actions" }: { items: MenuItem[]; la
   );
 }
 
-export const inputCls = "w-full h-11 px-3.5 rounded-xl border bg-white text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 disabled:bg-slate-50 disabled:text-slate-500";
+export const inputCls = "w-full h-11 px-3.5 rounded-xl border bg-white text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10 disabled:bg-slate-50 disabled:text-slate-500";
 
 export function FieldLabel({ children, required, optional, htmlFor }: { children: ReactNode; required?: boolean; optional?: boolean; htmlFor?: string }) {
   return (

@@ -77,7 +77,7 @@ export default function EditWatchlistModal({ actor, id, name, onClose, onSaved }
           {error ? <p className="mr-auto text-[12.5px] text-rose-600">{error}</p>
             : <p className="mr-auto text-[12.5px] text-slate-500">{added.length} to add · {removed.length} to remove</p>}
           <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="button" disabled={saving || loading} onClick={() => void save()} className="h-10 px-5 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-60 inline-flex items-center gap-2">
+          <button type="button" disabled={saving || loading} onClick={() => void save()} className="h-10 px-5 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] disabled:opacity-60 inline-flex items-center gap-2">
             {saving && <Loader2 size={15} className="animate-spin" />}Save changes
           </button>
         </>

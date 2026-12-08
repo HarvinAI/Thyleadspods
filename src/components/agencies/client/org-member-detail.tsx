@@ -41,7 +41,7 @@ export default function OrgMemberDetail({ actorEmail, memberEmail, memberName, o
 
   const stats = data?.stats || { assigned: 0, onboarded: 0, lost: 0, pending: 0 };
   const cards = [
-    { label: "Accounts Handled", value: stats.assigned, icon: Building2, bg: "bg-[#FEF3EE]", border: "border-[#FDDECB]", accent: "text-[#C94C1E]" },
+    { label: "Accounts Handled", value: stats.assigned, icon: Building2, bg: "bg-[#FAEFF1]", border: "border-[#F2D6DA]", accent: "text-[#8B2E3A]" },
     { label: "Clients Onboarded", value: stats.onboarded, icon: CheckCircle2, bg: "bg-emerald-50", border: "border-emerald-100", accent: "text-emerald-600" },
     { label: "Pending", value: stats.pending, icon: Clock, bg: "bg-amber-50", border: "border-amber-100", accent: "text-amber-600" },
     { label: "Monthly Target", value: data?.member.target ?? 0, icon: Target, bg: "bg-sky-50", border: "border-sky-100", accent: "text-sky-600" },
@@ -52,9 +52,9 @@ export default function OrgMemberDetail({ actorEmail, memberEmail, memberName, o
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3">
           <button onClick={onBack} className="p-2 rounded-lg text-slate-500 bg-white border border-slate-200 hover:bg-slate-50" title="Back"><ChevronLeft size={16} /></button>
-          <span className="w-11 h-11 rounded-full bg-[#C94C1E] text-white flex items-center justify-center text-[16px] font-bold shrink-0">{(data?.member.name || memberName).charAt(0).toUpperCase()}</span>
+          <span className="w-11 h-11 rounded-full bg-[#8B2E3A] text-white flex items-center justify-center text-[16px] font-bold shrink-0">{(data?.member.name || memberName).charAt(0).toUpperCase()}</span>
           <div>
-            <p className="text-sm font-medium text-[#C94C1E] tracking-wide uppercase">Team member</p>
+            <p className="text-sm font-medium text-[#8B2E3A] tracking-wide uppercase">Team member</p>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight leading-tight">{data?.member.name || memberName}</h1>
             <p className="text-[12px] text-slate-500 mt-0.5">
               {data?.member.status === "active" ? <span className="text-emerald-600 font-semibold">Active</span> : <span className="text-amber-600 font-semibold">Invited</span>}
@@ -84,7 +84,7 @@ export default function OrgMemberDetail({ actorEmail, memberEmail, memberName, o
             <h2 className="text-lg font-bold text-slate-900 tracking-tight">Accounts handled by {data?.member.name || memberName}</h2>
             <p className="text-[12px] text-slate-500 mt-0.5">{companies.length} account{companies.length === 1 ? "" : "s"} assigned</p>
           </div>
-          <div className="relative"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts…" className="w-56 pl-8 pr-2 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" /></div>
+          <div className="relative"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts…" className="w-56 pl-8 pr-2 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]" /></div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-[13px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">

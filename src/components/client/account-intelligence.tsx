@@ -44,10 +44,10 @@ type SignalKey = "funding" | "scaling" | "hiring" | "acquisition" | "layoff";
 type WeightKey = "funding" | "hiring" | "bulkHiring" | "expansion" | "firing";
 
 const SIGNALS: Array<{ key: SignalKey; label: string; wkey: WeightKey; def: number; cat: NewsCategory; color: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
-  { key: "funding", label: "Funding", wkey: "funding", def: 30, cat: "funding", color: "#C94C1E", icon: DollarSign },
+  { key: "funding", label: "Funding", wkey: "funding", def: 30, cat: "funding", color: "#8B2E3A", icon: DollarSign },
   { key: "hiring", label: "Hiring", wkey: "hiring", def: 20, cat: "hiring", color: "#0ea5e9", icon: UsersIcon },
   { key: "scaling", label: "Scaling & Expansion", wkey: "expansion", def: 40, cat: "scaling", color: "#10b981", icon: TrendingUp },
-  { key: "acquisition", label: "M&A", wkey: "bulkHiring", def: 10, cat: "acquisition", color: "#E56B2C", icon: Briefcase },
+  { key: "acquisition", label: "M&A", wkey: "bulkHiring", def: 10, cat: "acquisition", color: "#B65463", icon: Briefcase },
   { key: "layoff", label: "Firing", wkey: "firing", def: -10, cat: "layoff", color: "#e11d48", icon: AlertTriangle },
 ];
 const DEFAULT_WEIGHTS: Record<WeightKey, number> = { funding: 30, hiring: 20, bulkHiring: 10, expansion: 40, firing: -10 };
@@ -67,7 +67,7 @@ function CompanyAvatar({ domain, company, size = 28 }: { domain: string; company
   const letter = (company || domain || "?").trim().charAt(0).toUpperCase();
   if (!domain || stage >= 2) {
     return (
-      <span className="inline-flex items-center justify-center rounded-md bg-[#FEF3EE] text-[#C94C1E] font-bold shrink-0" style={{ width: size, height: size, fontSize: size * 0.42 }}>{letter}</span>
+      <span className="inline-flex items-center justify-center rounded-md bg-[#FAEFF1] text-[#8B2E3A] font-bold shrink-0" style={{ width: size, height: size, fontSize: size * 0.42 }}>{letter}</span>
     );
   }
   const src = stage === 0
@@ -296,7 +296,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0 shadow-sm shadow-[#C94C1E]/20"><Newspaper size={17} /></div>
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center shrink-0 shadow-sm shadow-[#8B2E3A]/20"><Newspaper size={17} /></div>
           <div className="min-w-0">
             <h2 className="text-[15px] font-bold text-slate-900">Account Intelligence</h2>
             <p className="text-[11px] text-slate-500">Accounts scored from live signals — funding, hiring, scaling, M&amp;A and layoffs.</p>
@@ -304,12 +304,12 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {geoOptions.length > 0 && (
-            <select value={geoFilter} onChange={(e) => setGeoFilter(e.target.value)} className="px-2.5 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#C94C1E] max-w-[180px]" title="Filter accounts by geography">
+            <select value={geoFilter} onChange={(e) => setGeoFilter(e.target.value)} className="px-2.5 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#8B2E3A] max-w-[180px]" title="Filter accounts by geography">
               <option value="all">All geographies</option>
               {geoOptions.map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
           )}
-          <select value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value) as WindowDays)} disabled={refreshing} className="px-2.5 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#C94C1E] disabled:opacity-50">
+          <select value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value) as WindowDays)} disabled={refreshing} className="px-2.5 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#8B2E3A] disabled:opacity-50">
             <option value={7}>Last 7 days</option>
             <option value={14}>Last 14 days</option>
             <option value={30}>Last 30 days</option>
@@ -321,7 +321,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
           {!readOnly && (batch ? (
             <button onClick={() => { cancelRef.current = true; }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg"><X size={12} /> Stop ({batch.current}/{batch.total})</button>
           ) : (
-            <button onClick={() => void runBatchedRefresh(false)} disabled={refreshing} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50"><RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> Refresh news</button>
+            <button onClick={() => void runBatchedRefresh(false)} disabled={refreshing} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50"><RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> Refresh news</button>
           ))}
         </div>
       </div>
@@ -351,7 +351,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                   value={weights[s.wkey] ?? s.def}
                   disabled={readOnly}
                   onChange={(e) => { const v = Math.round(Number(e.target.value)); setWeights((w) => ({ ...w, [s.wkey]: Number.isFinite(v) ? v : 0 })); setWeightsDirty(true); }}
-                  className="w-16 text-center text-[15px] font-bold rounded-lg border border-slate-200 py-1 focus:outline-none focus:border-[#C94C1E] disabled:bg-slate-50 disabled:text-slate-500"
+                  className="w-16 text-center text-[15px] font-bold rounded-lg border border-slate-200 py-1 focus:outline-none focus:border-[#8B2E3A] disabled:bg-slate-50 disabled:text-slate-500"
                   style={{ color: s.color }}
                   title="Signal weight — higher means more important for ranking"
                 />
@@ -387,15 +387,15 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                     {list.map((a) => {
                       const ev = a.perCat[s.cat]?.[0];
                       return (
-                        <div key={a.account.domain} className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg border border-slate-100 hover:border-[#C94C1E]/30 hover:bg-[#FEF3EE]/40 transition-colors">
+                        <div key={a.account.domain} className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg border border-slate-100 hover:border-[#8B2E3A]/30 hover:bg-[#FAEFF1]/40 transition-colors">
                           <CompanyAvatar domain={a.account.domain} company={a.account.company} size={26} />
                           <button onClick={() => openAccount(a.account.domain)} className="min-w-0 flex-1 text-left group">
-                            <p className="text-[15px] font-semibold text-slate-800 truncate group-hover:text-[#C94C1E] group-hover:underline">{a.account.company || a.account.domain}</p>
+                            <p className="text-[15px] font-semibold text-slate-800 truncate group-hover:text-[#8B2E3A] group-hover:underline">{a.account.company || a.account.domain}</p>
                             {ev && <p className="text-[11px] text-slate-500 truncate mt-0.5">{ev.title}</p>}
                           </button>
                           <span className="text-[15px] font-extrabold tabular-nums shrink-0 w-9 text-right" style={{ color: s.color }}>{a.score}</span>
                           {ev ? (
-                            <a href={ev.url} target="_blank" rel="noopener noreferrer" title="Open article" className="shrink-0 w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:text-[#C94C1E] hover:border-[#C94C1E]/40"><ExternalLink size={14} /></a>
+                            <a href={ev.url} target="_blank" rel="noopener noreferrer" title="Open article" className="shrink-0 w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:text-[#8B2E3A] hover:border-[#8B2E3A]/40"><ExternalLink size={14} /></a>
                           ) : <span className="w-8 shrink-0" />}
                         </div>
                       );
@@ -420,7 +420,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                       const on = panelSignals.has(s.key);
                       return (
                         <button key={s.key} onClick={() => setPanelSignals((prev) => { const n = new Set(prev); if (n.has(s.key)) n.delete(s.key); else n.add(s.key); return n; })} className="w-full text-left px-3 py-1.5 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                          <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${on ? "bg-[#C94C1E] border-[#C94C1E]" : "border-slate-300"}`}>{on && <Check size={10} className="text-white" />}</span>
+                          <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300"}`}>{on && <Check size={10} className="text-white" />}</span>
                           {s.label}
                         </button>
                       );
@@ -455,10 +455,10 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2 flex-wrap">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search brands…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search brands…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
-            <button onClick={() => setActiveFilter(null)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${activeFilter === null ? "text-white bg-[#C94C1E] border-transparent" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}>
+            <button onClick={() => setActiveFilter(null)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${activeFilter === null ? "text-white bg-[#8B2E3A] border-transparent" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}>
               All
             </button>
             {SIGNALS.map((s) => {
@@ -487,7 +487,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
             <thead className="sticky top-0 bg-[#F7F7FB] z-10 text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="text-left px-4 py-2.5 w-10">
-                  <input type="checkbox" checked={allRowsSelected} onChange={() => setSelected(allRowsSelected ? new Set() : new Set(rows.map((r) => r.account.domain)))} className="h-4 w-4 accent-[#C94C1E]" />
+                  <input type="checkbox" checked={allRowsSelected} onChange={() => setSelected(allRowsSelected ? new Set() : new Set(rows.map((r) => r.account.domain)))} className="h-4 w-4 accent-[#8B2E3A]" />
                 </th>
                 <th className="text-left px-3 py-2.5 w-[260px]">Accounts</th>
                 <th className="text-right px-3 py-2.5 w-16">Score</th>
@@ -503,13 +503,13 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                 const ev = evidenceFor(a);
                 const amt = ev ? extractAmount(`${ev.title} ${ev.snippet}`) : "";
                 return (
-                  <tr key={a.account.domain} onClick={() => setDetailAcct(a)} className="border-b border-slate-50 hover:bg-[#FEF3EE]/40 cursor-pointer">
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={checked} onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(a.account.domain)) n.delete(a.account.domain); else n.add(a.account.domain); return n; })} className="h-4 w-4 accent-[#C94C1E]" /></td>
+                  <tr key={a.account.domain} onClick={() => setDetailAcct(a)} className="border-b border-slate-50 hover:bg-[#FAEFF1]/40 cursor-pointer">
+                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={checked} onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(a.account.domain)) n.delete(a.account.domain); else n.add(a.account.domain); return n; })} className="h-4 w-4 accent-[#8B2E3A]" /></td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-3">
                         <CompanyAvatar domain={a.account.domain} company={a.account.company} size={34} />
                         <div className="min-w-0">
-                          <p className="text-[15px] font-bold text-slate-900 truncate group-hover:text-[#C94C1E]">{a.account.company || a.account.domain}</p>
+                          <p className="text-[15px] font-bold text-slate-900 truncate group-hover:text-[#8B2E3A]">{a.account.company || a.account.domain}</p>
                           <p className="text-[11.5px] text-slate-400 truncate">{a.account.domain}</p>
                         </div>
                       </div>
@@ -528,7 +528,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                     <td className="px-3 py-3">
                       {ev ? (
                         <div className="min-w-0">
-                          <p className="text-[14px] font-medium text-slate-800 line-clamp-2 leading-snug">{amt ? <span className="font-extrabold text-[#C94C1E] mr-1">{amt}</span> : null}{ev.title}</p>
+                          <p className="text-[14px] font-medium text-slate-800 line-clamp-2 leading-snug">{amt ? <span className="font-extrabold text-[#8B2E3A] mr-1">{amt}</span> : null}{ev.title}</p>
                           <p className="text-[11.5px] text-slate-400 truncate mt-0.5">{ev.source}{ev.publishedAt ? ` · ${fmtDate(ev.publishedAt)}` : ""}</p>
                         </div>
                       ) : <span className="text-slate-300">No news yet</span>}
@@ -608,14 +608,14 @@ function AccountDetailModal({ acct, onClose, onOpenAccount, onWatchlist }: { acc
             const sig = SIGNALS.find((s) => s.cat === it.category);
             const amt = extractAmount(`${it.title} ${it.snippet}`);
             return (
-              <a key={i} href={it.url} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 hover:bg-white hover:shadow-sm hover:border-[#C94C1E]/40 transition-all group">
+              <a key={i} href={it.url} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 hover:bg-white hover:shadow-sm hover:border-[#8B2E3A]/40 transition-all group">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   {sig ? (
                     <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-1.5 py-0.5 rounded" style={{ color: sig.color, background: `${sig.color}12` }}>{sig.label}</span>
                   ) : <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">News</span>}
                   <span className="text-[10.5px] text-slate-400 shrink-0">{it.source}{it.publishedAt ? ` · ${fmtDate(it.publishedAt)}` : ""}</span>
                 </div>
-                <p className="text-[14px] font-semibold text-slate-800 leading-snug group-hover:text-[#C94C1E]">{amt && <span className="text-[#C94C1E] font-extrabold mr-1">{amt}</span>}{it.title}</p>
+                <p className="text-[14px] font-semibold text-slate-800 leading-snug group-hover:text-[#8B2E3A]">{amt && <span className="text-[#8B2E3A] font-extrabold mr-1">{amt}</span>}{it.title}</p>
                 {it.snippet && <p className="text-[12px] text-slate-500 line-clamp-2 mt-1">{it.snippet}</p>}
               </a>
             );
@@ -625,7 +625,7 @@ function AccountDetailModal({ acct, onClose, onOpenAccount, onWatchlist }: { acc
           {onWatchlist ? (
             <button onClick={onWatchlist} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg"><Star size={13} /> Add to watchlist</button>
           ) : <span />}
-          <button onClick={() => onOpenAccount(a.domain)} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">Open account page <ExternalLink size={13} /></button>
+          <button onClick={() => onOpenAccount(a.domain)} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg">Open account page <ExternalLink size={13} /></button>
         </div>
       </div>
     </>
@@ -778,8 +778,8 @@ function WatchlistPicker({ domains, label, actor, projectId, onClose, onDone }: 
           ))}
         </div>
         <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center gap-2">
-          <input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void createAndAdd(); }} placeholder="New watchlist name" className="flex-1 px-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
-          <button onClick={() => void createAndAdd()} disabled={creating || !newName.trim()} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50">
+          <input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void createAndAdd(); }} placeholder="New watchlist name" className="flex-1 px-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]" />
+          <button onClick={() => void createAndAdd()} disabled={creating || !newName.trim()} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50">
             {creating ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Create
           </button>
         </div>

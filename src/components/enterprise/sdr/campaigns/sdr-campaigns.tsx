@@ -61,7 +61,7 @@ function RangeMenu({ days, onChange }: { days: number; onChange: (d: number) => 
           {RANGES.map((r) => (
             <button key={r.days} type="button" onClick={() => { onChange(r.days); close(); }}
               className={cx("w-full flex items-center justify-between px-3.5 py-2 text-left text-[13px] hover:bg-slate-50", r.days === days ? "font-semibold text-slate-900" : "text-slate-700")}>
-              {r.label}{r.days === days && <Check size={14} className="text-[#C94C1E]" />}
+              {r.label}{r.days === days && <Check size={14} className="text-[#8B2E3A]" />}
             </button>
           ))}
         </div>
@@ -322,7 +322,7 @@ export default function SdrCampaigns() {
 
   const toggleBtn = (active: boolean) => cx(
     "inline-flex items-center gap-2 h-11 px-5 rounded-xl text-[14px] font-semibold border transition-colors",
-    active ? "bg-[#C94C1E] border-[#C94C1E] text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50",
+    active ? "bg-[#8B2E3A] border-[#8B2E3A] text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50",
   );
 
   return (
@@ -353,7 +353,7 @@ export default function SdrCampaigns() {
               <FileText size={16} />View templates
             </Link>
             <button type="button" onClick={startNew} disabled={starting}
-              className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-70">
+              className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] shadow-sm disabled:opacity-70">
               {starting ? <Loader2 size={17} className="animate-spin" /> : <Plus size={17} />}New campaign
             </button>
           </div>
@@ -367,7 +367,7 @@ export default function SdrCampaigns() {
         </div>
       ) : warming && (real?.campaigns.length || 0) === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white py-16 flex flex-col items-center gap-3 text-center">
-          <Loader2 size={22} className="animate-spin text-[#C94C1E]" />
+          <Loader2 size={22} className="animate-spin text-[#8B2E3A]" />
           <p className="text-[14px] font-semibold text-slate-700">Syncing your LinkedIn campaigns...</p>
           <p className="text-[12.5px] text-slate-500">The first sync takes a few seconds.</p>
         </div>

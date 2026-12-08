@@ -21,7 +21,7 @@ export default function TermsPage() {
           <section>
             <p>
               These Terms govern your use of the Harvin dashboard at
-              <a className="text-[#C94C1E] underline mx-1" href="https://portal-thyleads.com">portal-thyleads.com</a>
+              <a className="text-[#8B2E3A] underline mx-1" href="https://portal-thyleads.com">portal-thyleads.com</a>
               (the &quot;Service&quot;), an internal tool provided by Harvin to its staff and clients. By accessing the
               Service you agree to these Terms.
             </p>
@@ -39,7 +39,7 @@ export default function TermsPage() {
 
           <section>
             <h2 className="text-xl font-semibold text-slate-900 mb-2">Google services</h2>
-            <p>Connecting Google Calendar is optional and read‑only. Your use of Google features is also subject to Google&apos;s terms. See our <a className="text-[#C94C1E] underline" href={withBase("/privacy")}>Privacy Policy</a> for how Google data is handled.</p>
+            <p>Connecting Google Calendar is optional and read‑only. Your use of Google features is also subject to Google&apos;s terms. See our <a className="text-[#8B2E3A] underline" href={withBase("/privacy")}>Privacy Policy</a> for how Google data is handled.</p>
           </section>
 
           <section>
@@ -54,7 +54,7 @@ export default function TermsPage() {
 
           <section>
             <h2 className="text-xl font-semibold text-slate-900 mb-2">Contact</h2>
-            <p>Questions? Email <a className="text-[#C94C1E] underline" href="mailto:admin@harvin.ai">admin@harvin.ai</a>.</p>
+            <p>Questions? Email <a className="text-[#8B2E3A] underline" href="mailto:admin@harvin.ai">admin@harvin.ai</a>.</p>
           </section>
         </div>
       </div>

@@ -240,11 +240,11 @@ function Teammates({ actor, ready, onCall, busy }: { actor: string; ready: boole
   const shown = (list || []).filter((t) => !q || `${t.name} ${t.email}`.toLowerCase().includes(q.toLowerCase())).slice(0, 8);
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-4">
-      <p className="text-[13px] font-semibold text-slate-900 inline-flex items-center gap-2"><Users size={15} className="text-[#C94C1E]" />Call a teammate</p>
+      <p className="text-[13px] font-semibold text-slate-900 inline-flex items-center gap-2"><Users size={15} className="text-[#8B2E3A]" />Call a teammate</p>
       <p className="text-[11.5px] text-slate-500 mt-0.5">Browser-to-browser — works on the trial account with no phone number. They need this page open.</p>
       <div className="relative mt-3">
         <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search teammates…" className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search teammates…" className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
       </div>
       <ul className="mt-2 divide-y divide-slate-100">
         {list === null && <li className="py-4 text-center text-[12px] text-slate-400">Loading…</li>}
@@ -257,7 +257,7 @@ function Teammates({ actor, ready, onCall, busy }: { actor: string; ready: boole
               <span className="block text-[11px] text-slate-400 truncate">{t.email}</span>
             </span>
             <button type="button" disabled={!ready || busy} onClick={() => onCall(t.identity, t.name)}
-              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-40">
+              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-[12px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-40">
               <PhoneCall size={12} />Call
             </button>
           </li>
@@ -316,7 +316,7 @@ function History({ actor, refreshKey }: { actor: string; refreshKey: number }) {
         <div className="ml-auto flex items-center gap-2 flex-wrap">
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search number, notes…" className="h-9 w-52 pl-8 pr-3 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+            <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search number, notes…" className="h-9 w-52 pl-8 pr-3 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
           </div>
           <select value={direction} onChange={(e) => { setDirection(e.target.value); setPage(1); }} className="h-9 px-2 rounded-lg border border-slate-200 text-[12.5px]">
             <option value="">All directions</option><option value="outbound">Outgoing</option><option value="inbound">Incoming</option>
@@ -378,7 +378,7 @@ function History({ actor, refreshKey }: { actor: string; refreshKey: number }) {
                     playing === r.recordingSid ? (
                       <audio controls autoPlay className="h-8 w-56" src={withBase(`/api/twilio/recording-audio?actor=${encodeURIComponent(actor)}&sid=${encodeURIComponent(r.recordingSid)}`)} />
                     ) : (
-                      <button type="button" onClick={() => setPlaying(r.recordingSid)} className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-[12px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB]"><Play size={12} />{mmss(r.recordingDuration)}</button>
+                      <button type="button" onClick={() => setPlaying(r.recordingSid)} className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-[12px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA]"><Play size={12} />{mmss(r.recordingDuration)}</button>
                     )
                   ) : <span className="text-slate-400">—</span>}
                 </td>
@@ -450,7 +450,7 @@ export default function TwilioConsole() {
     <div className="px-8 pt-6 pb-10 max-w-[1500px]">
       <IncomingBanner dev={dev} />
       <div className="flex items-start gap-4 flex-wrap">
-        <span className="w-11 h-11 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Headphones size={20} /></span>
+        <span className="w-11 h-11 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center"><Headphones size={20} /></span>
         <div className="min-w-0">
           <h1 className="text-[22px] font-bold text-slate-900 inline-flex items-center gap-2">Twilio
             <span className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-full border ${chip.cls}`}>{chip.label}</span>
@@ -472,7 +472,7 @@ export default function TwilioConsole() {
       <div className="mt-5 flex items-center gap-1 border-b border-slate-200">
         {([["dialer", "Dialer", Phone], ["setup", "Setup", Settings2]] as const).map(([k, label, Icon]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
-            className={`inline-flex items-center gap-1.5 px-4 h-10 text-[13px] font-semibold border-b-2 -mb-px ${tab === k ? "border-[#C94C1E] text-[#C94C1E]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+            className={`inline-flex items-center gap-1.5 px-4 h-10 text-[13px] font-semibold border-b-2 -mb-px ${tab === k ? "border-[#8B2E3A] text-[#8B2E3A]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
             <Icon size={14} />{label}
           </button>
         ))}
@@ -490,7 +490,7 @@ export default function TwilioConsole() {
             <Keypad ready={ready} busy={dialing || dev.live.phase !== "idle"} onDial={dialPhone} />
             {!effectiveCaller && setup?.configured && (
               <p className="text-[12px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
-                Calls to phones need a Twilio number or a verified caller ID. Open <button type="button" onClick={() => setTab("setup")} className="font-semibold text-[#C94C1E] hover:underline">Setup</button> to add one.
+                Calls to phones need a Twilio number or a verified caller ID. Open <button type="button" onClick={() => setTab("setup")} className="font-semibold text-[#8B2E3A] hover:underline">Setup</button> to add one.
               </p>
             )}
             <Teammates actor={actor} ready={ready} busy={dialing || dev.live.phase !== "idle"} onCall={(identity, name) => void place(`client:${identity}`, name)} />

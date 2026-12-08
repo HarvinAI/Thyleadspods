@@ -94,7 +94,7 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
       <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Settings2 size={15} /></span>
+            <span className="w-8 h-8 rounded-md bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center"><Settings2 size={15} /></span>
             <div>
               <h2 className="text-[14px] font-bold text-slate-900">Manage columns · {scopeLabel}</h2>
               <p className="text-[11px] text-slate-500">Toggle columns on/off, ★ star to make a column mandatory (rows missing it are rejected on import), or add your own.</p>
@@ -107,7 +107,7 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
             <div className="flex items-center justify-between mb-2">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Mapped columns ({visibleDefaultCount}/{defaults.length} visible)</p>
               {hiddenDefaultCount > 0 && (
-                <button onClick={() => setHidden((prev) => { const next = new Set(prev); for (const c of defaults) next.delete(c.key); return next; })} className="text-[10.5px] font-semibold text-[#C94C1E] hover:underline">Show all</button>
+                <button onClick={() => setHidden((prev) => { const next = new Set(prev); for (const c of defaults) next.delete(c.key); return next; })} className="text-[10.5px] font-semibold text-[#8B2E3A] hover:underline">Show all</button>
               )}
             </div>
             <p className="text-[10.5px] text-slate-500 mb-2">Click a column to hide it from the table. Hidden columns aren&apos;t deleted — re-enable them anytime.</p>
@@ -124,11 +124,11 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
                       className={`pl-2.5 pr-1.5 py-1.5 rounded-lg border text-[12px] transition-colors flex items-center gap-1.5 ${
                         isHidden
                           ? "bg-white border-slate-200 text-slate-400 hover:border-slate-300"
-                          : "bg-[#FEF3EE] border-[#C94C1E]/30 text-[#C94C1E] hover:bg-[#FDDECB]"
+                          : "bg-[#FAEFF1] border-[#8B2E3A]/30 text-[#8B2E3A] hover:bg-[#F2D6DA]"
                       }`}
                     >
                       <button type="button" onClick={() => toggleDefault(c.key)} title={isHidden ? `Show "${c.label}"` : `Hide "${c.label}"`} className="flex items-center gap-1.5 min-w-0 flex-1 text-left">
-                        <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#C94C1E] bg-[#C94C1E] text-white"}`}>
+                        <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#8B2E3A] bg-[#8B2E3A] text-white"}`}>
                           {!isHidden && <Check size={9} strokeWidth={3} />}
                         </span>
                         <span className={`truncate ${isHidden ? "line-through" : ""}`}>{c.label}</span>
@@ -175,14 +175,14 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
           <div className="border-t border-slate-200 pt-4">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Add a custom column</p>
             <div className="grid grid-cols-[1fr_120px] gap-2 mb-2">
-              <input value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} placeholder="Column label (e.g. Phone)" className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10" />
-              <select value={customType} onChange={(e) => setCustomType(e.target.value as "text" | "number" | "url")} className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]">
+              <input value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} placeholder="Column label (e.g. Phone)" className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
+              <select value={customType} onChange={(e) => setCustomType(e.target.value as "text" | "number" | "url")} className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]">
                 <option value="text">Text</option>
                 {allowNumber && <option value="number">Number</option>}
                 <option value="url">URL</option>
               </select>
             </div>
-            <input value={customNeedles} onChange={(e) => setCustomNeedles(e.target.value)} placeholder="Header aliases, comma separated (e.g. phone, mobile, contact number)" className="w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 mb-2" />
+            <input value={customNeedles} onChange={(e) => setCustomNeedles(e.target.value)} placeholder="Header aliases, comma separated (e.g. phone, mobile, contact number)" className="w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10 mb-2" />
             <button onClick={addCustom} disabled={!customLabel.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-50">
               <Plus size={12} /> Add column
             </button>
@@ -191,7 +191,7 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
         </div>
         <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-end gap-2">
           <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
-          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg transition-colors">
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 rounded-lg transition-colors">
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save & re-sync
           </button>
         </div>

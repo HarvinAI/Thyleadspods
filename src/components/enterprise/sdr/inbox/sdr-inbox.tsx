@@ -76,7 +76,7 @@ function Inner() {
             {view === "work" ? "Stay on top of every conversation." : "Reply quickly. Move deals into pipeline."}
           </p>
           <button type="button" onClick={() => void sync()} disabled={syncing}
-            className="inline-flex items-center gap-2 h-11 px-6 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14.5px] font-semibold shadow-[0_6px_16px_rgba(201,76,30,0.25)] disabled:opacity-70">
+            className="inline-flex items-center gap-2 h-11 px-6 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14.5px] font-semibold shadow-[0_6px_16px_rgba(139, 46, 58,0.25)] disabled:opacity-70">
             <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> {syncing ? "Syncing..." : "Sync emails"}
           </button>
         </div>

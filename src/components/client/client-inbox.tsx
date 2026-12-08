@@ -112,7 +112,7 @@ function categoryStyle(cat: string): { bg: string; text: string; border: string 
                                                         return { bg: "bg-rose-50",    text: "text-rose-700",    border: "border-rose-200" };
   if (c.includes("out of office") || c.includes("ooo")) return { bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200" };
   if (c === "interested" || c.includes("interest"))    return { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" };
-  if (c.includes("meeting") || c.includes("follow"))    return { bg: "bg-[#FEF3EE]",  text: "text-[#832F13]",  border: "border-[#FBBA93]" };
+  if (c.includes("meeting") || c.includes("follow"))    return { bg: "bg-[#FAEFF1]",  text: "text-[#561C24]",  border: "border-[#E7B2B9]" };
   if (c.includes("info"))                               return { bg: "bg-sky-50",     text: "text-sky-700",     border: "border-sky-200" };
   return { bg: "bg-slate-100", text: "text-slate-600", border: "border-slate-200" };
 }
@@ -499,7 +499,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
       <header className="bg-white border-b border-slate-200 px-5 py-2.5 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
           {headerLeft && <div className="flex items-center gap-2.5 pr-2.5 mr-0.5 border-r border-slate-200">{headerLeft}</div>}
-          <div className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center">
             <Inbox size={15} />
           </div>
           <div>
@@ -523,7 +523,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
           onClick={runSync}
           disabled={syncing}
           title="Sync all replies"
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg transition-colors disabled:opacity-60 shadow-sm"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg transition-colors disabled:opacity-60 shadow-sm"
         >
           <RefreshCw size={13} className={syncing ? "animate-spin" : ""} /> {syncing ? "Syncing all emails…" : "Sync emails"}
         </button>
@@ -543,14 +543,14 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                       key={key}
                       onClick={() => setFolder(key)}
                       className={`w-full text-left px-2 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors ${
-                        active ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50"
+                        active ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50"
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon size={15} className={active ? "text-[#C94C1E] shrink-0" : "text-slate-400 shrink-0"} />
+                        <Icon size={15} className={active ? "text-[#8B2E3A] shrink-0" : "text-slate-400 shrink-0"} />
                         <span className="truncate">{label}</span>
                       </span>
-                      {count > 0 && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#C94C1E]" : "text-slate-400"}`}>{count}</span>}
+                      {count > 0 && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#8B2E3A]" : "text-slate-400"}`}>{count}</span>}
                     </button>
                   );
                 })}
@@ -566,7 +566,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                   {viewsOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
                   Views
                   {categoryFilters.size > 0 && (
-                    <span className="ml-1 px-1.5 py-px rounded-full bg-[#C94C1E] text-white text-[9px] tabular-nums">{categoryFilters.size}</span>
+                    <span className="ml-1 px-1.5 py-px rounded-full bg-[#8B2E3A] text-white text-[9px] tabular-nums">{categoryFilters.size}</span>
                   )}
                 </button>
                 <div className="flex items-center gap-2">
@@ -594,14 +594,14 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                           });
                         }}
                         className={`w-full text-left px-2 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors ${
-                          checked ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50"
+                          checked ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50"
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <Filter size={13} className={checked ? "text-[#C94C1E] shrink-0" : "text-slate-400 shrink-0"} />
+                          <Filter size={13} className={checked ? "text-[#8B2E3A] shrink-0" : "text-slate-400 shrink-0"} />
                           <span className="truncate">{c.key}</span>
                         </span>
-                        <span className={`text-[11px] tabular-nums shrink-0 ${checked ? "text-[#C94C1E]" : "text-slate-400"}`}>{c.count}</span>
+                        <span className={`text-[11px] tabular-nums shrink-0 ${checked ? "text-[#8B2E3A]" : "text-slate-400"}`}>{c.count}</span>
                       </button>
                     );
                   })}
@@ -618,7 +618,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                   {campaignsSectionOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
                   Campaigns
                   {campaignFilter !== "all" && (
-                    <span className="ml-1 px-1.5 py-px rounded-full bg-[#C94C1E] text-white text-[9px]">1</span>
+                    <span className="ml-1 px-1.5 py-px rounded-full bg-[#8B2E3A] text-white text-[9px]">1</span>
                   )}
                 </button>
                 {campaignFilter !== "all" && (
@@ -636,7 +636,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                         key={c.campaign_id}
                         onClick={() => setCampaignFilter(c.campaign_id)}
                         className={`w-full text-left px-2 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
-                          active ? "bg-[#C94C1E] text-white font-semibold" : "text-slate-700 hover:bg-slate-50"
+                          active ? "bg-[#8B2E3A] text-white font-semibold" : "text-slate-700 hover:bg-slate-50"
                         }`}
                         title={c.name}
                       >
@@ -670,7 +670,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search lead, subject, company…"
-                className="w-full pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+                className="w-full pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
               />
             </div>
           </div>
@@ -704,7 +704,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                         onClick={() => loadThreadMessages(t.threadKey)}
                         className={`w-full text-left px-4 py-3 flex gap-3 transition-colors border-l-2 ${
                           active
-                            ? "bg-[#FEF3EE] border-l-[#C94C1E]"
+                            ? "bg-[#FAEFF1] border-l-[#8B2E3A]"
                             : flashing
                               ? "border-l-emerald-400 bg-emerald-50/40"
                               : "border-l-transparent hover:bg-slate-50"
@@ -713,8 +713,8 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                         <div
                           className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
                             active
-                              ? "bg-[#C94C1E] border-[#C94C1E] text-white"
-                              : unread ? "bg-[#FEF3EE] border-[#FBBA93] text-[#C94C1E]" : "bg-white border-slate-200 text-slate-400"
+                              ? "bg-[#8B2E3A] border-[#8B2E3A] text-white"
+                              : unread ? "bg-[#FAEFF1] border-[#E7B2B9] text-[#8B2E3A]" : "bg-white border-slate-200 text-slate-400"
                           }`}
                           aria-hidden
                         >
@@ -826,11 +826,11 @@ function SidebarItem({ label, count, active, onClick }: { label: string; count: 
     <button
       onClick={onClick}
       className={`w-full text-left px-2 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
-        active ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50"
+        active ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50"
       }`}
     >
       <span className="truncate">{label}</span>
-      <span className={`text-[10px] tabular-nums shrink-0 ${active ? "text-[#C94C1E]" : "text-slate-400"}`}>{count}</span>
+      <span className={`text-[10px] tabular-nums shrink-0 ${active ? "text-[#8B2E3A]" : "text-slate-400"}`}>{count}</span>
     </button>
   );
 }
@@ -838,7 +838,7 @@ function SidebarItem({ label, count, active, onClick }: { label: string; count: 
 function EmptyThreadPane() {
   return (
     <div className="flex-1 flex flex-col items-center justify-center text-center px-8 py-12">
-      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shadow-lg shadow-[#C94C1E]/20 mb-4">
+      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center shadow-lg shadow-[#8B2E3A]/20 mb-4">
         <Inbox size={28} />
       </div>
       <p className="text-[14px] font-bold text-slate-800">Pick a reply to read the full conversation</p>

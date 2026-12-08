@@ -518,7 +518,7 @@ export default function HeadCampaignDetail({ id }: { id: string }) {
           <Button icon={Download} onClick={() => exportCsv(d)}>Export report</Button>
           {/^\d+$/.test(c.number) && !isDemo && (
             <button type="button" onClick={() => setSettingsOpen(true)} title="Sequence, schedule, mailboxes, leads and status"
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-[13.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18]">
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-[13.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E]">
               <SettingsIcon size={15} />Settings
             </button>
           )}

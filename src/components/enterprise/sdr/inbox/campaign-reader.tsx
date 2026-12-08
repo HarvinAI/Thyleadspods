@@ -206,7 +206,7 @@ export default function CampaignReader({
           </Popover>
         </div>
         <button type="button" onClick={callLead} title={thread.leadPhone ? `Call ${thread.leadPhone}` : "No phone number on file"}
-          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] whitespace-nowrap">
+          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12.5px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA] whitespace-nowrap">
           <Phone size={14} /><span className="hidden @min-[1100px]:inline">Call lead</span>
         </button>
         <div className="relative">
@@ -233,7 +233,7 @@ export default function CampaignReader({
         </button>
         <div className="relative">
           <button type="button" onClick={() => setMenu(menu === "assign" ? "" : "assign")}
-            className={cx("inline-flex items-center gap-1.5 h-8 px-2 rounded-lg text-[12.5px] font-medium whitespace-nowrap", assigned ? "text-[#C94C1E] bg-[#FEF3EE]" : "text-slate-600 hover:bg-slate-100")}>
+            className={cx("inline-flex items-center gap-1.5 h-8 px-2 rounded-lg text-[12.5px] font-medium whitespace-nowrap", assigned ? "text-[#8B2E3A] bg-[#FAEFF1]" : "text-slate-600 hover:bg-slate-100")}>
             <UserPlus size={15} /><span className="hidden @min-[1100px]:inline max-w-[110px] truncate">{assigned ? assigned.name : "Assign to"}</span><ChevronDown size={12} />
           </button>
           <Popover open={menu === "assign"} onClose={close} align="right" className="w-60 max-h-72 overflow-y-auto">
@@ -252,7 +252,7 @@ export default function CampaignReader({
           <Megaphone size={13} className="text-slate-400 shrink-0" /><span className="truncate max-w-[220px]">{thread.campaignName || "Campaign"}</span>
         </span>
         <div className="relative shrink-0">
-          <button type="button" onClick={() => setMenu(menu === "sub" ? "" : "sub")} className="inline-flex items-center gap-1 text-[#C94C1E] font-semibold hover:underline">
+          <button type="button" onClick={() => setMenu(menu === "sub" ? "" : "sub")} className="inline-flex items-center gap-1 text-[#8B2E3A] font-semibold hover:underline">
             <Megaphone size={13} /><span className="hidden @min-[1100px]:inline">Push to subsequence</span>
           </button>
           <Popover open={menu === "sub"} onClose={close} className="w-72">
@@ -333,7 +333,7 @@ export default function CampaignReader({
                     }} className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50">
                       <span className="w-4 h-2.5 rounded-[3px]" style={{ background: l.color }} />
                       <span className="flex-1 text-left truncate">{l.name}</span>
-                      {on && <Check size={14} className="text-[#C94C1E]" />}
+                      {on && <Check size={14} className="text-[#8B2E3A]" />}
                     </button>
                   );
                 })}
@@ -358,7 +358,7 @@ export default function CampaignReader({
           ) : primary ? (
             <>
               {primary.subject && <p className="text-[12px] font-semibold text-slate-400 mb-2">{primary.subject}</p>}
-              <div className="text-[14.5px] leading-[1.7] text-slate-800 break-words [&_a]:text-[#C94C1E] [&_a]:underline [&_p]:my-3 [&_p:first-child]:mt-0 [&_img]:max-w-full [&_img]:h-auto [&_ul]:list-disc [&_ul]:pl-6 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:text-slate-500"
+              <div className="text-[14.5px] leading-[1.7] text-slate-800 break-words [&_a]:text-[#8B2E3A] [&_a]:underline [&_p]:my-3 [&_p:first-child]:mt-0 [&_img]:max-w-full [&_img]:h-auto [&_ul]:list-disc [&_ul]:pl-6 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:text-slate-500"
                 dangerouslySetInnerHTML={{ __html: normalizeInboxHtml(primary.body) }} />
               {older.length > 0 && <hr className="my-6 border-slate-200" />}
               {(expandedOld ? older : older.slice(0, 2)).map((m) => (
@@ -371,7 +371,7 @@ export default function CampaignReader({
                 </div>
               ))}
               {older.length > 2 && (
-                <button type="button" onClick={() => setExpandedOld((v) => !v)} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">
+                <button type="button" onClick={() => setExpandedOld((v) => !v)} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">
                   {expandedOld ? "Show fewer messages" : `Show ${older.length - 2} earlier message${older.length - 2 === 1 ? "" : "s"}`}
                 </button>
               )}
@@ -429,8 +429,8 @@ export default function CampaignReader({
           <p className="text-[13px] text-slate-600 mb-3">Choose this lead&apos;s stage. This updates their category and adds a row to your meetings pipeline.</p>
           <div className="space-y-1.5">
             {(posCats.length ? posCats : categories).map((c) => (
-              <label key={`${c.id}-${c.name}`} className={cx("flex items-center gap-3 px-3 py-2.5 rounded-xl border cursor-pointer", dealStage === c.name ? "border-[#C94C1E]/50 bg-[#FEF3EE]" : "border-slate-200 hover:bg-slate-50")}>
-                <input type="radio" name="deal-stage" checked={dealStage === c.name} onChange={() => setDealStage(c.name)} className="accent-[#C94C1E]" />
+              <label key={`${c.id}-${c.name}`} className={cx("flex items-center gap-3 px-3 py-2.5 rounded-xl border cursor-pointer", dealStage === c.name ? "border-[#8B2E3A]/50 bg-[#FAEFF1]" : "border-slate-200 hover:bg-slate-50")}>
+                <input type="radio" name="deal-stage" checked={dealStage === c.name} onChange={() => setDealStage(c.name)} className="accent-[#8B2E3A]" />
                 <span className="text-[13.5px] font-medium text-slate-800 flex-1">{c.name}</span>
                 <span className={cx("px-1.5 py-0.5 rounded border text-[10.5px] font-semibold", categoryTone(c.name))}>{prettyCategory(c.name)}</span>
               </label>
@@ -459,9 +459,9 @@ export default function CampaignReader({
             }}>Save task</PrimaryBtn>
           </>}>
           <label className="block text-[12px] font-semibold text-slate-600 mb-1">Task</label>
-          <input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} className="w-full h-10 px-3 rounded-xl border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
+          <input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} className="w-full h-10 px-3 rounded-xl border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#8B2E3A]" />
           <label className="block text-[12px] font-semibold text-slate-600 mt-3 mb-1">Due</label>
-          <input type="datetime-local" value={taskWhen} onChange={(e) => setTaskWhen(e.target.value)} className="w-full h-10 px-3 rounded-xl border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
+          <input type="datetime-local" value={taskWhen} onChange={(e) => setTaskWhen(e.target.value)} className="w-full h-10 px-3 rounded-xl border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#8B2E3A]" />
           <div className="flex flex-wrap gap-1.5 mt-2">
             {[{ l: "In 1 hour", d: new Date(Date.now() + 3_600_000) }, { l: "Tomorrow 9 AM", d: addDays(1) }, { l: "In 3 days", d: addDays(3) }, { l: "Next Monday", d: nextMonday() }].map((o) => (
               <button key={o.l} type="button" onClick={() => setTaskWhen(inputStamp(o.d))} className="px-2.5 py-1 rounded-lg border border-slate-200 text-[12px] text-slate-600 hover:bg-slate-50">{o.l}</button>

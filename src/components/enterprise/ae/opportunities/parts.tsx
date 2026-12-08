@@ -39,7 +39,7 @@ export function Btn({ children, onClick, primary, disabled, danger, className, t
   return (
     <button type={type} onClick={onClick} disabled={disabled}
       className={cx("inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-[13.5px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
-        primary ? "bg-[#C94C1E] text-white hover:bg-[#A93D18] shadow-sm" : danger ? "bg-rose-600 text-white hover:bg-rose-700" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50",
+        primary ? "bg-[#8B2E3A] text-white hover:bg-[#70232E] shadow-sm" : danger ? "bg-rose-600 text-white hover:bg-rose-700" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50",
         className)}>
       {children}
     </button>
@@ -56,7 +56,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
-export const inputCls = "w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]/50";
+export const inputCls = "w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]/50";
 
 export function PlatformMark({ platform, size = 40 }: { platform: string; size?: number }) {
   const p = platform.toLowerCase();
@@ -136,7 +136,7 @@ export function CreateOpportunityModal({ actor, stages, onClose, onCreated }: {
               </div>
             ))}
           </div>
-          <button type="button" onClick={() => setContacts((cs) => [...cs, { name: "", title: "", email: "", role: "" }])} className="mt-2 text-[12.5px] font-semibold text-[#C94C1E] hover:underline">+ Add contact</button>
+          <button type="button" onClick={() => setContacts((cs) => [...cs, { name: "", title: "", email: "", role: "" }])} className="mt-2 text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">+ Add contact</button>
         </div>
       </div>
       {err && <p className="mt-4 text-[12.5px] text-rose-600">{err}</p>}

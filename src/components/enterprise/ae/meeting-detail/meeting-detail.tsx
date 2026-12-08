@@ -337,11 +337,11 @@ export default function MeetingDetail({ meetingKey }: { meetingKey: string }) {
             )
           ) : m.link ? (
             <a href={m.link} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 h-11 px-6 rounded-xl text-[14px] font-semibold bg-[#C94C1E] hover:bg-[#A93D18] text-white shadow-sm">
+              className="inline-flex items-center gap-2 h-11 px-6 rounded-xl text-[14px] font-semibold bg-[#8B2E3A] hover:bg-[#70232E] text-white shadow-sm">
               <Video size={18} /> Join meeting
             </a>
           ) : (
-            <span title="No meeting link yet. Select Edit to add one." className="inline-flex items-center gap-2 h-11 px-6 rounded-xl text-[14px] font-semibold bg-[#C94C1E]/40 text-white cursor-not-allowed">
+            <span title="No meeting link yet. Select Edit to add one." className="inline-flex items-center gap-2 h-11 px-6 rounded-xl text-[14px] font-semibold bg-[#8B2E3A]/40 text-white cursor-not-allowed">
               <Video size={18} /> Join meeting
             </span>
           )}

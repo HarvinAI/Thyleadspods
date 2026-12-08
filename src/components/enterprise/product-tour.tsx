@@ -21,7 +21,7 @@ const PAD = 6;
 const GAP = 14;
 const MARGIN = 16;
 const DIM = "rgba(8, 10, 14, 0.58)";
-const BRAND = "#C94C1E";
+const BRAND = "#8B2E3A";
 
 export function startTour() {
   window.dispatchEvent(new Event(TOUR_EVENT));
@@ -344,7 +344,7 @@ export default function ProductTour({ role, auto }: { role: TourRole; auto: bool
         <div aria-hidden className="absolute rounded-[10px] pointer-events-none"
           style={{
             ...hole,
-            boxShadow: `0 0 0 9999px ${DIM}, 0 0 0 2px ${BRAND}, 0 0 0 6px rgba(201, 76, 30, 0.22)`,
+            boxShadow: `0 0 0 9999px ${DIM}, 0 0 0 2px ${BRAND}, 0 0 0 6px rgba(139, 46, 58, 0.22)`,
             transition: ease ? `top ${ease}, left ${ease}, width ${ease}, height ${ease}` : undefined,
           }} />
       ) : (
@@ -390,7 +390,7 @@ export default function ProductTour({ role, auto }: { role: TourRole; auto: bool
               <button type="button" onClick={finish} className="text-[13px] font-medium text-slate-500 hover:text-slate-800 transition-colors">Skip for now</button>
               <span className="ml-auto text-[12px] text-slate-400 hidden sm:inline">About a minute</span>
               <button ref={nextRef} type="button" onClick={next}
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C94C1E]/50">
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#8B2E3A]/50">
                 Show me around <ArrowRight size={15} />
               </button>
             </div>
@@ -410,7 +410,7 @@ export default function ProductTour({ role, auto }: { role: TourRole; auto: bool
                   </button>
                 )}
                 <button ref={nextRef} type="button" onClick={finish}
-                  className="h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C94C1E]/50">
+                  className="h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#8B2E3A]/50">
                   Get started
                 </button>
               </div>
@@ -420,7 +420,7 @@ export default function ProductTour({ role, auto }: { role: TourRole; auto: bool
           <>
             <div className="px-5 pt-5 pb-4 pr-11">
               <div className="flex items-center gap-3">
-                <span className="grid place-items-center w-9 h-9 rounded-lg bg-[#C94C1E]/10 text-[#C94C1E] shrink-0"><Icon size={18} strokeWidth={1.9} /></span>
+                <span className="grid place-items-center w-9 h-9 rounded-lg bg-[#8B2E3A]/10 text-[#8B2E3A] shrink-0"><Icon size={18} strokeWidth={1.9} /></span>
                 <h2 id={titleId} className="text-[16px] font-semibold tracking-tight text-slate-900 leading-snug">{step.title}</h2>
               </div>
               <p id={bodyId} className="text-[13.5px] leading-[1.65] text-slate-600 mt-3">{step.body}</p>
@@ -428,17 +428,17 @@ export default function ProductTour({ role, auto }: { role: TourRole; auto: bool
             <div className="flex items-center gap-3 px-5 py-3 border-t border-slate-100">
               <div className="flex items-center gap-1" aria-label={`Step ${at} of ${middle}`}>
                 {Array.from({ length: middle }, (_, n) => (
-                  <span key={n} className={cx("h-1.5 rounded-full transition-all", n + 1 === at ? "w-4 bg-[#C94C1E]" : n + 1 < at ? "w-1.5 bg-[#C94C1E]/40" : "w-1.5 bg-slate-200")} />
+                  <span key={n} className={cx("h-1.5 rounded-full transition-all", n + 1 === at ? "w-4 bg-[#8B2E3A]" : n + 1 < at ? "w-1.5 bg-[#8B2E3A]/40" : "w-1.5 bg-slate-200")} />
                 ))}
               </div>
               <span className="text-[12px] text-slate-400 tabular-nums">{at} of {middle}</span>
               <div className="ml-auto flex items-center gap-1.5">
                 <button type="button" onClick={back} aria-label="Back"
-                  className="grid place-items-center h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/40">
+                  className="grid place-items-center h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/40">
                   <ArrowLeft size={15} />
                 </button>
                 <button ref={nextRef} type="button" onClick={next}
-                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C94C1E]/50">
+                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#8B2E3A]/50">
                   Next <ArrowRight size={14} />
                 </button>
               </div>

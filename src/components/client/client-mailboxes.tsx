@@ -244,7 +244,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
     <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
       <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="w-10 h-10 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center shrink-0"><Mail size={18} /></span>
+          <span className="w-10 h-10 rounded-xl bg-[#8B2E3A]/10 text-[#8B2E3A] flex items-center justify-center shrink-0"><Mail size={18} /></span>
           <div className="min-w-0">
             <h2 className="text-[16px] font-bold text-slate-900 leading-tight">Mailboxes</h2>
             <p className="text-[11.5px] text-slate-500 truncate">Sending infrastructure for {clientName}{lastSyncedLabel && <span className="text-slate-400"> · synced {lastSyncedLabel}</span>}</p>
@@ -257,13 +257,13 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search email, domain, server…"
-              className="w-56 pl-8 pr-2 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:bg-white focus:ring-2 focus:ring-[#C94C1E]/10"
+              className="w-56 pl-8 pr-2 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:bg-white focus:ring-2 focus:ring-[#8B2E3A]/10"
             />
           </div>
           <button
             onClick={() => fetchData({ force: true })}
             disabled={loading || forceRefreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 rounded-lg transition-colors"
             title="Bypass cache and pull the latest mailboxes"
           >
             {forceRefreshing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
@@ -287,7 +287,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
           <button
             key={key}
             onClick={() => setTab(key)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${tab === key ? "bg-[#C94C1E] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${tab === key ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-100"}`}
           >
             <Icon size={13} /> {label}
             <span className={`text-[11px] tabular-nums ${tab === key ? "text-white/75" : "text-slate-400"}`}>{count.toLocaleString()}</span>
@@ -376,7 +376,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
                     <select
                       value={sortKey}
                       onChange={(e) => setSortKey(e.target.value as SortKey)}
-                      className="appearance-none pl-7 pr-7 py-1.5 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 focus:outline-none focus:border-[#C94C1E] cursor-pointer"
+                      className="appearance-none pl-7 pr-7 py-1.5 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 focus:outline-none focus:border-[#8B2E3A] cursor-pointer"
                     >
                       <option value="mailbox">Sort: Mailbox</option>
                       <option value="health">Sort: Health</option>
@@ -396,7 +396,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
                   {(domainFilter || serverFilter || healthFilter !== "all" || search) && (
                     <button
                       onClick={() => { setDomainFilter(""); setServerFilter(""); setHealthFilter("all"); setSearch(""); }}
-                      className="inline-flex items-center gap-1 px-2.5 h-[30px] text-[11.5px] font-semibold text-slate-500 hover:text-[#C94C1E] hover:bg-[#FEF3EE] rounded-lg"
+                      className="inline-flex items-center gap-1 px-2.5 h-[30px] text-[11.5px] font-semibold text-slate-500 hover:text-[#8B2E3A] hover:bg-[#FAEFF1] rounded-lg"
                     >
                       <X size={12} /> Clear
                     </button>
@@ -405,8 +405,8 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
               </div>
 
               {selected.size > 0 && (
-                <div className="px-4 py-2 bg-[#FEF3EE] border-t border-[#FDDECB] flex items-center gap-2 flex-wrap">
-                  <span className="text-[12px] font-bold text-[#832F13]">{selected.size} selected</span>
+                <div className="px-4 py-2 bg-[#FAEFF1] border-t border-[#F2D6DA] flex items-center gap-2 flex-wrap">
+                  <span className="text-[12px] font-bold text-[#561C24]">{selected.size} selected</span>
                   <span className="text-slate-300">·</span>
                   <span className="text-[11.5px] text-slate-600">Set daily limit</span>
                   <input
@@ -415,12 +415,12 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
                     value={bulkLimit}
                     onChange={(e) => setBulkLimit(e.target.value.replace(/[^0-9]/g, ""))}
                     placeholder="e.g. 30"
-                    className="w-20 px-2 py-1 text-[12px] bg-white border border-[#FBBA93] rounded-md focus:outline-none focus:border-[#C94C1E]"
+                    className="w-20 px-2 py-1 text-[12px] bg-white border border-[#E7B2B9] rounded-md focus:outline-none focus:border-[#8B2E3A]"
                   />
                   <button
                     onClick={applyBulkLimit}
                     disabled={bulkBusy || !bulkLimit}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 rounded-md"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 rounded-md"
                   >
                     {bulkBusy ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />} Apply
                   </button>
@@ -436,7 +436,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
                     checked={allVisibleSelected}
                     onChange={toggleAll}
                     title="Select all shown"
-                    className="w-3.5 h-3.5 rounded border-slate-300 text-[#C94C1E] focus:ring-[#C94C1E]/30 cursor-pointer shrink-0"
+                    className="w-3.5 h-3.5 rounded border-slate-300 text-[#8B2E3A] focus:ring-[#8B2E3A]/30 cursor-pointer shrink-0"
                   />
                   <span className="flex-1 min-w-[220px]">Mailbox</span>
                   <span className="w-[104px] shrink-0 hidden lg:block">Health</span>
@@ -553,11 +553,11 @@ function FilterSelect({ icon: Icon, value, onChange, options, allLabel }: {
   const active = !!value;
   return (
     <div className="relative">
-      <Icon size={12} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#C94C1E]" : "text-slate-400"}`} />
+      <Icon size={12} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#8B2E3A]" : "text-slate-400"}`} />
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`appearance-none pl-7 pr-7 py-1.5 max-w-[190px] text-[11.5px] font-semibold rounded-lg border cursor-pointer focus:outline-none focus:border-[#C94C1E] ${active ? "bg-[#FEF3EE] border-[#FBBA93] text-[#832F13]" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"}`}
+        className={`appearance-none pl-7 pr-7 py-1.5 max-w-[190px] text-[11.5px] font-semibold rounded-lg border cursor-pointer focus:outline-none focus:border-[#8B2E3A] ${active ? "bg-[#FAEFF1] border-[#E7B2B9] text-[#561C24]" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"}`}
       >
         <option value="">{allLabel}</option>
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -611,17 +611,17 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
   }
 
   return (
-    <li className={`transition-colors ${banned ? "bg-rose-50/50" : selected ? "bg-[#FEF3EE]/60" : "hover:bg-slate-50/70"}`}>
+    <li className={`transition-colors ${banned ? "bg-rose-50/50" : selected ? "bg-[#FAEFF1]/60" : "hover:bg-slate-50/70"}`}>
       <div className="px-4 py-2.5 flex items-center gap-3">
         <input
           type="checkbox"
           checked={selected}
           onChange={onSelect}
-          className="w-3.5 h-3.5 rounded border-slate-300 text-[#C94C1E] focus:ring-[#C94C1E]/30 cursor-pointer shrink-0"
+          className="w-3.5 h-3.5 rounded border-slate-300 text-[#8B2E3A] focus:ring-[#8B2E3A]/30 cursor-pointer shrink-0"
         />
 
         <div className="flex-1 min-w-[220px] flex items-center gap-2.5 min-w-0">
-          <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${banned ? "bg-rose-100 text-rose-700" : hasIssues ? "bg-amber-50 text-amber-600" : "bg-[#FEF3EE] text-[#C94C1E]"}`}>
+          <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${banned ? "bg-rose-100 text-rose-700" : hasIssues ? "bg-amber-50 text-amber-600" : "bg-[#FAEFF1] text-[#8B2E3A]"}`}>
             {banned ? <Ban size={14} /> : <Mail size={14} />}
           </span>
           <div className="min-w-0">
@@ -640,11 +640,11 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
             </div>
             <div className="flex items-center gap-1.5 text-[10.5px] text-slate-400 mt-0.5 min-w-0">
               {m.fromName && <><span className="truncate max-w-[120px]">{m.fromName}</span><span className="text-slate-300">·</span></>}
-              <button onClick={() => onFilterDomain(m.domain)} className="truncate hover:text-[#C94C1E] hover:underline" title={`Filter to ${m.domain}`}>{m.domain || "—"}</button>
+              <button onClick={() => onFilterDomain(m.domain)} className="truncate hover:text-[#8B2E3A] hover:underline" title={`Filter to ${m.domain}`}>{m.domain || "—"}</button>
               {m.smtpHost && m.smtpHost !== "—" && (
                 <>
                   <span className="text-slate-300 hidden sm:inline">·</span>
-                  <button onClick={() => onFilterServer(m.smtpHost)} className="truncate font-mono hover:text-[#C94C1E] hover:underline hidden sm:inline" title={`Filter to ${m.smtpHost}`}>{m.smtpHost}</button>
+                  <button onClick={() => onFilterServer(m.smtpHost)} className="truncate font-mono hover:text-[#8B2E3A] hover:underline hidden sm:inline" title={`Filter to ${m.smtpHost}`}>{m.smtpHost}</button>
                 </>
               )}
             </div>
@@ -684,7 +684,7 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
             <button
               onClick={onToggle}
               title={m.campaigns.map((c) => c.name).join("\n")}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#C94C1E]"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#8B2E3A]"
             >
               <Megaphone size={10} /> {m.campaigns.length}
               <span className="font-normal text-slate-400">campaign{m.campaigns.length === 1 ? "" : "s"}</span>
@@ -704,9 +704,9 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
                 value={draft}
                 onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, ""))}
                 onKeyDown={(e) => { if (e.key === "Enter") void save(); if (e.key === "Escape") { setEditing(false); setErr(""); } }}
-                className="w-14 px-1.5 py-1 text-[12px] text-right border border-slate-300 rounded-md focus:outline-none focus:border-[#C94C1E]"
+                className="w-14 px-1.5 py-1 text-[12px] text-right border border-slate-300 rounded-md focus:outline-none focus:border-[#8B2E3A]"
               />
-              <button onClick={save} disabled={saving} title="Save" className="w-6 h-6 rounded-md bg-[#C94C1E] text-white flex items-center justify-center disabled:opacity-50">
+              <button onClick={save} disabled={saving} title="Save" className="w-6 h-6 rounded-md bg-[#8B2E3A] text-white flex items-center justify-center disabled:opacity-50">
                 {saving ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />}
               </button>
               <button onClick={() => { setEditing(false); setErr(""); }} title="Cancel" className="w-6 h-6 rounded-md text-slate-400 hover:bg-slate-100 flex items-center justify-center"><X size={11} /></button>
@@ -719,7 +719,7 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
                 <button
                   onClick={() => { setDraft(String(limit)); setEditing(true); setErr(""); }}
                   title="Edit daily sending limit (syncs to the sending platform)"
-                  className="ml-0.5 text-slate-300 hover:text-[#C94C1E] transition-colors self-center"
+                  className="ml-0.5 text-slate-300 hover:text-[#8B2E3A] transition-colors self-center"
                 >
                   <Pencil size={10} />
                 </button>
@@ -771,7 +771,7 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
                   target="_blank"
                   rel="noopener noreferrer"
                   title={c.name}
-                  className="inline-flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 hover:text-[#C94C1E] hover:bg-[#FEF3EE] max-w-[220px]"
+                  className="inline-flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 hover:text-[#8B2E3A] hover:bg-[#FAEFF1] max-w-[220px]"
                 >
                   <span className={`w-1 h-1 rounded-full shrink-0 ${c.status === "active" ? "bg-[#3F7D62]" : c.status === "paused" ? "bg-[#D9A441]" : "bg-slate-400"}`} />
                   <span className="truncate">{c.name}</span>
@@ -839,7 +839,7 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
         >
           {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
-        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${banned ? "bg-rose-100 text-rose-700 ring-2 ring-rose-300" : hasIssues ? "bg-rose-50 text-rose-600" : healthy ? "bg-[#FEF3EE] text-[#C94C1E]" : "bg-amber-50 text-amber-600"}`}>
+        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${banned ? "bg-rose-100 text-rose-700 ring-2 ring-rose-300" : hasIssues ? "bg-rose-50 text-rose-600" : healthy ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-amber-50 text-amber-600"}`}>
           {banned ? <Ban size={16} /> : <Mail size={16} />}
         </div>
         <div className="min-w-0 flex-1">
@@ -865,11 +865,11 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
             )}
             {projectLabel && (
               projectHref ? (
-                <a href={projectHref} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-[#FEF3EE] text-[#C94C1E] border-[#FBBA93] hover:bg-[#FDDECB] max-w-[200px] truncate">
+                <a href={projectHref} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-[#FAEFF1] text-[#8B2E3A] border-[#E7B2B9] hover:bg-[#F2D6DA] max-w-[200px] truncate">
                   {projectLabel}
                 </a>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-[#FEF3EE] text-[#C94C1E] border-[#FBBA93] max-w-[200px] truncate">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-[#FAEFF1] text-[#8B2E3A] border-[#E7B2B9] max-w-[200px] truncate">
                   {projectLabel}
                 </span>
               )
@@ -913,7 +913,7 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
                   target="_blank"
                   rel="noopener noreferrer"
                   title={c.name}
-                  className="inline-flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 hover:text-[#C94C1E] hover:bg-[#FEF3EE] max-w-[200px]"
+                  className="inline-flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 hover:text-[#8B2E3A] hover:bg-[#FAEFF1] max-w-[200px]"
                 >
                   <span className={`w-1 h-1 rounded-full shrink-0 ${c.status === "active" ? "bg-emerald-500" : c.status === "paused" ? "bg-amber-500" : "bg-slate-400"}`} />
                   <span className="truncate">{c.name}</span>
@@ -936,9 +936,9 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
                 value={limitDraft}
                 onChange={(e) => setLimitDraft(e.target.value.replace(/[^0-9]/g, ""))}
                 onKeyDown={(e) => { if (e.key === "Enter") void saveLimit(); if (e.key === "Escape") { setEditingLimit(false); setLimitErr(""); } }}
-                className="w-16 px-1.5 py-1 text-[12px] text-right border border-slate-300 rounded-md focus:outline-none focus:border-[#C94C1E]"
+                className="w-16 px-1.5 py-1 text-[12px] text-right border border-slate-300 rounded-md focus:outline-none focus:border-[#8B2E3A]"
               />
-              <button onClick={saveLimit} disabled={savingLimit} title="Save daily limit" className="w-6 h-6 rounded-md bg-[#C94C1E] text-white flex items-center justify-center disabled:opacity-50">
+              <button onClick={saveLimit} disabled={savingLimit} title="Save daily limit" className="w-6 h-6 rounded-md bg-[#8B2E3A] text-white flex items-center justify-center disabled:opacity-50">
                 {savingLimit ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
               </button>
               <button onClick={() => { setEditingLimit(false); setLimitErr(""); }} title="Cancel" className="w-6 h-6 rounded-md text-slate-400 hover:bg-slate-100 flex items-center justify-center"><X size={12} /></button>
@@ -948,7 +948,7 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
               <span className="text-[16px] font-extrabold text-slate-900 tabular-nums leading-none">{m.dailySent.toLocaleString()}</span>
               <span className="text-[12px] font-semibold text-slate-400 tabular-nums">/ {effectiveLimit.toLocaleString()}</span>
               {canEditLimit && (
-                <button onClick={(e) => { e.stopPropagation(); setLimitDraft(String(effectiveLimit)); setEditingLimit(true); setLimitErr(""); }} title="Edit daily sending limit (syncs to the sending platform)" className="text-slate-300 hover:text-[#C94C1E] transition-colors self-center"><Pencil size={11} /></button>
+                <button onClick={(e) => { e.stopPropagation(); setLimitDraft(String(effectiveLimit)); setEditingLimit(true); setLimitErr(""); }} title="Edit daily sending limit (syncs to the sending platform)" className="text-slate-300 hover:text-[#8B2E3A] transition-colors self-center"><Pencil size={11} /></button>
               )}
             </div>
           )}
@@ -1000,7 +1000,7 @@ function WarmupPanel({ w }: { w: WarmupInfo }) {
         </div>
         <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
           <div
-            className={`h-full ${w.isComplete ? "bg-emerald-500" : w.progressPct >= 80 ? "bg-sky-500" : w.progressPct >= 40 ? "bg-[#C94C1E]" : "bg-orange-500"}`}
+            className={`h-full ${w.isComplete ? "bg-emerald-500" : w.progressPct >= 80 ? "bg-sky-500" : w.progressPct >= 40 ? "bg-[#8B2E3A]" : "bg-orange-500"}`}
             style={{ width: `${w.progressPct}%` }}
           />
         </div>
@@ -1052,13 +1052,13 @@ function StatTab({ icon: Icon, label, value, sub, tone, active, onClick }: {
   onClick?: () => void;
 }) {
   const cls =
-    tone === "violet" ? "bg-[#FEF3EE] text-[#C94C1E] border-[#FDDECB]" :
+    tone === "violet" ? "bg-[#FAEFF1] text-[#8B2E3A] border-[#F2D6DA]" :
     tone === "sky" ? "bg-sky-50 text-sky-700 border-sky-100" :
     tone === "amber" ? "bg-amber-50 text-amber-700 border-amber-100" :
     tone === "emerald" ? "bg-emerald-50 text-emerald-700 border-emerald-100" :
     "bg-rose-50 text-rose-700 border-rose-100";
   const activeRing =
-    tone === "violet" ? "ring-[#C94C1E]" :
+    tone === "violet" ? "ring-[#8B2E3A]" :
     tone === "sky" ? "ring-sky-500" :
     tone === "amber" ? "ring-amber-500" :
     tone === "emerald" ? "ring-emerald-500" :

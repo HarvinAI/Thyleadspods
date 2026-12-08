@@ -88,7 +88,7 @@ function ProgressStrip({ run, onCancel, cancelling, showSteps, onToggleSteps }: 
   return (
     <section className="mb-4 bg-white rounded-xl border border-slate-200 px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Loader2 size={15} className="animate-spin text-[#C94C1E] shrink-0" />
+        <Loader2 size={15} className="animate-spin text-[#8B2E3A] shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] font-semibold text-slate-900 truncate">{run.status === "queued" ? "Queued" : current ? `Step ${Math.min(run.stages.length, done + 1)} of ${run.stages.length}: ${current.label}` : "Finishing up"}<span className="ml-2 font-medium text-slate-500 tabular-nums">{pct}%</span></p>
           {current?.detail && <p className="text-[12px] text-slate-500 truncate">{current.detail}</p>}
@@ -189,7 +189,7 @@ function CellView({ c, link, k, domain }: { c: Cell | undefined; link?: boolean;
         Not available
         {col && <button type="button" onClick={(e) => { e.stopPropagation(); retry?.(domain!, col.key); }}
           title={`Search for ${col.label.toLowerCase()} again${col.price ? ` · ${col.price} credit${col.price === 1 ? "" : "s"}, charged only if found` : ""}`}
-          className="underline underline-offset-2 text-slate-500 hover:text-[#C94C1E]">Retry</button>}
+          className="underline underline-offset-2 text-slate-500 hover:text-[#8B2E3A]">Retry</button>}
       </span>
     );
   }
@@ -197,7 +197,7 @@ function CellView({ c, link, k, domain }: { c: Cell | undefined; link?: boolean;
   const body = link ? <a href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-slate-700 hover:text-slate-900 hover:underline"><LinkedInGlyph size={14} />Open</a> : <span className="truncate">{c.value}</span>;
   return (
     <span className={cx("inline-flex items-center gap-1.5 max-w-[200px]",
-      c.state === "enriched" ? "border-l-2 border-[#C94C1E] pl-2 text-slate-800" : c.state === "estimated" ? "border-l-2 border-dashed border-slate-400 pl-2 text-slate-500" : "text-slate-700")}
+      c.state === "enriched" ? "border-l-2 border-[#8B2E3A] pl-2 text-slate-800" : c.state === "estimated" ? "border-l-2 border-dashed border-slate-400 pl-2 text-slate-500" : "text-slate-700")}
       title={c.state === "enriched" ? `Filled by Harvin: ${c.value}` : c.state === "estimated" ? `Estimate, not saved: ${c.value}` : c.value}>
       {body}
       {c.state === "estimated" && <span className="text-[10px] font-bold uppercase">est.</span>}
@@ -386,7 +386,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const pick = (f: string) => { setFilter(f); setPage(1); };
   const kpi = (label: string, value: number | string, f: string, tone = "text-slate-900") => (
     <button type="button" onClick={() => pick(f)}
-      className={cx("text-left bg-white rounded-2xl border px-5 py-4 min-w-0 transition-colors", filter === f ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : "border-slate-200/80 hover:border-slate-300")}>
+      className={cx("text-left bg-white rounded-2xl border px-5 py-4 min-w-0 transition-colors", filter === f ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/10" : "border-slate-200/80 hover:border-slate-300")}>
       <p className="text-[13px] text-slate-500 truncate">{label}</p>
       <p className={cx("text-[26px] font-bold leading-none mt-2 tabular-nums", tone)}>{typeof value === "number" ? value.toLocaleString() : value}</p>
     </button>
@@ -421,7 +421,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
       <section className="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
           <FilterToggleButton count={filter === "leads" ? Object.values(leadF).reduce((n, v) => n + String(v).split("|").filter(Boolean).length, 0) + countActive(leadAf) : countActive(filters)} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
-          <label className="flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[200px] max-w-[300px] focus-within:border-[#C94C1E]">
+          <label className="flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[200px] max-w-[300px] focus-within:border-[#8B2E3A]">
             <Search size={16} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={filter === "leads" ? "Search leads, titles or accounts…" : "Search accounts or domains…"} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
           </label>
@@ -432,7 +432,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <Dropdown variant="custom" value={fitVals.length ? fitVals.join(",") : "all"} onChange={pick} ariaLabel="Fit" searchable={false}
                 multi={{ values: fitVals, allValue: "all", onChange: (v) => pick(v.length ? v.join(",") : "all") }}
                 prefix={<span className="pr-1 font-normal text-slate-500 whitespace-nowrap">Fit:</span>}
-                className={cx("h-10 w-[230px] pl-3 rounded-xl text-[13px] font-semibold", fitVals.length ? "!border-[#E9B8A3] !bg-[#FFFAF7] text-[#C94C1E]" : "")}
+                className={cx("h-10 w-[230px] pl-3 rounded-xl text-[13px] font-semibold", fitVals.length ? "!border-[#DDB5BB] !bg-[#FDF8F9] text-[#8B2E3A]" : "")}
                 options={FIT_OPTIONS.map(([k, l]) => ({ value: k, label: l, count: count[k] ?? null }))} />
             );
           })()}
@@ -481,12 +481,12 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
         {filter !== "leads" && chips.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50/50">
             {chips.map((ch) => (
-              <span key={ch.id} className="inline-flex items-center gap-1.5 h-8 pl-3 pr-1.5 rounded-full border border-[#F0C9B5] bg-[#FFFAF7] text-[12.5px] font-medium text-slate-800">
+              <span key={ch.id} className="inline-flex items-center gap-1.5 h-8 pl-3 pr-1.5 rounded-full border border-[#EACACF] bg-[#FDF8F9] text-[12.5px] font-medium text-slate-800">
                 {ch.label}
                 <button type="button" onClick={() => applyFilters(ch.remove())} aria-label={`Remove ${ch.label}`} className="w-5 h-5 grid place-items-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700"><X size={12} /></button>
               </span>
             ))}
-            <button type="button" onClick={() => applyFilters({})} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Clear all</button>
+            <button type="button" onClick={() => applyFilters({})} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">Clear all</button>
           </div>
         )}
         {filter === "leads" ? <LeadsTable ctx={ctx} id={id} q={debQ} run={run} params={leadParams} onMeta={setLeadMeta} /> : (<>
@@ -511,9 +511,9 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                 const can = !a.inTal && !a.excluded;
                 return (
                   <FragmentRow key={a.domain}>
-                    <tr className={cx("group border-b border-slate-100 align-middle", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
-                      <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-3", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}>{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
-                      <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_var(--color-slate-200)]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><button type="button" onClick={() => ctx.openAccount({ domain: a.domain, projectId: run.projectId || "" })} title={`Open ${a.name}`} className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px] text-left hover:text-[#C94C1E] hover:underline underline-offset-2">{a.name}</button><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} />{a.inTal && !DATA_BUILDING_ONLY && <span title="In Target List" className="inline-flex items-center h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">TAL</span>}{a.excluded && <span title={a.excluded} className="inline-flex items-center h-5 px-1.5 rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold shrink-0">Excluded</span>}</span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
+                    <tr className={cx("group border-b border-slate-100 align-middle", on ? "bg-[#FDF8F9]" : "hover:bg-slate-50")}>
+                      <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-3", on ? "bg-[#FDF8F9]" : "bg-white group-hover:bg-slate-50")}>{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
+                      <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_var(--color-slate-200)]", on ? "bg-[#FDF8F9]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><button type="button" onClick={() => ctx.openAccount({ domain: a.domain, projectId: run.projectId || "" })} title={`Open ${a.name}`} className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px] text-left hover:text-[#8B2E3A] hover:underline underline-offset-2">{a.name}</button><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} />{a.inTal && !DATA_BUILDING_ONLY && <span title="In Target List" className="inline-flex items-center h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">TAL</span>}{a.excluded && <span title={a.excluded} className="inline-flex items-center h-5 px-1.5 rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold shrink-0">Excluded</span>}</span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
                       {showFit && <td className="px-4 py-3" style={cw.colStyle("fit")}><ScorePill n={a.score} reason={a.reason || ""} /></td>}
                       {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} k={f.key} domain={a.domain} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-4 py-3" style={cw.colStyle("people")}>
@@ -576,10 +576,10 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
         <div className="sticky bottom-4 z-30 mt-5 flex justify-center" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
           <div role="toolbar" aria-label="Selected accounts" className="w-full max-w-[1240px] flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-[0_10px_30px_rgba(15,23,42,0.12),0_1px_3px_rgba(15,23,42,0.06)]">
             <div className="flex items-center gap-3 shrink-0">
-              <span className="h-9 min-w-9 px-2.5 rounded-xl bg-[#FEF3EE] text-[#C94C1E] text-[13.5px] font-bold grid place-items-center tabular-nums">{picked.size.toLocaleString()}</span>
+              <span className="h-9 min-w-9 px-2.5 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] text-[13.5px] font-bold grid place-items-center tabular-nums">{picked.size.toLocaleString()}</span>
               <span className="text-[13.5px] font-semibold text-slate-900 whitespace-nowrap">{picked.size === 1 ? "account" : "accounts"} selected</span>
               <span className="w-px h-5 bg-slate-200" />
-              <button type="button" onClick={() => setPicked(new Map())} className="text-[13px] font-semibold text-slate-500 hover:text-[#C94C1E]">Clear</button>
+              <button type="button" onClick={() => setPicked(new Map())} className="text-[13px] font-semibold text-slate-500 hover:text-[#8B2E3A]">Clear</button>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
               <ExcludeMenu onPick={(kind) => void exclude(kind)} busy={excluding} />
@@ -689,7 +689,7 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
   return (
     <>
       {picked.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FFFAF7] border-b border-[#F6D3C4]">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[#FDF8F9] border-b border-[#EED5D9]">
           <span className="text-[13px] font-semibold text-slate-800 mr-2">{picked.size.toLocaleString()} selected</span>
           <EnrichButton leads={toEnrich} />
           <Btn icon={<Download size={14} />} className="h-9 px-3 text-[12.5px]"
@@ -724,9 +724,9 @@ function LeadsTable({ ctx, id, q, run, params, onMeta }: { ctx: Ctx; id: string;
               const np = nameParts(l.name, l.fields.first_name?.value, l.fields.last_name?.value);
               const contact = { name: l.name, title: l.fields.job_title?.value, linkedin: l.fields.linkedin_url?.value, company: l.accountName, domain: l.accountDomain, employeeCount: l.accountEmployees };
               return (
-                <tr key={rk(l)} className={cx("group border-b border-slate-100 text-[13px] align-middle", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
-                  <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-2.5", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
-                  <td className={cx("sticky left-12 z-[5] px-4 py-2.5 shadow-[inset_-1px_0_0_var(--color-slate-200)]", picked.has(rk(l)) ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} seed={l.name || l.key} size={30} /><span className="font-semibold text-slate-800 truncate max-w-[200px]">{l.name || "—"}</span><LinkedInLink url={l.fields.linkedin_url?.value} label={`${l.name} on LinkedIn`} /></span></td>
+                <tr key={rk(l)} className={cx("group border-b border-slate-100 text-[13px] align-middle", picked.has(rk(l)) ? "bg-[#FDF8F9]" : "hover:bg-slate-50")}>
+                  <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-2.5", picked.has(rk(l)) ? "bg-[#FDF8F9]" : "bg-white group-hover:bg-slate-50")}><Checkbox label={`Select ${l.name}`} checked={picked.has(rk(l))} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
+                  <td className={cx("sticky left-12 z-[5] px-4 py-2.5 shadow-[inset_-1px_0_0_var(--color-slate-200)]", picked.has(rk(l)) ? "bg-[#FDF8F9]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} seed={l.name || l.key} size={30} /><span className="font-semibold text-slate-800 truncate max-w-[200px]">{l.name || "—"}</span><LinkedInLink url={l.fields.linkedin_url?.value} label={`${l.name} on LinkedIn`} /></span></td>
                   <td className="px-4 py-2.5 max-w-[160px]" style={cw.colStyle("first")}><span className="block truncate text-slate-700">{np.first || "—"}</span></td>
                   <td className="px-4 py-2.5 max-w-[160px]" style={cw.colStyle("last")}><span className="block truncate text-slate-700">{np.last || "—"}</span></td>
                   <td className="px-4 py-2.5" style={cw.colStyle("company")}><span className="flex items-center gap-2.5 min-w-0"><Logo domain={l.accountDomain} name={l.accountName} size={24} rounded="rounded-md" /><span className="min-w-0"><span className="block font-medium text-slate-800 truncate max-w-[200px]">{l.accountName}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[200px]">{l.accountDomain}</span></span></span></td>

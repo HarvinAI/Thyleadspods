@@ -297,7 +297,7 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
               <p className="text-[13.5px] text-slate-600">Pre-warmed Google and Microsoft mailboxes on a domain we manage, added to this workspace once ready.</p>
               <label className="block text-[13px] font-semibold text-slate-700">Number of mailboxes
                 <input type="number" min={1} max={100} value={buyCount} onChange={(e) => setBuyCount(Math.max(1, Number(e.target.value) || 1))}
-                  className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#C94C1E]" />
+                  className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#8B2E3A]" />
               </label>
               <p className="text-[12.5px] text-slate-500">₹300 per mailbox per month, billed with your plan.</p>
               <Button variant="primary" icon={ShoppingCart} onClick={() => setBuyDone(true)} className="w-full">Request {buyCount} mailbox{buyCount === 1 ? "" : "es"}</Button>

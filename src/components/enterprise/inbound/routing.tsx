@@ -137,7 +137,7 @@ export default function Routing({ ctx }: { ctx: InCtx }) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 {([["manager_queue", "Manager queue", "Assign it manually from Enquiries"], ["sdr", "A specific SDR", "Send all unmatched leads to one SDR"]] as const).map(([k, l, d]) => (
                   <button key={k} type="button" onClick={() => setSettings({ ...s, fallback: k })}
-                    className={cx("text-left rounded-xl border px-3.5 py-3", s.fallback === k ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 hover:border-slate-300")}>
+                    className={cx("text-left rounded-xl border px-3.5 py-3", s.fallback === k ? "border-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 hover:border-slate-300")}>
                     <span className="block text-[13px] font-semibold text-slate-800">{l}</span><span className="block text-[12px] text-slate-500">{d}</span>
                   </button>
                 ))}

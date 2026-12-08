@@ -203,12 +203,12 @@ export default function SdrCallAnalytics() {
                   <ReasonBars rows={reasons.map((r) => ({ label: r.reason, value: r.count, share: pct(r.count, reasonsTotal) }))} />
                 )}
               </div>
-              <div className="rounded-2xl bg-[#FFF6F0] border border-[#FDE4D3] p-5">
-                <h3 className="text-[16px] font-bold text-[#C94C1E] flex items-center gap-2"><Lightbulb size={20} className="text-amber-500" />Key insights</h3>
+              <div className="rounded-2xl bg-[#FFF6F0] border border-[#F5E1E4] p-5">
+                <h3 className="text-[16px] font-bold text-[#8B2E3A] flex items-center gap-2"><Lightbulb size={20} className="text-amber-500" />Key insights</h3>
                 <ol className="mt-4 space-y-4">
                   {insights.map((t, i) => (
                     <li key={i} className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-white border border-[#FDE4D3] text-[12.5px] font-bold text-[#C94C1E] grid place-items-center shrink-0">{i + 1}</span>
+                      <span className="w-7 h-7 rounded-full bg-white border border-[#F5E1E4] text-[12.5px] font-bold text-[#8B2E3A] grid place-items-center shrink-0">{i + 1}</span>
                       <p className="text-[13.5px] text-slate-700 leading-relaxed">{t}</p>
                     </li>
                   ))}
@@ -224,7 +224,7 @@ export default function SdrCallAnalytics() {
 }
 
 const KPI_TONE: Record<string, string> = {
-  orange: "bg-orange-50 text-[#E8622C]", green: "bg-emerald-50 text-emerald-600", red: "bg-rose-50 text-rose-500",
+  orange: "bg-orange-50 text-[#A23B4A]", green: "bg-emerald-50 text-emerald-600", red: "bg-rose-50 text-rose-500",
   blue: "bg-blue-50 text-blue-600", purple: "bg-violet-50 text-violet-600",
 };
 

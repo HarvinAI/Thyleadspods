@@ -67,7 +67,7 @@ export default function AddToWatchlistModal({ actor, refs, label, onClose, onDon
           : lists.length === 0 ? <p className="py-6 text-center text-[13px] text-slate-500">No watchlists yet. Create one below.</p>
             : lists.map((w) => (
               <button key={w.id} type="button" disabled={!!busy} onClick={() => void addTo(w)} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 disabled:opacity-60">
-                <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Building2 size={17} /></span>
+                <span className="w-9 h-9 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center shrink-0"><Building2 size={17} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13.5px] font-semibold text-slate-800 truncate">{w.name}</span>
                   <span className="block text-[11.5px] text-slate-500 truncate">{w.count} account{w.count === 1 ? "" : "s"}{w.description ? ` · ${w.description}` : ""}</span>
@@ -78,8 +78,8 @@ export default function AddToWatchlistModal({ actor, refs, label, onClose, onDon
       </div>
       <form onSubmit={(e) => { e.preventDefault(); void createNew(); }} className="flex items-center gap-2 mt-4">
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="New watchlist name"
-          className="flex-1 min-w-0 h-10 px-3.5 rounded-xl border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
-        <button type="submit" disabled={!!busy} className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60")}>
+          className="flex-1 min-w-0 h-10 px-3.5 rounded-xl border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#8B2E3A]" />
+        <button type="submit" disabled={!!busy} className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E] disabled:opacity-60")}>
           {busy === "new" ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} />}Create
         </button>
       </form>

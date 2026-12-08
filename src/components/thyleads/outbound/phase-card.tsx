@@ -49,7 +49,7 @@ export default function PhaseCard({ phase, meta, canResume, resumable, pipelineR
       <button onClick={() => setOpen((v) => !v)} className="w-full text-left p-4 cursor-pointer">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-3 flex-1 min-w-0">
-            <div className="shrink-0 w-9 h-9 rounded-xl bg-linear-to-br from-[#FEF3EE] to-[#FEF3EE] text-[#C94C1E] flex items-center justify-center font-bold text-sm">
+            <div className="shrink-0 w-9 h-9 rounded-xl bg-linear-to-br from-[#FAEFF1] to-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center font-bold text-sm">
               {meta.number}
             </div>
             <div className="flex-1 min-w-0">
@@ -81,7 +81,7 @@ export default function PhaseCard({ phase, meta, canResume, resumable, pipelineR
                 onClick={(e) => { e.stopPropagation(); if (!pipelineRunning) onResume?.(); }}
                 onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !pipelineRunning) { e.stopPropagation(); onResume?.(); } }}
                 title={pipelineRunning ? "Wait for current run to finish" : `Run pipeline starting from ${meta.title}`}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10px] font-semibold transition-colors ${pipelineRunning ? "bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed" : phase.status === "failed" ? "bg-red-50 text-red-700 border-red-200 hover:bg-red-100 cursor-pointer" : "bg-[#FEF3EE] text-[#C94C1E] border-[#C94C1E]/20 hover:bg-[#e6d6ff] cursor-pointer"}`}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10px] font-semibold transition-colors ${pipelineRunning ? "bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed" : phase.status === "failed" ? "bg-red-50 text-red-700 border-red-200 hover:bg-red-100 cursor-pointer" : "bg-[#FAEFF1] text-[#8B2E3A] border-[#8B2E3A]/20 hover:bg-[#e6d6ff] cursor-pointer"}`}
               >
                 {phase.status === "failed" ? <RotateCcw size={11} /> : <Play size={11} />}
                 {phase.status === "failed" ? "Retry" : "Run from here"}

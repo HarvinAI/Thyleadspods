@@ -292,7 +292,7 @@ export default function MeetingsBooked() {
       <div className="flex items-start justify-between gap-6 flex-wrap">
         <div>
           <p className="text-[13px] text-slate-400 mb-1.5">
-            <Link href="/" className="hover:text-[#C94C1E] transition-colors">Command Center</Link>
+            <Link href="/" className="hover:text-[#8B2E3A] transition-colors">Command Center</Link>
             <span className="mx-1.5">›</span>
             <span className="text-slate-600 font-medium">Meetings booked</span>
           </p>
@@ -435,11 +435,11 @@ export default function MeetingsBooked() {
                       <tr key={s.id} className="hover:bg-slate-50/60">
                         <td className="py-2.5">
                           <Link href={s.href} className="flex items-center gap-2.5 group">
-                            <span className="grid place-items-center w-7 h-7 rounded-full bg-[#C94C1E]/10 text-[#C94C1E] text-[10px] font-bold shrink-0">
+                            <span className="grid place-items-center w-7 h-7 rounded-full bg-[#8B2E3A]/10 text-[#8B2E3A] text-[10px] font-bold shrink-0">
                               {s.initials}
                             </span>
                             <span className="min-w-0">
-                              <span className="block font-medium text-slate-800 group-hover:text-[#C94C1E] truncate">{s.name}</span>
+                              <span className="block font-medium text-slate-800 group-hover:text-[#8B2E3A] truncate">{s.name}</span>
                               {s.region && <span className="block text-[11px] text-slate-400 truncate">{s.region}</span>}
                             </span>
                           </Link>

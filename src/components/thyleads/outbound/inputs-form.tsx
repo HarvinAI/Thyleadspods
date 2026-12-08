@@ -74,7 +74,7 @@ export default function InputsForm({ pilotId, initial, canEdit, onSaved }: Input
 
       {canEdit && (
         <div>
-          <button onClick={save} disabled={busy} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
+          <button onClick={save} disabled={busy} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
             {busy ? <><Loader2 size={13} className="animate-spin" /> Saving…</> : <><Save size={13} /> Save inputs</>}
           </button>
         </div>
@@ -98,7 +98,7 @@ function FieldArea({ label, sub, value, onChange, disabled, placeholder }: { lab
         disabled={disabled}
         placeholder={placeholder}
         rows={8}
-        className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-xs font-mono leading-relaxed focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 disabled:bg-slate-50"
+        className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-xs font-mono leading-relaxed focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15 disabled:bg-slate-50"
       />
     </div>
   );

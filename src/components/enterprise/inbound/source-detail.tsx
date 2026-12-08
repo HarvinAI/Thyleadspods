@@ -312,7 +312,7 @@ export default function SourceDetail({ ctx, id }: { ctx: InCtx; id: string }) {
           </section>
 
           <section className="bg-white rounded-2xl border border-slate-200/80">
-            <div className="flex items-center justify-between px-5 pt-4 pb-2"><h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><Activity size={15} className="text-[#C94C1E]" />Recent submissions</h3><Btn size="sm" variant="ghost" onClick={() => ctx.go("enquiries", { src: s.id })}>View all</Btn></div>
+            <div className="flex items-center justify-between px-5 pt-4 pb-2"><h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><Activity size={15} className="text-[#8B2E3A]" />Recent submissions</h3><Btn size="sm" variant="ghost" onClick={() => ctx.go("enquiries", { src: s.id })}>View all</Btn></div>
             {data.recent.length === 0 ? <p className="px-5 pb-5 text-[12.5px] text-slate-500">No submissions received yet.</p> : (
               <ul className="divide-y divide-slate-100">
                 {data.recent.map((r) => (

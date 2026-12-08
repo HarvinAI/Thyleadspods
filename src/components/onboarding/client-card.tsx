@@ -16,9 +16,9 @@ const STAGE_TONE: Record<ClientStatus, string> = {
   new_client: "bg-slate-100 text-slate-700 border-slate-200",
   form_pending: "bg-amber-50 text-amber-700 border-amber-200",
   form_received: "bg-blue-50 text-blue-700 border-blue-200",
-  accounts_in_progress: "bg-[#FEF3EE] text-[#832F13] border-[#FBBA93]",
+  accounts_in_progress: "bg-[#FAEFF1] text-[#561C24] border-[#E7B2B9]",
   awaiting_approval: "bg-orange-50 text-orange-700 border-orange-200",
-  data_team_extracting: "bg-[#FEF3EE] text-[#832F13] border-[#FBBA93]",
+  data_team_extracting: "bg-[#FAEFF1] text-[#561C24] border-[#E7B2B9]",
   ready: "bg-emerald-50 text-emerald-700 border-emerald-200",
 };
 
@@ -74,16 +74,16 @@ function JourneyBar({ status }: { status: ClientStatus }) {
           const isCurrent = i === currentIdx;
           return (
             <li key={key} className="flex-1 min-w-[80px]">
-              <div className={`flex items-center gap-1.5 ${i > 0 ? "before:content-[''] before:flex-shrink-0 before:h-px before:flex-1 before:-ml-1 before:mr-1 " + (isPast || isCurrent ? "before:bg-[#C94C1E]/40" : "before:bg-slate-200") : ""}`}>
+              <div className={`flex items-center gap-1.5 ${i > 0 ? "before:content-[''] before:flex-shrink-0 before:h-px before:flex-1 before:-ml-1 before:mr-1 " + (isPast || isCurrent ? "before:bg-[#8B2E3A]/40" : "before:bg-slate-200") : ""}`}>
                 <div className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold ${
-                  isPast ? "bg-[#C94C1E] text-white"
-                  : isCurrent ? "bg-[#C94C1E] text-white ring-4 ring-[#C94C1E]/20"
+                  isPast ? "bg-[#8B2E3A] text-white"
+                  : isCurrent ? "bg-[#8B2E3A] text-white ring-4 ring-[#8B2E3A]/20"
                   : "bg-slate-200 text-slate-400"
                 }`}>
                   {isPast ? <Check size={10} /> : i + 1}
                 </div>
               </div>
-              <p className={`text-[10px] font-semibold mt-1 leading-tight ${isCurrent ? "text-[#C94C1E]" : isPast ? "text-slate-700" : "text-slate-400"}`}>
+              <p className={`text-[10px] font-semibold mt-1 leading-tight ${isCurrent ? "text-[#8B2E3A]" : isPast ? "text-slate-700" : "text-slate-400"}`}>
                 {s.shortLabel}
               </p>
             </li>
@@ -97,10 +97,10 @@ function JourneyBar({ status }: { status: ClientStatus }) {
 const NEXT_ACTIONS: Record<ClientStatus, { who: string; what: string; tone: string }> = {
   new_client:           { who: "You",        what: "Send the onboarding form to the client below.",                                tone: "bg-blue-50 border-blue-200 text-blue-900" },
   form_pending:         { who: "Client",     what: "Waiting for the client to fill out the onboarding form.",                     tone: "bg-amber-50 border-amber-200 text-amber-900" },
-  form_received:        { who: "GTM Eng.",   what: "Form is in. Run the AI agents and source matching accounts via Apollo.",      tone: "bg-[#FEF3EE] border-[#FBBA93] text-[#3D160A]" },
-  accounts_in_progress: { who: "GTM Eng.",   what: "Keep adding accounts. When the list looks right, send it to the client.",     tone: "bg-[#FEF3EE] border-[#FBBA93] text-[#3D160A]" },
+  form_received:        { who: "GTM Eng.",   what: "Form is in. Run the AI agents and source matching accounts via Apollo.",      tone: "bg-[#FAEFF1] border-[#E7B2B9] text-[#260D11]" },
+  accounts_in_progress: { who: "GTM Eng.",   what: "Keep adding accounts. When the list looks right, send it to the client.",     tone: "bg-[#FAEFF1] border-[#E7B2B9] text-[#260D11]" },
   awaiting_approval:    { who: "Client",     what: "Account list sent. Waiting on the client to approve or reject.",              tone: "bg-orange-50 border-orange-200 text-orange-900" },
-  data_team_extracting: { who: "Data Team",  what: "Approved. Data team enriches contacts via Sales Nav → Google Sheet → Sync.",  tone: "bg-[#FEF3EE] border-[#FBBA93] text-[#3D160A]" },
+  data_team_extracting: { who: "Data Team",  what: "Approved. Data team enriches contacts via Sales Nav → Google Sheet → Sync.",  tone: "bg-[#FAEFF1] border-[#E7B2B9] text-[#260D11]" },
   ready:                { who: "—",          what: "All set. Contacts are enriched and the client is campaign-ready.",            tone: "bg-emerald-50 border-emerald-200 text-emerald-900" },
 };
 
@@ -154,25 +154,25 @@ function ClientMeta({ client, onChanged, canEdit }: { client: OnboardingClientDo
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">People</p>
         {canEdit && !editing && (
-          <button onClick={() => setEditing(true)} className="text-[11px] text-[#C94C1E] hover:text-[#A93D18]">Edit</button>
+          <button onClick={() => setEditing(true)} className="text-[11px] text-[#8B2E3A] hover:text-[#70232E]">Edit</button>
         )}
       </div>
       {editing ? (
         <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
           <label className="block">
             <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Client contact email</span>
-            <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="client@example.com" className="mt-0.5 w-full px-2 py-1.5 border border-slate-200 rounded text-xs focus:outline-none focus:border-[#C94C1E]" />
+            <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="client@example.com" className="mt-0.5 w-full px-2 py-1.5 border border-slate-200 rounded text-xs focus:outline-none focus:border-[#8B2E3A]" />
           </label>
           <label className="block">
             <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">GTM Engineer</span>
-            <input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} placeholder="gtme@thyleads.com" className="mt-0.5 w-full px-2 py-1.5 border border-slate-200 rounded text-xs focus:outline-none focus:border-[#C94C1E]" />
+            <input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} placeholder="gtme@thyleads.com" className="mt-0.5 w-full px-2 py-1.5 border border-slate-200 rounded text-xs focus:outline-none focus:border-[#8B2E3A]" />
           </label>
           <label className="block">
             <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Data Team</span>
-            <input type="email" value={dataTeamEmail} onChange={(e) => setDataTeamEmail(e.target.value)} placeholder="data@thyleads.com" className="mt-0.5 w-full px-2 py-1.5 border border-slate-200 rounded text-xs focus:outline-none focus:border-[#C94C1E]" />
+            <input type="email" value={dataTeamEmail} onChange={(e) => setDataTeamEmail(e.target.value)} placeholder="data@thyleads.com" className="mt-0.5 w-full px-2 py-1.5 border border-slate-200 rounded text-xs focus:outline-none focus:border-[#8B2E3A]" />
           </label>
           <div className="sm:col-span-3 flex gap-2 mt-1">
-            <button onClick={save} disabled={saving} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-[11px] font-semibold rounded">
+            <button onClick={save} disabled={saving} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-[11px] font-semibold rounded">
               {saving ? <><Loader2 size={11} className="animate-spin" /> Saving…</> : <><Check size={11} /> Save</>}
             </button>
             <button onClick={() => setEditing(false)} className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium rounded">Cancel</button>
@@ -221,7 +221,7 @@ function FormPanel({ client }: { client: OnboardingClientDoc; onChanged: () => v
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
       <div className="flex items-center gap-2">
-        <Inbox size={14} className="text-[#C94C1E]" />
+        <Inbox size={14} className="text-[#8B2E3A]" />
         <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Step 1 — Onboarding form</p>
       </div>
       <p className="text-[11px] text-slate-500">
@@ -263,7 +263,7 @@ function FormAnswersPanel({ client }: { client: OnboardingClientDoc }) {
     <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
-          <FileText size={14} className="text-[#C94C1E]" />
+          <FileText size={14} className="text-[#8B2E3A]" />
           <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Form answers · client&apos;s brief</p>
         </div>
         {submittedAt && (
@@ -305,7 +305,7 @@ function FormAnswerCard({ field, value }: { field: OnboardingFieldDef; value: un
       ) : field.type === "tags" ? (
         <div className="flex flex-wrap gap-1 mt-1.5">
           {(value as string[]).map((t, i) => (
-            <span key={i} className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${field.key === "jobTitles" ? "bg-[#FEF3EE] text-[#C94C1E]" : field.key === "competitors" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-700"}`}>{t}</span>
+            <span key={i} className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${field.key === "jobTitles" ? "bg-[#FAEFF1] text-[#8B2E3A]" : field.key === "competitors" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-700"}`}>{t}</span>
           ))}
         </div>
       ) : field.type === "number" ? (
@@ -456,20 +456,20 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
     <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
-          <Building2 size={14} className="text-[#C94C1E]" />
+          <Building2 size={14} className="text-[#8B2E3A]" />
           <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Step 2 — Accounts</p>
           <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">{accounts.length} total · {pendingCount} pending · {approvedCount} approved</span>
         </div>
         {canEdit && (
           <div className="flex items-center gap-1.5 flex-wrap">
-            <button onClick={() => { setShowApollo(true); setShowPaste(false); setShowSend(false); }} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FEF3EE] hover:bg-[#FDDECB] text-[#C94C1E] text-[11px] font-semibold rounded">
+            <button onClick={() => { setShowApollo(true); setShowPaste(false); setShowSend(false); }} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FAEFF1] hover:bg-[#F2D6DA] text-[#8B2E3A] text-[11px] font-semibold rounded">
               <Sparkles size={11} /> Find via Apollo
             </button>
             <button onClick={() => { setShowPaste(true); setShowApollo(false); setShowSend(false); }} className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold rounded">
               <Upload size={11} /> Bulk paste
             </button>
             {pendingCount > 0 && client.status !== "awaiting_approval" && (
-              <button onClick={() => { setShowSend(true); setShowApollo(false); setShowPaste(false); }} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[11px] font-semibold rounded">
+              <button onClick={() => { setShowSend(true); setShowApollo(false); setShowPaste(false); }} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[11px] font-semibold rounded">
                 <Send size={11} /> Send to client for approval
               </button>
             )}
@@ -496,7 +496,7 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
               <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Per page</span>
               <input type="number" min={1} max={100} value={perPage} onChange={(e) => setPerPage(Math.max(1, Number(e.target.value) || 25))} className="mt-0.5 w-20 px-2 py-1 border border-slate-200 rounded text-xs tabular-nums" />
             </label>
-            <button onClick={runApollo} disabled={busy} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-xs font-semibold rounded">
+            <button onClick={runApollo} disabled={busy} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-xs font-semibold rounded">
               {busy ? <><Loader2 size={11} className="animate-spin" /> Searching…</> : <><Sparkles size={11} /> Search + import</>}
             </button>
           </div>
@@ -512,8 +512,8 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
           <p className="text-[10px] text-slate-500">
             One company per line, or columns: <code className="font-mono">company,domain,linkedin,website</code>. Header row auto-detected.
           </p>
-          <textarea value={pasteText} onChange={(e) => setPasteText(e.target.value)} rows={5} placeholder={"Acme Corp,acme.com\nGlobex Inc,globex.com\nInitech"} className="w-full px-2 py-1.5 border border-slate-200 rounded text-xs font-mono focus:outline-none focus:border-[#C94C1E]" />
-          <button onClick={runPaste} disabled={busy || !pasteText.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-xs font-semibold rounded">
+          <textarea value={pasteText} onChange={(e) => setPasteText(e.target.value)} rows={5} placeholder={"Acme Corp,acme.com\nGlobex Inc,globex.com\nInitech"} className="w-full px-2 py-1.5 border border-slate-200 rounded text-xs font-mono focus:outline-none focus:border-[#8B2E3A]" />
+          <button onClick={runPaste} disabled={busy || !pasteText.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-xs font-semibold rounded">
             {busy ? <><Loader2 size={11} className="animate-spin" /> Importing…</> : <><Check size={11} /> Import</>}
           </button>
         </div>
@@ -526,8 +526,8 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
             <button onClick={() => setShowSend(false)} className="p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100"><X size={12} /></button>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <input type="email" value={sendRecipient} onChange={(e) => setSendRecipient(e.target.value)} placeholder="client@example.com" className="flex-1 min-w-[180px] px-2 py-1.5 border border-slate-200 rounded text-xs focus:outline-none focus:border-[#C94C1E]" />
-            <button onClick={sendForApproval} disabled={busy || !sendRecipient.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-xs font-semibold rounded">
+            <input type="email" value={sendRecipient} onChange={(e) => setSendRecipient(e.target.value)} placeholder="client@example.com" className="flex-1 min-w-[180px] px-2 py-1.5 border border-slate-200 rounded text-xs focus:outline-none focus:border-[#8B2E3A]" />
+            <button onClick={sendForApproval} disabled={busy || !sendRecipient.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-xs font-semibold rounded">
               {busy ? <><Loader2 size={11} className="animate-spin" /> Sending…</> : <><Send size={11} /> Send</>}
             </button>
           </div>
@@ -552,8 +552,8 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
               {a.industry && <span className="text-[10px] text-slate-400">· {a.industry}</span>}
               {a.employeeCount > 0 && <span className="text-[10px] text-slate-400">· {a.employeeCount} emp</span>}
               <span className="text-[10px] text-slate-400 ml-auto">{a.source}</span>
-              {a.linkedinUrl && <a href={a.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-[#C94C1E]"><LinkIcon size={10} /></a>}
-              {a.websiteUrl && <a href={a.websiteUrl} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-[#C94C1E]"><Globe size={10} /></a>}
+              {a.linkedinUrl && <a href={a.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-[#8B2E3A]"><LinkIcon size={10} /></a>}
+              {a.websiteUrl && <a href={a.websiteUrl} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-[#8B2E3A]"><Globe size={10} /></a>}
               {canEdit && (
                 <button onClick={() => deleteAccount(a.id)} className="text-slate-400 hover:text-red-500"><X size={10} /></button>
               )}
@@ -728,7 +728,7 @@ function ContactsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
     <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
-          <FileText size={14} className="text-[#C94C1E]" />
+          <FileText size={14} className="text-[#8B2E3A]" />
           <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Step 4 — Data Team enrichment</p>
           <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">{contacts.length} contact{contacts.length !== 1 ? "s" : ""}</span>
         </div>
@@ -751,8 +751,8 @@ function ContactsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
 
       {canEdit && (
         <div className="flex items-center gap-2 flex-wrap">
-          <input type="url" value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=0" className="flex-1 min-w-[260px] px-2 py-1.5 border border-slate-200 rounded text-xs font-mono focus:outline-none focus:border-[#C94C1E]" />
-          <button onClick={syncSheet} disabled={busy || !sheetUrl.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-xs font-semibold rounded">
+          <input type="url" value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=0" className="flex-1 min-w-[260px] px-2 py-1.5 border border-slate-200 rounded text-xs font-mono focus:outline-none focus:border-[#8B2E3A]" />
+          <button onClick={syncSheet} disabled={busy || !sheetUrl.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-xs font-semibold rounded">
             {busy ? <><Loader2 size={11} className="animate-spin" /> Syncing…</> : <><RefreshCw size={11} /> Sync from sheet</>}
           </button>
         </div>
@@ -788,7 +788,7 @@ function ContactsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
                   <td className="px-2 py-1.5 font-semibold text-slate-800">{c.firstName} {c.lastName}</td>
                   <td className="px-2 py-1.5 text-slate-600">{c.jobTitle || "—"}</td>
                   <td className="px-2 py-1.5 text-slate-600">{c.companyName || "—"}</td>
-                  <td className="px-2 py-1.5">{c.linkedinUrl ? <a href={c.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-[#C94C1E] hover:underline inline-flex items-center gap-0.5"><LinkIcon size={10} /> profile</a> : <span className="text-slate-400">—</span>}</td>
+                  <td className="px-2 py-1.5">{c.linkedinUrl ? <a href={c.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-[#8B2E3A] hover:underline inline-flex items-center gap-0.5"><LinkIcon size={10} /> profile</a> : <span className="text-slate-400">—</span>}</td>
                   <td className="px-2 py-1.5 text-slate-600 font-mono text-[10px]">{c.email || "—"}</td>
                   <td className="px-2 py-1.5 text-right">
                     {canEdit && <button onClick={() => deleteContact(c.id)} className="text-slate-400 hover:text-red-500"><X size={10} /></button>}
@@ -867,7 +867,7 @@ const AGENT_META: Record<AgentKind, { label: string; subtitle: string; explainer
     subtitle: "Which companies should we go after?",
     explainer: "Pulls candidates from Apollo using filters extracted from the client's form, then ranks the Top-10 with rationale and a list of disqualifiers. This is the seed list the GTM Engineer reviews.",
     icon: Target,
-    tone: "bg-[#FEF3EE] text-[#832F13] border-[#FBBA93]",
+    tone: "bg-[#FAEFF1] text-[#561C24] border-[#E7B2B9]",
   },
   synthesis: {
     label: "Agent 4 · Synthesis + verify",
@@ -942,7 +942,7 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
     <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
-          <Bot size={14} className="text-[#C94C1E]" />
+          <Bot size={14} className="text-[#8B2E3A]" />
           <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">AI insights · 4-agent pipeline</p>
           {run && (
             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
@@ -953,7 +953,7 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
               {run.status}
             </span>
           )}
-          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded inline-flex items-center gap-1 ${run?.isLive ? "bg-[#FEF3EE] text-[#C94C1E]" : "bg-slate-100 text-slate-500"}`}>
+          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded inline-flex items-center gap-1 ${run?.isLive ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-100 text-slate-500"}`}>
             {run?.isLive ? <><Sparkles size={10} /> live · {providerLabel}</> : <>mock · no API key</>}
           </span>
           {tokenTotal > 0 && <span className="text-[10px] text-slate-400 tabular-nums">{tokenTotal.toLocaleString()} tokens</span>}
@@ -962,7 +962,7 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
           <button
             onClick={runNow}
             disabled={busy || isRunning}
-            className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-[11px] font-semibold rounded transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-[11px] font-semibold rounded transition-colors"
           >
             {busy ? <><Loader2 size={11} className="animate-spin" /> Running…</>
               : run ? <><RefreshCw size={11} /> Re-run</>
@@ -971,8 +971,8 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
         )}
       </div>
 
-      <div className="bg-[#FEF3EE] border border-[#C94C1E]/15 rounded-lg p-2.5 text-[11px] text-slate-600">
-        <p className="font-semibold text-[#C94C1E] mb-0.5">What is this?</p>
+      <div className="bg-[#FAEFF1] border border-[#8B2E3A]/15 rounded-lg p-2.5 text-[11px] text-slate-600">
+        <p className="font-semibold text-[#8B2E3A] mb-0.5">What is this?</p>
         <p>
           Four AI agents read the client&apos;s onboarding form and run in parallel — one researches the client, one checks market demand,
           one ranks the best-fit companies via Apollo, and one writes the outreach copy with verification notes.
@@ -1034,7 +1034,7 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
                       </div>
                     ) : status === "running" ? (
                       <div className="flex items-center gap-2 text-[11px] text-slate-500 py-2">
-                        <Loader2 size={12} className="animate-spin text-[#C94C1E]" /> Generating…
+                        <Loader2 size={12} className="animate-spin text-[#8B2E3A]" /> Generating…
                       </div>
                     ) : (
                       <p className="text-[11px] text-slate-400 italic">No output captured.</p>
@@ -1069,7 +1069,7 @@ function MarkdownRender({ text }: { text: string }) {
     let rest = s;
     let pk = 0;
     const tokens = [
-      { re: /`([^`]+)`/, render: (m: string) => <code key={pk++} className="px-1 py-0.5 bg-slate-100 text-[#C94C1E] rounded font-mono text-[10.5px]">{m}</code> },
+      { re: /`([^`]+)`/, render: (m: string) => <code key={pk++} className="px-1 py-0.5 bg-slate-100 text-[#8B2E3A] rounded font-mono text-[10.5px]">{m}</code> },
       { re: /\*\*([^*]+)\*\*/, render: (m: string) => <strong key={pk++} className="font-bold text-slate-900">{m}</strong> },
       { re: /\*([^*]+)\*/, render: (m: string) => <em key={pk++} className="italic">{m}</em> },
     ];

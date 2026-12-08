@@ -44,12 +44,12 @@ export function BillingTab({ company, profile, toast }: { company: CompanyData; 
     <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 items-start">
       <section className={cx(card, "px-7 py-6")}>
         <Head title="Billing and subscription" sub="Your workspace plan. Billing is managed by your workspace admin." />
-        <div className="mt-5 rounded-2xl border border-[#FDDECB] bg-gradient-to-br from-[#FEF3EE] to-white p-6">
+        <div className="mt-5 rounded-2xl border border-[#F2D6DA] bg-gradient-to-br from-[#FAEFF1] to-white p-6">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-4 min-w-0">
-              <span className="w-12 h-12 rounded-xl bg-[#C94C1E] text-white grid place-items-center shrink-0"><CreditCard size={22} /></span>
+              <span className="w-12 h-12 rounded-xl bg-[#8B2E3A] text-white grid place-items-center shrink-0"><CreditCard size={22} /></span>
               <div className="min-w-0">
-                <p className="text-[12px] font-semibold uppercase tracking-wider text-[#C94C1E]">Current plan</p>
+                <p className="text-[12px] font-semibold uppercase tracking-wider text-[#8B2E3A]">Current plan</p>
                 <p className="text-[22px] font-bold text-slate-900 truncate">{company.plan || "Enterprise"}</p>
                 <p className="text-[13.5px] text-slate-600 truncate">{company.name || "Your company"} workspace</p>
               </div>
@@ -63,7 +63,7 @@ export function BillingTab({ company, profile, toast }: { company: CompanyData; 
             </div>
             {seats > 0 && (
               <div className="mt-2 h-2.5 rounded-full bg-white border border-slate-200 overflow-hidden">
-                <div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${pct}%` }} />
+                <div className="h-full rounded-full bg-[#8B2E3A]" style={{ width: `${pct}%` }} />
               </div>
             )}
             <p className="mt-2 text-[12.5px] text-slate-500">Admins and SDRs use a seat. Account executives ({company.aes}) don&apos;t.</p>
@@ -194,7 +194,7 @@ export function SecurityTab({ profile, actor, readOnly, toast }: { profile: Prof
               ))}
             </ul>
             <button type="button" onClick={change} disabled={busy}
-              className="inline-flex items-center gap-2 h-11 px-6 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] disabled:opacity-70">
+              className="inline-flex items-center gap-2 h-11 px-6 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] disabled:opacity-70">
               {busy && <Loader2 size={16} className="animate-spin" />}Update Password
             </button>
           </div>
@@ -269,7 +269,7 @@ export function NumbersTab({ actor, toast }: { actor: string; toast: (k: "ok" | 
     <section className={cx(card, "px-7 py-6")}>
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0"><Head title="My numbers" sub="The phone numbers you use to call prospects from the Dialer." /></div>
-        <Link href="/dialer" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18]"><PhoneCall size={15} />Open dialer</Link>
+        <Link href="/dialer" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E]"><PhoneCall size={15} />Open dialer</Link>
       </div>
       {nums === null ? (
         <div className="mt-5 space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 rounded-lg bg-slate-100 animate-pulse" />)}</div>

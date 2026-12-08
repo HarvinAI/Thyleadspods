@@ -118,7 +118,7 @@ export function EnterpriseLeadsPicker({ projectId, actorEmail, selectedKeys, pen
 
   const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
   const total = data?.filteredTotal || 0;
-  const selCls = "h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-[12.5px] text-slate-700 focus:outline-none focus:border-[#C94C1E] max-w-[180px]";
+  const selCls = "h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-[12.5px] text-slate-700 focus:outline-none focus:border-[#8B2E3A] max-w-[180px]";
 
   return (
     <PickerOverlay
@@ -133,7 +133,7 @@ export function EnterpriseLeadsPicker({ projectId, actorEmail, selectedKeys, pen
           <form onSubmit={(e) => { e.preventDefault(); setQuery(q.trim()); setPage(1); }} className="relative">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email, title, account…"
-              className="w-72 h-9 pl-8 pr-8 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:border-[#C94C1E]" />
+              className="w-72 h-9 pl-8 pr-8 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:border-[#8B2E3A]" />
             {query && <button type="button" onClick={() => { setQ(""); setQuery(""); setPage(1); }} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700" aria-label="Clear search"><X size={13} /></button>}
           </form>
           <select value={account} onChange={(e) => reset(setAccount)(e.target.value)} className={selCls}>
@@ -149,7 +149,7 @@ export function EnterpriseLeadsPicker({ projectId, actorEmail, selectedKeys, pen
             {(data?.options.status || []).map((o) => <option key={o.value} value={o.value}>{o.value} ({o.count})</option>)}
           </select>
           <label className="inline-flex items-center gap-2 h-9 px-2.5 rounded-lg border border-slate-200 text-[12.5px] text-slate-700 cursor-pointer select-none">
-            <input type="checkbox" checked={onlyEmail} onChange={(e) => reset(setOnlyEmail)(e.target.checked)} className="accent-[#C94C1E]" />
+            <input type="checkbox" checked={onlyEmail} onChange={(e) => reset(setOnlyEmail)(e.target.checked)} className="accent-[#8B2E3A]" />
             Has email
           </label>
           <span className="ml-auto text-[12px] text-slate-500 tabular-nums">{loading ? "Loading…" : `${total.toLocaleString()} matching`}</span>
@@ -159,7 +159,7 @@ export function EnterpriseLeadsPicker({ projectId, actorEmail, selectedKeys, pen
           <span className="text-slate-700"><b className="tabular-nums">{pending.length.toLocaleString()}</b> selected · all with a valid email</span>
           {total > 0 && (
             <button type="button" onClick={() => void selectAllMatching()} disabled={bulk}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#C94C1E] hover:underline disabled:opacity-50">
+              className="inline-flex items-center gap-1.5 font-semibold text-[#8B2E3A] hover:underline disabled:opacity-50">
               {bulk && <Loader2 size={12} className="animate-spin" />} Select all {total.toLocaleString()} matching
             </button>
           )}
@@ -178,7 +178,7 @@ export function EnterpriseLeadsPicker({ projectId, actorEmail, selectedKeys, pen
           ) : (
             <table className="w-full text-[12.5px]">
               <thead className="sticky top-0 bg-white text-[10.5px] font-bold uppercase tracking-wider text-slate-500 z-10 border-b border-slate-100"><tr>
-                <th className="w-10 px-4 py-2.5"><input type="checkbox" checked={pageAllOn} onChange={togglePage} disabled={!selectable.length} className="accent-[#C94C1E]" title="Select this page" /></th>
+                <th className="w-10 px-4 py-2.5"><input type="checkbox" checked={pageAllOn} onChange={togglePage} disabled={!selectable.length} className="accent-[#8B2E3A]" title="Select this page" /></th>
                 <th className="text-left px-3 py-2.5">Name</th>
                 <th className="text-left px-3 py-2.5">Title</th>
                 <th className="text-left px-3 py-2.5">Account</th>
@@ -195,9 +195,9 @@ export function EnterpriseLeadsPicker({ projectId, actorEmail, selectedKeys, pen
                   const on = picked.has(e);
                   const inCampaign = already.has(e);
                   return (
-                    <tr key={r.id} onClick={() => ok && toggle(r)} className={`border-t border-slate-50 ${ok ? "cursor-pointer hover:bg-slate-50" : "opacity-55"} ${on ? "bg-[#FEF3EE]/60" : ""}`}>
+                    <tr key={r.id} onClick={() => ok && toggle(r)} className={`border-t border-slate-50 ${ok ? "cursor-pointer hover:bg-slate-50" : "opacity-55"} ${on ? "bg-[#FAEFF1]/60" : ""}`}>
                       <td className="px-4 py-2" onClick={(ev) => ev.stopPropagation()}>
-                        <input type="checkbox" checked={on} disabled={!ok} onChange={() => toggle(r)} className="accent-[#C94C1E]" />
+                        <input type="checkbox" checked={on} disabled={!ok} onChange={() => toggle(r)} className="accent-[#8B2E3A]" />
                       </td>
                       <td className="px-3 py-2 font-semibold text-slate-800">
                         {r.name || "—"}
@@ -205,7 +205,7 @@ export function EnterpriseLeadsPicker({ projectId, actorEmail, selectedKeys, pen
                       </td>
                       <td className="px-3 py-2 text-slate-600">{r.title || "—"}</td>
                       <td className="px-3 py-2 text-slate-600">{r.accountName || r.accountDomain || "—"}</td>
-                      <td className="px-3 py-2">{ok ? <span className="text-[#C94C1E]">{r.email}</span> : <span className="text-slate-400">No email</span>}</td>
+                      <td className="px-3 py-2">{ok ? <span className="text-[#8B2E3A]">{r.email}</span> : <span className="text-slate-400">No email</span>}</td>
                       <td className="px-3 py-2 text-slate-500">{r.industry || "—"}</td>
                       <td className="px-3 py-2 text-slate-500">{r.status || "—"}</td>
                     </tr>

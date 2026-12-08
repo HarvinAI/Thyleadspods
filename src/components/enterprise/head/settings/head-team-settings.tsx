@@ -57,15 +57,15 @@ function AePicker({ options, value, onChange }: { options: Member[]; value: stri
     <div>
       {options.length > 6 && (
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search account executives"
-          className="mb-2 w-full h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#C94C1E]" />
+          className="mb-2 w-full h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#8B2E3A]" />
       )}
       <ul className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
         {shown.map((a) => {
           const on = value.includes(a.email.toLowerCase());
           return (
             <li key={a.id}>
-              <button type="button" onClick={() => toggle(a.email.toLowerCase())} className={cx("w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50", on && "bg-[#FEF6F1]")}>
-                <span className={cx("w-4 h-4 rounded border grid place-items-center shrink-0", on ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "border-slate-300")}>{on && <Check size={11} strokeWidth={3} />}</span>
+              <button type="button" onClick={() => toggle(a.email.toLowerCase())} className={cx("w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50", on && "bg-[#FBF2F4]")}>
+                <span className={cx("w-4 h-4 rounded border grid place-items-center shrink-0", on ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "border-slate-300")}>{on && <Check size={11} strokeWidth={3} />}</span>
                 <Avatar name={a.name || a.email} size={28} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-medium text-slate-800 truncate">{a.name || a.email}</span>
@@ -107,7 +107,7 @@ function CellDropdown({ label, disabled, title, children }: { label: ReactNode; 
 
 function MenuOption({ on, onClick, children }: { on?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className={cx("flex w-full items-center gap-2 px-3.5 py-2 text-[13px] hover:bg-slate-50", on ? "font-semibold text-[#C94C1E]" : "text-slate-700")}>
+    <button type="button" onClick={onClick} className={cx("flex w-full items-center gap-2 px-3.5 py-2 text-[13px] hover:bg-slate-50", on ? "font-semibold text-[#8B2E3A]" : "text-slate-700")}>
       <span className="flex-1 min-w-0 truncate">{children}</span>{on && <Check size={13} className="shrink-0" />}
     </button>
   );
@@ -117,8 +117,8 @@ function NewTerritory({ onAdd }: { onAdd: (v: string) => void }) {
   const [v, setV] = useState("");
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (v.trim()) onAdd(v.trim()); }} className="flex items-center gap-1.5 border-t border-slate-100 px-2.5 pt-2 pb-1.5 mt-1">
-      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="New territory" className="h-8 flex-1 min-w-0 rounded-lg border border-slate-200 px-2.5 text-[12.5px] focus:outline-none focus:border-[#C94C1E]" />
-      <button type="submit" disabled={!v.trim()} className="h-8 px-2.5 rounded-lg bg-[#C94C1E] text-white text-[12px] font-semibold disabled:opacity-50">Add</button>
+      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="New territory" className="h-8 flex-1 min-w-0 rounded-lg border border-slate-200 px-2.5 text-[12.5px] focus:outline-none focus:border-[#8B2E3A]" />
+      <button type="submit" disabled={!v.trim()} className="h-8 px-2.5 rounded-lg bg-[#8B2E3A] text-white text-[12px] font-semibold disabled:opacity-50">Add</button>
     </form>
   );
 }
@@ -466,12 +466,12 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
             {(["name", "email", "region"] as const).map((k) => (
               <label key={k} className="block text-[13px] font-semibold text-slate-700">{k === "name" ? "Full name" : k === "email" ? "Work email" : "Territory / Region"}
                 <input value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={k === "region" ? "For example, EMEA" : ""}
-                  className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] font-normal focus:outline-none focus:border-[#C94C1E]" />
+                  className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] font-normal focus:outline-none focus:border-[#8B2E3A]" />
               </label>
             ))}
             <label className="block text-[13px] font-semibold text-slate-700">Role
               <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as "sdr" | "ae" })}
-                className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] font-normal bg-white focus:outline-none focus:border-[#C94C1E]">
+                className="mt-1.5 w-full h-10 px-3 rounded-xl border border-slate-200 text-[14px] font-normal bg-white focus:outline-none focus:border-[#8B2E3A]">
                 <option value="sdr">SDR</option><option value="ae">Account Executive</option>
               </select>
             </label>
@@ -496,7 +496,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
           <div className="mt-5 flex justify-end gap-2">
             <Button onClick={() => setAeEdit(null)}>Cancel</Button>
             <button type="button" disabled={aeEdit.aes.length === 0 || busy === aeEdit.member.id} onClick={() => void saveAes()}
-              className="h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-40 disabled:cursor-not-allowed">Save changes</button>
+              className="h-10 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] disabled:opacity-40 disabled:cursor-not-allowed">Save changes</button>
           </div>
         </Overlay>
       )}
@@ -523,7 +523,7 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
             </ul>
             <label className="block mt-4 text-[12.5px] font-semibold text-slate-700">Transfer everything to</label>
             <select value={handover.toId} onChange={(e) => setHandover({ ...handover, toId: e.target.value })}
-              className="mt-1 w-full h-10 px-3 rounded-xl border border-slate-200 text-[13.5px] bg-white focus:outline-none focus:border-[#C94C1E]">
+              className="mt-1 w-full h-10 px-3 rounded-xl border border-slate-200 text-[13.5px] bg-white focus:outline-none focus:border-[#8B2E3A]">
               <option value="">Choose a person…</option>
               {candidates.map((m) => <option key={m.id} value={m.id}>{m.name || m.email} · {m.email}</option>)}
             </select>

@@ -223,7 +223,7 @@ function AgencyCampaignsPage() {
             <p className="text-xs text-slate-500 mt-0.5">
               Manage and analyze your ongoing and completed outreach campaigns
               {data?.refreshing && (
-                <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#C94C1E]">
+                <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#8B2E3A]">
                   <Loader2 size={9} className="animate-spin" /> updating in background
                 </span>
               )}
@@ -251,12 +251,12 @@ function AgencyCampaignsPage() {
                   onClick={() => setTab(t.key)}
                   className={`pb-2.5 -mb-px text-[12.5px] font-semibold uppercase tracking-wide transition-colors border-b-2 ${
                     active
-                      ? "text-[#C94C1E] border-[#C94C1E]"
+                      ? "text-[#8B2E3A] border-[#8B2E3A]"
                       : "text-slate-500 hover:text-slate-700 border-transparent"
                   }`}
                 >
                   {t.label}
-                  <span className={`ml-1.5 ${active ? "text-[#C94C1E]" : "text-slate-400"}`}>
+                  <span className={`ml-1.5 ${active ? "text-[#8B2E3A]" : "text-slate-400"}`}>
                     ({t.count ?? 0})
                   </span>
                 </button>
@@ -269,7 +269,7 @@ function AgencyCampaignsPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search campaigns…"
-              className="w-64 pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+              className="w-64 pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
             />
           </div>
         </div>
@@ -317,14 +317,14 @@ function AgencyCampaignsPage() {
                       <ProgressRing percent={completion} kind={kind} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[13.5px] font-semibold text-[#C94C1E] truncate" title={c.name}>{c.name}</span>
+                          <span className="text-[13.5px] font-semibold text-[#8B2E3A] truncate" title={c.name}>{c.name}</span>
                           <a
                             href={`https://app.smartlead.ai/app/email-campaign/${c.id}/analytics`}
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Open in sending platform"
                             onClick={(e) => e.stopPropagation()}
-                            className="text-slate-400 hover:text-[#C94C1E] shrink-0"
+                            className="text-slate-400 hover:text-[#8B2E3A] shrink-0"
                           >
                             <ExternalLink size={12} />
                           </a>

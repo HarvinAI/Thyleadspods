@@ -64,7 +64,7 @@ export default function AeWorkspaces() {
                   <div className="min-w-0">
                     <p className="text-[14px] font-semibold text-[#1A1714] truncate">
                       {w.name}
-                      {w.mine && <span className="ml-2 align-middle px-1.5 py-0.5 rounded bg-[#F6E3D7] text-[10.5px] font-semibold uppercase tracking-wide text-[#C94C1E]">Reports to you</span>}
+                      {w.mine && <span className="ml-2 align-middle px-1.5 py-0.5 rounded bg-[#F2E1E3] text-[10.5px] font-semibold uppercase tracking-wide text-[#8B2E3A]">Reports to you</span>}
                     </p>
                     <p className="text-[12px] text-[#8A7E70] truncate">{w.title} · {w.email}</p>
                   </div>
@@ -79,11 +79,11 @@ export default function AeWorkspaces() {
                 </div>
                 <div className="flex items-center gap-2 md:justify-end">
                   <button type="button" onClick={() => open(w, "/campaigns")}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E6DBCB] bg-white text-[13px] font-medium text-[#1A1714] hover:border-[#C94C1E] hover:text-[#C94C1E] transition-colors">
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E6DBCB] bg-white text-[13px] font-medium text-[#1A1714] hover:border-[#8B2E3A] hover:text-[#8B2E3A] transition-colors">
                     <Megaphone size={14} /> Run campaign
                   </button>
                   <button type="button" onClick={() => open(w, "/")}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#1A1714] text-white text-[13px] font-medium hover:bg-[#C94C1E] transition-colors">
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#1A1714] text-white text-[13px] font-medium hover:bg-[#8B2E3A] transition-colors">
                     Open workspace <ArrowRight size={14} />
                   </button>
                 </div>

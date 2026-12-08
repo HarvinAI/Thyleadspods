@@ -166,7 +166,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                   const on = picked.has(rk(l));
                   const np = nameParts(l.name);
                   return (
-                    <tr key={rk(l)} className={cx("group", on ? "bg-[#FFF8F4]" : "hover:bg-slate-50")}>
+                    <tr key={rk(l)} className={cx("group", on ? "bg-[#FCF6F7]" : "hover:bg-slate-50")}>
                       <td className={stickyTd(0, on)}><Checkbox label={`Select ${l.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
                       <td className={stickyTd(1, on)} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={28} /><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span><LinkedInLink url={l.linkedin} label={`${l.name} on LinkedIn`} /></span></td>
                       <td className={cx(tdCls, "max-w-[160px]")} style={cw.colStyle("first")}><span className="block truncate">{np.first || dash}</span></td>

@@ -10,7 +10,7 @@ export default function RegionPicker({ timezone, start, end, onPick }: {
   const win = sendWindowText(timezone, start, end);
   return (
     <div>
-      <label className="flex items-center gap-2 text-[14px] font-bold text-slate-900 mb-1"><Globe2 size={15} className="text-[#C94C1E]" />Where are your prospects?</label>
+      <label className="flex items-center gap-2 text-[14px] font-bold text-slate-900 mb-1"><Globe2 size={15} className="text-[#8B2E3A]" />Where are your prospects?</label>
       <p className="text-[12px] text-slate-500 mb-2.5">Pick the region you&apos;re targeting. We switch to its timezone and local business hours so emails land while they&apos;re at work.</p>
       <div className="flex flex-wrap gap-2">
         {SEND_REGIONS.map((r) => {
@@ -18,7 +18,7 @@ export default function RegionPicker({ timezone, start, end, onPick }: {
           return (
             <button key={r.key} type="button" onClick={() => onPick(r)} title={`${r.city} · ${offsetLabel(r.tz)}`}
               className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-[12.5px] font-semibold transition-colors ${
-                on ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>
+                on ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>
               <span aria-hidden>{r.flag}</span>{r.label}
             </button>
           );

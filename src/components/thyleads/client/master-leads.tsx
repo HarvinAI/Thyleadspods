@@ -143,7 +143,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-            <Database size={18} className="text-[#C94C1E]" /> Master Lead
+            <Database size={18} className="text-[#8B2E3A]" /> Master Lead
           </h2>
           <p className="text-[12.5px] text-slate-500 mt-0.5">
             All leads fed into {clientName}&apos;s campaigns — current and past.
@@ -157,7 +157,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
               >
                 <SlidersHorizontal size={14} /> Campaigns
-                <span className="text-[11px] tabular-nums font-semibold px-1.5 py-0.5 rounded bg-[#FEF3EE] text-[#C94C1E]">{selected.size}/{available.length}</span>
+                <span className="text-[11px] tabular-nums font-semibold px-1.5 py-0.5 rounded bg-[#FAEFF1] text-[#8B2E3A]">{selected.size}/{available.length}</span>
                 <ChevronDown size={14} className={`text-slate-400 transition-transform ${pickerOpen ? "rotate-180" : ""}`} />
               </button>
               {pickerOpen && (
@@ -169,7 +169,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
                   <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-100 text-[11.5px]">
                     <button
                       onClick={() => setSelected(new Set(available.map((c) => c.id)))}
-                      className="font-medium text-[#C94C1E] hover:underline"
+                      className="font-medium text-[#8B2E3A] hover:underline"
                     >
                       Select all
                     </button>
@@ -189,7 +189,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
                           onClick={() => toggleCampaign(c.id)}
                           className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 transition-colors"
                         >
-                          <span className={`w-4 h-4 shrink-0 rounded border flex items-center justify-center ${on ? "bg-[#C94C1E] border-[#C94C1E]" : "border-slate-300 bg-white"}`}>
+                          <span className={`w-4 h-4 shrink-0 rounded border flex items-center justify-center ${on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300 bg-white"}`}>
                             {on && <Check size={12} className="text-white" />}
                           </span>
                           <span className="text-[12.5px] text-slate-700 truncate" title={c.name}>{c.name}</span>
@@ -202,7 +202,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
                     <button
                       onClick={saveSelection}
                       disabled={savingSel || selected.size === 0 || !selectionDirty}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50 transition-colors"
                     >
                       {savingSel ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Apply
                     </button>
@@ -221,7 +221,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
           <button
             onClick={exportCsv}
             disabled={filtered.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50 transition-colors"
           >
             <Download size={14} /> Export CSV
           </button>
@@ -235,7 +235,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, email, company, campaign…"
-            className="w-full pl-9 pr-9 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/30"
+            className="w-full pl-9 pr-9 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/30"
           />
           {search && (
             <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
@@ -252,7 +252,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
             <span className="text-slate-400">· {data.campaigns} campaign{data.campaigns === 1 ? "" : "s"}</span>
           )}
           {syncing && leads.length > 0 && (
-            <span className="inline-flex items-center gap-1 text-[#C94C1E]"><Loader2 size={12} className="animate-spin" /> updating…</span>
+            <span className="inline-flex items-center gap-1 text-[#8B2E3A]"><Loader2 size={12} className="animate-spin" /> updating…</span>
           )}
         </div>
       </div>
@@ -280,7 +280,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
           </div>
         ) : syncing && leads.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-            <Loader2 size={24} className="text-[#C94C1E] mb-2 animate-spin" />
+            <Loader2 size={24} className="text-[#8B2E3A] mb-2 animate-spin" />
             <p className="text-sm text-slate-700 font-medium">Building lead list…</p>
             <p className="text-[12.5px] text-slate-500 mt-1 max-w-sm">
               Pulling leads from all of {clientName}&apos;s campaigns. The first sync can take a minute — this page updates automatically.
@@ -314,7 +314,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
                     <td className="px-4 py-2.5 text-slate-800 whitespace-nowrap">{l.firstName || "—"}</td>
                     <td className="px-4 py-2.5 text-slate-800 whitespace-nowrap">{l.lastName || "—"}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <a href={`mailto:${l.email}`} className="text-[#C94C1E] hover:text-[#5E220E]">{l.email}</a>
+                      <a href={`mailto:${l.email}`} className="text-[#8B2E3A] hover:text-[#3D151A]">{l.email}</a>
                     </td>
                     <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{l.companyName || "—"}</td>
                     <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap max-w-[200px] truncate" title={l.jobTitle}>{l.jobTitle || "—"}</td>

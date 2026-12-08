@@ -235,7 +235,7 @@ export default function TeamPage() {
                       <button key={c.key} type="button"
                         onClick={() => toggleCol(c.key)}
                         className="w-full flex items-center gap-2 px-3 py-1.5 text-[13px] text-slate-700 hover:bg-slate-50">
-                        <span className={cx("w-4 h-4 rounded border grid place-items-center", show(c.key) ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "border-slate-300")}>{show(c.key) && <Check size={11} />}</span>
+                        <span className={cx("w-4 h-4 rounded border grid place-items-center", show(c.key) ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "border-slate-300")}>{show(c.key) && <Check size={11} />}</span>
                         {c.label}
                       </button>
                     ))}
@@ -251,8 +251,8 @@ export default function TeamPage() {
             <SelectPill options={["All Health", "Healthy", "Watch", "At Risk"]} value={health} onChange={setHealth} width={130} />
           </div>
           {picked.length > 0 && (
-            <div className="mb-3 rounded-xl border border-[#F3C3AE] bg-[#FEF3EE] px-3.5 py-2.5 flex items-center gap-2 flex-wrap">
-              <span className="text-[13px] font-semibold text-[#C94C1E] mr-1">{picked.length} selected</span>
+            <div className="mb-3 rounded-xl border border-[#E9C3C8] bg-[#FAEFF1] px-3.5 py-2.5 flex items-center gap-2 flex-wrap">
+              <span className="text-[13px] font-semibold text-[#8B2E3A] mr-1">{picked.length} selected</span>
               <button type="button" onClick={() => exportCsv(picked, `team-selected-${picked.length}.csv`)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Download size={13} />Export</button>
               <button type="button" onClick={() => coachFor(picked[0].email)} title={picked.length > 1 ? `Starts with ${picked[0].name}. You can choose any teammate in the form.` : undefined}
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Sparkles size={13} className="text-violet-600" />Coaching plan</button>
@@ -263,8 +263,8 @@ export default function TeamPage() {
                 <div className="w-full flex items-center gap-2 pt-1">
                   <input value={msgText} onChange={(e) => setMsgText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void sendMessage(); }}
                     placeholder={`Message to ${picked.length === 1 ? picked[0].name : `${picked.length} SDRs`} (sent as an in-app notification)`} maxLength={500}
-                    className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[13px] focus:outline-none focus:border-[#C94C1E]/60" />
-                  <button type="button" onClick={() => void sendMessage()} disabled={msgBusy || !msgText.trim()} className="h-9 px-3.5 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">
+                    className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[13px] focus:outline-none focus:border-[#8B2E3A]/60" />
+                  <button type="button" onClick={() => void sendMessage()} disabled={msgBusy || !msgText.trim()} className="h-9 px-3.5 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[12.5px] font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">
                     {msgBusy && <Loader2 size={13} className="animate-spin" />}Send
                   </button>
                 </div>
@@ -273,13 +273,13 @@ export default function TeamPage() {
           )}
           {flash && <p className={cx("mb-3 text-[12.5px] px-3 py-2 rounded-lg", flash.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}>{flash.text}</p>}
           <Table head={[
-            <input key="all" type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.email)))} className="accent-[#C94C1E]" />,
+            <input key="all" type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.email)))} className="accent-[#8B2E3A]" />,
             "SDR", ...COLS.filter((c) => show(c.key)).map((c) => c.label),
           ]}>
             {rows.map((s) => (
               <tr key={s.email} onClick={() => openSdr(s)} className="cursor-pointer hover:bg-slate-50/80">
                 <Td><input type="checkbox" checked={selected.has(s.email)} onClick={(e) => e.stopPropagation()}
-                  onChange={() => setSelected((p) => { const n = new Set(p); if (n.has(s.email)) n.delete(s.email); else n.add(s.email); return n; })} className="accent-[#C94C1E]" /></Td>
+                  onChange={() => setSelected((p) => { const n = new Set(p); if (n.has(s.email)) n.delete(s.email); else n.add(s.email); return n; })} className="accent-[#8B2E3A]" /></Td>
                 <Td><Link href={`/team/${encodeURIComponent(s.email)}`} onClick={(e) => e.stopPropagation()}><PersonCell name={s.name} /></Link></Td>
                 {show("territory") && <Td>{s.territory}</Td>}
                 {show("tenure") && <Td>{tenureLabel(s.tenureMonths)}</Td>}
@@ -295,7 +295,7 @@ export default function TeamPage() {
             {rows.length === 0 && (
               <tr><td colSpan={12} className="px-3 py-10 text-center text-[13px] text-slate-400">
                 {total === 0
-                  ? <span>No SDRs on your team yet. <Link href="/members" className="text-[#C94C1E] font-semibold hover:underline">Add SDRs</Link> to see their performance here.</span>
+                  ? <span>No SDRs on your team yet. <Link href="/members" className="text-[#8B2E3A] font-semibold hover:underline">Add SDRs</Link> to see their performance here.</span>
                   : "No SDRs match these filters."}
               </td></tr>
             )}

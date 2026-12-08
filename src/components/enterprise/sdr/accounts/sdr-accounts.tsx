@@ -56,7 +56,7 @@ const ACTIVITY: Record<Exclude<Kind, "">, { icon: React.ComponentType<{ size?: n
   reply: { icon: Reply, cls: "text-emerald-600" },
   meeting: { icon: CalendarDays, cls: "text-violet-600" },
   call: { icon: Phone, cls: "text-blue-600" },
-  campaign: { icon: Send, cls: "text-[#C94C1E]" },
+  campaign: { icon: Send, cls: "text-[#8B2E3A]" },
 };
 
 function fitCls(n: number): string {
@@ -84,7 +84,7 @@ function StatShell({ active, onClick, children, className, title }: { active: bo
   return (
     <button type="button" onClick={onClick} title={title} aria-pressed={active}
       className={cx("@container text-left bg-white rounded-2xl border px-4 py-4 min-w-0 transition-all shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
-        active ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15 bg-[#FFFAF7]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm", className)}>
+        active ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15 bg-[#FDF8F9]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm", className)}>
       {children}
     </button>
   );
@@ -294,7 +294,7 @@ export default function SdrAccounts() {
             className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-colors"
             title="Score your accounts against your Target Profile"
           >
-            <Sparkles size={16} className="text-[#C94C1E]" />
+            <Sparkles size={16} className="text-[#8B2E3A]" />
             Score your accounts
           </button>
           <SplitButton label="Add accounts" icon={<Plus size={17} />} onMain={() => setModal("import")}
@@ -327,7 +327,7 @@ export default function SdrAccounts() {
           </button>
           <button type="button" onClick={() => toggleCard("netnew")} aria-pressed={card === "netnew"} title="Accounts imported but not yet verified"
             className={cx("flex flex-col justify-center px-4 py-4 text-left min-w-0 border-l transition-colors",
-              card === "netnew" ? "bg-[#FFFAF7] border-l-[#F3C3AE] shadow-[inset_0_0_0_2px_rgba(201,76,30,0.35)]" : "border-l-slate-200 hover:bg-slate-50/70")}>
+              card === "netnew" ? "bg-[#FDF8F9] border-l-[#E9C3C8] shadow-[inset_0_0_0_2px_rgba(139, 46, 58,0.35)]" : "border-l-slate-200 hover:bg-slate-50/70")}>
             <span className="block text-[26px] font-bold text-slate-900 leading-none tabular-nums">{s.netNew.toLocaleString()}</span>
             <span className="block text-[14px] text-slate-600 mt-1.5 truncate">Net new accounts</span>
             <span className="block text-[12.5px] text-slate-500 mt-0.5 truncate">{card === "netnew" ? "Filtering the table · click to clear" : "Not yet verified"}</span>
@@ -363,9 +363,9 @@ export default function SdrAccounts() {
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
         <div className="flex items-end justify-between gap-4 px-4 border-b border-slate-200">
-          <div className="relative pt-4 pb-3 text-[15px] font-semibold text-[#C94C1E]">
+          <div className="relative pt-4 pb-3 text-[15px] font-semibold text-[#8B2E3A]">
             {card === "netnew" ? "Net New Accounts" : card === "engaged" ? "Engaged Accounts" : card === "priority" ? "Priority Accounts" : "All Accounts"} ({data.filteredTotal.toLocaleString()})
-            <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E] rounded" />
+            <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A] rounded" />
           </div>
           {anyFilter && (
             <button type="button" onClick={clearAll} className="mb-3 inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">
@@ -375,7 +375,7 @@ export default function SdrAccounts() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5">
-          <label className="flex items-center gap-2 h-[52px] px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[200px] max-w-[300px] focus-within:border-[#C94C1E]">
+          <label className="flex items-center gap-2 h-[52px] px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[200px] max-w-[300px] focus-within:border-[#8B2E3A]">
             <SearchIcon />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts..."
               className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
@@ -397,7 +397,7 @@ export default function SdrAccounts() {
         </div>
 
         {selected.length > 0 && (
-          <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#F3C3AE] bg-[#FFFAF7] px-3.5 py-2">
+          <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#E9C3C8] bg-[#FDF8F9] px-3.5 py-2">
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
             {canCampaign && <BulkBtn icon={Send} onClick={() => openCampaign(selected)}>Add to campaign</BulkBtn>}
             {head && <BulkBtn icon={UserPlus} onClick={() => openAssign(selected)}>Assign to SDR</BulkBtn>}
@@ -414,7 +414,7 @@ export default function SdrAccounts() {
             <thead>
               <tr className="text-left text-[12.5px] font-semibold text-slate-500 border-y border-slate-200 bg-slate-50/70">
                 <th className="pl-4 pr-2 py-3 w-10">
-                  <input type="checkbox" className="w-4 h-4 accent-[#C94C1E] align-middle" checked={allOnPage} aria-label="Select page"
+                  <input type="checkbox" className="w-4 h-4 accent-[#8B2E3A] align-middle" checked={allOnPage} aria-label="Select page"
                     onChange={(e) => setChecked((p) => { const n = new Map(p); for (const r of rows) { if (e.target.checked) n.set(keyOf(r), r); else n.delete(keyOf(r)); } return n; })} />
                 </th>
                 <th className="px-3 py-3 font-semibold"><SortHead label="Account" k="name" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} /></th>
@@ -437,13 +437,13 @@ export default function SdrAccounts() {
                 <tr><td colSpan={11} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No accounts yet</p>
                   <p className="text-[13px] text-slate-500 mt-1">Import a list of target accounts to get started.</p>
-                  <button type="button" onClick={() => setModal("import")} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Import accounts</button>
+                  <button type="button" onClick={() => setModal("import")} className="mt-3 text-[13px] font-semibold text-[#8B2E3A] hover:text-[#70232E]">Import accounts</button>
                 </td></tr>
               )}
               {loaded && rows.length === 0 && !(live && data.stats.total === 0) && (
                 <tr><td colSpan={11} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No accounts match these filters</p>
-                  <p className="text-[13px] text-slate-500 mt-1">Try another search or <button type="button" onClick={clearAll} className="text-[#C94C1E] font-semibold">clear all filters</button>.</p>
+                  <p className="text-[13px] text-slate-500 mt-1">Try another search or <button type="button" onClick={clearAll} className="text-[#8B2E3A] font-semibold">clear all filters</button>.</p>
                 </td></tr>
               )}
               {rows.map((r) => {
@@ -451,16 +451,16 @@ export default function SdrAccounts() {
                 const act = r.activity.kind ? ACTIVITY[r.activity.kind] : null;
                 const ActIcon = act?.icon;
                 return (
-                  <tr key={k} className={cx("hover:bg-slate-50/70", checked.has(k) && "bg-[#FFFAF7]")}>
+                  <tr key={k} className={cx("hover:bg-slate-50/70", checked.has(k) && "bg-[#FDF8F9]")}>
                     <td className="pl-4 pr-2 py-3">
-                      <input type="checkbox" className="w-4 h-4 accent-[#C94C1E] align-middle" checked={checked.has(k)} aria-label={`Select ${r.name}`}
+                      <input type="checkbox" className="w-4 h-4 accent-[#8B2E3A] align-middle" checked={checked.has(k)} aria-label={`Select ${r.name}`}
                         onChange={(e) => setChecked((p) => { const n = new Map(p); if (e.target.checked) n.set(k, r); else n.delete(k); return n; })} />
                     </td>
                     <td className="px-3 py-3">
                       <Link href={detailHref(r)} className="flex items-center gap-3 min-w-0 group">
                         <Logo domain={r.domain} name={r.name} size={36} rounded="rounded-lg" />
                         <span className="min-w-0">
-                          <span className="flex items-center gap-1.5 font-semibold text-slate-800 group-hover:text-[#C94C1E] max-w-[190px]">
+                          <span className="flex items-center gap-1.5 font-semibold text-slate-800 group-hover:text-[#8B2E3A] max-w-[190px]">
                             <span className="truncate">{r.name}</span>
                             {r.priority && <Star size={13} className="fill-amber-400 text-amber-500 shrink-0" />}
                           </span>

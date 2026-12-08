@@ -23,7 +23,7 @@ export function UpgradeHost({ canBuy }: { canBuy: boolean }) {
         : <PrimaryBtn onClick={close}>Got it</PrimaryBtn>}>
       <div className="space-y-4 text-[14px] leading-relaxed text-slate-700">
         <div className="flex items-start gap-3">
-          <span className="grid place-items-center w-10 h-10 shrink-0 rounded-xl bg-[#FEF3EE] text-[#C94C1E]"><Lock size={18} /></span>
+          <span className="grid place-items-center w-10 h-10 shrink-0 rounded-xl bg-[#FAEFF1] text-[#8B2E3A]"><Lock size={18} /></span>
           <p>{open || `The Free plan shows the top ${FREE_PLAN.previewAccounts} companies in each search, along with their leads.`}</p>
         </div>
         <ul className="space-y-1.5 rounded-xl bg-slate-50 px-4 py-3 text-[13px] text-slate-600">

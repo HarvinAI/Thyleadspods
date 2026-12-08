@@ -129,7 +129,7 @@ function Funnel({ stages, comparison, insight }: { stages: FunnelStage[]; compar
                   <td className="px-5 h-11 text-slate-800">{s.label}</td>
                   <td className="px-3 h-11">
                     <div className="h-1.5 rounded-sm bg-slate-100 overflow-hidden">
-                      <div className="h-full rounded-sm bg-[#C94C1E] transition-[width] duration-500" style={{ width: `${width}%` }} />
+                      <div className="h-full rounded-sm bg-[#8B2E3A] transition-[width] duration-500" style={{ width: `${width}%` }} />
                     </div>
                   </td>
                   <td className="px-3 h-11 text-right font-semibold text-slate-900 tabular-nums">{s.value.toLocaleString()}</td>
@@ -178,7 +178,7 @@ function Attention({ items, onAction }: { items: AttentionItem[]; onAction: (hre
                   {it.facts && it.facts.length > 0 && (
                     <span className="block mt-1 text-[12px] text-slate-500 tabular-nums">{it.facts.join("  ·  ")}</span>
                   )}
-                  <span className="block mt-1.5 text-[12.5px] font-medium text-[#C94C1E] group-hover:underline">{it.action.label}</span>
+                  <span className="block mt-1.5 text-[12.5px] font-medium text-[#8B2E3A] group-hover:underline">{it.action.label}</span>
                 </span>
               </button>
             </li>

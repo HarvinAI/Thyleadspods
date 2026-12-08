@@ -198,8 +198,8 @@ export default function WatchlistAccounts({ id }: { id: string }) {
               {editingDesc !== null ? (
                 <form onSubmit={(e) => { e.preventDefault(); void saveDesc(); }} className="flex flex-wrap items-center gap-2 mt-2 max-w-2xl">
                   <input autoFocus value={editingDesc} onChange={(e) => setEditingDesc(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setEditingDesc(null); }} maxLength={400}
-                    placeholder="Describe this watchlist" className="flex-1 min-w-[240px] h-9 px-3 rounded-lg border border-[#C94C1E] text-[14px] focus:outline-none" />
-                  <button type="submit" className="h-9 px-3 rounded-lg bg-[#C94C1E] text-white text-[12.5px] font-semibold">Save</button>
+                    placeholder="Describe this watchlist" className="flex-1 min-w-[240px] h-9 px-3 rounded-lg border border-[#8B2E3A] text-[14px] focus:outline-none" />
+                  <button type="submit" className="h-9 px-3 rounded-lg bg-[#8B2E3A] text-white text-[12.5px] font-semibold">Save</button>
                   <button type="button" onClick={() => setEditingDesc(null)} className="h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-600">Cancel</button>
                 </form>
               ) : (
@@ -218,13 +218,13 @@ export default function WatchlistAccounts({ id }: { id: string }) {
           </button>
           {DATA_BUILDING_ONLY ? (
             <Link href={`/watchlists/${encodeURIComponent(id)}?step=makers`} aria-disabled={!meta || meta.count === 0}
-              className={cx("inline-flex items-center gap-2 h-11 pl-5 pr-4 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm", (!meta || meta.count === 0) && "opacity-50 pointer-events-none")}>
+              className={cx("inline-flex items-center gap-2 h-11 pl-5 pr-4 rounded-xl bg-[#8B2E3A] text-white text-[15px] font-semibold hover:bg-[#70232E] shadow-sm", (!meta || meta.count === 0) && "opacity-50 pointer-events-none")}>
               <Users size={17} />View people<ChevronRight size={18} />
             </Link>
           ) : (
           <div className="flex flex-col items-end">
             <button type="button" disabled={!meta || meta.count === 0} onClick={continueToIcp}
-              className="inline-flex items-center gap-1.5 h-11 pl-5 pr-4 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-50">
+              className="inline-flex items-center gap-1.5 h-11 pl-5 pr-4 rounded-xl bg-[#8B2E3A] text-white text-[15px] font-semibold hover:bg-[#70232E] shadow-sm disabled:opacity-50">
               Continue to Target Profile Setup<ChevronRight size={18} />
             </button>
             <span className="text-[12px] text-slate-600 mt-1.5">{selected.size > 0 ? `${selected.size} selected for Target Profile setup` : "select accounts for Target Profile setup"}</span>
@@ -241,23 +241,23 @@ export default function WatchlistAccounts({ id }: { id: string }) {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by account, domain or industry" className="flex-1 min-w-0 bg-transparent text-[13.5px] focus:outline-none" />
         </label>
         <div className="relative">
-          <button type="button" onClick={() => setFiltersOpen((o) => !o)} className={cx("inline-flex items-center gap-2 h-11 px-4 rounded-xl border bg-white text-[13.5px] font-semibold", filterCount ? "border-[#C94C1E] text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+          <button type="button" onClick={() => setFiltersOpen((o) => !o)} className={cx("inline-flex items-center gap-2 h-11 px-4 rounded-xl border bg-white text-[13.5px] font-semibold", filterCount ? "border-[#8B2E3A] text-[#8B2E3A]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
             <Filter size={15} />Filters{filterCount ? ` (${filterCount})` : ""}
           </button>
           <Popover open={filtersOpen} onClose={() => setFiltersOpen(false)} className="right-0 w-72 p-4">
             <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Status</p>
             <div className="flex flex-wrap gap-2 mb-4">
               {[["", "Any"], ["In Progress", "In progress"], ["Not Started", "Not started"]].map(([v, l]) => (
-                <button key={l} type="button" onClick={() => { setStatus(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", status === v ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
+                <button key={l} type="button" onClick={() => { setStatus(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", status === v ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
               ))}
             </div>
             <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Minimum fit score</p>
             <div className="flex flex-wrap gap-2 mb-4">
               {[0, 60, 70, 80, 90].map((v) => (
-                <button key={v} type="button" onClick={() => { setMinFit(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", minFit === v ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v ? `${v}+` : "Any"}</button>
+                <button key={v} type="button" onClick={() => { setMinFit(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", minFit === v ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v ? `${v}+` : "Any"}</button>
               ))}
             </div>
-            <button type="button" onClick={() => { setStatus(""); setMinFit(0); setCountry(ALL_C); setIndustry(ALL_I); setPage(1); }} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Reset all filters</button>
+            <button type="button" onClick={() => { setStatus(""); setMinFit(0); setCountry(ALL_C); setIndustry(ALL_I); setPage(1); }} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">Reset all filters</button>
           </Popover>
         </div>
         <SelectPill options={[ALL_C, ...facets.countries]} value={country} onChange={(v) => { setCountry(v); setPage(1); }} width={180} />
@@ -306,12 +306,12 @@ export default function WatchlistAccounts({ id }: { id: string }) {
               ) : rows.map((r) => {
                 const on = selected.has(r.ref);
                 return (
-                  <tr key={r.ref} className={cx("hover:bg-slate-50/70", on && "bg-[#FEF3EE]/50")}>
+                  <tr key={r.ref} className={cx("hover:bg-slate-50/70", on && "bg-[#FAEFF1]/50")}>
                     <td className="pl-5 pr-2 py-3"><Checkbox checked={on} onChange={() => toggleOne(r.ref)} label={`Select ${r.company}`} /></td>
                     <td className="px-3 py-3">
                       <Link href={accountHref(r, id)} target={r.projectId ? undefined : "_blank"} rel={r.projectId ? undefined : "noopener noreferrer"} className="inline-flex items-center gap-3 min-w-0 max-w-[260px] group">
                         <Logo domain={r.domain} name={r.company} size={32} rounded="rounded-lg" />
-                        <span className="font-semibold text-slate-900 truncate group-hover:text-[#C94C1E]">{r.company}</span>
+                        <span className="font-semibold text-slate-900 truncate group-hover:text-[#8B2E3A]">{r.company}</span>
                         {!r.projectId && <span title="Saved from the Harvin AI extension" className="shrink-0 h-5 px-1.5 rounded-md bg-violet-50 text-violet-600 text-[10.5px] font-semibold leading-5">Extension</span>}
                       </Link>
                     </td>
@@ -339,7 +339,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
         </div>
         <div className="border-t border-slate-100">
           <Pager page={page} total={total} limit={limit} onPage={setPage} onLimit={(n) => { setLimit(n); setPage(1); }} noun="accounts"
-            summaryLeft={selected.size > 0 ? <button type="button" onClick={() => setSelected(new Set())} className="font-semibold text-slate-700 hover:text-[#C94C1E]">{selected.size} selected · Clear</button> : undefined} />
+            summaryLeft={selected.size > 0 ? <button type="button" onClick={() => setSelected(new Set())} className="font-semibold text-slate-700 hover:text-[#8B2E3A]">{selected.size} selected · Clear</button> : undefined} />
         </div>
       </section>
 

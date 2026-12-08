@@ -103,7 +103,7 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
       <div className="px-8 pt-8 pb-2">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-sm font-medium text-[#C94C1E] tracking-wide uppercase mb-1">
+            <p className="text-sm font-medium text-[#8B2E3A] tracking-wide uppercase mb-1">
               {isImpersonating ? `${impersonateMember}'s Workspace` : isPodViewer ? "Member Workspace" : `${pod?.name ?? "Team"} Workspace`}
             </p>
             <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
@@ -116,7 +116,7 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
           </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 bg-white border border-slate-200/80 rounded-xl px-3 py-2 shadow-sm">
-              <CalendarDays size={16} className="text-[#C94C1E]" />
+              <CalendarDays size={16} className="text-[#8B2E3A]" />
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
@@ -203,11 +203,11 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
                       <div className="flex items-center gap-3">
                         <ClientLogo project={project} />
                         <div>
-                          <p className="font-semibold text-slate-900 group-hover:text-[#C94C1E] transition-colors">{project.clientName}</p>
+                          <p className="font-semibold text-slate-900 group-hover:text-[#8B2E3A] transition-colors">{project.clientName}</p>
                           <p className="text-[11px] text-slate-400 font-mono">{project.clientId}</p>
                         </div>
                       </div>
-                      <ArrowRight size={16} className="text-slate-300 group-hover:text-[#C94C1E] transition-colors mt-1" />
+                      <ArrowRight size={16} className="text-slate-300 group-hover:text-[#8B2E3A] transition-colors mt-1" />
                     </div>
 
                     <div className="space-y-3">
@@ -262,7 +262,7 @@ function ClientLogo({ project }: { project: { clientName: string; websiteUrl?: s
   const src = resolveProjectLogo(project);
   if (!src || broken) {
     return (
-      <div className="w-10 h-10 rounded-lg bg-[#FEF3EE] border border-[#FDDECB] flex items-center justify-center text-[#C94C1E] shrink-0">
+      <div className="w-10 h-10 rounded-lg bg-[#FAEFF1] border border-[#F2D6DA] flex items-center justify-center text-[#8B2E3A] shrink-0">
         <Building2 size={20} />
       </div>
     );

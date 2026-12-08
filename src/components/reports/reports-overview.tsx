@@ -185,7 +185,7 @@ function ClientAvatar({ name, logoUrl, websiteUrl, size = 44 }: { name: string; 
   const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
   if (sources.length === 0 || failed) {
     return (
-      <span className="rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center font-bold shrink-0 shadow-sm" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} title={name}>{initial}</span>
+      <span className="rounded-2xl bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center font-bold shrink-0 shadow-sm" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} title={name}>{initial}</span>
     );
   }
   // eslint-disable-next-line @next/next/no-img-element
@@ -281,12 +281,12 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
             {projectId ? (
               <ClientAvatar name={clientName || data?.projectName || "Client"} logoUrl={logoUrl} websiteUrl={websiteUrl} />
             ) : (
-              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0 shadow-sm"><TrendingUp size={20} /></span>
+              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center shrink-0 shadow-sm"><TrendingUp size={20} /></span>
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">{headerTitle}</h1>
-                {data && <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-[#FEF3EE] text-[#C94C1E]">{data.campaignsTracked} campaign{data.campaignsTracked === 1 ? "" : "s"}</span>}
+                {data && <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-[#FAEFF1] text-[#8B2E3A]">{data.campaignsTracked} campaign{data.campaignsTracked === 1 ? "" : "s"}</span>}
               </div>
               <p className="text-[12px] text-slate-500 mt-0.5">{headerSub}{data && <span className="text-slate-400"> · {data.from} → {data.to}</span>}</p>
               <div className="mt-1.5 flex items-center gap-1.5 text-[11px]">
@@ -303,7 +303,7 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
               <select
                 value={clientFilter}
                 onChange={(e) => setClientFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-[11.5px] font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
+                className="px-2.5 py-1.5 text-[11.5px] font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]"
                 title="Scope this report to a specific client"
               >
                 <option value="">All clients</option>
@@ -327,7 +327,7 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
                   key={opt.value}
                   onClick={() => setRange(opt.value)}
                   className={`px-3 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${
-                    range === opt.value ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-500 hover:text-slate-700"
+                    range === opt.value ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"
                   }`}
                 >
                   {opt.label.replace("Last ", "")}
@@ -349,7 +349,7 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
               key={t.key}
               onClick={() => setTab(t.key)}
               className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                active ? "bg-[#C94C1E] text-white shadow-sm" : "text-slate-500 hover:text-slate-800 hover:bg-slate-100"
+                active ? "bg-[#8B2E3A] text-white shadow-sm" : "text-slate-500 hover:text-slate-800 hover:bg-slate-100"
               }`}
             >
               {t.label}
@@ -427,14 +427,14 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="w-1 h-7 bg-[#C94C1E] rounded-full" />
+            <span className="w-1 h-7 bg-[#8B2E3A] rounded-full" />
             <div>
               <h3 className="text-[15px] font-bold text-slate-900">Performance Trend</h3>
               <p className="text-[11px] text-slate-500">Sent · Replies · Meetings per day · hover for detail</p>
             </div>
           </div>
           <div className="flex items-center gap-3 text-[11px] flex-wrap justify-end">
-            <Legend color="#C94C1E" label="Sent" />
+            <Legend color="#8B2E3A" label="Sent" />
             <Legend color="#10b981" label="Replies" />
             <Legend color="#f59e0b" label="Meetings" />
           </div>
@@ -444,7 +444,7 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
 
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
         <div className="flex items-center gap-2.5 mb-4">
-          <span className="w-1 h-7 bg-[#C94C1E] rounded-full" />
+          <span className="w-1 h-7 bg-[#8B2E3A] rounded-full" />
           <div>
             <h3 className="text-[15px] font-bold text-slate-900">Outcome Breakdown</h3>
             <p className="text-[11px] text-slate-500">Where your replies and booked meetings landed · hover a slice for its share</p>
@@ -491,7 +491,7 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
                       <button
                         onClick={() => onOpenCampaign(c.projectId, c.id)}
                         disabled={!c.id}
-                        className="text-left text-slate-800 hover:text-[#C94C1E] disabled:text-slate-700 disabled:hover:text-slate-700 truncate inline-block max-w-[260px]"
+                        className="text-left text-slate-800 hover:text-[#8B2E3A] disabled:text-slate-700 disabled:hover:text-slate-700 truncate inline-block max-w-[260px]"
                         title={c.name}
                       >
                         {c.name}
@@ -531,8 +531,8 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
 
 function KpiCard({ label, value, hint, accent, icon: Icon }: { label: string; value: string; hint?: string; accent: "violet" | "indigo" | "sky" | "emerald" | "amber" | "rose"; icon: React.ComponentType<{ size?: number; className?: string }> }) {
   const accentMap: Record<string, string> = {
-    violet: "bg-[#FEF3EE] text-[#832F13]",
-    indigo: "bg-[#FEF3EE] text-[#832F13]",
+    violet: "bg-[#FAEFF1] text-[#561C24]",
+    indigo: "bg-[#FAEFF1] text-[#561C24]",
     sky: "bg-sky-50 text-sky-700",
     emerald: "bg-emerald-50 text-emerald-700",
     amber: "bg-amber-50 text-amber-700",
@@ -592,7 +592,7 @@ function TrendLineChart({ series }: { series: TrendSeries }) {
   const lineD = (arr: number[]) => smoothLine(pts(arr));
   const areaD = (arr: number[]) => `${lineD(arr)} L${xFor(n - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
   const lines: Array<{ key: keyof Pick<TrendSeries, "sent" | "replies" | "meetings">; color: string; label: string }> = [
-    { key: "sent", color: "#C94C1E", label: "Sent" },
+    { key: "sent", color: "#8B2E3A", label: "Sent" },
     { key: "replies", color: "#10b981", label: "Replies" },
     { key: "meetings", color: "#f59e0b", label: "Meetings" },
   ];
@@ -821,7 +821,7 @@ function CampaignsTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCam
               {sorted.map((c) => (
                 <tr key={`${c.projectId}-${c.id || c.smartleadId}`} className="hover:bg-slate-50/60">
                   <td className="px-3 py-2.5">
-                    <button onClick={() => onOpenCampaign(c.projectId, c.id)} disabled={!c.id} className="text-left text-slate-900 hover:text-[#C94C1E] disabled:hover:text-slate-900 truncate inline-block max-w-[280px]" title={c.name}>{c.name}</button>
+                    <button onClick={() => onOpenCampaign(c.projectId, c.id)} disabled={!c.id} className="text-left text-slate-900 hover:text-[#8B2E3A] disabled:hover:text-slate-900 truncate inline-block max-w-[280px]" title={c.name}>{c.name}</button>
                     {c.angles.length > 0 && <p className="text-[10px] text-slate-400 truncate">{c.angles.join(" · ")}</p>}
                   </td>
                   <td className="px-3 py-2.5"><StatusBadgeMini status={c.status} /></td>
@@ -886,7 +886,7 @@ function AccountsTab({ data, onOpen }: { data: ReportPayload; onOpen: (projectId
           <ul className="space-y-1.5 max-h-[260px] overflow-y-auto">
             {b.top.map((a) => (
               <li key={`${a.projectId}-${a.domain}`} className="flex items-center justify-between gap-2 text-[12px]">
-                <button onClick={() => onOpen(a.projectId)} className="text-left text-slate-700 hover:text-[#C94C1E] truncate">{a.company || a.domain}</button>
+                <button onClick={() => onOpen(a.projectId)} className="text-left text-slate-700 hover:text-[#8B2E3A] truncate">{a.company || a.domain}</button>
                 {a.finalScore != null && <ScorePillNumeric value={a.finalScore} formatter={(v) => String(Math.round(v))} />}
               </li>
             ))}
@@ -901,7 +901,7 @@ function LeadsTab({ data }: { data: ReportPayload }) {
   const f = data.leadsFunnel;
   const steps = [
     { label: "Total Leads", value: f.totalLeads, color: "#94a3b8" },
-    { label: "Sent", value: f.sent, color: "#C94C1E" },
+    { label: "Sent", value: f.sent, color: "#8B2E3A" },
     { label: "Replied", value: f.replied, color: "#10b981" },
     { label: "Positive", value: f.positive, color: "#22c55e" },
     { label: "Meetings", value: f.meetings, color: "#f59e0b" },
@@ -1022,7 +1022,7 @@ function PersonasTab({ data }: { data: ReportPayload }) {
                   <td className="py-2 text-right">
                     <div className="inline-flex items-center gap-2">
                       <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-[#C94C1E] rounded-full" style={{ width: `${Math.min(100, share)}%` }} />
+                        <div className="h-full bg-[#8B2E3A] rounded-full" style={{ width: `${Math.min(100, share)}%` }} />
                       </div>
                       <span className="tabular-nums text-slate-600 text-[11px]">{share.toFixed(1)}%</span>
                     </div>
@@ -1071,7 +1071,7 @@ function AnglesTab({ data }: { data: ReportPayload }) {
                   <span className="tabular-nums text-slate-500 shrink-0">{fmtInt(s.sent)} sent · <span className="font-semibold text-emerald-700">{fmtPct(s.replyRate)} reply</span></span>
                 </div>
                 <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${(s.replyRate / max) * 100}%` }} />
+                  <div className="h-full rounded-full bg-[#8B2E3A]" style={{ width: `${(s.replyRate / max) * 100}%` }} />
                 </div>
               </li>
             ))}
@@ -1184,7 +1184,7 @@ function StoriesTab({ data }: { data: ReportPayload }) {
               <ul className="space-y-1.5">
                 {s.subjects.map((x, i) => (
                   <li key={i} className="flex items-start gap-2 text-[12px]">
-                    <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-[#C94C1E] mt-2" />
+                    <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-[#8B2E3A] mt-2" />
                     <div className="min-w-0">
                       <p className="font-semibold text-slate-800 truncate">{x.subject}</p>
                       <p className="text-[10px] text-slate-400 truncate">{x.campaign}</p>
@@ -1262,7 +1262,7 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
                     <td className="py-2 pr-3"><StatusBadgeMini status={m.status} /></td>
                     {!data.projectId && (
                       <td className="py-2">
-                        <button onClick={() => onOpenClient(m.projectId)} className="text-[#C94C1E] hover:underline text-[11px]">{m.projectId}</button>
+                        <button onClick={() => onOpenClient(m.projectId)} className="text-[#8B2E3A] hover:underline text-[11px]">{m.projectId}</button>
                       </td>
                     )}
                   </tr>
@@ -1297,7 +1297,7 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
                     <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(m.meetings)}</td>
                     <td className="py-2 text-right tabular-nums text-emerald-700 font-semibold">{fmtInt(m.completed)}</td>
                     <td className="py-2 text-right tabular-nums text-sky-700">{fmtInt(m.scheduled)}</td>
-                    <td className="py-2 text-right tabular-nums text-[#832F13]">{fmtInt(m.pipeline)}</td>
+                    <td className="py-2 text-right tabular-nums text-[#561C24]">{fmtInt(m.pipeline)}</td>
                     <td className="py-2 text-right tabular-nums text-slate-500">{fmtInt(m.noShow)}</td>
                     <td className="py-2 text-right tabular-nums text-rose-600">{fmtInt(m.notInterested)}</td>
                     <td className="py-2 text-right"><ScorePillNumeric value={m.completionRate} formatter={fmtPct} /></td>
@@ -1333,7 +1333,7 @@ function TrendsTab({ data }: { data: ReportPayload }) {
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="w-1 h-7 bg-[#C94C1E] rounded-full" />
+            <span className="w-1 h-7 bg-[#8B2E3A] rounded-full" />
             <div>
               <h3 className="text-[15px] font-bold text-slate-900">Engagement Trend</h3>
               <p className="text-[11px] text-slate-500">{view === "weekly" ? `Last ${w.labels.length} weeks` : `Last ${data.trend.labels.length} days`} · hover for detail</p>
@@ -1342,11 +1342,11 @@ function TrendsTab({ data }: { data: ReportPayload }) {
           <div className="flex items-center gap-3 flex-wrap justify-end">
             <div className="inline-flex bg-slate-100 rounded-lg p-0.5">
               {(["daily", "weekly"] as const).map((v) => (
-                <button key={v} onClick={() => setView(v)} className={`px-3 py-1 text-[11.5px] font-semibold rounded-md capitalize transition-colors ${view === v ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{v}</button>
+                <button key={v} onClick={() => setView(v)} className={`px-3 py-1 text-[11.5px] font-semibold rounded-md capitalize transition-colors ${view === v ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{v}</button>
               ))}
             </div>
             <div className="flex items-center gap-3 text-[11px]">
-              <Legend color="#C94C1E" label="Sent" />
+              <Legend color="#8B2E3A" label="Sent" />
               <Legend color="#10b981" label="Replies" />
               <Legend color="#f59e0b" label="Meetings" />
             </div>
@@ -1392,7 +1392,7 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
         <div className="flex items-center gap-2 mb-1">
-          <span className="w-1 h-5 bg-[#C94C1E] rounded-full" />
+          <span className="w-1 h-5 bg-[#8B2E3A] rounded-full" />
           <h3 className="text-[14px] font-bold text-slate-900">Winning Plays</h3>
         </div>
         <p className="text-[11.5px] text-slate-500 ml-3">For each client × persona, the best day, hour, and subject line we&apos;ve seen.</p>
@@ -1403,23 +1403,23 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#C94C1E]/5 via-white to-white">
+      <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#8B2E3A]/5 via-white to-white">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-1 h-6 bg-[#C94C1E] rounded-full" />
+            <span className="w-1 h-6 bg-[#8B2E3A] rounded-full" />
             <div>
               <h3 className="text-[14px] font-bold text-slate-900">Winning Plays</h3>
               <p className="text-[11px] text-slate-500 mt-0.5">Best day, time, and subject line per client × persona — derived from your historical responses.</p>
             </div>
           </div>
-          <span className="text-[10.5px] font-semibold text-[#C94C1E] bg-[#C94C1E]/10 px-2.5 py-1 rounded">{rows.length} of {all.length}</span>
+          <span className="text-[10.5px] font-semibold text-[#8B2E3A] bg-[#8B2E3A]/10 px-2.5 py-1 rounded">{rows.length} of {all.length}</span>
         </div>
         <div className="mt-3 flex items-center gap-2 flex-wrap text-[11.5px]">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Filter</span>
           <select
             value={clientFilter}
             onChange={(e) => setClientFilter(e.target.value)}
-            className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#C94C1E]"
+            className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#8B2E3A]"
           >
             <option value="">All clients</option>
             {uniqueClients.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -1427,7 +1427,7 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
           <select
             value={personaFilter}
             onChange={(e) => setPersonaFilter(e.target.value)}
-            className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#C94C1E]"
+            className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#8B2E3A]"
           >
             <option value="">All personas</option>
             {uniquePersonas.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -1437,7 +1437,7 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-            className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#C94C1E]"
+            className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#8B2E3A]"
           >
             <option value="responses">Volume (most responses)</option>
             <option value="replyRate">Subject reply rate</option>
@@ -1469,25 +1469,25 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
               const dayLbl = p.bestDay >= 0 ? DAYS_OF_WEEK_FULL[p.bestDay] : "—";
               const hourLbl = p.bestHour >= 0 ? fmtHourFull(p.bestHour) : "—";
               const confCls = p.confidence === "high"
-                ? "bg-[#C94C1E] text-white"
+                ? "bg-[#8B2E3A] text-white"
                 : p.confidence === "medium"
-                  ? "bg-[#C94C1E]/15 text-[#C94C1E]"
+                  ? "bg-[#8B2E3A]/15 text-[#8B2E3A]"
                   : "bg-slate-100 text-slate-500";
               const zebra = i % 2 === 0 ? "bg-white" : "bg-slate-50/40";
               return (
-                <tr key={`${p.projectId}-${p.persona}`} className={`${zebra} hover:bg-[#C94C1E]/5 transition-colors`}>
+                <tr key={`${p.projectId}-${p.persona}`} className={`${zebra} hover:bg-[#8B2E3A]/5 transition-colors`}>
                   <td className="px-5 py-3 border-b border-slate-100 whitespace-nowrap">
                     <div className="flex items-center gap-2">
-                      <span className="w-1 h-6 bg-[#C94C1E] rounded-full" />
+                      <span className="w-1 h-6 bg-[#8B2E3A] rounded-full" />
                       <span className="font-semibold text-slate-900">{p.clientName}</span>
                     </div>
                   </td>
                   <td className="px-3 py-3 border-b border-slate-100 text-slate-800">{p.persona}</td>
                   <td className="px-3 py-3 border-b border-slate-100">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#C94C1E]/10 text-[#C94C1E] tabular-nums">{dayLbl}</span>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#8B2E3A]/10 text-[#8B2E3A] tabular-nums">{dayLbl}</span>
                   </td>
                   <td className="px-3 py-3 border-b border-slate-100">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#C94C1E]/10 text-[#C94C1E] tabular-nums">{hourLbl}</span>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#8B2E3A]/10 text-[#8B2E3A] tabular-nums">{hourLbl}</span>
                   </td>
                   <td className="px-3 py-3 border-b border-slate-100 text-right tabular-nums text-slate-700 font-semibold">{fmtInt(p.responses)}</td>
                   <td className="px-3 py-3 border-b border-slate-100 max-w-[320px]">
@@ -1502,7 +1502,7 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
                   </td>
                   <td className="px-3 py-3 border-b border-slate-100 text-right">
                     {p.recommendedSubjectReplyRate != null && p.recommendedSubjectReplyRate > 0
-                      ? <span className="inline-flex items-center justify-end min-w-[44px] px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums bg-[#C94C1E]/10 text-[#C94C1E]">{fmtPct(p.recommendedSubjectReplyRate)}</span>
+                      ? <span className="inline-flex items-center justify-end min-w-[44px] px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums bg-[#8B2E3A]/10 text-[#8B2E3A]">{fmtPct(p.recommendedSubjectReplyRate)}</span>
                       : <span className="text-[11px] text-slate-300">—</span>}
                   </td>
                   <td className="px-5 py-3 border-b border-slate-100 text-center">
@@ -1518,7 +1518,7 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
       </div>
 
       <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/60 text-[10.5px] text-slate-500 leading-relaxed">
-        Confidence reflects sample size: <strong className="text-[#C94C1E]">high</strong> ≥ 5 responses, <strong className="text-[#C94C1E]">medium</strong> ≥ 2, otherwise <strong className="text-slate-600">low</strong>.
+        Confidence reflects sample size: <strong className="text-[#8B2E3A]">high</strong> ≥ 5 responses, <strong className="text-[#8B2E3A]">medium</strong> ≥ 2, otherwise <strong className="text-slate-600">low</strong>.
         Recommended subject = the first sequence step of the highest-reply-rate campaign for that client.
       </div>
     </div>
@@ -1564,7 +1564,7 @@ function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
         <div className="flex items-center gap-2 mb-1">
-          <span className="w-1 h-5 bg-[#C94C1E] rounded-full" />
+          <span className="w-1 h-5 bg-[#8B2E3A] rounded-full" />
           <h3 className="text-[14px] font-bold text-slate-900">Best Time to Reach Out</h3>
         </div>
         <p className="text-[11.5px] text-slate-500 ml-3">No reply or meeting timestamps yet — we&apos;ll fill this in as replies and meetings are logged.</p>
@@ -1577,10 +1577,10 @@ function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#C94C1E]/5 via-white to-white">
+      <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#8B2E3A]/5 via-white to-white">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-2 min-w-0">
-            <span className="w-1 h-6 bg-[#C94C1E] rounded-full" />
+            <span className="w-1 h-6 bg-[#8B2E3A] rounded-full" />
             <div>
               <h3 className="text-[14px] font-bold text-slate-900">Best Time to Reach Out</h3>
               <p className="text-[11px] text-slate-500 mt-0.5">Aggregated peak response window across every client in the selected range.</p>
@@ -1590,7 +1590,7 @@ function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
             {headlineDay && headlineHour && (
               <div className="text-right">
                 <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">Peak window</p>
-                <p className="text-[16px] font-bold text-[#C94C1E] tabular-nums leading-tight mt-0.5">{headlineDay} · {headlineHour}</p>
+                <p className="text-[16px] font-bold text-[#8B2E3A] tabular-nums leading-tight mt-0.5">{headlineDay} · {headlineHour}</p>
               </div>
             )}
             <div className="text-right">
@@ -1602,7 +1602,7 @@ function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
       </div>
       {headlineDay && headlineHour && (
         <div className="px-5 py-3 border-b border-slate-100 text-[12.5px] text-slate-700">
-          Your audience responds most on <strong className="font-bold text-[#C94C1E]">{headlineDay}s</strong>, around <strong className="font-bold text-[#C94C1E]">{headlineHour}</strong> — aim your sends just before then.
+          Your audience responds most on <strong className="font-bold text-[#8B2E3A]">{headlineDay}s</strong>, around <strong className="font-bold text-[#8B2E3A]">{headlineHour}</strong> — aim your sends just before then.
         </div>
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
@@ -1610,7 +1610,7 @@ function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
         <RankedTimeTable title="Top days" rows={topDayRows.map((x) => ({ key: `d${x.day}`, label: DAYS_OF_WEEK_FULL[x.day], value: x.value }))} totalMax={Math.max(1, ...timing.byDayOfWeek)} total={timing.totalReplies} />
       </div>
       <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50/60 text-[10.5px] text-slate-500">
-        One <strong className="text-slate-700">response</strong> = a campaign reply or a logged meeting in that time slot. The <strong className="text-[#C94C1E]">#1</strong> slot is your peak.
+        One <strong className="text-slate-700">response</strong> = a campaign reply or a logged meeting in that time slot. The <strong className="text-[#8B2E3A]">#1</strong> slot is your peak.
       </div>
     </div>
   );
@@ -1630,14 +1630,14 @@ function RankedTimeTable({ title, rows, totalMax, total }: { title: string; rows
             return (
               <tr key={r.key} className={i % 2 === 0 ? "bg-white" : "bg-slate-50/40"}>
                 <td className="pl-5 pr-2 py-2 w-[1px] whitespace-nowrap">
-                  <span className={`inline-flex items-center justify-center w-5 h-5 rounded text-[10px] font-bold ${isPeak ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-500"}`}>{i + 1}</span>
+                  <span className={`inline-flex items-center justify-center w-5 h-5 rounded text-[10px] font-bold ${isPeak ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-500"}`}>{i + 1}</span>
                 </td>
                 <td className="px-2 py-2">
-                  <span className={`tabular-nums ${isPeak ? "font-bold text-[#C94C1E]" : "text-slate-700"}`}>{r.label}</span>
+                  <span className={`tabular-nums ${isPeak ? "font-bold text-[#8B2E3A]" : "text-slate-700"}`}>{r.label}</span>
                 </td>
                 <td className="px-2 py-2 w-[55%]">
                   <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div className={`h-full rounded-full ${isPeak ? "bg-[#C94C1E]" : "bg-[#C94C1E]/35"}`} style={{ width: `${pct}%` }} />
+                    <div className={`h-full rounded-full ${isPeak ? "bg-[#8B2E3A]" : "bg-[#8B2E3A]/35"}`} style={{ width: `${pct}%` }} />
                   </div>
                 </td>
                 <td className="pr-5 pl-2 py-2 text-right tabular-nums text-[11px] text-slate-500 whitespace-nowrap">{fmtInt(r.value)}{sharePct != null && <span className="text-slate-400"> · {sharePct}%</span>}</td>
@@ -1669,7 +1669,7 @@ function TimingBreakdownPanel({ title, subtitle, buckets, tabs }: { title?: stri
   const tabSwitch = usingTabs ? (
     <div className="inline-flex bg-slate-100 rounded-lg p-0.5">
       {tabs!.map((t, i) => (
-        <button key={t.key} onClick={() => setActiveTab(i)} className={`px-3 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${activeTab === i ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{t.label}</button>
+        <button key={t.key} onClick={() => setActiveTab(i)} className={`px-3 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${activeTab === i ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{t.label}</button>
       ))}
     </div>
   ) : null;
@@ -1679,7 +1679,7 @@ function TimingBreakdownPanel({ title, subtitle, buckets, tabs }: { title?: stri
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
           <div className="flex items-center gap-2">
-            <span className="w-1 h-5 bg-[#C94C1E] rounded-full" />
+            <span className="w-1 h-5 bg-[#8B2E3A] rounded-full" />
             <h3 className="text-[14px] font-bold text-slate-900">{effTitle}</h3>
           </div>
           {tabSwitch}
@@ -1692,10 +1692,10 @@ function TimingBreakdownPanel({ title, subtitle, buckets, tabs }: { title?: stri
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#C94C1E]/5 via-white to-white">
+      <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#8B2E3A]/5 via-white to-white">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-1 h-6 bg-[#C94C1E] rounded-full" />
+            <span className="w-1 h-6 bg-[#8B2E3A] rounded-full" />
             <div>
               <h3 className="text-[14px] font-bold text-slate-900">{effTitle}</h3>
               <p className="text-[11px] text-slate-500 mt-0.5">{effSubtitle}</p>
@@ -1704,11 +1704,11 @@ function TimingBreakdownPanel({ title, subtitle, buckets, tabs }: { title?: stri
           <div className="flex items-center gap-2 text-[11.5px]">
             {tabSwitch}
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Sort</span>
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#C94C1E]">
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#8B2E3A]">
               <option value="responses">Volume</option>
               <option value="label">Name A–Z</option>
             </select>
-            <span className="text-[10.5px] font-semibold text-[#C94C1E] bg-[#C94C1E]/10 px-2.5 py-1 rounded">{rows.length} of {all.length}</span>
+            <span className="text-[10.5px] font-semibold text-[#8B2E3A] bg-[#8B2E3A]/10 px-2.5 py-1 rounded">{rows.length} of {all.length}</span>
           </div>
         </div>
       </div>
@@ -1716,7 +1716,7 @@ function TimingBreakdownPanel({ title, subtitle, buckets, tabs }: { title?: stri
         {rows.map((b) => <SegmentTimingCard key={b.label} b={b} />)}
       </div>
       <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50/60 text-[10.5px] text-slate-500">
-        The strip is a 24-hour clock (12am → 11pm); darker means more responses and the <strong className="text-[#C94C1E]">violet</strong> bar is the best hour. “Also good” = the next-best hours to try.
+        The strip is a 24-hour clock (12am → 11pm); darker means more responses and the <strong className="text-[#8B2E3A]">violet</strong> bar is the best hour. “Also good” = the next-best hours to try.
       </div>
     </div>
   );
@@ -1728,10 +1728,10 @@ function SegmentTimingCard({ b }: { b: TimingBucket }) {
   const alsoGood = topNHours(b.byHour, 4).slice(1, 3).map((x) => fmtHourFull(x.hour));
   const maxHour = Math.max(1, ...b.byHour);
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:border-[#C94C1E]/40 hover:shadow-md transition-all">
+    <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:border-[#8B2E3A]/40 hover:shadow-md transition-all">
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <h4 className="text-[13.5px] font-bold text-slate-900 truncate" title={b.label}>{b.label}</h4>
-        <span className="text-[10.5px] font-bold text-[#C94C1E] bg-[#FEF3EE] rounded-full px-2 py-0.5 shrink-0 tabular-nums">{fmtInt(b.total)}</span>
+        <span className="text-[10.5px] font-bold text-[#8B2E3A] bg-[#FAEFF1] rounded-full px-2 py-0.5 shrink-0 tabular-nums">{fmtInt(b.total)}</span>
       </div>
       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Best time to reach</p>
       <p className="text-[16px] font-extrabold text-slate-900 leading-tight mt-0.5">{dayLbl} <span className="text-slate-300 font-normal">at</span> {hourLbl}</p>
@@ -1745,7 +1745,7 @@ function SegmentTimingCard({ b }: { b: TimingBucket }) {
                 key={h}
                 title={`${fmtHourFull(h)} · ${v} response${v === 1 ? "" : "s"}`}
                 className="flex-1 h-full"
-                style={{ background: v === 0 ? "#f1f5f9" : isPeak ? "#C94C1E" : `rgba(104, 0, 255, ${Math.max(0.15, intensity * 0.85)})` }}
+                style={{ background: v === 0 ? "#f1f5f9" : isPeak ? "#8B2E3A" : `rgba(104, 0, 255, ${Math.max(0.15, intensity * 0.85)})` }}
               />
             );
           })}
@@ -1769,8 +1769,8 @@ function ReportsGatheringLoader() {
       ` }} />
       <div className="flex items-center gap-2.5 mb-5">
         <span className="relative flex h-2.5 w-2.5">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#C94C1E]/40" />
-          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#C94C1E]" />
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#8B2E3A]/40" />
+          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#8B2E3A]" />
         </span>
         <span className="text-[13.5px] font-semibold text-slate-700">Gathering your reports…</span>
         <span className="text-[12px] text-slate-400">pulling campaigns, meetings &amp; timing</span>
@@ -1813,8 +1813,8 @@ function ReportsGatheringLoader() {
 
 function TabHead({ icon: Icon, title, desc, takeaway }: { icon: React.ComponentType<{ size?: number; className?: string }>; title: string; desc: string; takeaway?: React.ReactNode }) {
   return (
-    <div className="bg-gradient-to-r from-[#FEF3EE] via-white to-white border border-slate-200 rounded-2xl p-4 flex items-start gap-3 shadow-sm">
-      <span className="w-10 h-10 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center shrink-0"><Icon size={19} /></span>
+    <div className="bg-gradient-to-r from-[#FAEFF1] via-white to-white border border-slate-200 rounded-2xl p-4 flex items-start gap-3 shadow-sm">
+      <span className="w-10 h-10 rounded-xl bg-[#8B2E3A]/10 text-[#8B2E3A] flex items-center justify-center shrink-0"><Icon size={19} /></span>
       <div className="min-w-0">
         <h2 className="text-[16px] font-bold text-slate-900 leading-tight">{title}</h2>
         <p className="text-[12px] text-slate-500 mt-0.5">{desc}</p>
@@ -1851,7 +1851,7 @@ function BarList({ items }: { items: Array<{ label: string; value: number }> }) 
             <span className="tabular-nums text-slate-500 ml-2">{fmtInt(it.value)}</span>
           </div>
           <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-            <div className="h-full bg-[#C94C1E] rounded-full" style={{ width: `${(it.value / max) * 100}%` }} />
+            <div className="h-full bg-[#8B2E3A] rounded-full" style={{ width: `${(it.value / max) * 100}%` }} />
           </div>
         </li>
       ))}

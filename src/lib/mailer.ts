@@ -71,7 +71,7 @@ export async function sendOtpEmail(to: string, otp: string, type: "verify" | "re
   const html = `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #F8F8F7; border-radius: 16px;">
       <div style="text-align: center; margin-bottom: 24px;">
-        <h1 style="color: #C94C1E; font-size: 24px; margin: 0;">${MAIL_FROM_NAME}</h1>
+        <h1 style="color: #8B2E3A; font-size: 24px; margin: 0;">${MAIL_FROM_NAME}</h1>
       </div>
       <div style="background: white; border-radius: 12px; padding: 32px; text-align: center;">
         <h2 style="color: #0f172a; font-size: 20px; margin: 0 0 8px;">
@@ -81,7 +81,7 @@ export async function sendOtpEmail(to: string, otp: string, type: "verify" | "re
           ${descriptions[type]}
         </p>
         ${magicLink ? `
-        <a href="${magicLink}" style="display: inline-block; background: #C94C1E; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 600; padding: 13px 30px; border-radius: 10px;">
+        <a href="${magicLink}" style="display: inline-block; background: #8B2E3A; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 600; padding: 13px 30px; border-radius: 10px;">
           Sign in
         </a>
         <p style="color: #94a3b8; font-size: 12px; margin: 18px 0 0;">
@@ -89,7 +89,7 @@ export async function sendOtpEmail(to: string, otp: string, type: "verify" | "re
         </p>
         ` : ""}
         <div style="background: #f1f5f9; border-radius: 12px; padding: 20px; margin: ${magicLink ? "12px auto 0" : "0 auto"}; display: inline-block;">
-          <span style="font-size: 36px; font-weight: bold; letter-spacing: 8px; color: #C94C1E; font-family: monospace;">${otp}</span>
+          <span style="font-size: 36px; font-weight: bold; letter-spacing: 8px; color: #8B2E3A; font-family: monospace;">${otp}</span>
         </div>
         <p style="color: #94a3b8; font-size: 12px; margin: 24px 0 0;">
           ${magicLink ? "The link and the code are the same sign-in — using either one retires the other. They expire" : "This code expires"} in 10 minutes. Do not share ${magicLink ? "them" : "it"} with anyone.

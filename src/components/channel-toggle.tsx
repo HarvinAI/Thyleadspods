@@ -7,7 +7,7 @@ export type Channel = "email" | "linkedin";
 export function ChannelToggle({ value, onChange, size = "md" }: { value: Channel; onChange: (c: Channel) => void; size?: "sm" | "md" }) {
   const pad = size === "sm" ? "px-2.5 py-1 text-[11.5px]" : "px-3 py-1.5 text-[12.5px]";
   const opts: Array<{ key: Channel; label: string; Icon: typeof Mail; on: string }> = [
-    { key: "email", label: "Email", Icon: Mail, on: "bg-white text-[#C94C1E] shadow-sm" },
+    { key: "email", label: "Email", Icon: Mail, on: "bg-white text-[#8B2E3A] shadow-sm" },
     { key: "linkedin", label: "LinkedIn", Icon: Users, on: "bg-white text-[#0a66c2] shadow-sm" },
   ];
   return (

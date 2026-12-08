@@ -199,13 +199,13 @@ export default function PersonalTab({ profile, actor, readOnly, onSaved, toast }
           <Label optional>About me</Label>
           <textarea value={draft.about} disabled={readOnly} rows={3} maxLength={ABOUT_MAX} onChange={(e) => set("about", e.target.value.slice(0, ABOUT_MAX))}
             placeholder="A line or two about you and what you focus on"
-            className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] resize-y disabled:bg-slate-50" />
+            className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#8B2E3A] resize-y disabled:bg-slate-50" />
           <span className="block text-right text-[12px] text-slate-500">{draft.about.length}/{ABOUT_MAX}</span>
         </label>
 
         <div className="mt-2 flex items-center gap-3">
           <button type="button" onClick={save} disabled={!dirty || saving || readOnly}
-            className="inline-flex items-center gap-2 h-11 px-6 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:bg-[#EFA88A] disabled:shadow-none disabled:cursor-not-allowed">
+            className="inline-flex items-center gap-2 h-11 px-6 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] shadow-sm disabled:bg-[#EFA88A] disabled:shadow-none disabled:cursor-not-allowed">
             {saving && <Loader2 size={16} className="animate-spin" />}Save Changes
           </button>
           {dirty && !saving && <button type="button" onClick={() => { setDraft(base); setErrors({}); }} className="h-11 px-4 rounded-xl text-[13.5px] font-semibold text-slate-500 hover:text-slate-800">Discard</button>}

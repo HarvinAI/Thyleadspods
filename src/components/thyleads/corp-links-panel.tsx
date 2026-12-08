@@ -61,7 +61,7 @@ export default function CorpLinksPanel({ actor }: { actor: string }) {
   if (!s) {
     return (
       <section className={`rounded-xl border px-4 py-3.5 flex items-start gap-3 ${err ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-white"}`}>
-        <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Network size={16} /></span>
+        <span className="w-9 h-9 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0"><Network size={16} /></span>
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-bold text-slate-900">Parent company finder</p>
           {err ? (
@@ -98,7 +98,7 @@ export default function CorpLinksPanel({ actor }: { actor: string }) {
   return (
     <section className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 space-y-3">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Network size={16} /></span>
+        <span className="w-9 h-9 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0"><Network size={16} /></span>
         <div className="flex-1 min-w-[260px]">
           <p className="text-[14px] font-bold text-slate-900">Parent company finder</p>
           <p className="text-[12px] text-slate-500">Finds each harvested company&apos;s parent from what is already stored: where its website redirects, the page&apos;s declared owner (schema.org parentOrganization), its footer copyright, phrases like &ldquo;a subsidiary of&rdquo; or &ldquo;part of the X Group&rdquo; in the about text, and LinkedIn pages that share one website. Saved on the company as <b>corp</b> (parent, ultimate parent, relation, confidence and evidence). Free: no Blitz records, credits, AI or extra website visits. Needs the tech finder to have read the site; parents harvested later are linked automatically.</p>
@@ -119,7 +119,7 @@ export default function CorpLinksPanel({ actor }: { actor: string }) {
             </button>
           ) : (
             <button type="button" onClick={() => void act("start")} disabled={!!busy || !s.enabled}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold disabled:opacity-50">
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[12.5px] font-semibold disabled:opacity-50">
               {busy === "start" ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}{st.status === "paused" ? "Resume parent finder" : "Start parent finder"}
             </button>
           )}

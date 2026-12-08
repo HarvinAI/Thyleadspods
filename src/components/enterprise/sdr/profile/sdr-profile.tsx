@@ -86,10 +86,10 @@ function ProfileInner() {
             return (
               <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => go(t.key)}
                 className={cx("relative flex-1 inline-flex items-center justify-center gap-2.5 px-6 py-5 text-[15px] whitespace-nowrap transition-colors",
-                  on ? "text-[#C94C1E] font-semibold" : "text-slate-700 hover:text-slate-900")}>
+                  on ? "text-[#8B2E3A] font-semibold" : "text-slate-700 hover:text-slate-900")}>
                 {t.icon === "linkedin" ? <LinkedinMark size={19} /> : <t.icon size={20} strokeWidth={1.8} />}
                 {t.label}
-                {on && <span className="absolute left-3 right-3 bottom-0 h-[2.5px] bg-[#C94C1E] rounded" />}
+                {on && <span className="absolute left-3 right-3 bottom-0 h-[2.5px] bg-[#8B2E3A] rounded" />}
               </button>
             );
           })}

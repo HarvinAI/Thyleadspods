@@ -89,17 +89,17 @@ function categoryStyle(cat: string): { bg: string; text: string; border: string 
                                                        return { bg: "bg-rose-50",    text: "text-rose-700",    border: "border-rose-200" };
   if (/out.*of.*office|ooo|vacation|holiday/.test(v))   return { bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200" };
   if (/interest|positive|book|meeting|qualified|follow/.test(v)) return { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" };
-  if (/info|later/.test(v))                             return { bg: "bg-[#FEF3EE]",  text: "text-[#832F13]",  border: "border-[#FBBA93]" };
-  return { bg: "bg-[#FEF3EE]", text: "text-[#C94C1E]", border: "border-[#C94C1E]/20" };
+  if (/info|later/.test(v))                             return { bg: "bg-[#FAEFF1]",  text: "text-[#561C24]",  border: "border-[#E7B2B9]" };
+  return { bg: "bg-[#FAEFF1]", text: "text-[#8B2E3A]", border: "border-[#8B2E3A]/20" };
 }
 
 const AVATAR_GRADIENTS = [
-  "linear-gradient(135deg, #C94C1E 0%, #9b5cff 100%)",
+  "linear-gradient(135deg, #8B2E3A 0%, #9b5cff 100%)",
   "linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%)",
   "linear-gradient(135deg, #10b981 0%, #34d399 100%)",
   "linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%)",
   "linear-gradient(135deg, #f43f5e 0%, #fb7185 100%)",
-  "linear-gradient(135deg, #E56B2C 0%, #F48E56 100%)",
+  "linear-gradient(135deg, #B65463 0%, #D98A95 100%)",
   "linear-gradient(135deg, #14b8a6 0%, #2dd4bf 100%)",
   "linear-gradient(135deg, #ec4899 0%, #f472b6 100%)",
 ];
@@ -258,7 +258,7 @@ export function InboxConversation({
           <a
             href={thread.leadPhone ? `tel:${thread.leadPhone}` : undefined}
             onClick={(e) => { if (!thread.leadPhone) e.preventDefault(); }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] whitespace-nowrap shrink-0 transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12.5px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA] whitespace-nowrap shrink-0 transition-colors"
             title={thread.leadPhone ? `Call ${thread.leadPhone}` : "No phone number on file"}
           >
             <Phone size={15} /> Call Lead
@@ -282,7 +282,7 @@ export function InboxConversation({
           {!readOnly && (
           <button
             onClick={() => onToggleArchive(!isArchived)}
-            className={`p-1.5 rounded-lg shrink-0 ${isArchived ? "text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB]" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"}`}
+            className={`p-1.5 rounded-lg shrink-0 ${isArchived ? "text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA]" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"}`}
             title={isArchived ? "Unarchive conversation" : "Archive conversation"}
           >
             {isArchived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
@@ -293,7 +293,7 @@ export function InboxConversation({
           <div className="relative shrink-0">
             <button
               onClick={() => setAssignOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium whitespace-nowrap ${assignedMember || thread.assignedTo ? "text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB]" : "text-slate-600 hover:bg-slate-100"}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium whitespace-nowrap ${assignedMember || thread.assignedTo ? "text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA]" : "text-slate-600 hover:bg-slate-100"}`}
               title="Assign this conversation to a teammate"
             >
               <UserPlus size={15} /> {assignedLabel}
@@ -324,7 +324,7 @@ export function InboxConversation({
                           className={`w-full text-left px-3 py-2 text-[12.5px] flex items-center gap-2 hover:bg-slate-50 ${selected ? "bg-slate-50" : ""}`}
                         >
                           <span className="flex-1 truncate font-medium text-slate-700">{mem.name || mem.email}</span>
-                          {selected && <Check size={13} className="text-[#C94C1E] shrink-0" />}
+                          {selected && <Check size={13} className="text-[#8B2E3A] shrink-0" />}
                         </button>
                       );
                     })
@@ -344,7 +344,7 @@ export function InboxConversation({
               </span>
             )}
             <span className="text-slate-300">•</span>
-            <span className="inline-flex items-center gap-1 text-[#C94C1E] font-medium">
+            <span className="inline-flex items-center gap-1 text-[#8B2E3A] font-medium">
               <Megaphone size={13} /> Push to Subsequence
             </span>
             <Info size={13} className="text-slate-300" />
@@ -445,7 +445,7 @@ export function InboxConversation({
               )}
             </div>
             <p className="text-xs text-slate-500 truncate mt-0.5">
-              <a href={`mailto:${thread.leadEmail}`} className="hover:text-[#C94C1E]">{thread.leadEmail}</a>
+              <a href={`mailto:${thread.leadEmail}`} className="hover:text-[#8B2E3A]">{thread.leadEmail}</a>
               {(thread.leadCompany || thread.leadTitle) && <span className="text-slate-300"> · </span>}
               {thread.leadCompany}
               {thread.leadTitle && <span className="text-slate-400"> · {thread.leadTitle}</span>}
@@ -465,7 +465,7 @@ export function InboxConversation({
                   {others.map((e, i) => (
                     <span key={e}>
                       {i > 0 && ", "}
-                      <a href={`mailto:${e}`} className="hover:text-[#C94C1E]">{e}</a>
+                      <a href={`mailto:${e}`} className="hover:text-[#8B2E3A]">{e}</a>
                     </span>
                   ))}
                 </p>
@@ -521,7 +521,7 @@ export function InboxConversation({
           <div className="fixed inset-y-0 right-0 z-50 w-[58%] min-w-[560px] max-w-[920px] bg-white shadow-2xl border-l border-slate-200 flex flex-col animate-[slideIn_0.18s_ease-out]">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 shrink-0">
               <p className="text-[15px] font-bold text-slate-900">
-                {composer.mode === "forward" ? `Forward ${name}` : <>Reply to <span className="text-[#C94C1E]">{name}</span>{mailbox ? <> from <span className="text-[#C94C1E]">{mailbox}</span></> : null}</>}
+                {composer.mode === "forward" ? `Forward ${name}` : <>Reply to <span className="text-[#8B2E3A]">{name}</span>{mailbox ? <> from <span className="text-[#8B2E3A]">{mailbox}</span></> : null}</>}
               </p>
               <button onClick={() => setComposer(null)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Close">
                 <X size={18} />
@@ -589,14 +589,14 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
   return (
     <div className="relative">
       <span className="absolute -left-[34px] top-0 w-7 h-7 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm">
-        {isReply ? <ArrowDownRight size={13} className="text-emerald-500" /> : <ArrowUpRight size={13} className={isManual ? "text-[#C94C1E]" : "text-slate-400"} />}
+        {isReply ? <ArrowDownRight size={13} className="text-emerald-500" /> : <ArrowUpRight size={13} className={isManual ? "text-[#8B2E3A]" : "text-slate-400"} />}
       </span>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <p className="text-[12px] text-slate-500 truncate min-w-0">
           {isReply ? (
             <>Replied to <span className="font-semibold text-slate-700">{campaignName || "campaign"}</span>{seqLabel} on {fmtFull(message.time)}</>
           ) : isManual ? (
-            <><span className="font-semibold text-[#C94C1E]">You replied</span>{message.sentBy ? <span className="text-slate-400"> · {message.sentBy}</span> : null} on {fmtFull(message.time)}</>
+            <><span className="font-semibold text-[#8B2E3A]">You replied</span>{message.sentBy ? <span className="text-slate-400"> · {message.sentBy}</span> : null} on {fmtFull(message.time)}</>
           ) : (
             <><span className="font-semibold text-slate-700">{campaignName || "campaign"}</span>{seqLabel} email has sent on {fmtFull(message.time)}</>
           )}
@@ -610,9 +610,9 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
             <span className="text-[12px] text-slate-400 min-w-0 truncate">{isReply ? "Reply" : isManual ? "Your reply" : "Sent"}</span>
           )}
           <div className="flex items-center gap-0.5 shrink-0 text-slate-400">
-            {onReplyClick && <button onClick={onReplyClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#C94C1E]" title="Reply to this email"><Reply size={14} /></button>}
-            {onReplyAllClick && <button onClick={onReplyAllClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#C94C1E]" title="Reply all"><ReplyAll size={14} /></button>}
-            {onForwardClick && <button onClick={onForwardClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#C94C1E]" title="Forward this email"><Forward size={14} /></button>}
+            {onReplyClick && <button onClick={onReplyClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#8B2E3A]" title="Reply to this email"><Reply size={14} /></button>}
+            {onReplyAllClick && <button onClick={onReplyAllClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#8B2E3A]" title="Reply all"><ReplyAll size={14} /></button>}
+            {onForwardClick && <button onClick={onForwardClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#8B2E3A]" title="Forward this email"><Forward size={14} /></button>}
             <button className="p-1.5 rounded-md hover:bg-slate-100 hover:text-slate-700" title="More"><MoreHorizontal size={14} /></button>
           </div>
         </div>
@@ -632,7 +632,7 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
           {hasBody ? (
             expanded ? (
               <div
-                className="max-w-none break-words text-[13.5px] leading-[1.65] text-slate-700 [&_*]:!font-[inherit] [&_*]:max-w-full [&_a]:!text-[#C94C1E] [&_a]:underline [&_img]:max-w-full [&_img]:h-auto [&_img]:max-h-32 [&_img]:object-contain [&_img]:inline-block [&_img]:my-1 [&_table]:w-auto [&_table]:max-w-full [&_td]:align-top [&_p]:my-2.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2.5 [&_li]:my-1 [&_li]:pl-1 [&_li>ul]:my-1 [&_li>ol]:my-1 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:my-2 [&_blockquote]:text-slate-500 [&_h1]:text-[17px] [&_h1]:font-bold [&_h1]:my-2 [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:my-2 [&_h3]:font-semibold [&_h3]:my-1.5 [&_hr]:my-3 [&_hr]:border-slate-200 [&_strong]:font-semibold [&_b]:font-semibold"
+                className="max-w-none break-words text-[13.5px] leading-[1.65] text-slate-700 [&_*]:!font-[inherit] [&_*]:max-w-full [&_a]:!text-[#8B2E3A] [&_a]:underline [&_img]:max-w-full [&_img]:h-auto [&_img]:max-h-32 [&_img]:object-contain [&_img]:inline-block [&_img]:my-1 [&_table]:w-auto [&_table]:max-w-full [&_td]:align-top [&_p]:my-2.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2.5 [&_li]:my-1 [&_li]:pl-1 [&_li>ul]:my-1 [&_li>ol]:my-1 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:my-2 [&_blockquote]:text-slate-500 [&_h1]:text-[17px] [&_h1]:font-bold [&_h1]:my-2 [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:my-2 [&_h3]:font-semibold [&_h3]:my-1.5 [&_hr]:my-3 [&_hr]:border-slate-200 [&_strong]:font-semibold [&_b]:font-semibold"
                 dangerouslySetInnerHTML={{ __html: safeBody }}
               />
             ) : (
@@ -645,7 +645,7 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
         {hasBody && (
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="w-full py-2 border-t border-slate-100 hover:bg-slate-50 flex items-center justify-center text-slate-400 hover:text-[#C94C1E] transition-colors"
+            className="w-full py-2 border-t border-slate-100 hover:bg-slate-50 flex items-center justify-center text-slate-400 hover:text-[#8B2E3A] transition-colors"
             aria-label={expanded ? "Collapse message" : "Expand message"}
             title={expanded ? "Collapse" : "Show full email"}
           >

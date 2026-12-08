@@ -190,8 +190,8 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
         value={viewMember}
         onChange={(e) => setViewMember(e.target.value)}
         title="Look at a colleague's calling. Read only."
-        className={`${head ? "h-8 px-2 rounded-md" : "px-2.5 py-1.5 rounded-lg"} text-[12.5px] font-medium border focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${
-          viewMember ? "text-[#C94C1E] border-[#C94C1E]/40 bg-[#FEF3EE]" : "text-slate-700 border-slate-200 bg-white"
+        className={`${head ? "h-8 px-2 rounded-md" : "px-2.5 py-1.5 rounded-lg"} text-[12.5px] font-medium border focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 ${
+          viewMember ? "text-[#8B2E3A] border-[#8B2E3A]/40 bg-[#FAEFF1]" : "text-slate-700 border-slate-200 bg-white"
         }`}>
         <option value="">My calls</option>
         {canSee.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
@@ -292,7 +292,7 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
       {configured === false && !(head && (tab === "dashboard" || tab === "calls" || tab === "users" || tab === "numbers")) && <NotConnected head={head} />}
 
       {viewMember && (
-        <div className="rounded-xl border border-[#C94C1E]/30 bg-[#FEF3EE] px-4 py-2.5 flex items-center gap-2 text-[12.5px] text-[#C94C1E]">
+        <div className="rounded-xl border border-[#8B2E3A]/30 bg-[#FAEFF1] px-4 py-2.5 flex items-center gap-2 text-[12.5px] text-[#8B2E3A]">
           <Eye size={14} className="shrink-0" />
           <span>
             You&apos;re looking at <b>{canSee.find((p) => p.email === viewMember)?.name || viewMember}</b>&apos;s calls and figures. Read only.
@@ -496,7 +496,7 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
           {([["today", "Today"], ["yesterday", "Yesterday"], ["custom", "Custom"]] as const).map(([key, label]) => (
             <button key={key} onClick={() => setRange(key)}
               className={`px-3 py-1.5 text-[12.5px] font-semibold rounded-lg border transition-colors ${
-                range === key ? "text-[#C94C1E] border-[#C94C1E]/40 bg-[#FEF3EE]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
+                range === key ? "text-[#8B2E3A] border-[#8B2E3A]/40 bg-[#FAEFF1]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
               }`}>
               {label}
             </button>
@@ -537,7 +537,7 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
               <div className="relative">
                 <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search"
-                  className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+                  className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
               </div>
               <button onClick={downloadCsv} disabled={rows.length === 0} title="Download as CSV"
                 className="ml-auto p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40">
@@ -556,9 +556,9 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
                     <tr key={r.user}
                       onClick={() => setUserFilter(on ? "" : r.user)}
                       title={on ? "Show everyone again" : `Show ${r.name || userLabel(r.user)}'s calls`}
-                      className={`cursor-pointer ${on ? "bg-[#FEF3EE]" : "hover:bg-slate-50"}`}>
+                      className={`cursor-pointer ${on ? "bg-[#FAEFF1]" : "hover:bg-slate-50"}`}>
                       <td className="px-3 py-3">
-                        <p className={on ? "text-[#C94C1E] font-semibold" : "text-slate-900"}>{r.name || userLabel(r.user)}</p>
+                        <p className={on ? "text-[#8B2E3A] font-semibold" : "text-slate-900"}>{r.name || userLabel(r.user)}</p>
                         <p className="text-[12px] text-slate-400">{r.user}</p>
                       </td>
                       <td className="px-3 py-3 text-slate-600">{r.team || "—"}</td>
@@ -690,7 +690,7 @@ function Metric({ label, value, hint, tone, active, onClick }: {
       title={hint}
       aria-pressed={!!active}
       className={`text-left rounded-xl border px-4 py-3.5 transition-colors ${
-        active ? "border-[#C94C1E] bg-[#FEF3EE] ring-1 ring-[#C94C1E]/30" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+        active ? "border-[#8B2E3A] bg-[#FAEFF1] ring-1 ring-[#8B2E3A]/30" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
       }`}
     >
       {body}
@@ -713,7 +713,7 @@ function Dropdown({ label, value, options, onChange, disabled, hint }: {
         title={hint}
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium border rounded-lg ${
           dead ? "text-slate-300 border-slate-200 bg-white cursor-not-allowed"
-               : value ? "text-[#C94C1E] border-[#C94C1E]/40 bg-[#FEF3EE]" : "text-slate-700 border-slate-200 bg-white hover:bg-slate-50"
+               : value ? "text-[#8B2E3A] border-[#8B2E3A]/40 bg-[#FAEFF1]" : "text-slate-700 border-slate-200 bg-white hover:bg-slate-50"
         }`}
       >
         {chosen ? chosen.label : label}
@@ -726,7 +726,7 @@ function Dropdown({ label, value, options, onChange, disabled, hint }: {
             <button onClick={() => { onChange(""); setOpen(false); }} className="w-full text-left px-3 py-1.5 text-[12.5px] text-slate-500 hover:bg-slate-50">All {label.toLowerCase()}</button>
             {options.map((o) => (
               <button key={o.value} onClick={() => { onChange(o.value); setOpen(false); }}
-                className={`w-full text-left px-3 py-1.5 text-[12.5px] hover:bg-slate-50 ${o.value === value ? "font-semibold text-[#C94C1E]" : "text-slate-700"}`}>
+                className={`w-full text-left px-3 py-1.5 text-[12.5px] hover:bg-slate-50 ${o.value === value ? "font-semibold text-[#8B2E3A]" : "text-slate-700"}`}>
                 {o.label}
               </button>
             ))}
@@ -1076,7 +1076,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search contact, number, user, team…"
-            className="pl-8 pr-3 py-1.5 w-72 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
+            className="pl-8 pr-3 py-1.5 w-72 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20"
           />
         </div>
         <span className="text-[11.5px] text-slate-500">
@@ -1086,8 +1086,8 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
           value={memberFilter}
           onChange={(e) => { setMemberFilter(e.target.value); setPage(1); }}
           title="Show only one person's calls"
-          className={`px-2.5 py-1.5 text-[12.5px] font-medium border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${
-            memberFilter ? "text-[#C94C1E] border-[#C94C1E]/40 bg-[#FEF3EE]" : "text-slate-700 border-slate-200 bg-white"
+          className={`px-2.5 py-1.5 text-[12.5px] font-medium border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 ${
+            memberFilter ? "text-[#8B2E3A] border-[#8B2E3A]/40 bg-[#FAEFF1]" : "text-slate-700 border-slate-200 bg-white"
           }`}>
           <option value="">All members</option>
           {callers.map((c) => <option key={c.email} value={c.email}>{c.name} ({c.calls.toLocaleString()})</option>)}
@@ -1096,7 +1096,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
           {([["all", "All time"], ["today", "Today"], ["yesterday", "Yesterday"], ["custom", "Custom"]] as const).map(([key, label]) => (
             <button key={key} onClick={() => { setRange(key); setPage(1); }}
               className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
-                range === key ? "text-[#C94C1E] border-[#C94C1E]/40 bg-[#FEF3EE]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
+                range === key ? "text-[#8B2E3A] border-[#8B2E3A]/40 bg-[#FAEFF1]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
               }`}>
               {label}
             </button>
@@ -1151,7 +1151,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                         <select
                           value={c.client || ""}
                           onChange={(e) => void setClient(c, e.target.value)}
-                          className={`text-[12px] bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[150px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${
+                          className={`text-[12px] bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[150px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 ${
                             c.client ? "text-slate-800 font-medium" : "text-slate-400"
                           }`}
                           title={c.client ? `Belongs to ${c.client}` : "Not matched to a client — pick one"}
@@ -1179,7 +1179,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                       <select
                         value={c.memberEmail || ""}
                         onChange={(e) => void setMember(c, e.target.value)}
-                        className={`text-[12px] bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[150px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${
+                        className={`text-[12px] bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[150px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 ${
                           c.memberName ? "text-slate-800 font-medium" : "text-slate-400"
                         }`}
                         title={c.memberEmail || "Nobody recorded — pick who made this call"}
@@ -1344,7 +1344,7 @@ function Picker({ value, options, onChange, disabled }: { value: string; options
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
-      className="text-[12px] text-slate-700 bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[170px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50"
+      className="text-[12px] text-slate-700 bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[170px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50"
     >
       <option value="">—</option>
       {opts.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -1389,7 +1389,7 @@ function Recording({ url, minutes, link = "" }: { url: string; minutes: number; 
     return (
       <span className="inline-flex items-center gap-2 text-[11.5px]">
         <span className="text-slate-500" title="FreJun refused to send this recording">Recording unavailable</span>
-        {link && <a href={link} target="_blank" rel="noreferrer" className="font-semibold text-[#C94C1E] hover:underline whitespace-nowrap">Open in FreJun ↗</a>}
+        {link && <a href={link} target="_blank" rel="noreferrer" className="font-semibold text-[#8B2E3A] hover:underline whitespace-nowrap">Open in FreJun ↗</a>}
       </span>
     );
   }
@@ -1412,12 +1412,12 @@ function Recording({ url, minutes, link = "" }: { url: string; minutes: number; 
       <button
         onClick={toggle}
         title={playing ? "Pause" : "Play recording"}
-        className="w-7 h-7 shrink-0 rounded-full grid place-items-center bg-[#C94C1E]/10 text-[#C94C1E] hover:bg-[#C94C1E]/20 transition-colors"
+        className="w-7 h-7 shrink-0 rounded-full grid place-items-center bg-[#8B2E3A]/10 text-[#8B2E3A] hover:bg-[#8B2E3A]/20 transition-colors"
       >
         {playing ? <Pause size={12} /> : <PlayIcon size={12} className="ml-px" />}
       </button>
       <div onClick={seek} className="w-20 h-1.5 rounded-full bg-slate-200 cursor-pointer overflow-hidden" title="Seek">
-        <div className="h-full rounded-full bg-[#C94C1E] transition-[width] duration-150" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-[#8B2E3A] transition-[width] duration-150" style={{ width: `${pct}%` }} />
       </div>
       <span className="text-[11px] tabular-nums text-slate-400 w-8">{clock(at > 0 ? at : length)}</span>
       <a
@@ -1426,7 +1426,7 @@ function Recording({ url, minutes, link = "" }: { url: string; minutes: number; 
         rel="noreferrer"
         download
         title="Download recording"
-        className="p-1 rounded text-slate-300 hover:text-[#C94C1E] transition-colors"
+        className="p-1 rounded text-slate-300 hover:text-[#8B2E3A] transition-colors"
       >
         <Download size={12} />
       </a>
@@ -1688,7 +1688,7 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
       <button
         onClick={() => { setOpen(true); window.setTimeout(() => inputRef.current?.focus(), 0); }}
         title="Open the keypad"
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg"
       >
         <Grid3x3 size={13} /> Keypad
       </button>
@@ -1825,7 +1825,7 @@ function EmptyImport({ active, client, onPickLabel }: {
           <button
             key={l.name}
             onClick={() => onPickLabel(l.name)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:border-[#C94C1E] hover:text-[#C94C1E] rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:border-[#8B2E3A] hover:text-[#8B2E3A] rounded-lg transition-colors"
           >
             {l.name} <span className="text-slate-400 tabular-nums">{l.count.toLocaleString()}</span>
           </button>
@@ -1894,7 +1894,7 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
               title={sc.note}
               className={`px-3 py-1.5 text-[12.5px] font-semibold rounded-lg border transition-colors ${
                 !sc.available ? "text-slate-300 border-slate-200 cursor-not-allowed"
-                  : source === sc.key ? "bg-[#C94C1E] text-white border-[#C94C1E]"
+                  : source === sc.key ? "bg-[#8B2E3A] text-white border-[#8B2E3A]"
                   : "text-slate-700 border-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -1905,7 +1905,7 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
             <select
               value={client}
               onChange={(e) => setClient(e.target.value)}
-              className="ml-1 px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
+              className="ml-1 px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20"
             >
               <option value="">All clients</option>
               {client && !active.clients.includes(client) && <option value={client}>{client}</option>}
@@ -1915,7 +1915,7 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
           <div className="relative ml-auto">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, company, role…"
-              className="pl-8 pr-3 py-1.5 w-60 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+              className="pl-8 pr-3 py-1.5 w-60 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
           </div>
         </div>
 
@@ -1940,7 +1940,7 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
                         else visible.forEach((r) => next.add(r.number));
                         return next;
                       })}
-                      className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]"
+                      className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]"
                     />
                   </th>
                   <Th>Name</Th><Th>Number</Th><Th>Role</Th><Th>Company</Th><Th>Client</Th>
@@ -1954,7 +1954,7 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
                     return next;
                   })}>
                     <td className="px-3 py-2">
-                      <input type="checkbox" readOnly checked={picked.has(r.number)} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" />
+                      <input type="checkbox" readOnly checked={picked.has(r.number)} className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]" />
                     </td>
                     <td className="px-3 py-2 font-semibold text-slate-900">{r.name || "—"}</td>
                     <td className="px-3 py-2 text-slate-600 font-mono text-[11.5px]">{r.number}</td>
@@ -1978,7 +1978,7 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
             <button
               onClick={() => onImport(rows.filter((r) => picked.has(r.number)))}
               disabled={picked.size === 0}
-              className="px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40"
+              className="px-4 py-2 text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-40"
             >
               Add {picked.size > 0 ? picked.size.toLocaleString() : ""} contact{picked.size === 1 ? "" : "s"}
             </button>
@@ -2043,7 +2043,7 @@ function AutodialTab({ actorEmail, scopeQs, canCall, client }: { actorEmail: str
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">
+        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg">
           <Plus size={12} /> New autodial
         </button>
         <button onClick={() => void load()} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
@@ -2159,15 +2159,15 @@ function NewAutodialModal({ actorEmail, onClose, onDone, client }: { actorEmail:
       <div className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm" onClick={() => !busy && onClose()} />
       <div className="fixed z-[70] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(560px,92vw)] bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-3">
         <h3 className="text-[15.5px] font-bold text-slate-900">New autodial</h3>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What is this run for?" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What is this run for?" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
         <div className="flex items-center gap-2">
           <label className="text-[12.5px] text-slate-600">Gap between calls</label>
-          <input type="number" min={5} max={600} value={gap} onChange={(e) => setGap(Number(e.target.value) || 20)} className="w-20 px-2 py-1.5 text-[13px] border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+          <input type="number" min={5} max={600} value={gap} onChange={(e) => setGap(Number(e.target.value) || 20)} className="w-20 px-2 py-1.5 text-[13px] border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
           <span className="text-[12.5px] text-slate-500">seconds</span>
         </div>
         <button
           onClick={() => setImporting(true)}
-          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-semibold text-[#C94C1E] bg-[#FEF3EE] border border-[#C94C1E]/30 hover:bg-[#FDDECB] rounded-lg"
+          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] border border-[#8B2E3A]/30 hover:bg-[#F2D6DA] rounded-lg"
         >
           <ListChecks size={14} /> Import from your data
         </button>
@@ -2192,7 +2192,7 @@ function NewAutodialModal({ actorEmail, onClose, onDone, client }: { actorEmail:
           onChange={(e) => setRaw(e.target.value)}
           rows={5}
           placeholder={"Or paste — Name, +919876543210\nOne per line."}
-          className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono resize-y focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
+          className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono resize-y focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20"
         />
         <p className="text-[11.5px] text-slate-500">{contacts.length.toLocaleString()} contact{contacts.length === 1 ? "" : "s"} ready. Up to 500 per session.</p>
         <p className="text-[11.5px] text-slate-500">
@@ -2201,7 +2201,7 @@ function NewAutodialModal({ actorEmail, onClose, onDone, client }: { actorEmail:
         {error && <ErrorNote text={error} />}
         <div className="flex justify-end gap-2 pt-1">
           <button onClick={onClose} disabled={busy} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">Cancel</button>
-          <button onClick={() => void save()} disabled={busy || contacts.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40">
+          <button onClick={() => void save()} disabled={busy || contacts.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-40">
             {busy && <Loader2 size={13} className="animate-spin" />} Create
           </button>
         </div>
@@ -2247,7 +2247,7 @@ function ContactListsTab({ actorEmail, client, viewMember = "" }: { actorEmail: 
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         {!viewMember && (
-          <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">
+          <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg">
             <Plus size={12} /> New list
           </button>
         )}
@@ -2267,7 +2267,7 @@ function ContactListsTab({ actorEmail, client, viewMember = "" }: { actorEmail: 
             <tbody className="divide-y divide-slate-100">
               {lists.map((l) => (
                 <tr key={l.list_id} className="hover:bg-slate-50 cursor-pointer" onClick={() => setOpened(l)}>
-                  <td className="px-3 py-2 font-semibold text-[#C94C1E] hover:underline">{l.title}</td>
+                  <td className="px-3 py-2 font-semibold text-[#8B2E3A] hover:underline">{l.title}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{(l.total_contacts || 0).toLocaleString()}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{(l.assigned_contacts || 0).toLocaleString()}</td>
                   <td className="px-3 py-2 text-slate-500">{when(l.created_at)}</td>
@@ -2354,7 +2354,7 @@ function ListCaller({ list, actorEmail, viewMember = "", onClose }: { list: Cont
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, company, number…"
-              className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+              className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
           </div>
           {!ready && !viewMember && <span className="text-[11.5px] text-amber-700">{busy ? "On a call" : "Browser calling not connected"}</span>}
         </div>
@@ -2465,11 +2465,11 @@ function NewListModal({ actorEmail, onClose, onDone, client }: { actorEmail: str
       <div className="fixed z-[70] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(560px,92vw)] bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-3">
         <h3 className="text-[15.5px] font-bold text-slate-900">New contact list</h3>
         <div className="space-y-2">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="List name" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
-          <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Owner email" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="List name" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
+          <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Owner email" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
         <button
           onClick={() => setImporting(true)}
-          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-semibold text-[#C94C1E] bg-[#FEF3EE] border border-[#C94C1E]/30 hover:bg-[#FDDECB] rounded-lg"
+          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] border border-[#8B2E3A]/30 hover:bg-[#F2D6DA] rounded-lg"
         >
           <ListChecks size={14} /> Import from your data
         </button>
@@ -2494,14 +2494,14 @@ function NewListModal({ actorEmail, onClose, onDone, client }: { actorEmail: str
             onChange={(e) => setRaw(e.target.value)}
             rows={8}
             placeholder={"One contact per line — Name, +919876543210\nOr just the number."}
-            className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono resize-y focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
+            className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono resize-y focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20"
           />
           <p className="text-[11.5px] text-slate-500">{contacts.length.toLocaleString()} contact{contacts.length === 1 ? "" : "s"} recognised.</p>
         </div>
         {error && <ErrorNote text={error} />}
         <div className="flex justify-end gap-2 pt-1">
           <button onClick={onClose} disabled={busy} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">Cancel</button>
-          <button onClick={() => void save()} disabled={busy || !title.trim() || contacts.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40">
+          <button onClick={() => void save()} disabled={busy || !title.trim() || contacts.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-40">
             {busy && <Loader2 size={13} className="animate-spin" />} Create list
           </button>
         </div>
@@ -2528,7 +2528,7 @@ function NewListModal({ actorEmail, onClose, onDone, client }: { actorEmail: str
 type DialerUserRow = DialerUser & { name: string; team: string; user_id: string; licenses?: unknown[]; roles?: unknown[] };
 type NumberRow = { name: string; number: string; country_code: string; virtual_number_id: string };
 
-const SEAT_COLORS = ["#C94C1E", "#0ea5e9", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#14b8a6"];
+const SEAT_COLORS = ["#8B2E3A", "#0ea5e9", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#14b8a6"];
 function avatarColor(seed: string): string {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
@@ -2585,7 +2585,7 @@ function UsersTab({ actorEmail }: { actorEmail: string }) {
           <div className="relative inline-block">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email, number…"
-              className="pl-8 pr-3 py-1.5 w-72 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+              className="pl-8 pr-3 py-1.5 w-72 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
           </div>
         </div>
 
@@ -2633,7 +2633,7 @@ function UsersTab({ actorEmail }: { actorEmail: string }) {
                         <BrowserCallingToggle user={u} actorEmail={actorEmail} onDone={(m) => { setFlash(m); void load(); window.setTimeout(() => setFlash(""), 4000); }} onError={setError} />
                       </td>
                       <td className="px-3 py-2.5 text-right">
-                        <button onClick={() => setAssigning(u)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-[#C94C1E] bg-white border border-[#C94C1E]/30 hover:bg-[#FEF3EE] rounded-lg">
+                        <button onClick={() => setAssigning(u)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-[#8B2E3A] bg-white border border-[#8B2E3A]/30 hover:bg-[#FAEFF1] rounded-lg">
                           <Hash size={12} /> Assign number
                         </button>
                       </td>
@@ -2720,7 +2720,7 @@ function ViewAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
         <select
           value={viewer}
           onChange={(e) => setViewer(e.target.value)}
-          className="ml-auto px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20">
+          className="ml-auto px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20">
           <option value="">Pick a person…</option>
           {members.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
         </select>
@@ -2749,7 +2749,7 @@ function ViewAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
                   onClick={() => void toggle(m.email, !on)}
                   disabled={saving === m.email}
                   className={`ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors disabled:opacity-50 ${
-                    on ? "text-[#C94C1E] bg-[#FEF3EE] border-[#C94C1E]/30" : "text-slate-500 bg-white border-slate-200 hover:bg-slate-50"
+                    on ? "text-[#8B2E3A] bg-[#FAEFF1] border-[#8B2E3A]/30" : "text-slate-500 bg-white border-slate-200 hover:bg-slate-50"
                   }`}>
                   {saving === m.email ? <Loader2 size={11} className="animate-spin" /> : <Eye size={11} />}
                   {on ? "Can see" : "Cannot see"}
@@ -2845,7 +2845,7 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
         <div className="relative ml-auto">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search members…"
-            className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+            className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
         </div>
       </div>
 
@@ -2892,7 +2892,7 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
                           value={m.numberId}
                           disabled={saving === m.email}
                           onChange={(e) => void set(m, e.target.value)}
-                          className="px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50">
+                          className="px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50">
                           <option value="">{m.accountWide ? "Calls from: seat default" : m.hasSeat ? "Their own line" : "No line"}</option>
                           {lines.map((l) => (
                             <option key={l.numberId} value={l.numberId}>{l.number}{l.label ? ` · ${l.label}` : ""}</option>
@@ -2986,7 +2986,7 @@ function ContactName({ call, editable, onSave }: { call: Call; editable: boolean
           if (e.key === "Escape") { e.preventDefault(); setEditing(false); }
         }}
         placeholder="Name this contact"
-        className="w-40 px-1.5 py-0.5 text-[12.5px] font-semibold text-slate-900 border border-[#C94C1E]/40 rounded-md focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
+        className="w-40 px-1.5 py-0.5 text-[12.5px] font-semibold text-slate-900 border border-[#8B2E3A]/40 rounded-md focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20"
       />
     );
   }
@@ -3002,7 +3002,7 @@ function ContactName({ call, editable, onSave }: { call: Call; editable: boolean
       {editable && (
         <button
           onClick={open}
-          className="p-0.5 rounded text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#C94C1E] hover:bg-[#C94C1E]/10 transition-opacity shrink-0 focus:opacity-100"
+          className="p-0.5 rounded text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#8B2E3A] hover:bg-[#8B2E3A]/10 transition-opacity shrink-0 focus:opacity-100"
           title="Rename this contact"
           aria-label="Rename this contact"
         >
@@ -3089,7 +3089,7 @@ function AssignNumbers({ user, numbers, actorEmail, onClose, onDone }: {
           <div className="ml-auto flex gap-2">
             <button onClick={onClose} disabled={busy} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">Cancel</button>
             <button onClick={() => void save()} disabled={busy || !dirty}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40">
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-40">
               {busy && <Loader2 size={13} className="animate-spin" />} Save
             </button>
           </div>
@@ -3110,7 +3110,7 @@ function NumberPicker({ title, hint, numbers, held, chosen, onToggle }: {
         {numbers.map((n) => (
           <button key={n.virtual_number_id} onClick={() => onToggle(n.virtual_number_id)}
             className="w-full px-3 py-2 flex items-center gap-2 text-left hover:bg-slate-50">
-            <input type="checkbox" readOnly checked={chosen.has(n.virtual_number_id)} className="w-3.5 h-3.5 accent-[#C94C1E]" />
+            <input type="checkbox" readOnly checked={chosen.has(n.virtual_number_id)} className="w-3.5 h-3.5 accent-[#8B2E3A]" />
             <span className="font-mono text-[12px] text-slate-800">{n.country_code}{n.number}</span>
             {n.name && <span className="text-[11px] text-slate-400 truncate">{n.name}</span>}
             {held.has(n.virtual_number_id) && <span className="ml-auto text-[10px] font-bold uppercase tracking-wider text-emerald-600">has</span>}
@@ -3201,7 +3201,7 @@ function NumbersTab({ actorEmail, viewMember = "" }: { actorEmail: string; viewM
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search"
-              className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+              className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
           </div>
           <button onClick={() => void load()} title="Refresh"
             className="ml-auto p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50">
@@ -3225,7 +3225,7 @@ function NumbersTab({ actorEmail, viewMember = "" }: { actorEmail: string; viewM
                   return (
                   <tr key={n.virtual_number_id || n.number} className="hover:bg-slate-50">
                     <td className="px-3 py-2.5 text-slate-600">{n.region || "—"}</td>
-                    <td className="px-3 py-2.5 font-semibold text-[#C94C1E]">{n.name || "—"}</td>
+                    <td className="px-3 py-2.5 font-semibold text-[#8B2E3A]">{n.name || "—"}</td>
                     <td className="px-3 py-2.5 text-slate-800 font-mono">{n.country_code || ""} {n.number}</td>
                     <td className="px-3 py-2.5 text-slate-600">{n.location || "—"}</td>
                     <td className="px-3 py-2.5">

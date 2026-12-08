@@ -15,9 +15,9 @@ const STAGE_PALETTE = [
   { dot: "bg-amber-500", text: "text-amber-700", soft: "bg-amber-50", ring: "ring-amber-500/40 border-amber-500" },
   { dot: "bg-sky-500", text: "text-sky-700", soft: "bg-sky-50", ring: "ring-sky-500/40 border-sky-500" },
   { dot: "bg-emerald-500", text: "text-emerald-700", soft: "bg-emerald-50", ring: "ring-emerald-500/40 border-emerald-500" },
-  { dot: "bg-[#C94C1E]", text: "text-[#832F13]", soft: "bg-[#FEF3EE]", ring: "ring-[#C94C1E]/40 border-[#C94C1E]" },
-  { dot: "bg-[#C94C1E]", text: "text-[#832F13]", soft: "bg-[#FEF3EE]", ring: "ring-[#C94C1E]/40 border-[#C94C1E]" },
-  { dot: "bg-[#C94C1E]", text: "text-[#832F13]", soft: "bg-[#FEF3EE]", ring: "ring-[#C94C1E]/40 border-[#C94C1E]" },
+  { dot: "bg-[#8B2E3A]", text: "text-[#561C24]", soft: "bg-[#FAEFF1]", ring: "ring-[#8B2E3A]/40 border-[#8B2E3A]" },
+  { dot: "bg-[#8B2E3A]", text: "text-[#561C24]", soft: "bg-[#FAEFF1]", ring: "ring-[#8B2E3A]/40 border-[#8B2E3A]" },
+  { dot: "bg-[#8B2E3A]", text: "text-[#561C24]", soft: "bg-[#FAEFF1]", ring: "ring-[#8B2E3A]/40 border-[#8B2E3A]" },
 ];
 
 export function PipelineFunnel({
@@ -51,7 +51,7 @@ export function PipelineFunnel({
           <button
             type="button"
             onClick={() => onSelect("all")}
-            className="text-[10px] font-semibold text-[#C94C1E] hover:underline"
+            className="text-[10px] font-semibold text-[#8B2E3A] hover:underline"
           >
             Clear filter
           </button>

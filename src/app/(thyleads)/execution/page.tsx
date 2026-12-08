@@ -177,7 +177,7 @@ export default function ExecutionControlCenter() {
     <div className="p-6 space-y-5 max-w-[1400px]">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Activity size={18} /></span>
+          <span className="w-10 h-10 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center"><Activity size={18} /></span>
           <div>
             <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Execution Control Center</h1>
             <p className="text-[12px] text-slate-500">Harvin owns the intent — providers only execute it. Refreshed {new Date(data.generatedAt).toLocaleTimeString()}</p>
@@ -189,7 +189,7 @@ export default function ExecutionControlCenter() {
             {busy === "drain" ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />} Drain queue
           </button>
           <button onClick={() => act("/api/execution/reconcile", "reconcile")} disabled={!!busy}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50">
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50">
             {busy === "reconcile" ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Reconcile now
           </button>
         </div>
@@ -226,7 +226,7 @@ export default function ExecutionControlCenter() {
 
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2 flex-wrap">
-          <Server size={14} className="text-[#C94C1E]" />
+          <Server size={14} className="text-[#8B2E3A]" />
           <span className="text-[13.5px] font-bold text-slate-900">Campaigns still on Smartlead</span>
           {cand && (
             <span className="text-[11.5px] text-slate-400 ml-1">
@@ -235,7 +235,7 @@ export default function ExecutionControlCenter() {
               {cand.alreadyMoved > 0 ? ` · ${cand.alreadyMoved} already on ${cand.toLabel}` : ""}
             </span>
           )}
-          <button onClick={() => void loadCandidates()} className="ml-auto text-[11.5px] font-semibold text-slate-500 hover:text-[#C94C1E] inline-flex items-center gap-1">
+          <button onClick={() => void loadCandidates()} className="ml-auto text-[11.5px] font-semibold text-slate-500 hover:text-[#8B2E3A] inline-flex items-center gap-1">
             <RefreshCw size={11} /> Refresh
           </button>
         </div>
@@ -263,18 +263,18 @@ export default function ExecutionControlCenter() {
 
         <div className="px-5 py-3 flex items-center gap-2 flex-wrap">
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search campaign, client or id…"
-            className="w-[300px] px-3 py-2 border border-slate-200 rounded-lg text-[12.5px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]" />
+            className="w-[300px] px-3 py-2 border border-slate-200 rounded-lg text-[12.5px] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]" />
           <label className="inline-flex items-center gap-1.5 text-[12px] text-slate-600">
             <input type="checkbox" checked={readyOnly} onChange={(e) => { setReadyOnly(e.target.checked); setSel([]); }} />
             Ready only
           </label>
           <button
             onClick={() => setSel(sel.length === visible.filter((r) => r.ready).length ? [] : visible.filter((r) => r.ready).map((r) => r.id))}
-            className="text-[12px] font-semibold text-[#C94C1E] hover:underline">
+            className="text-[12px] font-semibold text-[#8B2E3A] hover:underline">
             {sel.length > 0 ? "Clear selection" : "Select all ready"}
           </button>
           <button onClick={() => void migrateSelected()} disabled={!!busy || sel.length === 0}
-            className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40">
+            className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-40">
             {busy === "bulk" ? <Loader2 size={13} className="animate-spin" /> : <ArrowRightLeft size={13} />}
             Move {sel.length || ""} to {migTo}
           </button>
@@ -316,14 +316,14 @@ export default function ExecutionControlCenter() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {visible.map((r) => (
-                  <tr key={r.id} className={`hover:bg-slate-50/60 ${sel.includes(r.id) ? "bg-[#C94C1E]/5" : ""}`}>
+                  <tr key={r.id} className={`hover:bg-slate-50/60 ${sel.includes(r.id) ? "bg-[#8B2E3A]/5" : ""}`}>
                     <td className="px-3 py-2">
                       <input type="checkbox" disabled={!r.ready} checked={sel.includes(r.id)}
                         onChange={(e) => setSel((p) => e.target.checked ? [...p, r.id] : p.filter((x) => x !== r.id))} />
                     </td>
                     <td className="px-2 py-2 min-w-0">
                       <button type="button" onClick={() => { setMigId(r.id); setPreview(null); setMigResult(null); }}
-                        className="block text-left max-w-[340px] truncate font-semibold text-slate-900 hover:text-[#C94C1E]" title={`${r.name} · ${r.id}`}>
+                        className="block text-left max-w-[340px] truncate font-semibold text-slate-900 hover:text-[#8B2E3A]" title={`${r.name} · ${r.id}`}>
                         {r.name || r.id}
                       </button>
                       <span className="block font-mono text-[10px] text-slate-400 truncate max-w-[340px]">
@@ -354,7 +354,7 @@ export default function ExecutionControlCenter() {
 
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
-          <ArrowRightLeft size={14} className="text-[#C94C1E]" />
+          <ArrowRightLeft size={14} className="text-[#8B2E3A]" />
           <span className="text-[13.5px] font-bold text-slate-900">Move a campaign to another provider</span>
           <span className="text-[11.5px] text-slate-400 ml-1">rebuilt from the spec Harvin holds — leads resume at the step they had reached</span>
         </div>
@@ -363,12 +363,12 @@ export default function ExecutionControlCenter() {
           <label className="flex flex-col gap-1">
             <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Campaign id</span>
             <input value={migId} onChange={(e) => setMigId(e.target.value)} placeholder="cmp_…"
-              className="w-[320px] px-3 py-2 border border-slate-200 rounded-lg text-[12.5px] font-mono focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]" />
+              className="w-[320px] px-3 py-2 border border-slate-200 rounded-lg text-[12.5px] font-mono focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]" />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Move to</span>
             <select value={migTo} onChange={(e) => setMigTo(e.target.value)}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-[12.5px] bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20">
+              className="px-3 py-2 border border-slate-200 rounded-lg text-[12.5px] bg-white focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20">
               {data.providers.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}
             </select>
           </label>
@@ -386,7 +386,7 @@ export default function ExecutionControlCenter() {
               <span className="font-bold text-slate-900">{preview.campaignName || migId}</span>
               <span className="text-slate-400">{preview.from || "unbound"}</span>
               <ArrowRightLeft size={12} className="text-slate-300" />
-              <span className="font-semibold text-[#C94C1E]">{preview.to}</span>
+              <span className="font-semibold text-[#8B2E3A]">{preview.to}</span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -449,7 +449,7 @@ export default function ExecutionControlCenter() {
               </div>
             ) : (
               <button onClick={() => void runMigrationNow(preview.unsupported.length > 0)} disabled={!!busy}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50">
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50">
                 {busy === "migrate" ? <Loader2 size={13} className="animate-spin" /> : <ArrowRightLeft size={13} />}
                 Migrate to {preview.to}
                 {preview.unsupported.length > 0 ? " anyway" : ""}

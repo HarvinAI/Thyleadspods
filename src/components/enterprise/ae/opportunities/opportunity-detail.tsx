@@ -111,7 +111,7 @@ function TeamModal({ opp, onClose, onSave }: { opp: Opp; onClose: () => void; on
           </div>
         ))}
       </div>
-      <button type="button" onClick={() => setTeam((t) => [...t, { email: "", name: "", title: "", label: "Supporting" }])} className="mt-3 text-[12.5px] font-semibold text-[#C94C1E] hover:underline">+ Add team member</button>
+      <button type="button" onClick={() => setTeam((t) => [...t, { email: "", name: "", title: "", label: "Supporting" }])} className="mt-3 text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">+ Add team member</button>
     </Modal>
   );
 }
@@ -189,7 +189,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
     return (
       <div className="px-8 py-16 text-center">
         <p className="text-[14px] text-rose-600">{error || "This opportunity couldn't be found."}</p>
-        <Link href="/ae/opportunities" className="mt-3 inline-block text-[13px] font-semibold text-[#C94C1E]">Back to opportunities</Link>
+        <Link href="/ae/opportunities" className="mt-3 inline-block text-[13px] font-semibold text-[#8B2E3A]">Back to opportunities</Link>
       </div>
     );
   }
@@ -223,9 +223,9 @@ export default function OpportunityDetail({ id }: { id: string }) {
       <div className="bg-white rounded-2xl border border-slate-200/80 px-5 mb-5 flex items-center gap-8 overflow-x-auto">
         {TABS.map((t) => (
           <button key={t.k} type="button" onClick={() => { setTab(t.k); router.replace(`/ae/opportunities/${id}${t.k === "overview" ? "" : `?tab=${t.k}`}`); }}
-            className={cx("relative py-3.5 text-[14px] font-semibold whitespace-nowrap", tab === t.k ? "text-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}>
+            className={cx("relative py-3.5 text-[14px] font-semibold whitespace-nowrap", tab === t.k ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
             {t.t}{t.k === "stakeholders" && opp.contacts.length ? ` (${opp.contacts.length})` : ""}{t.k === "meetings" && meetings.length ? ` (${meetings.length})` : ""}
-            {tab === t.k && <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#C94C1E] rounded" />}
+            {tab === t.k && <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#8B2E3A] rounded" />}
           </button>
         ))}
       </div>
@@ -249,7 +249,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
                 ) : (
                   <form onSubmit={async (e) => { e.preventDefault(); if (await patch({ action: "update", amount: Number(amountEdit.replace(/[^\d.]/g, "")) || 0 }, "Amount updated")) setAmountEdit(null); }} className="flex gap-1.5">
                     <input autoFocus value={amountEdit} onChange={(e) => setAmountEdit(e.target.value)} onBlur={() => setTimeout(() => setAmountEdit(null), 150)} inputMode="numeric" className="w-full h-9 px-2 rounded-lg border border-slate-200 text-[13.5px]" />
-                    <button type="submit" className="w-9 h-9 rounded-lg bg-[#C94C1E] text-white grid place-items-center shrink-0"><Check size={15} /></button>
+                    <button type="submit" className="w-9 h-9 rounded-lg bg-[#8B2E3A] text-white grid place-items-center shrink-0"><Check size={15} /></button>
                   </form>
                 )}
               </Stat>
@@ -266,14 +266,14 @@ export default function OpportunityDetail({ id }: { id: string }) {
               </Stat>
               <Stat icon={<CalendarDays size={19} />} tone="bg-sky-50 text-sky-600" label="Next meeting">
                 {nextMeeting ? (
-                  <Link href={`/ae/meetings/${encodeURIComponent(nextMeeting.key)}`} className="block hover:text-[#C94C1E]">
+                  <Link href={`/ae/meetings/${encodeURIComponent(nextMeeting.key)}`} className="block hover:text-[#8B2E3A]">
                     <span className="block text-[17px] font-bold text-slate-900">{fmtDate(nextMeeting.startAt)}</span>
                     <span className="block text-[12.5px] text-slate-500 truncate">{nextMeeting.meetingType || nextMeeting.title}</span>
                   </Link>
                 ) : (
                   <Link href="/ae" className="block">
                     <span className="block text-[14px] font-semibold text-slate-500">None scheduled</span>
-                    <span className="block text-[12.5px] text-[#C94C1E] font-semibold">Open calendar →</span>
+                    <span className="block text-[12.5px] text-[#8B2E3A] font-semibold">Open calendar →</span>
                   </Link>
                 )}
               </Stat>

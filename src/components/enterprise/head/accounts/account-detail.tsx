@@ -209,13 +209,13 @@ function fitBand(score: number | null): { label: string; text: string; color: st
   if (score == null || score === 0) return { label: "Not scored", text: "This account doesn't have a fit score yet.", color: "text-slate-500", stroke: "#CBD5E1" };
   if (score >= 70) return { label: "High fit", text: "Strong Target Profile match across industry, size and signals.", color: "text-emerald-600", stroke: "#22C55E" };
   if (score >= 40) return { label: "Medium fit", text: "Partial Target Profile match on some criteria.", color: "text-amber-600", stroke: "#F59E0B" };
-  return { label: "Low fit", text: "Weak Target Profile match on the current criteria.", color: "text-[#C94C1E]", stroke: "#C94C1E" };
+  return { label: "Low fit", text: "Weak Target Profile match on the current criteria.", color: "text-[#8B2E3A]", stroke: "#8B2E3A" };
 }
 
 function csvCell(v: string): string { return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }
 
 function ViewAll({ onClick, label = "View all" }: { onClick: () => void; label?: string }) {
-  return <button type="button" onClick={onClick} className="text-[13px] font-semibold text-[#C94C1E] hover:underline inline-flex items-center gap-1">{label} <ArrowRight size={13} /></button>;
+  return <button type="button" onClick={onClick} className="text-[13px] font-semibold text-[#8B2E3A] hover:underline inline-flex items-center gap-1">{label} <ArrowRight size={13} /></button>;
 }
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -577,11 +577,11 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
                 {drafts.length > 0 && <p className="px-3.5 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Not launched yet</p>}
                 {drafts.map((t) => (
                   <Link key={t.localId} href={`/campaigns/${encodeURIComponent(t.localId)}`} className="flex items-center justify-between gap-3 px-3.5 py-2 text-[13px] text-slate-500 hover:bg-slate-50">
-                    <span className="truncate">{t.name}</span><span className="text-[12px] text-[#C94C1E] shrink-0">Open</span>
+                    <span className="truncate">{t.name}</span><span className="text-[12px] text-[#8B2E3A] shrink-0">Open</span>
                   </Link>
                 ))}
                 <div className="border-t border-slate-100 mt-1.5 pt-1.5">
-                  <Link href="/campaigns" className="block px-3.5 py-2 text-[13px] font-semibold text-[#C94C1E] hover:bg-slate-50">Go to campaigns</Link>
+                  <Link href="/campaigns" className="block px-3.5 py-2 text-[13px] font-semibold text-[#8B2E3A] hover:bg-slate-50">Go to campaigns</Link>
                 </div>
               </div>
             )}
@@ -602,7 +602,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
             <p className="text-[13px] text-slate-600">Fit score</p>
             <p className={cx("text-[18px] font-bold leading-tight", band.color)}>{band.label}</p>
             {v.scoreFor && <p className="text-[12px] text-slate-500 truncate" title={v.scoreFor}>{v.scoreFor}</p>}
-            <button type="button" onClick={() => setModal("fit")} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline inline-flex items-center gap-1 mt-0.5">View breakdown <ArrowRight size={12} /></button>
+            <button type="button" onClick={() => setModal("fit")} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline inline-flex items-center gap-1 mt-0.5">View breakdown <ArrowRight size={12} /></button>
           </div>
         </div>
         {KPIS.map((k) => {
@@ -622,7 +622,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
 
       <div className="columns-1 @min-[1100px]:columns-2 gap-4">
         <div className="break-inside-avoid mb-4 min-w-0">
-          <Card title={`Key contacts (${v.contactsTotal})`} icon={<Users size={18} className="text-[#C94C1E]" />} action={v.contacts.length ? (
+          <Card title={`Key contacts (${v.contactsTotal})`} icon={<Users size={18} className="text-[#8B2E3A]" />} action={v.contacts.length ? (
             <span className="flex items-center gap-2">
               <EnrichButton leads={v.contacts.map((c, i) => ({ id: `${i}:${c.email || c.name}`, name: c.name, title: c.title, company: v.name, domain: v.domain || domain, employeeCount: v.profile.employees, projectId, email: c.email }))} />
               {v.contacts.length > 5 && <ViewAll onClick={() => setModal("contacts")} />}
@@ -645,7 +645,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
                     : k === "Account Owner" && dbOwners ? (
                       <span className="inline-flex items-center gap-2 min-w-0 max-w-full">
                         {owner?.owner ? <><Avatar name={owner.owner.name} size={22} /><span className="truncate">{owner.owner.name}</span></> : <span className="text-slate-500 font-normal">Not assigned</span>}
-                        {owner?.head && <button type="button" onClick={() => { setOwnerPick(owner.owner?.email || ""); setModal("owner"); }} className="shrink-0 text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Change</button>}
+                        {owner?.head && <button type="button" onClick={() => { setOwnerPick(owner.owner?.email || ""); setModal("owner"); }} className="shrink-0 text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">Change</button>}
                       </span>
                     ) : val}</dd>
                 </div>
@@ -654,7 +654,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           </Card>
         </div>
         <div className="break-inside-avoid mb-4 min-w-0">
-          <Card title="Signals and news" icon={<Target size={18} className="text-[#C94C1E]" />} action={ae
+          <Card title="Signals and news" icon={<Target size={18} className="text-[#8B2E3A]" />} action={ae
             ? <button type="button" onClick={() => router.push(`/ae/signals?domain=${encodeURIComponent(v.domain || domain)}&company=${encodeURIComponent(v.name)}`)} className="h-8 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">View all</button>
             : v.signals.length > 0 ? <ViewAll label="View all signals" onClick={() => setModal("signals")} /> : v.news.length > 3 ? <ViewAll onClick={() => setModal("news")} /> : undefined}>
             <ul className="space-y-3.5">
@@ -692,7 +692,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           </Card>
         </div>
         <div className="break-inside-avoid mb-4 min-w-0">
-            <Card title={`Technologies${techList.length ? ` (${techList.length})` : ""}`} icon={<Cpu size={18} className="text-[#C94C1E]" />}
+            <Card title={`Technologies${techList.length ? ` (${techList.length})` : ""}`} icon={<Cpu size={18} className="text-[#8B2E3A]" />}
               action={<button type="button" onClick={() => void scanTech()} disabled={scanning || !(v.domain || domain)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">{scanning ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}{scanning ? "Scanning…" : techList.length ? "Rescan" : "Scan now"}</button>}>
               {scanning && techList.length === 0 ? <p className="text-[13px] text-slate-500">Scanning {v.domain || domain}. This takes about 10 seconds.</p>
                 : techList.length === 0 ? <p className="text-[13px] text-slate-500">{techNote || "No technologies detected yet. Select Scan now to check this website."}</p> : (
@@ -710,12 +710,12 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
             </Card>
         </div>
         <div className="break-inside-avoid mb-4 min-w-0">
-          <Card title={`Notes (${Math.max(v.notesTotal, notes.length)})`} icon={<NotebookPen size={18} className="text-[#C94C1E]" />} action={notes.length > 3 ? <ViewAll onClick={() => setModal("notes")} /> : undefined}>
+          <Card title={`Notes (${Math.max(v.notesTotal, notes.length)})`} icon={<NotebookPen size={18} className="text-[#8B2E3A]" />} action={notes.length > 3 ? <ViewAll onClick={() => setModal("notes")} /> : undefined}>
             <div className="flex items-center gap-3">
               <Avatar name={user?.name || "You"} size={34} />
               <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void addNote(); }} placeholder="Add a note…"
-                className="flex-1 min-w-0 h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
-              <button type="button" onClick={() => void addNote()} disabled={!draft.trim()} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-50">Add note</button>
+                className="flex-1 min-w-0 h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#8B2E3A]" />
+              <button type="button" onClick={() => void addNote()} disabled={!draft.trim()} className="h-10 px-4 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13.5px] font-semibold disabled:opacity-50">Add note</button>
             </div>
             <ul className="mt-3 grid grid-cols-1 @min-[900px]:grid-cols-2 gap-3">
               {notes.length === 0 && <li className="text-[13px] text-slate-500">No notes yet.</li>}
@@ -865,10 +865,10 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
                 const on = (ownerPick || owner?.owner?.email || "unassigned") === m.email;
                 return (
                   <button key={m.email} type="button" role="radio" aria-checked={on} onClick={() => setOwnerPick(m.email)}
-                    className={cx("w-full flex items-center gap-3 px-3 h-11 rounded-lg border text-left text-[13.5px]", on ? "border-[#C94C1E]/60 bg-[#C94C1E]/[0.06] font-semibold text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+                    className={cx("w-full flex items-center gap-3 px-3 h-11 rounded-lg border text-left text-[13.5px]", on ? "border-[#8B2E3A]/60 bg-[#8B2E3A]/[0.06] font-semibold text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
                     {m.email === "unassigned" ? <span className="w-7 h-7 rounded-full border border-dashed border-slate-300 shrink-0" /> : <Avatar name={m.name} size={28} />}
                     <span className="flex-1 min-w-0 truncate">{m.email === "unassigned" ? "Unassigned" : m.name}</span>
-                    {on && <Check size={15} className="text-[#C94C1E] shrink-0" />}
+                    {on && <Check size={15} className="text-[#8B2E3A] shrink-0" />}
                   </button>
                 );
               })}
@@ -876,7 +876,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           )}
           <div className="flex justify-end gap-2 mt-5">
             <button type="button" onClick={() => setModal("")} className="h-10 px-4 rounded-lg border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-            <button type="button" onClick={() => void saveOwner()} disabled={busy === "owner" || !members?.length} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-60 inline-flex items-center gap-2">
+            <button type="button" onClick={() => void saveOwner()} disabled={busy === "owner" || !members?.length} className="h-10 px-4 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13.5px] font-semibold disabled:opacity-60 inline-flex items-center gap-2">
               {busy === "owner" && <Loader2 size={15} className="animate-spin" />} Save changes
             </button>
           </div>
@@ -890,13 +890,13 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
               <label key={k} className="block">
                 <span className="text-[12.5px] font-semibold text-slate-600">{label}</span>
                 <input value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))}
-                  className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
+                  className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#8B2E3A]" />
               </label>
             ))}
           </div>
           <div className="flex justify-end gap-2 mt-5">
             <button type="button" onClick={() => setModal("")} className="h-10 px-4 rounded-lg border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-            <button type="button" onClick={() => void saveEdit()} disabled={busy === "edit"} className="h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-60 inline-flex items-center gap-2">
+            <button type="button" onClick={() => void saveEdit()} disabled={busy === "edit"} className="h-10 px-4 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13.5px] font-semibold disabled:opacity-60 inline-flex items-center gap-2">
               {busy === "edit" && <Loader2 size={15} className="animate-spin" />} Save changes
             </button>
           </div>

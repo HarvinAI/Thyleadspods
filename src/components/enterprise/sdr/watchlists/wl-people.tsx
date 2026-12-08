@@ -141,8 +141,8 @@ export default function WatchlistPeople({ id }: { id: string }) {
             {editingDesc !== null ? (
               <form onSubmit={(e) => { e.preventDefault(); void saveDesc(); }} className="flex flex-wrap items-center gap-2 mt-2 max-w-2xl">
                 <input autoFocus value={editingDesc} onChange={(e) => setEditingDesc(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setEditingDesc(null); }} maxLength={400}
-                  placeholder="Describe this watchlist" className="flex-1 min-w-[240px] h-9 px-3 rounded-lg border border-[#C94C1E] text-[14px] focus:outline-none" />
-                <button type="submit" className="h-9 px-3 rounded-lg bg-[#C94C1E] text-white text-[12.5px] font-semibold">Save</button>
+                  placeholder="Describe this watchlist" className="flex-1 min-w-[240px] h-9 px-3 rounded-lg border border-[#8B2E3A] text-[14px] focus:outline-none" />
+                <button type="submit" className="h-9 px-3 rounded-lg bg-[#8B2E3A] text-white text-[12.5px] font-semibold">Save</button>
                 <button type="button" onClick={() => setEditingDesc(null)} className="h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-600">Cancel</button>
               </form>
             ) : (
@@ -194,7 +194,7 @@ export default function WatchlistPeople({ id }: { id: string }) {
                     <div className="flex items-center gap-3 min-w-0 max-w-[280px]">
                       <Avatar name={p.name} size={34} />
                       <div className="min-w-0">
-                        <a href={p.linkedin} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-slate-900 hover:text-[#C94C1E] max-w-full">
+                        <a href={p.linkedin} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-slate-900 hover:text-[#8B2E3A] max-w-full">
                           <span className="truncate">{p.name}</span><span className="text-[#0A66C2] shrink-0"><LinkedInGlyph size={13} /></span>
                         </a>
                         {p.headline && <p className="text-[12px] text-slate-500 truncate">{p.headline}</p>}
@@ -207,8 +207,8 @@ export default function WatchlistPeople({ id }: { id: string }) {
                   <td className="px-3 py-3 text-slate-600">
                     {p.email || p.phone ? (
                       <div className="grid gap-0.5 text-[12.5px]">
-                        {p.email && <a href={`mailto:${p.email}`} className="inline-flex items-center gap-1.5 hover:text-[#C94C1E]"><Mail size={13} className="text-slate-400" />{p.email}</a>}
-                        {p.phone && <a href={`tel:${p.phone}`} className="inline-flex items-center gap-1.5 hover:text-[#C94C1E]"><Phone size={13} className="text-slate-400" />{p.phone}</a>}
+                        {p.email && <a href={`mailto:${p.email}`} className="inline-flex items-center gap-1.5 hover:text-[#8B2E3A]"><Mail size={13} className="text-slate-400" />{p.email}</a>}
+                        {p.phone && <a href={`tel:${p.phone}`} className="inline-flex items-center gap-1.5 hover:text-[#8B2E3A]"><Phone size={13} className="text-slate-400" />{p.phone}</a>}
                       </div>
                     ) : <span className="text-slate-400">Not revealed</span>}
                   </td>

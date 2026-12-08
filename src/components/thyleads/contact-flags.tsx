@@ -48,7 +48,7 @@ export default function ContactFlags() {
     <div className="p-6 lg:p-8 max-w-[1300px]">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-slate-900 flex items-center gap-2.5"><Flag size={21} className="text-[#C94C1E]" />Flagged contacts</h1>
+          <h1 className="text-[24px] font-bold tracking-tight text-slate-900 flex items-center gap-2.5"><Flag size={21} className="text-[#8B2E3A]" />Flagged contacts</h1>
           <p className="text-[13.5px] text-slate-500 mt-1">Emails and phone numbers that users flagged as wrong. Check each one, then refund the credits or keep it as correct. The user is told either way.</p>
         </div>
         <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
@@ -76,7 +76,7 @@ export default function ContactFlags() {
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><Icon size={15} className="text-slate-400 shrink-0" /><span className="truncate">{r.value}</span></p>
                   <p className="text-[13px] text-slate-600 mt-1">{[r.name, r.title].filter(Boolean).join(", ")}{r.company || r.domain ? ` · ${r.company || r.domain}` : ""}</p>
-                  {r.linkedin && <a href={r.linkedin.startsWith("http") ? r.linkedin : `https://${r.linkedin}`} target="_blank" rel="noreferrer" className="text-[12.5px] text-[#C94C1E] hover:underline">LinkedIn profile</a>}
+                  {r.linkedin && <a href={r.linkedin.startsWith("http") ? r.linkedin : `https://${r.linkedin}`} target="_blank" rel="noreferrer" className="text-[12.5px] text-[#8B2E3A] hover:underline">LinkedIn profile</a>}
                 </div>
                 <div className="text-[12.5px] text-slate-500 space-y-0.5">
                   <p><span className="text-slate-700 font-medium">{r.workspace}</span></p>
@@ -87,10 +87,10 @@ export default function ContactFlags() {
                 {show === "review" && (
                   <div className="flex flex-col gap-2 lg:w-[300px]">
                     <input value={notes[r.id] || ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} placeholder="Note for the user (optional)"
-                      className="h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#C94C1E]" />
+                      className="h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#8B2E3A]" />
                     <div className="flex gap-2">
                       <button type="button" disabled={!!busy} onClick={() => void settle(r, "refund")}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E] disabled:opacity-60">
                         {busy === `${r.id}:refund` ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}Wrong · refund
                       </button>
                       <button type="button" disabled={!!busy} onClick={() => void settle(r, "keep")}

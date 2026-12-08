@@ -109,7 +109,7 @@ function GroupBox({ g, depth, set, showErrors }: { g: Group; depth: number; set:
           <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
             {(["AND", "OR"] as const).map((l) => (
               <button key={l} type="button" onClick={() => set((r) => mapGroup(r, g.id, (x) => ({ ...x, logic: l })))}
-                className={cx("px-3 h-7 rounded-md text-[12px] font-bold", g.logic === l ? "bg-[#C94C1E] text-white" : "text-slate-500 hover:text-slate-800")}>{l}</button>
+                className={cx("px-3 h-7 rounded-md text-[12px] font-bold", g.logic === l ? "bg-[#8B2E3A] text-white" : "text-slate-500 hover:text-slate-800")}>{l}</button>
             ))}
           </div>
           <span className="text-slate-400">{g.logic === "AND" ? "(all must pass)" : "(any one can pass)"}</span>

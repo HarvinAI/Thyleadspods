@@ -33,8 +33,8 @@ function Connect() {
 
   return (
     <div className="fixed inset-0 z-50">
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 rounded-full border border-[#C94C1E]/25 bg-white/95 px-4 py-2 text-[12.5px] font-medium text-slate-700 shadow-[0_8px_24px_rgba(15,23,42,0.12)] backdrop-blur">
-        <Puzzle size={14} className="text-[#C94C1E]" />
+      <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 rounded-full border border-[#8B2E3A]/25 bg-white/95 px-4 py-2 text-[12.5px] font-medium text-slate-700 shadow-[0_8px_24px_rgba(15,23,42,0.12)] backdrop-blur">
+        <Puzzle size={14} className="text-[#8B2E3A]" />
         Sign in to connect the Harvin Chrome extension
       </div>
       <LoginPage />

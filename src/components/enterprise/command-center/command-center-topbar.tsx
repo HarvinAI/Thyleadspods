@@ -90,7 +90,7 @@ function GlobalSearch() {
             if (e.key === "Enter") go(hits[cursor]);
           }}
           placeholder="Search accounts, SDRs, campaigns and meetings"
-          className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 placeholder:text-slate-400 shadow-sm focus:outline-none focus:border-[#C94C1E]/40 focus:ring-2 focus:ring-[#C94C1E]/10"
+          className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 placeholder:text-slate-400 shadow-sm focus:outline-none focus:border-[#8B2E3A]/40 focus:ring-2 focus:ring-[#8B2E3A]/10"
         />
         {q && (
           <button
@@ -125,7 +125,7 @@ function GlobalSearch() {
                     key={h.id}
                     onMouseEnter={() => setCursor(idx)}
                     onClick={() => go(h)}
-                    className={`w-full text-left px-4 py-2 flex items-center gap-3 ${idx === cursor ? "bg-[#C94C1E]/5" : "hover:bg-slate-50"}`}
+                    className={`w-full text-left px-4 py-2 flex items-center gap-3 ${idx === cursor ? "bg-[#8B2E3A]/5" : "hover:bg-slate-50"}`}
                   >
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium text-slate-800 truncate">{h.title}</span>
@@ -173,7 +173,7 @@ export function RangePicker({
         onClick={() => { if (!open) setDraft(range); setOpen((o) => !o); }}
         className={`flex items-center gap-2 bg-white border border-slate-200 rounded-xl shadow-sm hover:border-slate-300 transition-colors ${compact ? "px-2.5 py-1.5" : "px-3.5 py-2.5"}`}
       >
-        <CalendarDays size={compact ? 13 : 16} className="text-[#C94C1E]" />
+        <CalendarDays size={compact ? 13 : 16} className="text-[#8B2E3A]" />
         <span className={`font-medium text-slate-700 ${compact ? "text-xs" : "text-sm"}`}>
           {compact ? label : rangeLabel(range.from, range.to)}
         </span>
@@ -186,7 +186,7 @@ export function RangePicker({
             <button
               key={p.key}
               onClick={() => { onChange({ preset: p.key }); setOpen(false); }}
-              className={`w-full text-left px-3 py-2 text-sm rounded-lg transition-colors ${preset === p.key ? "bg-[#C94C1E]/8 text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50"}`}
+              className={`w-full text-left px-3 py-2 text-sm rounded-lg transition-colors ${preset === p.key ? "bg-[#8B2E3A]/8 text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50"}`}
             >
               {p.label}
             </button>
@@ -198,19 +198,19 @@ export function RangePicker({
                 type="date"
                 value={draft.from}
                 onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))}
-                className="flex-1 min-w-0 px-2 py-1.5 text-xs border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#C94C1E]/40"
+                className="flex-1 min-w-0 px-2 py-1.5 text-xs border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#8B2E3A]/40"
               />
               <span className="text-slate-300 text-xs">–</span>
               <input
                 type="date"
                 value={draft.to}
                 onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))}
-                className="flex-1 min-w-0 px-2 py-1.5 text-xs border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#C94C1E]/40"
+                className="flex-1 min-w-0 px-2 py-1.5 text-xs border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#8B2E3A]/40"
               />
             </div>
             <button
               onClick={() => { if (draft.from && draft.to) { onChange({ preset: "custom", range: draft }); setOpen(false); } }}
-              className="mt-2 w-full px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg transition-colors"
+              className="mt-2 w-full px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg transition-colors"
             >
               Apply range
             </button>
@@ -256,7 +256,7 @@ function ProfileMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/30"
+        className="flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/30"
         title={user?.name || "Account"}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -291,7 +291,7 @@ function ProfileMenu() {
             </div>
           </div>
           <div className="px-3.5 py-2 border-b border-slate-100">
-            <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded bg-[#C94C1E]/8 text-[#C94C1E]">
+            <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded bg-[#8B2E3A]/8 text-[#8B2E3A]">
               {standing}
             </span>
             {user?.company?.name && <span className="ml-2 text-xs text-slate-400">{user.company.name}</span>}
@@ -338,7 +338,7 @@ export default function CommandCenterTopBar({
             onClick={onRefresh}
             disabled={refreshing}
             title="Refresh data"
-            className="grid place-items-center w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-[#C94C1E] hover:border-slate-300 disabled:opacity-60 transition-colors"
+            className="grid place-items-center w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-[#8B2E3A] hover:border-slate-300 disabled:opacity-60 transition-colors"
           >
             <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
           </button>

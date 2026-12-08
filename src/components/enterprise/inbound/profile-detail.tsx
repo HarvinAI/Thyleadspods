@@ -111,7 +111,7 @@ export default function ProfileDetail({ ctx, id }: { ctx: InCtx; id: string }) {
         <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
-              <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><FlaskConical size={16} className="text-[#C94C1E]" />Test this profile</h3>
+              <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><FlaskConical size={16} className="text-[#8B2E3A]" />Test this profile</h3>
               <p className="text-[12.5px] text-slate-500">Run this profile on a sample lead. Nothing is saved, and live assignments and profile status stay the same.</p>
             </div>
             <Select className="w-72" value={sample} onChange={pick} placeholder="Start from an empty lead" ariaLabel="Test lead"

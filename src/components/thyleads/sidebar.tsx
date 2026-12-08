@@ -184,7 +184,7 @@ export default function Sidebar() {
             const isActive = isItemActive(item);
             const Icon = item.icon;
             return (
-              <Link key={item.href} href={item.href} className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isActive ? "bg-[#C94C1E]/20 text-[#E56B2C]" : "text-slate-400 hover:text-white hover:bg-white/5"}`} title={item.label === "Members" && pendingCount > 0 ? `Members · ${pendingCount} pending approval${pendingCount === 1 ? "" : "s"}` : item.label}>
+              <Link key={item.href} href={item.href} className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isActive ? "bg-[#8B2E3A]/20 text-[#B65463]" : "text-slate-400 hover:text-white hover:bg-white/5"}`} title={item.label === "Members" && pendingCount > 0 ? `Members · ${pendingCount} pending approval${pendingCount === 1 ? "" : "s"}` : item.label}>
                 <Icon size={20} />
                 {item.href === "/members" && pendingCount > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 text-[9px] font-bold bg-amber-500 text-white rounded-full">
@@ -232,10 +232,10 @@ export default function Sidebar() {
                 key={item.href}
                 href={item.href}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 relative ${
-                  isActive ? "text-[#E56B2C] bg-[#C94C1E]/20 font-semibold" : "text-slate-400 hover:text-white hover:bg-white/5"
+                  isActive ? "text-[#B65463] bg-[#8B2E3A]/20 font-semibold" : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                {isActive && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#E56B2C] rounded-r-full" />}
+                {isActive && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#B65463] rounded-r-full" />}
                 <Icon size={18} />
                 <span className="text-sm flex-1">{item.label}</span>
                 {item.href === "/members" && pendingCount > 0 && (
@@ -264,7 +264,7 @@ export default function Sidebar() {
                     className="px-3 py-2 rounded-lg hover:bg-white/5 transition-all flex items-center gap-2.5 group/mem"
                   >
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-200 group-hover/mem:text-[#F48E56] transition-colors truncate">{m.first}</p>
+                      <p className="text-sm font-medium text-slate-200 group-hover/mem:text-[#D98A95] transition-colors truncate">{m.first}</p>
                       <p className="text-[10px] text-slate-500 truncate">{m.projects} active client{m.projects === 1 ? "" : "s"}</p>
                     </div>
                   </Link>

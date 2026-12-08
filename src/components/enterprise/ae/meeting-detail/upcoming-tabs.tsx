@@ -106,7 +106,7 @@ function SdrModal({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
   const booked = [ctx.d.meeting, ...ctx.d.previousMeetings].filter((m) => m.bookedByEmail === s.email).length;
   return (
     <Modal title="SDR profile" onClose={onClose}
-      footer={<><Btn onClick={async () => ctx.flash(await copyText(s.email) ? "Email copied" : "Couldn't copy the email. Try again.")}>Copy email</Btn><a href={`mailto:${s.email}?subject=${encodeURIComponent(ctx.d.meeting.title)}`} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13.5px] font-semibold bg-[#C94C1E] hover:bg-[#A93D18] text-white"><Mail size={15} /> Email {s.name.split(" ")[0]}</a></>}>
+      footer={<><Btn onClick={async () => ctx.flash(await copyText(s.email) ? "Email copied" : "Couldn't copy the email. Try again.")}>Copy email</Btn><a href={`mailto:${s.email}?subject=${encodeURIComponent(ctx.d.meeting.title)}`} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13.5px] font-semibold bg-[#8B2E3A] hover:bg-[#70232E] text-white"><Mail size={15} /> Email {s.name.split(" ")[0]}</a></>}>
       <div className="flex items-center gap-4">
         <Bubble name={s.name} size={56} tone="violet" />
         <div className="min-w-0">
@@ -129,7 +129,7 @@ function ShareModal({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
     <Modal title="Share meeting brief" subtitle="Copy the brief or open it in your email client." onClose={onClose} wide
       footer={<>
         <Btn onClick={async () => { ctx.flash(await copyText(text) ? "Brief copied" : "Couldn't copy the brief. Try again."); }}>Copy</Btn>
-        <a href={`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13.5px] font-semibold bg-[#C94C1E] hover:bg-[#A93D18] text-white"><Mail size={15} /> Email brief</a>
+        <a href={`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13.5px] font-semibold bg-[#8B2E3A] hover:bg-[#70232E] text-white"><Mail size={15} /> Email brief</a>
       </>}>
       <pre className="whitespace-pre-wrap text-[13px] text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-4 max-h-[50vh] overflow-auto font-sans">{text}</pre>
     </Modal>

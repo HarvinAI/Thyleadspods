@@ -195,7 +195,7 @@ export default function MeetingsList({ initialQ, initialTab }: { initialQ: strin
                           <span className="text-[13px] text-slate-600">{until(m.startAt)}</span>
                           {m.link && (
                             <a href={m.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold">
+                              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[12.5px] font-semibold">
                               <Video size={13} /> Join
                             </a>
                           )}

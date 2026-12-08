@@ -104,9 +104,9 @@ export default function BriefForm({ pilotId, clientName, canEdit }: BriefFormPro
 
   return (
     <div className="space-y-4">
-      <div className="bg-linear-to-br from-[#FEF3EE] to-white rounded-2xl border border-[#C94C1E]/20 p-4 sm:p-5">
+      <div className="bg-linear-to-br from-[#FAEFF1] to-white rounded-2xl border border-[#8B2E3A]/20 p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <div className="shrink-0 w-9 h-9 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center">
+          <div className="shrink-0 w-9 h-9 rounded-xl bg-[#8B2E3A]/10 text-[#8B2E3A] flex items-center justify-center">
             <Briefcase size={16} />
           </div>
           <div className="flex-1">
@@ -120,7 +120,7 @@ export default function BriefForm({ pilotId, clientName, canEdit }: BriefFormPro
           </div>
         </div>
         <div className="mt-3 h-1.5 bg-slate-200 rounded-full overflow-hidden">
-          <div className="h-full bg-[#C94C1E] transition-all" style={{ width: `${completionPct}%` }} />
+          <div className="h-full bg-[#8B2E3A] transition-all" style={{ width: `${completionPct}%` }} />
         </div>
       </div>
 
@@ -179,7 +179,7 @@ export default function BriefForm({ pilotId, clientName, canEdit }: BriefFormPro
 
       {canEdit && (
         <div className="flex items-center gap-2 flex-wrap">
-          <button onClick={save} disabled={busy || !dirty} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
+          <button onClick={save} disabled={busy || !dirty} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
             {busy ? <><Loader2 size={13} className="animate-spin" /> Saving…</> : <><Save size={13} /> Save brief for {clientName}</>}
           </button>
           {dirty && loaded && (
@@ -202,7 +202,7 @@ function Section({ icon, title, hint, children }: { icon: React.ReactNode; title
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 space-y-3">
       <div>
-        <p className="text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"><span className="text-[#C94C1E]">{icon}</span> {title}</p>
+        <p className="text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"><span className="text-[#8B2E3A]">{icon}</span> {title}</p>
         <p className="text-[11px] text-slate-500 mt-0.5">{hint}</p>
       </div>
       {children}
@@ -220,7 +220,7 @@ function Field({ label, sub, value, onChange, disabled, placeholder, rows }: { l
       </div>
       <p className="text-[10px] text-slate-500 mb-1">{sub}</p>
       <textarea value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} rows={rows} placeholder={placeholder}
-        className="w-full px-2.5 py-2 border border-slate-200 rounded-md text-[12px] leading-relaxed focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 disabled:bg-slate-50 resize-y" />
+        className="w-full px-2.5 py-2 border border-slate-200 rounded-md text-[12px] leading-relaxed focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15 disabled:bg-slate-50 resize-y" />
     </label>
   );
 }
@@ -235,7 +235,7 @@ function ListField({ label, sub, value, onChange, disabled, placeholder, rows }:
       </div>
       <p className="text-[10px] text-slate-500 mb-1">{sub}</p>
       <textarea value={text} onChange={(e) => onChange(e.target.value)} disabled={disabled} rows={rows} placeholder={placeholder}
-        className="w-full px-2.5 py-2 border border-slate-200 rounded-md text-[12px] font-mono leading-relaxed focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 disabled:bg-slate-50 resize-y" />
+        className="w-full px-2.5 py-2 border border-slate-200 rounded-md text-[12px] font-mono leading-relaxed focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15 disabled:bg-slate-50 resize-y" />
     </label>
   );
 }

@@ -427,7 +427,7 @@ export default function SdrPerformance() {
                 <MiniTable head={["Campaign", "Sent", "Reply %", "Meetings", "Pipeline"]} align={["left", "center", "center", "center", "center"]}>
                   {data.campaigns.map((c) => (
                     <tr key={c.id} className="hover:bg-slate-50/70">
-                      <td className="px-2 py-2.5 max-w-[220px]"><Link href={c.href} className="block truncate text-slate-800 hover:text-[#C94C1E]">{c.name}</Link></td>
+                      <td className="px-2 py-2.5 max-w-[220px]"><Link href={c.href} className="block truncate text-slate-800 hover:text-[#8B2E3A]">{c.name}</Link></td>
                       <td className="px-2 py-2.5 text-center tabular-nums text-slate-700">{c.sent.toLocaleString("en-US")}</td>
                       <td className="px-2 py-2.5 text-center tabular-nums text-slate-700">{c.replyPct}%</td>
                       <td className="px-2 py-2.5 text-center tabular-nums text-slate-700">{c.meetings}</td>
@@ -443,7 +443,7 @@ export default function SdrPerformance() {
                   {data.templates.map((t, i) => (
                     <tr key={t.id} className="hover:bg-slate-50/70">
                       <td className="px-2 py-2.5 w-8"><span className="inline-grid place-items-center w-6 h-6 rounded-md bg-slate-100 text-[11.5px] font-semibold text-slate-600">{i + 1}</span></td>
-                      <td className="px-2 py-2.5 max-w-[220px]"><Link href={t.href} className="block truncate text-slate-800 hover:text-[#C94C1E]">{t.name}</Link></td>
+                      <td className="px-2 py-2.5 max-w-[220px]"><Link href={t.href} className="block truncate text-slate-800 hover:text-[#8B2E3A]">{t.name}</Link></td>
                       <td className="px-2 py-2.5 text-center tabular-nums text-slate-700">{t.replyPct}%</td>
                       <td className="px-2 py-2.5 text-center tabular-nums text-slate-700">{t.used.toLocaleString("en-US")}</td>
                     </tr>

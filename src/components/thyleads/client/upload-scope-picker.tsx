@@ -73,13 +73,13 @@ export default function UploadScopePicker({ projectId, actorEmail, kind, value, 
   return (
     <div className="relative shrink-0">
       {value ? (
-        <div className="inline-flex items-center h-9 bg-[#FEF3EE] border border-[#C94C1E]/40 rounded-lg overflow-hidden">
-          <button onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 pl-2.5 pr-2 h-full text-xs font-semibold text-[#C94C1E] max-w-[220px]" title={value.label}>
+        <div className="inline-flex items-center h-9 bg-[#FAEFF1] border border-[#8B2E3A]/40 rounded-lg overflow-hidden">
+          <button onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 pl-2.5 pr-2 h-full text-xs font-semibold text-[#8B2E3A] max-w-[220px]" title={value.label}>
             <FileUp size={12} className="shrink-0" />
             <span className="truncate">{value.label}</span>
             <span className="shrink-0 text-[10.5px] font-bold tabular-nums">{value.ids.size.toLocaleString()}</span>
           </button>
-          <button onClick={() => onChange(null)} className="h-full px-2 text-[#C94C1E]/70 hover:text-rose-600 border-l border-[#C94C1E]/20" title="Show every upload again"><X size={12} /></button>
+          <button onClick={() => onChange(null)} className="h-full px-2 text-[#8B2E3A]/70 hover:text-rose-600 border-l border-[#8B2E3A]/20" title="Show every upload again"><X size={12} /></button>
         </div>
       ) : (
         <button onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title={`Show only the ${noun}s from one upload`}>
@@ -105,7 +105,7 @@ export default function UploadScopePicker({ projectId, actorEmail, kind, value, 
                     key={u.batchId}
                     onClick={() => void pick(u)}
                     disabled={!!u.undoneAt || loadingId === u.batchId}
-                    className={`w-full text-left px-3 py-2 flex items-start gap-2 disabled:opacity-50 ${active ? "bg-[#FEF3EE]" : "hover:bg-slate-50"}`}
+                    className={`w-full text-left px-3 py-2 flex items-start gap-2 disabled:opacity-50 ${active ? "bg-[#FAEFF1]" : "hover:bg-slate-50"}`}
                   >
                     <div className="min-w-0 flex-1">
                       <p className="text-[12.5px] font-semibold text-slate-800 truncate">
@@ -120,7 +120,7 @@ export default function UploadScopePicker({ projectId, actorEmail, kind, value, 
                         {u.legacy ? `${u.added.toLocaleString()} ${noun}${u.added === 1 ? "" : "s"} first appeared` : `${u.added.toLocaleString()} added · ${u.updated.toLocaleString()} updated`}
                       </p>
                     </div>
-                    {loadingId === u.batchId && <Loader2 size={13} className="animate-spin text-[#C94C1E] mt-1 shrink-0" />}
+                    {loadingId === u.batchId && <Loader2 size={13} className="animate-spin text-[#8B2E3A] mt-1 shrink-0" />}
                   </button>
                 );
               })

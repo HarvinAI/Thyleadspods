@@ -44,7 +44,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="block"><span className="block text-[13.5px] font-semibold text-slate-700 mb-1.5">{label}</span>{children}</label>;
 }
 
-const inputCls = "w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 focus:outline-none focus:border-[#C94C1E] disabled:bg-slate-50 disabled:text-slate-500";
+const inputCls = "w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 focus:outline-none focus:border-[#8B2E3A] disabled:bg-slate-50 disabled:text-slate-500";
 
 function BigAvatar({ name, url, size }: { name: string; url?: string; size: number }) {
   if (url) return <img src={url} alt="" width={size} height={size} className="rounded-full object-cover shrink-0" style={{ width: size, height: size }} />;
@@ -208,9 +208,9 @@ export default function HeadProfile() {
       <div className="flex items-center border-b border-slate-200 mb-5 bg-white rounded-t-2xl px-6">
         {TABS.map((t) => (
           <button key={t.key} type="button" onClick={() => setTab(t.key)}
-            className={cx("relative inline-flex items-center gap-2.5 px-10 py-4 text-[15px] font-semibold", tab === t.key ? "text-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}>
+            className={cx("relative inline-flex items-center gap-2.5 px-10 py-4 text-[15px] font-semibold", tab === t.key ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
             <t.icon size={18} />{t.label}
-            {tab === t.key && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E]" />}
+            {tab === t.key && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A]" />}
           </button>
         ))}
       </div>
@@ -247,7 +247,7 @@ export default function HeadProfile() {
               <div className="@min-[620px]:col-span-2">
                 <Field label="About">
                   <textarea value={profile.about} maxLength={300} disabled={!editing} onChange={(e) => setProfile({ ...profile, about: e.target.value })}
-                    className="w-full min-h-[130px] px-3.5 py-3 rounded-xl border border-slate-200 text-[14px] text-slate-800 focus:outline-none focus:border-[#C94C1E] disabled:bg-slate-50 disabled:text-slate-600" />
+                    className="w-full min-h-[130px] px-3.5 py-3 rounded-xl border border-slate-200 text-[14px] text-slate-800 focus:outline-none focus:border-[#8B2E3A] disabled:bg-slate-50 disabled:text-slate-600" />
                 </Field>
                 <p className="text-right text-[12.5px] text-slate-500 mt-1">{profile.about.length}/300</p>
               </div>
@@ -303,7 +303,7 @@ export default function HeadProfile() {
           <div className="space-y-5">
             <Card>
               <div className="flex items-start gap-4 mb-5">
-                <span className="w-12 h-12 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Lock size={21} /></span>
+                <span className="w-12 h-12 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center"><Lock size={21} /></span>
                 <div><p className="text-[18px] font-bold text-slate-900">Change password</p><p className="text-[13.5px] text-slate-500">Update your password to keep your account secure.</p></div>
               </div>
               <div className="grid grid-cols-1 @min-[820px]:grid-cols-[1.4fr_1fr] gap-6">

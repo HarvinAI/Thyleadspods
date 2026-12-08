@@ -165,14 +165,14 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
     return (
       <div className="flex-1 grid place-items-center bg-white rounded-2xl border border-slate-200/80 p-8">
         <div className="max-w-md text-center">
-          <span className="mx-auto w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Mail size={26} /></span>
+          <span className="mx-auto w-14 h-14 rounded-2xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center"><Mail size={26} /></span>
           <h2 className="mt-4 text-[20px] font-bold text-slate-900">Connect your work inbox</h2>
           <p className="mt-1.5 text-[13.5px] text-slate-500">Sign in with your work email to read and reply to prospect emails here. Harvin uses it for your inbox only and never adds it to campaigns.</p>
           <input value={connectEmail} onChange={(e) => setConnectEmail(e.target.value)} placeholder="you@company.com"
-            className="mt-5 w-full h-11 px-3.5 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#C94C1E]/60" />
+            className="mt-5 w-full h-11 px-3.5 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#8B2E3A]/60" />
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => void connect("google")} disabled={!!connecting || !(status.providers || []).includes("google")}
-              className="h-11 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2">
+              className="h-11 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14px] font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2">
               {connecting === "google" && <Loader2 size={15} className="animate-spin" />} Sign in with Google
             </button>
             <button type="button" onClick={() => void connect("microsoft")} disabled={!!connecting || !(status.providers || []).includes("microsoft")}
@@ -191,12 +191,12 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
     return (
       <div className="flex-1 grid place-items-center bg-white rounded-2xl border border-slate-200/80 p-8">
         <div className="max-w-md w-full text-center">
-          <span className={cx("mx-auto w-14 h-14 rounded-2xl grid place-items-center", status.canSend ? "bg-emerald-50 text-emerald-600" : "bg-[#FEF3EE] text-[#C94C1E]")}><Mail size={26} /></span>
+          <span className={cx("mx-auto w-14 h-14 rounded-2xl grid place-items-center", status.canSend ? "bg-emerald-50 text-emerald-600" : "bg-[#FAEFF1] text-[#8B2E3A]")}><Mail size={26} /></span>
           {status.canSend ? (
             <>
               <h2 className="mt-4 text-[19px] font-bold text-slate-900">Sending from {status.mailbox?.email} is on</h2>
               <p className="mt-1.5 text-[13.5px] text-slate-500">Emails you write here are sent from this mailbox. To read your inbox in Harvin, sign in with Google.</p>
-              <button type="button" onClick={() => setComposeOpen(true)} className="mt-5 inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold"><Send size={15} /> New email</button>
+              <button type="button" onClick={() => setComposeOpen(true)} className="mt-5 inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14px] font-semibold"><Send size={15} /> New email</button>
             </>
           ) : (
             <SmtpEnable email={status.mailbox?.email || ""} apiPath={apiPath} toast={toast} onDone={() => void load()} />
@@ -232,13 +232,13 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
     <div className="flex-1 min-h-0 flex gap-3">
       <section className="flex flex-col w-[300px] @min-[1300px]:w-[360px] shrink-0 bg-white rounded-2xl border border-slate-200/80 min-h-0">
         <div className="p-4 flex items-center gap-2">
-          <form onSubmit={(e) => { e.preventDefault(); setQuery(q.trim()); }} className="flex-1 min-w-0 flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 focus-within:border-[#C94C1E]/60">
+          <form onSubmit={(e) => { e.preventDefault(); setQuery(q.trim()); }} className="flex-1 min-w-0 flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 focus-within:border-[#8B2E3A]/60">
             <Search size={15} className="text-slate-400 shrink-0" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search emails" className="flex-1 min-w-0 bg-transparent text-[13.5px] focus:outline-none" />
             {query && <button type="button" onClick={() => { setQ(""); setQuery(""); }} className="text-slate-400" aria-label="Clear search"><X size={14} /></button>}
           </form>
           <div className="relative">
-            <button type="button" onClick={() => setMenu(menu === "folder" ? "" : "folder")} title="Filter" className={cx("w-10 h-10 grid place-items-center rounded-xl border", folder !== "inbox" ? "border-[#C94C1E]/50 text-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 text-slate-500 hover:bg-slate-50")}><Filter size={15} /></button>
+            <button type="button" onClick={() => setMenu(menu === "folder" ? "" : "folder")} title="Filter" className={cx("w-10 h-10 grid place-items-center rounded-xl border", folder !== "inbox" ? "border-[#8B2E3A]/50 text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 text-slate-500 hover:bg-slate-50")}><Filter size={15} /></button>
             <Popover open={menu === "folder"} onClose={() => setMenu("")} align="right" className="w-44">
               {FOLDERS.map((f) => <MenuItem key={f.key} icon={f.icon} label={f.label} active={folder === f.key} onClick={() => { setFolder(f.key); setMenu(""); }} />)}
             </Popover>
@@ -253,7 +253,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
             return (
               <li key={m.id}>
                 <button type="button" onClick={() => setSelected(m.id)}
-                  className={cx("w-full text-left flex gap-3 px-4 py-3.5 border-l-[3px] border-b border-b-slate-100", on ? "bg-[#FEF3EE] border-l-[#C94C1E]" : "border-l-transparent hover:bg-slate-50")}>
+                  className={cx("w-full text-left flex gap-3 px-4 py-3.5 border-l-[3px] border-b border-b-slate-100", on ? "bg-[#FAEFF1] border-l-[#8B2E3A]" : "border-l-transparent hover:bg-slate-50")}>
                   <Initials name={m.fromName || m.fromEmail} size={42} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
@@ -317,7 +317,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
               <div ref={replyRef} className="px-6 py-4">
                 {tab === "forward" && (
                   <input value={forwardTo} onChange={(e) => setForwardTo(e.target.value)} placeholder="Forward to (email)"
-                    className="mb-2 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]/60" />
+                    className="mb-2 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#8B2E3A]/60" />
                 )}
                 <Composer
                   tabs={[{ key: "reply", label: "Reply" }, { key: "all", label: "Reply all" }, { key: "forward", label: "Forward" }]}
@@ -361,9 +361,9 @@ function ComposeModal({ toast, onClose, onSent, apiPath = "/api/ae/inbox/mail" }
     <Modal title="New email" subtitle="Sent from your connected work inbox." onClose={onClose} width={560}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn icon={busy ? Loader2 : Send} onClick={() => void send()} disabled={busy || !to.trim() || !body.trim()}>Send</PrimaryBtn></>}>
       <div className="space-y-2.5">
-        <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="To (separate multiple addresses with commas)" className="w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]/60" />
-        <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" className="w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]/60" />
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} placeholder="Write your email" className="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#C94C1E]/60" />
+        <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="To (separate multiple addresses with commas)" className="w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#8B2E3A]/60" />
+        <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" className="w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#8B2E3A]/60" />
+        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} placeholder="Write your email" className="w-full px-3 py-2.5 rounded-lg border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#8B2E3A]/60" />
         <p className="flex items-center gap-1.5 text-[11.5px] text-slate-400"><Paperclip size={12} /> To share a file, paste a link.</p>
       </div>
     </Modal>
@@ -390,8 +390,8 @@ function SmtpEnable({ email, apiPath, toast, onDone }: { email: string; apiPath:
       <p className="mt-1.5 text-[13.5px] text-slate-500">This mailbox was connected for campaigns, so Harvin doesn&apos;t have its password. Enter its app password once to send from here. It&apos;s stored encrypted.</p>
       <form onSubmit={(e) => { e.preventDefault(); if (password && !busy) void enable(); }} className="mt-5 flex gap-2">
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="App password" autoComplete="new-password"
-          className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#C94C1E]/60" />
-        <button type="submit" disabled={!password || busy} className="h-11 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold disabled:opacity-50 inline-flex items-center gap-2">
+          className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-slate-200 text-[14px] focus:outline-none focus:border-[#8B2E3A]/60" />
+        <button type="submit" disabled={!password || busy} className="h-11 px-4 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14px] font-semibold disabled:opacity-50 inline-flex items-center gap-2">
           {busy && <Loader2 size={14} className="animate-spin" />} Turn on
         </button>
       </form>

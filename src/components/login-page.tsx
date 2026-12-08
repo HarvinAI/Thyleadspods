@@ -286,7 +286,7 @@ export default function LoginPage() {
   const minPasswordLen = signupKind === "enterprise" ? 8 : 6;
   const passwordsMatch = !!confirmPassword && password === confirmPassword;
 
-  const inputClass = "w-full px-4 py-3.5 bg-[#F7F7F9] border border-transparent rounded-xl text-[14px] text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#C94C1E]/40 focus:ring-4 focus:ring-[#C94C1E]/10 transition-all";
+  const inputClass = "w-full px-4 py-3.5 bg-[#F7F7F9] border border-transparent rounded-xl text-[14px] text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#8B2E3A]/40 focus:ring-4 focus:ring-[#8B2E3A]/10 transition-all";
   const labelClass = "block text-[13px] font-medium text-slate-700";
 
   return (
@@ -297,13 +297,13 @@ export default function LoginPage() {
           <div
             className="absolute inset-0"
             style={{
-              background: "radial-gradient(120% 80% at 20% 10%, #C94C1E 0%, #3D0080 35%, #1A0040 65%, #0a0014 100%)",
+              background: "radial-gradient(120% 80% at 20% 10%, #8B2E3A 0%, #3D0080 35%, #1A0040 65%, #0a0014 100%)",
             }}
           />
           <div
             className="absolute inset-0 opacity-60 mix-blend-screen"
             style={{
-              background: "radial-gradient(60% 60% at 80% 100%, #E56B2C 0%, transparent 70%)",
+              background: "radial-gradient(60% 60% at 80% 100%, #B65463 0%, transparent 70%)",
             }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
@@ -338,7 +338,7 @@ export default function LoginPage() {
                   {view === "register" ? "Already have an account? " : "New here? "}
                   <button
                     onClick={() => goTo(view === "register" ? "login" : "register")}
-                    className="text-[#C94C1E] hover:text-[#A93D18] font-semibold transition-colors"
+                    className="text-[#8B2E3A] hover:text-[#70232E] font-semibold transition-colors"
                   >
                     {view === "register" ? "Sign in" : "Sign up"}
                   </button>
@@ -380,20 +380,20 @@ export default function LoginPage() {
                   <div className="flex items-center justify-between text-sm pt-1">
                     <label className="flex items-center gap-2.5 cursor-pointer group">
                       <div className="relative flex items-center justify-center">
-                        <input type="checkbox" className="peer appearance-none w-4 h-4 border border-slate-300 rounded focus:ring-2 focus:ring-[#C94C1E]/25 checked:bg-[#C94C1E] checked:border-[#C94C1E] transition-colors cursor-pointer" />
+                        <input type="checkbox" className="peer appearance-none w-4 h-4 border border-slate-300 rounded focus:ring-2 focus:ring-[#8B2E3A]/25 checked:bg-[#8B2E3A] checked:border-[#8B2E3A] transition-colors cursor-pointer" />
                         <svg className="absolute w-2.5 h-2.5 text-white pointer-events-none opacity-0 peer-checked:opacity-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                         </svg>
                       </div>
                       <span className="text-slate-600 group-hover:text-slate-900 transition-colors">Remember me</span>
                     </label>
-                    <button type="button" onClick={() => goTo("forgot")} className="text-[#C94C1E] hover:text-[#A93D18] font-medium transition-colors">
+                    <button type="button" onClick={() => goTo("forgot")} className="text-[#8B2E3A] hover:text-[#70232E] font-medium transition-colors">
                       Forgot password?
                     </button>
                   </div>
 
                   <div className="pt-1">
-                    <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors shadow-[0_4px_14px_0_rgba(201,76,30,0.25)] flex items-center justify-center gap-2">
+                    <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors shadow-[0_4px_14px_0_rgba(139, 46, 58,0.25)] flex items-center justify-center gap-2">
                       {loading ? <><Loader2 size={16} className="animate-spin" /> Signing in…</> : "Sign in"}
                     </button>
                   </div>
@@ -519,17 +519,17 @@ export default function LoginPage() {
                     </div>
                   </div>
 
-                  <label className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 cursor-pointer transition-colors ${agreed ? "border-[#C94C1E]/50 bg-[#C94C1E]/[0.06]" : "border-slate-200 hover:border-slate-300"}`}>
+                  <label className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 cursor-pointer transition-colors ${agreed ? "border-[#8B2E3A]/50 bg-[#8B2E3A]/[0.06]" : "border-slate-200 hover:border-slate-300"}`}>
                     <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setError(""); }} className="peer sr-only" />
-                    <span aria-hidden className={`mt-0.5 grid place-items-center w-5 h-5 shrink-0 rounded-md border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#C94C1E]/30 ${agreed ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "border-slate-300 bg-white"}`}>
+                    <span aria-hidden className={`mt-0.5 grid place-items-center w-5 h-5 shrink-0 rounded-md border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#8B2E3A]/30 ${agreed ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "border-slate-300 bg-white"}`}>
                       {agreed && <Check size={13} strokeWidth={3} />}
                     </span>
                     <span className="text-[13px] leading-relaxed text-slate-600">
-                      I agree to the <a href={withBase("/terms")} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="font-medium text-slate-900 underline underline-offset-2 hover:text-[#C94C1E]">Terms of Use</a>, acknowledge the <a href={withBase("/privacy")} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="font-medium text-slate-900 underline underline-offset-2 hover:text-[#C94C1E]">Privacy Policy</a>, and confirm I&apos;m at least 18 years old.
+                      I agree to the <a href={withBase("/terms")} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="font-medium text-slate-900 underline underline-offset-2 hover:text-[#8B2E3A]">Terms of Use</a>, acknowledge the <a href={withBase("/privacy")} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="font-medium text-slate-900 underline underline-offset-2 hover:text-[#8B2E3A]">Privacy Policy</a>, and confirm I&apos;m at least 18 years old.
                     </span>
                   </label>
 
-                  <button type="submit" disabled={loading || !agreed || (!!confirmPassword && !passwordsMatch)} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors mt-1 flex items-center justify-center gap-2 shadow-[0_4px_14px_0_rgba(201,76,30,0.25)]">
+                  <button type="submit" disabled={loading || !agreed || (!!confirmPassword && !passwordsMatch)} className="w-full py-3.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors mt-1 flex items-center justify-center gap-2 shadow-[0_4px_14px_0_rgba(139, 46, 58,0.25)]">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Creating account…</> : "Create account"}
                   </button>
                 </form>
@@ -573,7 +573,7 @@ export default function LoginPage() {
                     <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} placeholder="Enter your email" required />
                   </div>
 
-                  <button type="submit" disabled={loading} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
+                  <button type="submit" disabled={loading} className="w-full py-3 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Sending…</> : "Send reset code"}
                   </button>
                 </form>
@@ -583,8 +583,8 @@ export default function LoginPage() {
             {view === "otp" && (
               <>
                 <div className="text-center mb-8">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#C94C1E]/10 flex items-center justify-center">
-                    <Mail size={28} className="text-[#C94C1E]" />
+                  <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#8B2E3A]/10 flex items-center justify-center">
+                    <Mail size={28} className="text-[#8B2E3A]" />
                   </div>
                   <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-2">
                     {otpType === "login" ? "Verify your identity" : "Check your email"}
@@ -625,13 +625,13 @@ export default function LoginPage() {
                       onChange={(e) => handleOtpChange(i, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(i, e)}
                       className={`w-12 h-14 text-center text-xl font-bold rounded-xl border-2 transition-all focus:outline-none ${
-                        digit ? "border-[#C94C1E] bg-[#C94C1E]/5 text-[#C94C1E]" : "border-slate-200 bg-[#F7F7F9] text-slate-900"
-                      } focus:border-[#C94C1E] focus:ring-4 focus:ring-[#C94C1E]/10`}
+                        digit ? "border-[#8B2E3A] bg-[#8B2E3A]/5 text-[#8B2E3A]" : "border-slate-200 bg-[#F7F7F9] text-slate-900"
+                      } focus:border-[#8B2E3A] focus:ring-4 focus:ring-[#8B2E3A]/10`}
                     />
                   ))}
                 </div>
 
-                <button onClick={handleVerifyOtp} disabled={loading || otp.join("").length !== 6} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
+                <button onClick={handleVerifyOtp} disabled={loading || otp.join("").length !== 6} className="w-full py-3 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                   {loading ? <><Loader2 size={16} className="animate-spin" /> Verifying…</> : "Verify code"}
                 </button>
 
@@ -640,7 +640,7 @@ export default function LoginPage() {
                   {countdown > 0 ? (
                     <span className="text-slate-400">Resend in {countdown}s</span>
                   ) : (
-                    <button onClick={resendOtp} disabled={loading} className="text-[#C94C1E] hover:text-[#A93D18] font-semibold transition-colors">
+                    <button onClick={resendOtp} disabled={loading} className="text-[#8B2E3A] hover:text-[#70232E] font-semibold transition-colors">
                       Resend
                     </button>
                   )}
@@ -696,7 +696,7 @@ export default function LoginPage() {
                     )}
                   </div>
 
-                  <button type="submit" disabled={loading} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
+                  <button type="submit" disabled={loading} className="w-full py-3 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Resetting…</> : "Reset password"}
                   </button>
                 </form>
@@ -710,7 +710,7 @@ export default function LoginPage() {
                 </div>
                 <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-3">All set</h2>
                 <p className="text-slate-500 text-sm mb-6">{success}</p>
-                <button onClick={() => goTo("login")} className="px-8 py-3 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-semibold rounded-xl transition-colors">
+                <button onClick={() => goTo("login")} className="px-8 py-3 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-sm font-semibold rounded-xl transition-colors">
                   Go to sign in
                 </button>
               </div>

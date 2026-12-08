@@ -113,7 +113,7 @@ function SignalList({ signals }: { signals: Signal[] }) {
           <li key={`${s.url}-${i}`} className="py-2.5 flex gap-3 min-w-0">
             <span className={cx("shrink-0 inline-flex h-6 items-center rounded-md border px-2 text-[11px] font-semibold whitespace-nowrap", m.chip)}>{m.label}</span>
             <div className="min-w-0 flex-1">
-              <a href={s.url} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-slate-800 hover:text-[#C94C1E] hover:underline line-clamp-2">{s.title}</a>
+              <a href={s.url} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-slate-800 hover:text-[#8B2E3A] hover:underline line-clamp-2">{s.title}</a>
               <p className="text-[11.5px] text-slate-500 mt-0.5 flex items-center gap-1">{[s.source, when(s.publishedAt)].filter(Boolean).join(" · ")}<ExternalLink size={10} /></p>
             </div>
           </li>
@@ -140,7 +140,7 @@ function MonitorControl({ st, start, stop, name, compact }: { st: State; start: 
   }
   return (
     <button type="button" onClick={(e) => { e.stopPropagation(); start(name); }} title={`Track hiring, layoff, M&A, funding and expansion news, checked daily · ${MONTHLY}`}
-      className={cx("inline-flex items-center gap-1.5 rounded-md border font-semibold whitespace-nowrap border-[#C94C1E]/40 text-[#C94C1E] bg-[#FEF6F1] hover:bg-[#FBE7DB]", compact ? "h-7 px-2.5 text-[12px]" : "h-8 px-3 text-[12.5px]")}>
+      className={cx("inline-flex items-center gap-1.5 rounded-md border font-semibold whitespace-nowrap border-[#8B2E3A]/40 text-[#8B2E3A] bg-[#FBF2F4] hover:bg-[#F5E3E6]", compact ? "h-7 px-2.5 text-[12px]" : "h-8 px-3 text-[12.5px]")}>
       <Radar size={compact ? 12 : 13} />{compact ? "Monitor" : `Monitor signals · ${CREDIT_RATES.signalMonitorMonth} credits/month`}
     </button>
   );
@@ -201,7 +201,7 @@ export function RevealSignalsCell({ domain, name }: { domain: string; name: stri
         Not available
         <button type="button" onClick={(e) => { e.stopPropagation(); start(name); }}
           title={st.monitoring.active ? "Check for news now" : `Check for news again. Restarts monitoring at ${MONTHLY} unless this month is already paid.`}
-          className="underline underline-offset-2 text-slate-500 hover:text-[#C94C1E]">Retry</button>
+          className="underline underline-offset-2 text-slate-500 hover:text-[#8B2E3A]">Retry</button>
       </span>
     );
   }
@@ -218,7 +218,7 @@ export function RevealSignalsPanel({ domain, name }: { domain: string; name: str
     <div className="mt-4 rounded-xl border border-slate-200 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[13.5px] font-semibold text-slate-900 flex items-center gap-2"><Radar size={15} className="text-[#C94C1E]" />News signals</p>
+          <p className="text-[13.5px] font-semibold text-slate-900 flex items-center gap-2"><Radar size={15} className="text-[#8B2E3A]" />News signals</p>
           <p className="text-[12px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion, checked daily while monitoring is on. {MONTHLY}. Stop anytime.</p>
         </div>
         {st.status === "loading" ? <WaterfallBuffer kind="signal" /> : <MonitorControl st={st} start={start} stop={stop} name={name} />}

@@ -2167,7 +2167,7 @@ function DashboardView({
               type="button"
               onClick={exportMeetings}
               disabled={(tableFlipped ? dropoffFiltered : allFiltered).length === 0}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:text-[#C94C1E] hover:border-[#C94C1E]/40 disabled:opacity-40 disabled:hover:text-slate-600 disabled:hover:border-slate-200 shadow-sm transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:text-[#8B2E3A] hover:border-[#8B2E3A]/40 disabled:opacity-40 disabled:hover:text-slate-600 disabled:hover:border-slate-200 shadow-sm transition-colors"
               title="Download these rows as a CSV"
             >
               <Download size={12} /> Export

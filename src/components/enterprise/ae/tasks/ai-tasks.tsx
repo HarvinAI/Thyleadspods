@@ -95,7 +95,7 @@ export default function AiTasksCard({ onAdded }: { onAdded: () => void }) {
             <div className="px-5 py-3.5 border-t border-slate-100 flex justify-end gap-2">
               <button type="button" onClick={() => setOpen(false)} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700">Cancel</button>
               <button type="button" onClick={() => void add()} disabled={saving || loading || picked.size === 0}
-                className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-50">
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13.5px] font-semibold disabled:opacity-50">
                 {saving && <Loader2 size={15} className="animate-spin" />} Add {picked.size} task{picked.size === 1 ? "" : "s"}
               </button>
             </div>

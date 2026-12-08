@@ -18,7 +18,7 @@ type ScanResponse = {
   companyMeta?: Meta; blocked?: boolean; message?: string; error?: string;
 };
 
-const RING_COLORS = ["#C94C1E", "#3B82F6", "#8B5CF6", "#10B981", "#F59E0B", "#EC4899", "#6366F1", "#0EA5E9", "#F97316", "#14B8A6", "#A855F7", "#EF4444", "#64748B", "#84CC16", "#06B6D4"];
+const RING_COLORS = ["#8B2E3A", "#3B82F6", "#8B5CF6", "#10B981", "#F59E0B", "#EC4899", "#6366F1", "#0EA5E9", "#F97316", "#14B8A6", "#A855F7", "#EF4444", "#64748B", "#84CC16", "#06B6D4"];
 
 const NO_SPLIT = new Set(["nykaa", "myntra", "meesho", "zepto", "swiggy", "zomato", "flipkart", "snapdeal", "paytm", "razorpay", "phonepe", "groww", "cred", "pepperfry", "lenskart", "bewakoof", "ajio", "mamaearth", "mokobara", "caratlane", "shopclues", "oneplus", "realme", "urbancompany", "makemytrip", "policybazaar", "ixigo", "rapido", "dunzo", "bigbasket", "blinkit", "jiomart", "hotstar", "unacademy", "vedantu", "curefit", "wakefit", "atomberg", "portronics", "zebronics", "furlenco", "bluestone", "minimalist", "boldfit"]);
 const SPLIT_SUFFIXES = new Set(["shop", "store", "mart", "hub", "club", "box", "lab", "labs", "studio", "house", "home", "world", "zone", "tech", "digital", "online", "global", "india", "express", "market", "fashion", "style", "wear", "clothing", "beauty", "skin", "care", "hair", "health", "wellness", "fitness", "food", "foods", "kitchen", "cafe", "coffee", "organic", "fresh", "farm", "baby", "kids", "pet", "life", "lifestyle", "living", "decor", "gold", "jewel", "auto", "car", "bike", "travel", "pay", "money", "capital", "bank", "learn", "academy", "game", "play", "sport", "media", "news", "basket", "cart", "bag", "kart", "shoes", "cosmetics", "goods", "garden", "tools", "works", "craft", "crafts", "bazaar", "direct", "brand", "brands", "point", "centre", "center", "space", "place", "lane", "street", "corner", "way", "base", "desk", "nest", "room", "yard", "land", "deals", "picks", "spot", "stop", "eats", "glow", "leaf", "root", "bloom", "berry", "mint", "luxe", "loom", "thread", "stitch", "print", "prints", "wrap", "pack", "packs"]);
@@ -170,7 +170,7 @@ export default function TechScanner({ actorEmail, initialDomain = "" }: { actorE
           <button
             type="submit"
             disabled={!scanInput.trim() || scanning}
-            className="flex-shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#b5431a] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="flex-shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#7A2833] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             {scanning ? <Loader2 size={15} className="animate-spin" /> : <Radar size={15} />}
             {scanning ? "Scanning..." : "Scan"}
@@ -182,7 +182,7 @@ export default function TechScanner({ actorEmail, initialDomain = "" }: { actorE
         <div className="flex flex-col items-center py-16">
           <div className="relative w-12 h-12 mb-4">
             <div className="absolute inset-0 rounded-full border-[2.5px] border-slate-200" />
-            <div className="absolute inset-0 rounded-full border-[2.5px] border-transparent border-t-[#C94C1E] animate-spin" />
+            <div className="absolute inset-0 rounded-full border-[2.5px] border-transparent border-t-[#8B2E3A] animate-spin" />
           </div>
           <p className="text-[14px] font-semibold text-slate-700">Scanning {scanDomain}</p>
           <p className="text-[12px] text-slate-400 mt-1">Detecting technologies and company info...</p>
@@ -193,7 +193,7 @@ export default function TechScanner({ actorEmail, initialDomain = "" }: { actorE
         <div className="text-center py-12">
           <p className="text-[14px] font-semibold text-slate-700 mb-1">Scan failed</p>
           <p className="text-[12px] text-slate-400 mb-4">{scanError}</p>
-          <button onClick={() => void runScan(scanDomain || scanInput)} className="px-4 py-2 rounded-lg text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#b5431a] transition-colors">Retry</button>
+          <button onClick={() => void runScan(scanDomain || scanInput)} className="px-4 py-2 rounded-lg text-[12px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#7A2833] transition-colors">Retry</button>
         </div>
       )}
 
@@ -244,7 +244,7 @@ export default function TechScanner({ actorEmail, initialDomain = "" }: { actorE
                   </div>
                   <button
                     onClick={() => { setScanResult(null); setScanDomain(""); setScanInput(""); setScanError(""); setActiveCat(null); }}
-                    className="text-[11px] font-medium text-slate-400 hover:text-[#C94C1E] flex items-center gap-1 transition-colors"
+                    className="text-[11px] font-medium text-slate-400 hover:text-[#8B2E3A] flex items-center gap-1 transition-colors"
                   >
                     <Radar size={12} /> New scan
                   </button>
@@ -293,7 +293,7 @@ export default function TechScanner({ actorEmail, initialDomain = "" }: { actorE
                 {activeCat || "All Technologies"} <span className="font-normal text-slate-400 ml-1">{allTechs.length}</span>
               </span>
               {activeCat && (
-                <button onClick={() => setActiveCat(null)} className="text-[10px] font-medium text-slate-400 hover:text-[#C94C1E] transition-colors">Clear filter</button>
+                <button onClick={() => setActiveCat(null)} className="text-[10px] font-medium text-slate-400 hover:text-[#8B2E3A] transition-colors">Clear filter</button>
               )}
             </div>
 
@@ -304,7 +304,7 @@ export default function TechScanner({ actorEmail, initialDomain = "" }: { actorE
                 </p>
                 <button
                   onClick={() => void runScan(scanDomain, true)}
-                  className="mt-4 px-5 py-2.5 rounded-xl text-[13px] font-semibold text-[#C94C1E] border border-[#C94C1E]/30 hover:bg-[#C94C1E]/5 transition-all"
+                  className="mt-4 px-5 py-2.5 rounded-xl text-[13px] font-semibold text-[#8B2E3A] border border-[#8B2E3A]/30 hover:bg-[#8B2E3A]/5 transition-all"
                 >
                   Retry scan
                 </button>

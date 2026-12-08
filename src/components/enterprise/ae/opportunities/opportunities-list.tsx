@@ -54,7 +54,7 @@ function Dropdown({ label, value, options, onChange }: { label: string; value: s
             {options.map((o) => (
               <button key={o.k} type="button" onClick={() => { onChange(o.k); setOpen(false); }}
                 className="w-full flex items-center justify-between gap-3 px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">
-                {o.t}{o.k === value && <Check size={14} className="text-[#C94C1E]" />}
+                {o.t}{o.k === value && <Check size={14} className="text-[#8B2E3A]" />}
               </button>
             ))}
           </div>
@@ -82,7 +82,7 @@ function RowMenu({ opp, onStage, onDelete, onOpen }: { opp: Opp; onStage: (s: st
               </>
             ) : Object.entries(STAGE_TEXT).map(([k, t]) => (
               <button key={k} type="button" onClick={() => { setOpen(false); onStage(k); }}
-                className="w-full flex items-center justify-between px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">{t}{k === opp.stage && <Check size={14} className="text-[#C94C1E]" />}</button>
+                className="w-full flex items-center justify-between px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">{t}{k === opp.stage && <Check size={14} className="text-[#8B2E3A]" />}</button>
             ))}
           </FloatingMenu>
         </>
@@ -191,8 +191,8 @@ export default function OpportunitiesList() {
         <div className="px-5 pt-3 flex items-end justify-between gap-4 flex-wrap border-b border-slate-100">
           <div className="flex items-center gap-10">
             {([["all", `All opportunities (${opps.length})`], ["closed", `Closed (${closedCount})`]] as const).map(([k, t]) => (
-              <button key={k} type="button" onClick={() => { setTab(k); setPage(1); }} className={cx("relative pb-3 pt-2 text-[14.5px] font-semibold", tab === k ? "text-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}>
-                {t}{tab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E] rounded" />}
+              <button key={k} type="button" onClick={() => { setTab(k); setPage(1); }} className={cx("relative pb-3 pt-2 text-[14.5px] font-semibold", tab === k ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
+                {t}{tab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A] rounded" />}
               </button>
             ))}
           </div>
@@ -202,7 +202,7 @@ export default function OpportunitiesList() {
               <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search opportunities" className="flex-1 min-w-0 text-[13px] focus:outline-none bg-transparent" />
             </div>
             <div className="relative">
-              <button type="button" onClick={() => setFilterOpen((o) => !o)} className={cx("inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border text-[13px]", room || closeWin ? "border-[#C94C1E]/40 text-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 text-slate-700 bg-white hover:border-slate-300")}>
+              <button type="button" onClick={() => setFilterOpen((o) => !o)} className={cx("inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border text-[13px]", room || closeWin ? "border-[#8B2E3A]/40 text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 text-slate-700 bg-white hover:border-slate-300")}>
                 <Filter size={14} /> Filter{room || closeWin ? ` (${[room, closeWin].filter(Boolean).length})` : ""}
               </button>
               {filterOpen && (
@@ -232,9 +232,9 @@ export default function OpportunitiesList() {
 
         {quick && QUICK_FILTERS[quick] && (
           <div className="px-5 pt-3">
-            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FEF3EE] text-[#C94C1E] text-[12.5px] font-semibold">
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FAEFF1] text-[#8B2E3A] text-[12.5px] font-semibold">
               Showing: {QUICK_FILTERS[quick].label}
-              <button type="button" onClick={() => router.replace("/ae/opportunities")} className="hover:text-[#A93D18]"><X size={13} /></button>
+              <button type="button" onClick={() => router.replace("/ae/opportunities")} className="hover:text-[#70232E]"><X size={13} /></button>
             </span>
           </div>
         )}
@@ -270,7 +270,7 @@ export default function OpportunitiesList() {
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className="text-left text-[12.5px] text-slate-600 border-b border-slate-100">
-                    <th className="pl-5 pr-2 py-3 w-8"><input type="checkbox" checked={allOnPage} onChange={() => setSelected((sel) => { const n = new Set(sel); if (allOnPage) shown.forEach((o) => n.delete(o.id)); else shown.forEach((o) => n.add(o.id)); return n; })} className="w-4 h-4 accent-[#C94C1E]" /></th>
+                    <th className="pl-5 pr-2 py-3 w-8"><input type="checkbox" checked={allOnPage} onChange={() => setSelected((sel) => { const n = new Set(sel); if (allOnPage) shown.forEach((o) => n.delete(o.id)); else shown.forEach((o) => n.add(o.id)); return n; })} className="w-4 h-4 accent-[#8B2E3A]" /></th>
                     <th className="px-3 py-3 font-semibold">Opportunity</th>
                     <th className="px-3 py-3 font-semibold">Stage</th>
                     <th className="px-3 py-3 font-semibold">Amount</th>
@@ -285,13 +285,13 @@ export default function OpportunitiesList() {
                   {shown.map((o) => (
                     <tr key={o.id} onClick={() => router.push(`/ae/opportunities/${o.id}`)} className="hover:bg-slate-50/70 cursor-pointer">
                       <td className="pl-5 pr-2 py-3.5" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" checked={selected.has(o.id)} onChange={() => setSelected((sel) => { const n = new Set(sel); if (n.has(o.id)) n.delete(o.id); else n.add(o.id); return n; })} className="w-4 h-4 accent-[#C94C1E]" />
+                        <input type="checkbox" checked={selected.has(o.id)} onChange={() => setSelected((sel) => { const n = new Set(sel); if (n.has(o.id)) n.delete(o.id); else n.add(o.id); return n; })} className="w-4 h-4 accent-[#8B2E3A]" />
                       </td>
                       <td className="px-3 py-3.5">
                         <span className="flex items-center gap-3 min-w-[200px]">
                           <CompanyLogo name={o.company} domain={o.domain} size={40} />
                           <span className="min-w-0">
-                            <Link href={`/ae/opportunities/${o.id}`} onClick={(e) => e.stopPropagation()} className="block font-semibold text-slate-900 hover:text-[#C94C1E] truncate">{o.company}</Link>
+                            <Link href={`/ae/opportunities/${o.id}`} onClick={(e) => e.stopPropagation()} className="block font-semibold text-slate-900 hover:text-[#8B2E3A] truncate">{o.company}</Link>
                             <span className="block text-[12px] text-slate-500 truncate">{o.name}</span>
                           </span>
                         </span>
@@ -301,7 +301,7 @@ export default function OpportunitiesList() {
                       <td className="px-3 py-3.5 text-slate-700 whitespace-nowrap">{o.closeDate ? fmtDate(Date.parse(o.closeDate)) : "—"}</td>
                       <td className="px-3 py-3.5">
                         {o.nextMeeting ? (
-                          <Link href={`/ae/meetings/${encodeURIComponent(o.nextMeeting.key)}`} onClick={(e) => e.stopPropagation()} className="flex items-start gap-2 hover:text-[#C94C1E]">
+                          <Link href={`/ae/meetings/${encodeURIComponent(o.nextMeeting.key)}`} onClick={(e) => e.stopPropagation()} className="flex items-start gap-2 hover:text-[#8B2E3A]">
                             <CalendarDays size={15} className="text-slate-400 mt-0.5 shrink-0" />
                             <span><span className="block text-slate-800 whitespace-nowrap">{fmtDate(o.nextMeeting.at)}</span><span className="block text-[12px] text-slate-500 max-w-[150px] truncate">{o.nextMeeting.title}</span></span>
                           </Link>
@@ -321,7 +321,7 @@ export default function OpportunitiesList() {
                         ) : (
                           <span>
                             <span className="block text-[12px] text-slate-500 mb-1">Not connected</span>
-                            <button type="button" onClick={() => setRoomFor(o)} className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[#C94C1E]/50 text-[12px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE] whitespace-nowrap"><Plus size={12} /> Create deal room</button>
+                            <button type="button" onClick={() => setRoomFor(o)} className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[#8B2E3A]/50 text-[12px] font-semibold text-[#8B2E3A] hover:bg-[#FAEFF1] whitespace-nowrap"><Plus size={12} /> Create deal room</button>
                           </span>
                         )}
                       </td>

@@ -87,20 +87,20 @@ export function OneOnOneModal({ actor, members, presetMember, onClose, onSaved }
     onSaved(j.item);
   }
 
-  const field = "w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]/60";
+  const field = "w-full h-10 px-3 rounded-lg border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#8B2E3A]/60";
   return (
     <>
       <div className="fixed inset-0 z-[80] bg-slate-900/40" onClick={onClose} />
       <div className="fixed z-[80] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-32px)] max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between px-6 pt-5">
-          <h3 className="text-[17px] font-bold text-slate-900 inline-flex items-center gap-2"><UserCircle size={18} className="text-[#C94C1E]" />{saved ? "1:1 scheduled" : "Schedule a 1:1"}</h3>
+          <h3 className="text-[17px] font-bold text-slate-900 inline-flex items-center gap-2"><UserCircle size={18} className="text-[#8B2E3A]" />{saved ? "1:1 scheduled" : "Schedule a 1:1"}</h3>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100" aria-label="Close"><X size={17} /></button>
         </div>
         {saved ? (
           <div className="px-6 py-5">
             <p className="text-[13.5px] text-slate-600">{saved.memberName} has been notified in Harvin about your 1:1 on <b className="text-slate-800">{fmt(saved.startAt)}</b>.</p>
             <a href={googleCalendarUrl(saved)} target="_blank" rel="noreferrer"
-              className="mt-4 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold">
+              className="mt-4 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13.5px] font-semibold">
               <CalendarPlus size={15} /> Add to Google Calendar
             </a>
             <p className="mt-2 text-[11.5px] text-slate-400">Opens Google Calendar with {saved.memberEmail} invited, so it appears on both calendars.</p>
@@ -128,12 +128,12 @@ export function OneOnOneModal({ actor, members, presetMember, onClose, onSaved }
             </div>
             <label className="block"><span className="block mb-1 text-[12.5px] font-semibold text-slate-700">Agenda <span className="font-normal text-slate-400">(optional)</span></span>
               <textarea value={agenda} onChange={(e) => setAgenda(e.target.value)} rows={3} placeholder="For example, review last week's calls and Q4 pipeline"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#C94C1E]/60" />
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#8B2E3A]/60" />
             </label>
             {err && <p className="text-[12.5px] text-rose-600">{err}</p>}
             <div className="flex justify-end gap-2 pt-1">
               <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-              <button type="button" onClick={() => void save()} disabled={busy} className="h-10 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-60 inline-flex items-center gap-2">
+              <button type="button" onClick={() => void save()} disabled={busy} className="h-10 px-4 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13.5px] font-semibold disabled:opacity-60 inline-flex items-center gap-2">
                 {busy && <Loader2 size={14} className="animate-spin" />} Schedule 1:1
               </button>
             </div>
@@ -161,7 +161,7 @@ export function OneOnOnesCard({ member, title = "Upcoming 1:1s", openCreate, onC
   }
   return (
     <Card className={className} title={title}
-      action={<button type="button" onClick={() => setOpen(true)} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Schedule</button>}>
+      action={<button type="button" onClick={() => setOpen(true)} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">Schedule</button>}>
       {!loaded ? (
         <div className="h-16 skln rounded-xl" />
       ) : items.length === 0 ? (
@@ -182,7 +182,7 @@ export function OneOnOnesCard({ member, title = "Upcoming 1:1s", openCreate, onC
                 </span>
               ) : (
                 <span className="flex items-center gap-1 shrink-0">
-                  <a href={googleCalendarUrl(o)} target="_blank" rel="noreferrer" title="Add to Google Calendar" className="p-1.5 rounded-lg text-slate-400 hover:text-[#C94C1E] hover:bg-slate-50"><CalendarPlus size={15} /></a>
+                  <a href={googleCalendarUrl(o)} target="_blank" rel="noreferrer" title="Add to Google Calendar" className="p-1.5 rounded-lg text-slate-400 hover:text-[#8B2E3A] hover:bg-slate-50"><CalendarPlus size={15} /></a>
                   <button type="button" onClick={() => setConfirm(o.id)} title="Cancel 1:1" className={cx("p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50")}><X size={15} /></button>
                 </span>
               )}

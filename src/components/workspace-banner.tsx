@@ -45,7 +45,7 @@ export default function WorkspaceBanner() {
   }
 
   return (
-    <div className="sticky top-0 z-40 bg-[#C94C1E] text-white px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
+    <div className="sticky top-0 z-40 bg-[#8B2E3A] text-white px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
       <span className="inline-flex items-center gap-2 text-[12.5px] font-medium">
         <ShieldAlert size={14} />
         {acting.role === "sdr"

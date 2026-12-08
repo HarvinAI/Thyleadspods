@@ -66,19 +66,19 @@ export default function NotificationBell() {
           <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
             <span className="text-[13.5px] font-semibold text-slate-900">Notifications</span>
             {unread > 0 && (
-              <button type="button" onClick={() => void markAll()} className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#C94C1E] hover:underline"><Check size={12} /> Mark all as read</button>
+              <button type="button" onClick={() => void markAll()} className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#8B2E3A] hover:underline"><Check size={12} /> Mark all as read</button>
             )}
           </div>
           <div className="max-h-[360px] overflow-y-auto divide-y divide-slate-100">
             {notes.length === 0 ? (
               <p className="px-4 py-8 text-center text-[13px] text-slate-500">You&apos;re all caught up.</p>
             ) : notes.map((n) => (
-              <div key={n.id} className={`px-4 py-3 ${n.read ? "" : "bg-[#FEF3EE]/50"}`}>
+              <div key={n.id} className={`px-4 py-3 ${n.read ? "" : "bg-[#FAEFF1]/50"}`}>
                 <p className="text-[13px] text-slate-800 leading-snug">{n.message}</p>
                 <div className="mt-1 flex items-center gap-3">
                   <span className="text-[11.5px] text-slate-400">{ago(n.timestamp)}</span>
                   {n.actionUrl && (
-                    <Link href={n.actionUrl} onClick={() => setOpen(false)} className="text-[11.5px] font-semibold text-[#C94C1E] hover:underline">{n.actionLabel || "Open"}</Link>
+                    <Link href={n.actionUrl} onClick={() => setOpen(false)} className="text-[11.5px] font-semibold text-[#8B2E3A] hover:underline">{n.actionLabel || "Open"}</Link>
                   )}
                 </div>
               </div>

@@ -5,7 +5,7 @@ import { Mail } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import type { SdrCampaignStatus, SdrChannel } from "@/lib/enterprise/sdr-demo-campaigns";
 
-export const BRAND = "#C94C1E";
+export const BRAND = "#8B2E3A";
 export const LINKEDIN = "#0A66C2";
 
 export const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -42,7 +42,7 @@ export function ChannelTile({ channel, size = 52, solid = true }: { channel: Sdr
     );
   }
   return (
-    <span className={cx("inline-grid place-items-center rounded-xl shrink-0", solid ? "text-white shadow-sm" : "bg-[#FEF3EE] text-[#C94C1E]")}
+    <span className={cx("inline-grid place-items-center rounded-xl shrink-0", solid ? "text-white shadow-sm" : "bg-[#FAEFF1] text-[#8B2E3A]")}
       style={{ width: size, height: size, ...(solid ? { background: BRAND } : {}) }}>
       <Mail size={Math.round(size * 0.46)} strokeWidth={solid ? 2 : 1.9} />
     </span>

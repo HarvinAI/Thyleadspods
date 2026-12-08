@@ -143,7 +143,7 @@ function Photo({ src, name, size }: { src: string; name: string; size: number })
 function SenderChip({ name }: { name: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full border border-slate-200 bg-white text-[12px] font-medium text-slate-700 max-w-[150px]">
-      <span className="w-[18px] h-[18px] rounded-full grid place-items-center bg-[#FEF3EE] border border-[#FBBA93] text-[9px] font-bold text-[#C94C1E] shrink-0">{(name || "?").charAt(0).toUpperCase()}</span>
+      <span className="w-[18px] h-[18px] rounded-full grid place-items-center bg-[#FAEFF1] border border-[#E7B2B9] text-[9px] font-bold text-[#8B2E3A] shrink-0">{(name || "?").charAt(0).toUpperCase()}</span>
       <span className="truncate">{name}</span>
     </span>
   );
@@ -281,7 +281,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
     const firstMsg = current.messages[0];
     const rows: Array<{ icon: LucideIcon; tone: string; title: string; when: string; at: string }> = [];
     if (inbound) rows.push({ icon: MessageSquareMore, tone: "bg-violet-50 text-violet-600", title: `${current.name.split(" ")[0]} replied to you`, when: ago(inbound.at), at: inbound.at });
-    if (outbound) rows.push({ icon: SendHorizontal, tone: "bg-[#FEF3EE] text-[#C94C1E]", title: `${outbound.id.startsWith("local-") ? "You" : current.sender.name} sent a message`, when: ago(outbound.at), at: outbound.at });
+    if (outbound) rows.push({ icon: SendHorizontal, tone: "bg-[#FAEFF1] text-[#8B2E3A]", title: `${outbound.id.startsWith("local-") ? "You" : current.sender.name} sent a message`, when: ago(outbound.at), at: outbound.at });
     if (firstMsg) rows.push({ icon: Users, tone: "bg-sky-50 text-sky-600", title: `Connected via ${current.sender.name}`, when: ago(firstMsg.at), at: firstMsg.at });
     return rows.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
   }, [current]);
@@ -296,7 +296,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
         </div>
         {current.headline && <p className="mt-3 text-[13px] text-slate-500 leading-snug">{current.headline}</p>}
         <button type="button" onClick={() => openProfile(current)}
-          className="mt-3 w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold">
+          className="mt-3 w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13.5px] font-semibold">
           View LinkedIn profile <ExternalLink size={15} />
         </button>
         <div className="mt-3 inline-block rounded-lg bg-slate-50 px-2.5 py-2">
@@ -354,7 +354,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
             </Popover>
           </div>
           <div className="flex items-center gap-2 mt-3">
-            <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 focus-within:border-[#C94C1E]/60">
+            <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 focus-within:border-[#8B2E3A]/60">
               <Search size={16} className="text-slate-400 shrink-0" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search messages..." className="flex-1 min-w-0 bg-transparent text-[13.5px] placeholder:text-slate-400 focus:outline-none" />
               {q && <button type="button" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700" aria-label="Clear search"><X size={14} /></button>}
@@ -383,7 +383,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
             return (
               <li key={c.id}>
                 <button type="button" onClick={() => { setSelectedId(c.id); setUnreadIds((p) => { const n = new Set(p); n.delete(c.id); return n; }); }}
-                  className={cx("w-full text-left rounded-2xl border transition-colors overflow-hidden", on ? "bg-[#FEF3EE] border-[#F2B79A]" : "bg-white border-slate-200 hover:border-slate-300")}>
+                  className={cx("w-full text-left rounded-2xl border transition-colors overflow-hidden", on ? "bg-[#FAEFF1] border-[#F2B79A]" : "bg-white border-slate-200 hover:border-slate-300")}>
                   <div className="flex gap-3 px-4 pt-4 pb-3">
                     <Photo src={c.avatar} name={c.name} size={44} />
                     <div className="min-w-0 flex-1">
@@ -492,7 +492,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <button type="button" onClick={() => void send()} disabled={!text.trim() || sending}
-                      className={cx("inline-flex items-center gap-2 h-10 px-6 rounded-xl text-white text-[14px] font-semibold transition-colors", text.trim() ? "bg-[#C94C1E] hover:bg-[#A93D18]" : "bg-[#EFA98A] cursor-not-allowed")}>
+                      className={cx("inline-flex items-center gap-2 h-10 px-6 rounded-xl text-white text-[14px] font-semibold transition-colors", text.trim() ? "bg-[#8B2E3A] hover:bg-[#70232E]" : "bg-[#EFA98A] cursor-not-allowed")}>
                       {sending ? <Loader2 size={15} className="animate-spin" /> : <SendHorizontal size={15} />} Send
                     </button>
                     <span className="text-[11.5px] text-slate-400">⌘ + Enter to send</span>

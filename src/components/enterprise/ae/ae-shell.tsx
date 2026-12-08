@@ -92,7 +92,7 @@ function Sidebar() {
               className={cx("relative flex items-center h-12 rounded-xl text-[15.5px] transition-colors",
                 collapsed ? "justify-center px-0" : "gap-3.5 px-4",
                 on ? "bg-[#7A4A3A]/70 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
-              {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#E56B2C]" />}
+              {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#B65463]" />}
               <Icon size={21} strokeWidth={1.6} className="shrink-0" />
               {!collapsed && <span className="truncate">{item.label}</span>}
             </Link>

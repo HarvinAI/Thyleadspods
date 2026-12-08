@@ -403,10 +403,10 @@ export function Tabs({ tabs, value, onChange, className }: { tabs: Array<{ key: 
           key={t.key}
           type="button"
           onClick={() => onChange(t.key)}
-          className={cx("relative pb-3 text-[14px] font-semibold transition-colors", value === t.key ? "text-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}
+          className={cx("relative pb-3 text-[14px] font-semibold transition-colors", value === t.key ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}
         >
           {t.label}
-          {value === t.key && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E] rounded" />}
+          {value === t.key && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A] rounded" />}
         </button>
       ))}
     </div>
@@ -470,9 +470,9 @@ export function Button({ children, variant = "outline", icon: Icon, onClick, cla
 }) {
   const cls = cx(
     "inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-[13.5px] font-semibold transition-colors",
-    variant === "primary" && "bg-[#C94C1E] text-white hover:bg-[#A93D18] shadow-sm",
+    variant === "primary" && "bg-[#8B2E3A] text-white hover:bg-[#70232E] shadow-sm",
     variant === "outline" && "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50",
-    variant === "soft" && "bg-[#FEF3EE] border border-[#FDDECB] text-[#C94C1E] hover:bg-[#FDDECB]/60",
+    variant === "soft" && "bg-[#FAEFF1] border border-[#F2D6DA] text-[#8B2E3A] hover:bg-[#F2D6DA]/60",
     variant === "ghost" && "text-slate-600 hover:bg-slate-100",
     className,
   );
@@ -493,7 +493,7 @@ export function Pagination({ page, pages, onChange, summary }: { page: number; p
         <button type="button" onClick={() => onChange(Math.max(1, page - 1))} className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50"><ChevronLeft size={15} /></button>
         {nums.map((n) => (
           <button key={n} type="button" onClick={() => onChange(n)}
-            className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "border border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE]" : "text-slate-600 hover:bg-slate-50")}>{n}</button>
+            className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "border border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "text-slate-600 hover:bg-slate-50")}>{n}</button>
         ))}
         {pages > 5 && <span className="px-1 text-slate-400">…</span>}
         {pages > 5 && <button type="button" onClick={() => onChange(pages)} className="w-10 h-9 rounded-lg text-[13px] font-semibold text-slate-600 hover:bg-slate-50">{pages}</button>}

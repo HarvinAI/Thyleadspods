@@ -92,9 +92,9 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
       value: totalMembers,
       sub: isEnterprise ? `${totalProjects} territories` : `${totalProjects} projects`,
       icon: Users,
-      accent: "text-[#C94C1E]",
-      bg: "bg-[#FEF3EE]",
-      border: "border-[#FDDECB]",
+      accent: "text-[#8B2E3A]",
+      bg: "bg-[#FAEFF1]",
+      border: "border-[#F2D6DA]",
     },
     {
       label: "Total Targets",

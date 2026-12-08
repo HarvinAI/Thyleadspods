@@ -106,7 +106,7 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
           <div className="inline-flex p-1 rounded-xl border border-slate-200 bg-slate-50">
             {(["ae", "internal"] as DrawerKind[]).map((k) => (
               <button key={k} type="button" onClick={() => switchKind(k)}
-                className={cx("px-4 py-1.5 rounded-lg text-[13px] font-semibold", form.kind === k ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-600 hover:text-slate-900")}>
+                className={cx("px-4 py-1.5 rounded-lg text-[13px] font-semibold", form.kind === k ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-600 hover:text-slate-900")}>
                 {k === "ae" ? "Prospect or client meeting" : "Internal meeting"}
               </button>
             ))}
@@ -211,14 +211,14 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
           <div>
             <FieldLabel optional htmlFor="aem-notes">Notes</FieldLabel>
             <textarea id="aem-notes" value={form.notes} onChange={(e) => set("notes", e.target.value)} rows={3}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10" />
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
           </div>
           {apiError && <p className="text-[13px] text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">{apiError}</p>}
         </div>
         <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
           <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
           <button type="button" onClick={() => void submit()} disabled={saving}
-            className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-60 text-white text-[13.5px] font-semibold shadow-sm">
+            className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-60 text-white text-[13.5px] font-semibold shadow-sm">
             {saving && <Loader2 size={15} className="animate-spin" />} Create meeting
           </button>
         </div>

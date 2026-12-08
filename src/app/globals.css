@@ -8,12 +8,12 @@
   --surface-hover: #f8fafc;
   --border: #e2e8f0;
   --border-subtle: #f1f5f9;
-  --primary: #C94C1E;
-  --primary-light: #FEF3EE;
-  --primary-muted: rgba(104, 0, 255, 0.08);
+  --primary: #8B2E3A;
+  --primary-light: #FAEFF1;
+  --primary-muted: rgba(139, 46, 58, 0.08);
   --secondary: #FF6B00;
   --secondary-light: #fff2e6;
-  --warm-amber-soft: #F6E3D7;
+  --warm-amber-soft: #F2E1E3;
   --warm-ink: #1A1714;
   --warm-ink-soft: #4A433C;
   --warm-muted: #8A7E70;
@@ -24,7 +24,7 @@
 }
 
 html[data-theme="dark"] {
-  --warm-amber-soft: color-mix(in oklab, #C94C1E 24%, #16181d);
+  --warm-amber-soft: color-mix(in oklab, #8B2E3A 24%, #16181d);
   --warm-ink: #eceef2;
   --warm-ink-soft: #c9ced8;
   --warm-muted: #959cab;
@@ -139,7 +139,7 @@ body {
 .tpl-email-preview ol { list-style: decimal; padding-left: 1.4rem; margin: 0.25rem 0; }
 .tpl-email-preview b, .tpl-email-preview strong { font-weight: 700; }
 .reply-editor li { margin: 0.1rem 0; }
-.reply-editor a { color: #C94C1E; text-decoration: underline; }
+.reply-editor a { color: #8B2E3A; text-decoration: underline; }
 .reply-editor b, .reply-editor strong { font-weight: 700; }
 .reply-editor i, .reply-editor em { font-style: italic; }
 .reply-editor u { text-decoration: underline; }
@@ -181,7 +181,7 @@ body {
   100% { opacity: 0; transform: translateY(-2px); }
 }
 .cell-load-bar {
-  background: linear-gradient(90deg, rgba(201, 76, 30, 0.16) 0%, rgba(201, 76, 30, 0.16) 30%, rgba(229, 107, 44, 0.85) 50%, rgba(201, 76, 30, 0.16) 70%, rgba(201, 76, 30, 0.16) 100%);
+  background: linear-gradient(90deg, rgba(139, 46, 58, 0.16) 0%, rgba(139, 46, 58, 0.16) 30%, rgba(229, 107, 44, 0.85) 50%, rgba(139, 46, 58, 0.16) 70%, rgba(139, 46, 58, 0.16) 100%);
   background-size: 250% 100%;
   animation: cellLoadSweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }

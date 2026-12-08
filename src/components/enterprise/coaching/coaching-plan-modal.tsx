@@ -60,7 +60,7 @@ export default function CoachingPlanModal({ actor, members, plan, presetMember, 
     onSaved(res.plan);
   }
 
-  const field = "mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px] bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20";
+  const field = "mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px] bg-white focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20";
 
   return (
     <>
@@ -98,7 +98,7 @@ export default function CoachingPlanModal({ actor, members, plan, presetMember, 
           </div>
           <label className="block text-[12.5px] font-semibold text-slate-700">Goal
             <textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={2} placeholder="Define success, e.g. raise meeting acceptance from 55% to 70%"
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
           </label>
           <div>
             <p className="text-[12.5px] font-semibold text-slate-700">Action steps</p>
@@ -107,7 +107,7 @@ export default function CoachingPlanModal({ actor, members, plan, presetMember, 
                 <li key={i} className="flex items-center gap-2">
                   <span className="w-5 text-[12px] text-slate-400 tabular-nums text-right">{i + 1}.</span>
                   <input value={s.text} onChange={(e) => setSteps((all) => all.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
-                    placeholder="e.g. Shadow 3 discovery calls with a top AE" className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+                    placeholder="e.g. Shadow 3 discovery calls with a top AE" className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
                   <input type="date" value={s.dueAt} onChange={(e) => setSteps((all) => all.map((x, j) => (j === i ? { ...x, dueAt: e.target.value } : x)))}
                     title="Due date (optional)" className="w-[140px] h-9 px-2 rounded-lg border border-slate-200 text-[12.5px] text-slate-600" />
                   <button type="button" onClick={() => setSteps((all) => (all.length > 1 ? all.filter((_, j) => j !== i) : [{ id: "", text: "", dueAt: "" }]))}
@@ -116,7 +116,7 @@ export default function CoachingPlanModal({ actor, members, plan, presetMember, 
               ))}
             </ul>
             <button type="button" onClick={() => setSteps((all) => [...all, { id: "", text: "", dueAt: "" }])}
-              className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#C94C1E] hover:underline"><Plus size={13} /> Add step</button>
+              className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#8B2E3A] hover:underline"><Plus size={13} /> Add step</button>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-[12.5px] font-semibold text-slate-700">Start date
@@ -131,7 +131,7 @@ export default function CoachingPlanModal({ actor, members, plan, presetMember, 
         <div className="px-6 py-4 border-t border-slate-100 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
           <button type="button" onClick={() => void save()} disabled={busy}
-            className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-60">
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13.5px] font-semibold disabled:opacity-60">
             {busy && <Loader2 size={14} className="animate-spin" />}{editing ? "Save changes" : "Create plan"}
           </button>
         </div>

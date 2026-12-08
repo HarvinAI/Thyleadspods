@@ -108,7 +108,7 @@ export default function TwilioSetup({ actor, data, deviceState, identity, onChan
         <div className="bg-white border border-slate-200 rounded-2xl p-5">
           <div className="flex items-center justify-between">
             <p className="text-[15px] font-semibold text-slate-900">Twilio numbers</p>
-            <a href="https://console.twilio.com/us1/develop/phone-numbers/manage/search" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#C94C1E] hover:underline">Get a number in Twilio <ExternalLink size={12} /></a>
+            <a href="https://console.twilio.com/us1/develop/phone-numbers/manage/search" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#8B2E3A] hover:underline">Get a number in Twilio <ExternalLink size={12} /></a>
           </div>
           {numbers.length === 0 ? (
             <p className="mt-3 text-[12.5px] text-slate-500">No numbers on this account yet. Trial accounts can claim one free number in the Twilio console; it then appears here.</p>
@@ -124,7 +124,7 @@ export default function TwilioSetup({ actor, data, deviceState, identity, onChan
                     <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-600"><CheckCircle2 size={14} />Rings this portal</span>
                   ) : data.admin ? (
                     <button type="button" onClick={() => void connect(n.sid)} disabled={!!busy}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50">
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50">
                       {busy === n.sid ? <Loader2 size={12} className="animate-spin" /> : <PhoneForwarded size={12} />}Use for incoming calls
                     </button>
                   ) : <span className="text-[11.5px] text-slate-400">Not routed here</span>}
@@ -153,7 +153,7 @@ export default function TwilioSetup({ actor, data, deviceState, identity, onChan
                 <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" className="h-9 flex-1 min-w-[160px] px-3 rounded-lg border border-slate-200 text-[13px]" />
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Label (optional)" className="h-9 w-40 px-3 rounded-lg border border-slate-200 text-[13px]" />
                 <button type="button" onClick={() => void verify()} disabled={!phone.trim() || busy === "verify"}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50">
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50">
                   {busy === "verify" && <Loader2 size={12} className="animate-spin" />}Send verification call
                 </button>
               </div>

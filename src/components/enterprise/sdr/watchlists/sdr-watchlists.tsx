@@ -12,10 +12,7 @@ import { Kebab, Pager, SortHead, fmtDate, readError, useToast } from "./ui";
 
 type Row = { id: string; name: string; description: string; count: number; listType?: "accounts" | "people"; updatedAt: string | null; createdBy: string; createdByEmail: string; starred: boolean; mine: boolean };
 
-const TILES = [
-  "bg-orange-50 text-orange-600", "bg-violet-50 text-violet-600", "bg-emerald-50 text-emerald-600",
-  "bg-blue-50 text-blue-600", "bg-amber-50 text-amber-600", "bg-rose-50 text-rose-600",
-];
+const TILES = ["bg-[#FAEFF1] text-[#8B2E3A]"];
 
 export function tileFor(id: string): string {
   let h = 0;
@@ -124,7 +121,7 @@ export default function SdrWatchlists() {
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm">
+        <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] shadow-sm">
           <Plus size={17} />New watchlist
         </button>
         </div>
@@ -165,8 +162,8 @@ export default function SdrWatchlists() {
                         {renaming?.id === w.id ? (
                           <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void rename(w.id, renaming.name); }} className="flex items-center gap-2">
                             <input autoFocus value={renaming.name} onChange={(e) => setRenaming({ id: w.id, name: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") setRenaming(null); }}
-                              maxLength={120} className="h-9 w-64 max-w-full px-3 rounded-lg border border-[#C94C1E] text-[14px] focus:outline-none" />
-                            <button type="submit" className="h-9 px-3 rounded-lg bg-[#C94C1E] text-white text-[12.5px] font-semibold">Save</button>
+                              maxLength={120} className="h-9 w-64 max-w-full px-3 rounded-lg border border-[#8B2E3A] text-[14px] focus:outline-none" />
+                            <button type="submit" className="h-9 px-3 rounded-lg bg-[#8B2E3A] text-white text-[12.5px] font-semibold">Save</button>
                             <button type="button" onClick={() => setRenaming(null)} className="h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-600">Cancel</button>
                           </form>
                         ) : (

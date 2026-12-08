@@ -48,7 +48,7 @@ const STATUS: Record<Job["status"], { label: string; cls: string }> = {
 };
 
 function Btn({ children, onClick, busy, tone = "light", disabled, title }: { children: React.ReactNode; onClick: () => void; busy?: boolean; tone?: "light" | "primary" | "danger"; disabled?: boolean; title?: string }) {
-  const cls = tone === "primary" ? "bg-[#C94C1E] hover:bg-[#A93D18] text-white border-transparent" : tone === "danger" ? "bg-white hover:bg-rose-50 text-rose-700 border-rose-200" : "bg-white hover:bg-slate-50 text-slate-700 border-slate-300";
+  const cls = tone === "primary" ? "bg-[#8B2E3A] hover:bg-[#70232E] text-white border-transparent" : tone === "danger" ? "bg-white hover:bg-rose-50 text-rose-700 border-rose-200" : "bg-white hover:bg-slate-50 text-slate-700 border-slate-300";
   return (
     <button type="button" onClick={onClick} disabled={busy || disabled} title={title}
       className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[12.5px] font-semibold disabled:opacity-50 ${cls}`}>
@@ -149,7 +149,7 @@ export default function DataHarvest() {
   return (
     <div className="p-6 space-y-5 max-w-[1280px]">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Database size={18} /></span>
+        <span className="w-10 h-10 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center"><Database size={18} /></span>
         <div className="flex-1 min-w-[260px]">
           <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Data Harvest</h1>
           <p className="text-[12px] text-slate-500">Pulls companies by category from Blitz into the master companies database. Each company costs 1 Blitz record. Each category is searched in {data.slices} slices (company size × sales region), and any slice still over Blitz&apos;s 50,000-per-search limit is split further (industry, founded year, employee count).</p>
@@ -168,7 +168,7 @@ export default function DataHarvest() {
               </button>
             ) : (
               <button type="button" onClick={() => void act("start-all", { action: "start", all: true }, (j) => `Harvest started (${Number(j.started) || 0} categor${Number(j.started) === 1 ? "y" : "ies"}).`)} disabled={!!busy || !anyStartable || !data.keyConfigured}
-                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
+                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] disabled:opacity-60">
                 {busy === "start-all" ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />}Start harvest
               </button>
             )}
@@ -292,7 +292,7 @@ export default function DataHarvest() {
                       {j.lastPageAt && <p className="text-[11.5px] text-slate-400 mt-1">Last page {ago(j.lastPageAt)}</p>}
                     </td>
                     <td className="px-3 py-3">
-                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${j.status === "done" ? "bg-emerald-500" : "bg-[#C94C1E]"}`} style={{ width: `${pct}%` }} /></div>
+                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${j.status === "done" ? "bg-emerald-500" : "bg-[#8B2E3A]"}`} style={{ width: `${pct}%` }} /></div>
                       <p className="text-[12px] text-slate-600 mt-1 tabular-nums">{n(j.fetched)} of {n(goal)} · {pct}% · {n(j.pages)} pages</p>
                       {!isCountry && !cat && slice !== null && j.status !== "done" && <p className="text-[11.5px] text-slate-400 tabular-nums">Slice {Math.min(slice + 1, data.slices)} of {data.slices}</p>}
                       {!isCountry && cat && cat.slices > 0 && (

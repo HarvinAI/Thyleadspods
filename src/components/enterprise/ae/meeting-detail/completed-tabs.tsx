@@ -107,7 +107,7 @@ function NextSteps({ ctx, steps }: { ctx: Ctx; steps: Array<{ title: string; due
               <button type="button" disabled={!!task || busy === s.title} onClick={() => void add(s.title, dueAt)}
                 title={task ? "Task already created" : "Create task"}
                 className={cx("w-5 h-5 rounded border-2 flex items-center justify-center shrink-0",
-                  task ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 hover:border-[#C94C1E]")}>
+                  task ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 hover:border-[#8B2E3A]")}>
                 {busy === s.title ? <Loader2 size={11} className="animate-spin text-slate-500" /> : task ? <CheckCircle2 size={12} /> : null}
               </button>
               <span className={cx("flex-1 text-slate-700", done && "line-through text-slate-400")}>{s.title}</span>
@@ -129,7 +129,7 @@ function NextSteps({ ctx, steps }: { ctx: Ctx; steps: Array<{ title: string; due
           <Btn onClick={() => setAdding(false)}>Cancel</Btn>
         </div>
       ) : (
-        <button type="button" onClick={() => setAdding(true)} className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#C94C1E] hover:underline"><Plus size={14} /> Add task</button>
+        <button type="button" onClick={() => setAdding(true)} className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#8B2E3A] hover:underline"><Plus size={14} /> Add task</button>
       )}
       <p className="mt-2 text-[11.5px] text-slate-400">Checking a step adds it to your Tasks list.</p>
     </div>
@@ -345,7 +345,7 @@ export function TasksTab({ ctx }: { ctx: Ctx }) {
                 return (
                   <tr key={t.id}>
                     <td className="px-5 py-3">
-                      <input type="checkbox" checked={t.status === "done"} disabled={busy === t.id} onChange={() => void toggle(t)} className="w-4 h-4 accent-[#C94C1E]" />
+                      <input type="checkbox" checked={t.status === "done"} disabled={busy === t.id} onChange={() => void toggle(t)} className="w-4 h-4 accent-[#8B2E3A]" />
                     </td>
                     <td className="px-3 py-3">
                       <p className={cx("font-semibold text-slate-900", t.status === "done" && "line-through text-slate-400")}>{t.title}</p>
@@ -400,7 +400,7 @@ export function OpportunityTab({ ctx }: { ctx: Ctx }) {
     if (!o) return <p className="py-10 text-center text-[13px] text-slate-500">{linked.error || "The linked opportunity couldn't be found."}</p>;
     return (
       <Panel icon={<Target size={18} />} tone="orange" title="Linked opportunity"
-        action={<Link href={`/ae/opportunities/${encodeURIComponent(o.id)}`} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[13px] font-semibold bg-[#C94C1E] hover:bg-[#A93D18] text-white">Open opportunity <ArrowRight size={15} /></Link>}>
+        action={<Link href={`/ae/opportunities/${encodeURIComponent(o.id)}`} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[13px] font-semibold bg-[#8B2E3A] hover:bg-[#70232E] text-white">Open opportunity <ArrowRight size={15} /></Link>}>
         <div className="grid grid-cols-2 @min-[900px]:grid-cols-4 gap-4">
           <div><p className="text-[12px] text-slate-500">Opportunity</p><p className="text-[15px] font-bold text-slate-900">{o.name}</p><p className="text-[12.5px] text-slate-500">{o.company}</p></div>
           <div><p className="text-[12px] text-slate-500">Stage</p><div className="mt-1"><StageBadge stage={o.stage} /></div></div>

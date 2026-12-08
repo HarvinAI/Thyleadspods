@@ -302,7 +302,7 @@ export default function SdrMeetings() {
   function linkCell(m: Meeting, status: StatusLabel) {
     const b = bucketOf(status);
     if (b === "cancelled") {
-      return <button type="button" onClick={() => openDrawer("reschedule", m)} className="h-8 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:border-[#C94C1E] hover:text-[#C94C1E]">Reschedule</button>;
+      return <button type="button" onClick={() => openDrawer("reschedule", m)} className="h-8 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:border-[#8B2E3A] hover:text-[#8B2E3A]">Reschedule</button>;
     }
     if (b === "upcoming" && m.link) {
       return (
@@ -332,7 +332,7 @@ export default function SdrMeetings() {
           <p className="text-[15px] text-slate-500 mt-1">Schedule, track and manage meetings as they move into your pipeline.</p>
         </div>
         <button type="button" onClick={() => openDrawer("create", null)}
-          className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm">
+          className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-[#8B2E3A] text-white text-[15px] font-semibold hover:bg-[#70232E] shadow-sm">
           <Plus size={19} strokeWidth={2.4} />Schedule a Meeting
         </button>
       </div>
@@ -360,9 +360,9 @@ export default function SdrMeetings() {
           <div className="flex items-center gap-7 overflow-x-auto">
             {TABS.map((t) => (
               <button key={t.key} type="button" onClick={() => setTab(t.key)}
-                className={cx("relative py-3.5 text-[14px] font-semibold whitespace-nowrap transition-colors", tab === t.key ? "text-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}>
+                className={cx("relative py-3.5 text-[14px] font-semibold whitespace-nowrap transition-colors", tab === t.key ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
                 {t.label} ({t.n})
-                {tab === t.key && <span className="absolute left-0 right-0 -bottom-px h-[2.5px] bg-[#C94C1E] rounded" />}
+                {tab === t.key && <span className="absolute left-0 right-0 -bottom-px h-[2.5px] bg-[#8B2E3A] rounded" />}
               </button>
             ))}
           </div>
@@ -371,8 +371,8 @@ export default function SdrMeetings() {
             <div ref={filterRef} className="relative">
               <button type="button" onClick={() => { setDraft(filters); setFilterOpen((o) => !o); }}
                 className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-[13.5px] font-semibold",
-                  activeFilters ? "border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 text-slate-700 bg-white hover:bg-slate-50")}>
-                <Filter size={15} />Filters{activeFilters > 0 && <span className="ml-0.5 min-w-5 h-5 px-1 rounded-full bg-[#C94C1E] text-white text-[11px] grid place-items-center">{activeFilters}</span>}
+                  activeFilters ? "border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 text-slate-700 bg-white hover:bg-slate-50")}>
+                <Filter size={15} />Filters{activeFilters > 0 && <span className="ml-0.5 min-w-5 h-5 px-1 rounded-full bg-[#8B2E3A] text-white text-[11px] grid place-items-center">{activeFilters}</span>}
               </button>
               {filterOpen && (
                 <div className="absolute right-0 top-full mt-2 z-40 w-[320px] bg-white border border-slate-200 rounded-2xl shadow-xl p-4">
@@ -396,7 +396,7 @@ export default function SdrMeetings() {
                   ))}
                   <div className="flex justify-end gap-2 pt-1">
                     <button type="button" onClick={() => setFilterOpen(false)} className="h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-                    <button type="button" onClick={() => { setFilters(draft); setFilterOpen(false); }} className="h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18]">Apply</button>
+                    <button type="button" onClick={() => { setFilters(draft); setFilterOpen(false); }} className="h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E]">Apply</button>
                   </div>
                 </div>
               )}
@@ -412,7 +412,7 @@ export default function SdrMeetings() {
                 <button type="button" aria-label="Remove filter" onClick={() => setFilters((f) => ({ ...f, [k]: "" }))} className="text-slate-400 hover:text-slate-700"><XCircle size={14} /></button>
               </span>
             ))}
-            <button type="button" onClick={() => setFilters(NO_FILTERS)} className="text-[12px] font-semibold text-[#C94C1E] hover:underline">Clear filters</button>
+            <button type="button" onClick={() => setFilters(NO_FILTERS)} className="text-[12px] font-semibold text-[#8B2E3A] hover:underline">Clear filters</button>
           </div>
         )}
 
@@ -439,7 +439,7 @@ export default function SdrMeetings() {
                 <tr><td colSpan={9} className="px-3 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No meetings yet</p>
                   <p className="text-[13px] text-slate-500 mt-1">Meetings you book with prospects will appear here.</p>
-                  <button type="button" onClick={() => openDrawer("create", null)} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Schedule a meeting</button>
+                  <button type="button" onClick={() => openDrawer("create", null)} className="mt-3 text-[13px] font-semibold text-[#8B2E3A] hover:text-[#70232E]">Schedule a meeting</button>
                 </td></tr>
               )}
               {!loading && shown.length === 0 && all.length > 0 && (
@@ -450,7 +450,7 @@ export default function SdrMeetings() {
               )}
               {!loading && shown.map(({ m, status }) => (
                 <tr key={m.key} id={`sdr-meeting-${m.key}`}
-                  className={cx("align-middle transition-colors", highlight === m.key ? "bg-orange-50 ring-2 ring-inset ring-[#C94C1E]/40" : "hover:bg-slate-50/60", busyKey === m.key && "opacity-60")}>
+                  className={cx("align-middle transition-colors", highlight === m.key ? "bg-orange-50 ring-2 ring-inset ring-[#8B2E3A]/40" : "hover:bg-slate-50/60", busyKey === m.key && "opacity-60")}>
                   <td className="px-3 py-3 whitespace-nowrap">
                     <p className="text-slate-800">{fmtDate(m.at)}</p>
                     <p className="text-slate-500">{fmtTime(m.at)}</p>
@@ -523,7 +523,7 @@ export default function SdrMeetings() {
                 <button type="button" onClick={() => join(viewing)} className="h-10 px-4 rounded-xl border border-blue-200 text-[13.5px] font-semibold text-blue-600 hover:bg-blue-50 inline-flex items-center gap-1.5"><Link2 size={15} />Join</button>
               )}
               <button type="button" onClick={() => { const m = viewing; setViewing(null); openDrawer("reschedule", m); }} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5"><CalendarCheck size={15} />Reschedule</button>
-              <button type="button" onClick={() => { const m = viewing; setViewing(null); openDrawer("edit", m); }} className="h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] inline-flex items-center gap-1.5"><Pencil size={15} />Edit</button>
+              <button type="button" onClick={() => { const m = viewing; setViewing(null); openDrawer("edit", m); }} className="h-10 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] inline-flex items-center gap-1.5"><Pencil size={15} />Edit</button>
             </div>
           </div>
         </Modal>

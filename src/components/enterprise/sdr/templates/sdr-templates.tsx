@@ -64,10 +64,10 @@ function SideItem({ icon: Icon, label, count, active, onClick }: { icon: LucideI
   return (
     <button type="button" onClick={onClick}
       className={cx("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13.5px] text-left",
-        active ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-700 hover:bg-slate-50")}>
-      <Icon size={16} className={active ? "text-[#C94C1E]" : "text-slate-500"} />
+        active ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-700 hover:bg-slate-50")}>
+      <Icon size={16} className={active ? "text-[#8B2E3A]" : "text-slate-500"} />
       <span className="flex-1 truncate">{label}</span>
-      {count !== undefined && <span className={cx("text-[12px] tabular-nums", active ? "text-[#C94C1E]" : "text-slate-500")}>{count}</span>}
+      {count !== undefined && <span className={cx("text-[12px] tabular-nums", active ? "text-[#8B2E3A]" : "text-slate-500")}>{count}</span>}
     </button>
   );
 }
@@ -88,7 +88,7 @@ function Dropdown({ icon: Icon, value, options, onChange, className }: { icon?: 
           {options.map((o) => (
             <button key={o} type="button" onClick={() => { onChange(o); close(); }}
               className={cx("w-full flex items-center justify-between gap-3 px-3.5 py-2 text-left text-[13px] hover:bg-slate-50", value === o || value.endsWith(`: ${o}`) ? "font-semibold text-slate-900" : "text-slate-700")}>
-              <span className="truncate">{o}</span>{(value === o || value.endsWith(`: ${o}`)) && <Check size={14} className="text-[#C94C1E] shrink-0" />}
+              <span className="truncate">{o}</span>{(value === o || value.endsWith(`: ${o}`)) && <Check size={14} className="text-[#8B2E3A] shrink-0" />}
             </button>
           ))}
         </div>
@@ -177,8 +177,8 @@ function Preview({ t, onClose, onAction }: { t: Row; onClose: () => void; onActi
         <button type="button" onClick={() => { onClose(); onAction(t, "duplicate"); }} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50"><Copy size={15} />Duplicate</button>
         <button type="button" onClick={() => { onClose(); onAction(t, "edit"); }} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={15} />Edit</button>
         {t.channel === "call"
-          ? <button type="button" onClick={() => onAction(t, "copy")} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18]"><FileText size={15} />Copy script</button>
-          : <button type="button" onClick={() => { onClose(); onAction(t, "use"); }} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18]"><Rocket size={15} />Use in campaign</button>}
+          ? <button type="button" onClick={() => onAction(t, "copy")} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E]"><FileText size={15} />Copy script</button>
+          : <button type="button" onClick={() => { onClose(); onAction(t, "use"); }} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E]"><Rocket size={15} />Use in campaign</button>}
       </div>
     </Modal>
   );
@@ -387,7 +387,7 @@ export default function SdrTemplates() {
           if (!projects.length) { notify("No workspace is assigned to you yet. Ask your SDR head to assign one.", "err"); return; }
           setEditor({ draft: blankDraft(), title: "Create template", save: "Create template" });
         }}
-          className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm">
+          className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] shadow-sm">
           <Plus size={17} />Create template
         </button>
       </div>
@@ -395,9 +395,9 @@ export default function SdrTemplates() {
       <div className="flex items-center gap-8 border-b border-slate-200 mb-5">
         {([["email", "Email"], ["linkedin", "LinkedIn"], ["call", "Cold call"]] as Array<[TemplateChannel, string]>).map(([k, l]) => (
           <button key={k} type="button" onClick={() => { setChannelTab(k); setCategory(""); setSelected(new Set()); setSegment("All segments"); setPersona("All personas"); }}
-            className={cx("relative pb-3 text-[14.5px] font-semibold transition-colors", channelTab === k ? "text-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}>
+            className={cx("relative pb-3 text-[14.5px] font-semibold transition-colors", channelTab === k ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
             {l}
-            {channelTab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E] rounded" />}
+            {channelTab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A] rounded" />}
           </button>
         ))}
       </div>
@@ -465,8 +465,8 @@ export default function SdrTemplates() {
           </div>
 
           {selectedRows.length > 0 && (
-            <div className="flex items-center gap-3 flex-wrap mb-3 px-4 py-2.5 rounded-xl border border-[#FDDECB] bg-[#FEF3EE] text-[13px]">
-              <span className="font-semibold text-[#C94C1E]">{selectedRows.length} selected</span>
+            <div className="flex items-center gap-3 flex-wrap mb-3 px-4 py-2.5 rounded-xl border border-[#F2D6DA] bg-[#FAEFF1] text-[13px]">
+              <span className="font-semibold text-[#8B2E3A]">{selectedRows.length} selected</span>
               <button type="button" onClick={() => void bulk("duplicate")} className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-slate-900"><Copy size={14} />Duplicate</button>
               <button type="button" onClick={() => void bulk("archive")} className="inline-flex items-center gap-1.5 font-semibold text-rose-600 hover:text-rose-700"><Archive size={14} />Archive</button>
               <div className="flex-1" />
@@ -480,8 +480,8 @@ export default function SdrTemplates() {
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
               <p className="text-[14px] font-semibold text-slate-700">{channelRows.length === 0 ? `No ${channelTab === "call" ? "cold call" : channelTab === "linkedin" ? "LinkedIn" : "email"} templates yet.` : "No templates match your filters."}</p>
               {channelRows.length === 0
-                ? <button type="button" onClick={() => projects.length ? setEditor({ draft: blankDraft(), title: "Create template", save: "Create template" }) : notify("No workspace is assigned to you yet.", "err")} className="mt-2 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Create template</button>
-                : <button type="button" onClick={resetFilters} className="mt-2 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Clear filters</button>}
+                ? <button type="button" onClick={() => projects.length ? setEditor({ draft: blankDraft(), title: "Create template", save: "Create template" }) : notify("No workspace is assigned to you yet.", "err")} className="mt-2 text-[13px] font-semibold text-[#8B2E3A] hover:text-[#70232E]">Create template</button>
+                : <button type="button" onClick={resetFilters} className="mt-2 text-[13px] font-semibold text-[#8B2E3A] hover:text-[#70232E]">Clear filters</button>}
             </div>
           ) : view === "grid" ? (
             <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1100px]:grid-cols-3 gap-4">
@@ -493,7 +493,7 @@ export default function SdrTemplates() {
                 <thead>
                   <tr className="text-left text-[12.5px] font-semibold text-slate-600 border-b border-slate-200">
                     <th className="pl-4 pr-2 py-3 w-10">
-                      <input type="checkbox" aria-label="Select all" checked={allChecked} onChange={() => setSelected(allChecked ? new Set() : new Set(filtered.map((t) => t.id)))} className="w-4 h-4 rounded border-slate-300 accent-[#C94C1E]" />
+                      <input type="checkbox" aria-label="Select all" checked={allChecked} onChange={() => setSelected(allChecked ? new Set() : new Set(filtered.map((t) => t.id)))} className="w-4 h-4 rounded border-slate-300 accent-[#8B2E3A]" />
                     </th>
                     {["Name", "Channel", "Category", "Persona", "Used", "Status", "Last updated", "Actions"].map((h) => <th key={h} className="px-3 py-3 whitespace-nowrap">{h}</th>)}
                   </tr>
@@ -532,7 +532,7 @@ function GroupRows({ group, groupBy, items, selected, onToggle, onOpen, onAction
       {items.map((t) => (
         <tr key={t.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60 cursor-pointer" onClick={() => onOpen(t)}>
           <td className="pl-4 pr-2 py-3" onClick={(e) => e.stopPropagation()}>
-            <input type="checkbox" aria-label={`Select ${t.name}`} checked={selected.has(t.id)} onChange={() => onToggle(t.id)} className="w-4 h-4 rounded border-slate-300 accent-[#C94C1E]" />
+            <input type="checkbox" aria-label={`Select ${t.name}`} checked={selected.has(t.id)} onChange={() => onToggle(t.id)} className="w-4 h-4 rounded border-slate-300 accent-[#8B2E3A]" />
           </td>
           <td className="px-3 py-3 min-w-[240px] max-w-[380px]">
             <p className="text-[13.5px] font-semibold text-slate-900 truncate flex items-center gap-1.5">

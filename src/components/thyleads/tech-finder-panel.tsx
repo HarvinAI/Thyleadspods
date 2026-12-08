@@ -58,7 +58,7 @@ export default function TechFinderPanel({ actor }: { actor: string }) {
   if (!s) {
     return (
       <section className={`rounded-xl border px-4 py-3.5 flex items-start gap-3 ${err ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-white"}`}>
-        <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Cpu size={16} /></span>
+        <span className="w-9 h-9 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0"><Cpu size={16} /></span>
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-bold text-slate-900">Tech &amp; keyword finder</p>
           {err ? (
@@ -93,7 +93,7 @@ export default function TechFinderPanel({ actor }: { actor: string }) {
   return (
     <section className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 space-y-3">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Cpu size={16} /></span>
+        <span className="w-9 h-9 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0"><Cpu size={16} /></span>
         <div className="flex-1 min-w-[260px]">
           <p className="text-[14px] font-bold text-slate-900">Tech &amp; keyword finder</p>
           <p className="text-[12px] text-slate-500">Reads each harvested company&apos;s homepage once and saves its technologies (<b>tech</b>), its self-description (<b>site</b>: title, meta, headings, menu, structured data) and up to 15 keywords for what it does (<b>keywords</b>), weighted so phrases every company uses count for little. Free: no Blitz records, credits or AI. New companies are picked up automatically while it&apos;s running; companies scanned before keywords existed are read once more. It waits whenever a Data Building list is scanning, so live lists come first.</p>
@@ -120,7 +120,7 @@ export default function TechFinderPanel({ actor }: { actor: string }) {
             </button>
           ) : (
             <button type="button" onClick={() => void act("start", { concurrency })} disabled={!!busy || !s.enabled}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold disabled:opacity-50">
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[12.5px] font-semibold disabled:opacity-50">
               {busy === "start" ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}{st.status === "paused" ? "Resume tech finder" : "Start tech finder"}
             </button>
           )}

@@ -115,7 +115,7 @@ export function ViewTabs<T extends string>({ value, onChange, tabs }: { value: T
 export function DbStat({ label, value, active, onClick, tone = "text-slate-900" }: { label: string; value: number | undefined; active: boolean; onClick: () => void; tone?: string }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={cx("w-[260px] max-w-full text-left bg-white rounded-2xl border px-5 py-3.5 transition-colors", active ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : "border-slate-200/80 hover:border-slate-300")}>
+      className={cx("w-[260px] max-w-full text-left bg-white rounded-2xl border px-5 py-3.5 transition-colors", active ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/10" : "border-slate-200/80 hover:border-slate-300")}>
       <span className="block text-[13px] text-slate-500">{label}</span>
       <span className={cx("block text-[26px] font-bold leading-none mt-1.5 tabular-nums", tone)}>{value == null ? "…" : value.toLocaleString()}</span>
     </button>
@@ -163,7 +163,7 @@ export function MetricCell({ value, numeric, retry }: { value?: string; numeric?
         Not available
         {retry && <button type="button" onClick={async (e) => { e.stopPropagation(); setBusy(true); if (!(await retry())) setBusy(false); }}
           title="Search for this value again. Credits are used only if it's found."
-          className="underline underline-offset-2 text-slate-500 hover:text-[#C94C1E]">Retry</button>}
+          className="underline underline-offset-2 text-slate-500 hover:text-[#8B2E3A]">Retry</button>}
       </span>
     );
   }
@@ -176,7 +176,7 @@ function ExportAccountsModal({ total, selected, onExport, onClose }: { total: nu
   const count = scope === "selected" ? selected : total;
   const radio = (v: typeof scope, label: string, disabled = false) => (
     <label className={cx("flex items-center gap-3 text-[14px] cursor-pointer", disabled ? "text-slate-300 cursor-not-allowed" : "text-slate-700")}>
-      <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[#C94C1E]" />{label}
+      <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[#8B2E3A]" />{label}
     </label>
   );
   async function go() {
@@ -187,7 +187,7 @@ function ExportAccountsModal({ total, selected, onExport, onClose }: { total: nu
   }
   return (
     <Modal title="Export accounts" onClose={onClose} width={520}
-      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#C94C1E]">Up to {count.toLocaleString()} credit{count === 1 ? "" : "s"} + leads</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={() => void go()}>Export</PrimaryBtn></>}>
+      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#8B2E3A]">Up to {count.toLocaleString()} credit{count === 1 ? "" : "s"} + leads</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={() => void go()}>Export</PrimaryBtn></>}>
       <div className="space-y-5">
         <div className="space-y-2.5">
           <p className="text-[14px] font-bold text-slate-900">Accounts</p>
@@ -434,7 +434,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
                   const inTal = r.state === "active";
                   const hq = r.hq || r.location || (show("country") ? "" : r.country);
                   return (
-                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer", on ? "bg-[#FFF8F4]" : "hover:bg-slate-50")}>
+                    <tr key={key(r)} onClick={() => ctx.openAccount(r)} className={cx("group cursor-pointer", on ? "bg-[#FCF6F7]" : "hover:bg-slate-50")}>
                       <td className={stickyTd(0, on)}><Checkbox label={`Select ${r.name}`} checked={on} onChange={() => setChecked((m) => { const n = new Map(m); if (on) n.delete(key(r)); else n.set(key(r), r); return n; })} /></td>
                       <td className={stickyTd(1, on)} style={cw.colStyle("name")}>
                         <span className="flex items-center gap-2.5 min-w-0">

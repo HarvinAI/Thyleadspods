@@ -228,12 +228,12 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
         <div className="flex items-center gap-4 min-w-0">
-          <span className="w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Radar size={26} strokeWidth={1.8} /></span>
+          <span className="w-14 h-14 rounded-2xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center shrink-0"><Radar size={26} strokeWidth={1.8} /></span>
           <div className="min-w-0">
             <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">{ae ? "Live signals" : "Account Intelligence"}</h1>
             <p className="text-[15px] text-slate-500 mt-1">{ae ? "Accounts scored on live buying signals: funding, hiring, expansion, M&A and layoffs." : "Track buying signals across your accounts and act while they're still timely."}</p>
             {(fDomain || fCompany) && (
-              <span className="mt-2.5 inline-flex items-center gap-2 h-8 pl-3 pr-1.5 rounded-lg bg-[#FEF3EE] border border-[#FDDECB] text-[13px] font-medium text-[#C94C1E]">
+              <span className="mt-2.5 inline-flex items-center gap-2 h-8 pl-3 pr-1.5 rounded-lg bg-[#FAEFF1] border border-[#F2D6DA] text-[13px] font-medium text-[#8B2E3A]">
                 Showing signals for {fCompany || fDomain}
                 {onClearFilter && <button type="button" onClick={onClearFilter} aria-label="Show all signals" className="w-6 h-6 grid place-items-center rounded-md hover:bg-white"><X size={14} /></button>}
               </span>
@@ -266,7 +266,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
       <div className="grid grid-cols-2 @min-[820px]:grid-cols-3 @min-[1100px]:grid-cols-6 gap-4 mb-5">
         {cards.map((c) => (
           <button key={c.key} type="button" onClick={() => { chooseTab(c.key); tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
-            className={cx("@container flex items-center gap-4 bg-white rounded-2xl border px-4 py-4 text-left hover:border-slate-300 transition-colors min-w-0", tab === c.key ? "border-[#F3B79B]" : "border-slate-200/80")}>
+            className={cx("@container flex items-center gap-4 bg-white rounded-2xl border px-4 py-4 text-left hover:border-slate-300 transition-colors min-w-0", tab === c.key ? "border-[#E3AEB5]" : "border-slate-200/80")}>
             <span className={cx("grid w-11 h-11 rounded-xl place-items-center shrink-0", c.tone)}><c.icon size={21} strokeWidth={1.8} /></span>
             <span className="min-w-0">
               <span className="block text-[13.5px] text-slate-600 truncate">{c.label}</span>
@@ -300,7 +300,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                       <div key={`${n.ref}-${k}`} className="flex items-center gap-3.5 rounded-xl border border-slate-200/80 px-4 py-3">
                         <Logo domain={n.domain} name={n.company} size={36} rounded="rounded-lg" />
                         <button type="button" onClick={() => void openDetail(n.ref)} className="min-w-0 flex-1 text-left group">
-                          <span className="flex items-center gap-2 text-[14.5px] font-semibold text-slate-900 group-hover:text-[#C94C1E]">
+                          <span className="flex items-center gap-2 text-[14.5px] font-semibold text-slate-900 group-hover:text-[#8B2E3A]">
                             <span className="truncate">{n.company}</span>
                             {detailLoading === n.ref && <Loader2 size={13} className="animate-spin text-slate-400 shrink-0" />}
                           </span>
@@ -323,7 +323,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
           <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3 border-b border-slate-100">
             <h2 className="text-[19px] font-bold text-slate-900">News Mix</h2>
             <div className="relative">
-              <button type="button" onClick={() => setMixOpen((o) => !o)} className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium", mixCat ? "border-[#C94C1E] text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+              <button type="button" onClick={() => setMixOpen((o) => !o)} className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium", mixCat ? "border-[#8B2E3A] text-[#8B2E3A]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
                 {mixCat ? GROUP_LABEL[mixCat] : "Filter"}<ChevronDown size={14} />
               </button>
               <Popover open={mixOpen} onClose={() => setMixOpen(false)} className="right-0 w-52 py-1">
@@ -380,15 +380,15 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
         <div className="flex flex-wrap items-center gap-2.5 px-4 pt-4 pb-3">
           {tabs.map((t) => (
             <button key={t.key} type="button" onClick={() => chooseTab(t.key)}
-              className={cx("h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === t.key ? "border-[#F3B79B] bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+              className={cx("h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === t.key ? "border-[#E3AEB5] bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
               {t.label} ({t.count.toLocaleString("en-US")})
             </button>
           ))}
           <span className="hidden @min-[1060px]:block w-px h-6 bg-slate-200 mx-1" />
-          <button type="button" onClick={() => chooseTab("starred")} className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === "starred" ? "border-[#F3B79B] bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+          <button type="button" onClick={() => chooseTab("starred")} className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === "starred" ? "border-[#E3AEB5] bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
             <Star size={15} />Starred ({(s?.starred ?? 0).toLocaleString("en-US")})
           </button>
-          <button type="button" onClick={() => chooseTab("none")} className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === "none" ? "border-[#F3B79B] bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+          <button type="button" onClick={() => chooseTab("none")} className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === "none" ? "border-[#E3AEB5] bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
             <Unplug size={15} />No Signals ({(s?.none ?? 0).toLocaleString("en-US")})
           </button>
           <div className="flex items-center gap-2.5 flex-1 min-w-[260px]">
@@ -397,7 +397,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search accounts, domains or keywords" className="flex-1 min-w-0 bg-transparent text-[13px] focus:outline-none" />
             </label>
             <div className="relative">
-              <button type="button" onClick={() => setFiltersOpen((o) => !o)} className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border bg-white text-[13.5px] font-semibold", filterCount ? "border-[#C94C1E] text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+              <button type="button" onClick={() => setFiltersOpen((o) => !o)} className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border bg-white text-[13.5px] font-semibold", filterCount ? "border-[#8B2E3A] text-[#8B2E3A]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
                 <Filter size={15} />Filters{filterCount ? ` (${filterCount})` : ""}
               </button>
               <Popover open={filtersOpen} onClose={() => setFiltersOpen(false)} className="right-0 w-72 p-4 space-y-3">
@@ -409,17 +409,17 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                   <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Location</p>
                   <SelectPill options={[ALL_L, ...facets.locations]} value={location} onChange={(v) => setLocation(v)} />
                 </div>
-                <button type="button" onClick={() => { setIndustry(ALL_I); setLocation(ALL_L); }} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Reset filters</button>
+                <button type="button" onClick={() => { setIndustry(ALL_I); setLocation(ALL_L); }} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">Reset filters</button>
               </Popover>
             </div>
           </div>
         </div>
 
         {selected.size > 0 && (
-          <div className="flex flex-wrap items-center gap-3 mx-4 mb-3 px-4 py-2.5 rounded-xl bg-[#FEF3EE] border border-[#FDDECB] text-[13px]">
-            <span className="font-semibold text-[#A93D18]">{selected.size} selected</span>
-            {!ae && <button type="button" onClick={() => openAdd(Array.from(selected.values()))} className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-[#C94C1E]"><ListPlus size={15} />Add to watchlist</button>}
-            <button type="button" onClick={() => void starSelected()} className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-[#C94C1E]"><Star size={15} />Star</button>
+          <div className="flex flex-wrap items-center gap-3 mx-4 mb-3 px-4 py-2.5 rounded-xl bg-[#FAEFF1] border border-[#F2D6DA] text-[13px]">
+            <span className="font-semibold text-[#70232E]">{selected.size} selected</span>
+            {!ae && <button type="button" onClick={() => openAdd(Array.from(selected.values()))} className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-[#8B2E3A]"><ListPlus size={15} />Add to watchlist</button>}
+            <button type="button" onClick={() => void starSelected()} className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-[#8B2E3A]"><Star size={15} />Star</button>
             <button type="button" onClick={() => setSelected(new Map())} className="ml-auto font-semibold text-slate-500 hover:text-slate-800">Clear</button>
           </div>
         )}
@@ -452,13 +452,13 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                 const shown = r.cats.slice(0, 3);
                 const more = r.cats.length - shown.length;
                 return (
-                  <tr key={r.ref} className={cx(on ? "bg-[#C94C1E]/[0.07] hover:bg-[#C94C1E]/[0.1]" : "hover:bg-slate-50/70")}>
+                  <tr key={r.ref} className={cx(on ? "bg-[#8B2E3A]/[0.07] hover:bg-[#8B2E3A]/[0.1]" : "hover:bg-slate-50/70")}>
                     <td className="pl-5 pr-2 py-2.5"><Checkbox checked={on} onChange={() => toggleOne(r)} label={`Select ${r.company}`} /></td>
                     <td className="px-3 py-2.5">
                       <button type="button" onClick={() => void openDetail(r.ref)} className="inline-flex items-center gap-3 min-w-0 max-w-[220px] text-left group">
                         <Logo domain={r.domain} name={r.company} size={34} rounded="rounded-lg" />
                         <span className="min-w-0">
-                          <span className="flex items-center gap-1 font-semibold text-slate-900 truncate group-hover:text-[#C94C1E]">{r.company}{r.starred && <Star size={12} className="text-amber-400 fill-amber-400 shrink-0" />}{detailLoading === r.ref && <Loader2 size={12} className="animate-spin text-slate-400 shrink-0" />}</span>
+                          <span className="flex items-center gap-1 font-semibold text-slate-900 truncate group-hover:text-[#8B2E3A]">{r.company}{r.starred && <Star size={12} className="text-amber-400 fill-amber-400 shrink-0" />}{detailLoading === r.ref && <Loader2 size={12} className="animate-spin text-slate-400 shrink-0" />}</span>
                           <span className="block text-[12px] text-slate-500 truncate">{r.domain}</span>
                         </span>
                       </button>
@@ -482,7 +482,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                       {r.recent ? (
                         <>
                           {r.recent.url
-                            ? <a href={r.recent.url} target="_blank" rel="noopener noreferrer" className="block text-[13.5px] text-slate-800 truncate hover:text-[#C94C1E]" title={r.recent.title}>{r.recent.title}</a>
+                            ? <a href={r.recent.url} target="_blank" rel="noopener noreferrer" className="block text-[13.5px] text-slate-800 truncate hover:text-[#8B2E3A]" title={r.recent.title}>{r.recent.title}</a>
                             : <span className="block text-[13.5px] text-slate-800 truncate" title={r.recent.title}>{r.recent.title}</span>}
                           <span className="block text-[12px] text-slate-500">{ago(r.recent.at)}</span>
                         </>
@@ -560,7 +560,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                 <button type="button" onClick={() => { const a = detail.account; setDetail(null); if (demo) { toast(false, "These are sample accounts. You can add your own accounts to watchlists."); return; } setAddRefs({ refs: [a.ref], label: a.company }); }}
                   className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-amber-300 text-[13.5px] font-semibold text-amber-600 hover:bg-amber-50"><Star size={15} />Add to watchlist</button>
               ) : <span />}
-              <Link href={acctHref(detail.account)} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#B04318]">Open account page<ExternalLink size={15} /></Link>
+              <Link href={acctHref(detail.account)} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#7A2833]">Open account page<ExternalLink size={15} /></Link>
             </div>
           </div>
         </div>

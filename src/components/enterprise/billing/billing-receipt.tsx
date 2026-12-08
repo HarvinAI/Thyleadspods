@@ -71,7 +71,7 @@ export default function BillingReceipt({ id }: { id: string }) {
         </div>
 
         <article className="invoice-sheet theme-static relative bg-white text-[#111] rounded-xl border border-slate-200 shadow-sm overflow-hidden print:border-0 print:shadow-none print:rounded-none">
-          <div className="h-1.5 bg-[#C94C1E]" />
+          <div className="h-1.5 bg-[#8B2E3A]" />
           <div className="px-12 pt-10 pb-8 flex flex-col min-h-[1060px] print:min-h-0">
             <header className="flex items-start justify-between gap-8">
               <div>

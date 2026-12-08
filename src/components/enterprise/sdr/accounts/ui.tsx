@@ -143,7 +143,7 @@ export function LabeledSelect({ label, value, options, onChange, allLabel = "All
     <div className="shrink-0" style={{ width }}>
       <button ref={anchor} type="button" onClick={() => { setOpen((o) => !o); setQ(""); }}
         className={cx("w-full h-[52px] px-3.5 rounded-xl border bg-white text-left flex items-center justify-between gap-2 transition-colors",
-          open ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : value ? "border-[#F3C3AE]" : "border-slate-200 hover:border-slate-300")}>
+          open ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/10" : value ? "border-[#E9C3C8]" : "border-slate-200 hover:border-slate-300")}>
         <span className="min-w-0">
           <span className="block text-[11.5px] font-medium text-slate-500 leading-tight">{label}</span>
           <span className={cx("block text-[13.5px] leading-tight mt-0.5 truncate", value ? "font-semibold text-slate-900" : "text-slate-800")}>{shown}</span>
@@ -164,7 +164,7 @@ export function LabeledSelect({ label, value, options, onChange, allLabel = "All
           <div className="max-h-72 overflow-auto">
             <button type="button" onClick={() => { onChange(""); setOpen(false); }}
               className={cx("w-full flex items-center justify-between px-3.5 py-2 text-[13px] hover:bg-slate-50", !value ? "font-semibold text-slate-900" : "text-slate-700")}>
-              {allLabel}{!value && <Check size={14} className="text-[#C94C1E]" />}
+              {allLabel}{!value && <Check size={14} className="text-[#8B2E3A]" />}
             </button>
             {list.length === 0 && <p className="px-3.5 py-2 text-[12.5px] text-slate-400">No matches</p>}
             {list.map((o) => (
@@ -173,7 +173,7 @@ export function LabeledSelect({ label, value, options, onChange, allLabel = "All
                 <span className="truncate">{o.label || o.value}</span>
                 <span className="flex items-center gap-2 shrink-0">
                   {o.count !== undefined && <span className="text-[11.5px] text-slate-400 tabular-nums">{o.count.toLocaleString()}</span>}
-                  {o.value === value && <Check size={14} className="text-[#C94C1E]" />}
+                  {o.value === value && <Check size={14} className="text-[#8B2E3A]" />}
                 </span>
               </button>
             ))}
@@ -216,12 +216,12 @@ export function SplitButton({ label, icon, onMain, items, width = 240 }: { label
   const [open, setOpen] = useState(false);
   const { anchor, panel, pos } = usePopover(open, setOpen, "right", width);
   return (
-    <div className="inline-flex items-stretch h-11 rounded-xl bg-[#C94C1E] text-white shadow-sm">
-      <button type="button" onClick={onMain} className="inline-flex items-center gap-2 pl-4 pr-3 rounded-l-xl text-[14px] font-semibold hover:bg-[#A93D18]">
+    <div className="inline-flex items-stretch h-11 rounded-xl bg-[#8B2E3A] text-white shadow-sm">
+      <button type="button" onClick={onMain} className="inline-flex items-center gap-2 pl-4 pr-3 rounded-l-xl text-[14px] font-semibold hover:bg-[#70232E]">
         {icon}{label}
       </button>
       <span className="w-px bg-white/25 my-2" />
-      <button ref={anchor} type="button" onClick={() => setOpen((o) => !o)} className="px-2.5 rounded-r-xl hover:bg-[#A93D18]" aria-label="More options">
+      <button ref={anchor} type="button" onClick={() => setOpen((o) => !o)} className="px-2.5 rounded-r-xl hover:bg-[#70232E]" aria-label="More options">
         <ChevronDown size={16} className={cx("transition-transform", open && "rotate-180")} />
       </button>
       {open && (
@@ -263,14 +263,14 @@ export function Pager({ page, pages, onPage: setPage, per, onPer, summary, locke
         {pageWindow(page, pages).map((n, i) => n === "gap"
           ? <span key={`g${i}`} className="px-1 text-slate-400">…</span>
           : <button key={n} type="button" onClick={() => onPage(n)}
-              className={cx(btn, n === page ? "border border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE]" : "border border-slate-200 text-slate-600 hover:bg-slate-50")}>{n}</button>)}
+              className={cx(btn, n === page ? "border border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "border border-slate-200 text-slate-600 hover:bg-slate-50")}>{n}</button>)}
         <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)} className={cx(btn, "border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40")} aria-label="Next page"><ChevronRight size={15} /></button>
       </div>
-      {locked ? <button type="button" onClick={() => requestUpgrade()} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#C94C1E] hover:underline"><Lock size={13} />Upgrade to see all</button> : <label className="flex items-center gap-2.5 text-[13px] text-slate-500">
+      {locked ? <button type="button" onClick={() => requestUpgrade()} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#8B2E3A] hover:underline"><Lock size={13} />Upgrade to see all</button> : <label className="flex items-center gap-2.5 text-[13px] text-slate-500">
         Rows per page
         <span className="relative">
           <select value={per} onChange={(e) => onPer(Number(e.target.value))}
-            className="appearance-none h-9 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 focus:outline-none focus:border-[#C94C1E]">
+            className="appearance-none h-9 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 focus:outline-none focus:border-[#8B2E3A]">
             {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
           <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -315,12 +315,12 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
-export const inputCls = "w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10";
+export const inputCls = "w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10";
 
 export function PrimaryBtn({ children, onClick, busy, disabled, type = "button" }: { children: ReactNode; onClick?: () => void; busy?: boolean; disabled?: boolean; type?: "button" | "submit" }) {
   return (
     <button type={type} onClick={onClick} disabled={busy || disabled}
-      className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-60">
+      className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] disabled:opacity-60">
       {busy && <Loader2 size={15} className="animate-spin" />}{children}
     </button>
   );
@@ -386,7 +386,7 @@ export function CampaignModal({ targets, count, noun, onClose, onPick }: {
       {targets.length === 0 ? (
         <div className="text-[13px] text-slate-600 space-y-3">
           <p>There are no email campaigns for your clients yet. Create one from Campaigns, then add these {noun}s to it.</p>
-          <Link href="/campaigns" className="inline-flex h-10 items-center px-4 rounded-xl bg-[#C94C1E] text-white font-semibold">Go to campaigns</Link>
+          <Link href="/campaigns" className="inline-flex h-10 items-center px-4 rounded-xl bg-[#8B2E3A] text-white font-semibold">Go to campaigns</Link>
         </div>
       ) : (
         <div className="space-y-3">
@@ -402,7 +402,7 @@ export function CampaignModal({ targets, count, noun, onClose, onPick }: {
                   <p className="text-[11.5px] text-slate-500 capitalize">{t.status || "draft"}</p>
                 </div>
                 <button type="button" disabled={!!busy} onClick={async () => { setBusy(t.id); await onPick(t); setBusy(""); }}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#FEF3EE] text-[#C94C1E] text-[12.5px] font-semibold hover:bg-[#FDDECB] disabled:opacity-60 shrink-0">
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] text-[12.5px] font-semibold hover:bg-[#F2D6DA] disabled:opacity-60 shrink-0">
                   {busy === t.id && <Loader2 size={13} className="animate-spin" />}Add
                 </button>
               </li>

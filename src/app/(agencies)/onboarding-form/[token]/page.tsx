@@ -88,7 +88,7 @@ export default function OnboardingFormPage({ params }: { params: Promise<{ token
 
         {state.status === "loading" && (
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-10 text-center">
-            <Loader2 size={22} className="text-[#C94C1E] animate-spin mx-auto" />
+            <Loader2 size={22} className="text-[#8B2E3A] animate-spin mx-auto" />
             <p className="text-sm text-slate-500 mt-3">Loading your form…</p>
           </div>
         )}
@@ -127,7 +127,7 @@ export default function OnboardingFormPage({ params }: { params: Promise<{ token
               {missing.length > 0
                 ? <p className="inline-flex items-center gap-1.5 text-xs text-red-700"><AlertTriangle size={13} /> Fill the {missing.length} required field{missing.length !== 1 ? "s" : ""} above.</p>
                 : <span />}
-              <button onClick={handleSubmit} disabled={submitting} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors shadow-sm">
+              <button onClick={handleSubmit} disabled={submitting} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors shadow-sm">
                 {submitting ? <><Loader2 size={14} className="animate-spin" /> Submitting…</> : <><Send size={14} /> Submit form</>}
               </button>
             </div>
@@ -159,13 +159,13 @@ function FieldInput({ field, value, onChange, missing }: { field: OnboardingFiel
       </label>
       <div className="mt-2">
         {field.type === "text" && (
-          <input type="text" value={(value as string) || ""} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] ${missing ? "border-red-300" : "border-slate-200"}`} />
+          <input type="text" value={(value as string) || ""} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A] ${missing ? "border-red-300" : "border-slate-200"}`} />
         )}
         {field.type === "number" && (
-          <input type="number" min={0} value={(value as number) || ""} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))} placeholder={field.placeholder} className={`w-full px-3 py-2 border rounded-lg text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] ${missing ? "border-red-300" : "border-slate-200"}`} />
+          <input type="number" min={0} value={(value as number) || ""} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))} placeholder={field.placeholder} className={`w-full px-3 py-2 border rounded-lg text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A] ${missing ? "border-red-300" : "border-slate-200"}`} />
         )}
         {field.type === "textarea" && (
-          <textarea value={(value as string) || ""} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} rows={3} className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] ${missing ? "border-red-300" : "border-slate-200"}`} />
+          <textarea value={(value as string) || ""} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} rows={3} className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A] ${missing ? "border-red-300" : "border-slate-200"}`} />
         )}
         {field.type === "tags" && (
           <TagsInput value={(value as string[]) || []} onChange={(v) => onChange(v)} placeholder={field.placeholder} missing={missing} />
@@ -186,12 +186,12 @@ function TagsInput({ value, onChange, placeholder, missing }: { value: string[];
   }
   function remove(i: number) { onChange(value.filter((_, idx) => idx !== i)); }
   return (
-    <div className={`border rounded-lg p-2 ${missing ? "border-red-300" : "border-slate-200"} focus-within:ring-2 focus-within:ring-[#C94C1E]/20 focus-within:border-[#C94C1E]`}>
+    <div className={`border rounded-lg p-2 ${missing ? "border-red-300" : "border-slate-200"} focus-within:ring-2 focus-within:ring-[#8B2E3A]/20 focus-within:border-[#8B2E3A]`}>
       <div className="flex flex-wrap gap-1.5">
         {value.map((tag, i) => (
-          <span key={i} className="inline-flex items-center gap-1 pl-2 pr-1 py-1 bg-[#FEF3EE] text-[#C94C1E] text-xs font-medium rounded-md">
+          <span key={i} className="inline-flex items-center gap-1 pl-2 pr-1 py-1 bg-[#FAEFF1] text-[#8B2E3A] text-xs font-medium rounded-md">
             {tag}
-            <button onClick={() => remove(i)} className="p-0.5 hover:bg-[#FDDECB] rounded" type="button"><X size={11} /></button>
+            <button onClick={() => remove(i)} className="p-0.5 hover:bg-[#F2D6DA] rounded" type="button"><X size={11} /></button>
           </span>
         ))}
         <div className="flex items-center gap-1 flex-1 min-w-[160px]">
@@ -199,7 +199,7 @@ function TagsInput({ value, onChange, placeholder, missing }: { value: string[];
             if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); }
             else if (e.key === "Backspace" && !draft && value.length > 0) onChange(value.slice(0, -1));
           }} onBlur={add} placeholder={value.length === 0 ? placeholder : "Add another"} className="flex-1 px-1 py-1 text-sm bg-transparent focus:outline-none" />
-          {draft.trim() && <button onClick={add} type="button" className="p-1 text-[#C94C1E] hover:bg-[#FEF3EE] rounded"><Plus size={12} /></button>}
+          {draft.trim() && <button onClick={add} type="button" className="p-1 text-[#8B2E3A] hover:bg-[#FAEFF1] rounded"><Plus size={12} /></button>}
         </div>
       </div>
     </div>

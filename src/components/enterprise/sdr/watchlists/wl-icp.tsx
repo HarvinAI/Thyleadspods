@@ -115,7 +115,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
       <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
         <div className="bg-white rounded-2xl border border-slate-200 py-16 text-center">
           <p className="text-[15px] font-semibold text-slate-800">{error}</p>
-          <Link href="/watchlists" className="inline-block mt-3 text-[13px] font-semibold text-[#C94C1E] hover:underline">Back to watchlists</Link>
+          <Link href="/watchlists" className="inline-block mt-3 text-[13px] font-semibold text-[#8B2E3A] hover:underline">Back to watchlists</Link>
         </div>
       </div>
     );
@@ -144,7 +144,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
                 return (
                   <button key={c.key} type="button" onClick={() => toggleCategory(c.key)} aria-pressed={on}
                     className={cx("inline-flex items-center gap-2.5 h-12 px-5 rounded-xl border text-[14px] transition-colors",
-                      on ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50")}>
+                      on ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50")}>
                     {on ? <Check size={16} strokeWidth={2.6} /> : <Icon size={16} className="text-slate-500" />}
                     {c.label}
                   </button>
@@ -161,11 +161,11 @@ export default function WatchlistIcp({ id }: { id: string }) {
               </div>
               <div className="flex items-center gap-4 text-[13.5px]">
                 <span className="text-slate-600">{titles.length} selected</span>
-                {titles.length > 0 && <button type="button" onClick={() => setTitles([])} className="font-semibold text-[#C94C1E] hover:underline">Clear all</button>}
+                {titles.length > 0 && <button type="button" onClick={() => setTitles([])} className="font-semibold text-[#8B2E3A] hover:underline">Clear all</button>}
               </div>
             </div>
             <div className="relative mt-4">
-              <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white focus-within:border-[#C94C1E]">
+              <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white focus-within:border-[#8B2E3A]">
                 <Search size={16} className="text-slate-400 shrink-0" />
                 <input ref={searchRef} value={q} onChange={(e) => { setQ(e.target.value); setSuggestOpen(true); }} onFocus={() => setSuggestOpen(true)}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTitle(matches[0] || q); } if (e.key === "Escape") setSuggestOpen(false); }}
@@ -179,7 +179,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
                       <button key={t} type="button" onClick={() => addTitle(t)} className="flex w-full items-center gap-2 px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50"><Plus size={14} className="text-slate-400" />{t}</button>
                     ))}
                     {!matches.some((t) => normTitle(t) === normTitle(q)) && !selectedNorm.has(normTitle(q)) && (
-                      <button type="button" onClick={() => addTitle(q)} className="flex w-full items-center gap-2 px-3.5 py-2 text-[13px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE]"><Plus size={14} />Add “{q.trim()}”</button>
+                      <button type="button" onClick={() => addTitle(q)} className="flex w-full items-center gap-2 px-3.5 py-2 text-[13px] font-semibold text-[#8B2E3A] hover:bg-[#FAEFF1]"><Plus size={14} />Add “{q.trim()}”</button>
                     )}
                   </div>
                 </>
@@ -200,7 +200,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
                 <p className="text-[13.5px] text-slate-600 mb-2.5">Suggested titles</p>
                 <div className="flex flex-wrap gap-2.5">
                   {suggested.map((t) => (
-                    <button key={t} type="button" onClick={() => addTitle(t)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-slate-200 bg-white text-[14px] text-slate-700 hover:border-[#C94C1E] hover:text-[#C94C1E]">
+                    <button key={t} type="button" onClick={() => addTitle(t)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-slate-200 bg-white text-[14px] text-slate-700 hover:border-[#8B2E3A] hover:text-[#8B2E3A]">
                       <Plus size={15} />{t}
                     </button>
                   ))}
@@ -222,7 +222,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
             <div className="flex flex-wrap gap-2">
               {categories.map((k) => {
                 const c = ICP_CATEGORIES.find((x) => x.key === k);
-                return c ? <span key={k} className="inline-flex items-center gap-2 h-10 px-3.5 rounded-lg bg-[#FEF3EE] text-[14px] font-medium text-[#C94C1E]"><Pencil size={13} />{c.label}</span> : null;
+                return c ? <span key={k} className="inline-flex items-center gap-2 h-10 px-3.5 rounded-lg bg-[#FAEFF1] text-[14px] font-medium text-[#8B2E3A]"><Pencil size={13} />{c.label}</span> : null;
               })}
             </div>
           )}
@@ -233,27 +233,27 @@ export default function WatchlistIcp({ id }: { id: string }) {
           </div>
           {titles.length === 0 ? <p className="text-[13px] text-slate-400">None selected</p> : (
             <ul className="space-y-1.5 max-h-72 overflow-y-auto">
-              {titles.map((t) => <li key={t} className="flex items-center gap-3 text-[14px] text-slate-700"><span className="w-1.5 h-1.5 rounded-full bg-[#C94C1E] shrink-0" /><span className="truncate">{t}</span></li>)}
+              {titles.map((t) => <li key={t} className="flex items-center gap-3 text-[14px] text-slate-700"><span className="w-1.5 h-1.5 rounded-full bg-[#8B2E3A] shrink-0" /><span className="truncate">{t}</span></li>)}
             </ul>
           )}
 
           <div className="border-t border-slate-100 mt-6 pt-5">
             <h3 className="text-[14.5px] font-semibold text-slate-900 mb-3">Search scope</h3>
             <div className="flex items-center gap-3">
-              <span className="w-12 h-12 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Building2 size={22} /></span>
+              <span className="w-12 h-12 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center shrink-0"><Building2 size={22} /></span>
               <div className="min-w-0">
                 <p className="text-[15px] font-bold text-slate-900">{scopeCount} account{scopeCount === 1 ? "" : "s"}</p>
-                <p className="text-[13.5px] text-[#C94C1E] truncate">{refs.length > 0 ? `Selected from ${meta?.name || "watchlist"}` : meta?.name || ""}</p>
+                <p className="text-[13.5px] text-[#8B2E3A] truncate">{refs.length > 0 ? `Selected from ${meta?.name || "watchlist"}` : meta?.name || ""}</p>
               </div>
             </div>
-            <Link href={`/watchlists/${encodeURIComponent(id)}`} className="inline-flex items-center gap-1.5 mt-4 text-[14px] font-medium text-slate-700 hover:text-[#C94C1E]">View accounts<ChevronRight size={15} /></Link>
+            <Link href={`/watchlists/${encodeURIComponent(id)}`} className="inline-flex items-center gap-1.5 mt-4 text-[14px] font-medium text-slate-700 hover:text-[#8B2E3A]">View accounts<ChevronRight size={15} /></Link>
           </div>
         </aside>
       </div>
 
       <div className="flex justify-end mt-6">
         <button type="button" disabled={saving || !meta} onClick={() => void find()}
-          className="inline-flex items-center gap-2 h-12 px-7 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-60">
+          className="inline-flex items-center gap-2 h-12 px-7 rounded-xl bg-[#8B2E3A] text-white text-[15px] font-semibold hover:bg-[#70232E] shadow-sm disabled:opacity-60">
           {saving && <Loader2 size={16} className="animate-spin" />}Find decision makers<ArrowRight size={17} />
         </button>
       </div>

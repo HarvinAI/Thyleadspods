@@ -52,8 +52,8 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
       <div className="flex gap-1 border-b border-slate-200 -mt-1 mb-4">
         {([["search", "Search and add"], ["upload", "Upload file"], ["manual", "Add manually"]] as const).map(([key, label]) => (
           <button key={key} type="button" onClick={() => setTab(key)}
-            className={cx("relative h-10 px-3 text-[13.5px] font-semibold", tab === key ? "text-[#C94C1E]" : "text-slate-500 hover:text-slate-800")}>
-            {label}{tab === key && <span className="absolute left-1 right-1 -bottom-px h-[3px] rounded-t bg-[#C94C1E]" />}
+            className={cx("relative h-10 px-3 text-[13.5px] font-semibold", tab === key ? "text-[#8B2E3A]" : "text-slate-500 hover:text-slate-800")}>
+            {label}{tab === key && <span className="absolute left-1 right-1 -bottom-px h-[3px] rounded-t bg-[#8B2E3A]" />}
           </button>
         ))}
       </div>
@@ -61,7 +61,7 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
       {tab === "search" && (
         <div>
           <form onSubmit={(e) => { e.preventDefault(); setTerm(q.trim()); }} className="flex gap-2.5 mb-3">
-            <label className="flex-1 flex items-center gap-2 h-11 px-3 rounded-xl border border-slate-200 focus-within:border-[#C94C1E]">
+            <label className="flex-1 flex items-center gap-2 h-11 px-3 rounded-xl border border-slate-200 focus-within:border-[#8B2E3A]">
               <Search size={16} className="text-slate-400" />
               <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your database by company, domain or industry" className="flex-1 min-w-0 text-[14px] focus:outline-none" />
             </label>
@@ -113,7 +113,7 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
 
       {tab === "manual" && (
         <div className="text-center py-6">
-          <span className="mx-auto w-14 h-14 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Plus size={26} /></span>
+          <span className="mx-auto w-14 h-14 rounded-2xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center"><Plus size={26} /></span>
           <p className="mt-3 text-[15px] font-bold text-slate-900">Add a single company</p>
           <p className="mt-1 text-[13.5px] text-slate-500 max-w-md mx-auto">Enter the company name and website. It&apos;s saved to your database, scored and added to your Target List.</p>
           <div className="mt-5"><Btn variant="primary" onClick={() => setManual(true)} icon={<Plus size={16} />}>Enter company details</Btn></div>

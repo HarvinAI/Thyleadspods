@@ -41,7 +41,7 @@ export function PipelineStepper({
         </span>
         <div className="flex items-center gap-2 shrink-0">
           {activeStatus !== "all" && (
-            <button type="button" onClick={() => onSelect("all")} className="text-[10px] font-semibold text-[#C94C1E] hover:underline">
+            <button type="button" onClick={() => onSelect("all")} className="text-[10px] font-semibold text-[#8B2E3A] hover:underline">
               Clear filter
             </button>
           )}
@@ -62,7 +62,7 @@ export function PipelineStepper({
             <button
               type="button"
               onClick={() => setShowBack((s) => !s)}
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 hover:border-[#C94C1E] hover:text-[#C94C1E] rounded-md transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 hover:border-[#8B2E3A] hover:text-[#8B2E3A] rounded-md transition-colors"
               title={back ? "Back to pipeline" : "Show drop-offs"}
             >
               <RefreshCw size={10} /> {back ? "Pipeline" : `Drop-offs (${lostTotal.toLocaleString()})`}
@@ -113,7 +113,7 @@ export function PipelineStepper({
                   isFirst ? "rounded-l-xl" : ""
                 } ${isLast ? "rounded-r-xl border-r" : ""} ${
                   isActive
-                    ? "bg-[#C94C1E] border-[#C94C1E] z-10"
+                    ? "bg-[#8B2E3A] border-[#8B2E3A] z-10"
                     : "bg-white border-slate-200 hover:bg-slate-50"
                 }`}
               >
@@ -138,13 +138,13 @@ export function PipelineStepper({
                   aria-pressed={isActive}
                   title={branch.label}
                   className={`relative flex-1 min-w-0 px-1.5 py-2 rounded-xl border transition-colors ${
-                    isActive ? "bg-[#C94C1E] border-[#C94C1E]" : "bg-[#FEF3EE]/70 border-[#FBBA93] hover:bg-[#FEF3EE]"
+                    isActive ? "bg-[#8B2E3A] border-[#8B2E3A]" : "bg-[#FAEFF1]/70 border-[#E7B2B9] hover:bg-[#FAEFF1]"
                   }`}
                 >
-                  <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate ${isActive ? "text-white/80" : "text-[#C94C1E]"}`}>
+                  <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate ${isActive ? "text-white/80" : "text-[#8B2E3A]"}`}>
                     {branch.short || branch.label}
                   </p>
-                  <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-[#832F13]"}`}>
+                  <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-[#561C24]"}`}>
                     {branch.value.toLocaleString()}
                   </p>
                 </button>

@@ -36,7 +36,7 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
     <Card className="mb-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><Coins size={17} className="text-[#C94C1E]" /> Credits &amp; reveals</h3>
+          <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2"><Coins size={17} className="text-[#8B2E3A]" /> Credits &amp; reveals</h3>
           <ul className="mt-1.5 max-w-[760px] list-disc space-y-1 pl-4 text-[12.5px] leading-relaxed text-slate-500 marker:text-slate-300">{CREDIT_RULES_TEXT.map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
         <div className="text-right">
@@ -49,7 +49,7 @@ export default function CreditsPanel({ actorEmail }: { actorEmail: string }) {
           <span>{month} allowance</span>
           <span className="tabular-nums">{usedAllowance.toLocaleString()} of {w.monthlyAllowance.toLocaleString()} used{w.topupLeft ? ` · ${w.topupLeft.toLocaleString()} top-up credits` : ""}</span>
         </div>
-        <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${pct}%` }} /></div>
+        <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#8B2E3A]" style={{ width: `${pct}%` }} /></div>
       </div>
       {data.team && <TeamCredits actorEmail={actorEmail} team={data.team} onSaved={(team, wallet) => setData((d) => (d ? { ...d, team, wallet } : d))} />}
       {byActor.size > 0 && (
@@ -120,14 +120,14 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
   return (
     <div className="mt-5 rounded-xl border border-slate-200">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-slate-100">
-        <span className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] grid place-items-center shrink-0"><Users size={15} /></span>
+        <span className="w-8 h-8 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center shrink-0"><Users size={15} /></span>
         <div className="flex-1 min-w-[200px]">
           <p className="text-[14px] font-semibold text-slate-900">Team credits</p>
           <p className="text-[12px] text-slate-500">{on ? "Members can spend only the credits you assign them. Admins can use the full team balance." : "Everyone draws from the shared team balance."}</p>
         </div>
         <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 cursor-pointer select-none">
           <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="peer sr-only" />
-          <span className={cx("relative w-9 h-5 rounded-full transition-colors", on ? "bg-[#C94C1E]" : "bg-slate-300")}><span className={cx("absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all", on ? "left-[18px]" : "left-0.5")} /></span>
+          <span className={cx("relative w-9 h-5 rounded-full transition-colors", on ? "bg-[#8B2E3A]" : "bg-slate-300")}><span className={cx("absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all", on ? "left-[18px]" : "left-0.5")} /></span>
           Assign credits per member
         </label>
       </div>
@@ -136,7 +136,7 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
           <div className="grid grid-cols-3 gap-3 px-4 py-3 border-b border-slate-100 text-[12.5px]">
             <div><p className="text-slate-500">Team total</p><p className="text-[18px] font-bold text-slate-900 tabular-nums">{team.total.toLocaleString()}</p></div>
             <div><p className="text-slate-500">Assigned to members</p><p className="text-[18px] font-bold text-slate-900 tabular-nums">{assigned.toLocaleString()}</p></div>
-            <div><p className="text-slate-500">Unassigned</p><p className={cx("text-[18px] font-bold tabular-nums", yours < 0 ? "text-rose-600" : "text-[#C94C1E]")}>{yours.toLocaleString()}</p></div>
+            <div><p className="text-slate-500">Unassigned</p><p className={cx("text-[18px] font-bold tabular-nums", yours < 0 ? "text-rose-600" : "text-[#8B2E3A]")}>{yours.toLocaleString()}</p></div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] min-w-[520px]">
@@ -152,7 +152,7 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
                       {m.head ? <span className="font-semibold tabular-nums text-slate-800">{Math.max(0, yours).toLocaleString()}</span> : (
                         <input type="number" min={0} inputMode="numeric" value={draft[m.email] ?? ""} aria-label={`Credits for ${m.name}`}
                           onChange={(e) => setDraft((d) => ({ ...d, [m.email]: e.target.value }))}
-                          className="w-24 h-8 px-2 rounded-lg border border-slate-200 text-right tabular-nums focus:outline-none focus:border-[#C94C1E]" />
+                          className="w-24 h-8 px-2 rounded-lg border border-slate-200 text-right tabular-nums focus:outline-none focus:border-[#8B2E3A]" />
                       )}
                     </td>
                     <td className="py-2 pr-4 text-right tabular-nums text-slate-600">{m.spent.toLocaleString()}</td>
@@ -164,10 +164,10 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
         </>
       )}
       <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-t border-slate-100">
-        {on && members.length > 0 && <button type="button" onClick={split} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Split evenly</button>}
+        {on && members.length > 0 && <button type="button" onClick={split} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">Split evenly</button>}
         {msg && <span className={cx("text-[12.5px]", msg.ok ? "text-emerald-700" : "text-rose-600")}>{msg.text}</span>}
         <button type="button" onClick={() => void save()} disabled={!dirty || busy || (on && yours < 0)}
-          className="ml-auto inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#B5431A] disabled:opacity-50">
+          className="ml-auto inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#7A2833] disabled:opacity-50">
           {busy && <Loader2 size={14} className="animate-spin" />}Save changes
         </button>
       </div>

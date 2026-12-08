@@ -101,10 +101,10 @@ function SideItem({ icon: Icon, label, count, active, onClick }: { icon: LucideI
   return (
     <button type="button" onClick={onClick}
       className={cx("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13.5px] text-left",
-        active ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-700 hover:bg-slate-50")}>
-      <Icon size={16} className={active ? "text-[#C94C1E]" : "text-slate-500"} />
+        active ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-700 hover:bg-slate-50")}>
+      <Icon size={16} className={active ? "text-[#8B2E3A]" : "text-slate-500"} />
       <span className="flex-1 truncate">{label}</span>
-      {count !== undefined && <span className={cx("text-[12px] tabular-nums", active ? "text-[#C94C1E]" : "text-slate-500")}>{count}</span>}
+      {count !== undefined && <span className={cx("text-[12px] tabular-nums", active ? "text-[#8B2E3A]" : "text-slate-500")}>{count}</span>}
     </button>
   );
 }

@@ -26,7 +26,7 @@ type Payload = {
 type View = "Day" | "Week" | "Month";
 
 const C = {
-  amber: "#C94C1E", amberDeep: "#A93D18", amberSoft: "var(--warm-amber-soft)", ink: "var(--warm-ink)", inkSoft: "var(--warm-ink-soft)", muted: "var(--warm-muted)",
+  amber: "#8B2E3A", amberDeep: "#70232E", amberSoft: "var(--warm-amber-soft)", ink: "var(--warm-ink)", inkSoft: "var(--warm-ink-soft)", muted: "var(--warm-muted)",
   beige: "var(--warm-beige)", wash: "var(--warm-wash)", line: "var(--warm-line)", hair: "var(--warm-beige-deep)",
 };
 
@@ -73,7 +73,7 @@ function StatStrip({ items }: { items: Array<{ label: string; value: number; hin
       {items.map((s, i) => (
         <div key={s.label} className={cx("px-5 py-4 min-w-0 border-[#EFE6D8]", i > 0 && "@min-[720px]:border-l", i % 2 === 1 && "border-l @min-[720px]:border-l", i >= 2 && "border-t @min-[720px]:border-t-0")}>
           <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8A7E70] truncate">{s.label}</p>
-          <p className={cx("mt-1.5 text-[26px] leading-none font-semibold tabular-nums", s.accent && s.value > 0 ? "text-[#C94C1E]" : "text-[#1A1714]")}>{s.value}</p>
+          <p className={cx("mt-1.5 text-[26px] leading-none font-semibold tabular-nums", s.accent && s.value > 0 ? "text-[#8B2E3A]" : "text-[#1A1714]")}>{s.value}</p>
           <p className="mt-1.5 text-[12px] text-[#8A7E70] truncate">{s.hint}</p>
         </div>
       ))}
@@ -159,7 +159,7 @@ function TimeGrid({ days, events, colors, now, onOpen, onPickDay }: {
             return (
               <button key={d.toISOString()} type="button" onClick={() => onPickDay(d)}
                 className="py-2.5 px-3 text-left border-l border-[#EFE6D8] hover:bg-[#FBF8F3] transition-colors">
-                <p className={cx("text-[11px] font-semibold uppercase tracking-[0.1em]", isToday ? "text-[#C94C1E]" : "text-[#8A7E70]")}>{d.toLocaleDateString("en-US", { weekday: "short" })}</p>
+                <p className={cx("text-[11px] font-semibold uppercase tracking-[0.1em]", isToday ? "text-[#8B2E3A]" : "text-[#8A7E70]")}>{d.toLocaleDateString("en-US", { weekday: "short" })}</p>
                 <div className="flex items-baseline gap-2 mt-0.5">
                   <span className={cx("text-[20px] leading-none font-semibold tabular-nums", isToday ? "inline-grid place-items-center w-8 h-8 -ml-1 rounded-full bg-[#1A1714] text-white text-[15px]" : "text-[#1A1714]")}>{d.getDate()}</span>
                   {count > 0 && <span className="text-[11.5px] text-[#8A7E70]">{count} mtg{count === 1 ? "" : "s"}</span>}
@@ -189,8 +189,8 @@ function TimeGrid({ days, events, colors, now, onOpen, onPickDay }: {
                 ))}
                 {isToday && nowMin >= startHour * 60 && nowMin <= endHour * 60 && (
                   <div className="absolute left-0 right-0 z-20 pointer-events-none" style={{ top: ((nowMin - startHour * 60) / 60) * HOUR_PX }}>
-                    <span className="absolute -left-[5px] -top-[4.5px] w-2.5 h-2.5 rounded-full bg-[#C94C1E] ring-2 ring-white" />
-                    <div className="h-[1.5px] bg-[#C94C1E]" />
+                    <span className="absolute -left-[5px] -top-[4.5px] w-2.5 h-2.5 rounded-full bg-[#8B2E3A] ring-2 ring-white" />
+                    <div className="h-[1.5px] bg-[#8B2E3A]" />
                   </div>
                 )}
                 {placed.map((p) => {
@@ -248,7 +248,7 @@ function MonthGrid({ anchor, events, colors, now, onOpen, onPickDay }: {
                     );
                   })}
                   {list.length > 3 && (
-                    <button type="button" onClick={() => onPickDay(d)} className="px-1.5 text-[11.5px] font-semibold text-[#C94C1E] hover:underline">+{list.length - 3} more</button>
+                    <button type="button" onClick={() => onPickDay(d)} className="px-1.5 text-[11.5px] font-semibold text-[#8B2E3A] hover:underline">+{list.length - 3} more</button>
                   )}
                 </div>
               </div>
@@ -281,7 +281,7 @@ function FilterMenu({ kinds, setKinds, types, setTypes, stages, setStages, allTy
         {allStages.map((s) => <CheckRow key={s} on={stages.has(s)} label={STAGE_NAMES[s] || s} onClick={() => toggle(stages, s, setStages)} />)}
         <div className="flex items-center justify-between pt-3 mt-2 border-t border-[#EFE6D8] px-1">
           <button type="button" onClick={() => { setKinds(new Set()); setTypes(new Set()); setStages(new Set()); }} className="text-[12.5px] font-medium text-[#8A7E70] hover:text-[#1A1714]">Clear all</button>
-          <button type="button" onClick={onClose} className="h-8 px-3.5 rounded-md bg-[#1A1714] text-white text-[12.5px] font-medium hover:bg-[#C94C1E]">Done</button>
+          <button type="button" onClick={onClose} className="h-8 px-3.5 rounded-md bg-[#1A1714] text-white text-[12.5px] font-medium hover:bg-[#8B2E3A]">Done</button>
         </div>
       </div>
     </>
@@ -310,7 +310,7 @@ function Legend({ colors, kinds, counts, onToggle, onSave }: {
     <Panel title="Categories" aside={editing ? (
       <div className="flex items-center gap-3">
         <button type="button" onClick={() => setDraft({ ...DEFAULT_COLORS })} className="text-[12px] font-medium text-[#8A7E70] hover:text-[#1A1714]">Reset</button>
-        <button type="button" onClick={() => { onSave(draft); setEditing(false); setPicking(null); }} className="text-[12px] font-semibold text-[#C94C1E] hover:underline">Save</button>
+        <button type="button" onClick={() => { onSave(draft); setEditing(false); setPicking(null); }} className="text-[12px] font-semibold text-[#8B2E3A] hover:underline">Save</button>
       </div>
     ) : (
       <button type="button" onClick={() => { setDraft(colors); setEditing(true); }} className="text-[12px] font-medium text-[#8A7E70] hover:text-[#1A1714]">Edit colors</button>
@@ -413,7 +413,7 @@ function UpNext({ m, now, color, onOpen }: { m: AeMeeting | null; now: number; c
     <section className="rounded-xl bg-[#1A1714] text-white p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#CFC4B4]">{live ? "In progress" : "Up next"}</p>
-        <span className={cx("text-[11.5px] font-medium px-2 py-0.5 rounded-full", live ? "bg-[#C94C1E] text-white" : "bg-white/10 text-[#F6E3D7]")}>
+        <span className={cx("text-[11.5px] font-medium px-2 py-0.5 rounded-full", live ? "bg-[#8B2E3A] text-white" : "bg-white/10 text-[#F2E1E3]")}>
           {live ? "Now" : until(m.startAt)}
         </span>
       </div>
@@ -429,7 +429,7 @@ function UpNext({ m, now, color, onOpen }: { m: AeMeeting | null; now: number; c
       </div>
       <div className="mt-4 flex gap-2">
         {join && (
-          <a href={join} target="_blank" rel="noopener noreferrer" className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-md bg-[#C94C1E] hover:bg-[#A93D18] text-[12.5px] font-medium">
+          <a href={join} target="_blank" rel="noopener noreferrer" className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-md bg-[#8B2E3A] hover:bg-[#70232E] text-[12.5px] font-medium">
             <Video size={14} /> Join
           </a>
         )}
@@ -586,15 +586,15 @@ export default function AeCalendar() {
           <h1 className="text-[26px] leading-tight font-semibold text-[#1A1714] tracking-tight mt-1">My calendar</h1>
           <p className="text-[13.5px] text-[#4A433C] mt-1">
             {agenda.length === 0 ? "No meetings today." : leftToday === 0 ? `All ${agenda.length} of today's meeting${agenda.length === 1 ? "" : "s"} are done.` : `${leftToday} of ${agenda.length} meeting${agenda.length === 1 ? "" : "s"} remaining today.`}
-            {(s?.awaitingOutcome || 0) > 0 && <> <button type="button" onClick={() => router.push("/ae/meetings")} className="text-[#C94C1E] font-medium hover:underline">{s?.awaitingOutcome} awaiting an outcome.</button></>}
+            {(s?.awaitingOutcome || 0) > 0 && <> <button type="button" onClick={() => router.push("/ae/meetings")} className="text-[#8B2E3A] font-medium hover:underline">{s?.awaitingOutcome} awaiting an outcome.</button></>}
           </p>
         </div>
         <div className="relative">
           <div className="inline-flex rounded-lg overflow-hidden">
-            <button type="button" onClick={() => setDrawer("ae")} className="inline-flex items-center gap-2 h-10 pl-4 pr-3.5 bg-[#1A1714] hover:bg-[#C94C1E] text-white text-[13.5px] font-medium transition-colors">
+            <button type="button" onClick={() => setDrawer("ae")} className="inline-flex items-center gap-2 h-10 pl-4 pr-3.5 bg-[#1A1714] hover:bg-[#8B2E3A] text-white text-[13.5px] font-medium transition-colors">
               <Plus size={16} /> New meeting
             </button>
-            <button type="button" aria-label="More create options" onClick={() => setCreateMenu((o) => !o)} className="h-10 px-2.5 bg-[#1A1714] hover:bg-[#C94C1E] text-white border-l border-white/20 transition-colors">
+            <button type="button" aria-label="More create options" onClick={() => setCreateMenu((o) => !o)} className="h-10 px-2.5 bg-[#1A1714] hover:bg-[#8B2E3A] text-white border-l border-white/20 transition-colors">
               <ChevronDown size={16} />
             </button>
           </div>
@@ -603,7 +603,7 @@ export default function AeCalendar() {
               <div className="fixed inset-0 z-30" onClick={() => setCreateMenu(false)} />
               <div className="absolute right-0 z-40 mt-2 w-64 bg-white border border-[#E6DBCB] rounded-xl shadow-[0_12px_32px_rgba(26,23,20,0.14)] py-1.5">
                 <button type="button" onClick={() => { setCreateMenu(false); setDrawer("ae"); }} className="w-full flex items-start gap-2.5 px-3.5 py-2 text-left hover:bg-[#FBF8F3]">
-                  <Video size={15} className="mt-0.5 text-[#C94C1E]" />
+                  <Video size={15} className="mt-0.5 text-[#8B2E3A]" />
                   <span><span className="block text-[13.5px] font-medium text-[#1A1714]">Prospect or client meeting</span><span className="block text-[12px] text-[#8A7E70]">Demo, evaluation, proposal</span></span>
                 </button>
                 <button type="button" onClick={() => { setCreateMenu(false); setDrawer("internal"); }} className="w-full flex items-start gap-2.5 px-3.5 py-2 text-left hover:bg-[#FBF8F3]">
@@ -673,11 +673,11 @@ export default function AeCalendar() {
                   return (
                     <li key={m.key} className="relative pl-5">
                       {i < agenda.length - 1 && <span className="absolute left-[4px] top-4 bottom-0 w-px bg-[#E6DBCB]" />}
-                      <span className={cx("absolute left-0 top-[9px] w-[9px] h-[9px] rounded-full border-2", live ? "border-[#C94C1E] bg-[#C94C1E]" : done ? "border-[#CFC4B4] bg-[#CFC4B4]" : "bg-white")}
+                      <span className={cx("absolute left-0 top-[9px] w-[9px] h-[9px] rounded-full border-2", live ? "border-[#8B2E3A] bg-[#8B2E3A]" : done ? "border-[#CFC4B4] bg-[#CFC4B4]" : "bg-white")}
                         style={!live && !done ? { borderColor: colors[kindOf(m)] } : undefined} />
                       <button type="button" onClick={() => open(m)} className={cx("w-full text-left py-1.5 pb-3 group", done && "opacity-60")}>
-                        <span className="block text-[11.5px] text-[#8A7E70] tabular-nums">{fmtRange(m.startAt, m.durationMin)}{live && <span className="ml-1.5 text-[#C94C1E] font-medium">· Now</span>}</span>
-                        <span className="block text-[13px] font-medium text-[#1A1714] truncate group-hover:text-[#C94C1E]">{headline(m)}</span>
+                        <span className="block text-[11.5px] text-[#8A7E70] tabular-nums">{fmtRange(m.startAt, m.durationMin)}{live && <span className="ml-1.5 text-[#8B2E3A] font-medium">· Now</span>}</span>
+                        <span className="block text-[13px] font-medium text-[#1A1714] truncate group-hover:text-[#8B2E3A]">{headline(m)}</span>
                         <span className="block text-[12px] text-[#8A7E70] truncate">{subLine(m)}</span>
                       </button>
                     </li>

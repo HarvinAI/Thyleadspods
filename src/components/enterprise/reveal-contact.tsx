@@ -56,7 +56,7 @@ export function CreditsBadge({ className }: { className?: string }) {
   return (
     <span title={`${w.allowanceLeft.toLocaleString()} of ${w.monthlyAllowance.toLocaleString()} monthly credits left${w.topupLeft ? ` + ${w.topupLeft.toLocaleString()} top-up` : ""}. A verified email costs ${creditsLabel(CREDIT_RATES.verifiedEmail)}, a phone ${creditsLabel(CREDIT_RATES.phone)}.`}
       className={cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[12.5px] font-semibold tabular-nums whitespace-nowrap", low ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-700", className)}>
-      <Coins size={14} className={low ? "text-amber-600" : "text-[#C94C1E]"} />
+      <Coins size={14} className={low ? "text-amber-600" : "text-[#8B2E3A]"} />
       {w.balance.toLocaleString()} credits
     </span>
   );
@@ -73,10 +73,10 @@ export function CreditsPill({ compact }: { compact?: boolean } = {}) {
     return (
       <div title={`${w.allowanceLeft.toLocaleString()} of ${w.monthlyAllowance.toLocaleString()} monthly credits left${w.topupLeft ? `, plus ${w.topupLeft.toLocaleString()} top-up credits` : ""}. A verified email costs ${creditsLabel(CREDIT_RATES.verifiedEmail)}, a phone ${creditsLabel(CREDIT_RATES.phone)}. Nothing is charged when nothing is found.`}
         className={cx("flex items-center gap-2.5 h-10 pl-1.5 pr-3 rounded-xl border", low ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white")}>
-        <span className={cx("w-7 h-7 rounded-lg grid place-items-center shrink-0", low ? "bg-amber-500 text-white" : "bg-[#FEF3EE] text-[#C94C1E]")}><Coins size={15} /></span>
+        <span className={cx("w-7 h-7 rounded-lg grid place-items-center shrink-0", low ? "bg-amber-500 text-white" : "bg-[#FAEFF1] text-[#8B2E3A]")}><Coins size={15} /></span>
         <span className="flex flex-col justify-center gap-1">
           <span className="text-[13px] leading-none whitespace-nowrap"><b className={cx("tabular-nums font-bold", low ? "text-amber-800" : "text-slate-900")}>{w.balance.toLocaleString()}</b> <span className="text-slate-500">credits</span></span>
-          <span className="w-20 h-1 rounded-full bg-slate-200 overflow-hidden"><span className={cx("block h-full rounded-full", low ? "bg-amber-500" : "bg-[#C94C1E]")} style={{ width: `${100 - usedPct}%` }} /></span>
+          <span className="w-20 h-1 rounded-full bg-slate-200 overflow-hidden"><span className={cx("block h-full rounded-full", low ? "bg-amber-500" : "bg-[#8B2E3A]")} style={{ width: `${100 - usedPct}%` }} /></span>
         </span>
       </div>
     );
@@ -84,11 +84,11 @@ export function CreditsPill({ compact }: { compact?: boolean } = {}) {
   return (
     <div title={`A verified email costs ${creditsLabel(CREDIT_RATES.verifiedEmail)}, a phone ${creditsLabel(CREDIT_RATES.phone)}. Nothing is charged when nothing is found.${w.topupLeft ? ` Includes ${w.topupLeft.toLocaleString()} top-up credits.` : ""}`}
       className={cx("flex items-center gap-3 h-11 pl-2 pr-4 rounded-xl border shadow-sm", low ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white")}>
-      <span className={cx("w-8 h-8 rounded-lg grid place-items-center shrink-0", low ? "bg-amber-500 text-white" : "bg-[#C94C1E] text-white")}><Coins size={16} /></span>
+      <span className={cx("w-8 h-8 rounded-lg grid place-items-center shrink-0", low ? "bg-amber-500 text-white" : "bg-[#8B2E3A] text-white")}><Coins size={16} /></span>
       <span className="leading-tight">
         <span className={cx("block text-[16px] font-bold tabular-nums", low ? "text-amber-800" : "text-slate-900")}>{w.balance.toLocaleString()} <span className="text-[12px] font-semibold text-slate-500">credits</span></span>
         <span className="flex items-center gap-1.5 text-[10.5px] text-slate-500">
-          <span className="w-14 h-1 rounded-full bg-slate-200 overflow-hidden"><span className={cx("block h-full rounded-full", low ? "bg-amber-500" : "bg-[#C94C1E]")} style={{ width: `${100 - usedPct}%` }} /></span>
+          <span className="w-14 h-1 rounded-full bg-slate-200 overflow-hidden"><span className={cx("block h-full rounded-full", low ? "bg-amber-500" : "bg-[#8B2E3A]")} style={{ width: `${100 - usedPct}%` }} /></span>
           {w.allowanceLeft.toLocaleString()} of {w.monthlyAllowance.toLocaleString()} this month
         </span>
       </span>
@@ -112,11 +112,11 @@ export function WaterfallBuffer({ kind, className, since }: { kind: RevealKind |
   const elapsed = now - start;
   const step = STEP_AT.filter((at) => elapsed >= at).length - 1;
   return (
-    <span className={cx("inline-flex items-center gap-2 h-7 px-2.5 rounded-md border border-[#C94C1E]/30 bg-[#FEF6F1] text-[12px] font-semibold text-[#A93D18] whitespace-nowrap", className)}
+    <span className={cx("inline-flex items-center gap-2 h-7 px-2.5 rounded-md border border-[#8B2E3A]/30 bg-[#FBF2F4] text-[12px] font-semibold text-[#70232E] whitespace-nowrap", className)}
       title={steps.map((s, i) => `${i + 1}. ${s}`).join("  →  ")} role="status" aria-live="polite">
       <Loader2 size={12} className="animate-spin shrink-0" />
       <span className="flex items-center gap-0.5" aria-hidden>
-        {steps.map((s, i) => <span key={s} className={cx("h-1.5 w-3 rounded-full transition-colors", i < step ? "bg-[#C94C1E]" : i === step ? "bg-[#C94C1E] animate-pulse" : "bg-[#C94C1E]/20")} />)}
+        {steps.map((s, i) => <span key={s} className={cx("h-1.5 w-3 rounded-full transition-colors", i < step ? "bg-[#8B2E3A]" : i === step ? "bg-[#8B2E3A] animate-pulse" : "bg-[#8B2E3A]/20")} />)}
       </span>
       <span>{steps[Math.max(0, step)]}…</span>
     </span>
@@ -273,7 +273,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     return (
       <span className={cx("inline-flex items-center gap-1.5 min-w-0 max-w-full", className)}>
         <Icon size={13} className="text-slate-400 shrink-0" />
-        <a href={kind === "email" ? `mailto:${st.value}` : `tel:${st.value.replace(/[^\d+]/g, "")}`} className="truncate text-[12.5px] text-slate-700 hover:text-[#C94C1E] hover:underline" title={st.value}>{st.value}</a>
+        <a href={kind === "email" ? `mailto:${st.value}` : `tel:${st.value.replace(/[^\d+]/g, "")}`} className="truncate text-[12.5px] text-slate-700 hover:text-[#8B2E3A] hover:underline" title={st.value}>{st.value}</a>
         <button type="button" onClick={() => void copy()} title="Copy" className="p-0.5 rounded text-slate-400 hover:text-slate-700 shrink-0">{copied ? <Check size={12} /> : <Copy size={12} />}</button>
         {!value && st.flag === "review" && (
           <span title={st.message || `Harvin is verifying this ${kind === "email" ? "email" : "number"}. If it's incorrect, your credits are refunded.`}
@@ -308,7 +308,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
         {st.status === "not_found" ? "Not available" : st.status === "no_credits" ? "Not enough credits" : "Couldn't reveal"}
         <button type="button" onClick={(e) => { e.stopPropagation(); void run(st.status === "not_found"); }}
           title={st.status === "not_found" ? `Search again · ${cost} credit${cost === "1" ? "" : "s"}, only if found` : "Try again"}
-          className={cx("underline underline-offset-2", st.status === "not_found" ? "text-slate-500 hover:text-[#C94C1E]" : "hover:text-amber-900")}>Retry</button>
+          className={cx("underline underline-offset-2", st.status === "not_found" ? "text-slate-500 hover:text-[#8B2E3A]" : "hover:text-amber-900")}>Retry</button>
       </span>
     );
   }
@@ -318,7 +318,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     <button type="button" onClick={() => void run()} disabled={disabled}
       title={disabled ? "Needs a LinkedIn URL, or a name and company domain" : `Reveal ${kind} · ${cost} credit${cost === "1" ? "" : "s"}`}
       className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[12px] font-semibold whitespace-nowrap transition-colors",
-        disabled ? "border-slate-200 text-slate-300 cursor-not-allowed" : "border-[#C94C1E]/40 text-[#C94C1E] bg-[#FEF6F1] hover:bg-[#FBE7DB]", className)}>
+        disabled ? "border-slate-200 text-slate-300 cursor-not-allowed" : "border-[#8B2E3A]/40 text-[#8B2E3A] bg-[#FBF2F4] hover:bg-[#F5E3E6]", className)}>
       <Lock size={12} />
       {kind === "email" ? "Reveal email" : "Reveal phone"}
     </button>

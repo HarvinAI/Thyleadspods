@@ -246,9 +246,9 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
               return (
                 <button key={f.key} type="button" onClick={() => setFolder(f.key)}
                   className={cx("w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-lg text-[13.5px] transition-colors",
-                    on ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
-                  <span className="flex items-center gap-2.5 min-w-0"><Icon size={15} className={on ? "text-[#C94C1E] shrink-0" : "text-slate-400 shrink-0"} /><span className="truncate">{f.label}</span></span>
-                  {n > 0 && <span className={cx("text-[11.5px] tabular-nums", on ? "text-[#C94C1E]" : "text-slate-400")}>{n}</span>}
+                    on ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                  <span className="flex items-center gap-2.5 min-w-0"><Icon size={15} className={on ? "text-[#8B2E3A] shrink-0" : "text-slate-400 shrink-0"} /><span className="truncate">{f.label}</span></span>
+                  {n > 0 && <span className={cx("text-[11.5px] tabular-nums", on ? "text-[#8B2E3A]" : "text-slate-400")}>{n}</span>}
                 </button>
               );
             })}
@@ -259,7 +259,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
           <div className="flex items-center justify-between px-2 mb-1.5">
             <button type="button" onClick={() => setViewsOpen((v) => !v)} className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600">
               {viewsOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />} Views
-              {cats.length > 0 && <span className="ml-1 px-1.5 rounded-full bg-[#C94C1E] text-white text-[9px]">{cats.length}</span>}
+              {cats.length > 0 && <span className="ml-1 px-1.5 rounded-full bg-[#8B2E3A] text-white text-[9px]">{cats.length}</span>}
             </button>
             <div className="flex items-center gap-2">
               {cats.length > 0 && <button type="button" onClick={() => setCats([])} className="text-[10.5px] font-semibold text-slate-400 hover:text-rose-600">Clear</button>}
@@ -276,9 +276,9 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
                 return (
                   <button key={c.key} type="button" onClick={() => setCats((p) => on ? p.filter((x) => x !== c.key) : [...p, c.key])}
                     className={cx("w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-lg text-[13.5px]",
-                      on ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
-                    <span className="flex items-center gap-2.5 min-w-0"><Filter size={13} className={on ? "text-[#C94C1E] shrink-0" : "text-slate-400 shrink-0"} /><span className="truncate">{c.key}</span></span>
-                    <span className={cx("text-[11.5px] tabular-nums", on ? "text-[#C94C1E]" : "text-slate-400")}>{c.count}</span>
+                      on ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                    <span className="flex items-center gap-2.5 min-w-0"><Filter size={13} className={on ? "text-[#8B2E3A] shrink-0" : "text-slate-400 shrink-0"} /><span className="truncate">{c.key}</span></span>
+                    <span className={cx("text-[11.5px] tabular-nums", on ? "text-[#8B2E3A]" : "text-slate-400")}>{c.count}</span>
                   </button>
                 );
               })}
@@ -297,7 +297,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
             <div className="space-y-0.5">
               <button type="button" onClick={() => setCampaign("all")}
                 className={cx("w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-lg text-[13px]",
-                  campaign === "all" ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                  campaign === "all" ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
                 <span>All campaigns</span>
                 <span className="text-[11.5px] tabular-nums">{(data?.facets.campaigns ?? []).reduce((n, c) => n + c.count, 0) || ""}</span>
               </button>
@@ -306,9 +306,9 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
                 return (
                   <button key={c.id} type="button" onClick={() => setCampaign(on ? "all" : String(c.id))} title={c.name}
                     className={cx("w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-lg text-[13px]",
-                      on ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                      on ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
                     <span className="truncate">{c.name}</span>
-                    <span className={cx("text-[11.5px] tabular-nums shrink-0", on ? "text-[#C94C1E]" : "text-slate-400")}>{c.count}</span>
+                    <span className={cx("text-[11.5px] tabular-nums shrink-0", on ? "text-[#8B2E3A]" : "text-slate-400")}>{c.count}</span>
                   </button>
                 );
               })}
@@ -325,8 +325,8 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
             <form onSubmit={(e) => { e.preventDefault(); addLabel(newLabel); setNewLabel(null); }} className="flex items-center gap-1 px-1.5 mb-1.5">
               <input autoFocus value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Label name"
                 onKeyDown={(e) => { if (e.key === "Escape") setNewLabel(null); }}
-                className="flex-1 min-w-0 h-8 px-2 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:border-[#C94C1E]" />
-              <button type="submit" className="h-8 w-8 grid place-items-center rounded-lg bg-[#C94C1E] text-white" aria-label="Save label"><Check size={14} /></button>
+                className="flex-1 min-w-0 h-8 px-2 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:border-[#8B2E3A]" />
+              <button type="submit" className="h-8 w-8 grid place-items-center rounded-lg bg-[#8B2E3A] text-white" aria-label="Save label"><Check size={14} /></button>
             </form>
           )}
           <div className="space-y-0.5">
@@ -349,7 +349,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
   const listPane = (
     <section className="flex flex-col w-[300px] @min-[1100px]:w-[340px] @min-[1250px]:w-[380px] @min-[1500px]:w-[420px] shrink-0 bg-white rounded-2xl border border-slate-200/80 min-h-0">
       <div className="px-3.5 pt-3.5 pb-2 flex items-center gap-2">
-        <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 focus-within:border-[#C94C1E]/60">
+        <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 focus-within:border-[#8B2E3A]/60">
           <Search size={16} className="text-slate-400 shrink-0" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search conversations..."
             className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
@@ -357,14 +357,14 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
         </label>
         <div className="relative">
           <button type="button" onClick={() => setFilterOpen((v) => !v)} title="Filter conversations"
-            className={cx("relative w-11 h-11 grid place-items-center rounded-xl border text-slate-500 hover:bg-slate-50", activeFilters ? "border-[#C94C1E]/50 text-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200")}>
+            className={cx("relative w-11 h-11 grid place-items-center rounded-xl border text-slate-500 hover:bg-slate-50", activeFilters ? "border-[#8B2E3A]/50 text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200")}>
             <SlidersHorizontal size={16} />
-            {activeFilters > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C94C1E] text-white text-[10px] font-bold grid place-items-center">{activeFilters}</span>}
+            {activeFilters > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#8B2E3A] text-white text-[10px] font-bold grid place-items-center">{activeFilters}</span>}
           </button>
           <Popover open={filterOpen} onClose={() => setFilterOpen(false)} align="right" className="w-72 max-h-[70vh] overflow-y-auto">
             <div className="px-3 pt-1 pb-2 flex items-center justify-between">
               <span className="text-[12px] font-bold uppercase tracking-wider text-slate-400">Filters</span>
-              {activeFilters > 0 && <button type="button" onClick={() => { setCats([]); setCampaign("all"); setLabel(""); }} className="text-[12px] font-semibold text-[#C94C1E]">Clear all</button>}
+              {activeFilters > 0 && <button type="button" onClick={() => { setCats([]); setCampaign("all"); setLabel(""); }} className="text-[12px] font-semibold text-[#8B2E3A]">Clear all</button>}
             </div>
             <p className="px-3 pt-1 text-[11.5px] font-semibold text-slate-500">Folder</p>
             {FOLDERS.map((f) => <MenuItem key={f.key} icon={f.icon} label={f.label} active={folder === f.key} onClick={() => setFolder(f.key)} />)}
@@ -451,11 +451,11 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
           return (
             <li key={t.threadKey}>
               <div role="button" tabIndex={0} onClick={() => void open(t)} onKeyDown={(e) => { if (e.key === "Enter") void open(t); }}
-                className={cx("group flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer transition-colors", on ? "bg-[#FEF3EE]" : "hover:bg-slate-50")}>
+                className={cx("group flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer transition-colors", on ? "bg-[#FAEFF1]" : "hover:bg-slate-50")}>
                 <input type="checkbox" checked={checked.has(t.threadKey)} aria-label={`Select ${name}`}
                   onClick={(e) => e.stopPropagation()}
                   onChange={() => setChecked((p) => { const n = new Set(p); if (n.has(t.threadKey)) n.delete(t.threadKey); else n.add(t.threadKey); return n; })}
-                  className="mt-3 w-4 h-4 accent-[#C94C1E] shrink-0" />
+                  className="mt-3 w-4 h-4 accent-[#8B2E3A] shrink-0" />
                 <Initials name={name} size={44} gold={on} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -558,7 +558,7 @@ function mergeThread(cur: SdrThread | null, raw: Record<string, unknown> | null)
 
 function Chip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md bg-[#FEF3EE] border border-[#FBBA93] text-[11.5px] font-semibold text-[#A93D18] max-w-[200px]">
+    <span className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md bg-[#FAEFF1] border border-[#E7B2B9] text-[11.5px] font-semibold text-[#70232E] max-w-[200px]">
       <span className="truncate">{label}</span>
       <button type="button" onClick={onClear} className="p-0.5 rounded hover:bg-white/70" aria-label={`Remove ${label}`}><X size={11} /></button>
     </span>

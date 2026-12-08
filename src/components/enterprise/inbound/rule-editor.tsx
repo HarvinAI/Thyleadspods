@@ -172,8 +172,8 @@ export default function RuleEditor({ ctx, id }: { ctx: InCtx; id: string }) {
                   const on = draft.sdrs.includes(s.email);
                   return (
                     <button key={s.email} type="button" onClick={() => setDraft({ ...draft, sdrs: on ? draft.sdrs.filter((e) => e !== s.email) : [...draft.sdrs, s.email] })}
-                      className={cx("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors", on ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 hover:border-slate-300")}>
-                      <span className={cx("w-4 h-4 rounded border grid place-items-center shrink-0", on ? "bg-[#C94C1E] border-[#C94C1E]" : "border-slate-300 bg-white")}>{on && <span className="w-2 h-2 bg-white rounded-sm" />}</span>
+                      className={cx("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors", on ? "border-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 hover:border-slate-300")}>
+                      <span className={cx("w-4 h-4 rounded border grid place-items-center shrink-0", on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300 bg-white")}>{on && <span className="w-2 h-2 bg-white rounded-sm" />}</span>
                       <Avatar name={s.name} size={28} />
                       <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold text-slate-800 truncate">{s.name}</span><span className="block text-[11.5px] text-slate-500 truncate">{s.region || "No region set"} · {s.assigned30} inbound in 30 days</span></span>
                       {s.paused && <span className="text-[10.5px] font-bold uppercase text-amber-600">Paused</span>}
@@ -193,7 +193,7 @@ export default function RuleEditor({ ctx, id }: { ctx: InCtx; id: string }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {([["round_robin", "Round robin", "SDRs take turns in order: A → B → C → A. Leads that arrive at the same time are never assigned to the same SDR by mistake."],
                 ["queue", "Queue", "The SDR who has waited longest since their last inbound lead goes next. Manually assigned leads count too."]] as const).map(([k, l, d]) => (
-                <button key={k} type="button" onClick={() => setDraft({ ...draft, distribution: k })} className={cx("text-left rounded-xl border px-3.5 py-3", draft.distribution === k ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 hover:border-slate-300")}>
+                <button key={k} type="button" onClick={() => setDraft({ ...draft, distribution: k })} className={cx("text-left rounded-xl border px-3.5 py-3", draft.distribution === k ? "border-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 hover:border-slate-300")}>
                   <span className="block text-[13px] font-semibold text-slate-800">{l}</span><span className="block text-[12px] text-slate-500 mt-0.5">{d}</span>
                 </button>
               ))}
@@ -203,7 +203,7 @@ export default function RuleEditor({ ctx, id }: { ctx: InCtx; id: string }) {
             <h4 className="text-[13.5px] font-bold text-slate-900 mt-5 mb-2">If no eligible SDR is available</h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {([["fallback", "Use the fallback", "The manager queue, or the fallback SDR set on the Routing rules page"], ["next_rule", "Try the next rule", "Continue to the next rule in the list"]] as const).map(([k, l, d]) => (
-                <button key={k} type="button" onClick={() => setDraft({ ...draft, unavailable: k })} className={cx("text-left rounded-xl border px-3.5 py-3", draft.unavailable === k ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 hover:border-slate-300")}>
+                <button key={k} type="button" onClick={() => setDraft({ ...draft, unavailable: k })} className={cx("text-left rounded-xl border px-3.5 py-3", draft.unavailable === k ? "border-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 hover:border-slate-300")}>
                   <span className="block text-[13px] font-semibold text-slate-800">{l}</span><span className="block text-[12px] text-slate-500 mt-0.5">{d}</span>
                 </button>
               ))}

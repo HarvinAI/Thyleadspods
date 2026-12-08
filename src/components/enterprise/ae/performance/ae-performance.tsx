@@ -40,7 +40,7 @@ function Pick({ label, value, options, onChange, icon }: { label?: string; value
           <div className="absolute right-0 z-40 mt-1 min-w-full bg-white border border-slate-200 rounded-xl shadow-lg py-1 max-h-72 overflow-auto">
             {options.map((o) => (
               <button key={o.k} type="button" onClick={() => { onChange(o.k); setOpen(false); }} className="w-full flex items-center justify-between gap-3 px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 whitespace-nowrap">
-                {o.t}{o.k === value && <Check size={14} className="text-[#C94C1E]" />}
+                {o.t}{o.k === value && <Check size={14} className="text-[#8B2E3A]" />}
               </button>
             ))}
           </div>
@@ -75,14 +75,14 @@ function Panel({ title, right, children, className }: { title: ReactNode; right?
   );
 }
 
-const STAGE_COLORS = ["#E8622C", "#EE8350", "#F2A27A", "#F5B796", "#F8CFB8", "#D6DBE3"];
+const STAGE_COLORS = ["#A23B4A", "#B65463", "#CC7F8B", "#DDA3AC", "#EDCBD0", "#D6DBE3"];
 
 function QuotaEditor({ quota, onSave }: { quota: number; onSave: (n: number) => Promise<boolean> }) {
   const [edit, setEdit] = useState<string | null>(null);
   if (edit === null) {
     return (
       <button type="button" onClick={() => setEdit(quota ? String(quota) : "")} className="inline-flex items-center gap-1 text-[12.5px] text-slate-500 hover:text-slate-800">
-        {quota ? <>Quota {inr(quota)}</> : <span className="font-semibold text-[#C94C1E]">Set quota</span>}<Pencil size={11} />
+        {quota ? <>Quota {inr(quota)}</> : <span className="font-semibold text-[#8B2E3A]">Set quota</span>}<Pencil size={11} />
       </button>
     );
   }
@@ -90,7 +90,7 @@ function QuotaEditor({ quota, onSave }: { quota: number; onSave: (n: number) => 
     <form onSubmit={async (e) => { e.preventDefault(); if (await onSave(Number(edit.replace(/[^\d.]/g, "")) || 0)) setEdit(null); }} className="flex items-center gap-1.5">
       <span className="text-[12px] text-slate-500">₹</span>
       <input autoFocus value={edit} onChange={(e) => setEdit(e.target.value)} inputMode="numeric" placeholder="10000000" className="w-28 h-7 px-2 rounded-lg border border-slate-200 text-[12.5px]" />
-      <button type="submit" className="h-7 px-2 rounded-lg bg-[#C94C1E] text-white text-[12px] font-semibold">Save</button>
+      <button type="submit" className="h-7 px-2 rounded-lg bg-[#8B2E3A] text-white text-[12px] font-semibold">Save</button>
       <button type="button" onClick={() => setEdit(null)} className="h-7 px-1.5 text-[12px] text-slate-500">Cancel</button>
     </form>
   );
@@ -166,7 +166,7 @@ export default function AePerformance() {
             <div className="grid grid-cols-2 @min-[760px]:grid-cols-3 @min-[1180px]:grid-cols-6 gap-4 mb-5">
               <KpiCard icon={<Target size={18} />} tone="bg-orange-50 text-orange-500" label="Quota attainment" value={data.quota ? `${k.attainment}%` : "—"}>
                 <div className="flex items-center justify-between gap-2"><span>{data.quota ? `${inr(k.revenue)} / ${inr(data.quota)}` : "No quota set"}</span></div>
-                <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#E8622C]" style={{ width: `${Math.min(100, k.attainment)}%` }} /></div>
+                <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-[#A23B4A]" style={{ width: `${Math.min(100, k.attainment)}%` }} /></div>
                 <div className="mt-1.5">{data.quotaFromTargets ? <span className="text-[12.5px] text-slate-500">Set by your sales head from monthly targets</span> : <QuotaEditor quota={data.quota} onSave={saveQuota} />}</div>
               </KpiCard>
               <KpiCard icon={<Trophy size={18} />} tone="bg-amber-50 text-amber-600" label="Closed won revenue" value={inr(k.revenue)}><Delta value={k.revenueDelta} suffix="%" plain="vs. last quarter" /></KpiCard>
@@ -197,8 +197,8 @@ export default function AePerformance() {
                 right={<span className="text-[12.5px] text-slate-500">Quota: {data.quota ? inr(data.quota) : "Not set"}</span>}>
                 <div className="h-[220px] flex items-end justify-around gap-3 border-b border-slate-200 px-2">
                   {[
-                    { label: "Closed won", sub: "", v: f.closedWon, cls: "bg-[#E8622C]" },
-                    { label: "Commit", sub: "(High probability)", v: f.commit, cls: "bg-[#F2A27A]" },
+                    { label: "Closed won", sub: "", v: f.closedWon, cls: "bg-[#A23B4A]" },
+                    { label: "Commit", sub: "(High probability)", v: f.commit, cls: "bg-[#CC7F8B]" },
                     { label: "Best case", sub: "(Upside)", v: f.bestCase, cls: "bg-[#F8D3BE]" },
                     { label: "Remaining gap", sub: "", v: f.gap, cls: "bg-slate-200 border-2 border-dashed border-slate-400" },
                   ].map((b) => (
@@ -215,7 +215,7 @@ export default function AePerformance() {
                 </div>
               </Panel>
 
-              <Panel title={<><Sparkles size={17} className="text-[#E8622C]" /> AI insights</>}>
+              <Panel title={<><Sparkles size={17} className="text-[#A23B4A]" /> AI insights</>}>
                 {insights.length === 0 ? (
                   <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-100 text-[13px] text-emerald-800">Your pipeline is healthy. No slipped deals and all opportunities have recent activity.</div>
                 ) : (
@@ -242,9 +242,9 @@ export default function AePerformance() {
 
             <div className="grid gap-5 @min-[1100px]:grid-cols-[1.15fr_0.9fr_0.95fr_1fr]">
               <Panel title="Closed won and win rate trend">
-                <ChartLegend items={[{ label: "Closed won revenue (₹L)", color: "#E8622C" }, { label: "Win rate (%)", color: "#1E293B" }]} />
+                <ChartLegend items={[{ label: "Closed won revenue (₹L)", color: "#A23B4A" }, { label: "Win rate (%)", color: "#1E293B" }]} />
                 <div className="mt-3">
-                  <BarChart labels={data.trend.map((t) => t.label)} series={[{ name: "Revenue", color: "#E8622C", values: data.trend.map((t) => Math.round((t.revenue / 1e5) * 10) / 10) }]}
+                  <BarChart labels={data.trend.map((t) => t.label)} series={[{ name: "Revenue", color: "#A23B4A", values: data.trend.map((t) => Math.round((t.revenue / 1e5) * 10) / 10) }]}
                     unit="" height={210} line={{ color: "#1E293B", values: data.trend.map((t) => t.winRate), max: maxRate, unit: "%" }} />
                 </div>
               </Panel>

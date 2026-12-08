@@ -100,7 +100,7 @@ function Status({ run }: { run: Run }) {
     return (
       <div className="min-w-[140px] max-w-[180px]">
         <div className="flex items-center justify-between gap-2 text-[12px] text-slate-600"><span className="truncate">{s.step}</span><span className="tabular-nums text-slate-500">{s.pct}%</span></div>
-        <div className="mt-1 h-1 rounded-sm bg-slate-100 overflow-hidden"><div className="h-full bg-[#C94C1E] transition-all" style={{ width: `${Math.max(4, s.pct)}%` }} /></div>
+        <div className="mt-1 h-1 rounded-sm bg-slate-100 overflow-hidden"><div className="h-full bg-[#8B2E3A] transition-all" style={{ width: `${Math.max(4, s.pct)}%` }} /></div>
       </div>
     );
   }
@@ -207,7 +207,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
       {runs && rows.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 px-6 py-14 text-center">
           <p className="text-[14px] font-medium text-slate-800">No lists match these filters</p>
-          <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); setForCo(""); setKind("all"); }} className="mt-2 text-[13px] font-medium text-[#C94C1E] hover:underline">Show all lists</button>
+          <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); setForCo(""); setKind("all"); }} className="mt-2 text-[13px] font-medium text-[#8B2E3A] hover:underline">Show all lists</button>
         </div>
       ) : (
         <div className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-4">
@@ -227,7 +227,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
           <form onSubmit={(e) => { e.preventDefault(); void rename(); }}>
             <label className="block text-[12.5px] font-medium text-slate-700" htmlFor="list-name">List name</label>
             <input id="list-name" autoFocus value={draftName} onChange={(e) => setDraftName(e.target.value)} maxLength={120}
-              className="mt-1.5 w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-[14px] text-slate-900 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/20" />
+              className="mt-1.5 w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-[14px] text-slate-900 focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/20" />
           </form>
         </Modal>
       )}
@@ -249,9 +249,9 @@ function ListCard({ run, onOpen, onEdit, onDelete }: { run: Run; onOpen: () => v
   const owner = run.actorName || "Unknown";
   return (
     <article role="link" tabIndex={0} onClick={onOpen} onKeyDown={keyOpen(onOpen)} aria-label={`Open ${run.name}`}
-      className="group relative flex flex-col min-w-0 rounded-xl border border-slate-200 bg-white p-4 cursor-pointer transition-[border-color,box-shadow,transform] duration-150 hover:border-slate-300 hover:shadow-[0_6px_20px_rgba(15,23,42,0.08)] hover:-translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/40">
+      className="group relative flex flex-col min-w-0 rounded-xl border border-slate-200 bg-white p-4 cursor-pointer transition-[border-color,box-shadow,transform] duration-150 hover:border-slate-300 hover:shadow-[0_6px_20px_rgba(15,23,42,0.08)] hover:-translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/40">
       <div className="flex items-start justify-between gap-3">
-        <span className={cx("grid place-items-center w-10 h-10 rounded-lg shrink-0", enrich ? "bg-sky-500/10 text-sky-600" : "bg-[#C94C1E]/10 text-[#C94C1E]")}><Icon size={18} strokeWidth={1.8} /></span>
+        <span className={cx("grid place-items-center w-10 h-10 rounded-lg shrink-0", enrich ? "bg-sky-500/10 text-sky-600" : "bg-[#8B2E3A]/10 text-[#8B2E3A]")}><Icon size={18} strokeWidth={1.8} /></span>
         <div className="min-w-0 flex items-center gap-2 text-[12.5px]">
           <Status run={run} />
           {onDelete && (
@@ -273,7 +273,7 @@ function ListCard({ run, onOpen, onEdit, onDelete }: { run: Run; onOpen: () => v
       <div className="mt-auto pt-4 flex items-center gap-2.5 min-w-0">
         <Avatar name={owner} size={24} />
         <span className="min-w-0 flex-1 text-[12.5px] text-slate-600 truncate"><span className="font-medium text-slate-800">{owner}</span> · {fmtAgo(run.createdAt)}</span>
-        {draft && <span className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-[#C94C1E]">Resume<ChevronRight size={14} /></span>}
+        {draft && <span className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-[#8B2E3A]">Resume<ChevronRight size={14} /></span>}
         <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit list" aria-label={`Edit ${run.name}`}
           className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[12.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"><Pencil size={13} />Edit</button>
       </div>

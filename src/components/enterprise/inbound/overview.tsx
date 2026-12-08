@@ -60,7 +60,7 @@ function Setup({ steps }: { steps: SetupStep[] }) {
                 <span className="block text-[13.5px] font-medium text-slate-900">{x.title}</span>
                 <span className={cx("block text-[12.5px] truncate", x.warn ? "text-rose-600" : x.ok ? "text-slate-500" : "text-amber-700")}>{x.state}</span>
               </span>
-              <span className="shrink-0 self-center text-[12.5px] font-medium text-[#C94C1E] group-hover:underline">{x.action}</span>
+              <span className="shrink-0 self-center text-[12.5px] font-medium text-[#8B2E3A] group-hover:underline">{x.action}</span>
             </button>
           </li>
         ))}
@@ -125,11 +125,11 @@ export default function Overview({ ctx }: { ctx: InCtx }) {
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-4 items-start">
         <div className="flex flex-col gap-4 min-w-0">
-          <Panel title="Enquiries" meta="Last 14 days" action={<ChartLegend items={[{ label: "Received", color: "var(--color-slate-300)" }, { label: "Qualified", color: "#C94C1E" }]} />}>
+          <Panel title="Enquiries" meta="Last 14 days" action={<ChartLegend items={[{ label: "Received", color: "var(--color-slate-300)" }, { label: "Qualified", color: "#8B2E3A" }]} />}>
             <div className="px-5 pt-4 pb-3">
               {hasDays ? (
                 <BarChart height={220} valueLabels={false} overlay labels={data.days.map((d) => new Date(d.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" }))}
-                  series={[{ name: "Received", color: "var(--color-slate-300)", values: data.days.map((d) => d.received) }, { name: "Qualified", color: "#C94C1E", values: data.days.map((d) => d.qualified) }]} />
+                  series={[{ name: "Received", color: "var(--color-slate-300)", values: data.days.map((d) => d.received) }, { name: "Qualified", color: "#8B2E3A", values: data.days.map((d) => d.qualified) }]} />
               ) : <p className="text-[13px] text-slate-500 py-16 text-center">No enquiries yet. They&apos;ll appear here when a connected form submits one.</p>}
             </div>
           </Panel>

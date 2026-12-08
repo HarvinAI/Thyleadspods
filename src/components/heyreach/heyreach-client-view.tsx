@@ -76,7 +76,7 @@ function useSummary(projectId: string, actorEmail: string) {
 
 function LinkedInBadge() {
   return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#C94C1E] bg-[#C94C1E]/10 px-2 py-0.5 rounded">
+    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#8B2E3A] bg-[#8B2E3A]/10 px-2 py-0.5 rounded">
       <Users size={11} /> LinkedIn
     </span>
   );
@@ -93,16 +93,16 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
   const k = summary?.kpis;
   if (!loading && !hasLinkedInActivity(summary)) return null;
   const cards = [
-    { label: "Connections Accepted", value: k?.connectionsAccepted ?? 0, icon: Users, accent: "#C94C1E" },
+    { label: "Connections Accepted", value: k?.connectionsAccepted ?? 0, icon: Users, accent: "#8B2E3A" },
     { label: "Message Replies", value: k?.messageReplies ?? 0, icon: MessageSquare, accent: "#10b981" },
-    { label: "InMail Replies", value: k?.inmailReplies ?? 0, icon: Send, accent: "#E56B2C" },
+    { label: "InMail Replies", value: k?.inmailReplies ?? 0, icon: Send, accent: "#B65463" },
     { label: "Interested Leads", value: k?.interestedLeads ?? 0, icon: ThumbsUp, accent: "#f59e0b" },
   ];
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2.5">
-        <span className="w-8 h-8 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center"><Users size={16} /></span>
+        <span className="w-8 h-8 rounded-xl bg-[#8B2E3A]/10 text-[#8B2E3A] flex items-center justify-center"><Users size={16} /></span>
         <div>
           <h2 className="text-[16px] font-bold text-slate-900 flex items-center gap-2">LinkedIn Dashboard <LinkedInBadge /></h2>
           <p className="text-[11.5px] text-slate-500">{summary?.activeCampaigns ?? 0} active · {summary?.campaignsCount ?? 0} campaigns · {summary?.sendersCount ?? 0} senders · Manage campaigns under <span className="font-semibold">Campaign Details → LinkedIn</span></p>
@@ -132,9 +132,9 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
             <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
               <h3 className="text-[13px] font-bold text-slate-900 mb-3">Rates</h3>
               {[
-                { label: "Acceptance rate", sub: "accepted / sent", value: k?.acceptanceRate ?? 0, color: "#C94C1E" },
+                { label: "Acceptance rate", sub: "accepted / sent", value: k?.acceptanceRate ?? 0, color: "#8B2E3A" },
                 { label: "Reply rate", sub: "replies / messages", value: k?.replyRate ?? 0, color: "#10b981" },
-                { label: "InMail reply rate", sub: "inmail replies / sent", value: k?.inmailReplyRate ?? 0, color: "#E56B2C" },
+                { label: "InMail reply rate", sub: "inmail replies / sent", value: k?.inmailReplyRate ?? 0, color: "#B65463" },
               ].map((r) => (
                 <div key={r.label} className="mb-3.5 last:mb-0">
                   <div className="flex items-baseline justify-between mb-1">
@@ -159,11 +159,11 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
                 {summary!.topCampaigns!.map((c) => (
                   <li key={c.id}>
                     <button onClick={() => setIntel({ id: c.id, name: c.name })} className="w-full py-2.5 flex items-center justify-between gap-3 text-left group/row" title="View campaign intelligence">
-                      <span className="text-[13px] font-medium text-slate-800 truncate group-hover/row:text-[#C94C1E]">{c.name}</span>
+                      <span className="text-[13px] font-medium text-slate-800 truncate group-hover/row:text-[#8B2E3A]">{c.name}</span>
                       <span className="flex items-center gap-3 shrink-0 text-[11.5px] text-slate-500 tabular-nums">
                         <span>{fmt(c.totalUsers)} leads</span>
                         <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600">{c.status}</span>
-                        <BarChart3 size={12} className="text-[#C94C1E]" />
+                        <BarChart3 size={12} className="text-[#8B2E3A]" />
                       </span>
                     </button>
                   </li>
@@ -198,7 +198,7 @@ export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canM
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center"><Users size={16} /></span>
+          <span className="w-8 h-8 rounded-xl bg-[#8B2E3A]/10 text-[#8B2E3A] flex items-center justify-center"><Users size={16} /></span>
           <div>
             <h2 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">LinkedIn <LinkedInBadge /></h2>
             <p className="text-[11.5px] text-slate-500">Outreach sent from LinkedIn sender accounts — separate from Email campaigns.</p>
@@ -215,7 +215,7 @@ export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canM
           {canCreate ? (
             <button
               onClick={() => { setCampaignsMounted(true); setView("campaigns"); setStarting(true); }}
-              className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
+              className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg"
             >
               <Plus size={14} /> Start the first LinkedIn campaign
             </button>
@@ -230,10 +230,10 @@ export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canM
   return (
     <div className="space-y-4">
       <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
-        <button onClick={() => setView("dashboard")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${view === "dashboard" ? "bg-[#C94C1E] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+        <button onClick={() => setView("dashboard")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${view === "dashboard" ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
           <BarChart3 size={14} /> Dashboard
         </button>
-        <button onClick={() => { setCampaignsMounted(true); setView("campaigns"); }} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${view === "campaigns" ? "bg-[#C94C1E] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+        <button onClick={() => { setCampaignsMounted(true); setView("campaigns"); }} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${view === "campaigns" ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
           <Megaphone size={14} /> Campaigns
         </button>
       </div>
@@ -280,7 +280,7 @@ export function HeyReachInbox({ projectId, actorEmail }: { projectId: string; ac
         <h3 className="text-[13px] font-bold text-slate-900 flex items-center gap-2">LinkedIn Conversations <LinkedInBadge /> <span className="text-[11px] font-normal text-slate-400">({filtered.length})</span></h3>
         <div className="relative">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="w-52 pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="w-52 pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]" />
         </div>
       </div>
       {loading && convos.length === 0 ? (
@@ -297,7 +297,7 @@ export function HeyReachInbox({ projectId, actorEmail }: { projectId: string; ac
             const camp = str(c, ["campaignName"]);
             return (
               <li key={i} className="py-2.5 flex items-start gap-2.5">
-                <span className="w-8 h-8 rounded-full bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center text-[12px] font-bold shrink-0">{name.charAt(0).toUpperCase()}</span>
+                <span className="w-8 h-8 rounded-full bg-[#8B2E3A]/10 text-[#8B2E3A] flex items-center justify-center text-[12px] font-bold shrink-0">{name.charAt(0).toUpperCase()}</span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-semibold text-slate-900 truncate">{name}{camp ? <span className="text-[11px] font-normal text-slate-400"> · {camp}</span> : null}</p>
                   {headline && <p className="text-[11px] text-slate-400 truncate">{headline}</p>}
@@ -381,7 +381,7 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center"><Users size={16} /></span>
+          <span className="w-8 h-8 rounded-xl bg-[#8B2E3A]/10 text-[#8B2E3A] flex items-center justify-center"><Users size={16} /></span>
           <div>
             <h2 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">LinkedIn Campaigns <LinkedInBadge /></h2>
             <p className="text-[11.5px] text-slate-500">Outreach sent from LinkedIn sender accounts — separate from your Email campaigns.</p>
@@ -389,7 +389,7 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
         </div>
         {canCreate && (
           <div className="flex items-center gap-2">
-            <button onClick={() => setCreateOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"><Plus size={13} /> New LinkedIn campaign</button>
+            <button onClick={() => setCreateOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg"><Plus size={13} /> New LinkedIn campaign</button>
             {canManage && <button onClick={openMapper} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><Settings2 size={13} /> Manage</button>}
           </div>
         )}
@@ -416,7 +416,7 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
               <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 hover:shadow-sm transition-all flex flex-col">
                 <div className="flex items-start justify-between gap-2">
                   <button onClick={() => openIntel(c.id)} className="min-w-0 text-left group/row" title="View campaign intelligence">
-                    <p className="text-[14px] font-bold text-slate-900 truncate group-hover/row:text-[#C94C1E]">{c.name}</p>
+                    <p className="text-[14px] font-bold text-slate-900 truncate group-hover/row:text-[#8B2E3A]">{c.name}</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">{fmt(c.totalUsers)} leads{startLabel ? ` · started ${startLabel}` : ""}</p>
                   </button>
                   <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600">{status}</span>
@@ -428,7 +428,7 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
                     <span className="tabular-nums text-slate-600">{fmt(c.finished)} finished · {fmt(c.inProgress)} in progress</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                    <div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${donePct}%` }} />
+                    <div className="h-full rounded-full bg-[#8B2E3A]" style={{ width: `${donePct}%` }} />
                   </div>
                 </div>
 
@@ -442,7 +442,7 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
                 <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <button
                     onClick={() => openIntel(c.id)}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-[11.5px] font-semibold text-[#C94C1E] hover:bg-[#C94C1E]/10 rounded-md transition-colors"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11.5px] font-semibold text-[#8B2E3A] hover:bg-[#8B2E3A]/10 rounded-md transition-colors"
                   >
                     <BarChart3 size={12} /> View Intelligence
                   </button>
@@ -480,8 +480,8 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
               ) : allCampaigns.map((c) => {
                 const on = picked.has(c.id);
                 return (
-                  <button key={c.id} onClick={() => setPicked((prev) => { const n = new Set(prev); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${on ? "bg-[#C94C1E]/5" : "hover:bg-slate-50"}`}>
-                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
+                  <button key={c.id} onClick={() => setPicked((prev) => { const n = new Set(prev); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${on ? "bg-[#8B2E3A]/5" : "hover:bg-slate-50"}`}>
+                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
                     <span className="text-[13px] text-slate-800 truncate flex-1">{c.name}</span>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">{c.status}</span>
                   </button>
@@ -490,7 +490,7 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
             </div>
             <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-end gap-2">
               <button onClick={() => setMapOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
-              <button onClick={saveMap} disabled={savingMap} className="px-4 py-2 text-sm font-medium text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{savingMap && <Loader2 size={13} className="animate-spin" />} Save</button>
+              <button onClick={saveMap} disabled={savingMap} className="px-4 py-2 text-sm font-medium text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{savingMap && <Loader2 size={13} className="animate-spin" />} Save</button>
             </div>
           </div>
         </>
@@ -522,7 +522,7 @@ function DailyChart({ series }: { series: Array<{ date: string; connectionsSent:
   const line = (key: "connectionsSent" | "connectionsAccepted" | "replies") => series.map((s, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(s[key]).toFixed(1)}`).join(" ");
   const lines = [
     { key: "connectionsSent" as const, color: "#cbd5e1", label: "Sent" },
-    { key: "connectionsAccepted" as const, color: "#C94C1E", label: "Accepted" },
+    { key: "connectionsAccepted" as const, color: "#8B2E3A", label: "Accepted" },
     { key: "replies" as const, color: "#10b981", label: "Replies" },
   ];
   return (

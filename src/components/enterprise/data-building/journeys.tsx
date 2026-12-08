@@ -58,7 +58,7 @@ export default function JourneyPicker({ onPick, onBack, full, onCompany }: { onP
               </ol>
               <div className="mt-5 pt-4 border-t border-slate-100">
                 <button type="button" onClick={() => onPick(j.key)}
-                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-[#F0C9B5] bg-[#FBEEE7] text-[#C94C1E] text-[13.5px] font-semibold hover:bg-[#F8E2D6] transition-colors">
+                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-[#EACACF] bg-[#F7ECEE] text-[#8B2E3A] text-[13.5px] font-semibold hover:bg-[#F3DFE2] transition-colors">
                   {j.cta}<ArrowRight size={15} />
                 </button>
               </div>

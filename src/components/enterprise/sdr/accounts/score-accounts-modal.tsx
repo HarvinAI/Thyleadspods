@@ -249,7 +249,7 @@ export default function ScoreAccountsModal({
         <div className="space-y-4">
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-[13px] text-slate-700">
             <span className="font-medium flex items-center gap-2">
-              <Building2 size={16} className="text-[#C94C1E]" /> Accounts to score
+              <Building2 size={16} className="text-[#8B2E3A]" /> Accounts to score
             </span>
             <span className="font-semibold text-slate-900 bg-white px-2.5 py-0.5 rounded-md border border-slate-200">
               {companies.length} account{companies.length === 1 ? "" : "s"} selected
@@ -261,7 +261,7 @@ export default function ScoreAccountsModal({
             hint="Describe who you sell to, the problems you solve, the company sizes you target and what a high-intent buyer looks like."
           >
             <textarea
-              className="w-full h-24 px-3 py-2 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 resize-none"
+              className="w-full h-24 px-3 py-2 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10 resize-none"
               placeholder="e.g. D2C and omnichannel skincare and cosmetics brands with strong online presence looking to improve conversion and skin diagnostic experiences."
               value={customerProfile}
               onChange={(e) => setCustomerProfile(e.target.value)}
@@ -294,7 +294,7 @@ export default function ScoreAccountsModal({
                 type="checkbox"
                 checked={enrich}
                 onChange={(e) => setEnrich(e.target.checked)}
-                className="w-4 h-4 rounded text-[#C94C1E] focus:ring-[#C94C1E]"
+                className="w-4 h-4 rounded text-[#8B2E3A] focus:ring-[#8B2E3A]"
               />
               <span>Enrich from each company website before scoring</span>
             </label>
@@ -317,8 +317,8 @@ export default function ScoreAccountsModal({
       {step === "scoring" && (
         <div className="py-12 flex flex-col items-center justify-center text-center space-y-4">
           <div className="relative">
-            <div className="w-16 h-16 rounded-full border-4 border-[#C94C1E]/20 border-t-[#C94C1E] animate-spin" />
-            <Sparkles size={20} className="absolute inset-0 m-auto text-[#C94C1E]" />
+            <div className="w-16 h-16 rounded-full border-4 border-[#8B2E3A]/20 border-t-[#8B2E3A] animate-spin" />
+            <Sparkles size={20} className="absolute inset-0 m-auto text-[#8B2E3A]" />
           </div>
           <div className="space-y-1">
             <h4 className="text-[16px] font-bold text-slate-900">Scoring in progress</h4>

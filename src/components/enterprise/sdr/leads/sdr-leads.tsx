@@ -87,7 +87,7 @@ function StatCard({ icon: Icon, tile, value, label, stat, invert, active, onClic
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
       className={cx("@container text-left bg-white rounded-2xl border px-4 py-4 min-w-0 transition-all shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
-        active ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15 bg-[#FFFAF7]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm")}>
+        active ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15 bg-[#FDF8F9]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm")}>
       <div className="flex items-center gap-3.5">
         <span className={cx("hidden @min-[230px]:grid w-14 h-14 rounded-2xl place-items-center shrink-0", tile)}><Icon size={26} strokeWidth={1.8} /></span>
         <div className="min-w-0">
@@ -120,7 +120,7 @@ function MoreFilters({ location, setLocation, locations, hasPhone, setHasPhone, 
     <div ref={box} className="relative shrink-0">
       <button type="button" onClick={() => setOpen((o) => !o)}
         className={cx("inline-flex items-center gap-2 h-[52px] px-3.5 rounded-xl border bg-white text-[13px] font-semibold whitespace-nowrap",
-          active ? "border-[#F3C3AE] text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+          active ? "border-[#E9C3C8] text-[#8B2E3A]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
         <Filter size={15} /> More filters{active ? ` (${active})` : ""}
       </button>
       {open && (
@@ -138,11 +138,11 @@ function MoreFilters({ location, setLocation, locations, hasPhone, setHasPhone, 
               <option value="no">Not in a campaign yet</option>
             </select>
           </Field>
-          <label className="flex items-center gap-2.5 text-[13px] text-slate-700"><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={hasPhone} onChange={(e) => setHasPhone(e.target.checked)} /> Has a phone number</label>
-          <label className="flex items-center gap-2.5 text-[13px] text-slate-700"><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={hasLinkedin} onChange={(e) => setHasLinkedin(e.target.checked)} /> Has a LinkedIn profile</label>
+          <label className="flex items-center gap-2.5 text-[13px] text-slate-700"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={hasPhone} onChange={(e) => setHasPhone(e.target.checked)} /> Has a phone number</label>
+          <label className="flex items-center gap-2.5 text-[13px] text-slate-700"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={hasLinkedin} onChange={(e) => setHasLinkedin(e.target.checked)} /> Has a LinkedIn profile</label>
           <div className="flex justify-between pt-1">
             <button type="button" onClick={() => { setLocation(""); setHasPhone(false); setHasLinkedin(false); setInCampaign(""); }} className="text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Reset</button>
-            <button type="button" onClick={() => setOpen(false)} className="h-8 px-3 rounded-lg bg-[#C94C1E] text-white text-[12.5px] font-semibold">Done</button>
+            <button type="button" onClick={() => setOpen(false)} className="h-8 px-3 rounded-lg bg-[#8B2E3A] text-white text-[12.5px] font-semibold">Done</button>
           </div>
         </div>
       )}
@@ -336,7 +336,7 @@ export default function SdrLeads() {
       )}
 
       <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[1060px]:grid-cols-3 @min-[1100px]:grid-cols-5 gap-4 mb-5">
-        <StatCard icon={Users} tile="bg-orange-50 text-[#C94C1E]" value={st.total.value} label="Total leads" stat={st.total} active={false} onClick={() => pickTab("all")} />
+        <StatCard icon={Users} tile="bg-orange-50 text-[#8B2E3A]" value={st.total.value} label="Total leads" stat={st.total} active={false} onClick={() => pickTab("all")} />
         <StatCard icon={Target} tile="bg-emerald-50 text-emerald-600" value={st.engaged.value} label="Engaged leads" stat={st.engaged} active={tab === "engaged"} onClick={() => pickTab(tab === "engaged" ? "all" : "engaged")} />
         <StatCard icon={UserCheck} tile="bg-blue-50 text-blue-600" value={st.interested.value} label="Interested leads" stat={st.interested} active={tab === "interested"} onClick={() => pickTab(tab === "interested" ? "all" : "interested")} />
         <StatCard icon={Ban} tile="bg-rose-50 text-rose-500" value={st.notInterested.value} label="Not interested" stat={st.notInterested} invert active={tab === "not_interested"} onClick={() => pickTab(tab === "not_interested" ? "all" : "not_interested")} />
@@ -347,7 +347,7 @@ export default function SdrLeads() {
         {TABS.map((t) => (
           <button key={t.key} type="button" onClick={() => pickTab(t.key)}
             className={cx("h-10 px-5 rounded-full text-[13.5px] font-semibold border transition-colors",
-              tab === t.key ? "bg-[#C94C1E] border-[#C94C1E] text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:border-slate-300")}>
+              tab === t.key ? "bg-[#8B2E3A] border-[#8B2E3A] text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:border-slate-300")}>
             {t.label} ({tabCount(t.key).toLocaleString()})
           </button>
         ))}
@@ -355,7 +355,7 @@ export default function SdrLeads() {
 
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0">
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5">
-          <label className="flex items-center gap-2 h-[52px] px-3.5 rounded-xl border border-slate-200 bg-white grow basis-[300px] min-w-[260px] max-w-[460px] focus-within:border-[#C94C1E]">
+          <label className="flex items-center gap-2 h-[52px] px-3.5 rounded-xl border border-slate-200 bg-white grow basis-[300px] min-w-[260px] max-w-[460px] focus-within:border-[#8B2E3A]">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-slate-400 shrink-0"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, account or title"
               className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
@@ -384,7 +384,7 @@ export default function SdrLeads() {
         </div>
 
         {selected.length > 0 && (
-          <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#F3C3AE] bg-[#FFFAF7] px-3.5 py-2">
+          <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#E9C3C8] bg-[#FDF8F9] px-3.5 py-2">
             <span className="text-[13px] font-semibold text-slate-800 mr-2">{selected.length} selected</span>
             <EnrichButton leads={selected.map((l) => ({ id: `${l.projectId}:${l.id}`, name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, projectId: l.projectId, email: l.email, phone: l.phone }))} />
             {canCampaign && <BulkBtn icon={Send} onClick={() => openCampaign(selected)}>Add to campaign</BulkBtn>}
@@ -399,7 +399,7 @@ export default function SdrLeads() {
             <thead>
               <tr className="text-left text-[12.5px] font-semibold text-slate-500 border-y border-slate-200 bg-slate-50/70">
                 <th className="pl-4 pr-2 py-3 w-10">
-                  <input type="checkbox" className="w-4 h-4 accent-[#C94C1E] align-middle" checked={allOnPage} aria-label="Select page"
+                  <input type="checkbox" className="w-4 h-4 accent-[#8B2E3A] align-middle" checked={allOnPage} aria-label="Select page"
                     onChange={(e) => setChecked((p) => { const n = new Map(p); for (const r of rows) { if (e.target.checked) n.set(r.id, r); else n.delete(r.id); } return n; })} />
                 </th>
                 {["Lead name", "Account name", "Title", "Company", "Industry", "Location", "LinkedIn", "Email", "Phone", "Status", "Owner"].map((h) => (
@@ -416,19 +416,19 @@ export default function SdrLeads() {
                 <tr><td colSpan={13} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No leads yet</p>
                   <p className="text-[13px] text-slate-500 mt-1">Import or add leads to start working real contacts.</p>
-                  <button type="button" onClick={() => setModal("import")} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Import leads</button>
+                  <button type="button" onClick={() => setModal("import")} className="mt-3 text-[13px] font-semibold text-[#8B2E3A] hover:text-[#70232E]">Import leads</button>
                 </td></tr>
               )}
               {loaded && rows.length === 0 && !(live && data.stats.total.value === 0) && (
                 <tr><td colSpan={13} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No leads match these filters</p>
-                  <p className="text-[13px] text-slate-500 mt-1">{owner === "me" ? "Showing leads assigned to you. " : ""}Try another search or <button type="button" onClick={clearAll} className="text-[#C94C1E] font-semibold">clear all filters</button>.</p>
+                  <p className="text-[13px] text-slate-500 mt-1">{owner === "me" ? "Showing leads assigned to you. " : ""}Try another search or <button type="button" onClick={clearAll} className="text-[#8B2E3A] font-semibold">clear all filters</button>.</p>
                 </td></tr>
               )}
               {rows.map((l) => (
-                <tr key={l.id} className={cx("hover:bg-slate-50/70", checked.has(l.id) && "bg-[#FFFAF7]")}>
+                <tr key={l.id} className={cx("hover:bg-slate-50/70", checked.has(l.id) && "bg-[#FDF8F9]")}>
                   <td className="pl-4 pr-2 py-3">
-                    <input type="checkbox" className="w-4 h-4 accent-[#C94C1E] align-middle" checked={checked.has(l.id)} aria-label={`Select ${l.name}`}
+                    <input type="checkbox" className="w-4 h-4 accent-[#8B2E3A] align-middle" checked={checked.has(l.id)} aria-label={`Select ${l.name}`}
                       onChange={(e) => setChecked((p) => { const n = new Map(p); if (e.target.checked) n.set(l.id, l); else n.delete(l.id); return n; })} />
                   </td>
                   <td className="px-3 py-3">
@@ -441,7 +441,7 @@ export default function SdrLeads() {
                     {l.accountDomain ? (
                       <Link href={accountHref(l)} className="flex items-center gap-2 min-w-0 group">
                         <Logo domain={l.accountDomain} name={l.accountName} size={24} rounded="rounded-md" />
-                        <span className="truncate max-w-[140px] text-slate-800 group-hover:text-[#C94C1E]" title={l.accountName}>{l.accountName}</span>
+                        <span className="truncate max-w-[140px] text-slate-800 group-hover:text-[#8B2E3A]" title={l.accountName}>{l.accountName}</span>
                       </Link>
                     ) : <span className="text-slate-700">{l.accountName || "—"}</span>}
                   </td>
@@ -464,7 +464,7 @@ export default function SdrLeads() {
                     ) : <RevealContact kind="email" projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain }} />}
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap">
-                    {l.phone ? <button type="button" onClick={() => call(l)} className="text-slate-700 hover:text-[#C94C1E] tabular-nums" title="Call with the dialer">{l.phone}</button> : <RevealContact kind="phone" projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain }} />}
+                    {l.phone ? <button type="button" onClick={() => call(l)} className="text-slate-700 hover:text-[#8B2E3A] tabular-nums" title="Call with the dialer">{l.phone}</button> : <RevealContact kind="phone" projectId={l.projectId} contact={{ name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain }} />}
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap">
                     <span className={cx("inline-flex items-center px-2.5 py-1 rounded-lg border text-[12px] font-semibold", STATUS_STYLE[l.status])}>{l.status}</span>

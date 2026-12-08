@@ -101,7 +101,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
       <div className={`fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] ${showRejected ? "max-w-[1600px]" : "max-w-5xl"} bg-white rounded-2xl shadow-2xl border border-slate-200 h-[86vh] max-h-[860px] flex flex-col overflow-hidden`}>
         <header className="px-7 pt-6 pb-5 border-b border-slate-100 flex items-start justify-between bg-gradient-to-b from-slate-50/80 to-white">
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#FDDECB] text-[#C94C1E]"><Filter size={18} /></span>
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#F2D6DA] text-[#8B2E3A]"><Filter size={18} /></span>
             <div>
               <h2 className="text-[19px] font-bold text-slate-900 leading-tight">Filters</h2>
               <p className="text-[12.5px] text-slate-500 mt-0.5">{viewLabel} · select one or more values in each filter — results update live.</p>
@@ -114,8 +114,8 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
           <div className="border-r border-slate-100 flex flex-col min-h-0">
             <div className="px-4 py-3 flex items-center justify-between">
               <span className="text-[13px] font-bold text-slate-900">Filters</span>
-              <button onClick={onClearAll} disabled={appliedCount === 0} className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C94C1E] disabled:text-slate-300 hover:underline">
-                <span className="bg-[#FDDECB] text-[#C94C1E] px-1.5 py-0.5 rounded-full">{appliedCount} applied</span>
+              <button onClick={onClearAll} disabled={appliedCount === 0} className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8B2E3A] disabled:text-slate-300 hover:underline">
+                <span className="bg-[#F2D6DA] text-[#8B2E3A] px-1.5 py-0.5 rounded-full">{appliedCount} applied</span>
                 {appliedCount > 0 && <X size={11} />}
               </button>
             </div>
@@ -140,12 +140,12 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                   <button
                     key={g.key}
                     onClick={() => { setActiveKey(g.key); setOptSearch(""); }}
-                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${isActive ? "border-[#C94C1E] bg-[#FEF3EE]/40" : "border-slate-200 hover:bg-slate-50"}`}
+                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${isActive ? "border-[#8B2E3A] bg-[#FAEFF1]/40" : "border-slate-200 hover:bg-slate-50"}`}
                   >
                     <div className="flex items-center gap-2">
                       <GroupIcon icon={g.icon} />
                       <span className="text-[13px] font-semibold text-slate-800 truncate flex-1">{g.label}</span>
-                      {chips.length > 0 && <span className="text-[10px] font-bold text-[#C94C1E] bg-[#FDDECB] px-1.5 py-0.5 rounded-full">{chips.length}</span>}
+                      {chips.length > 0 && <span className="text-[10px] font-bold text-[#8B2E3A] bg-[#F2D6DA] px-1.5 py-0.5 rounded-full">{chips.length}</span>}
                       <ChevronRight size={14} className="text-slate-300" />
                     </div>
                     {chips.length > 0 && (
@@ -192,7 +192,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                   <div className="px-6 pb-2">
                     <div className="relative">
                       <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-                      <input value={rejectedSearch} onChange={(e) => setRejectedSearch(e.target.value)} placeholder="Search rejected rows…" className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
+                      <input value={rejectedSearch} onChange={(e) => setRejectedSearch(e.target.value)} placeholder="Search rejected rows…" className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]" />
                     </div>
                   </div>
                 )}
@@ -211,7 +211,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                               checked={allVisibleSelected}
                               ref={(el) => { if (el) el.indeterminate = visibleSelectedCount > 0 && !allVisibleSelected; }}
                               onChange={toggleAllRejected}
-                              className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]"
+                              className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]"
                             />
                           </th>
                           <th className="px-3 py-2 text-left border-b border-slate-200 whitespace-nowrap">Missing</th>
@@ -224,9 +224,9 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                         {rejectedRows.map(({ r, i }) => {
                           const on = rejectedSelected.has(i);
                           return (
-                            <tr key={i} className={on ? "bg-[#FEF3EE]/40" : "hover:bg-slate-50/70"}>
-                              <td className={`sticky left-0 z-10 px-3 py-2 text-center border-b border-slate-100 align-top ${on ? "bg-[#FEF3EE]" : "bg-white"}`}>
-                                <input type="checkbox" checked={on} onChange={() => toggleRejectedRow(i)} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" />
+                            <tr key={i} className={on ? "bg-[#FAEFF1]/40" : "hover:bg-slate-50/70"}>
+                              <td className={`sticky left-0 z-10 px-3 py-2 text-center border-b border-slate-100 align-top ${on ? "bg-[#FAEFF1]" : "bg-white"}`}>
+                                <input type="checkbox" checked={on} onChange={() => toggleRejectedRow(i)} className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]" />
                               </td>
                               <td className="px-3 py-2 border-b border-slate-100 align-top">
                                 <div className="flex flex-wrap gap-1">
@@ -262,29 +262,29 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                     </p>
                   </div>
                   {active.kind !== "range" && isAccountGroupApplied(active) && (
-                    <button onClick={() => active.onClear?.()} className="text-[11.5px] font-semibold text-[#C94C1E] hover:underline shrink-0 mt-1">Clear</button>
+                    <button onClick={() => active.onClear?.()} className="text-[11.5px] font-semibold text-[#8B2E3A] hover:underline shrink-0 mt-1">Clear</button>
                   )}
                 </div>
                 <div className="flex-1 overflow-y-auto px-6 pb-4">
                   {active.kind === "range" ? (
                     <div className="flex items-center gap-2 max-w-sm">
-                      <input type="number" inputMode="numeric" value={active.min || ""} onChange={(e) => active.onRange?.({ min: e.target.value })} placeholder="Min" className="w-full px-3 py-2.5 text-[13px] bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10" />
+                      <input type="number" inputMode="numeric" value={active.min || ""} onChange={(e) => active.onRange?.({ min: e.target.value })} placeholder="Min" className="w-full px-3 py-2.5 text-[13px] bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
                       <span className="text-slate-400">to</span>
-                      <input type="number" inputMode="numeric" value={active.max || ""} onChange={(e) => active.onRange?.({ max: e.target.value })} placeholder="Max" className="w-full px-3 py-2.5 text-[13px] bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10" />
+                      <input type="number" inputMode="numeric" value={active.max || ""} onChange={(e) => active.onRange?.({ max: e.target.value })} placeholder="Max" className="w-full px-3 py-2.5 text-[13px] bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
                     </div>
                   ) : (
                     <div>
                       {(active.options || []).length > 8 && (
                         <div className="relative mb-3">
                           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-                          <input value={optSearch} onChange={(e) => setOptSearch(e.target.value)} placeholder={`Search ${active.label.toLowerCase()}…`} className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
+                          <input value={optSearch} onChange={(e) => setOptSearch(e.target.value)} placeholder={`Search ${active.label.toLowerCase()}…`} className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]" />
                         </div>
                       )}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {filteredOptions.map((o) => {
                           const on = (active.values || []).includes(o.value);
                           return (
-                            <button key={o.value} onClick={() => active.onToggle?.(o.value)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${on ? "border-[#C94C1E] bg-[#FEF3EE]/50 text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
+                            <button key={o.value} onClick={() => active.onToggle?.(o.value)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${on ? "border-[#8B2E3A] bg-[#FAEFF1]/50 text-[#8B2E3A]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
                               <Checkbox on={on} /> <span className="truncate">{o.label}</span>
                             </button>
                           );
@@ -308,7 +308,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
           <div className="flex items-center gap-2">
             <button onClick={onClearAll} disabled={appliedCount === 0} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-slate-600 disabled:text-slate-300 hover:bg-slate-100 rounded-lg"><ListX size={13} /> Clear all</button>
             <button onClick={onClose} className="px-4 py-2 text-[12.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
-            <button onClick={onClose} className="px-5 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">Apply filters</button>
+            <button onClick={onClose} className="px-5 py-2 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg">Apply filters</button>
           </div>
         </footer>
       </div>
@@ -318,7 +318,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
 
 function Checkbox({ on }: { on: boolean }) {
   return (
-    <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#C94C1E] border-[#C94C1E]" : "border-slate-300 bg-white"}`}>
+    <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300 bg-white"}`}>
       {on && <Check size={11} className="text-white" strokeWidth={3} />}
     </span>
   );

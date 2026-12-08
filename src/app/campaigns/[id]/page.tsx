@@ -137,7 +137,7 @@ function AgencyCampaignDetailPage({ id }: { id: string }) {
   if (error || !data) {
     return (
       <div className="p-6">
-        <Link href="/campaigns" className="text-xs text-slate-500 hover:text-[#C94C1E] flex items-center gap-1">
+        <Link href="/campaigns" className="text-xs text-slate-500 hover:text-[#8B2E3A] flex items-center gap-1">
           <ArrowLeft size={12} /> Back to campaigns
         </Link>
         <div className="mt-4 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error || "Campaign not found"}</div>
@@ -163,7 +163,7 @@ function AgencyCampaignDetailPage({ id }: { id: string }) {
       <header className="bg-white border-b border-slate-200">
         <div className="px-6 pt-5 pb-3 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <Link href="/campaigns" className="mt-1 p-1 text-slate-400 hover:text-[#C94C1E] rounded">
+            <Link href="/campaigns" className="mt-1 p-1 text-slate-400 hover:text-[#8B2E3A] rounded">
               <ArrowLeft size={16} />
             </Link>
             <div className="min-w-0">
@@ -178,7 +178,7 @@ function AgencyCampaignDetailPage({ id }: { id: string }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Open in sending platform"
-                  className="text-slate-400 hover:text-[#C94C1E]"
+                  className="text-slate-400 hover:text-[#8B2E3A]"
                 >
                   <ExternalLink size={12} />
                 </a>
@@ -218,7 +218,7 @@ function AgencyCampaignDetailPage({ id }: { id: string }) {
                 key={t}
                 onClick={() => setTab(t)}
                 className={`py-2.5 -mb-px text-[12.5px] font-semibold transition-colors border-b-2 ${
-                  active ? "text-[#C94C1E] border-[#C94C1E]" : "text-slate-500 hover:text-slate-700 border-transparent"
+                  active ? "text-[#8B2E3A] border-[#8B2E3A]" : "text-slate-500 hover:text-slate-700 border-transparent"
                 }`}
               >
                 {labels[t]}
@@ -264,7 +264,7 @@ function AgencyCampaignDetailPage({ id }: { id: string }) {
                 return (
                   <div key={s.id ?? idx} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                     <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-3">
-                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#FEF3EE] text-[#C94C1E] text-xs font-bold">
+                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#FAEFF1] text-[#8B2E3A] text-xs font-bold">
                         {s.seq_number ?? idx + 1}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -289,7 +289,7 @@ function AgencyCampaignDetailPage({ id }: { id: string }) {
                           )}
                           {v.email_body && (
                             <div
-                              className="prose prose-sm max-w-none text-[12.5px] leading-[1.6] text-slate-700 [&_a]:text-[#C94C1E] [&_p]:my-1.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 mt-1"
+                              className="prose prose-sm max-w-none text-[12.5px] leading-[1.6] text-slate-700 [&_a]:text-[#8B2E3A] [&_p]:my-1.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 mt-1"
                               dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(v.email_body) }}
                             />
                           )}
@@ -355,7 +355,7 @@ function Stat({ icon, label, value, accent }: { icon: React.ReactNode; label: st
 
 function MetricCard({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: "violet" | "amber" | "emerald" | "rose" | "slate" }) {
   const colors: Record<NonNullable<typeof accent>, string> = {
-    violet: "text-[#832F13]",
+    violet: "text-[#561C24]",
     amber: "text-amber-700",
     emerald: "text-emerald-700",
     rose: "text-rose-700",

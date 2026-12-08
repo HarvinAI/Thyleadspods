@@ -113,7 +113,7 @@ export default function InviteAcceptPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <Loader2 size={20} className="text-[#C94C1E] animate-spin" />
+        <Loader2 size={20} className="text-[#8B2E3A] animate-spin" />
       </div>
     );
   }
@@ -135,7 +135,7 @@ export default function InviteAcceptPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-slate-50 to-slate-100 px-4 py-10">
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-900/5 max-w-md w-full overflow-hidden">
-        <div className="bg-linear-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] px-6 py-5">
+        <div className="bg-linear-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] px-6 py-5">
           <p className="text-[11px] font-bold uppercase tracking-wider opacity-80 inline-flex items-center gap-1.5">
             <Sparkles size={12} /> Harvin dashboard
           </p>
@@ -180,7 +180,7 @@ export default function InviteAcceptPage() {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15"
+                className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15"
               />
             </div>
             <div>
@@ -189,7 +189,7 @@ export default function InviteAcceptPage() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15"
+                className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15"
               />
             </div>
             <div>
@@ -199,7 +199,7 @@ export default function InviteAcceptPage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") submitPassword(); }}
-                className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15"
+                className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15"
               />
             </div>
             {err && (
@@ -210,7 +210,7 @@ export default function InviteAcceptPage() {
             <button
               onClick={submitPassword}
               disabled={busy || !password || password !== confirmPassword}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg"
             >
               {busy ? <><Loader2 size={14} className="animate-spin" /> Setting up…</> : <><Check size={14} /> Activate account</>}
             </button>

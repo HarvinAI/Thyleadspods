@@ -79,7 +79,7 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
   if (!s) {
     return (
       <section className={`rounded-xl border px-4 py-3.5 flex items-start gap-3 ${err ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-white"}`}>
-        <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Layers size={16} /></span>
+        <span className="w-9 h-9 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0"><Layers size={16} /></span>
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-bold text-slate-900">Workforce sweep by country</p>
           {err ? (
@@ -116,7 +116,7 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
   return (
     <section className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 space-y-3">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Layers size={16} /></span>
+        <span className="w-9 h-9 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0"><Layers size={16} /></span>
         <div className="flex-1 min-w-[260px]">
           <p className="text-[14px] font-bold text-slate-900">Workforce sweep by country</p>
           <p className="text-[12px] text-slate-500">Fetches the <b>workforce</b> (which countries the staff are in) of every company with its <b>HQ in the country below</b> and saves it in the harvest database. <b>Step 1:</b> companies of that country already in the database, biggest first: 1 Blitz record each, no search. <b>Step 2:</b> Blitz search for the rest, biggest first: 501+, 401–500, 301–400, 201–300, 101–200 employees, then 10 at a time (91–100 … 11–20), then 1–10, down to the lowest band you set; each company is saved (new ones added, existing ones updated) with its workforce, up to 2 records per company. <b>At most 2 tries per company</b>, then it moves on. {s.parallel} calls at a time, up to {s.rps} per second. Stops at the daily limit and whenever Blitz reports fewer than {n(s.reserve)} records left.</p>
@@ -152,7 +152,7 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
                 const what = restart && st.status !== "idle" ? `Start a NEW sweep for ${country} (progress of the current one is reset)?` : st.status === "paused" ? `Resume the ${st.country} sweep?` : `Start the ${country} workforce sweep?`;
                 if (window.confirm(`${what}\n\nUp to ${n(Number(cap) || st.dailyCap)} Blitz records a day: 1 per company already in the database, up to 2 for companies found by search.`)) void act("start");
               }}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold disabled:opacity-50">
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[12.5px] font-semibold disabled:opacity-50">
               {busy === "start" ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}{st.status === "paused" && !restart ? "Resume" : "Start sweep"}
             </button>
           )}
@@ -199,7 +199,7 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
                       <td className="px-3 py-1.5 tabular-nums text-slate-700">{n(r.done)}</td>
                       <td className="px-3 py-1.5">
                         <div className="flex items-center gap-2">
-                          <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${r.finished ? "bg-emerald-500" : r.paused ? "bg-slate-300" : "bg-[#C94C1E]"}`} style={{ width: `${pct}%` }} /></div>
+                          <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${r.finished ? "bg-emerald-500" : r.paused ? "bg-slate-300" : "bg-[#8B2E3A]"}`} style={{ width: `${pct}%` }} /></div>
                           <span className="tabular-nums text-slate-500 w-10 text-right">{r.started || r.finished ? `${pct}%` : ""}</span>
                         </div>
                       </td>
@@ -208,7 +208,7 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
                           <span className="inline-flex gap-1.5">
                             {!current && (
                               <button type="button" onClick={() => void rowAct("row_start", r.key)} disabled={!!busy || !s.enabled || !s.keySet} title="Unpause this batch and work on it next (after the batch in progress)"
-                                className={`${btn} bg-[#C94C1E] hover:bg-[#A93D18] text-white`}>{busy === `row_start:${r.key}` ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}Start now</button>
+                                className={`${btn} bg-[#8B2E3A] hover:bg-[#70232E] text-white`}>{busy === `row_start:${r.key}` ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}Start now</button>
                             )}
                             {!r.paused && (
                               <button type="button" onClick={() => void rowAct("row_pause", r.key)} disabled={!!busy} title="Skip this batch until it's started again"

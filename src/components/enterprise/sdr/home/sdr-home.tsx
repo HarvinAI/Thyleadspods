@@ -77,7 +77,7 @@ function KpiCard({ icon: Icon, iconCls, value, label, pill, pillTone, href }: {
 }
 
 const TAG_STYLE: Record<HomeTag, { cls: string; icon: LucideIcon }> = {
-  "Prioritized by SDR Head": { cls: "bg-rose-50 text-[#C94C1E]", icon: User },
+  "Prioritized by SDR Head": { cls: "bg-rose-50 text-[#8B2E3A]", icon: User },
   "High Intent": { cls: "bg-emerald-50 text-emerald-700", icon: BarChart3 },
   "Intent Signal": { cls: "bg-violet-50 text-violet-700", icon: Crosshair },
   "Engagement Spike": { cls: "bg-orange-50 text-orange-600", icon: Star },
@@ -147,7 +147,7 @@ function AccountRow({ a, live, onPriority, say }: {
         <Logo domain={a.domain} name={a.name} size={52} rounded="rounded-xl" />
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <span className="text-[15px] font-bold text-slate-900 truncate group-hover:text-[#C94C1E]">{a.name}</span>
+            <span className="text-[15px] font-bold text-slate-900 truncate group-hover:text-[#8B2E3A]">{a.name}</span>
           </div>
           <p className="text-[12.5px] text-slate-500 truncate mt-0.5">
             {a.industry}{a.employees && <><span className="mx-1.5 text-slate-300">|</span>{a.employees}</>}
@@ -196,7 +196,7 @@ function AccountRow({ a, live, onPriority, say }: {
       <div className="order-2 @min-[860px]:order-3 flex items-center gap-1.5 justify-end">
         {DATA_BUILDING_ONLY ? (
           <>
-            <Link href={href} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13px] font-semibold shadow-sm whitespace-nowrap">
+            <Link href={href} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13px] font-semibold shadow-sm whitespace-nowrap">
               View account <ArrowRight size={14} />
             </Link>
             <button type="button" onClick={() => navigator.clipboard?.writeText(a.domain).then(() => say(true, "Domain copied."), () => say(false, "Couldn't copy the domain."))}
@@ -207,7 +207,7 @@ function AccountRow({ a, live, onPriority, say }: {
         ) : (<>
         <div ref={outRef} className="relative">
           <button type="button" onClick={() => setOutreach((o) => !o)}
-            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13px] font-semibold shadow-sm whitespace-nowrap">
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13px] font-semibold shadow-sm whitespace-nowrap">
             Start Outreach <ArrowRight size={14} />
           </button>
           <Menu open={outreach}>
@@ -383,7 +383,7 @@ function LatestSignals({ items }: { items: MemberSignal[] }) {
             <li key={`${it.url}-${i}`} className="py-2.5 flex items-start gap-3 min-w-0">
               <span className={cx("shrink-0 mt-0.5 inline-flex h-6 items-center rounded-md border px-2 text-[11px] font-semibold whitespace-nowrap", m.chip)}>{m.label}</span>
               <span className="min-w-0 flex-1">
-                <a href={it.url} target="_blank" rel="noreferrer" className="block text-[13px] font-medium text-slate-900 line-clamp-2 hover:text-[#C94C1E]">{it.title}</a>
+                <a href={it.url} target="_blank" rel="noreferrer" className="block text-[13px] font-medium text-slate-900 line-clamp-2 hover:text-[#8B2E3A]">{it.title}</a>
                 <span className="block text-[12px] text-slate-500 truncate mt-0.5">{[it.company, it.source, signalAgo(it.at)].filter(Boolean).join(" · ")}</span>
               </span>
             </li>

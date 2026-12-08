@@ -176,7 +176,7 @@ function RegionCell({ value, editable, onSave }: { value: string; editable: bool
             if (e.key === "Escape") { setDraft(value); setEditing(false); }
           }}
           placeholder="e.g. EMEA"
-          className="w-full px-2 py-1 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+          className="w-full px-2 py-1 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]"
         />
       </td>
     );
@@ -185,7 +185,7 @@ function RegionCell({ value, editable, onSave }: { value: string; editable: bool
     <td className="px-6 py-4">
       <button
         onClick={() => editable && setEditing(true)}
-        className={`text-sm ${value ? "text-slate-700" : "text-slate-300"} ${editable ? "hover:text-[#C94C1E]" : "cursor-default"}`}
+        className={`text-sm ${value ? "text-slate-700" : "text-slate-300"} ${editable ? "hover:text-[#8B2E3A]" : "cursor-default"}`}
       >
         {value || (editable ? "Set territory" : "—")}
       </button>
@@ -228,29 +228,29 @@ function EditableNameCell({ project, editable, onSave, href, remarkCount, static
         {logoSrc && !logoBroken ? (
           <img src={logoSrc} alt={project.clientName} onError={() => setLogoBroken(true)} className="w-8 h-8 rounded-md object-contain bg-white border border-slate-200 shrink-0" />
         ) : isPerson ? (
-          <div className="w-8 h-8 rounded-full bg-[#FEF3EE] border border-[#FDDECB] flex items-center justify-center text-[#C94C1E] text-[11px] font-bold shrink-0" title={project.clientName}>
+          <div className="w-8 h-8 rounded-full bg-[#FAEFF1] border border-[#F2D6DA] flex items-center justify-center text-[#8B2E3A] text-[11px] font-bold shrink-0" title={project.clientName}>
             {initials}
           </div>
         ) : (
-          <div className="w-8 h-8 rounded-md bg-[#FEF3EE] border border-[#FDDECB] flex items-center justify-center text-[#C94C1E] shrink-0">
+          <div className="w-8 h-8 rounded-md bg-[#FAEFF1] border border-[#F2D6DA] flex items-center justify-center text-[#8B2E3A] shrink-0">
             <Building2 size={16} />
           </div>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 group/name">
-            <Link href={href} className="font-medium text-slate-900 hover:text-[#C94C1E] truncate transition-colors">{project.clientName}</Link>
+            <Link href={href} className="font-medium text-slate-900 hover:text-[#8B2E3A] truncate transition-colors">{project.clientName}</Link>
             {editable && (
               <button
                 type="button"
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); open(); }}
                 title="Edit company name + website"
-                className="p-1 rounded hover:bg-[#C94C1E]/10 text-slate-400 hover:text-[#C94C1E] transition-colors opacity-0 group-hover/name:opacity-100 shrink-0"
+                className="p-1 rounded hover:bg-[#8B2E3A]/10 text-slate-400 hover:text-[#8B2E3A] transition-colors opacity-0 group-hover/name:opacity-100 shrink-0"
               >
                 <Pencil size={11} />
               </button>
             )}
             {remarkCount > 0 && (
-              <span className="text-[9px] text-[#C94C1E] bg-[#C94C1E]/10 px-1.5 py-0.5 rounded-full font-semibold shrink-0">{remarkCount} remark{remarkCount > 1 ? "s" : ""}</span>
+              <span className="text-[9px] text-[#8B2E3A] bg-[#8B2E3A]/10 px-1.5 py-0.5 rounded-full font-semibold shrink-0">{remarkCount} remark{remarkCount > 1 ? "s" : ""}</span>
             )}
           </div>
           <p className="text-[11px] text-slate-400 font-mono">{project.clientId}</p>
@@ -270,7 +270,7 @@ function EditableNameCell({ project, editable, onSave, href, remarkCount, static
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 mb-4"
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10 mb-4"
             />
 
             <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Website (used for logo)</label>
@@ -280,7 +280,7 @@ function EditableNameCell({ project, editable, onSave, href, remarkCount, static
               onChange={(e) => setWebsiteDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }}
               placeholder="e.g. pazo.com or https://www.pazo.com"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 mb-1"
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10 mb-1"
             />
             {websiteDraft.trim() && (
               <div className="flex items-center gap-2 mb-3 mt-2 p-2 bg-slate-50 rounded-md">
@@ -291,7 +291,7 @@ function EditableNameCell({ project, editable, onSave, href, remarkCount, static
 
             <div className="flex justify-end gap-2 mt-4">
               <button type="button" onClick={() => setEditing(false)} className="px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-md">Cancel</button>
-              <button type="button" onClick={commit} className="px-3 py-1.5 text-sm font-medium bg-[#C94C1E] hover:bg-[#A93D18] text-white rounded-md">Save</button>
+              <button type="button" onClick={commit} className="px-3 py-1.5 text-sm font-medium bg-[#8B2E3A] hover:bg-[#70232E] text-white rounded-md">Save</button>
             </div>
           </div>
         </div>
@@ -344,12 +344,12 @@ function AssignedMembersCell({ members, owner, editable, onSave }: { members: st
       {ownerMember && (
         <div className="mb-1.5 flex items-center gap-1 text-[11px] text-slate-500" title="New inbox replies and meetings for this client are assigned to the owner">
           <span className="font-semibold uppercase tracking-wide text-[9.5px] text-slate-400">Owner</span>
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#C94C1E]/10 text-[#C94C1E] border border-[#C94C1E]/25">{ownerMember.first}</span>
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#8B2E3A]/10 text-[#8B2E3A] border border-[#8B2E3A]/25">{ownerMember.first}</span>
         </div>
       )}
       {members.length === 0 ? (
         editable ? (
-          <button onClick={open} className="text-xs text-slate-400 hover:text-[#C94C1E] inline-flex items-center gap-1 px-2 py-1 rounded border border-dashed border-slate-300 hover:border-[#C94C1E]">
+          <button onClick={open} className="text-xs text-slate-400 hover:text-[#8B2E3A] inline-flex items-center gap-1 px-2 py-1 rounded border border-dashed border-slate-300 hover:border-[#8B2E3A]">
             <Plus size={11} /> Assign
           </button>
         ) : <span className="text-xs text-slate-400">—</span>
@@ -362,7 +362,7 @@ function AssignedMembersCell({ members, owner, editable, onSave }: { members: st
             <span className="text-[10px] text-slate-500 font-semibold">+{members.length - 3}</span>
           )}
           {editable && (
-            <button onClick={open} className="p-1 rounded text-slate-400 hover:text-[#C94C1E] hover:bg-slate-100" title="Edit assigned members">
+            <button onClick={open} className="p-1 rounded text-slate-400 hover:text-[#8B2E3A] hover:bg-slate-100" title="Edit assigned members">
               <Pencil size={11} />
             </button>
           )}
@@ -376,7 +376,7 @@ function AssignedMembersCell({ members, owner, editable, onSave }: { members: st
             <p className="text-xs text-slate-500 mb-4">Pick the people who handle this client. They see it on their dashboard.</p>
 
             <label className="block text-xs font-semibold text-slate-700 mb-1">Owner</label>
-            <select value={ownerDraft} onChange={(e) => setOwnerDraft(e.target.value)} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 mb-1 bg-white">
+            <select value={ownerDraft} onChange={(e) => setOwnerDraft(e.target.value)} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10 mb-1 bg-white">
               <option value="">No owner</option>
               {team.slice().sort((a, b) => a.name.localeCompare(b.name)).map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
             </select>
@@ -387,7 +387,7 @@ function AssignedMembersCell({ members, owner, editable, onSave }: { members: st
             {draft.length > 0 && (
               <div className="flex flex-wrap gap-1 mb-3">
                 {draft.map((m) => (
-                  <span key={m} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#FEF3EE] border border-[#FBBA93] rounded text-[11px] text-[#832F13]">
+                  <span key={m} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#FAEFF1] border border-[#E7B2B9] rounded text-[11px] text-[#561C24]">
                     {m}
                     <button onClick={() => setDraft((prev) => prev.filter((x) => x !== m))} className="text-slate-400 hover:text-red-600">×</button>
                   </span>
@@ -400,7 +400,7 @@ function AssignedMembersCell({ members, owner, editable, onSave }: { members: st
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name or email…"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 mb-2"
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10 mb-2"
               autoFocus
             />
 
@@ -427,14 +427,14 @@ function AssignedMembersCell({ members, owner, editable, onSave }: { members: st
                           setDraft((prev) => [...prev, firstName]);
                         }
                       }}
-                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-[#FEF3EE]" : ""}`}
+                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-[#FAEFF1]" : ""}`}
                     >
                       <div className="min-w-0">
                         <p className="font-medium text-slate-900 truncate">{u.name}</p>
                         <p className="text-[10px] text-slate-500 truncate font-mono">{u.email}</p>
                       </div>
                       {isSelected ? (
-                        <span className="text-[10px] font-semibold text-[#C94C1E] shrink-0">Assigned ✓</span>
+                        <span className="text-[10px] font-semibold text-[#8B2E3A] shrink-0">Assigned ✓</span>
                       ) : (
                         <span className="text-[10px] font-semibold text-slate-400 shrink-0">+ Add</span>
                       )}
@@ -446,7 +446,7 @@ function AssignedMembersCell({ members, owner, editable, onSave }: { members: st
 
             <div className="flex justify-end gap-2 mt-4">
               <button onClick={cancel} className="px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-md">Cancel</button>
-              <button onClick={commit} className="px-3 py-1.5 text-sm font-medium bg-[#C94C1E] hover:bg-[#A93D18] text-white rounded-md">Save ({draft.length})</button>
+              <button onClick={commit} className="px-3 py-1.5 text-sm font-medium bg-[#8B2E3A] hover:bg-[#70232E] text-white rounded-md">Save ({draft.length})</button>
             </div>
           </div>
         </div>
@@ -462,7 +462,7 @@ function EditableTargetCell({ value, editable, onSave, title, unset }: { value: 
   if (!editable || !editing) {
     return (
       <td
-        className={`px-3 py-4 text-center tabular-nums font-medium text-slate-900 overflow-hidden truncate ${editable ? "cursor-pointer hover:bg-[#C94C1E]/5 transition-colors" : ""}`}
+        className={`px-3 py-4 text-center tabular-nums font-medium text-slate-900 overflow-hidden truncate ${editable ? "cursor-pointer hover:bg-[#8B2E3A]/5 transition-colors" : ""}`}
         onDoubleClick={() => { if (editable) { setDraft(unset ? "" : String(value)); setEditing(true); } }}
         title={editable ? `${title ? `${title}. ` : ""}${unset ? "Not set yet. " : ""}Double-click to ${unset ? "set" : "edit"}` : title}
       >
@@ -483,7 +483,7 @@ function EditableTargetCell({ value, editable, onSave, title, unset }: { value: 
           if (e.key === "Enter") { if (draft.trim() !== "") onSave(Number(draft) || 0); setEditing(false); }
           if (e.key === "Escape") setEditing(false);
         }}
-        className="w-full px-3 py-2 text-center text-sm font-medium border-2 border-[#C94C1E] rounded-lg bg-white focus:outline-none tabular-nums"
+        className="w-full px-3 py-2 text-center text-sm font-medium border-2 border-[#8B2E3A] rounded-lg bg-white focus:outline-none tabular-nums"
       />
     </td>
   );
@@ -777,20 +777,20 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               placeholder={isEnterprise ? "Search SDRs..." : "Search clients..."}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-64 pl-9 pr-4 py-2 bg-white border border-slate-200/80 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] transition-all shadow-sm"
+              className="w-64 pl-9 pr-4 py-2 bg-white border border-slate-200/80 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A] transition-all shadow-sm"
             />
           </div>
           {!isEnterprise && isAdmin && (
             <button
               onClick={() => setShowAddForm(!showAddForm)}
-              className="flex items-center gap-2 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white rounded-xl text-sm font-medium transition-colors shadow-sm"
+              className="flex items-center gap-2 px-4 py-2 bg-[#8B2E3A] hover:bg-[#70232E] text-white rounded-xl text-sm font-medium transition-colors shadow-sm"
             >
               {showAddForm ? <X size={15} /> : <Plus size={15} />}
               {showAddForm ? "Cancel" : "Add Client"}
             </button>
           )}
           {(isAdmin || archivedCount > 0) && (
-            <button onClick={() => setShowArchived((v) => !v)} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all shadow-sm border ${showArchived ? "bg-[#C94C1E] text-white border-[#C94C1E]" : "bg-white border-slate-200/80 text-slate-600 hover:bg-slate-50 hover:border-slate-300"}`} title={showArchived ? "Show active clients" : "Show archived clients"}>
+            <button onClick={() => setShowArchived((v) => !v)} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all shadow-sm border ${showArchived ? "bg-[#8B2E3A] text-white border-[#8B2E3A]" : "bg-white border-slate-200/80 text-slate-600 hover:bg-slate-50 hover:border-slate-300"}`} title={showArchived ? "Show active clients" : "Show archived clients"}>
               {showArchived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
               {showArchived ? "Active clients" : `Archived${archivedCount > 0 ? ` (${archivedCount})` : ""}`}
             </button>
@@ -810,21 +810,21 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               placeholder={isEnterprise ? "SDR Name" : "Client Name"}
               value={newClient.clientName}
               onChange={(e) => setNewClient({ ...newClient, clientName: e.target.value })}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+              className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]"
             />
             {isEnterprise ? (
               <input
                 placeholder="Territory"
                 value={newSdrTerritory}
                 onChange={(e) => setNewSdrTerritory(e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+                className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]"
               />
             ) : (
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setMemberPickerOpen((v) => !v)}
-                className="w-full text-left px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white hover:border-[#C94C1E] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] flex items-center justify-between gap-2"
+                className="w-full text-left px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white hover:border-[#8B2E3A] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A] flex items-center justify-between gap-2"
               >
                 <span className={newClientMembers.length === 0 ? "text-slate-400" : "text-slate-800"}>
                   {newClientMembers.length === 0 ? "Assign members" : `${newClientMembers.length} member${newClientMembers.length === 1 ? "" : "s"}`}
@@ -838,7 +838,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                     {newClientMembers.length > 0 && (
                       <div className="px-2 py-1.5 border-b border-slate-100 flex flex-wrap gap-1">
                         {newClientMembers.map((m) => (
-                          <span key={m} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#FEF3EE] border border-[#FBBA93] rounded text-[10px] text-[#832F13]">
+                          <span key={m} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#FAEFF1] border border-[#E7B2B9] rounded text-[10px] text-[#561C24]">
                             {m}
                             <button type="button" onClick={() => setNewClientMembers((prev) => prev.filter((x) => x !== m))} className="text-slate-400 hover:text-red-600">×</button>
                           </span>
@@ -876,14 +876,14 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                                   setNewClientMembers((prev) => [...prev, firstName]);
                                 }
                               }}
-                              className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-[#FEF3EE]" : ""}`}
+                              className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-[#FAEFF1]" : ""}`}
                             >
                               <div className="min-w-0">
                                 <p className="font-medium text-slate-900 truncate">{u.name}</p>
                                 <p className="text-[10px] text-slate-500 truncate font-mono">{u.email}</p>
                               </div>
                               {isSelected ? (
-                                <span className="text-[10px] font-semibold text-[#C94C1E] shrink-0">Assigned ✓</span>
+                                <span className="text-[10px] font-semibold text-[#8B2E3A] shrink-0">Assigned ✓</span>
                               ) : (
                                 <span className="text-[10px] font-semibold text-slate-400 shrink-0">+ Add</span>
                               )}
@@ -902,10 +902,10 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               placeholder="Monthly Target"
               value={newClient.monthlyTargetInternal}
               onChange={(e) => setNewClient({ ...newClient, monthlyTargetInternal: e.target.value })}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+              className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]"
             />
           </div>
-          <button onClick={handleAddClient} className="flex items-center gap-1.5 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-medium rounded-lg transition-colors">
+          <button onClick={handleAddClient} className="flex items-center gap-1.5 px-4 py-2 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-sm font-medium rounded-lg transition-colors">
             <Check size={14} /> {isEnterprise ? "Add SDR" : "Add Client"}
           </button>
         </div>
@@ -939,7 +939,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                       {colWidths[i] < col.breakpoint ? short : label}
                       <div
                         onMouseDown={(e) => onMouseDown(i, e)}
-                        className="absolute right-0 top-2 bottom-2 w-0.75 cursor-col-resize rounded-full bg-slate-200 hover:bg-[#A93D18] active:bg-[#C94C1E] transition-colors"
+                        className="absolute right-0 top-2 bottom-2 w-0.75 cursor-col-resize rounded-full bg-slate-200 hover:bg-[#70232E] active:bg-[#8B2E3A] transition-colors"
                       />
                     </th>
                     );
@@ -996,7 +996,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                           <div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all duration-500 ease-out ${
-                                completionStatus === "green" ? "bg-emerald-500" : completionStatus === "amber" ? "bg-[#E56B2C]" : "bg-rose-500"
+                                completionStatus === "green" ? "bg-emerald-500" : completionStatus === "amber" ? "bg-[#B65463]" : "bg-rose-500"
                               }`}
                               style={{ width: `${Math.min(percent, 100)}%` }}
                             />
@@ -1057,7 +1057,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                           {isAdmin && (
                             <button
                               onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleArchive(project, !project.archived); }}
-                              className="shrink-0 p-1 rounded text-slate-400 hover:text-[#C94C1E] hover:bg-slate-100 opacity-0 group-hover:opacity-100 transition-opacity"
+                              className="shrink-0 p-1 rounded text-slate-400 hover:text-[#8B2E3A] hover:bg-slate-100 opacity-0 group-hover:opacity-100 transition-opacity"
                               title={project.archived ? "Restore client" : "Archive client"}
                             >
                               {project.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}

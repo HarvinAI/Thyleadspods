@@ -133,10 +133,10 @@ export function CoachingPlanDrawer({ plan, actor, isHead, readOnly, onClose, onC
             {!readOnly && (
               <div className="mt-3 flex items-end gap-2">
                 <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} placeholder="Add a comment"
-                  className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+                  className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20" />
                 <button type="button" disabled={!comment.trim() || !!busy}
                   onClick={async () => { if (await run("comment", { action: "comment", text: comment.trim() })) setComment(""); }}
-                  className="h-9 px-3.5 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold disabled:opacity-50">
+                  className="h-9 px-3.5 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[12.5px] font-semibold disabled:opacity-50">
                   {busy === "comment" ? <Loader2 size={13} className="animate-spin" /> : "Post"}
                 </button>
               </div>
@@ -233,7 +233,7 @@ export default function CoachingPlans({ mode, member, presetMember, title = "Coa
             </select>
           )}
           {isHead && !readOnly && (
-            <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold"><Plus size={13} /> New plan</button>
+            <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[12.5px] font-semibold"><Plus size={13} /> New plan</button>
           )}
         </div>
       </div>

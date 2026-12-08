@@ -47,13 +47,13 @@ export function NewSource({ ctx, open, onClose, profiles }: { ctx: InCtx; open: 
       footer={kind ? <><Btn onClick={() => setKind("")}>Back</Btn><Btn variant="primary" busy={busy} onClick={create}>Create and continue</Btn></> : undefined}>
       {!kind ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <button type="button" onClick={() => setKind("snippet")} className="text-left rounded-2xl border border-slate-200 p-5 hover:border-[#C94C1E] hover:bg-[#FEF3EE]/40 transition-colors">
-            <span className="w-11 h-11 rounded-xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center"><Code2 size={20} /></span>
+          <button type="button" onClick={() => setKind("snippet")} className="text-left rounded-2xl border border-slate-200 p-5 hover:border-[#8B2E3A] hover:bg-[#FAEFF1]/40 transition-colors">
+            <span className="w-11 h-11 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center"><Code2 size={20} /></span>
             <p className="mt-3 text-[15px] font-bold text-slate-900">Option A · Install the Harvin snippet</p>
             <p className="mt-1 text-[12.5px] text-slate-500 leading-relaxed">Paste one line into your website&apos;s &lt;head&gt;, like an analytics tag. It captures submissions from the forms you choose. Recommended for most websites.</p>
             <p className="mt-3 text-[11.5px] font-semibold text-emerald-700">About 5 minutes · No developer needed</p>
           </button>
-          <button type="button" onClick={() => setKind("webhook")} className="text-left rounded-2xl border border-slate-200 p-5 hover:border-[#C94C1E] hover:bg-[#FEF3EE]/40 transition-colors">
+          <button type="button" onClick={() => setKind("webhook")} className="text-left rounded-2xl border border-slate-200 p-5 hover:border-[#8B2E3A] hover:bg-[#FAEFF1]/40 transition-colors">
             <span className="w-11 h-11 rounded-xl bg-slate-900 text-white grid place-items-center"><Webhook size={20} /></span>
             <p className="mt-3 text-[15px] font-bold text-slate-900">Option B · Connect an existing form</p>
             <p className="mt-1 text-[12.5px] text-slate-500 leading-relaxed">Your form tool (Typeform, Webflow, HubSpot, Google Forms, Zapier…) sends each submission to a private Harvin webhook URL. No script required on your site.</p>
@@ -108,7 +108,7 @@ export default function Connect({ ctx, start }: { ctx: InCtx; start: string }) {
             return (
               <button key={s.id} type="button" onClick={() => ctx.go("connect", { source: s.id })} className="text-left bg-white rounded-2xl border border-slate-200/80 p-5 hover:border-slate-300 transition-colors">
                 <div className="flex items-start justify-between gap-3">
-                  <span className={cx("w-10 h-10 rounded-xl grid place-items-center", s.kind === "snippet" ? "bg-[#FEF3EE] text-[#C94C1E]" : "bg-slate-900 text-white")}>{s.kind === "snippet" ? <Code2 size={18} /> : <Webhook size={18} />}</span>
+                  <span className={cx("w-10 h-10 rounded-xl grid place-items-center", s.kind === "snippet" ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-900 text-white")}>{s.kind === "snippet" ? <Code2 size={18} /> : <Webhook size={18} />}</span>
                   <StatusBadge status={failing && s.status !== "paused" ? "failed" : s.status} label={failing && s.status !== "paused" ? "Errors" : undefined} />
                 </div>
                 <p className="mt-3 text-[15px] font-bold text-slate-900">{s.name}</p>

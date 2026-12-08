@@ -20,13 +20,13 @@ async function migrateManshiName(): Promise<void> {
 
 const POD_COLORS = [
   { color: "bg-emerald-500", text: "text-emerald-700", bgLight: "bg-emerald-50" },
-  { color: "bg-[#C94C1E]",  text: "text-[#832F13]",  bgLight: "bg-[#FEF3EE]" },
+  { color: "bg-[#8B2E3A]",  text: "text-[#561C24]",  bgLight: "bg-[#FAEFF1]" },
   { color: "bg-orange-500",  text: "text-orange-700",  bgLight: "bg-orange-50" },
   { color: "bg-sky-500",     text: "text-sky-700",     bgLight: "bg-sky-50" },
   { color: "bg-rose-500",    text: "text-rose-700",    bgLight: "bg-rose-50" },
   { color: "bg-teal-500",    text: "text-teal-700",    bgLight: "bg-teal-50" },
   { color: "bg-amber-500",   text: "text-amber-700",   bgLight: "bg-amber-50" },
-  { color: "bg-[#C94C1E]",  text: "text-[#832F13]",  bgLight: "bg-[#FEF3EE]" },
+  { color: "bg-[#8B2E3A]",  text: "text-[#561C24]",  bgLight: "bg-[#FAEFF1]" },
   { color: "bg-cyan-500",    text: "text-cyan-700",    bgLight: "bg-cyan-50" },
   { color: "bg-pink-500",    text: "text-pink-700",    bgLight: "bg-pink-50" },
 ];

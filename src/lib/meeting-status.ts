@@ -33,7 +33,7 @@ export function statusPillClass(status: string): string {
     case "done": return "bg-emerald-50 text-emerald-700";
     case "dealWon":
     case "signupCompleted": return "bg-emerald-50 text-emerald-700";
-    case "pipeline": return "bg-[#FEF3EE] text-[#832F13]";
+    case "pipeline": return "bg-[#FAEFF1] text-[#561C24]";
     case "scheduled": return "bg-sky-50 text-sky-700";
     case "noShow":
     case "notInterested":

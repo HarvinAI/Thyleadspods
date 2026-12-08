@@ -68,7 +68,7 @@ function ThyMarkSvg({ className = "", fill = "#ffffff" }: { className?: string; 
 function BrandLogo() {
   return (
     <div className="flex flex-col items-center justify-center text-center select-none">
-      <ThyMarkSvg className="w-10 h-10 sm:w-[72px] sm:h-[72px]" fill="#C94C1E" />
+      <ThyMarkSvg className="w-10 h-10 sm:w-[72px] sm:h-[72px]" fill="#8B2E3A" />
       <span className="text-lg sm:text-[40px] font-extrabold text-slate-900 mt-1.5 sm:mt-3 leading-none tracking-tight">Thyleads</span>
       <span className="text-[9px] sm:text-[11px] font-semibold text-slate-500 mt-3 sm:mt-5 uppercase tracking-wider">Trusted by Top SaaS Companies</span>
     </div>
@@ -89,11 +89,11 @@ function SignatureCard({ sig }: { sig: SignatureDoc }) {
         <div className="sm:hidden w-full h-px bg-slate-200" aria-hidden />
 
         <div className="w-full sm:flex-1 flex flex-col justify-center text-center sm:text-left min-w-0 sm:pl-2">
-          <h1 className="text-xl sm:text-[28px] font-extrabold text-[#C94C1E] leading-tight">{sig.personName || "Full name"}</h1>
+          <h1 className="text-xl sm:text-[28px] font-extrabold text-[#8B2E3A] leading-tight">{sig.personName || "Full name"}</h1>
           {sig.position && <h2 className="text-sm sm:text-base font-bold text-slate-900 mt-0.5 sm:mt-1">{sig.position}</h2>}
           {sig.phone && (
             <p className="inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs sm:text-sm text-slate-700 mt-1.5 sm:mt-2.5 tracking-wide">
-              <Phone size={12} className="text-[#C94C1E] shrink-0" strokeWidth={2.2} />
+              <Phone size={12} className="text-[#8B2E3A] shrink-0" strokeWidth={2.2} />
               {formatIndianPhone(sig.phone)}
             </p>
           )}
@@ -103,7 +103,7 @@ function SignatureCard({ sig }: { sig: SignatureDoc }) {
           {(sig.linkedInUrl || sig.websiteUrl) && (
             <div className="mt-2 sm:mt-3 flex items-center justify-center sm:justify-start gap-2 sm:gap-3 text-xs sm:text-sm font-bold flex-wrap">
               {sig.linkedInUrl && (
-                <a href={sig.linkedInUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-slate-900 underline decoration-1 underline-offset-2 hover:text-[#C94C1E] transition-colors">
+                <a href={sig.linkedInUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-slate-900 underline decoration-1 underline-offset-2 hover:text-[#8B2E3A] transition-colors">
                   <span className="inline-flex items-center justify-center w-4 h-4 sm:w-[18px] sm:h-[18px] bg-[#0A66C2] rounded-[3px] shrink-0">
                     <svg viewBox="0 0 24 24" fill="white" className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden>
                       <circle cx="7.1" cy="7.6" r="1.55" />
@@ -116,7 +116,7 @@ function SignatureCard({ sig }: { sig: SignatureDoc }) {
               )}
               {sig.linkedInUrl && sig.websiteUrl && <span className="text-slate-300">|</span>}
               {sig.websiteUrl && (
-                <a href={normalizeWebsiteHref(sig.websiteUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-slate-900 underline decoration-1 underline-offset-2 hover:text-[#C94C1E] transition-colors break-all">
+                <a href={normalizeWebsiteHref(sig.websiteUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-slate-900 underline decoration-1 underline-offset-2 hover:text-[#8B2E3A] transition-colors break-all">
                   <span className="inline-flex items-center justify-center w-4 h-4 sm:w-[18px] sm:h-[18px] bg-[#3b82f6] rounded-full shrink-0">
                     <Globe size={11} className="text-white" strokeWidth={2.2} />
                   </span>
@@ -360,13 +360,13 @@ export default function Signature() {
   <style>
     body { margin:0; padding:32px; background:#f8fafc; font-family:Inter,Arial,sans-serif; color:#0f172a; }
     .wrap { max-width: 720px; margin: 0 auto; }
-    h1 { font-size: 18px; margin: 0 0 6px; color:#C94C1E; }
+    h1 { font-size: 18px; margin: 0 0 6px; color:#8B2E3A; }
     p.lead { font-size: 13px; color:#475569; margin: 0 0 20px; line-height:1.5; }
     ol { font-size: 13px; color:#475569; padding-left: 18px; margin: 0 0 20px; line-height:1.7; }
     ol b { color:#0f172a; }
     .sig-box { background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
-    .btn { display:inline-flex; align-items:center; gap:6px; background:#C94C1E; color:#fff; border:0; padding:10px 16px; border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; margin:16px 0 0; font-family:inherit; }
-    .btn:hover { background:#A93D18; }
+    .btn { display:inline-flex; align-items:center; gap:6px; background:#8B2E3A; color:#fff; border:0; padding:10px 16px; border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; margin:16px 0 0; font-family:inherit; }
+    .btn:hover { background:#70232E; }
     .btn.copied { background:#10b981; }
     .hint { font-size: 12px; color:#64748b; margin-top: 12px; }
   </style>
@@ -451,7 +451,7 @@ export default function Signature() {
     <div className="px-8 py-8">
       <div className="flex items-start justify-between mb-6">
         <div>
-          <p className="text-sm font-medium text-[#C94C1E] tracking-wide uppercase mb-1">Signatures</p>
+          <p className="text-sm font-medium text-[#8B2E3A] tracking-wide uppercase mb-1">Signatures</p>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             {isSuperadmin ? "Manage Signatures" : "Shared with me"}
           </h1>
@@ -474,7 +474,7 @@ export default function Signature() {
                 setForm(BLANK_FORM);
                 setShowForm(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-medium rounded-lg transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-sm font-medium rounded-lg transition-colors shadow-sm"
             >
               <Plus size={15} /> New Signature
             </button>
@@ -488,10 +488,10 @@ export default function Signature() {
             {form.id ? "Edit Signature" : "New Signature"}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input placeholder="Template name (e.g. Bharath – Business Head)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="col-span-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]" />
-            <input placeholder="Full name" value={form.personName} onChange={(e) => setForm({ ...form, personName: e.target.value })} className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]" />
-            <input placeholder="Position (e.g. CEO | Thyleads)" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]" />
-            <div className="flex items-stretch border border-slate-200 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-[#C94C1E]/20 focus-within:border-[#C94C1E]">
+            <input placeholder="Template name (e.g. Bharath – Business Head)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="col-span-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]" />
+            <input placeholder="Full name" value={form.personName} onChange={(e) => setForm({ ...form, personName: e.target.value })} className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]" />
+            <input placeholder="Position (e.g. CEO | Thyleads)" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]" />
+            <div className="flex items-stretch border border-slate-200 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-[#8B2E3A]/20 focus-within:border-[#8B2E3A]">
               <span className="inline-flex items-center px-3 bg-slate-50 border-r border-slate-200 text-sm font-semibold text-slate-600 select-none">{PHONE_COUNTRY_CODE}</span>
               <input
                 inputMode="numeric"
@@ -502,8 +502,8 @@ export default function Signature() {
                 className="flex-1 px-3 py-2 text-sm bg-white focus:outline-none tabular-nums"
               />
             </div>
-            <input placeholder="LinkedIn URL" value={form.linkedInUrl} onChange={(e) => setForm({ ...form, linkedInUrl: e.target.value })} className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#000000]" />
-            <input placeholder="Website (e.g. https://www.thyleads.com)" value={form.websiteUrl} onChange={(e) => setForm({ ...form, websiteUrl: e.target.value })} className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#000000]" />
+            <input placeholder="LinkedIn URL" value={form.linkedInUrl} onChange={(e) => setForm({ ...form, linkedInUrl: e.target.value })} className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#000000]" />
+            <input placeholder="Website (e.g. https://www.thyleads.com)" value={form.websiteUrl} onChange={(e) => setForm({ ...form, websiteUrl: e.target.value })} className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#000000]" />
           </div>
 
           <div className="mt-4">
@@ -515,7 +515,7 @@ export default function Signature() {
             <button
               onClick={handleSave}
               disabled={loading || !form.name.trim() || !form.personName.trim()}
-              className="flex items-center gap-1.5 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-medium rounded-lg transition-colors"
+              className="flex items-center gap-1.5 px-4 py-2 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <Check size={14} /> {form.id ? "Update" : "Save"}
             </button>
@@ -559,7 +559,7 @@ export default function Signature() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {isSuperadmin && (
-                      <span className="text-[10px] bg-[#FEF3EE] text-[#C94C1E] font-semibold px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] bg-[#FAEFF1] text-[#8B2E3A] font-semibold px-2 py-0.5 rounded-full">
                         {sharedCount === 0 ? "Unshared" : `Shared with ${sharedCount}`}
                       </span>
                     )}
@@ -579,7 +579,7 @@ export default function Signature() {
                     </button>
                     <button
                       onClick={() => downloadSignatureFile(sig)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FEF3EE] hover:bg-[#FDDECB] text-[#C94C1E] text-xs font-medium rounded-lg transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAEFF1] hover:bg-[#F2D6DA] text-[#8B2E3A] text-xs font-medium rounded-lg transition-colors"
                     >
                       <Download size={13} /> Download
                     </button>
@@ -593,7 +593,7 @@ export default function Signature() {
                         </button>
                         <button
                           onClick={() => openShare(sig)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-xs font-medium rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-xs font-medium rounded-lg transition-colors"
                         >
                           <Share2 size={13} /> Share
                         </button>
@@ -637,8 +637,8 @@ export default function Signature() {
                       onClick={() => toggleRole(r)}
                       className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors capitalize ${
                         shareRoles.includes(r)
-                          ? "bg-[#C94C1E] border-[#C94C1E] text-white"
-                          : "bg-white border-slate-200 text-slate-600 hover:border-[#C94C1E]"
+                          ? "bg-[#8B2E3A] border-[#8B2E3A] text-white"
+                          : "bg-white border-slate-200 text-slate-600 hover:border-[#8B2E3A]"
                       }`}
                     >
                       All {r}s
@@ -656,8 +656,8 @@ export default function Signature() {
                       onClick={() => togglePod(p.id)}
                       className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
                         sharePodIds.includes(p.id)
-                          ? "bg-[#C94C1E] border-[#C94C1E] text-white"
-                          : "bg-white border-slate-200 text-slate-600 hover:border-[#C94C1E]"
+                          ? "bg-[#8B2E3A] border-[#8B2E3A] text-white"
+                          : "bg-white border-slate-200 text-slate-600 hover:border-[#8B2E3A]"
                       }`}
                     >
                       {p.name}
@@ -670,9 +670,9 @@ export default function Signature() {
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Share with specific users</p>
                 <div className="flex flex-wrap gap-2 mb-2">
                   {shareEmails.map((e) => (
-                    <span key={e} className="inline-flex items-center gap-1 pl-2 pr-1 py-1 bg-[#FEF3EE] text-[#C94C1E] text-xs font-medium rounded-lg">
+                    <span key={e} className="inline-flex items-center gap-1 pl-2 pr-1 py-1 bg-[#FAEFF1] text-[#8B2E3A] text-xs font-medium rounded-lg">
                       {e}
-                      <button onClick={() => removeEmail(e)} className="p-0.5 hover:bg-[#FDDECB] rounded">
+                      <button onClick={() => removeEmail(e)} className="p-0.5 hover:bg-[#F2D6DA] rounded">
                         <X size={11} />
                       </button>
                     </span>
@@ -682,7 +682,7 @@ export default function Signature() {
                   <select
                     value={emailDraft}
                     onChange={(e) => setEmailDraft(e.target.value)}
-                    className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+                    className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]"
                   >
                     <option value="">Select a user…</option>
                     {availableTargets
@@ -707,7 +707,7 @@ export default function Signature() {
               <button onClick={() => setShareTargetId(null)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors">
                 Cancel
               </button>
-              <button onClick={handleSaveShare} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-medium rounded-lg transition-colors">
+              <button onClick={handleSaveShare} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-sm font-medium rounded-lg transition-colors">
                 <Check size={14} /> Save
               </button>
             </div>

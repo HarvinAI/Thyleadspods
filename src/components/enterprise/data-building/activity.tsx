@@ -99,7 +99,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
           const on = group === c.key && c.key !== "";
           return (
             <button key={c.label} type="button" onClick={() => { setGroup(on ? "" : c.key); setPage(1); }}
-              className={cx("text-left rounded-2xl border bg-white p-4 transition-colors", on ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15" : "border-slate-200 hover:border-slate-300")}>
+              className={cx("text-left rounded-2xl border bg-white p-4 transition-colors", on ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 hover:border-slate-300")}>
               <div className="flex items-center justify-between">
                 <span className="text-[12.5px] font-medium text-slate-500">{c.label}</span>
                 <span className={cx("grid place-items-center h-8 w-8 rounded-lg", c.tone)}><Icon size={16} /></span>
@@ -121,7 +121,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
                 return (
                   <button key={x.key || "all"} type="button" onClick={() => { setGroup(x.key); setPage(1); }}
                     className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[12.5px] font-medium transition-colors",
-                      group === x.key ? "border-[#C94C1E] bg-[#C94C1E]/10 text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+                      group === x.key ? "border-[#8B2E3A] bg-[#8B2E3A]/10 text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
                     <Icon size={13} />{x.label}<span className="tabular-nums opacity-70">{n.toLocaleString()}</span>
                   </button>
                 );
@@ -131,7 +131,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
               <label className="relative">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Search activity…" aria-label="Search activity"
-                  className="h-8 w-48 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-[12.5px] focus:outline-none focus:border-[#C94C1E]" />
+                  className="h-8 w-48 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-[12.5px] focus:outline-none focus:border-[#8B2E3A]" />
               </label>
               <Dropdown variant="compact" value={days} onChange={(v) => { setDays(v); setPage(1); }} ariaLabel="Date range" options={RANGES} menuWidth={160} />
             </div>
@@ -202,7 +202,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
               {(data?.people || []).map((p) => (
                 <li key={p.email}>
                   <button type="button" onClick={() => { setWho(who === p.email ? "" : p.email); setPage(1); }}
-                    className={cx("w-full flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left", who === p.email ? "bg-[#C94C1E]/10" : "hover:bg-slate-50")}>
+                    className={cx("w-full flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left", who === p.email ? "bg-[#8B2E3A]/10" : "hover:bg-slate-50")}>
                     <span className={cx("grid place-items-center h-8 w-8 rounded-full text-[11px] font-bold shrink-0", hue(p.email))}>{initials(p.name)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-slate-800">{p.name}</span>

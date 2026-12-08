@@ -92,7 +92,7 @@ export default function OrgTeamPanel({ actorEmail, orgName }: { projectId: strin
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-2.5">
-        <span className="w-9 h-9 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Users size={18} /></span>
+        <span className="w-9 h-9 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center"><Users size={18} /></span>
         <div>
           <h1 className="text-[20px] font-bold text-slate-900">Team</h1>
           <p className="text-[12px] text-slate-500">Invite your team into the {orgName} workspace. Each member takes one seat.</p>
@@ -109,7 +109,7 @@ export default function OrgTeamPanel({ actorEmail, orgName }: { projectId: strin
             </div>
             <span className={`text-[12px] font-semibold px-2.5 py-1 rounded-full ${org.available > 0 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{org.available} available</span>
           </div>
-          <div className="h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${org.seats > 0 ? Math.min(100, (org.used / org.seats) * 100) : 0}%` }} /></div>
+          <div className="h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full rounded-full bg-[#8B2E3A]" style={{ width: `${org.seats > 0 ? Math.min(100, (org.used / org.seats) * 100) : 0}%` }} /></div>
           {full && <p className="text-[11.5px] text-amber-600 mt-2 inline-flex items-center gap-1.5"><AlertTriangle size={12} /> All seats are used. Remove a member or ask your Harvin admin to add seats.</p>}
         </div>
       )}
@@ -119,10 +119,10 @@ export default function OrgTeamPanel({ actorEmail, orgName }: { projectId: strin
         <div className="flex items-center gap-2 flex-wrap">
           <div className="relative flex-1 min-w-[240px]">
             <Mail size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !inviting && !full) invite(); }} placeholder="teammate@company.com" className="w-full pl-8 pr-3 py-2.5 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
+            <input value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !inviting && !full) invite(); }} placeholder="teammate@company.com" className="w-full pl-8 pr-3 py-2.5 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]" />
           </div>
           <span className="text-[12px] font-semibold text-slate-500 bg-slate-100 px-3 py-2.5 rounded-lg">Team Member</span>
-          <button onClick={invite} disabled={inviting || full || !inviteEmail.trim()} className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40" title={full ? "No seats available" : "Send invite"}>
+          <button onClick={invite} disabled={inviting || full || !inviteEmail.trim()} className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-40" title={full ? "No seats available" : "Send invite"}>
             {inviting ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />} Send invite
           </button>
         </div>
@@ -152,7 +152,7 @@ export default function OrgTeamPanel({ actorEmail, orgName }: { projectId: strin
                 <tr key={m.email} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50">
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-8 h-8 rounded-full bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center text-[12px] font-bold shrink-0">{(m.name || m.email).charAt(0).toUpperCase()}</span>
+                      <span className="w-8 h-8 rounded-full bg-[#8B2E3A]/10 text-[#8B2E3A] flex items-center justify-center text-[12px] font-bold shrink-0">{(m.name || m.email).charAt(0).toUpperCase()}</span>
                       <div className="min-w-0">
                         <p className="text-[13px] font-semibold text-slate-900 truncate">{m.name || m.email.split("@")[0]}</p>
                         <p className="text-[11px] text-slate-400 truncate">{m.email}</p>
@@ -168,7 +168,7 @@ export default function OrgTeamPanel({ actorEmail, orgName }: { projectId: strin
                   <td className="px-3 py-3">
                     <div className="inline-flex items-center gap-0.5 bg-slate-100 rounded-lg p-0.5 mx-auto">
                       <button onClick={() => setAccess(m, "read")} disabled={busyEmail === m.email} className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${m.access === "read" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500"}`}><Eye size={11} /> Read</button>
-                      <button onClick={() => setAccess(m, "write")} disabled={busyEmail === m.email} className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${m.access === "write" ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-500"}`}><ShieldCheck size={11} /> Write</button>
+                      <button onClick={() => setAccess(m, "write")} disabled={busyEmail === m.email} className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${m.access === "write" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500"}`}><ShieldCheck size={11} /> Write</button>
                     </div>
                   </td>
                   <td className="px-3 py-3 text-right">

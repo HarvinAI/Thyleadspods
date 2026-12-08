@@ -54,7 +54,7 @@ export default function FeedbackEdit({ meeting, reasons, onClose, onSave }: {
           <FieldLabel htmlFor="fb-text">Feedback</FieldLabel>
           <textarea id="fb-text" value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={4}
             placeholder="What went well, what didn't and what the SDR should know next time"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10" />
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
         </div>
         {needsReason && (
           <div>
@@ -70,7 +70,7 @@ export default function FeedbackEdit({ meeting, reasons, onClose, onSave }: {
       <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
         <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
         <button type="button" onClick={() => void save()} disabled={saving || !outcome}
-          className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-60 text-white text-[13.5px] font-semibold shadow-sm">
+          className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-60 text-white text-[13.5px] font-semibold shadow-sm">
           {saving && <Loader2 size={15} className="animate-spin" />} Save feedback
         </button>
       </div>

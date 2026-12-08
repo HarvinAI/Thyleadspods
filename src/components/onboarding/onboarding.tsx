@@ -11,9 +11,9 @@ const STAGE_ACCENT: Record<ClientStatus, string> = {
   new_client: "text-slate-700 bg-slate-100",
   form_pending: "text-amber-700 bg-amber-100",
   form_received: "text-blue-700 bg-blue-100",
-  accounts_in_progress: "text-[#832F13] bg-[#FDDECB]",
+  accounts_in_progress: "text-[#561C24] bg-[#F2D6DA]",
   awaiting_approval: "text-orange-700 bg-orange-100",
-  data_team_extracting: "text-[#832F13] bg-[#FDDECB]",
+  data_team_extracting: "text-[#561C24] bg-[#F2D6DA]",
   ready: "text-emerald-700 bg-emerald-100",
 };
 
@@ -90,12 +90,12 @@ export default function OnboardingDashboard() {
           </div>
           <div className="flex items-center gap-2">
             {!helpOpen && (
-              <button onClick={reopenHelp} className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-slate-500 hover:text-[#C94C1E] transition-colors">
+              <button onClick={reopenHelp} className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-slate-500 hover:text-[#8B2E3A] transition-colors">
                 <ChevronDown size={13} /> How does this work?
               </button>
             )}
             {canEdit && (
-              <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
+              <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
                 <Plus size={14} /> New client
               </button>
             )}
@@ -103,10 +103,10 @@ export default function OnboardingDashboard() {
         </div>
 
         {helpOpen && (
-          <div className="bg-linear-to-br from-[#FEF3EE] to-white rounded-2xl border border-[#C94C1E]/20 p-4 sm:p-5">
+          <div className="bg-linear-to-br from-[#FAEFF1] to-white rounded-2xl border border-[#8B2E3A]/20 p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3 mb-3">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-[#C94C1E] text-white flex items-center justify-center"><Bot size={16} /></div>
+                <div className="w-8 h-8 rounded-lg bg-[#8B2E3A] text-white flex items-center justify-center"><Bot size={16} /></div>
                 <div>
                   <p className="text-sm font-bold text-slate-900">How the onboarding pipeline works</p>
                   <p className="text-[11px] text-slate-500">Six steps from a fresh client to a campaign-ready outbound list.</p>
@@ -132,7 +132,7 @@ export default function OnboardingDashboard() {
             <button
               key={s.key}
               onClick={() => setStageFilter(stageFilter === s.key ? "all" : s.key)}
-              className={`bg-white rounded-xl border p-3 text-left transition-colors hover:border-[#C94C1E]/40 ${stageFilter === s.key ? "border-[#C94C1E] ring-1 ring-[#C94C1E]/20" : "border-slate-200"}`}
+              className={`bg-white rounded-xl border p-3 text-left transition-colors hover:border-[#8B2E3A]/40 ${stageFilter === s.key ? "border-[#8B2E3A] ring-1 ring-[#8B2E3A]/20" : "border-slate-200"}`}
             >
               <div className="flex items-center justify-between gap-1">
                 <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${STAGE_ACCENT[s.key]}`}>{s.shortLabel}</span>
@@ -151,7 +151,7 @@ export default function OnboardingDashboard() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by client name, email, or ICP…"
-              className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15"
+              className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15"
             />
           </div>
           {stageFilter !== "all" && (
@@ -171,7 +171,7 @@ export default function OnboardingDashboard() {
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 size={20} className="text-[#C94C1E] animate-spin" />
+            <Loader2 size={20} className="text-[#8B2E3A] animate-spin" />
           </div>
         ) : visible.length === 0 ? (
           <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
@@ -200,10 +200,10 @@ export default function OnboardingDashboard() {
 function HelpStep({ n, icon: Icon, title, body }: { n: number; icon: typeof Inbox; title: string; body: string }) {
   return (
     <div className="bg-white border border-slate-200 rounded-lg p-3 flex items-start gap-2.5">
-      <div className="shrink-0 w-7 h-7 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center font-bold text-[11px]">{n}</div>
+      <div className="shrink-0 w-7 h-7 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center font-bold text-[11px]">{n}</div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
-          <Icon size={12} className="text-[#C94C1E]" />
+          <Icon size={12} className="text-[#8B2E3A]" />
           <p className="text-[12px] font-bold text-slate-800">{title}</p>
         </div>
         <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{body}</p>
@@ -251,7 +251,7 @@ function CreateClientForm({ onCreated, onCancel }: { onCreated: () => void; onCa
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-[#C94C1E]/30 ring-1 ring-[#C94C1E]/10 p-4 sm:p-5 space-y-3">
+    <div className="bg-white rounded-2xl border border-[#8B2E3A]/30 ring-1 ring-[#8B2E3A]/10 p-4 sm:p-5 space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-sm font-bold text-slate-900">New client</p>
         <button onClick={onCancel} className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100"><X size={14} /></button>
@@ -259,24 +259,24 @@ function CreateClientForm({ onCreated, onCancel }: { onCreated: () => void; onCa
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className="block">
           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Client name *</span>
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Corp" className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15" />
+          <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Corp" className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15" />
         </label>
         <label className="block">
           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Client contact email</span>
-          <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="contact@acme.com" className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15" />
+          <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="contact@acme.com" className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15" />
         </label>
         <label className="block">
           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">GTM Engineer email</span>
-          <input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} placeholder="gtme@thyleads.com" className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15" />
+          <input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} placeholder="gtme@thyleads.com" className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15" />
         </label>
         <label className="block">
           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Data Team email</span>
-          <input type="email" value={dataTeamEmail} onChange={(e) => setDataTeamEmail(e.target.value)} placeholder="data@thyleads.com" className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15" />
+          <input type="email" value={dataTeamEmail} onChange={(e) => setDataTeamEmail(e.target.value)} placeholder="data@thyleads.com" className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15" />
         </label>
       </div>
       {err && <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1">{err}</p>}
       <div className="flex items-center gap-2">
-        <button onClick={submit} disabled={busy || !name.trim()} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
+        <button onClick={submit} disabled={busy || !name.trim()} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
           {busy ? <><Loader2 size={13} className="animate-spin" /> Creating…</> : <><Plus size={13} /> Create client</>}
         </button>
         <button onClick={onCancel} className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg">Cancel</button>

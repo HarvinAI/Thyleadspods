@@ -74,7 +74,7 @@ export default function ClientLeadsPortal({ projectId, clientName }: { projectId
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search…"
-              className="w-44 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+              className="w-44 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
             />
           </div>
           <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
@@ -113,7 +113,7 @@ export default function ClientLeadsPortal({ projectId, clientName }: { projectId
                     if (c.type === "url") {
                       const href = v.startsWith("http") ? v : `https://${v}`;
                       return (
-                        <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#C94C1E] truncate max-w-[280px]">
+                        <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#8B2E3A] truncate max-w-[280px]">
                           <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
                         </td>
                       );

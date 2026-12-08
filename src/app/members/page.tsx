@@ -456,10 +456,10 @@ function MembersPage() {
             <input
               type="text" value={q} onChange={(e) => setQ(e.target.value)}
               placeholder="Search name, email, pod…"
-              className="pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 w-64"
+              className="pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15 w-64"
             />
           </div>
-          <button onClick={() => { setShowInvite((v) => !v); setInviteResult(null); }} className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-xs font-semibold rounded-lg">
+          <button onClick={() => { setShowInvite((v) => !v); setInviteResult(null); }} className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-xs font-semibold rounded-lg">
             <UserPlus size={13} /> Invite member
           </button>
           <button onClick={fetchMembers} disabled={loading} className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold rounded-lg disabled:opacity-50">
@@ -469,9 +469,9 @@ function MembersPage() {
       </div>
 
       {showInvite && (
-        <div className="bg-white rounded-2xl border border-[#C94C1E]/30 ring-1 ring-[#C94C1E]/10 p-4 space-y-3 max-w-2xl">
+        <div className="bg-white rounded-2xl border border-[#8B2E3A]/30 ring-1 ring-[#8B2E3A]/10 p-4 space-y-3 max-w-2xl">
           <p className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
-            <UserPlus size={14} className="text-[#C94C1E]" /> {isEnterprise ? "Add someone to your team" : "Invite a Harvin employee"}
+            <UserPlus size={14} className="text-[#8B2E3A]" /> {isEnterprise ? "Add someone to your team" : "Invite a Harvin employee"}
           </p>
           <p className="text-[11px] text-slate-500">
             {isEnterprise
@@ -481,21 +481,21 @@ function MembersPage() {
           <div className={`grid grid-cols-1 gap-2 ${isEnterprise ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
             <div className="sm:col-span-1">
               <label className="text-[11px] font-medium text-slate-600">Name</label>
-              <input type="text" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder={isEnterprise ? "Priya Sharma" : "Riya Sharma"} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]" />
+              <input type="text" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder={isEnterprise ? "Priya Sharma" : "Riya Sharma"} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#8B2E3A]" />
             </div>
             <div className="sm:col-span-1">
               <label className="text-[11px] font-medium text-slate-600">{isEnterprise ? "Work email" : "Google Workspace email"}</label>
-              <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder={isEnterprise ? "priya@yourcompany.com" : "riya@thyleads.com"} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm font-mono focus:outline-none focus:border-[#C94C1E]" />
+              <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder={isEnterprise ? "priya@yourcompany.com" : "riya@thyleads.com"} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm font-mono focus:outline-none focus:border-[#8B2E3A]" />
             </div>
             <div className="sm:col-span-1">
               <label className="text-[11px] font-medium text-slate-600">Role</label>
               {isEnterprise ? (
-                <select value={inviteEntRole} onChange={(e) => setInviteEntRole(e.target.value as "sdr" | "ae")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]">
+                <select value={inviteEntRole} onChange={(e) => setInviteEntRole(e.target.value as "sdr" | "ae")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#8B2E3A]">
                   <option value="ae">Account Executive</option>
                   {isEntAdmin && <option value="sdr">SDR</option>}
                 </select>
               ) : (
-                <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "admin" | "pod" | "client")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]">
+                <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "admin" | "pod" | "client")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#8B2E3A]">
                   <option value="pod">Member</option>
                   <option value="admin">Admin</option>
                   <option value="client">Client</option>
@@ -505,7 +505,7 @@ function MembersPage() {
             {isEnterprise && (
               <div className="sm:col-span-1">
                 <label className="text-[11px] font-medium text-slate-600">Region{inviteEntRole === "ae" ? "" : " (optional)"}</label>
-                <input type="text" value={inviteRegion} onChange={(e) => setInviteRegion(e.target.value)} placeholder="APAC" className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]" />
+                <input type="text" value={inviteRegion} onChange={(e) => setInviteRegion(e.target.value)} placeholder="APAC" className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#8B2E3A]" />
               </div>
             )}
           </div>
@@ -524,7 +524,7 @@ function MembersPage() {
             </div>
           )}
           <div className="flex items-center gap-2">
-            <button onClick={sendInvite} disabled={inviteBusy || !inviteName.trim() || !inviteEmail.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 text-white text-xs font-semibold rounded-md">
+            <button onClick={sendInvite} disabled={inviteBusy || !inviteName.trim() || !inviteEmail.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 text-white text-xs font-semibold rounded-md">
               {inviteBusy ? <><Loader2 size={12} className="animate-spin" /> Sending…</> : <><Send size={12} /> Send invite</>}
             </button>
             <button onClick={() => { setShowInvite(false); setInviteResult(null); }} className="text-xs font-medium text-slate-500 hover:text-slate-800">Cancel</button>
@@ -629,7 +629,7 @@ function MembersPage() {
                       />
                       <span>
                         {m.name}
-                        {isMe && <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider text-[#C94C1E]">you</span>}
+                        {isMe && <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider text-[#8B2E3A]">you</span>}
                       </span>
                     </span>
                   </td>
@@ -642,7 +642,7 @@ function MembersPage() {
                         value={m.entRole || "sdr"}
                         onChange={(e) => changeEntRole(m, e.target.value)}
                         disabled={busyId === m.id}
-                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50 ${
+                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50 ${
                           m.entRole === "ent_admin" ? "bg-violet-50 text-violet-700" :
                           m.entRole === "ae" ? "bg-sky-50 text-sky-700" : "bg-slate-100 text-slate-600"
                         }`}
@@ -654,7 +654,7 @@ function MembersPage() {
                     ) : isMe || isEnterpriseRow(m) || m.rosterOnly ? (
                       <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
                         isEnterpriseRow(m) ? "bg-violet-50 text-violet-700" :
-                        m.role === "superadmin" ? "bg-[#FEF3EE] text-[#C94C1E]" :
+                        m.role === "superadmin" ? "bg-[#FAEFF1] text-[#8B2E3A]" :
                         m.role === "admin" ? "bg-amber-50 text-amber-700" :
                         m.role === "client" ? "bg-sky-50 text-sky-700" :
                         "bg-slate-100 text-slate-600"
@@ -664,8 +664,8 @@ function MembersPage() {
                         value={m.role}
                         onChange={(e) => changeRole(m, e.target.value)}
                         disabled={busyId === m.id}
-                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50 ${
-                          m.role === "superadmin" ? "bg-[#FEF3EE] text-[#C94C1E]" :
+                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50 ${
+                          m.role === "superadmin" ? "bg-[#FAEFF1] text-[#8B2E3A]" :
                           m.role === "admin" ? "bg-amber-50 text-amber-700" :
                           m.role === "client" ? "bg-sky-50 text-sky-700" :
                           "bg-slate-100 text-slate-600"
@@ -686,7 +686,7 @@ function MembersPage() {
                             value={m.reportsTo || ""}
                             onChange={(e) => changeReportsTo(m, e.target.value)}
                             disabled={busyId === m.id}
-                            className="text-[11px] px-1.5 py-1 rounded border border-slate-200 bg-white text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50 max-w-[190px]"
+                            className="text-[11px] px-1.5 py-1 rounded border border-slate-200 bg-white text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50 max-w-[190px]"
                           >
                             <option value="">Unassigned{m.region ? ` — ${m.region} only` : ""}</option>
                             {sdrOptions.map((o) => (
@@ -735,7 +735,7 @@ function MembersPage() {
                         {isPrimarySuperadmin && m.role === "client" && (
                           <button
                             onClick={() => setImpersonateTarget(m)}
-                            className="inline-flex items-center gap-1 px-2 py-1 bg-[#FEF3EE] border border-[#C94C1E]/30 text-[#C94C1E] hover:bg-[#e7d8ff] text-[11px] font-semibold rounded"
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-[#FAEFF1] border border-[#8B2E3A]/30 text-[#8B2E3A] hover:bg-[#e7d8ff] text-[11px] font-semibold rounded"
                             title={`Sign in to ${m.email}'s client portal`}
                           >
                             <LogIn size={11} /> Login as
@@ -825,7 +825,7 @@ function MembersPage() {
               <select
                 value={handover.toId}
                 onChange={(e) => setHandover({ ...handover, toId: e.target.value })}
-                className="mt-1 w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
+                className="mt-1 w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]"
               >
                 <option value="">Choose a person…</option>
                 {candidates.map((m) => (
@@ -938,7 +938,7 @@ function ImpersonateModal({ target, onClose, onSuccess }: {
       <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center">
+            <span className="w-8 h-8 rounded-md bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center">
               <LogIn size={14} />
             </span>
             <div>
@@ -961,7 +961,7 @@ function ImpersonateModal({ target, onClose, onSuccess }: {
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
             placeholder="Superadmin password"
-            className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+            className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
           />
           {error && <p className="text-[12px] text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">{error}</p>}
         </div>
@@ -970,7 +970,7 @@ function ImpersonateModal({ target, onClose, onSuccess }: {
           <button
             onClick={submit}
             disabled={busy || !password}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 rounded-lg transition-colors"
           >
             {busy ? <Loader2 size={12} className="animate-spin" /> : <LogIn size={12} />}
             {busy ? "Signing in…" : "Sign in"}

@@ -219,7 +219,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
   const list = (
     <section className="flex flex-col w-[300px] @min-[1100px]:w-[340px] @min-[1250px]:w-[380px] @min-[1500px]:w-[420px] shrink-0 bg-white rounded-2xl border border-slate-200/80 min-h-0">
       <div className="px-3.5 pt-3.5 pb-2 flex items-center gap-2">
-        <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 focus-within:border-[#C94C1E]/60">
+        <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 focus-within:border-[#8B2E3A]/60">
           <Search size={16} className="text-slate-400 shrink-0" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search work email..."
             className="flex-1 min-w-0 bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
@@ -227,7 +227,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
         </label>
         <div className="relative">
           <button type="button" onClick={() => setMenu(menu === "filter" ? "" : "filter")} title="Filter"
-            className={cx("w-11 h-11 grid place-items-center rounded-xl border text-slate-500 hover:bg-slate-50", onlyUnread || label ? "border-[#C94C1E]/50 text-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200")}>
+            className={cx("w-11 h-11 grid place-items-center rounded-xl border text-slate-500 hover:bg-slate-50", onlyUnread || label ? "border-[#8B2E3A]/50 text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200")}>
             <SlidersHorizontal size={16} />
           </button>
           <Popover open={menu === "filter"} onClose={() => setMenu("")} align="right" className="w-60 max-h-[60vh] overflow-y-auto">
@@ -266,7 +266,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
             <Mail size={26} className="mx-auto text-slate-300 mb-2" />
             <p className="text-[13.5px] font-semibold text-slate-600">{search ? "No matching emails" : "No emails in this folder"}</p>
             {!demo && !search && mailboxes.loaded && !primary && (
-              <p className="mt-1 text-[12.5px] text-slate-500">Connect your work email to see your inbox here. <Link href="/mailboxes" className="text-[#C94C1E] font-semibold hover:underline">Connect mailbox</Link></p>
+              <p className="mt-1 text-[12.5px] text-slate-500">Connect your work email to see your inbox here. <Link href="/mailboxes" className="text-[#8B2E3A] font-semibold hover:underline">Connect mailbox</Link></p>
             )}
           </li>
         )}
@@ -277,10 +277,10 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
             <li key={e.id}>
               <div role="button" tabIndex={0} onClick={() => e.folder === "drafts" ? setCompose({ to: e.to, cc: "", subject: e.subject, body: e.html || e.body.map((p) => `<p>${escapeHtml(p)}</p>`).join(""), draftId: e.id }) : open(e.id)}
                 onKeyDown={(ev) => { if (ev.key === "Enter") open(e.id); }}
-                className={cx("flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer transition-colors", on ? "bg-[#FEF3EE]" : "hover:bg-slate-50")}>
+                className={cx("flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer transition-colors", on ? "bg-[#FAEFF1]" : "hover:bg-slate-50")}>
                 <input type="checkbox" checked={checked.has(e.id)} aria-label={`Select ${e.subject}`} onClick={(ev) => ev.stopPropagation()}
                   onChange={() => setChecked((p) => { const n = new Set(p); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; })}
-                  className="mt-3 w-4 h-4 accent-[#C94C1E] shrink-0" />
+                  className="mt-3 w-4 h-4 accent-[#8B2E3A] shrink-0" />
                 <Initials name={e.folder === "sent" || e.folder === "drafts" ? e.to : e.fromName} size={40} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
@@ -346,7 +346,7 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
                     <button key={l.name} type="button" onClick={() => toggleLabel(selected.id, l.name)} className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50">
                       <span className="w-4 h-2.5 rounded-[3px]" style={{ background: l.color }} />
                       <span className="flex-1 text-left truncate">{l.name}</span>
-                      {selected.labels.includes(l.name) && <Check size={14} className="text-[#C94C1E]" />}
+                      {selected.labels.includes(l.name) && <Check size={14} className="text-[#8B2E3A]" />}
                     </button>
                   ))}
                 </Popover>
@@ -452,13 +452,13 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
       <aside className="hidden @min-[900px]:flex flex-col w-[214px] @min-[1250px]:w-[244px] shrink-0 bg-white rounded-2xl border border-slate-200/80 min-h-0">
         <div className="flex-1 overflow-y-auto p-3.5">
           <button type="button" onClick={() => setCompose({ to: "", cc: "", subject: "", body: "" })}
-            className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14.5px] font-semibold shadow-sm">
+            className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14.5px] font-semibold shadow-sm">
             <PenLine size={16} /> Compose
           </button>
           <p className="mt-2.5 px-1 text-[11.5px] text-slate-500 leading-snug">
             {!mailboxes.loaded ? "Checking your mailbox..." : primary
               ? <>Connected as <b className="text-slate-700">{primary.fromEmail}</b></>
-              : <Link href="/mailboxes" className="text-[#C94C1E] font-semibold hover:underline">Connect your work email</Link>}
+              : <Link href="/mailboxes" className="text-[#8B2E3A] font-semibold hover:underline">Connect your work email</Link>}
           </p>
           <nav className="mt-3 space-y-0.5">
             {FOLDERS.map((f) => {
@@ -467,9 +467,9 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
               const n = f.key === "inbox" ? counts.inbox : f.key === "drafts" ? counts.drafts : f.key === "spam" ? counts.spam : 0;
               return (
                 <button key={f.key} type="button" onClick={() => { setFolder(f.key); setLabel(""); setSearch(""); setChecked(new Set()); }}
-                  className={cx("w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[14px]", on ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
-                  <span className="flex items-center gap-3"><Icon size={16} className={on ? "text-[#C94C1E]" : "text-slate-400"} />{f.label}</span>
-                  {n > 0 && <span className={cx("text-[12.5px] tabular-nums", on ? "text-[#C94C1E]" : "text-slate-400")}>{n}</span>}
+                  className={cx("w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[14px]", on ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                  <span className="flex items-center gap-3"><Icon size={16} className={on ? "text-[#8B2E3A]" : "text-slate-400"} />{f.label}</span>
+                  {n > 0 && <span className={cx("text-[12.5px] tabular-nums", on ? "text-[#8B2E3A]" : "text-slate-400")}>{n}</span>}
                 </button>
               );
             })}
@@ -489,8 +489,8 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
             {newLabel !== null ? (
               <form onSubmit={(e) => { e.preventDefault(); createLabel(newLabel); setNewLabel(null); }} className="flex items-center gap-1 px-1.5 mt-1">
                 <input autoFocus value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Label name" onKeyDown={(e) => { if (e.key === "Escape") setNewLabel(null); }}
-                  className="flex-1 min-w-0 h-8 px-2 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:border-[#C94C1E]" />
-                <button type="submit" className="h-8 w-8 grid place-items-center rounded-lg bg-[#C94C1E] text-white" aria-label="Save label"><Check size={14} /></button>
+                  className="flex-1 min-w-0 h-8 px-2 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:border-[#8B2E3A]" />
+                <button type="submit" className="h-8 w-8 grid place-items-center rounded-lg bg-[#8B2E3A] text-white" aria-label="Save label"><Check size={14} /></button>
               </form>
             ) : (
               <button type="button" onClick={() => setNewLabel("")} className="mt-1 w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[14px] text-slate-600 hover:bg-slate-50">

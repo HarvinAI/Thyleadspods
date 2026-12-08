@@ -112,7 +112,7 @@ export default function DataCleanButton({ actor }: { actor: string }) {
                   </p>
                   {st.status !== "idle" && (
                     <>
-                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${moving ? "bg-[#C94C1E]" : "bg-blue-600"}`} style={{ width: `${pct}%` }} /></div>
+                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${moving ? "bg-[#8B2E3A]" : "bg-blue-600"}`} style={{ width: `${pct}%` }} /></div>
                       <div className="grid grid-cols-3 gap-2">
                         <div className="rounded-lg border border-slate-200 px-3 py-2"><p className="text-[10.5px] font-semibold text-slate-500 uppercase tracking-wide">Checked</p><p className="text-[15px] font-bold text-slate-900 tabular-nums">{n(st.scanned)} <span className="text-[11px] font-normal text-slate-400">of ~{n(st.total)}</span></p></div>
                         <div className="rounded-lg border border-slate-200 px-3 py-2" title="Companies matching at least one rule (a company can match several)"><p className="text-[10.5px] font-semibold text-slate-500 uppercase tracking-wide">{moving ? "Matched" : "Would move"}</p><p className="text-[15px] font-bold text-slate-900 tabular-nums">{n(c.matched || 0)}</p></div>
@@ -147,7 +147,7 @@ export default function DataCleanButton({ actor }: { actor: string }) {
                         const est = previewDone ? `\n\nThe last preview found ${n(c.matched || 0)} companies to move.` : "\n\nTip: run Preview first to see how many companies this moves.";
                         if (window.confirm(`Move every matching company from master_companies to non_relevent_accounts?${est}\n\nThey leave Harvest Search and won't be added back by the harvest.`)) void act("move");
                       }}
-                      className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13px] font-semibold disabled:opacity-50">
+                      className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13px] font-semibold disabled:opacity-50">
                       {busy === "move" ? <Loader2 size={14} className="animate-spin" /> : <Eraser size={14} />}Start cleaning
                     </button>
                   </>

@@ -88,7 +88,7 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search…"
-              className="w-44 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+              className="w-44 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
             />
           </div>
           <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
@@ -106,7 +106,7 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
             <button
               key={s}
               onClick={() => setLifecycleFilter(s)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${active ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${active ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
             >
               {lbl}
             </button>
@@ -120,7 +120,7 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
             <button
               key={s}
               onClick={() => setTempFilter(s)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${active ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${active ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
             >
               {lbl}
             </button>
@@ -147,7 +147,7 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
               const ls = lifeStyle(t.lifecycle);
               const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 220);
               return (
-                <li key={t.id} onClick={() => { setViewMode("readable"); setViewing(t); }} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3 cursor-pointer hover:border-[#C94C1E]/40 hover:shadow-sm transition-colors">
+                <li key={t.id} onClick={() => { setViewMode("readable"); setViewing(t); }} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3 cursor-pointer hover:border-[#8B2E3A]/40 hover:shadow-sm transition-colors">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <h3 className="text-[14px] font-semibold text-slate-900 truncate" title={t.name}>{t.name}</h3>
@@ -158,7 +158,7 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
                     {t.subject && <p className="text-[12px] text-slate-700 mt-1 truncate font-medium">Subject: {t.subject}</p>}
                   </div>
                   {preview && <p className="text-[11.5px] text-slate-500 leading-relaxed line-clamp-3">{preview}</p>}
-                  <span className="text-[10.5px] font-semibold text-[#C94C1E]">Click to read full email →</span>
+                  <span className="text-[10.5px] font-semibold text-[#8B2E3A]">Click to read full email →</span>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className={`inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${ts.cls}`}>
                       {ts.icon}{t.temperature}
@@ -204,8 +204,8 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <div className="inline-flex items-center gap-1 bg-slate-100 rounded-md p-0.5">
-              <button onClick={() => setViewMode("readable")} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded ${viewMode === "readable" ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-500"}`}>Readable</button>
-              <button onClick={() => setViewMode("example")} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded ${viewMode === "example" ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-500"}`}>Example contact</button>
+              <button onClick={() => setViewMode("readable")} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded ${viewMode === "readable" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500"}`}>Readable</button>
+              <button onClick={() => setViewMode("example")} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded ${viewMode === "example" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500"}`}>Example contact</button>
             </div>
             <button onClick={() => setViewing(null)} className="p-2 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
           </div>
@@ -256,5 +256,5 @@ function tempStyle(t: Temperature): { cls: string; icon: React.ReactElement } {
 function lifeStyle(l: Lifecycle): { cls: string; icon: React.ReactElement } {
   if (l === "running") return { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> };
   if (l === "past") return { cls: "bg-slate-100 text-slate-600 border-slate-200", icon: <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> };
-  return { cls: "bg-[#FEF3EE] text-[#832F13] border-[#FBBA93]", icon: <Megaphone size={9} /> };
+  return { cls: "bg-[#FAEFF1] text-[#561C24] border-[#E7B2B9]", icon: <Megaphone size={9} /> };
 }

@@ -54,7 +54,7 @@ function Composer({ email, mode, setMode }: { email: Mail_; mode: "reply" | "for
           <button key={m} type="button" onClick={() => setMode(m)}
             className={cx("relative px-5 py-3 text-[14px] font-semibold capitalize", mode === m ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
             {m}
-            {mode === m && <span className="absolute left-0 right-0 -top-px h-[2px] bg-[#C94C1E] rounded" />}
+            {mode === m && <span className="absolute left-0 right-0 -top-px h-[2px] bg-[#8B2E3A] rounded" />}
           </button>
         ))}
       </div>
@@ -77,8 +77,8 @@ function Composer({ email, mode, setMode }: { email: Mail_; mode: "reply" | "for
           </button>
           <div className="inline-flex rounded-xl overflow-hidden">
             <button type="button" onClick={() => setNote("Work email isn't connected. Connect your mailbox in Mailboxes to send from here.")}
-              className="h-10 px-6 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold">Send</button>
-            <button type="button" className="h-10 px-2.5 bg-[#C94C1E] hover:bg-[#A93D18] text-white border-l border-white/30"><ChevronDown size={15} /></button>
+              className="h-10 px-6 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14px] font-semibold">Send</button>
+            <button type="button" className="h-10 px-2.5 bg-[#8B2E3A] hover:bg-[#70232E] text-white border-l border-white/30"><ChevronDown size={15} /></button>
           </div>
         </div>
       </div>
@@ -103,7 +103,7 @@ function ComposeModal({ onClose }: { onClose: () => void }) {
         </div>
         <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100">
           <span className="text-[12px] text-amber-700">{sentNote ? "Not sent. Connect your work mailbox first." : ""}</span>
-          <button type="button" onClick={() => setSentNote(true)} className="h-10 px-6 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold">Send</button>
+          <button type="button" onClick={() => setSentNote(true)} className="h-10 px-6 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14px] font-semibold">Send</button>
         </div>
       </div>
     </>
@@ -164,13 +164,13 @@ function SampleWorkEmail({ own }: { own: { loaded: boolean; rows: MailboxRow[] }
     <div className="flex-1 flex min-h-0">
       <aside className="w-[250px] shrink-0 border-r border-slate-200 overflow-y-auto p-4">
         <button type="button" onClick={() => setCompose(true)}
-          className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14.5px] font-semibold shadow-sm">
+          className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14.5px] font-semibold shadow-sm">
           <PenLine size={16} /> Compose
         </button>
         <div className="mt-3 px-1 text-[11.5px] text-slate-500">
           {!own.loaded ? "Checking your mailbox…" : primary
             ? <span>Connected as <b className="text-slate-700">{primary.fromEmail}</b></span>
-            : <Link href="/mailboxes" className="text-[#C94C1E] font-semibold hover:underline">Connect your work email</Link>}
+            : <Link href="/mailboxes" className="text-[#8B2E3A] font-semibold hover:underline">Connect your work email</Link>}
         </div>
         <nav className="mt-3 space-y-0.5">
           {WORK_FOLDERS.map((f) => {
@@ -179,9 +179,9 @@ function SampleWorkEmail({ own }: { own: { loaded: boolean; rows: MailboxRow[] }
             return (
               <button key={f.key} type="button" onClick={() => { setFolder(f.key); setLabel(""); }}
                 className={cx("w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[14px]",
-                  on ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
-                <span className="flex items-center gap-3"><Icon size={16} className={on ? "text-[#C94C1E]" : "text-slate-400"} />{f.label}</span>
-                {f.count ? <span className={cx("text-[12.5px] tabular-nums", on ? "text-[#C94C1E]" : "text-slate-400")}>{f.count}</span> : null}
+                  on ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                <span className="flex items-center gap-3"><Icon size={16} className={on ? "text-[#8B2E3A]" : "text-slate-400"} />{f.label}</span>
+                {f.count ? <span className={cx("text-[12.5px] tabular-nums", on ? "text-[#8B2E3A]" : "text-slate-400")}>{f.count}</span> : null}
               </button>
             );
           })}
@@ -227,8 +227,8 @@ function SampleWorkEmail({ own }: { own: { loaded: boolean; rows: MailboxRow[] }
             return (
               <li key={e.id}>
                 <div role="button" tabIndex={0} onClick={() => open(e.id)} onKeyDown={(ev) => { if (ev.key === "Enter") open(e.id); }}
-                  className={cx("flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer", on ? "bg-[#FEF3EE]" : "hover:bg-slate-50")}>
-                  <input type="checkbox" onClick={(ev) => ev.stopPropagation()} className="mt-3 accent-[#C94C1E]" />
+                  className={cx("flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer", on ? "bg-[#FAEFF1]" : "hover:bg-slate-50")}>
+                  <input type="checkbox" onClick={(ev) => ev.stopPropagation()} className="mt-3 accent-[#8B2E3A]" />
                   <Avatar name={e.fromName} size={40} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">

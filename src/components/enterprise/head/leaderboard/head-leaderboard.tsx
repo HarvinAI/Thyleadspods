@@ -102,7 +102,7 @@ function Change({ v }: { v: number }) {
 }
 
 const STEP = [
-  { h: "h-[132px]", step: "bg-[linear-gradient(180deg,#E0632F_0%,#C94C1E_100%)] border-[#F08A5D]/40", num: "text-white", avatar: 56, ring: "ring-amber-300" },
+  { h: "h-[132px]", step: "bg-[linear-gradient(180deg,#A23B4A_0%,#8B2E3A_100%)] border-[#D98A95]/40", num: "text-white", avatar: 56, ring: "ring-amber-300" },
   { h: "h-[96px]", step: "bg-white/[0.07] border-white/10", num: "text-white/70", avatar: 44, ring: "ring-slate-300/70" },
   { h: "h-[68px]", step: "bg-white/[0.05] border-white/10", num: "text-white/60", avatar: 44, ring: "ring-orange-300/70" },
 ];

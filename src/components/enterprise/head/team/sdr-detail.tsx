@@ -95,7 +95,7 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
       <Breadcrumb items={[{ label: "Team", href: "/team" }, { label: sdr.name }]} />
       <div className="flex items-start justify-between gap-6 flex-wrap">
         <div className="flex items-start gap-5 min-w-0">
-          <span className="w-[84px] h-[84px] rounded-full bg-[#FCE3D4] text-[#C94C1E] grid place-items-center text-[28px] font-bold shrink-0">
+          <span className="w-[84px] h-[84px] rounded-full bg-[#FCE3D4] text-[#8B2E3A] grid place-items-center text-[28px] font-bold shrink-0">
             {sdr.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
           </span>
           <div className="min-w-0 pt-1">
@@ -115,7 +115,7 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
               <span className="text-slate-300">|</span>
               <Link href="/meetings" className="inline-flex items-center gap-1.5 text-blue-700 hover:underline"><CalendarDays size={16} />Book 1:1</Link>
               {workspace
-                ? <button type="button" onClick={openWorkspace} className="inline-flex items-center gap-1.5 text-[15px] font-medium text-slate-900 hover:text-[#C94C1E]">Open {first}&apos;s workspace <ExternalLink size={14} /></button>
+                ? <button type="button" onClick={openWorkspace} className="inline-flex items-center gap-1.5 text-[15px] font-medium text-slate-900 hover:text-[#8B2E3A]">Open {first}&apos;s workspace <ExternalLink size={14} /></button>
                 : <span className="text-[15px] font-medium text-slate-900">Open {first}&apos;s workspace</span>}
             </div>
           </div>

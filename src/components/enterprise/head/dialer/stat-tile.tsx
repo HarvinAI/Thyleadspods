@@ -22,7 +22,7 @@ export function StatTile({ icon: Icon, tone, label, value, sub, delta, onClick, 
   );
   const cls = cx(
     "@container block w-full min-w-0 text-left bg-white rounded-2xl border px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
-    active ? "border-[#C94C1E]/50 ring-2 ring-[#C94C1E]/10" : "border-slate-200/80",
+    active ? "border-[#8B2E3A]/50 ring-2 ring-[#8B2E3A]/10" : "border-slate-200/80",
     onClick && "hover:border-slate-300 transition-colors",
   );
   return onClick ? <button type="button" onClick={onClick} className={cls}>{body}</button> : <div className={cls}>{body}</div>;

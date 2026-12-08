@@ -50,7 +50,7 @@ function StatCard({ icon: Icon, iconCls, value, label, labelCls, extra, active, 
   return (
     <button type="button" onClick={onClick}
       className={cx("@container w-full min-w-0 text-left bg-white rounded-2xl border px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors",
-        active ? "border-[#C94C1E]/50 ring-2 ring-[#C94C1E]/10" : "border-slate-200/80 hover:border-slate-300")}>
+        active ? "border-[#8B2E3A]/50 ring-2 ring-[#8B2E3A]/10" : "border-slate-200/80 hover:border-slate-300")}>
       <div className="flex items-center gap-4">
         <span className={cx("hidden @min-[170px]:grid w-12 h-12 rounded-xl place-items-center shrink-0", iconCls)}><Icon size={23} strokeWidth={1.8} /></span>
         <div className="min-w-0">
@@ -239,11 +239,11 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
           <p className="text-[15px] text-slate-500 mt-1">{ae ? "Plan follow-ups and action items that turn conversations into closed deals." : "Plan follow-ups and action items that turn target accounts into conversations."}</p>
         </div>
         <div className="relative shrink-0">
-          <div className="inline-flex rounded-xl bg-[#C94C1E] text-white shadow-sm overflow-hidden">
-            <button type="button" onClick={() => openNew()} className="inline-flex items-center gap-2 h-11 pl-4 pr-4 text-[14.5px] font-semibold hover:bg-[#A93D18]">
+          <div className="inline-flex rounded-xl bg-[#8B2E3A] text-white shadow-sm overflow-hidden">
+            <button type="button" onClick={() => openNew()} className="inline-flex items-center gap-2 h-11 pl-4 pr-4 text-[14.5px] font-semibold hover:bg-[#70232E]">
               <Plus size={18} />Add task
             </button>
-            <button type="button" aria-label="More task types" onClick={() => setSplitOpen((o) => !o)} className="h-11 px-3 border-l border-white/25 hover:bg-[#A93D18]">
+            <button type="button" aria-label="More task types" onClick={() => setSplitOpen((o) => !o)} className="h-11 px-3 border-l border-white/25 hover:bg-[#70232E]">
               <ChevronDown size={17} />
             </button>
           </div>
@@ -289,7 +289,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
 
           <div className="px-5 pt-4 pb-3 flex items-center gap-2.5 flex-wrap @min-[1060px]:justify-end">
             {due && (
-              <span className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl bg-[#FEF3EE] border border-[#FDDECB] text-[13px] font-medium text-[#C94C1E] mr-auto">
+              <span className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl bg-[#FAEFF1] border border-[#F2D6DA] text-[13px] font-medium text-[#8B2E3A] mr-auto">
                 {DUE_FILTERS[due]}
                 <button type="button" onClick={() => setDue("")} aria-label="Clear"><X size={14} /></button>
               </span>
@@ -323,7 +323,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
               <table className="w-full text-[13px] min-w-[880px]">
                 <thead>
                   <tr className="text-left text-[13px] font-semibold text-slate-600 bg-slate-50/70 border-b border-slate-200">
-                    <th className="pl-4 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={allOnPage}
+                    <th className="pl-4 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={allOnPage}
                       onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const t of tasks) { if (e.target.checked) n.add(t.id); else n.delete(t.id); } return n; })} /></th>
                     <th className="px-3 py-3">Task</th>
                     <th className="px-3 py-3">Related to</th>
@@ -345,15 +345,15 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
                       <td colSpan={ae ? 9 : 8} className="px-4 py-14">
                         {stats?.total === 0 ? (
                           <div className="flex flex-col items-center text-center">
-                            <span className="w-16 h-16 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center mb-4"><ClipboardList size={30} strokeWidth={1.7} /></span>
+                            <span className="w-16 h-16 rounded-2xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center mb-4"><ClipboardList size={30} strokeWidth={1.7} /></span>
                             <p className="text-[16px] font-bold text-slate-900">No tasks yet</p>
                             <p className="text-[13.5px] text-slate-500 mt-1 max-w-sm">Plan your follow-ups, calls and research here. Tasks with a due date appear as reminders on your day.</p>
-                            <button type="button" onClick={() => openNew()} className="mt-5 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18]"><Plus size={16} />Add task</button>
+                            <button type="button" onClick={() => openNew()} className="mt-5 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E]"><Plus size={16} />Add task</button>
                           </div>
                         ) : (
                           <div className="flex flex-col items-center text-center">
                             <p className="text-[14px] font-semibold text-slate-800">No tasks match these filters</p>
-                            <button type="button" onClick={resetFilters} className="mt-3 text-[13px] font-semibold text-[#C94C1E] hover:underline">Clear filters</button>
+                            <button type="button" onClick={resetFilters} className="mt-3 text-[13px] font-semibold text-[#8B2E3A] hover:underline">Clear filters</button>
                           </div>
                         )}
                       </td>
@@ -364,10 +364,10 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
                     const dl = dueLabel(t.dueAt, done);
                     return (
                       <tr key={t.id} className={cx("hover:bg-slate-50/60", selected.has(t.id) && "bg-orange-50/40")}>
-                        <td className="pl-4 pr-2 py-3"><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={selected.has(t.id)} onChange={() => toggle(t.id)} /></td>
+                        <td className="pl-4 pr-2 py-3"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={selected.has(t.id)} onChange={() => toggle(t.id)} /></td>
                         <td className="px-3 py-3 max-w-[320px]">
                           <button type="button" onClick={() => setDrawer(draftFrom(t))} className="block text-left max-w-full">
-                            <span className={cx("block text-[13.5px] font-semibold truncate", done ? "text-slate-400 line-through" : "text-slate-900 hover:text-[#C94C1E]")}>{t.title}</span>
+                            <span className={cx("block text-[13.5px] font-semibold truncate", done ? "text-slate-400 line-through" : "text-slate-900 hover:text-[#8B2E3A]")}>{t.title}</span>
                             {t.description && <span className="block text-[12.5px] text-slate-500 truncate">{t.description}</span>}
                           </button>
                         </td>
@@ -403,7 +403,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
                                   <button key={s} type="button" onClick={() => void setStatus(t, s)}
                                     className="w-full flex items-center justify-between px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50">
                                     <span className={cx("px-2 py-0.5 rounded-md border text-[12px] font-semibold", STATUS_META[s].cls)}>{STATUS_META[s].label}</span>
-                                    {s === t.status && <Check size={14} className="text-[#C94C1E]" />}
+                                    {s === t.status && <Check size={14} className="text-[#8B2E3A]" />}
                                   </button>
                                 ))}
                               </div>
@@ -459,7 +459,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
               <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft size={15} /></button>
               {nums.map((n) => (
                 <button key={n} type="button" onClick={() => setPage(n)}
-                  className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "bg-[#C94C1E] text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50")}>{n}</button>
+                  className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "bg-[#8B2E3A] text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50")}>{n}</button>
               ))}
               <button type="button" disabled={page >= pages} onClick={() => setPage((p) => Math.min(pages, p + 1))} className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40"><ChevronRight size={15} /></button>
             </div>

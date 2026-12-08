@@ -27,7 +27,7 @@ type Company = {
 function Mark({ name, logoUrl }: { name: string; logoUrl?: string }) {
   const [failed, setFailed] = useState(false);
   if (!logoUrl || failed) {
-    return <span className="w-9 h-9 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] grid place-items-center text-[13px] font-bold shrink-0">{(name || "?").slice(0, 1).toUpperCase()}</span>;
+    return <span className="w-9 h-9 rounded-xl bg-[#8B2E3A]/10 text-[#8B2E3A] grid place-items-center text-[13px] font-bold shrink-0">{(name || "?").slice(0, 1).toUpperCase()}</span>;
   }
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={logoUrl} alt="" onError={() => setFailed(true)} className="w-9 h-9 rounded-xl object-contain bg-slate-50 border border-slate-100 shrink-0" />;
@@ -118,7 +118,7 @@ export default function CompaniesPage() {
   return (
     <div className="p-6 space-y-5 max-w-[1200px]">
       <div className="flex items-center gap-3">
-        <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Building2 size={18} /></span>
+        <span className="w-10 h-10 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center"><Building2 size={18} /></span>
         <div>
           <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Enterprise Companies</h1>
           <p className="text-[12px] text-slate-500">Companies running their own outbound. Their data never appears in your dashboard — open a workspace to work inside one.</p>
@@ -126,16 +126,16 @@ export default function CompaniesPage() {
       </div>
 
       {acting && (
-        <div className="rounded-xl border border-[#C94C1E]/30 bg-[#C94C1E]/8 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+        <div className="rounded-xl border border-[#8B2E3A]/30 bg-[#8B2E3A]/8 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 text-[13px]">
-            <ShieldAlert size={15} className="text-[#C94C1E]" />
+            <ShieldAlert size={15} className="text-[#8B2E3A]" />
             <span className="text-slate-800">
               You are working inside <b>{rows.find((r) => r.companyId === acting.companyId)?.name || acting.companyId}</b> with full control.
               <span className="text-slate-500"> Ends {new Date(acting.until).toLocaleTimeString()}.</span>
             </span>
           </div>
           <button onClick={() => void leave()} disabled={!!busy}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold rounded-lg disabled:opacity-50">
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[12.5px] font-semibold rounded-lg disabled:opacity-50">
             {busy === "leave" ? <Loader2 size={13} className="animate-spin" /> : <LogOut size={13} />} Exit workspace
           </button>
         </div>
@@ -150,11 +150,11 @@ export default function CompaniesPage() {
           {rows.map((c) => {
             const inside = acting?.companyId === c.companyId;
             return (
-              <div key={c.companyId} className={`rounded-2xl border bg-white p-4 ${inside ? "border-[#C94C1E]/40 ring-2 ring-[#C94C1E]/10" : "border-slate-200"}`}>
+              <div key={c.companyId} className={`rounded-2xl border bg-white p-4 ${inside ? "border-[#8B2E3A]/40 ring-2 ring-[#8B2E3A]/10" : "border-slate-200"}`}>
                 <div className="flex items-start gap-3">
                   <Mark name={c.name} logoUrl={c.logoUrl} />
                   <button onClick={() => setOpenCompany(c.companyId)} className="min-w-0 flex-1 text-left group/c" title="View this company's members">
-                    <p className="text-[14.5px] font-bold text-slate-900 truncate group-hover/c:text-[#C94C1E]">{c.name}</p>
+                    <p className="text-[14.5px] font-bold text-slate-900 truncate group-hover/c:text-[#8B2E3A]">{c.name}</p>
                     <p className="text-[11.5px] text-slate-400 truncate">{c.domain || "—"}</p>
                   </button>
                   <button onClick={() => void enter(c.companyId)} disabled={!!busy || inside}
@@ -186,7 +186,7 @@ export default function CompaniesPage() {
                 {user?.role === "superadmin" && modules[c.companyId]?.dialer && <CompanyDialerCard actor={user.email} companyId={c.companyId} />}
 
                 <div className="mt-3 flex items-center gap-2">
-                  <button onClick={() => setOpenCompany(c.companyId)} className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">
+                  <button onClick={() => setOpenCompany(c.companyId)} className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA] rounded-lg">
                     <Users size={13} /> View members
                   </button>
                   <button

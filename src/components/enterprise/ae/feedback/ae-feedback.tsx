@@ -25,7 +25,7 @@ function FilterPill({ icon, label, value, options, onChange }: {
     <div className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)}
         className={cx("inline-flex items-center justify-between gap-3 h-11 px-4 rounded-xl border bg-white text-[13.5px] min-w-[150px] hover:border-slate-300",
-          value ? "border-[#F3B79A] text-[#C94C1E] font-semibold" : "border-slate-200 text-slate-800")}>
+          value ? "border-[#F3B79A] text-[#8B2E3A] font-semibold" : "border-slate-200 text-slate-800")}>
         <span className="inline-flex items-center gap-2 truncate max-w-[200px]">{icon && <CalendarDays size={16} className="text-slate-500" />}{value ? shown : label}</span>
         <ChevronDown size={15} className="text-slate-400 shrink-0" />
       </button>
@@ -68,11 +68,11 @@ function InlineFeedback({ meeting, onSave }: { meeting: AeMeeting; onSave: (text
   return (
     <div className="w-[300px]">
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} autoFocus placeholder="How did the meeting go?"
-        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-[13px] text-slate-800 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10" />
+        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-[13px] text-slate-800 focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
       <div className="mt-1.5 flex items-center gap-2">
         <button type="button" disabled={saving || !text.trim()}
           onClick={async () => { setSaving(true); const ok = await onSave(text.trim()); setSaving(false); if (ok) setEditing(false); }}
-          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-60 text-white text-[12.5px] font-semibold">
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-60 text-white text-[12.5px] font-semibold">
           {saving && <Loader2 size={12} className="animate-spin" />} Save
         </button>
         <button type="button" onClick={() => setEditing(false)} className="h-8 px-3 rounded-lg text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
@@ -203,7 +203,7 @@ export default function AeFeedback() {
                           <span className="relative inline-flex items-center">
                             <select value={m.disqualReason} disabled={busy === m.key}
                               onChange={(e) => void patch(m, { action: "feedback", feedback: m.feedback, disqualReason: e.target.value }, "Reason saved")}
-                              className="appearance-none h-10 pl-3.5 pr-9 rounded-xl border border-slate-200 bg-white text-[13px] text-slate-800 min-w-[200px] focus:outline-none focus:border-[#C94C1E]">
+                              className="appearance-none h-10 pl-3.5 pr-9 rounded-xl border border-slate-200 bg-white text-[13px] text-slate-800 min-w-[200px] focus:outline-none focus:border-[#8B2E3A]">
                               <option value="">Select a reason</option>
                               {reasons.map((r) => <option key={r} value={r}>{r}</option>)}
                             </select>

@@ -96,7 +96,7 @@ function Step({ n, label, state, onClick }: { n: number; label: string; state: "
   return (
     <button type="button" onClick={onClick} className="flex items-center gap-2.5 min-w-0 group">
       <span className={cx("w-8 h-8 rounded-full grid place-items-center text-[13px] font-bold shrink-0 transition-colors",
-        state === "active" ? "bg-[#C94C1E] text-white" : state === "done" ? "bg-[#FCE6DB] text-[#C94C1E]" : "bg-slate-100 text-slate-500")}>
+        state === "active" ? "bg-[#8B2E3A] text-white" : state === "done" ? "bg-[#FCE6DB] text-[#8B2E3A]" : "bg-slate-100 text-slate-500")}>
         {state === "done" ? <Check size={15} strokeWidth={3} /> : n}
       </span>
       <span className={cx("text-[13.5px] truncate", state === "active" ? "font-semibold text-slate-900" : state === "done" ? "font-medium text-slate-700" : "text-slate-500 group-hover:text-slate-700")}>{label}</span>
@@ -431,7 +431,7 @@ export default function ScheduleDrawer({
               </div>
               {aeOptions.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-300 px-4 py-3.5 text-[13px] text-slate-600">
-                  There are no AEs in your workspace yet. <Link href="/profile?tab=aes" className="font-semibold text-[#C94C1E] hover:underline">Invite an AE</Link> to assign meetings.
+                  There are no AEs in your workspace yet. <Link href="/profile?tab=aes" className="font-semibold text-[#8B2E3A] hover:underline">Invite an AE</Link> to assign meetings.
                 </div>
               ) : (
                 <Dropdown id="sdr-mtg-aeEmail" value={form.aeEmail} onChange={(v) => set("aeEmail", v)} options={aeOptions} placeholder="Choose an AE" error={!!errors.aeEmail}
@@ -463,7 +463,7 @@ export default function ScheduleDrawer({
               <FieldLabel optional htmlFor="sdr-mtg-notes">Additional notes</FieldLabel>
               <textarea id="sdr-mtg-notes" value={form.notes} maxLength={NOTES_MAX} rows={3} onChange={(e) => set("notes", e.target.value.slice(0, NOTES_MAX))}
                 placeholder="Add context for the AE, such as discussion points or prospect needs"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] resize-y" />
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#8B2E3A] resize-y" />
               <p className="text-right text-[11.5px] text-slate-400">{form.notes.length}/{NOTES_MAX}</p>
             </div>
             </div>
@@ -508,7 +508,7 @@ export default function ScheduleDrawer({
                 )}
               </div>
               <button type="button" onClick={onClose} className="h-11 px-6 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-              <button type="button" onClick={submit} className="h-11 px-6 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm whitespace-nowrap">{cta}</button>
+              <button type="button" onClick={submit} className="h-11 px-6 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] shadow-sm whitespace-nowrap">{cta}</button>
             </div>
           </footer>
         </aside>
@@ -569,7 +569,7 @@ export default function ScheduleDrawer({
             <div className="mt-5 flex justify-end gap-3">
               <button type="button" disabled={saving} onClick={() => setConfirming(false)} className="h-11 px-7 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Back</button>
               <button type="button" disabled={saving} onClick={confirm}
-                className="h-11 px-6 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm inline-flex items-center gap-2 disabled:opacity-70">
+                className="h-11 px-6 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] shadow-sm inline-flex items-center gap-2 disabled:opacity-70">
                 {saving && <Loader2 size={16} className="animate-spin" />}
                 {mode === "create" ? "Confirm and schedule" : mode === "reschedule" ? "Confirm and reschedule" : "Save changes"}
               </button>
@@ -597,7 +597,7 @@ export default function ScheduleDrawer({
             </div>
             <div className="mt-6 flex justify-center gap-3">
               <button type="button" onClick={() => { onView(done.key); onClose(); }} className="h-11 w-40 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-800 hover:bg-slate-50">View meeting</button>
-              <button type="button" onClick={onClose} className="h-11 w-44 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm">Back to meetings</button>
+              <button type="button" onClick={onClose} className="h-11 w-44 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] shadow-sm">Back to meetings</button>
             </div>
           </div>
         </Modal>

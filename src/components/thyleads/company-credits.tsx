@@ -27,14 +27,14 @@ export default function CompanyCredits({ actor, wallet, onSaved }: { actor: stri
   return (
     <div className="mt-3 rounded-lg border border-slate-200 px-3 py-2.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold text-slate-700 flex items-center gap-1.5"><Coins size={13} className="text-[#C94C1E]" /> Reveal credits</p>
+        <p className="text-[12px] font-semibold text-slate-700 flex items-center gap-1.5"><Coins size={13} className="text-[#8B2E3A]" /> Reveal credits</p>
         <p className="text-[13px] font-bold text-slate-900 tabular-nums">{wallet.balance.toLocaleString()} left</p>
       </div>
       <label className="mt-2 flex items-center justify-between gap-2 text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Plan
         <span className="flex items-center gap-1.5">
           {busy === "tier" && <Loader2 size={12} className="animate-spin text-slate-400" />}
           <select value={wallet.tier || "enterprise"} disabled={!!busy} onChange={(e) => void save({ tier: e.target.value }, "tier")}
-            className="h-8 px-2 rounded-md border border-slate-200 bg-white text-[12.5px] font-normal text-slate-800 normal-case tracking-normal focus:outline-none focus:border-[#C94C1E]">
+            className="h-8 px-2 rounded-md border border-slate-200 bg-white text-[12.5px] font-normal text-slate-800 normal-case tracking-normal focus:outline-none focus:border-[#8B2E3A]">
             {PLAN_TIERS.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
           </select>
         </span>
@@ -43,7 +43,7 @@ export default function CompanyCredits({ actor, wallet, onSaved }: { actor: stri
         <label className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Monthly allowance
           <span className="mt-1 flex gap-1">
             <input value={allowance} onChange={(e) => setAllowance(e.target.value.replace(/\D/g, ""))} inputMode="numeric"
-              className="w-full h-8 px-2 rounded-md border border-slate-200 text-[12.5px] font-normal text-slate-800 normal-case tracking-normal focus:outline-none focus:border-[#C94C1E]" />
+              className="w-full h-8 px-2 rounded-md border border-slate-200 text-[12.5px] font-normal text-slate-800 normal-case tracking-normal focus:outline-none focus:border-[#8B2E3A]" />
             <button type="button" disabled={!!busy || allowance === String(wallet.monthlyAllowance)} onClick={() => void save({ monthlyAllowance: Number(allowance) }, "allow")}
               className="h-8 px-2.5 rounded-md bg-slate-900 text-white text-[11.5px] font-semibold disabled:opacity-40 normal-case tracking-normal">{busy === "allow" ? <Loader2 size={12} className="animate-spin" /> : "Save"}</button>
           </span>
@@ -51,9 +51,9 @@ export default function CompanyCredits({ actor, wallet, onSaved }: { actor: stri
         <label className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Add credits
           <span className="mt-1 flex gap-1">
             <input value={add} onChange={(e) => setAdd(e.target.value.replace(/[^\d-]/g, ""))} inputMode="numeric" placeholder="e.g. 1000"
-              className="w-full h-8 px-2 rounded-md border border-slate-200 text-[12.5px] font-normal text-slate-800 normal-case tracking-normal focus:outline-none focus:border-[#C94C1E]" />
+              className="w-full h-8 px-2 rounded-md border border-slate-200 text-[12.5px] font-normal text-slate-800 normal-case tracking-normal focus:outline-none focus:border-[#8B2E3A]" />
             <button type="button" disabled={!!busy || !Number(add)} onClick={() => void save({ add: Number(add) }, "add")}
-              className="h-8 px-2.5 rounded-md bg-[#C94C1E] text-white text-[11.5px] font-semibold disabled:opacity-40 normal-case tracking-normal">{busy === "add" ? <Loader2 size={12} className="animate-spin" /> : "Add"}</button>
+              className="h-8 px-2.5 rounded-md bg-[#8B2E3A] text-white text-[11.5px] font-semibold disabled:opacity-40 normal-case tracking-normal">{busy === "add" ? <Loader2 size={12} className="animate-spin" /> : "Add"}</button>
           </span>
         </label>
       </div>

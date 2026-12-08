@@ -48,7 +48,7 @@ export function payloadFrom(d: TaskDraft): Record<string, unknown> {
 }
 
 const label = "block text-[12.5px] font-semibold text-slate-700 mb-1.5";
-const input = "w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10";
+const input = "w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10";
 
 export default function TaskDrawer({ actor, initial, onClose, onSave, types = TYPE_ORDER, hideScope = false }: {
   actor: string; initial: TaskDraft; onClose: () => void; onSave: (d: TaskDraft) => Promise<boolean>; types?: TaskType[]; hideScope?: boolean;
@@ -155,7 +155,7 @@ export default function TaskDrawer({ actor, initial, onClose, onSave, types = TY
               {types.map((t) => (
                 <button key={t} type="button" onClick={() => set("type", t)}
                   className={cx("inline-flex items-center gap-2 h-9 px-2.5 rounded-lg border text-[12.5px] font-medium transition-colors",
-                    d.type === t ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+                    d.type === t ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
                   <TypeIcon type={t} size={14} />{TYPE_META[t].label}
                 </button>
               ))}
@@ -199,7 +199,7 @@ export default function TaskDrawer({ actor, initial, onClose, onSave, types = TY
                   className="p-1 rounded-md text-slate-400 hover:bg-slate-100"><X size={14} /></button>
               </div>
             ) : (
-              <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 focus-within:border-[#C94C1E]">
+              <label className="flex items-center gap-2 h-10 px-3 rounded-xl border border-slate-200 focus-within:border-[#8B2E3A]">
                 <Search size={15} className="text-slate-400" />
                 <input value={acctQ} onChange={(e) => { setAcctQ(e.target.value); setAcctOpen(true); }} onFocus={() => setAcctOpen(true)}
                   placeholder="Search your accounts" className="flex-1 min-w-0 bg-transparent text-[13.5px] focus:outline-none" />
@@ -240,7 +240,7 @@ export default function TaskDrawer({ actor, initial, onClose, onSave, types = TY
             <div className="grid grid-cols-3 gap-2">
               {([["mine", "My task"], ["account", "Account"], ["campaign", "Campaign"]] as Array<[TaskScope, string]>).map(([k, l]) => (
                 <button key={k} type="button" onClick={() => set("scope", k)}
-                  className={cx("h-9 rounded-lg border text-[13px] font-semibold", d.scope === k ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
+                  className={cx("h-9 rounded-lg border text-[13px] font-semibold", d.scope === k ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
               ))}
             </div>
           </div>}
@@ -270,7 +270,7 @@ export default function TaskDrawer({ actor, initial, onClose, onSave, types = TY
         <footer className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-slate-100">
           <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
           <button type="button" onClick={() => void submit()} disabled={!canSave}
-            className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-50">
+            className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] disabled:opacity-50">
             {saving && <Loader2 size={15} className="animate-spin" />}{editing ? "Save changes" : "Create task"}
           </button>
         </footer>

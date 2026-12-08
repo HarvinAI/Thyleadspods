@@ -96,7 +96,7 @@ function NavLink({ item, on, collapsed }: { item: HeadNavItem; on: boolean; coll
       className={cx("flex items-center h-9 rounded-md text-[13.5px] transition-colors",
         collapsed ? "justify-center w-10 mx-auto" : "gap-3 px-2.5",
         on ? "bg-white/[0.09] text-white font-medium" : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100")}>
-      <Icon size={17} strokeWidth={1.75} className={cx("shrink-0", on && "text-[#F08A55]")} />
+      <Icon size={17} strokeWidth={1.75} className={cx("shrink-0", on && "text-[#E7B2B9]")} />
       {!collapsed && <span className="truncate">{item.label}</span>}
     </Link>
   );
@@ -220,7 +220,7 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
           return (
             <button key={item.key} type="button" onClick={() => onLeave(item.href)} title={item.label}
               className={cx("group relative w-10 h-10 rounded-md grid place-items-center transition-colors",
-                item.key === "team" ? "bg-white/[0.09] text-[#F08A55]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white")}>
+                item.key === "team" ? "bg-white/[0.09] text-[#E7B2B9]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white")}>
               <Icon size={19} strokeWidth={1.6} />
             </button>
           );

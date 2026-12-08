@@ -222,7 +222,7 @@ export default function IntakeV13Page() {
               <select
                 value={newProjectId}
                 onChange={(e) => setNewProjectId(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]"
               >
                 <option value="">— Pick a client project —</option>
                 {projectOptions.map((p) => (
@@ -238,7 +238,7 @@ export default function IntakeV13Page() {
                 value={newClientName}
                 onChange={(e) => setNewClientName(e.target.value)}
                 placeholder="Auto-filled from the project; override if needed"
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
               />
             </div>
           </div>
@@ -254,7 +254,7 @@ export default function IntakeV13Page() {
             <button
               onClick={createIntake}
               disabled={(!newClientName.trim() && !newProjectId) || creating}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg transition-colors disabled:opacity-50"
             >
               {creating ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
               Create intake
@@ -336,7 +336,7 @@ export default function IntakeV13Page() {
                       <button
                         onClick={() => openSendDialog(row)}
                         disabled={!canSend || sendingId === row.id}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-md disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-md disabled:opacity-50"
                         title={canSend ? "Email the form notification to the client (superadmin only)" : "Already submitted"}
                       >
                         {sendingId === row.id ? <Loader2 size={11} className="animate-spin" /> : <Send size={11} />}
@@ -387,7 +387,7 @@ function SendIntakeDialog({ clientName, isResend, emails, onChangeEmails, onClos
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-slate-200" onClick={(e) => e.stopPropagation()}>
         <div className="px-6 pt-6 pb-4 border-b border-slate-100 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0">
               <Send size={17} />
             </div>
             <div className="min-w-0">
@@ -413,7 +413,7 @@ function SendIntakeDialog({ clientName, isResend, emails, onChangeEmails, onClos
           <button
             onClick={onConfirm}
             disabled={emails.length === 0 || sending}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg shadow-sm"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 rounded-lg shadow-sm"
           >
             {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
             {isResend ? "Resend" : "Send"} to {emails.length || "…"}
@@ -503,7 +503,7 @@ function IntakeEditor({ id, actor, onBack, embedded }: { id: string; actor: stri
         <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-[14px] font-bold text-slate-900 flex items-center gap-2">
-              <ClipboardCheck size={14} className="text-[#C94C1E]" /> Onboarding form
+              <ClipboardCheck size={14} className="text-[#8B2E3A]" /> Onboarding form
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
               {isSubmitted ? (
@@ -532,7 +532,7 @@ function IntakeEditor({ id, actor, onBack, embedded }: { id: string; actor: stri
                 void save("submit");
               }}
               disabled={submitting || isSubmitted}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50"
             >
               {submitting ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
               {isSubmitted ? "Submitted" : "Submit"}
@@ -582,7 +582,7 @@ function IntakeEditor({ id, actor, onBack, embedded }: { id: string; actor: stri
                 void save("submit");
               }}
               disabled={submitting || isSubmitted}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50"
             >
               {submitting ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
               {isSubmitted ? "Submitted" : "Submit"}
@@ -612,8 +612,8 @@ const STATUS_STYLES: Record<IntakeStatus, StatusStyle> = {
   },
   sent: {
     label: "Sent",
-    badge: "bg-[#FEF3EE] text-[#832F13]",
-    iconBg: "bg-[#FEF3EE] text-[#C94C1E]",
+    badge: "bg-[#FAEFF1] text-[#561C24]",
+    iconBg: "bg-[#FAEFF1] text-[#8B2E3A]",
     Icon: Send,
   },
   in_progress: {

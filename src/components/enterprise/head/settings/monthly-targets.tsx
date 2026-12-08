@@ -204,14 +204,14 @@ export default function MonthlyTargets({ actorEmail }: { actorEmail: string }) {
                     <td className="px-3 py-3">
                       <input inputMode="numeric" value={d.meetings} placeholder="0"
                         onChange={(e) => { setDrafts((s) => ({ ...s, [r.email]: { ...d, meetings: e.target.value.replace(/[^\d]/g, "") } })); setState((s) => ({ ...s, [r.email]: {} })); }}
-                        className="w-24 h-9 px-2.5 rounded-lg border border-slate-200 text-[13px] tabular-nums focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15" />
+                        className="w-24 h-9 px-2.5 rounded-lg border border-slate-200 text-[13px] tabular-nums focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15" />
                       <span className="ml-1.5 text-[11.5px] text-slate-400">held</span>
                     </td>
                     <td className="px-3 py-3">
                       {r.role === "ae" ? (
                         <input inputMode="numeric" value={d.revenue} placeholder="0"
                           onChange={(e) => { setDrafts((s) => ({ ...s, [r.email]: { ...d, revenue: e.target.value.replace(/[^\d]/g, "") } })); setState((s) => ({ ...s, [r.email]: {} })); }}
-                          className="w-32 h-9 px-2.5 rounded-lg border border-slate-200 text-[13px] tabular-nums focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15" />
+                          className="w-32 h-9 px-2.5 rounded-lg border border-slate-200 text-[13px] tabular-nums focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15" />
                       ) : <span className="text-slate-300">—</span>}
                     </td>
                     <td className="px-3 py-3 tabular-nums text-slate-700">

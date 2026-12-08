@@ -101,7 +101,7 @@ export function AiStatus({ ai, label = "Generate with AI", idle }: { ai: AiState
       <div className="text-[13px]">
         <p className={ai.configured && !ai.nodata ? "text-rose-600" : "text-slate-500"}>{ai.error}</p>
         {ai.configured && !ai.nodata && (
-          <button type="button" onClick={() => ai.run(true)} className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#C94C1E] hover:underline">
+          <button type="button" onClick={() => ai.run(true)} className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">
             <RefreshCw size={12} /> Try again
           </button>
         )}
@@ -160,14 +160,14 @@ export function Btn({ children, onClick, primary, disabled, busy, type = "button
   return (
     <button type={type} onClick={onClick} disabled={disabled || busy} title={title}
       className={cx("inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-[13.5px] font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed",
-        primary ? "bg-[#C94C1E] hover:bg-[#A93D18] text-white shadow-sm" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50", className)}>
+        primary ? "bg-[#8B2E3A] hover:bg-[#70232E] text-white shadow-sm" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50", className)}>
       {busy && <Loader2 size={14} className="animate-spin" />}
       {children}
     </button>
   );
 }
 
-export const inputCls = "w-full px-3 py-2 text-[13.5px] border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]/40";
+export const inputCls = "w-full px-3 py-2 text-[13.5px] border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]/40";
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (

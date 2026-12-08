@@ -41,14 +41,14 @@ function sectionCount(f: AccountFilters, id: FilterSection): number {
 
 function Box({ on }: { on: boolean }) {
   return (
-    <span className={cx("w-4 h-4 shrink-0 rounded-[5px] border grid place-items-center transition-colors", on ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "bg-white border-slate-300 group-hover:border-slate-400")}>
+    <span className={cx("w-4 h-4 shrink-0 rounded-[5px] border grid place-items-center transition-colors", on ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "bg-white border-slate-300 group-hover:border-slate-400")}>
       {on && <Check size={11} strokeWidth={3} />}
     </span>
   );
 }
 
 function CountBadge({ n }: { n: number }) {
-  return <span className="h-[18px] min-w-[18px] px-1 rounded bg-[#FBEEE7] text-[#C94C1E] text-[11px] font-semibold grid place-items-center tabular-nums">{n}</span>;
+  return <span className="h-[18px] min-w-[18px] px-1 rounded bg-[#F7ECEE] text-[#8B2E3A] text-[11px] font-semibold grid place-items-center tabular-nums">{n}</span>;
 }
 
 export function OptionRow({ label, count, on, onToggle }: { label: string; count?: number; on: boolean; onToggle: () => void }) {
@@ -57,14 +57,14 @@ export function OptionRow({ label, count, on, onToggle }: { label: string; count
       className="group w-full flex items-center gap-2.5 px-1.5 py-1.5 rounded text-left hover:bg-slate-50">
       <Box on={on} />
       <span className={cx("flex-1 min-w-0 truncate text-[13px]", on ? "font-semibold text-slate-900" : "text-slate-700")} title={label}>{label}</span>
-      {count != null && <span className={cx("text-[11.5px] tabular-nums", on ? "text-[#C94C1E] font-semibold" : "text-slate-400")}>{count.toLocaleString()}</span>}
+      {count != null && <span className={cx("text-[11.5px] tabular-nums", on ? "text-[#8B2E3A] font-semibold" : "text-slate-400")}>{count.toLocaleString()}</span>}
     </button>
   );
 }
 
 function SearchInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <label className="flex items-center gap-2 h-9 px-2.5 rounded-lg border border-slate-200 bg-white focus-within:border-[#C94C1E]">
+    <label className="flex items-center gap-2 h-9 px-2.5 rounded-lg border border-slate-200 bg-white focus-within:border-[#8B2E3A]">
       <Search size={13} className="text-slate-400 shrink-0" />
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
         className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
@@ -101,7 +101,7 @@ export function FacetList({ options, selected, onChange, searchable, placeholder
         </div>
       )}
       {!term && rows.length > 8 && (
-        <button type="button" onClick={() => setMore((m) => !m)} className="px-2 text-[12.5px] font-semibold text-[#C94C1E] hover:underline">
+        <button type="button" onClick={() => setMore((m) => !m)} className="px-2 text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">
           {more ? "Show less" : `Show all ${rows.length.toLocaleString()}`}
         </button>
       )}
@@ -153,7 +153,7 @@ function RangeInputs({ value, kind, onChange, hint }: { value?: NumRange; kind: 
     setState(next);
     emit(next.min, next.max);
   };
-  const cls = "h-9 w-full min-w-0 px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E]";
+  const cls = "h-9 w-full min-w-0 px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#8B2E3A]";
   return (
     <div className="pt-2 mt-1 border-t border-slate-100">
       <p className="px-0.5 mb-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">Custom range</p>
@@ -169,7 +169,7 @@ function RangeInputs({ value, kind, onChange, hint }: { value?: NumRange; kind: 
 
 export function TextContains({ value, onChange, placeholder }: { value?: string; onChange: (v?: string) => void; placeholder: string }) {
   return (
-    <label className="flex items-center gap-2 h-9 px-2.5 rounded-lg border border-slate-200 bg-white focus-within:border-[#C94C1E]">
+    <label className="flex items-center gap-2 h-9 px-2.5 rounded-lg border border-slate-200 bg-white focus-within:border-[#8B2E3A]">
       <Search size={13} className="text-slate-400 shrink-0" />
       <input value={value || ""} onChange={(e) => onChange(e.target.value || undefined)} placeholder={placeholder}
         className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
@@ -183,7 +183,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
     <div className="grid grid-cols-3 p-0.5 rounded-lg bg-slate-100">
       {options.map(([k, l]) => (
         <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={value === k}
-          className={cx("h-8 rounded-md text-[12.5px] font-semibold transition-colors", value === k ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-500 hover:text-slate-800")}>
+          className={cx("h-8 rounded-md text-[12.5px] font-semibold transition-colors", value === k ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-800")}>
           {l}
         </button>
       ))}
@@ -463,14 +463,14 @@ export function TitlePicker({ value, onChange, source, options, placeholder = "S
       {selected.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {selected.map((t) => (
-            <span key={t} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1.5 rounded-md bg-[#FEF3EE] text-[12.5px] font-semibold text-[#A93D18]">
+            <span key={t} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1.5 rounded-md bg-[#FAEFF1] text-[12.5px] font-semibold text-[#70232E]">
               <span className="truncate">{t}</span>
-              <button type="button" onClick={() => toggle(t)} aria-label={`Remove ${t}`} className="grid place-items-center w-4 h-4 rounded text-[#C94C1E] hover:bg-[#C94C1E]/10"><X size={12} /></button>
+              <button type="button" onClick={() => toggle(t)} aria-label={`Remove ${t}`} className="grid place-items-center w-4 h-4 rounded text-[#8B2E3A] hover:bg-[#8B2E3A]/10"><X size={12} /></button>
             </span>
           ))}
         </div>
       )}
-      <div className={cx("flex items-center gap-2 h-9 px-2.5 rounded-lg border bg-white", open ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/10" : "border-slate-200")}>
+      <div className={cx("flex items-center gap-2 h-9 px-2.5 rounded-lg border bg-white", open ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/10" : "border-slate-200")}>
         <Search size={13} className="text-slate-400 shrink-0" />
         <input ref={input} value={text} placeholder={placeholder} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
           onFocus={() => setOpen(true)}
@@ -494,7 +494,7 @@ export function TitlePicker({ value, onChange, source, options, placeholder = "S
             return (
               <button key={`${o.typedRow ? "t:" : ""}${o.value}`} type="button" role="option" aria-selected={on}
                 onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => toggle(o.value)}
-                className={cx("w-full flex items-center gap-2 px-3 py-2 text-left text-[13px]", i === active ? "bg-slate-50" : "", on ? "text-[#C94C1E] font-semibold" : "text-slate-700")}>
+                className={cx("w-full flex items-center gap-2 px-3 py-2 text-left text-[13px]", i === active ? "bg-slate-50" : "", on ? "text-[#8B2E3A] font-semibold" : "text-slate-700")}>
                 <span className="flex-1 min-w-0 truncate">{o.typedRow ? <>{anyLabel} <b className="text-slate-900">&ldquo;{o.value}&rdquo;</b></> : o.value}</span>
                 {on ? <Check size={13} className="shrink-0" /> : typeof o.count === "number" ? <span className="shrink-0 text-[11.5px] tabular-nums text-slate-400">{o.count.toLocaleString()}</span> : null}
               </button>
@@ -570,7 +570,7 @@ function MoreLeadFilters({ value, set, clear, options, loading }: {
   return (
     <div className="pt-0.5">
       <button type="button" onClick={() => setShown((s) => !s)} aria-expanded={shown}
-        className="w-full flex items-center gap-1.5 px-1.5 py-1.5 rounded-lg text-[13px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE]">
+        className="w-full flex items-center gap-1.5 px-1.5 py-1.5 rounded-lg text-[13px] font-semibold text-[#8B2E3A] hover:bg-[#FAEFF1]">
         <ChevronDown size={14} className={cx("transition-transform", !shown && "-rotate-90")} />
         {shown ? "Fewer filters" : "More filters"}
         {n > 0 && <span className="ml-auto"><CountBadge n={n} /></span>}

@@ -5,7 +5,7 @@ import { Check, Mail, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 
-export const BRAND = "#C94C1E";
+export const BRAND = "#8B2E3A";
 
 export type ToastTone = "ok" | "warn" | "err";
 export type ToastFn = (msg: string, tone?: ToastTone) => void;
@@ -64,7 +64,7 @@ export function MenuItem({ icon: Icon, label, onClick, danger, active, hint }: {
       {Icon && <Icon size={15} className={danger ? "text-rose-500" : "text-slate-400"} />}
       <span className="flex-1 min-w-0 truncate">{label}</span>
       {hint && <span className="text-[11.5px] text-slate-400">{hint}</span>}
-      {active && <Check size={14} className="text-[#C94C1E]" />}
+      {active && <Check size={14} className="text-[#8B2E3A]" />}
     </button>
   );
 }
@@ -100,7 +100,7 @@ export function PrimaryBtn({ children, onClick, disabled, icon: Icon, className,
 }) {
   return (
     <button type={type} onClick={onClick} disabled={disabled}
-      className={cx("inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold shadow-sm disabled:opacity-60 transition-colors", className)}>
+      className={cx("inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13.5px] font-semibold shadow-sm disabled:opacity-60 transition-colors", className)}>
       {Icon && <Icon size={15} />}{children}
     </button>
   );
@@ -119,8 +119,8 @@ export function ViewCard({ on, icon: Icon, title, sub, onClick }: { on: boolean;
   return (
     <button type="button" onClick={onClick} aria-pressed={on}
       className={cx("flex items-center gap-3.5 w-full @min-[820px]:w-[300px] @min-[1250px]:w-[340px] h-[70px] px-4 rounded-2xl border text-left transition-colors",
-        on ? "bg-[#FEF3EE] border-[#C94C1E]/45 shadow-[0_1px_0_rgba(201,76,30,0.08)]" : "bg-white border-slate-200 hover:border-slate-300")}>
-      <span className={cx("w-11 h-11 rounded-xl grid place-items-center shrink-0", on ? "bg-[#FDDECB] text-[#C94C1E]" : "bg-slate-100 text-slate-500")}>
+        on ? "bg-[#FAEFF1] border-[#8B2E3A]/45 shadow-[0_1px_0_rgba(139, 46, 58,0.08)]" : "bg-white border-slate-200 hover:border-slate-300")}>
+      <span className={cx("w-11 h-11 rounded-xl grid place-items-center shrink-0", on ? "bg-[#F2D6DA] text-[#8B2E3A]" : "bg-slate-100 text-slate-500")}>
         <Icon size={21} />
       </span>
       <span className="min-w-0">
@@ -152,7 +152,7 @@ export function ChannelSwitch({ value, onChange }: { value: "email" | "linkedin"
         return (
           <button key={o.key} type="button" onClick={() => onChange(o.key)} aria-pressed={on}
             className={cx("inline-flex items-center gap-2 h-10 px-5 rounded-xl text-[14px] font-semibold transition-colors",
-              on ? "bg-[#FEF3EE] border border-[#C94C1E]/45 text-[#C94C1E]" : "border border-transparent text-slate-600 hover:text-slate-900")}>
+              on ? "bg-[#FAEFF1] border border-[#8B2E3A]/45 text-[#8B2E3A]" : "border border-transparent text-slate-600 hover:text-slate-900")}>
             {o.key === "linkedin" ? <LinkedInGlyph size={18} /> : <Mail size={18} className="text-slate-500" />}{o.label}
           </button>
         );

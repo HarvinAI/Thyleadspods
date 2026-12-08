@@ -147,7 +147,7 @@ export function Composer({
           <button key={t.key} type="button" onClick={() => onTab(t.key)}
             className={cx("relative px-5 py-3 text-[14px] font-semibold", tab === t.key ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
             {t.label}
-            {tab === t.key && <span className="absolute left-0 right-0 -top-px h-[2px] bg-[#C94C1E] rounded" />}
+            {tab === t.key && <span className="absolute left-0 right-0 -top-px h-[2px] bg-[#8B2E3A] rounded" />}
           </button>
         ))}
         {recipients && <span className="ml-auto pl-3 text-[12px] text-slate-400 truncate max-w-[55%]" title={recipients}>To: {recipients}</span>}
@@ -175,7 +175,7 @@ export function Composer({
           onMouseUp={remember}
           onBlur={remember}
           onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void run("send"); } }}
-          className="min-h-[64px] max-h-[220px] overflow-y-auto px-4 py-3 text-[14px] leading-relaxed text-slate-800 focus:outline-none [&_a]:text-[#C94C1E] [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_p]:my-1"
+          className="min-h-[64px] max-h-[220px] overflow-y-auto px-4 py-3 text-[14px] leading-relaxed text-slate-800 focus:outline-none [&_a]:text-[#8B2E3A] [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_p]:my-1"
         />
       </div>
       {atts.length > 0 && (
@@ -210,8 +210,8 @@ export function Composer({
                 setLinkOpen(false);
               }} className="flex items-center gap-1.5">
                 <input autoFocus value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="Paste or type a URL"
-                  className="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#C94C1E]" />
-                <button type="submit" className="h-9 px-3 rounded-lg bg-[#C94C1E] text-white text-[12.5px] font-semibold">Add</button>
+                  className="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:border-[#8B2E3A]" />
+                <button type="submit" className="h-9 px-3 rounded-lg bg-[#8B2E3A] text-white text-[12.5px] font-semibold">Add</button>
               </form>
             </Popover>
           </div>
@@ -253,7 +253,7 @@ export function Composer({
             </button>
             <Popover open={tplOpen} onClose={() => setTplOpen(false)} align="right" className="bottom-12 mb-1 w-72 max-h-72 overflow-y-auto">
               {(templates || []).length === 0 ? (
-                <p className="px-3 py-2.5 text-[12.5px] text-slate-500">No templates yet. Create one in <a href="/templates" className="text-[#C94C1E] font-semibold hover:underline">Templates</a>.</p>
+                <p className="px-3 py-2.5 text-[12.5px] text-slate-500">No templates yet. Create one in <a href="/templates" className="text-[#8B2E3A] font-semibold hover:underline">Templates</a>.</p>
               ) : (templates || []).map((t) => (
                 <button key={t.id} type="button" onClick={() => { insertHtml(t.body || escapeHtml(t.subject)); setTplOpen(false); }}
                   className="w-full text-left px-3 py-2 hover:bg-slate-50">
@@ -265,11 +265,11 @@ export function Composer({
           </div>
           <div className="relative inline-flex rounded-xl overflow-visible">
             <button type="button" onClick={() => void run("send")} disabled={busy === "send"}
-              className="inline-flex items-center gap-2 h-10 pl-6 pr-5 rounded-l-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold disabled:opacity-60">
+              className="inline-flex items-center gap-2 h-10 pl-6 pr-5 rounded-l-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14px] font-semibold disabled:opacity-60">
               {busy === "send" ? <Loader2 size={15} className="animate-spin" /> : null}Send
             </button>
             <button type="button" onClick={() => setSendOpen((v) => !v)} aria-label="More send options"
-              className="h-10 px-2.5 rounded-r-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white border-l border-white/30"><ChevronDown size={15} /></button>
+              className="h-10 px-2.5 rounded-r-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white border-l border-white/30"><ChevronDown size={15} /></button>
             <Popover open={sendOpen} onClose={() => setSendOpen(false)} align="right" className="bottom-12 mb-1 w-64">
               <MenuItem icon={Send} label="Send now" hint="⌘ Enter" onClick={() => { setSendOpen(false); void run("send"); }} />
               {onSchedule && <MenuItem icon={CalendarClock} label="Send tomorrow at 9:00 AM" onClick={() => { setSendOpen(false); void run("schedule"); }} />}

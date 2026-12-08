@@ -37,7 +37,7 @@ export default function NumberRequestCard() {
   return (
     <section className="rounded-2xl border border-[#FCE3C8] bg-[#FFF5EC] p-5">
       <div className="flex items-start gap-4">
-        <span className="w-12 h-12 rounded-full bg-white text-[#C94C1E] grid place-items-center shrink-0 shadow-sm"><PhoneCall size={20} /></span>
+        <span className="w-12 h-12 rounded-full bg-white text-[#8B2E3A] grid place-items-center shrink-0 shadow-sm"><PhoneCall size={20} /></span>
         <div className="min-w-0">
           <p className="text-[16px] font-bold text-slate-900">Need a new number?</p>
           <p className="mt-1 text-[13px] text-slate-600 leading-snug">Get a dedicated business number from Harvin and start calling in minutes, with setup and support included.</p>
@@ -49,14 +49,14 @@ export default function NumberRequestCard() {
           Requested{state.country ? ` a ${state.country} number` : ""}{state.requestedAt ? ` on ${fmtDate(new Date(state.requestedAt).getTime())}` : ""}. The Harvin team will set it up and it will appear here.
         </p>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} className="mt-4 inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold">
+        <button type="button" onClick={() => setOpen(true)} className="mt-4 inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14px] font-semibold">
           Request a number <ArrowRight size={16} />
         </button>
       )}
       <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-slate-600">
-        <span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} className="text-[#C94C1E]" /> Verified numbers</span>
-        <span className="inline-flex items-center gap-1.5"><Sparkles size={14} className="text-[#C94C1E]" /> Fast setup</span>
-        <span className="inline-flex items-center gap-1.5"><Headphones size={14} className="text-[#C94C1E]" /> Dedicated support</span>
+        <span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} className="text-[#8B2E3A]" /> Verified numbers</span>
+        <span className="inline-flex items-center gap-1.5"><Sparkles size={14} className="text-[#8B2E3A]" /> Fast setup</span>
+        <span className="inline-flex items-center gap-1.5"><Headphones size={14} className="text-[#8B2E3A]" /> Dedicated support</span>
       </div>
       {open && (
         <div className="fixed inset-0 z-[80] bg-slate-900/30 grid place-items-center p-4" onClick={() => !busy && setOpen(false)}>
@@ -78,7 +78,7 @@ export default function NumberRequestCard() {
             {err && <p className="mt-2 text-[12.5px] text-rose-600">{err}</p>}
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setOpen(false)} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700">Cancel</button>
-              <button type="button" onClick={() => void submit()} disabled={busy} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[13.5px] font-semibold disabled:opacity-60">
+              <button type="button" onClick={() => void submit()} disabled={busy} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13.5px] font-semibold disabled:opacity-60">
                 {busy && <Loader2 size={15} className="animate-spin" />} Send request
               </button>
             </div>

@@ -72,7 +72,7 @@ function StepDots({ step }: { step: number }) {
         <div key={l} className="flex items-center gap-2 flex-1 last:flex-none">
           <div className="flex flex-col items-center gap-1">
             <span className={cx("w-6 h-6 rounded-full grid place-items-center text-[11px] font-bold",
-              i < step ? "bg-emerald-500 text-white" : i === step ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-400")}>
+              i < step ? "bg-emerald-500 text-white" : i === step ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-400")}>
               {i < step ? "✓" : i + 1}
             </span>
             <span className={cx("text-[11px] font-semibold whitespace-nowrap", i === step ? "text-slate-800" : "text-slate-400")}>{l}</span>
@@ -128,13 +128,13 @@ export function CreateDealRoomFlow({ opp, meetings, actor, onClose, onDone }: {
           {PLATFORMS.map((p) => (
             <button key={p.key} type="button" onClick={() => setPlatform(p.key)}
               className={cx("w-full flex items-center gap-3.5 p-3.5 rounded-xl border text-left transition-colors",
-                platform === p.key ? "border-[#C94C1E] bg-[#FEF3EE]/60" : "border-slate-200 hover:bg-slate-50")}>
+                platform === p.key ? "border-[#8B2E3A] bg-[#FAEFF1]/60" : "border-slate-200 hover:bg-slate-50")}>
               <PlatformMark platform={p.key} />
               <span className="flex-1 min-w-0">
                 <span className="block text-[14px] font-semibold text-slate-900">{p.key}</span>
                 <span className="block text-[12.5px] text-slate-500">{p.text}</span>
               </span>
-              <span className={cx("w-4 h-4 rounded-full border-2", platform === p.key ? "border-[#C94C1E] bg-[#C94C1E] shadow-[inset_0_0_0_2px_white]" : "border-slate-300")} />
+              <span className={cx("w-4 h-4 rounded-full border-2", platform === p.key ? "border-[#8B2E3A] bg-[#8B2E3A] shadow-[inset_0_0_0_2px_white]" : "border-slate-300")} />
             </button>
           ))}
           {platform === "Other" && (
@@ -157,7 +157,7 @@ export function CreateDealRoomFlow({ opp, meetings, actor, onClose, onDone }: {
             const on = picked.includes(s);
             return (
               <label key={s} className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
-                <input type="checkbox" checked={on} onChange={() => setPicked((p) => (on ? p.filter((x) => x !== s) : [...p, s]))} className="w-4 h-4 accent-[#C94C1E]" />
+                <input type="checkbox" checked={on} onChange={() => setPicked((p) => (on ? p.filter((x) => x !== s) : [...p, s]))} className="w-4 h-4 accent-[#8B2E3A]" />
                 <span className="text-[13.5px] text-slate-800">{s}</span>
               </label>
             );
@@ -276,7 +276,7 @@ export function UpdateDealRoomModal({ opp, meetings, actor, onClose, onDone }: {
             const Icon = it.icon;
             return (
               <label key={it.key} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
-                <input type="checkbox" checked={on} onChange={() => setPicked((p) => (on ? p.filter((x) => x !== it.key) : [...p, it.key]))} className="w-4 h-4 accent-[#C94C1E]" />
+                <input type="checkbox" checked={on} onChange={() => setPicked((p) => (on ? p.filter((x) => x !== it.key) : [...p, it.key]))} className="w-4 h-4 accent-[#8B2E3A]" />
                 <span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 grid place-items-center shrink-0"><Icon size={16} /></span>
                 <span className="min-w-0">
                   <span className="block text-[13.5px] font-semibold text-slate-800">{it.title}</span>
@@ -407,8 +407,8 @@ export function DealRoomTab({ opp, meetings, actor, onChange, flash }: {
         <div className="px-5 pt-4 flex items-center justify-between gap-3 flex-wrap border-b border-slate-100">
           <div className="flex items-center gap-6">
             {([["activity", "Room activity"], ["shared", "Shared information"], ["engagement", "Buyer engagement"]] as const).map(([k, t]) => (
-              <button key={k} type="button" onClick={() => setTab(k)} className={cx("relative pb-3 text-[13.5px] font-semibold", tab === k ? "text-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}>
-                {t}{tab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#C94C1E] rounded" />}
+              <button key={k} type="button" onClick={() => setTab(k)} className={cx("relative pb-3 text-[13.5px] font-semibold", tab === k ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
+                {t}{tab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A] rounded" />}
               </button>
             ))}
           </div>
@@ -450,7 +450,7 @@ export function DealRoomTab({ opp, meetings, actor, onChange, flash }: {
               </ul>
             )}
             <button type="button" onClick={async () => { const ok = await copyText(buildRoomBrief(opp, meetings, room.shared.length ? room.shared : ROOM_SECTIONS)); flash(ok ? "Room brief copied" : "Couldn't copy. Your browser blocked clipboard access."); }}
-              className="mt-4 inline-flex items-center gap-2 text-[13px] font-semibold text-[#C94C1E] hover:underline"><ClipboardCopy size={14} /> Copy full brief</button>
+              className="mt-4 inline-flex items-center gap-2 text-[13px] font-semibold text-[#8B2E3A] hover:underline"><ClipboardCopy size={14} /> Copy full brief</button>
           </div>
         )}
         {tab === "engagement" && (

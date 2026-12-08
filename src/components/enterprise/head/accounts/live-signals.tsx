@@ -157,7 +157,7 @@ export default function HeadLiveSignals() {
     <Page>
       <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div className="flex items-start gap-4">
-          <span className="w-14 h-14 rounded-2xl bg-orange-50 text-[#C94C1E] grid place-items-center"><Radio size={26} /></span>
+          <span className="w-14 h-14 rounded-2xl bg-orange-50 text-[#8B2E3A] grid place-items-center"><Radio size={26} /></span>
           <div>
             <h1 className="text-[28px] font-bold text-slate-900 tracking-tight">Live signals</h1>
             <p className="text-[14px] text-slate-500 mt-1">Accounts scored on live funding, hiring, scaling, M&amp;A and layoff signals.</p>
@@ -194,13 +194,13 @@ export default function HeadLiveSignals() {
       </div>
 
       <div className="grid grid-cols-1 @min-[1060px]:grid-cols-[1.6fr_1fr] gap-4 mb-5">
-        <Card title={<span>Top news <span className="font-normal text-slate-500">(last 30 days)</span></span>} action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all news <ArrowRight size={13} /></button>}>
+        <Card title={<span>Top news <span className="font-normal text-slate-500">(last 30 days)</span></span>} action={<button type="button" className="text-[13px] font-semibold text-[#8B2E3A] inline-flex items-center gap-1">View all news <ArrowRight size={13} /></button>}>
           <div className="flex items-center gap-2 flex-wrap mb-3">
             {(["All", ...CATS] as const).map((c) => {
               const n = c === "All" ? model.news.length : model.news.filter((x) => x.cats.includes(c)).length;
               return (
                 <button key={c} type="button" onClick={() => setNewsTab(c)}
-                  className={cx("px-3.5 py-1.5 rounded-lg text-[13px] border", newsTab === c ? "border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE] font-semibold" : "border-slate-200 text-slate-600")}>
+                  className={cx("px-3.5 py-1.5 rounded-lg text-[13px] border", newsTab === c ? "border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1] font-semibold" : "border-slate-200 text-slate-600")}>
                   {c} ({n})
                 </button>
               );
@@ -244,7 +244,7 @@ export default function HeadLiveSignals() {
               </ul>
             </div>
           </Card>
-          <Card title="High-intent accounts" action={<button type="button" className="text-[13px] font-semibold text-[#C94C1E] inline-flex items-center gap-1">View all <ArrowRight size={13} /></button>}>
+          <Card title="High-intent accounts" action={<button type="button" className="text-[13px] font-semibold text-[#8B2E3A] inline-flex items-center gap-1">View all <ArrowRight size={13} /></button>}>
             <ul className="space-y-3">
               {model.ranked.length === 0 && <li className="py-6 text-center text-[13px] text-slate-500">No high-intent accounts yet. They appear once your accounts have funding, hiring or expansion news.</li>}
               {model.ranked.slice(0, 5).map((r, i) => (
@@ -275,7 +275,7 @@ export default function HeadLiveSignals() {
           </div>
         </div>
         <Table head={[
-          <input key="c" type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={rankedShown.length > 0 && rankedShown.every((r) => checked.has(r.domain))}
+          <input key="c" type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={rankedShown.length > 0 && rankedShown.every((r) => checked.has(r.domain))}
             onChange={(e) => setChecked(e.target.checked ? new Set(rankedShown.map((r) => r.domain)) : new Set())} />,
           "Account", <span key="s" className="inline-flex items-center gap-1">Score <ArrowUpDown size={12} /></span>, "Signals", "Latest evidence", "Source", "Date", "Actions",
         ]}>
@@ -287,7 +287,7 @@ export default function HeadLiveSignals() {
           )}
           {rankedShown.map((r) => (
             <tr key={r.domain}>
-              <Td><input type="checkbox" className="w-4 h-4 accent-[#C94C1E]" checked={checked.has(r.domain)}
+              <Td><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={checked.has(r.domain)}
                 onChange={(e) => setChecked((p) => { const n = new Set(p); if (e.target.checked) n.add(r.domain); else n.delete(r.domain); return n; })} /></Td>
               <Td><span className="flex items-center gap-3"><Logo domain={r.domain} name={r.name} size={30} rounded="rounded-lg" /><span><span className="block font-semibold text-slate-800">{r.name}</span><span className="block text-[12px] text-slate-500">{r.domain}</span></span></span></Td>
               <Td className="font-semibold text-slate-900">{r.score}</Td>

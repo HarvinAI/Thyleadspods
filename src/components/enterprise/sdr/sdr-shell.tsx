@@ -89,7 +89,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
               className={cx("relative flex items-center h-11 rounded-xl text-[15px] transition-colors",
                 collapsed ? "justify-center px-0" : "gap-3.5 px-4",
                 on ? "bg-[#7A4A3A]/70 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
-              {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#E56B2C]" />}
+              {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#B65463]" />}
               <Icon size={20} strokeWidth={1.6} className="shrink-0" />
               {!collapsed && <span className="truncate">{item.label}</span>}
             </Link>
@@ -100,8 +100,8 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
                   return (
                     <li key={s.label}>
                       <Link href={s.href} className={cx("flex items-center gap-2.5 h-7 text-[14px] rounded-md",
-                        subOn ? "text-[#F08A55] font-semibold" : "text-slate-300 hover:text-white")}>
-                        <span className={cx("w-1.5 h-1.5 rounded-full", subOn ? "bg-[#F08A55]" : "bg-slate-500")} />
+                        subOn ? "text-[#E7B2B9] font-semibold" : "text-slate-300 hover:text-white")}>
+                        <span className={cx("w-1.5 h-1.5 rounded-full", subOn ? "bg-[#E7B2B9]" : "bg-slate-500")} />
                         {s.label}
                       </Link>
                     </li>
@@ -245,19 +245,19 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
       collapsed ? "w-14 px-2" : "w-60 pl-8 pr-6")}>
       <div className={cx("flex items-center mb-3 px-2", collapsed ? "justify-center" : "justify-between")}>
         {!collapsed && (
-          <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-[#C94C1E] transition-colors">
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-[#8B2E3A] transition-colors">
             <ArrowLeft size={12} /> {user?.entRole === "ae" ? "All SDR workspaces" : "Back"}
           </button>
         )}
         <button type="button" onClick={toggle} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="p-1 rounded text-slate-400 hover:text-[#C94C1E] hover:bg-slate-100 transition-colors">
+          className="p-1 rounded text-slate-400 hover:text-[#8B2E3A] hover:bg-slate-100 transition-colors">
           {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
         </button>
       </div>
       {collapsed ? (
         <div className="flex flex-col items-center gap-2 mb-2">
           <Avatar name={viewing.name} size={34} />
-          <button type="button" onClick={onBack} title="Back" className="w-full p-1.5 rounded-lg text-slate-400 hover:text-[#C94C1E] hover:bg-slate-100 flex items-center justify-center"><ArrowLeft size={13} /></button>
+          <button type="button" onClick={onBack} title="Back" className="w-full p-1.5 rounded-lg text-slate-400 hover:text-[#8B2E3A] hover:bg-slate-100 flex items-center justify-center"><ArrowLeft size={13} /></button>
         </div>
       ) : (
         <div className="px-2 pb-3 mb-2 border-b border-slate-200">
@@ -278,7 +278,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
           if (collapsed) {
             return (
               <Link key={item.key} href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))} title={item.label}
-                className={cx("w-full p-2 rounded-lg flex items-center justify-center transition-colors", on ? "bg-[#C94C1E] text-white shadow-sm" : "text-slate-700 hover:bg-slate-100")}>
+                className={cx("w-full p-2 rounded-lg flex items-center justify-center transition-colors", on ? "bg-[#8B2E3A] text-white shadow-sm" : "text-slate-700 hover:bg-slate-100")}>
                 <Icon size={16} />
               </Link>
             );
@@ -287,7 +287,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
             <div key={item.key}>
               <Link href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))}
                 className={cx("w-full px-2.5 py-2 rounded-lg text-[13px] flex items-center gap-2 transition-colors",
-                  on && !item.subs ? "bg-[#C94C1E] text-white font-semibold shadow-sm" : on ? "text-[#C94C1E] font-semibold" : "text-slate-700 hover:bg-slate-100")}>
+                  on && !item.subs ? "bg-[#8B2E3A] text-white font-semibold shadow-sm" : on ? "text-[#8B2E3A] font-semibold" : "text-slate-700 hover:bg-slate-100")}>
                 <Icon size={14} className="shrink-0" /><span className="truncate">{item.label}</span>
               </Link>
               {item.subs && (
@@ -297,7 +297,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
                     return (
                       <Link key={sub.label} href={sub.href}
                         className={cx("w-full px-2.5 py-1.5 rounded-lg text-[12.5px] flex items-center gap-2 transition-colors",
-                          subOn ? "bg-[#C94C1E] text-white font-semibold shadow-sm" : "text-slate-600 hover:bg-slate-100")}>
+                          subOn ? "bg-[#8B2E3A] text-white font-semibold shadow-sm" : "text-slate-600 hover:bg-slate-100")}>
                         <span className={cx("w-1.5 h-1.5 rounded-full", subOn ? "bg-white" : "bg-slate-300")} />{sub.label}
                       </Link>
                     );

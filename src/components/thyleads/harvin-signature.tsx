@@ -7,7 +7,7 @@ import { BLANK_HARVIN_SIGNATURE, HARVIN_ADDRESS_LINES, renderHarvinSignature, ty
 
 const STORE_KEY = "harvin-signature:v1";
 
-const INPUT = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
+const INPUT = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]";
 
 const FIELDS: Array<{ key: Exclude<keyof HarvinSignatureFields, "disclaimer">; label: string; placeholder: string; type?: string }> = [
   { key: "name", label: "Full name", placeholder: "Your name" },
@@ -82,7 +82,7 @@ export default function HarvinSignature() {
     <div className="px-4 sm:px-8 py-8">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
-          <p className="text-sm font-medium text-[#C94C1E] tracking-wide uppercase mb-1">Harvin Signature</p>
+          <p className="text-sm font-medium text-[#8B2E3A] tracking-wide uppercase mb-1">Harvin Signature</p>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Your Harvin email signature</h1>
           <p className="text-sm text-slate-500 mt-1">Fill in your details, copy the signature, and paste it into Gmail or Outlook.</p>
         </div>
@@ -91,7 +91,7 @@ export default function HarvinSignature() {
             {copied === "html" ? <Check size={15} /> : <Code2 size={15} />}
             {copied === "html" ? "HTML copied" : "Copy HTML"}
           </button>
-          <button onClick={() => copy("rich")} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C94C1E] hover:bg-[#b3431a] text-white text-sm font-semibold rounded-lg transition-colors">
+          <button onClick={() => copy("rich")} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#8B2E3A] hover:bg-[#7A2833] text-white text-sm font-semibold rounded-lg transition-colors">
             {copied === "rich" ? <Check size={15} /> : <Copy size={15} />}
             {copied === "rich" ? "Copied" : "Copy signature"}
           </button>
@@ -120,7 +120,7 @@ export default function HarvinSignature() {
               </label>
             ))}
             <label className="flex items-center gap-2 pt-1 text-sm text-slate-700">
-              <input type="checkbox" checked={form.disclaimer} onChange={(e) => setForm({ ...form, disclaimer: e.target.checked })} className="accent-[#C94C1E]" />
+              <input type="checkbox" checked={form.disclaimer} onChange={(e) => setForm({ ...form, disclaimer: e.target.checked })} className="accent-[#8B2E3A]" />
               Include confidentiality note
             </label>
           </div>

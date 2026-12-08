@@ -97,7 +97,7 @@ function exactDate(iso: string | null): string {
   if (!Number.isFinite(d.getTime())) return "";
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
-const AUTHOR_HUES = ["#C94C1E", "#0ea5e9", "#f97316", "#10b981", "#e11d48", "#E56B2C", "#f59e0b", "#0891b2"];
+const AUTHOR_HUES = ["#8B2E3A", "#0ea5e9", "#f97316", "#10b981", "#e11d48", "#B65463", "#f59e0b", "#0891b2"];
 function authorHue(email: string): string {
   let h = 0;
   for (let i = 0; i < email.length; i++) h = (h * 31 + email.charCodeAt(i)) >>> 0;
@@ -254,7 +254,7 @@ function AgencyTemplateLibraryPage() {
         <div className="space-y-4 max-w-[1400px] mx-auto">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0 shadow-sm"><FileText size={20} /></span>
+              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center shrink-0 shadow-sm"><FileText size={20} /></span>
               <div className="min-w-0">
                 <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Template Library</h1>
                 <p className="text-[12.5px] text-slate-500 truncate">{(data?.templates || []).length} template{(data?.templates || []).length === 1 ? "" : "s"} across every client</p>
@@ -273,7 +273,7 @@ function AgencyTemplateLibraryPage() {
           <div className="flex items-center gap-2 flex-wrap bg-white border border-slate-200 rounded-xl p-2 shadow-sm">
             <div className="relative flex-1 min-w-[220px]">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, client, or content…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:bg-white" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, client, or content…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:bg-white" />
               {search && <button onClick={() => setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X size={14} /></button>}
             </div>
             <FilterSelect value={segmentFilter} onChange={setSegmentFilter} icon="segment" options={[["all", "All segments"], ...segmentOptions.map((s) => [s, s] as [string, string])]} />
@@ -300,7 +300,7 @@ function AgencyTemplateLibraryPage() {
                   <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Group by</p>
                   <div className="grid grid-cols-3 gap-1">
                     {(["persona", "segment", "client"] as const).map((g) => (
-                      <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[#C94C1E] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{g}</button>
+                      <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[#8B2E3A] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{g}</button>
                     ))}
                   </div>
                 </div>
@@ -329,17 +329,17 @@ function AgencyTemplateLibraryPage() {
               <div className="min-w-0 space-y-8">
                 {filtered.length === 0 ? (
                   <div className="text-center py-24 text-sm text-slate-400 bg-white border border-slate-200 rounded-xl"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates match your filters.
-                    <div className="mt-3"><button onClick={clearAll} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Clear filters</button></div>
+                    <div className="mt-3"><button onClick={clearAll} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">Clear filters</button></div>
                   </div>
                 ) : activeShelf ? (
                   <section>
-                    <button onClick={() => setActiveShelf(null)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-500 hover:text-[#C94C1E] mb-3"><ChevronLeft size={14} /> All categories</button>
+                    <button onClick={() => setActiveShelf(null)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-500 hover:text-[#8B2E3A] mb-3"><ChevronLeft size={14} /> All categories</button>
                     <div className="flex items-center gap-2.5 mb-4">
-                      <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0">{groupIcon(17)}</span>
+                      <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center shrink-0">{groupIcon(17)}</span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <h3 className="text-[16px] font-bold text-slate-900 truncate">{activeShelf}</h3>
-                          <span className="text-[11px] font-bold text-[#C94C1E] bg-[#FEF3EE] rounded-full px-2 py-0.5 shrink-0">{activeShelfItems!.length}</span>
+                          <span className="text-[11px] font-bold text-[#8B2E3A] bg-[#FAEFF1] rounded-full px-2 py-0.5 shrink-0">{activeShelfItems!.length}</span>
                         </div>
                         <p className="text-[12px] text-slate-500 mt-0.5">{groupBy === "client" ? `Templates for ${activeShelf}.` : groupBy === "segment" ? `Templates for the ${activeShelf} segment.` : `Templates for ${activeShelf} outreach.`}</p>
                       </div>
@@ -352,7 +352,7 @@ function AgencyTemplateLibraryPage() {
                   <section>
                     <div className="flex items-center gap-2 mb-3">
                       <h3 className="text-[15px] font-bold text-slate-900">{filtered.length} result{filtered.length === 1 ? "" : "s"}</h3>
-                      <button onClick={clearAll} className="text-[12px] font-semibold text-[#C94C1E] hover:underline">Clear filters</button>
+                      <button onClick={clearAll} className="text-[12px] font-semibold text-[#8B2E3A] hover:underline">Clear filters</button>
                     </div>
                     {viewMode === "grid"
                       ? <div className={gridCls}>{filtered.map((t) => <TemplatePreviewCard key={t.id} t={t} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
@@ -397,10 +397,10 @@ function AgencyTemplateLibraryPage() {
 
 function RailItem({ active, icon, label, count, onClick }: { active: boolean; icon: ReactNode; label: string; count?: number; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-semibold rounded-lg transition-colors ${active ? "bg-[#FEF3EE] text-[#C94C1E]" : "text-slate-600 hover:bg-slate-100"}`}>
-      <span className={active ? "text-[#C94C1E]" : "text-slate-400"}>{icon}</span>
+    <button onClick={onClick} className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-semibold rounded-lg transition-colors ${active ? "bg-[#FAEFF1] text-[#8B2E3A]" : "text-slate-600 hover:bg-slate-100"}`}>
+      <span className={active ? "text-[#8B2E3A]" : "text-slate-400"}>{icon}</span>
       <span className="truncate flex-1" title={label}>{label}</span>
-      {typeof count === "number" && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#C94C1E]/70" : "text-slate-400"}`}>{count}</span>}
+      {typeof count === "number" && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#8B2E3A]/70" : "text-slate-400"}`}>{count}</span>}
     </button>
   );
 }
@@ -408,14 +408,14 @@ function RailItem({ active, icon, label, count, onClick }: { active: boolean; ic
 function CategoryTile({ label, items, icon, onClick }: { label: string; items: LibraryTemplate[]; icon: ReactNode; onClick: () => void }) {
   const peek = items.slice(0, 2).map((t) => t.name).filter(Boolean).join(" · ");
   return (
-    <button onClick={onClick} className="group text-left bg-white border border-slate-200 rounded-xl p-3.5 hover:border-[#C94C1E]/40 hover:shadow-md transition-all">
+    <button onClick={onClick} className="group text-left bg-white border border-slate-200 rounded-xl p-3.5 hover:border-[#8B2E3A]/40 hover:shadow-md transition-all">
       <div className="flex items-center justify-between mb-2.5">
-        <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0">{icon}</span>
-        <span className="text-[11px] font-bold text-[#C94C1E] bg-[#FEF3EE] rounded-full px-2 py-0.5">{items.length}</span>
+        <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center shrink-0">{icon}</span>
+        <span className="text-[11px] font-bold text-[#8B2E3A] bg-[#FAEFF1] rounded-full px-2 py-0.5">{items.length}</span>
       </div>
       <h4 className="text-[13.5px] font-bold text-slate-900 truncate" title={label}>{label}</h4>
       <p className="text-[11.5px] text-slate-400 truncate mt-0.5">{peek || "No templates"}</p>
-      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#C94C1E] mt-2.5 opacity-0 group-hover:opacity-100 transition-opacity">Browse <ChevronRight size={12} /></span>
+      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#8B2E3A] mt-2.5 opacity-0 group-hover:opacity-100 transition-opacity">Browse <ChevronRight size={12} /></span>
     </button>
   );
 }
@@ -425,11 +425,11 @@ function FilterSelect({ value, onChange, options, icon }: { value: string; onCha
   const LeadIcon = icon === "segment" ? LayoutGrid : icon === "persona" ? UserSquare : icon === "author" ? UserRound : icon === "client" ? Building2 : null;
   return (
     <div className="relative">
-      {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#C94C1E]" : "text-slate-400"}`} />}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#C94C1E] bg-[#FEF3EE] border border-[#C94C1E]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#C94C1E]"}`}>
+      {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#8B2E3A]" : "text-slate-400"}`} />}
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#8B2E3A] bg-[#FAEFF1] border border-[#8B2E3A]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#8B2E3A]"}`}>
         {options.map(([val, lbl]) => <option key={val} value={val}>{lbl}</option>)}
       </select>
-      <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#C94C1E]" : "text-slate-400"}`} />
+      <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#8B2E3A]" : "text-slate-400"}`} />
     </div>
   );
 }
@@ -440,10 +440,10 @@ function TemplatePreviewCard({ t, hideClient, onOpen }: { t: LibraryTemplate; hi
   const persona = personaOf(t);
   const segment = segmentOf(t);
   return (
-    <div onClick={onOpen} className="group relative rounded-2xl border border-slate-200 bg-white p-3 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#C94C1E]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
+    <div onClick={onOpen} className="group relative rounded-2xl border border-slate-200 bg-white p-3 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#8B2E3A]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
       <div className="rounded-xl bg-gradient-to-b from-slate-50 to-white border border-slate-100 px-3.5 py-3 h-40 overflow-hidden relative">
         <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
-          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
+          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#8B2E3A] bg-[#FAEFF1] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
           {segment !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segment}</span>}
         </div>
         <p className="text-[11.5px] font-bold text-slate-800 line-clamp-2 leading-snug">{scrubVendor(t.subject) || "(no subject)"}</p>
@@ -452,7 +452,7 @@ function TemplatePreviewCard({ t, hideClient, onOpen }: { t: LibraryTemplate; hi
       </div>
       <div className="mt-2.5 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          {!hideClient && <p className="text-[10px] font-bold uppercase tracking-wide text-[#C94C1E] inline-flex items-center gap-1 mb-0.5"><Building2 size={9} />{t.clientName}</p>}
+          {!hideClient && <p className="text-[10px] font-bold uppercase tracking-wide text-[#8B2E3A] inline-flex items-center gap-1 mb-0.5"><Building2 size={9} />{t.clientName}</p>}
           <p className="text-[13.5px] font-bold text-slate-900 truncate">{scrubVendor(t.name)}</p>
           <div className="flex items-center gap-1.5 mt-1">
             <span className={`inline-flex items-center gap-1 text-[9.5px] font-bold px-1.5 py-0.5 rounded border ${statusStyle.cls}`}>{statusStyle.dot}{t.status}</span>
@@ -477,7 +477,7 @@ function fmtPct(v: number): string {
 }
 
 function TemplateMetric({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "emerald" | "violet" | "slate" }) {
-  const subCls = tone === "emerald" ? "text-emerald-600" : tone === "violet" ? "text-[#C94C1E]" : "text-slate-400";
+  const subCls = tone === "emerald" ? "text-emerald-600" : tone === "violet" ? "text-[#8B2E3A]" : "text-slate-400";
   return (
     <div>
       <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
@@ -493,17 +493,17 @@ function TopTemplateCard({ t, rank, onOpen }: { t: LibraryTemplate; rank: number
   const s = t.stats;
   const fmt = (n: number) => (n || 0).toLocaleString();
   return (
-    <div onClick={onOpen} className="group relative rounded-2xl border border-slate-200 bg-white p-3.5 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#C94C1E]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
+    <div onClick={onOpen} className="group relative rounded-2xl border border-slate-200 bg-white p-3.5 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#8B2E3A]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
+          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#8B2E3A] bg-[#FAEFF1] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
           {segment !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segment}</span>}
         </div>
-        <span className={`shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full text-white text-[10px] font-bold ${rank <= 3 ? "bg-gradient-to-br from-[#C94C1E] to-[#E56B2C]" : "bg-slate-300"}`}>{rank}</span>
+        <span className={`shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full text-white text-[10px] font-bold ${rank <= 3 ? "bg-gradient-to-br from-[#8B2E3A] to-[#B65463]" : "bg-slate-300"}`}>{rank}</span>
       </div>
       <p className="text-[13px] font-bold text-slate-900 truncate">{scrubVendor(t.name)}</p>
       <p className="text-[11px] text-slate-500 truncate mt-0.5">{scrubVendor(t.subject) || "(no subject)"}</p>
-      <p className="text-[10px] font-bold uppercase tracking-wide text-[#C94C1E] inline-flex items-center gap-1 mt-1.5"><Building2 size={9} />{t.clientName}</p>
+      <p className="text-[10px] font-bold uppercase tracking-wide text-[#8B2E3A] inline-flex items-center gap-1 mt-1.5"><Building2 size={9} />{t.clientName}</p>
       <div className="mt-2.5 pt-2.5 border-t border-slate-100 grid grid-cols-3 gap-2 text-center">
         <TemplateMetric label="Sent" value={fmt(s.sent)} />
         <TemplateMetric label="Replies" value={fmt(s.replies)} sub={fmtPct(s.replyRate)} tone="emerald" />
@@ -518,13 +518,13 @@ function TemplateListRow({ t, hideClient, onOpen }: { t: LibraryTemplate; hideCl
   const statusStyle = statusBadgeStyle(t.status);
   const persona = personaOf(t);
   return (
-    <div onClick={onOpen} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-[#C94C1E]/40 hover:shadow-sm cursor-pointer transition-all">
-      <div className="w-10 h-12 rounded-lg bg-gradient-to-b from-[#FEF3EE] to-white border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-[#C94C1E]/50" /></div>
+    <div onClick={onOpen} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-[#8B2E3A]/40 hover:shadow-sm cursor-pointer transition-all">
+      <div className="w-10 h-12 rounded-lg bg-gradient-to-b from-[#FAEFF1] to-white border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-[#8B2E3A]/50" /></div>
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-bold text-slate-900 truncate">{scrubVendor(t.name)}</p>
         <p className="text-[11.5px] text-slate-500 truncate">{scrubVendor(t.subject) || preview || "(empty)"}</p>
       </div>
-      {!hideClient && <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5 shrink-0"><Building2 size={10} />{t.clientName}</span>}
+      {!hideClient && <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#8B2E3A] bg-[#FAEFF1] rounded px-1.5 py-0.5 shrink-0"><Building2 size={10} />{t.clientName}</span>}
       <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5 shrink-0"><UserSquare size={10} />{persona}</span>
       <div className="hidden md:flex items-center gap-1.5 shrink-0 w-32" title={t.createdBy || undefined}>
         <span className="w-5 h-5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0" style={{ backgroundColor: authorHue(t.createdBy || "") }}>{authorInitials(t.createdBy || "")}</span>

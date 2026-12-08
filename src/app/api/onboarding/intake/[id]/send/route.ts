@@ -113,7 +113,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       <p>Welcome to <strong>Harvin</strong>. To kick off your engagement we&rsquo;ve prepared an onboarding form for <strong>${escapeHtml(intake.clientName)}</strong>.</p>
       <p>You&rsquo;ll see the form in your portal dashboard as soon as you log in. It takes about 30 minutes for Section A; Sections B &amp; C can be filled over the next 1-2 weeks.</p>
       ${credentialsBlock}
-      <p><a href="${portalUrl}" style="display:inline-block;background:#C94C1E;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Open my portal</a></p>
+      <p><a href="${portalUrl}" style="display:inline-block;background:#8B2E3A;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Open my portal</a></p>
       <p style="font-size:12px;color:#64748b;">Or paste this link: <a href="${portalUrl}">${portalUrl}</a></p>
       <p style="font-size:12px;color:#64748b;">This email is sent for notifications only — log in to your portal with the credentials above.</p>
       <p>— Harvin</p>

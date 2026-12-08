@@ -32,7 +32,7 @@ export default function CompanyModulesCard({ actor, companyId, value, onSaved }:
   return (
     <div className="mt-3 rounded-lg border border-slate-200 px-3 py-2.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold text-slate-700 flex items-center gap-1.5"><LayoutGrid size={13} className="text-[#C94C1E]" /> Modules</p>
+        <p className="text-[12px] font-semibold text-slate-700 flex items-center gap-1.5"><LayoutGrid size={13} className="text-[#8B2E3A]" /> Modules</p>
         {dirty && (
           <div className="flex items-center gap-1.5">
             <button type="button" onClick={() => { setDraft(null); setErr(""); }} className="h-7 px-2 rounded-md text-[11.5px] font-semibold text-slate-500 hover:bg-slate-50">Reset</button>

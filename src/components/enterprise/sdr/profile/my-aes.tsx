@@ -187,7 +187,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
           <p className="text-[15px] text-slate-500 mt-1">Manage your AEs, their calendar access and their meeting availability.</p>
         </div>
         <button type="button" disabled={readOnly} onClick={() => setInviting(true)}
-          className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm disabled:opacity-60">
+          className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-[#8B2E3A] text-white text-[15px] font-semibold hover:bg-[#70232E] shadow-sm disabled:opacity-60">
           <Plus size={19} strokeWidth={2.4} />Invite AE
         </button>
       </div>
@@ -217,7 +217,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
             <p className="flex-1 min-w-[220px] text-[14px] text-slate-700 leading-relaxed">
               When an AE connects their calendar, you can see their available slots while scheduling meetings. Only availability is shown. Private event details stay hidden.
             </p>
-            <button type="button" onClick={() => setLearnMore(true)} className="text-[14px] font-semibold text-[#C94C1E] underline underline-offset-2 hover:text-[#A93D18] shrink-0 self-center">Learn more</button>
+            <button type="button" onClick={() => setLearnMore(true)} className="text-[14px] font-semibold text-[#8B2E3A] underline underline-offset-2 hover:text-[#70232E] shrink-0 self-center">Learn more</button>
           </div>
 
           <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -225,9 +225,9 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
               <div className="flex items-center gap-7 overflow-x-auto">
                 {TABS.map((t) => (
                   <button key={t.key} type="button" onClick={() => setTab(t.key)}
-                    className={cx("relative py-3.5 text-[14px] font-semibold whitespace-nowrap", tab === t.key ? "text-[#C94C1E]" : "text-slate-600 hover:text-slate-900")}>
+                    className={cx("relative py-3.5 text-[14px] font-semibold whitespace-nowrap", tab === t.key ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
                     {t.label} ({counts[t.key]})
-                    {tab === t.key && <span className="absolute left-0 right-0 -bottom-px h-[2.5px] bg-[#C94C1E] rounded" />}
+                    {tab === t.key && <span className="absolute left-0 right-0 -bottom-px h-[2.5px] bg-[#8B2E3A] rounded" />}
                   </button>
                 ))}
               </div>
@@ -236,8 +236,8 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
                 <div ref={filterRef} className="relative">
                   <button type="button" onClick={() => setFilterOpen((o) => !o)}
                     className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-[13.5px] font-semibold",
-                      activeFilters ? "border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 text-slate-700 bg-white hover:bg-slate-50")}>
-                    <Filter size={15} />Filters{activeFilters > 0 && <span className="min-w-5 h-5 px-1 rounded-full bg-[#C94C1E] text-white text-[11px] grid place-items-center">{activeFilters}</span>}
+                      activeFilters ? "border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 text-slate-700 bg-white hover:bg-slate-50")}>
+                    <Filter size={15} />Filters{activeFilters > 0 && <span className="min-w-5 h-5 px-1 rounded-full bg-[#8B2E3A] text-white text-[11px] grid place-items-center">{activeFilters}</span>}
                   </button>
                   {filterOpen && (
                     <div className="absolute right-0 top-full mt-2 z-40 w-[290px] bg-white border border-slate-200 rounded-2xl shadow-xl p-4 space-y-3">
@@ -261,7 +261,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
                           options={[{ value: "__any", label: "Any" }, { value: "available", label: "Available" }, { value: "busy", label: "In a meeting" }]} placeholder="Any" />
                       </div>
                       <div className="flex justify-end pt-1">
-                        <button type="button" onClick={() => setFilterOpen(false)} className="h-9 px-4 rounded-lg bg-[#C94C1E] text-white text-[13px] font-semibold hover:bg-[#A93D18]">Done</button>
+                        <button type="button" onClick={() => setFilterOpen(false)} className="h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E]">Done</button>
                       </div>
                     </div>
                   )}
@@ -313,9 +313,9 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
                             <span>
                               <span className="block font-semibold text-slate-800 whitespace-nowrap">{a.calendarConnected ? "Connected" : "Not connected"}</span>
                               {a.status === "pending" && a.canManage && !readOnly ? (
-                                <button type="button" onClick={() => void resend(a)} className="text-[12.5px] font-semibold text-[#C94C1E] underline underline-offset-2">Send invite</button>
+                                <button type="button" onClick={() => void resend(a)} className="text-[12.5px] font-semibold text-[#8B2E3A] underline underline-offset-2">Send invite</button>
                               ) : a.demo && a.status === "pending" ? (
-                                <button type="button" onClick={() => setInviting(true)} className="text-[12.5px] font-semibold text-[#C94C1E] underline underline-offset-2">Send invite</button>
+                                <button type="button" onClick={() => setInviting(true)} className="text-[12.5px] font-semibold text-[#8B2E3A] underline underline-offset-2">Send invite</button>
                               ) : (
                                 <span className="block text-[12px] text-slate-500 whitespace-nowrap">{a.calendarConnected ? "Google Calendar" : a.status === "pending" ? "Invite pending" : "Not linked yet"}</span>
                               )}
@@ -398,7 +398,7 @@ export default function MyAes({ actor, readOnly, toast, onBack }: { actor: strin
               <li>Removing an AE hides them from scheduling; their past meetings stay on record.</li>
             </ul>
             <div className="mt-5 flex justify-end">
-              <button type="button" onClick={() => setLearnMore(false)} className="h-10 px-5 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18]">Got it</button>
+              <button type="button" onClick={() => setLearnMore(false)} className="h-10 px-5 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E]">Got it</button>
             </div>
           </div>
         </Modal>
@@ -527,7 +527,7 @@ function InviteDrawer({ actor, fromName, teams, existing, defaultRegion, onClose
           <label className="block mt-5">
             <span className="block text-[14.5px] font-semibold text-slate-800 mb-2">Message <span className="font-normal text-slate-500">(optional)</span></span>
             <textarea value={message} rows={9} maxLength={MESSAGE_MAX} onChange={(e) => { setTouched(true); setMessage(e.target.value.slice(0, MESSAGE_MAX)); }}
-              className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 leading-relaxed focus:outline-none focus:border-[#C94C1E] resize-y" />
+              className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-white text-[14px] text-slate-800 leading-relaxed focus:outline-none focus:border-[#8B2E3A] resize-y" />
             <span className="block text-right text-[12px] text-slate-500">{message.length}/{MESSAGE_MAX}</span>
           </label>
           <p className="mt-1 text-[12px] text-slate-500 leading-relaxed">Your message is emailed with the invite link.</p>
@@ -535,7 +535,7 @@ function InviteDrawer({ actor, fromName, teams, existing, defaultRegion, onClose
         <footer className="shrink-0 px-8 py-5 border-t border-slate-100 flex gap-3">
           <button type="button" disabled={sending} onClick={onClose} className="flex-1 h-12 rounded-xl border border-slate-200 text-[15px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
           <button type="button" disabled={sending} onClick={send}
-            className="flex-1 h-12 rounded-xl bg-[#C94C1E] text-white text-[15px] font-semibold hover:bg-[#A93D18] shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-70">
+            className="flex-1 h-12 rounded-xl bg-[#8B2E3A] text-white text-[15px] font-semibold hover:bg-[#70232E] shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-70">
             {sending ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}Send Invite
           </button>
         </footer>

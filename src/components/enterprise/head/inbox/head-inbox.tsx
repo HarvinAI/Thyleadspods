@@ -15,8 +15,8 @@ function ViewCard({ on, icon: Icon, title, sub, onClick }: { on: boolean; icon: 
   return (
     <button type="button" onClick={onClick}
       className={cx("flex items-center gap-4 w-[340px] h-[72px] px-4 rounded-2xl border text-left transition-colors",
-        on ? "bg-[#FEF3EE] border-[#C94C1E]/50" : "bg-white border-slate-200 hover:border-slate-300")}>
-      <span className={cx("w-12 h-12 rounded-xl grid place-items-center shrink-0", on ? "bg-[#FDDECB] text-[#C94C1E]" : "bg-slate-100 text-slate-500")}>
+        on ? "bg-[#FAEFF1] border-[#8B2E3A]/50" : "bg-white border-slate-200 hover:border-slate-300")}>
+      <span className={cx("w-12 h-12 rounded-xl grid place-items-center shrink-0", on ? "bg-[#F2D6DA] text-[#8B2E3A]" : "bg-slate-100 text-slate-500")}>
         <Icon size={22} />
       </span>
       <span className="min-w-0">
@@ -61,7 +61,7 @@ export default function HeadInbox() {
         toggle={<HeadChannelToggle value="email" onChange={(c) => { if (c === "linkedin") { setStartChannel("linkedin"); setView("master"); } }} />}
         sync={
           <button type="button" onClick={() => { setSyncing(true); setTimeout(() => setSyncing(false), 1200); }}
-            className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[14px] font-semibold shadow-sm">
+            className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[14px] font-semibold shadow-sm">
             <RefreshCw size={16} className={syncing ? "animate-spin" : ""} /> Sync emails
           </button>
         }

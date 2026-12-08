@@ -64,7 +64,7 @@ export default function WorkforcePanel({ actor }: { actor: string }) {
   if (!s) {
     return (
       <section className={`rounded-xl border px-4 py-3.5 flex items-start gap-3 ${err ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-white"}`}>
-        <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Globe2 size={16} /></span>
+        <span className="w-9 h-9 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0"><Globe2 size={16} /></span>
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-bold text-slate-900">Workforce location finder</p>
           {err ? (
@@ -98,7 +98,7 @@ export default function WorkforcePanel({ actor }: { actor: string }) {
   return (
     <section className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 space-y-3">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Globe2 size={16} /></span>
+        <span className="w-9 h-9 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0"><Globe2 size={16} /></span>
         <div className="flex-1 min-w-[260px]">
           <p className="text-[14px] font-bold text-slate-900">Workforce location finder</p>
           <p className="text-[12px] text-slate-500">Asks Blitz which countries each company&apos;s employees are in and saves it as <b>workforce</b> (top country, share in the HQ country, a <b>hqMismatch</b> flag when most staff are outside the HQ country, and the per-country split). <b>Costs 1 Blitz record per company found</b> (0 when Blitz doesn&apos;t know it), from the same monthly allowance as the harvest, so it stops at the daily limit below and whenever Blitz reports fewer than {n(s.reserve)} records left. Each company is fetched once and refreshed after 6 months. Only companies with a known HQ country outside the excluded countries.</p>
@@ -126,7 +126,7 @@ export default function WorkforcePanel({ actor }: { actor: string }) {
             </button>
           ) : (
             <button type="button" onClick={() => { if (window.confirm(`Start spending Blitz records on workforce locations? Up to ${n(Number(cap) || st.dailyCap)} records a day, 1 per company found.`)) void act("start"); }} disabled={!!busy || !s.enabled || !s.keySet}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold disabled:opacity-50">
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[12.5px] font-semibold disabled:opacity-50">
               {busy === "start" ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}{st.status === "paused" ? "Resume" : "Start workforce finder"}
             </button>
           )}

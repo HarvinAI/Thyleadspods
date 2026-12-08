@@ -64,7 +64,7 @@ function Row({ k, v }: { k: string; v: ReactNode }) {
 function PrimaryButton({ children, onClick, busy, disabled }: { children: ReactNode; onClick: () => void; busy?: boolean; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={busy || disabled}
-      className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-md bg-[#C94C1E] text-white text-[13px] font-medium hover:bg-[#A93D18] disabled:opacity-60">
+      className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-md bg-[#8B2E3A] text-white text-[13px] font-medium hover:bg-[#70232E] disabled:opacity-60">
       {busy && <Loader2 size={14} className="animate-spin" />}{children}
     </button>
   );
@@ -317,7 +317,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
     : "Continue";
 
   const peopleBlock = (
-    <section className={cx("rounded-lg border px-4 py-3 flex flex-wrap items-center gap-3", skipLeads ? "border-[#C94C1E]/40 bg-[#C94C1E]/5" : "border-slate-200")}>
+    <section className={cx("rounded-lg border px-4 py-3 flex flex-wrap items-center gap-3", skipLeads ? "border-[#8B2E3A]/40 bg-[#8B2E3A]/5" : "border-slate-200")}>
       <span className="min-w-0 flex-1">
         <span className="block text-[13.5px] font-medium text-slate-900">{skipLeads ? "Skipping people search" : "Find people at each company"}</span>
         <span className="block text-[12.5px] text-slate-500">{skipLeads ? "Harvin only fills company details and scores each company. You can find people later from the list." : "Harvin finds the people you choose next, following your job title order."}</span>
@@ -359,13 +359,13 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                 <button key={p.id} type="button" role="radio" aria-checked={on} onClick={() => setForCompany(p.id)} disabled={!p.context.overview}
                   title={p.context.overview ? undefined : "Fill in this Company Profile first"}
                   className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed",
-                    on ? "border-[#C94C1E] bg-[#C94C1E]/10 text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900")}>
+                    on ? "border-[#8B2E3A] bg-[#8B2E3A]/10 text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900")}>
                   {on && <Check size={13} strokeWidth={2.5} />}{p.own ? `${p.name} (you)` : p.name}
                 </button>
               );
             })}
             {company.data?.head && (
-              <button type="button" onClick={() => { setAddingProfile(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-slate-300 text-[13px] font-medium text-slate-600 hover:border-[#C94C1E] hover:text-[#C94C1E]">
+              <button type="button" onClick={() => { setAddingProfile(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-slate-300 text-[13px] font-medium text-slate-600 hover:border-[#8B2E3A] hover:text-[#8B2E3A]">
                 <Plus size={13} />Add a company profile
               </button>
             )}
@@ -374,7 +374,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
       )}
 
       {needSellsTo && !runId && forProfile && (
-        <div className="mb-4 rounded-lg border border-[#C94C1E]/40 bg-[#C94C1E]/[0.04] px-4 py-3.5">
+        <div className="mb-4 rounded-lg border border-[#8B2E3A]/40 bg-[#8B2E3A]/[0.04] px-4 py-3.5">
           <p className="text-[13.5px] font-semibold text-slate-900">Business model: who are {forProfile.own ? "your" : `${forProfile.name}'s`} customers?<span className="text-rose-500 ml-0.5">*</span></p>
           <p className="text-[12.5px] text-slate-500 mt-0.5 mb-3">Select all that apply. Your answer is saved to the Company Profile. Harvin scores every company against it and excludes the rest, so a B2B-only seller won&apos;t see consumer apps.</p>
           <SellsToPicker value={pickedSellsTo} onChange={(v) => setAskedSellsTo((a) => ({ ...a, [forProfile.id]: v }))} />
@@ -487,11 +487,11 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                     const active = scoreAccounts === o.on;
                     return (
                       <button key={o.title} type="button" role="radio" aria-checked={active} onClick={() => setScoreAccounts(o.on && !active)}
-                        className={cx("relative text-left rounded-xl border-2 p-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/40",
-                          active ? "border-[#C94C1E] bg-[#C94C1E]/[0.05]" : "border-slate-200 bg-white hover:border-slate-300")}>
+                        className={cx("relative text-left rounded-xl border-2 p-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/40",
+                          active ? "border-[#8B2E3A] bg-[#8B2E3A]/[0.05]" : "border-slate-200 bg-white hover:border-slate-300")}>
                         <span className="flex items-center gap-2.5">
-                          <span className={cx("grid place-items-center w-5 h-5 rounded-full border-2 shrink-0", active ? "border-[#C94C1E]" : "border-slate-300")}>
-                            {active && <span className="w-2.5 h-2.5 rounded-full bg-[#C94C1E]" />}
+                          <span className={cx("grid place-items-center w-5 h-5 rounded-full border-2 shrink-0", active ? "border-[#8B2E3A]" : "border-slate-300")}>
+                            {active && <span className="w-2.5 h-2.5 rounded-full bg-[#8B2E3A]" />}
                           </span>
                           <span className="text-[14px] font-semibold text-slate-900">{o.title}</span>
                           <span className={cx("ml-auto text-[11.5px] font-semibold rounded-full px-2 py-0.5", o.on ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200")}>{o.tag}</span>

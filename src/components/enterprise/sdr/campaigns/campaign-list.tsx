@@ -91,7 +91,7 @@ function CardMenu({ c, busy, onAction }: { c: SdrCampaignCard; busy: boolean; on
               <div className="flex items-center justify-end gap-2 mt-3">
                 <button type="button" onClick={() => setConfirm(null)} className="h-8 px-3 rounded-lg text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
                 <button type="button" onClick={() => { const a = confirm; close(); onAction(a); }}
-                  className={cx("h-8 px-3 rounded-lg text-[12.5px] font-semibold text-white", confirm === "archive" ? "bg-rose-600 hover:bg-rose-700" : "bg-[#C94C1E] hover:bg-[#A93D18]")}>
+                  className={cx("h-8 px-3 rounded-lg text-[12.5px] font-semibold text-white", confirm === "archive" ? "bg-rose-600 hover:bg-rose-700" : "bg-[#8B2E3A] hover:bg-[#70232E]")}>
                   {ACTION_COPY[confirm].verb}
                 </button>
               </div>
@@ -204,7 +204,7 @@ function FilterPopover({ campaigns, value, onChange }: {
       <span className="text-[11.5px] font-semibold text-slate-500 uppercase tracking-wider">{label}</span>
       <div className="relative mt-1">
         <select value={value[key]} onChange={(e) => onChange({ ...value, [key]: e.target.value })}
-          className="w-full h-9 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 appearance-none focus:outline-none focus:border-[#C94C1E]">
+          className="w-full h-9 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 appearance-none focus:outline-none focus:border-[#8B2E3A]">
           {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -214,9 +214,9 @@ function FilterPopover({ campaigns, value, onChange }: {
   return (
     <div ref={ref} className="relative">
       <button type="button" aria-label="Filters" onClick={() => setOpen((o) => !o)}
-        className={cx("relative w-10 h-10 rounded-xl border grid place-items-center", active ? "border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
+        className={cx("relative w-10 h-10 rounded-xl border grid place-items-center", active ? "border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
         <Filter size={16} />
-        {active > 0 && <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#C94C1E] text-white text-[10px] font-bold grid place-items-center">{active}</span>}
+        {active > 0 && <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#8B2E3A] text-white text-[10px] font-bold grid place-items-center">{active}</span>}
       </button>
       {open && (
         <div className="absolute right-0 top-12 z-40 w-72 bg-white border border-slate-200 rounded-xl shadow-lg p-4 space-y-3">
@@ -226,7 +226,7 @@ function FilterPopover({ campaigns, value, onChange }: {
           {row("Started", "started", [["", "Any time"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["180", "Last 6 months"]])}
           <div className="flex items-center justify-between pt-1">
             <button type="button" onClick={() => onChange({ client: "", owner: "", tag: "", started: "" })} className="text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Clear all</button>
-            <button type="button" onClick={close} className="h-8 px-3 rounded-lg bg-[#C94C1E] text-white text-[12.5px] font-semibold hover:bg-[#A93D18]">Done</button>
+            <button type="button" onClick={close} className="h-8 px-3 rounded-lg bg-[#8B2E3A] text-white text-[12.5px] font-semibold hover:bg-[#70232E]">Done</button>
           </div>
         </div>
       )}
@@ -249,7 +249,7 @@ function SortMenu({ value, onChange }: { value: string; onChange: (v: string) =>
           {SORTS.map((s) => (
             <button key={s} type="button" onClick={() => { onChange(s); close(); }}
               className={cx("w-full flex items-center justify-between px-3.5 py-2 text-left text-[13px] hover:bg-slate-50", s === value ? "font-semibold text-slate-900" : "text-slate-700")}>
-              {s}{s === value && <Check size={14} className="text-[#C94C1E]" />}
+              {s}{s === value && <Check size={14} className="text-[#8B2E3A]" />}
             </button>
           ))}
         </div>
@@ -316,7 +316,7 @@ export default function CampaignList({ campaigns, loading, busyId, onAction, onO
           {tabs.map((t) => (
             <button key={t.key} type="button" onClick={() => setTab(t.key)}
               className={cx("h-10 px-5 rounded-full text-[13px] font-semibold border transition-colors",
-                tab === t.key ? "bg-[#C94C1E] border-[#C94C1E] text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50")}>
+                tab === t.key ? "bg-[#8B2E3A] border-[#8B2E3A] text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50")}>
               {t.label}
             </button>
           ))}
@@ -341,7 +341,7 @@ export default function CampaignList({ campaigns, loading, busyId, onAction, onO
           <p className="text-[14px] font-semibold text-slate-700">{filtered ? "No campaigns match your search or filters." : `You have no ${tab === "draft" ? "draft" : tab} campaigns.`}</p>
           {filtered && (
             <button type="button" onClick={() => { setQ(""); setFilters({ client: "", owner: "", tag: "", started: "" }); }}
-              className="mt-2 text-[13px] font-semibold text-[#C94C1E] hover:text-[#A93D18]">Clear search and filters</button>
+              className="mt-2 text-[13px] font-semibold text-[#8B2E3A] hover:text-[#70232E]">Clear search and filters</button>
           )}
         </div>
       ) : (

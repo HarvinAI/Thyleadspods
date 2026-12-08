@@ -589,24 +589,6 @@ function renderCompany(data) {
 
 let lastScan = null;
 
-async function findSimilar() {
-  if (!lastScan?.domain) return;
-  if (!session.token) return askSignin('Sign in to Harvin AI to find similar companies.');
-  const btn = $('find-similar');
-  btn.disabled = true;
-  $('similar-note').textContent = 'Reading what this company sells…';
-  try {
-    await call('/api/extension/lookalike', { evidence: lastScan.evidence }, 60000);
-    await openPortal(`/data-building?mode=generate&lookalike=${encodeURIComponent(lastScan.domain)}`);
-    $('similar-note').textContent = 'Opened in Harvin AI. Review the matches there and start the list.';
-  } catch (e) {
-    if (e instanceof SignedOut) return handle(e);
-    $('similar-note').textContent = String(e?.message || 'Couldn\'t open similar companies.').split('|')[0];
-  } finally {
-    btn.disabled = false;
-  }
-}
-$('find-similar').addEventListener('click', findSimilar);
 
 async function scanSite(auto) {
   if (!session.token) return askSignin('Sign in to Harvin AI to look up companies and their tech stack.');
@@ -617,7 +599,7 @@ async function scanSite(auto) {
     const { tab, evidence } = await readTab();
     const res = await call('/api/extension/scan', { evidence });
     if (my !== seq) return;
-    lastScan = { domain: res.domain, evidence, res };
+    lastScan = { domain: res.domain, res };
     current = { kind: 'result', tabId: tab.id, url: tab.url };
     $('wl-company-done').replaceChildren();
     wlSaved('accounts', false);
@@ -697,6 +679,8 @@ function renderWl() {
 function wlSaved(type, on) {
   const b = $(type === 'people' ? 'wl-person' : 'wl-company');
   b.classList.toggle('saved', on);
+  b.classList.toggle('primary', !on);
+  b.classList.toggle('ghost', on);
   b.lastChild.textContent = on ? 'Saved' : 'Add to watchlist';
 }
 

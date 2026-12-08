@@ -72,7 +72,7 @@ export default function Enquiries({ ctx, initial }: { ctx: InCtx; initial: { sta
           <>
             <Table head={["Lead", "Company", "Source", "Status", "Score", "Assigned to", "Received"]}>
               {data.items.map((r) => (
-                <tr key={r.id} onClick={() => setOpen(r.id)} className={cx("cursor-pointer hover:bg-slate-50", open === r.id && "bg-[#FEF3EE]/60")}>
+                <tr key={r.id} onClick={() => setOpen(r.id)} className={cx("cursor-pointer hover:bg-slate-50", open === r.id && "bg-[#FAEFF1]/60")}>
                   <Td><span className="block font-semibold text-slate-800">{r.name || "—"}</span><span className="block text-[12px] text-slate-500">{r.email}</span></Td>
                   <Td><span className="block">{r.company || "—"}</span><span className="block text-[12px] text-slate-500">{[r.title, r.region].filter(Boolean).join(" · ")}</span></Td>
                   <Td>{r.source}</Td>

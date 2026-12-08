@@ -46,7 +46,7 @@ export const withFreeCriteria = (d: IcpDraft): IcpDraft => ({ ...d, criteria: Ar
 const priceLabel = (k: CriterionKey) => { const n = premiumPrice(CRITERION_ADDON[k] || ""); return `${n} credit${n === 1 ? "" : "s"} / account`; };
 
 function PremiumBadge() {
-  return <span className="text-[11.5px] font-medium text-[#C94C1E] whitespace-nowrap">Premium</span>;
+  return <span className="text-[11.5px] font-medium text-[#8B2E3A] whitespace-nowrap">Premium</span>;
 }
 
 export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }> = [
@@ -315,7 +315,7 @@ function ReadingSteps({ label }: { label?: string }) {
       <ol className="space-y-1">
         {READING_STEPS.map((step, n) => (
           <li key={step} className={cx("flex items-center gap-2 text-[12.5px]", n < i ? "text-slate-400" : n === i ? "text-slate-800 font-medium" : "text-slate-300")}>
-            <span className={cx("w-1.5 h-1.5 rounded-full", n < i ? "bg-emerald-500" : n === i ? "bg-[#C94C1E] animate-pulse" : "bg-slate-200")} />
+            <span className={cx("w-1.5 h-1.5 rounded-full", n < i ? "bg-emerald-500" : n === i ? "bg-[#8B2E3A] animate-pulse" : "bg-slate-200")} />
             {step}
           </li>
         ))}
@@ -382,7 +382,7 @@ function LookalikeCard({ actor, value, onPick }: { actor: string; value: Lookali
         <button type="button" onClick={() => onPick(null)} aria-label="Change company" title="Change company" className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>
       </div>
       <div className="border-t border-slate-100 px-3 py-2.5">
-        <button type="button" onClick={() => setEditing((e) => !e)} className="text-[12.5px] font-medium text-[#C94C1E] hover:underline" aria-expanded={editing}>
+        <button type="button" onClick={() => setEditing((e) => !e)} className="text-[12.5px] font-medium text-[#8B2E3A] hover:underline" aria-expanded={editing}>
           {editing ? "Hide what Harvin matches on" : "Edit what Harvin matches on"}
         </button>
         {!editing && offerings.length > 0 && <p className="text-[12px] text-slate-500 mt-1 truncate">Matching on: {offerings.slice(0, 5).join(", ")}{buyers.length ? ` · for ${buyers.slice(0, 2).join(", ")}` : ""}</p>}
@@ -396,7 +396,7 @@ function LookalikeCard({ actor, value, onPick }: { actor: string; value: Lookali
         )}
         {(dirty || busy) && (
           <div className="flex items-center gap-2 mt-2.5">
-            <button type="button" onClick={refresh} disabled={busy} className="h-8 px-3 rounded-md bg-[#C94C1E] text-white text-[12.5px] font-medium disabled:opacity-60">{busy ? "Updating matches…" : "Update matches"}</button>
+            <button type="button" onClick={refresh} disabled={busy} className="h-8 px-3 rounded-md bg-[#8B2E3A] text-white text-[12.5px] font-medium disabled:opacity-60">{busy ? "Updating matches…" : "Update matches"}</button>
             {!busy && <button type="button" onClick={() => { setOfferings(value.offerings || []); setBuyers(value.buyers || []); setTerms(value.terms || []); setAvoid(value.avoid || []); setRemoved(value.removed || []); }} className="h-8 px-2 text-[12.5px] text-slate-500 hover:text-slate-800">Undo changes</button>}
           </div>
         )}
@@ -579,9 +579,9 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
       <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it." : "Add the filters that matter and remove any you don't need."}
         heading={targeting ? (
           <label className="block max-w-[560px]">
-            <span className="block text-[12px] font-medium text-[#C94C1E] mb-1">List name</span>
+            <span className="block text-[12px] font-medium text-[#8B2E3A] mb-1">List name</span>
             <input autoFocus value={value.name} onChange={(e) => set("name", e.target.value)} aria-label="Target Profile name" placeholder="Name this Target Profile, e.g. D2C brands in India" maxLength={120}
-              className="w-full h-10 px-3 rounded-md bg-white text-[16px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal border-2 border-[#C94C1E]/60 ring-4 ring-[#C94C1E]/10 focus:border-[#C94C1E] focus:ring-[#C94C1E]/20 focus:outline-none" />
+              className="w-full h-10 px-3 rounded-md bg-white text-[16px] font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal border-2 border-[#8B2E3A]/60 ring-4 ring-[#8B2E3A]/10 focus:border-[#8B2E3A] focus:ring-[#8B2E3A]/20 focus:outline-none" />
           </label>
         ) : undefined}
         action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} {...(targeting ? { label: noCredits ? "Add criterion" : "Add premium criterion" } : {})} /></div>}>
@@ -592,10 +592,10 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
               {actor ? (() => {
                 const usingLookalike = !!value.lookalike;
                 const fromLookalike = !!value.lookalike?.profile && value.customerProfile === value.lookalike.profile;
-                const pane = (on: boolean) => cx("min-w-0 rounded-lg border p-3.5 transition-colors", on ? "border-[#C94C1E]/50 bg-[#C94C1E]/[0.04]" : "border-slate-200 bg-white");
+                const pane = (on: boolean) => cx("min-w-0 rounded-lg border p-3.5 transition-colors", on ? "border-[#8B2E3A]/50 bg-[#8B2E3A]/[0.04]" : "border-slate-200 bg-white");
                 const heading = (title: string, sub: string, on: boolean) => (
                   <div className="mb-2.5">
-                    <p className={cx("text-[12.5px] font-semibold", on ? "text-[#C94C1E]" : "text-slate-800")}>{title}</p>
+                    <p className={cx("text-[12.5px] font-semibold", on ? "text-[#8B2E3A]" : "text-slate-800")}>{title}</p>
                     <p className="text-[12px] text-slate-500 mt-0.5">{sub}</p>
                   </div>
                 );

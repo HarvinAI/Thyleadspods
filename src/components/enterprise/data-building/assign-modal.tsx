@@ -65,9 +65,9 @@ export default function AssignModal({ ctx, rows, onClose, onDone }: { ctx: Ctx; 
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_220px] gap-x-5 gap-y-3 items-center">
-            <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-[18px] h-[18px] accent-[#C94C1E]" /><span className="text-[14px] font-medium text-slate-800">{rows.length === 1 ? "Assign to" : "Assign all to one member"}</span></label>
+            <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-[18px] h-[18px] accent-[#8B2E3A]" /><span className="text-[14px] font-medium text-slate-800">{rows.length === 1 ? "Assign to" : "Assign all to one member"}</span></label>
             <Dropdown value={owner} onChange={setPick} disabled={mode !== "one"} ariaLabel="Member" className="rounded-xl" options={[...members.map((m) => ({ value: m.email, label: m.name })), { value: "unassigned", label: "Unassigned" }]} />
-            {rows.length > 1 && <label className="flex items-start gap-3 cursor-pointer sm:col-span-2"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-[18px] h-[18px] mt-0.5 accent-[#C94C1E]" />
+            {rows.length > 1 && <label className="flex items-start gap-3 cursor-pointer sm:col-span-2"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-[18px] h-[18px] mt-0.5 accent-[#8B2E3A]" />
               <span><span className="block text-[14px] font-medium text-slate-800">Distribute across members</span><span className="block text-[12.5px] text-slate-500">Each company goes to the member with the fewest assigned</span></span></label>}
           </div>
           {mode === "distribute" && (
@@ -75,13 +75,13 @@ export default function AssignModal({ ctx, rows, onClose, onDone }: { ctx: Ctx; 
               {members.map((m) => {
                 const on = chosen.includes(m.email);
                 return <button key={m.email} type="button" aria-pressed={on} onClick={() => setTeam(on ? chosen.filter((x) => x !== m.email) : [...chosen, m.email])}
-                  className={cx("inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full border text-[13px] font-medium", on ? "border-[#F3C3AE] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-500")}>
+                  className={cx("inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full border text-[13px] font-medium", on ? "border-[#E9C3C8] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-500")}>
                   <Avatar name={m.name} size={24} />{m.name}</button>;
               })}
             </div>
           )}
           <label className="flex items-center gap-2.5 text-[13px] text-slate-700 cursor-pointer">
-            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="w-4 h-4 accent-[#C94C1E]" />
+            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="w-4 h-4 accent-[#8B2E3A]" />
             Notify assigned members
           </label>
           {err && <p className="text-[12.5px] text-rose-600">{err}</p>}

@@ -121,7 +121,7 @@ function ConnectAccount({ post, admin }: { post: ReturnType<typeof useTelephony>
         <ol className="mt-5 space-y-3.5">
           {steps.map((s, i) => (
             <li key={s.t} className="flex gap-3">
-              <span className="w-6 h-6 shrink-0 rounded-full bg-[#FEF3EE] text-[var(--primary)] text-[12px] font-bold flex items-center justify-center">{i + 1}</span>
+              <span className="w-6 h-6 shrink-0 rounded-full bg-[#FAEFF1] text-[var(--primary)] text-[12px] font-bold flex items-center justify-center">{i + 1}</span>
               <div><p className="text-[13.5px] font-semibold text-slate-800">{s.t}</p><p className="text-[12.5px] text-slate-500">{s.d}</p></div>
             </li>
           ))}
@@ -359,7 +359,7 @@ function Dial({ scope, actor, data, post }: { scope: Scope; actor: string; data:
         <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/50 p-3">
           <p className="text-[13.5px] font-bold text-slate-900 flex items-center gap-2"><FileText size={16} className="text-blue-600" />Call Notes</p>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} disabled={!target} placeholder={target ? "Jot down key points, objections, next steps..." : "Notes attach to a call once you make or pick one."}
-            className="mt-2 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15 disabled:bg-slate-50" />
+            className="mt-2 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/15 disabled:bg-slate-50" />
           <p className="text-[11px] text-slate-400 mt-1">Saved with the call when you save the disposition.</p>
         </div>
       </section>
@@ -391,7 +391,7 @@ function Dial({ scope, actor, data, post }: { scope: Scope; actor: string; data:
           <div className="mt-3 flex flex-wrap gap-2">
             {QUICK_OUTCOMES.map((o) => (
               <button key={o} type="button" disabled={!target} onClick={() => { setOutcome(o); setSaved(""); }}
-                className={cx("h-9 px-3.5 rounded-lg border text-[12.5px] font-semibold transition-shadow disabled:opacity-40", outcomeTone(o), outcome === o ? "ring-2 ring-offset-1 ring-[#C94C1E]/50" : "opacity-90 hover:opacity-100")}>
+                className={cx("h-9 px-3.5 rounded-lg border text-[12.5px] font-semibold transition-shadow disabled:opacity-40", outcomeTone(o), outcome === o ? "ring-2 ring-offset-1 ring-[#8B2E3A]/50" : "opacity-90 hover:opacity-100")}>
                 {o}
               </button>
             ))}
@@ -421,7 +421,7 @@ function Dial({ scope, actor, data, post }: { scope: Scope; actor: string; data:
           ) : (
             <ul className="divide-y divide-slate-100 max-h-[420px] overflow-auto">
               {logs.slice(0, 50).map((c) => (
-                <li key={c.id} className={cx("flex items-center gap-2.5 px-2 py-2.5 rounded-lg cursor-pointer hover:bg-slate-50", target?.id === c.id && "bg-[#FEF3EE]/60")} onClick={() => pick(c)}>
+                <li key={c.id} className={cx("flex items-center gap-2.5 px-2 py-2.5 rounded-lg cursor-pointer hover:bg-slate-50", target?.id === c.id && "bg-[#FAEFF1]/60")} onClick={() => pick(c)}>
                   <Avatar name={c.contactName || c.to} size={34} />
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-semibold text-slate-800 truncate">{c.contactName || c.to}</p>
@@ -783,7 +783,7 @@ function Settings({ data, post }: { data: Snapshot; post: ReturnType<typeof useT
             <div className="flex flex-wrap gap-1.5 max-h-[220px] overflow-y-auto">
               {data.countries.map((c) => (
                 <button key={c.iso} type="button" onClick={() => toggle(c.iso)}
-                  className={cx("px-2.5 py-1 rounded-full text-[12px] border", allowed.includes(c.iso) ? "bg-[#FEF3EE] border-[var(--primary)] text-[var(--primary)] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+                  className={cx("px-2.5 py-1 rounded-full text-[12px] border", allowed.includes(c.iso) ? "bg-[#FAEFF1] border-[var(--primary)] text-[var(--primary)] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
                   {flagOf(c.iso)} {c.name} +{c.code}
                 </button>
               ))}

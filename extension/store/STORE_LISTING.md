@@ -2,7 +2,7 @@
 
 Use this copy when you upload `harvin-extension-6.2.0.zip` (built by `npm run build` in this folder, see ../README.md).
 
-Upload only after the portal deploy that adds `/api/extension/auth`, `/api/extension/contact`, `/api/extension/lookalike` and `/api/extension/watchlists` is live; older portals answer those calls with 404.
+Upload only after the portal deploy that adds `/api/extension/auth`, `/api/extension/contact` and `/api/extension/watchlists` is live; older portals answer those calls with 404.
 
 ## Visibility
 
@@ -32,7 +32,6 @@ ON ANY WEBSITE
 • The company behind the site: category, business model, app presence, stores and region
 • Its full tech stack, grouped by type, with logos
 • Add the company to an account watchlist in Harvin AI, or start a new one
-• One click to find similar companies and start a list in Harvin AI
 
 FREE TO TRY
 • 10 lookups, 5 emails and 2 phone numbers without an account

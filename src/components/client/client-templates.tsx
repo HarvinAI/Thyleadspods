@@ -76,7 +76,7 @@ function exactDate(iso: string | null): string {
   if (!Number.isFinite(d.getTime())) return "";
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
-const AUTHOR_HUES = ["#C94C1E", "#0ea5e9", "#f97316", "#10b981", "#e11d48", "#E56B2C", "#f59e0b", "#0891b2"];
+const AUTHOR_HUES = ["#8B2E3A", "#0ea5e9", "#f97316", "#10b981", "#e11d48", "#B65463", "#f59e0b", "#0891b2"];
 function authorHue(email: string): string {
   let h = 0;
   for (let i = 0; i < email.length; i++) h = (h * 31 + email.charCodeAt(i)) >>> 0;
@@ -280,7 +280,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0 shadow-sm"><FileText size={20} /></span>
+          <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center shrink-0 shadow-sm"><FileText size={20} /></span>
           <div className="min-w-0">
             <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Template Library</h1>
             <p className="text-[12.5px] text-slate-500 truncate">{templates.length} template{templates.length === 1 ? "" : "s"} · {clientName}</p>
@@ -292,14 +292,14 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
             <button onClick={() => setViewMode("list")} title="List" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "list" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><ListIcon size={14} /></button>
           </div>
           <button onClick={fetchData} disabled={loading} title="Refresh" className="w-9 h-9 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center disabled:opacity-60"><RefreshCw size={14} className={loading ? "animate-spin" : ""} /></button>
-          <button onClick={() => { setEditing(null); setEditorOpen(true); }} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"><Plus size={14} /> New Template</button>
+          <button onClick={() => { setEditing(null); setEditorOpen(true); }} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg"><Plus size={14} /> New Template</button>
         </div>
       </div>
 
       <div className="flex items-center gap-2 flex-wrap bg-white border border-slate-200 rounded-xl p-2 shadow-sm">
         <div className="relative flex-1 min-w-[220px]">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, or content…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:bg-white" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, or content…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:bg-white" />
           {search && <button onClick={() => setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X size={14} /></button>}
         </div>
         <FilterSelect value={segmentFilter} onChange={setSegmentFilter} icon="segment" options={[["all", "All segments"], ...segmentOptions.map((s) => [s, s] as [string, string])]} />
@@ -318,7 +318,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
       ) : error ? (
         <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
       ) : templates.length === 0 ? (
-        <div className="text-center py-24 text-sm text-slate-400"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates yet for this client.<br /><span className="text-[11.5px]">Click <span className="font-semibold text-[#C94C1E]">New Template</span> to paste, upload, or import one.</span></div>
+        <div className="text-center py-24 text-sm text-slate-400"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates yet for this client.<br /><span className="text-[11.5px]">Click <span className="font-semibold text-[#8B2E3A]">New Template</span> to paste, upload, or import one.</span></div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-5 items-start">
           <aside className="space-y-4 lg:sticky lg:top-4">
@@ -326,7 +326,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
               <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Group by</p>
               <div className="grid grid-cols-2 gap-1">
                 {(["persona", "segment", "campaign", "folder"] as const).map((g) => (
-                  <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2 py-1.5 text-[12px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[#C94C1E] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{g}</button>
+                  <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2 py-1.5 text-[12px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[#8B2E3A] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{g}</button>
                 ))}
               </div>
             </div>
@@ -344,7 +344,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
             <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
               <div className="flex items-center justify-between px-1.5 pb-1.5">
                 <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1.5"><FolderOpen size={12} /> My Folders</p>
-                <button onClick={() => setFolderModal({ open: true, templateId: null })} title="New folder" className="text-[#C94C1E] hover:bg-[#FEF3EE] rounded p-0.5"><FolderPlus size={14} /></button>
+                <button onClick={() => setFolderModal({ open: true, templateId: null })} title="New folder" className="text-[#8B2E3A] hover:bg-[#FAEFF1] rounded p-0.5"><FolderPlus size={14} /></button>
               </div>
               <nav className="space-y-0.5">
                 <RailItem active={folderFilter === "all"} icon={<Folder size={14} />} label="All templates" count={templates.length} onClick={() => setFolderFilter("all")} />
@@ -359,17 +359,17 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
           <div className="min-w-0 space-y-8">
             {filtered.length === 0 ? (
               <div className="text-center py-24 text-sm text-slate-400 bg-white border border-slate-200 rounded-xl"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates match your filters.
-                <div className="mt-3"><button onClick={clearAllFilters} className="text-[12.5px] font-semibold text-[#C94C1E] hover:underline">Clear filters</button></div>
+                <div className="mt-3"><button onClick={clearAllFilters} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">Clear filters</button></div>
               </div>
             ) : activeShelf ? (
               <section>
-                <button onClick={() => setActiveShelf(null)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-500 hover:text-[#C94C1E] mb-3"><ChevronLeft size={14} /> All categories</button>
+                <button onClick={() => setActiveShelf(null)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-500 hover:text-[#8B2E3A] mb-3"><ChevronLeft size={14} /> All categories</button>
                 <div className="flex items-center gap-2.5 mb-4">
-                  <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0">{groupIcon(17)}</span>
+                  <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center shrink-0">{groupIcon(17)}</span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <h3 className="text-[16px] font-bold text-slate-900 truncate">{activeShelf}</h3>
-                      <span className="text-[11px] font-bold text-[#C94C1E] bg-[#FEF3EE] rounded-full px-2 py-0.5 shrink-0">{activeShelfItems!.length}</span>
+                      <span className="text-[11px] font-bold text-[#8B2E3A] bg-[#FAEFF1] rounded-full px-2 py-0.5 shrink-0">{activeShelfItems!.length}</span>
                     </div>
                     <p className="text-[12px] text-slate-500 mt-0.5">{groupBy === "folder" ? (activeShelf === "Unfiled" ? "Templates not in any of your folders." : `Templates you saved in ${activeShelf}.`) : groupBy === "campaign" ? "Templates used in this campaign." : groupBy === "segment" ? `Templates for the ${activeShelf} segment.` : `Templates for ${activeShelf} outreach.`}</p>
                   </div>
@@ -382,7 +382,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
               <section>
                 <div className="flex items-center gap-2 mb-3">
                   <h3 className="text-[15px] font-bold text-slate-900">{filtered.length} result{filtered.length === 1 ? "" : "s"}</h3>
-                  <button onClick={clearAllFilters} className="text-[12px] font-semibold text-[#C94C1E] hover:underline">Clear filters</button>
+                  <button onClick={clearAllFilters} className="text-[12px] font-semibold text-[#8B2E3A] hover:underline">Clear filters</button>
                 </div>
                 {viewMode === "grid"
                   ? <div className={gridCls}>{filtered.map((t) => <TemplatePreviewCard key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>
@@ -465,7 +465,7 @@ function FolderNameModal({ onClose, onSubmit }: { onClose: () => void; onSubmit:
       <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
         <div className="px-5 pt-5 pb-4">
           <div className="flex items-center gap-2.5 mb-3.5">
-            <span className="w-9 h-9 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><FolderPlus size={17} /></span>
+            <span className="w-9 h-9 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0"><FolderPlus size={17} /></span>
             <div className="min-w-0">
               <h3 className="text-[15px] font-bold text-slate-900">New folder</h3>
               <p className="text-[12px] text-slate-500">Organize your templates your way.</p>
@@ -478,13 +478,13 @@ function FolderNameModal({ onClose, onSubmit }: { onClose: () => void; onSubmit:
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void submit(); } if (e.key === "Escape") onClose(); }}
             placeholder="e.g. Q3 Outbound, Favorites…"
             maxLength={60}
-            className="w-full px-3.5 py-2.5 text-[13.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+            className="w-full px-3.5 py-2.5 text-[13.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
           />
           {err && <p className="mt-2 text-[12px] text-rose-600">{err}</p>}
         </div>
         <div className="px-5 py-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-end gap-2">
           <button onClick={onClose} className="px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">Cancel</button>
-          <button onClick={submit} disabled={saving || !name.trim()} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
+          <button onClick={submit} disabled={saving || !name.trim()} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 rounded-lg">
             {saving ? <Loader2 size={14} className="animate-spin" /> : <FolderPlus size={14} />} Create folder
           </button>
         </div>
@@ -498,22 +498,22 @@ function FilterSelect({ value, onChange, options, icon }: { value: string; onCha
   const LeadIcon = icon === "segment" ? LayoutGrid : icon === "persona" ? UserSquare : icon === "author" ? UserRound : null;
   return (
     <div className="relative">
-      {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#C94C1E]" : "text-slate-400"}`} />}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#C94C1E] bg-[#FEF3EE] border border-[#C94C1E]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#C94C1E]"}`}>
+      {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#8B2E3A]" : "text-slate-400"}`} />}
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#8B2E3A] bg-[#FAEFF1] border border-[#8B2E3A]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#8B2E3A]"}`}>
         {options.map(([val, lbl]) => <option key={val} value={val}>{lbl}</option>)}
       </select>
-      <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#C94C1E]" : "text-slate-400"}`} />
+      <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#8B2E3A]" : "text-slate-400"}`} />
     </div>
   );
 }
 
 function RailItem({ active, icon, label, count, muted, onClick, onDelete }: { active: boolean; icon: ReactNode; label: string; count?: number; muted?: boolean; onClick: () => void; onDelete?: () => void }) {
   return (
-    <div className={`group/ri flex items-center rounded-lg transition-colors ${active ? "bg-[#FEF3EE]" : "hover:bg-slate-100"}`}>
-      <button onClick={onClick} className={`flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-semibold ${active ? "text-[#C94C1E]" : muted ? "text-slate-400" : "text-slate-600"}`}>
-        <span className={active ? "text-[#C94C1E]" : "text-slate-400"}>{icon}</span>
+    <div className={`group/ri flex items-center rounded-lg transition-colors ${active ? "bg-[#FAEFF1]" : "hover:bg-slate-100"}`}>
+      <button onClick={onClick} className={`flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-semibold ${active ? "text-[#8B2E3A]" : muted ? "text-slate-400" : "text-slate-600"}`}>
+        <span className={active ? "text-[#8B2E3A]" : "text-slate-400"}>{icon}</span>
         <span className="truncate flex-1" title={label}>{label}</span>
-        {typeof count === "number" && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#C94C1E]/70" : "text-slate-400"}`}>{count}</span>}
+        {typeof count === "number" && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#8B2E3A]/70" : "text-slate-400"}`}>{count}</span>}
       </button>
       {onDelete && (
         <button onClick={(e) => { e.stopPropagation(); onDelete(); }} title="Delete folder" className="shrink-0 mr-1 w-5 h-5 rounded text-slate-300 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center opacity-0 group-hover/ri:opacity-100 transition-opacity"><X size={12} /></button>
@@ -525,14 +525,14 @@ function RailItem({ active, icon, label, count, muted, onClick, onDelete }: { ac
 function CategoryTile({ label, items, icon, onClick }: { label: string; items: TemplateRow[]; icon: ReactNode; onClick: () => void }) {
   const peek = items.slice(0, 2).map((t) => t.name).filter(Boolean).join(" · ");
   return (
-    <button onClick={onClick} className="group text-left bg-white border border-slate-200 rounded-xl p-3.5 hover:border-[#C94C1E]/40 hover:shadow-md transition-all">
+    <button onClick={onClick} className="group text-left bg-white border border-slate-200 rounded-xl p-3.5 hover:border-[#8B2E3A]/40 hover:shadow-md transition-all">
       <div className="flex items-center justify-between mb-2.5">
-        <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0">{icon}</span>
-        <span className="text-[11px] font-bold text-[#C94C1E] bg-[#FEF3EE] rounded-full px-2 py-0.5">{items.length}</span>
+        <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] flex items-center justify-center shrink-0">{icon}</span>
+        <span className="text-[11px] font-bold text-[#8B2E3A] bg-[#FAEFF1] rounded-full px-2 py-0.5">{items.length}</span>
       </div>
       <h4 className="text-[13.5px] font-bold text-slate-900 truncate" title={label}>{label}</h4>
       <p className="text-[11.5px] text-slate-400 truncate mt-0.5">{peek || "No templates"}</p>
-      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#C94C1E] mt-2.5 opacity-0 group-hover:opacity-100 transition-opacity">Browse <ChevronRight size={12} /></span>
+      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#8B2E3A] mt-2.5 opacity-0 group-hover:opacity-100 transition-opacity">Browse <ChevronRight size={12} /></span>
     </button>
   );
 }
@@ -582,7 +582,7 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
         ref={btnRef}
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
         title={`Save “${templateName}” to a folder`}
-        className={`w-7 h-7 rounded-md flex items-center justify-center ${inAny ? "text-[#C94C1E] hover:bg-[#FEF3EE]" : "text-slate-400 hover:bg-slate-100 hover:text-[#C94C1E]"}`}
+        className={`w-7 h-7 rounded-md flex items-center justify-center ${inAny ? "text-[#8B2E3A] hover:bg-[#FAEFF1]" : "text-slate-400 hover:bg-slate-100 hover:text-[#8B2E3A]"}`}
       >
         <FolderPlus size={13} />
       </button>
@@ -592,7 +592,7 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
             <div className="px-2 pt-1 pb-2 mb-1 border-b border-slate-100 shrink-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Save to folder</p>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <FileText size={12} className="text-[#C94C1E] shrink-0" />
+                <FileText size={12} className="text-[#8B2E3A] shrink-0" />
                 <p className="text-[12px] font-semibold text-slate-800 truncate" title={templateName}>{templateName}</p>
               </div>
             </div>
@@ -602,14 +602,14 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
                 const on = memberIds.has(f.id);
                 return (
                   <button key={f.id} onClick={() => onToggle(f.id, !on)} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 text-left">
-                    <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#C94C1E] border-[#C94C1E]" : "border-slate-300"}`}>{on && <Check size={9} className="text-white" />}</span>
+                    <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300"}`}>{on && <Check size={9} className="text-white" />}</span>
                     <Folder size={12} className="text-slate-400 shrink-0" />
                     <span className="text-[12px] text-slate-700 truncate flex-1">{f.name}</span>
                   </button>
                 );
               })}
             </div>
-            <button onClick={() => { setOpen(false); onCreate(); }} className="w-full flex items-center gap-1.5 px-2 py-1.5 mt-1 border-t border-slate-100 text-[12px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE] rounded-md shrink-0">
+            <button onClick={() => { setOpen(false); onCreate(); }} className="w-full flex items-center gap-1.5 px-2 py-1.5 mt-1 border-t border-slate-100 text-[12px] font-semibold text-[#8B2E3A] hover:bg-[#FAEFF1] rounded-md shrink-0">
               <FolderPlus size={12} /> New folder…
             </button>
           </div>
@@ -632,10 +632,10 @@ function TemplatePreviewCard({ t, onEdit, onDelete, folders, onToggleFolder, onC
   const persona = personaOf(t);
   const segment = segmentOf(t);
   return (
-    <div onClick={onEdit} className="group relative rounded-2xl border border-slate-200 bg-white p-3 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#C94C1E]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
+    <div onClick={onEdit} className="group relative rounded-2xl border border-slate-200 bg-white p-3 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#8B2E3A]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
       <div className="rounded-xl bg-gradient-to-b from-slate-50 to-white border border-slate-100 px-3.5 py-3 h-40 overflow-hidden relative">
         <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
-          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
+          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#8B2E3A] bg-[#FAEFF1] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
           {segment !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segment}</span>}
         </div>
         <p className="text-[11.5px] font-bold text-slate-800 line-clamp-2 leading-snug">{scrubVendor(t.subject) || "(no subject)"}</p>
@@ -673,7 +673,7 @@ function fmtPct(v: number): string {
 }
 
 function TemplateMetric({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "emerald" | "violet" | "slate" }) {
-  const subCls = tone === "emerald" ? "text-emerald-600" : tone === "violet" ? "text-[#C94C1E]" : "text-slate-400";
+  const subCls = tone === "emerald" ? "text-emerald-600" : tone === "violet" ? "text-[#8B2E3A]" : "text-slate-400";
   return (
     <div>
       <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
@@ -689,13 +689,13 @@ function TopTemplateCard({ t, rank, onEdit }: { t: TemplateRow; rank: number; on
   const s = t.stats;
   const fmt = (n: number) => (n || 0).toLocaleString();
   return (
-    <div onClick={onEdit} className="group relative rounded-2xl border border-slate-200 bg-white p-3.5 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#C94C1E]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
+    <div onClick={onEdit} className="group relative rounded-2xl border border-slate-200 bg-white p-3.5 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#8B2E3A]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
+          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#8B2E3A] bg-[#FAEFF1] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
           {segment !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segment}</span>}
         </div>
-        <span className={`shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full text-white text-[10px] font-bold ${rank <= 3 ? "bg-gradient-to-br from-[#C94C1E] to-[#E56B2C]" : "bg-slate-300"}`}>{rank}</span>
+        <span className={`shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full text-white text-[10px] font-bold ${rank <= 3 ? "bg-gradient-to-br from-[#8B2E3A] to-[#B65463]" : "bg-slate-300"}`}>{rank}</span>
       </div>
       <p className="text-[13px] font-bold text-slate-900 truncate">{scrubVendor(t.name)}</p>
       <p className="text-[11px] text-slate-500 truncate mt-0.5">{scrubVendor(t.subject) || "(no subject)"}</p>
@@ -713,13 +713,13 @@ function TemplateListRow({ t, onEdit, onDelete, folders, onToggleFolder, onCreat
   const statusStyle = statusBadgeStyle(t.status);
   const persona = personaOf(t);
   return (
-    <div onClick={onEdit} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-[#C94C1E]/40 hover:shadow-sm cursor-pointer transition-all">
-      <div className="w-10 h-12 rounded-lg bg-gradient-to-b from-[#FEF3EE] to-white border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-[#C94C1E]/50" /></div>
+    <div onClick={onEdit} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-[#8B2E3A]/40 hover:shadow-sm cursor-pointer transition-all">
+      <div className="w-10 h-12 rounded-lg bg-gradient-to-b from-[#FAEFF1] to-white border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-[#8B2E3A]/50" /></div>
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-bold text-slate-900 truncate">{scrubVendor(t.name)}</p>
         <p className="text-[11.5px] text-slate-500 truncate">{scrubVendor(t.subject) || preview || "(empty)"}</p>
       </div>
-      <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5 shrink-0"><UserSquare size={10} />{persona}</span>
+      <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#8B2E3A] bg-[#FAEFF1] rounded px-1.5 py-0.5 shrink-0"><UserSquare size={10} />{persona}</span>
       <div className="hidden md:flex items-center gap-1.5 shrink-0 w-32" title={t.createdBy || undefined}>
         <span className="w-5 h-5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0" style={{ backgroundColor: authorHue(t.createdBy || "") }}>{authorInitials(t.createdBy || "")}</span>
         <span className="text-[11px] font-medium text-slate-500 truncate">{authorLabel(t.createdBy || "")}</span>
@@ -857,7 +857,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
       <div className="bg-white w-full flex-1 min-h-0 overflow-hidden flex flex-col">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><FileText size={17} /></span>
+            <span className="w-9 h-9 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center"><FileText size={17} /></span>
             <div>
               <h2 className="text-[16px] font-bold text-slate-900">{isEdit ? "Edit template" : "New template"}</h2>
               <p className="text-[12px] text-slate-500">{isEdit ? "Update the template details" : "Paste, upload, or import from a campaign"}</p>
@@ -880,7 +880,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                   key={m.key}
                   onClick={() => !m.disabled && setMode(m.key)}
                   disabled={m.disabled}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${active ? "bg-white text-[#C94C1E] shadow-sm border border-slate-200" : "text-slate-600 hover:bg-white"}`}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${active ? "bg-white text-[#8B2E3A] shadow-sm border border-slate-200" : "text-slate-600 hover:bg-white"}`}
                   title={m.disabled ? "Campaign import not configured" : undefined}
                 >
                   <Icon size={11} /> {m.label}
@@ -898,7 +898,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
               <p className="text-[11px] text-slate-500 mt-1">We&apos;ll extract the subject and body. You can still edit everything below.</p>
               <button
                 onClick={() => fileRef.current?.click()}
-                className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
+                className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg"
               >
                 <UploadCloud size={12} /> Pick file
               </button>
@@ -919,7 +919,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                 <select
                   value={smartleadPickerCampaign ?? ""}
                   onChange={(e) => setSmartleadPickerCampaign(e.target.value ? Number(e.target.value) : null)}
-                  className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
+                  className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]"
                 >
                   <option value="">— Select a campaign —</option>
                   {smartleadCampaigns.map((c) => (
@@ -940,10 +940,10 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                         <li key={idx}>
                           <button
                             onClick={() => importSmartleadStep(s)}
-                            className="w-full text-left p-3 rounded-lg border border-slate-200 hover:border-[#C94C1E] hover:bg-[#FEF3EE]/50 transition-colors"
+                            className="w-full text-left p-3 rounded-lg border border-slate-200 hover:border-[#8B2E3A] hover:bg-[#FAEFF1]/50 transition-colors"
                           >
                             <div className="flex items-center gap-2">
-                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#C94C1E] text-white text-[10px] font-bold">{s.seq_number ?? idx + 1}</span>
+                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#8B2E3A] text-white text-[10px] font-bold">{s.seq_number ?? idx + 1}</span>
                               <p className="text-[12.5px] font-semibold text-slate-800 truncate">{s.subject || "(no subject)"}</p>
                             </div>
                             <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">{htmlToPlainPreview(s.email_body || "", 160)}</p>
@@ -964,7 +964,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. ICP Founder · v3"
-                className="mt-1 w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+                className="mt-1 w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
               />
             </div>
             <div className="col-span-2">
@@ -973,15 +973,15 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Email subject line"
-                className="mt-1 w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+                className="mt-1 w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
               />
             </div>
             <div className="col-span-2">
               <div className="flex items-center justify-between mb-1">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Body</label>
                 <div className="inline-flex items-center gap-1 bg-slate-100 rounded-md p-0.5">
-                  <button type="button" onClick={() => setPreviewMode("readable")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "readable" ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-500"}`}>Readable</button>
-                  <button type="button" onClick={() => setPreviewMode("example")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "example" ? "bg-white text-[#C94C1E] shadow-sm" : "text-slate-500"}`}>Example contact</button>
+                  <button type="button" onClick={() => setPreviewMode("readable")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "readable" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500"}`}>Readable</button>
+                  <button type="button" onClick={() => setPreviewMode("example")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "example" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500"}`}>Example contact</button>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4 items-stretch" style={{ minHeight: "440px" }}>
@@ -1019,7 +1019,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                 value={segment}
                 onChange={(e) => setSegment(e.target.value)}
                 placeholder="e.g. Enterprise SaaS"
-                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
               />
             </div>
             <div>
@@ -1028,7 +1028,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                 value={persona}
                 onChange={(e) => setPersona(e.target.value)}
                 placeholder="e.g. CEO, VP Sales"
-                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
               />
             </div>
             <div>
@@ -1036,7 +1036,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as Status)}
-                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
+                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]"
               >
                 <option value="draft">Draft</option>
                 <option value="active">Active</option>
@@ -1049,7 +1049,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                 value={tagsInput}
                 onChange={(e) => setTagsInput(e.target.value)}
                 placeholder="e.g. founder, icp-a"
-                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
+                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]"
               />
             </div>
             <div className="col-span-2">
@@ -1058,7 +1058,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="What is this template for?"
-                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
+                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]"
               />
             </div>
             <div className="col-span-2">
@@ -1073,9 +1073,9 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                       <button
                         key={c.id}
                         onClick={() => setLinkedIds(on ? linkedIds.filter((x) => x !== c.id) : [...linkedIds, c.id])}
-                        className={`text-left px-2.5 py-1.5 rounded-md border text-[11.5px] flex items-center gap-2 transition-colors ${on ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 hover:bg-slate-50 text-slate-700"}`}
+                        className={`text-left px-2.5 py-1.5 rounded-md border text-[11.5px] flex items-center gap-2 transition-colors ${on ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 hover:bg-slate-50 text-slate-700"}`}
                       >
-                        <span className={`w-3 h-3 rounded border-2 shrink-0 flex items-center justify-center ${on ? "border-[#C94C1E] bg-[#C94C1E]" : "border-slate-300 bg-white"}`}>
+                        <span className={`w-3 h-3 rounded border-2 shrink-0 flex items-center justify-center ${on ? "border-[#8B2E3A] bg-[#8B2E3A]" : "border-slate-300 bg-white"}`}>
                           {on && <span className="text-white text-[8px] font-bold">✓</span>}
                         </span>
                         <span className="truncate flex-1" title={c.name}>{c.name}</span>
@@ -1094,7 +1094,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
         <div className="px-6 py-3 border-t border-slate-200 bg-slate-50/50 shrink-0">
           <div className="max-w-6xl mx-auto w-full flex items-center justify-end gap-2">
             <button onClick={onClose} className="px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">Cancel</button>
-            <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
+            <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 rounded-lg">
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
               {isEdit ? "Save changes" : "Create template"}
             </button>

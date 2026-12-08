@@ -29,7 +29,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (!hydrated) {
     return (
       <div className="fixed inset-0 z-50 bg-slate-950 flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#C94C1E] border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-2 border-[#8B2E3A] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }

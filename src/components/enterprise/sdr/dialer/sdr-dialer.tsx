@@ -447,20 +447,20 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
           </span>
           {analyticsHref && (
             <button type="button" onClick={openAnalytics} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">
-              <BarChart3 size={16} className="text-[#C94C1E]" />View analytics
+              <BarChart3 size={16} className="text-[#8B2E3A]" />View analytics
             </button>
           )}
           <button type="button" onClick={() => (autodial ? undefined : setAutoConfirm(true))} disabled={!!autodial}
             title={autodial ? "AutoDial is already running. Use the controls below." : "Dial your queue automatically"}
-            className="inline-flex items-center gap-2 h-11 px-3 rounded-xl text-[17px] font-bold text-[#C94C1E] hover:bg-[#FEF3EE] disabled:opacity-60">
+            className="inline-flex items-center gap-2 h-11 px-3 rounded-xl text-[17px] font-bold text-[#8B2E3A] hover:bg-[#FAEFF1] disabled:opacity-60">
             <Radio size={22} />{autodial ? `AutoDial ${autodial.status === "paused" ? "paused" : "on"}` : "AutoDial"}
           </button>
         </div>
       </div>
 
       {autodial && (
-        <div className="mb-4 flex items-center gap-3 flex-wrap rounded-2xl border border-[#FDDECB] bg-[#FEF3EE] px-4 py-3">
-          <span className="w-9 h-9 rounded-xl bg-white text-[#C94C1E] grid place-items-center shrink-0"><Radio size={18} /></span>
+        <div className="mb-4 flex items-center gap-3 flex-wrap rounded-2xl border border-[#F2D6DA] bg-[#FAEFF1] px-4 py-3">
+          <span className="w-9 h-9 rounded-xl bg-white text-[#8B2E3A] grid place-items-center shrink-0"><Radio size={18} /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[13.5px] font-semibold text-slate-900">
               AutoDial {autodial.status === "paused" ? "paused" : "running"} · {autodial.dialled} of {autodial.total} dialled · {autodial.answered} answered
@@ -600,7 +600,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
               <button type="button" aria-label="Expand notes" onClick={() => setNotesOpen(true)} className="w-7 h-7 rounded-md grid place-items-center text-slate-400 hover:bg-white hover:text-slate-700"><Maximize2 size={14} /></button>
             </div>
             <textarea value={callNotes} onChange={(e) => setCallNotes(e.target.value)} rows={2} placeholder="Jot down key points, objections, next steps..."
-              className="mt-2 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15" />
+              className="mt-2 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/15" />
             <p className="text-[11px] text-slate-400 mt-1">Saved with the call when you save the disposition.</p>
           </div>
 
@@ -652,17 +652,17 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
             <div className="mt-3 flex flex-wrap gap-2">
               {QUICK_OUTCOMES.map((o) => (
                 <button key={o} type="button" onClick={() => pickOutcome(o)}
-                  className={cx("h-9 px-3.5 rounded-lg border text-[12.5px] font-semibold transition-shadow", outcomeTone(o), outcome === o ? "ring-2 ring-offset-1 ring-[#C94C1E]/50" : "opacity-90 hover:opacity-100")}>
+                  className={cx("h-9 px-3.5 rounded-lg border text-[12.5px] font-semibold transition-shadow", outcomeTone(o), outcome === o ? "ring-2 ring-offset-1 ring-[#8B2E3A]/50" : "opacity-90 hover:opacity-100")}>
                   {o}
                 </button>
               ))}
             </div>
             {outcome === "Not Interested" && reason && (
-              <p className="mt-2 text-[12px] text-slate-600">Reason: <span className="font-semibold">{reason === "Other" && reasonOther ? reasonOther : reason}</span> · <button type="button" onClick={() => setNiOpen(true)} className="text-[#C94C1E] font-semibold hover:underline">Change</button></p>
+              <p className="mt-2 text-[12px] text-slate-600">Reason: <span className="font-semibold">{reason === "Other" && reasonOther ? reasonOther : reason}</span> · <button type="button" onClick={() => setNiOpen(true)} className="text-[#8B2E3A] font-semibold hover:underline">Change</button></p>
             )}
             <p className="mt-4 text-[14px] font-bold text-slate-900">Next steps</p>
             <textarea value={nextStep} onChange={(e) => setNextStep(e.target.value)} rows={2} placeholder="Add next steps..."
-              className="mt-2 w-full resize-none rounded-xl border border-slate-200 px-3.5 py-2.5 text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15" />
+              className="mt-2 w-full resize-none rounded-xl border border-slate-200 px-3.5 py-2.5 text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/15" />
             <div className="mt-3 flex items-center justify-end gap-2.5 flex-wrap">
               <div className="relative">
                 <button type="button" onClick={() => { const el = dateRef.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); } }}
@@ -719,7 +719,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
               ) : (
                 <ul className="divide-y divide-slate-100 max-h-[330px] overflow-auto">
                   {logs.slice(0, 50).map((c) => (
-                    <li key={c.id} className={cx("flex items-center gap-2.5 px-2 py-2.5 rounded-lg cursor-pointer hover:bg-slate-50", target?.callId && target.callId === c.callId && "bg-[#FEF3EE]/60")} onClick={() => selectLog(c)}>
+                    <li key={c.id} className={cx("flex items-center gap-2.5 px-2 py-2.5 rounded-lg cursor-pointer hover:bg-slate-50", target?.callId && target.callId === c.callId && "bg-[#FAEFF1]/60")} onClick={() => selectLog(c)}>
                       <Avatar name={c.name || c.number} size={34} />
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-semibold text-slate-800 truncate">{c.name || c.number}</p>
@@ -767,14 +767,14 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
           </>}>
           <div className="space-y-1.5">
             {NOT_INTERESTED_REASONS.map((r) => (
-              <label key={r} className={cx("flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer text-[13px]", reason === r ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 hover:bg-slate-50")}>
-                <input type="radio" name="ni-reason" checked={reason === r} onChange={() => setReason(r)} className="accent-[#C94C1E]" />
+              <label key={r} className={cx("flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer text-[13px]", reason === r ? "border-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 hover:bg-slate-50")}>
+                <input type="radio" name="ni-reason" checked={reason === r} onChange={() => setReason(r)} className="accent-[#8B2E3A]" />
                 <span className="text-slate-800">{r}</span>
               </label>
             ))}
             {reason === "Other" && (
               <input value={reasonOther} onChange={(e) => setReasonOther(e.target.value)} placeholder="Describe the reason" autoFocus
-                className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15" />
+                className="mt-1 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/15" />
             )}
           </div>
         </Modal>
@@ -784,7 +784,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
         <Modal title="Call notes" subtitle={active ? `${active.name}${active.company ? ` · ${active.company}` : ""}` : undefined} onClose={() => setNotesOpen(false)} width={640}
           footer={<button type="button" onClick={() => setNotesOpen(false)} className="h-9 px-4 rounded-lg text-white text-[13px] font-semibold" style={{ background: BRAND }}>Done</button>}>
           <textarea value={callNotes} onChange={(e) => setCallNotes(e.target.value)} rows={12} autoFocus placeholder="Jot down key points, objections, next steps..."
-            className="w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15" />
+            className="w-full resize-y rounded-xl border border-slate-200 px-3.5 py-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/15" />
           <p className="text-[11.5px] text-slate-400 mt-2">Notes are saved with the call when you save the disposition.</p>
         </Modal>
       )}
@@ -875,7 +875,7 @@ function SoftphoneLine({ phone, actor }: { phone: ReturnType<typeof useSoftphone
   return (
     <p className="mt-2 text-center text-[11.5px] text-slate-500">
       {phone.needsReconnect ? "Reconnect browser calling to continue. " : "Calls ring your phone first. "}
-      <a href={withBase(`/api/dialer/oauth/start?actor=${encodeURIComponent(actor)}`)} className="font-semibold text-[#C94C1E] hover:underline">Connect browser calling</a>
+      <a href={withBase(`/api/dialer/oauth/start?actor=${encodeURIComponent(actor)}`)} className="font-semibold text-[#8B2E3A] hover:underline">Connect browser calling</a>
     </p>
   );
 }
@@ -890,7 +890,7 @@ function BriefPanel({ brief, callCount }: { brief: Brief | null; callCount: numb
   const sample = brief.demo || brief.summary.length === 0;
   return (
     <div className="h-full rounded-xl bg-slate-50 border border-slate-100 p-5 flex flex-col">
-      <p className="text-[17px] font-bold text-slate-900 flex items-center gap-2"><Sparkles size={17} className="text-[#C94C1E]" />AI summary</p>
+      <p className="text-[17px] font-bold text-slate-900 flex items-center gap-2"><Sparkles size={17} className="text-[#8B2E3A]" />AI summary</p>
       <div className="mt-3 grid grid-cols-2 @min-[620px]:grid-cols-4 gap-2">
         <MiniStat label="Emails sent" value={brief.engagement.sent} />
         <MiniStat label="Opens" value={brief.engagement.opens} />
@@ -944,7 +944,7 @@ function InfoPanel({ brief }: { brief: Brief | null }) {
       <InfoBlock icon={Newspaper} title="News" empty="No recent news found for this account.">
         {brief.news.map((n, i) => (
           <li key={i} className="text-[13px] leading-snug">
-            {n.url ? <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-medium text-slate-800 hover:text-[#C94C1E]">{n.title}</a> : <span className="font-medium text-slate-800">{n.title}</span>}
+            {n.url ? <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-medium text-slate-800 hover:text-[#8B2E3A]">{n.title}</a> : <span className="font-medium text-slate-800">{n.title}</span>}
             <span className="block text-[11.5px] text-slate-500">{[n.source, n.publishedAt ? longWhen(n.publishedAt) : ""].filter(Boolean).join(" · ")}</span>
           </li>
         ))}
@@ -1011,7 +1011,7 @@ function QueueRow({ c, rank, selected, onSelect, onCall, onSkip, onRemove, onVie
   c: QueueContact; rank: number; selected: boolean; onSelect: () => void; onCall: () => void; onSkip: () => void; onRemove: () => void; onView: () => void;
 }) {
   return (
-    <li className={cx("flex items-center gap-2.5 px-2 py-2.5 rounded-lg cursor-pointer", selected ? "bg-[#FEF3EE]/70" : "hover:bg-slate-50")} onClick={onSelect}>
+    <li className={cx("flex items-center gap-2.5 px-2 py-2.5 rounded-lg cursor-pointer", selected ? "bg-[#FAEFF1]/70" : "hover:bg-slate-50")} onClick={onSelect}>
       <span className="w-5 text-center text-[13px] font-semibold text-slate-500 shrink-0">{rank}</span>
       <Avatar name={c.name} size={36} />
       <div className="min-w-0 flex-1">
@@ -1066,7 +1066,7 @@ function FullQueueModal({ rows, actor, sample, onClose, onCall, onSelect, onSkip
         <>
           <div className="flex items-center gap-2 flex-wrap mb-3">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, company or title"
-              className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15" />
+              className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/15" />
             <Dropdown value={intent} options={["All", "High Intent", "Priority", "Normal"]} onChange={setIntent} className="w-[140px]" />
           </div>
           {shown.length === 0 ? <p className="py-6 text-center text-[13px] text-slate-500">No matching contacts.</p> : (
@@ -1152,7 +1152,7 @@ function FollowUpModal({ contact, actor, onClose, onSaved, flash }: { contact: Q
         <button type="button" disabled={saving || !title.trim() || !date} onClick={() => void submit()} className="h-9 px-4 rounded-lg text-white text-[13px] font-semibold disabled:opacity-50" style={{ background: BRAND }}>{saving ? "Saving..." : "Schedule"}</button>
       </>}>
       <label className="block text-[12.5px] font-semibold text-slate-700">Task</label>
-      <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1.5 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/15" />
+      <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1.5 w-full h-10 px-3 rounded-lg border border-slate-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/15" />
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div>
           <label className="block text-[12.5px] font-semibold text-slate-700">Date</label>
@@ -1166,7 +1166,7 @@ function FollowUpModal({ contact, actor, onClose, onSaved, flash }: { contact: Q
       <label className="block mt-3 text-[12.5px] font-semibold text-slate-700">Priority</label>
       <div className="mt-1.5 flex gap-2">
         {["High", "Medium", "Low"].map((p) => (
-          <button key={p} type="button" onClick={() => setPriority(p)} className={cx("h-9 px-4 rounded-lg border text-[12.5px] font-semibold", priority === p ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{p}</button>
+          <button key={p} type="button" onClick={() => setPriority(p)} className={cx("h-9 px-4 rounded-lg border text-[12.5px] font-semibold", priority === p ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{p}</button>
         ))}
       </div>
     </Modal>

@@ -141,7 +141,7 @@ export function HeadDialerDashboard({ actorEmail, scopeQs }: { actorEmail: strin
       ]} />
 
       <Section title="Call volume" meta={series.length > 0 ? `${dayLabel(from)}${from !== to ? ` to ${dayLabel(to)}` : ""}` : undefined}
-        action={<ChartLegend items={[{ label: "All calls", color: "var(--color-slate-300)", kind: "square" }, { label: "Connected", color: "#C94C1E", kind: "square" }]} />}>
+        action={<ChartLegend items={[{ label: "All calls", color: "var(--color-slate-300)", kind: "square" }, { label: "Connected", color: "#8B2E3A", kind: "square" }]} />}>
         {series.length === 0 ? (
           <div className="h-[220px] grid place-items-center text-center">
             <div>
@@ -154,7 +154,7 @@ export function HeadDialerDashboard({ actorEmail, scopeQs }: { actorEmail: strin
             <BarChart height={220} valueLabels={false} overlay labels={series.map((s) => dayLabel(s.date))}
               series={[
                 { name: "All calls", color: "var(--color-slate-300)", values: series.map((s) => s.total) },
-                { name: "Connected", color: "#C94C1E", values: series.map((s) => s.answered) },
+                { name: "Connected", color: "#8B2E3A", values: series.map((s) => s.answered) },
               ]} />
           </div>
         )}

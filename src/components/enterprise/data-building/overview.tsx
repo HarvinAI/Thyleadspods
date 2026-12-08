@@ -39,8 +39,8 @@ export const ACTIVITY_ICON: Record<string, { icon: React.ComponentType<{ size?: 
 };
 
 const CARD = "bg-white border border-slate-200 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] min-w-0";
-const BRAND_BTN = "bg-[#C94C1E] text-white hover:bg-[#A93D18]";
-const RING = "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C94C1E]/40";
+const BRAND_BTN = "bg-[#8B2E3A] text-white hover:bg-[#70232E]";
+const RING = "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#8B2E3A]/40";
 
 export function CapacityModal({ used, limit, onClose }: { used: number; limit: number; onClose: () => void }) {
   return (
@@ -64,7 +64,7 @@ function Heading({ title, sub, link }: { title: string; sub?: string; link?: { l
       </div>
       {link && (
         <button type="button" onClick={link.onClick}
-          className={cx("group inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#C94C1E] hover:opacity-80 rounded shrink-0", RING)}>
+          className={cx("group inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#8B2E3A] hover:opacity-80 rounded shrink-0", RING)}>
           {link.label}<ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
         </button>
       )}
@@ -92,7 +92,7 @@ function StartPanel({ onStart }: { onStart: (j: "enrich" | "generate") => void }
         <div key={j.key}
           className={cx(CARD, "relative overflow-hidden p-6 flex flex-col @min-[900px]:grid @min-[900px]:row-span-4 @min-[900px]:grid-rows-subgrid @min-[900px]:gap-y-0",
             j.primary && "border-orange-200")}>
-          {j.primary && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-orange-50 to-transparent" />}
+          {j.primary && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#FAEFF1] to-transparent" />}
           <div className="relative flex items-center gap-2 min-h-6">
             <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">{j.title}</h3>
           </div>
@@ -137,7 +137,7 @@ function Pipeline({ stages }: { stages: Array<{ key: string; label: string; valu
               </div>
               <p className="text-[24px] leading-none font-semibold tracking-[-0.02em] text-slate-900 tabular-nums mt-3">{x.value === null ? "–" : x.value.toLocaleString()}</p>
               <div className="h-1 rounded-full bg-slate-100 mt-3.5 overflow-hidden">
-                <div className={cx("h-full rounded-full", i === 0 ? "bg-slate-400" : "bg-[#C94C1E]")} style={{ width: `${w}%` }} />
+                <div className={cx("h-full rounded-full", i === 0 ? "bg-slate-400" : "bg-[#8B2E3A]")} style={{ width: `${w}%` }} />
               </div>
               <p className="text-[12px] text-slate-500 mt-2 tabular-nums">
                 {i === 0 ? "All companies" : conv === null ? "No change yet" : <><span className="font-semibold text-slate-700">{conv}%</span> of previous</>}
@@ -207,7 +207,7 @@ function ListsTable({ runs, ctx }: { runs: Run[] | null; ctx: Ctx }) {
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="grid place-items-center w-8 h-8 rounded-lg bg-slate-50 ring-1 ring-slate-200 text-slate-500 shrink-0"><Icon size={15} /></span>
                       <div className="min-w-0">
-                        <p className="text-[13.5px] font-medium text-slate-900 truncate group-hover:text-[#C94C1E] transition-colors" title={r.name}>{r.name}</p>
+                        <p className="text-[13.5px] font-medium text-slate-900 truncate group-hover:text-[#8B2E3A] transition-colors" title={r.name}>{r.name}</p>
                         <p className="text-[12px] text-slate-500 truncate" title={s.criteria}>{r.journey === "enrich" ? "Enrichment" : "New list"}</p>
                       </div>
                     </div>
@@ -286,7 +286,7 @@ function Profiles({ profiles, loading, onEdit, onNew }: { profiles: ProfileOptio
                 return (
                   <li key={p.id}>
                     <button type="button" onClick={() => onEdit(p.id)} className="group w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 transition-colors">
-                      <span className="grid place-items-center w-7 h-7 rounded-md bg-orange-50 text-[#C94C1E] ring-1 ring-orange-200 text-[12px] font-semibold shrink-0">
+                      <span className="grid place-items-center w-7 h-7 rounded-md bg-orange-50 text-[#8B2E3A] ring-1 ring-orange-200 text-[12px] font-semibold shrink-0">
                         {(p.name || "U").trim().charAt(0).toUpperCase()}
                       </span>
                       <p className="flex-1 min-w-0 text-[13.5px] font-medium text-slate-800 truncate">{p.name || "Untitled profile"}</p>

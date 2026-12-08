@@ -175,7 +175,7 @@ export default function SettingsPage() {
             aria-label="Two-step verification"
             disabled={saving}
             onClick={() => void toggleTwoFactor(!on)}
-            className={`relative w-12 h-7 rounded-full transition-colors shrink-0 disabled:opacity-60 ${on ? "bg-[#C94C1E]" : "bg-slate-300"}`}
+            className={`relative w-12 h-7 rounded-full transition-colors shrink-0 disabled:opacity-60 ${on ? "bg-[#8B2E3A]" : "bg-slate-300"}`}
           >
             <span className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow transition-transform ${on ? "translate-x-5" : ""}`} />
           </button>
@@ -205,7 +205,7 @@ export default function SettingsPage() {
             </div>
             <button
               onClick={() => { setPwOpen((v) => !v); resetPw(); }}
-              className="shrink-0 px-3 py-1.5 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg"
+              className="shrink-0 px-3 py-1.5 text-[12.5px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA] rounded-lg"
             >
               {pwOpen ? "Cancel" : "Change password"}
             </button>
@@ -227,7 +227,7 @@ export default function SettingsPage() {
                     value={current}
                     onChange={(e) => { setCurrent(e.target.value); setPwError(""); }}
                     autoComplete="current-password"
-                    className="w-full px-3.5 py-2.5 pr-11 border border-slate-200 rounded-xl text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+                    className="w-full px-3.5 py-2.5 pr-11 border border-slate-200 rounded-xl text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]"
                   />
                   <button type="button" onClick={() => setShowPw((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                     {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -244,7 +244,7 @@ export default function SettingsPage() {
                     onChange={(e) => { setNext(e.target.value); setPwError(""); }}
                     placeholder="Min 6 characters"
                     autoComplete="new-password"
-                    className={`w-full px-3.5 py-2.5 border rounded-xl text-[13.5px] focus:outline-none focus:ring-2 ${nextTooShort || sameAsCurrent ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"}`}
+                    className={`w-full px-3.5 py-2.5 border rounded-xl text-[13.5px] focus:outline-none focus:ring-2 ${nextTooShort || sameAsCurrent ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]"}`}
                   />
                   {nextTooShort && <p className="text-[11px] text-red-600 mt-1">At least 6 characters.</p>}
                   {sameAsCurrent && <p className="text-[11px] text-red-600 mt-1">Must differ from your current password.</p>}
@@ -257,7 +257,7 @@ export default function SettingsPage() {
                     onChange={(e) => { setConfirm(e.target.value); setPwError(""); }}
                     placeholder="Re-enter it"
                     autoComplete="new-password"
-                    className={`w-full px-3.5 py-2.5 border rounded-xl text-[13.5px] focus:outline-none focus:ring-2 ${mismatch ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"}`}
+                    className={`w-full px-3.5 py-2.5 border rounded-xl text-[13.5px] focus:outline-none focus:ring-2 ${mismatch ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]"}`}
                   />
                   {mismatch && <p className="text-[11px] text-red-600 mt-1">These don&apos;t match.</p>}
                 </div>
@@ -276,7 +276,7 @@ export default function SettingsPage() {
               <button
                 onClick={() => void changePassword()}
                 disabled={!canSubmitPw || pwSaving}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 disabled:text-slate-400 rounded-xl"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-200 disabled:text-slate-400 rounded-xl"
               >
                 {pwSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Update password
               </button>

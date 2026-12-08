@@ -87,7 +87,7 @@ type Tone = "done" | "part" | "harvin" | "later";
 const TONE: Record<Tone, { pill: string; bar: string; edge: string }> = {
   done: { pill: "bg-emerald-50 text-emerald-700 border-emerald-200", bar: "bg-emerald-500", edge: "bg-emerald-500" },
   part: { pill: "bg-amber-50 text-amber-700 border-amber-200", bar: "bg-amber-500", edge: "bg-amber-500" },
-  harvin: { pill: "bg-[#C94C1E]/10 text-[#C94C1E] border-[#C94C1E]/25", bar: "bg-[#C94C1E]", edge: "bg-[#C94C1E]" },
+  harvin: { pill: "bg-[#8B2E3A]/10 text-[#8B2E3A] border-[#8B2E3A]/25", bar: "bg-[#8B2E3A]", edge: "bg-[#8B2E3A]" },
   later: { pill: "bg-slate-50 text-slate-600 border-slate-200", bar: "bg-slate-400", edge: "bg-slate-300" },
 };
 
@@ -187,7 +187,7 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
         <Icon size={20} className="mx-auto text-slate-400" />
         <input ref={ref} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => void take(e.target.files?.[0])} />
         <p className="mt-2.5 text-[13.5px] text-slate-700">
-          {busy ? <span className="inline-flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading your file…</span> : <>Drop your {kind === "accounts" ? "companies" : "people"} file here, or <button type="button" onClick={() => ref.current?.click()} className="font-medium text-[#C94C1E] hover:underline">browse</button></>}
+          {busy ? <span className="inline-flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading your file…</span> : <>Drop your {kind === "accounts" ? "companies" : "people"} file here, or <button type="button" onClick={() => ref.current?.click()} className="font-medium text-[#8B2E3A] hover:underline">browse</button></>}
         </p>
         <p className="mt-1 text-[12px] text-slate-500">{kind === "accounts" ? "Requires a website domain column." : "Requires a name or email, plus the company."} CSV or Excel, up to {MAX_ROWS[kind].toLocaleString()} rows.</p>
       </div>
@@ -234,12 +234,12 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
         <div className="mt-2.5 flex h-2 overflow-hidden rounded-full bg-slate-200">
           <div className="bg-emerald-500" style={{ width: `${(nDone / total) * 100}%` }} />
           <div className="bg-amber-500" style={{ width: `${(nPart / total) * 100}%` }} />
-          <div className="bg-[#C94C1E]" style={{ width: `${(nHarvin / total) * 100}%` }} />
+          <div className="bg-[#8B2E3A]" style={{ width: `${(nHarvin / total) * 100}%` }} />
         </div>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-600">
           <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" />{nDone} already existed</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-500" />{nPart} partly filled</span>
-          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#C94C1E]" />{nHarvin} Harvin fills</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#8B2E3A]" />{nHarvin} Harvin fills</span>
         </div>
       </div>
       {problems.length > 0 && (
@@ -291,7 +291,7 @@ function AddColumn({ kind, hidden, onAdd, onCustom }: { kind: "accounts" | "lead
             <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { onCustom(custom.trim()); setCustom(""); setOpen(false); } }} className="flex gap-2 px-3 py-2 border-t border-slate-100 mt-1">
               <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={kind === "accounts" ? "Custom column, e.g. App downloads" : "Custom column, e.g. Department"} maxLength={60}
                 className="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-slate-200 text-[13px] focus:outline-none focus:border-slate-400" />
-              <button type="submit" className="h-8 px-3 rounded-md bg-[#C94C1E] text-white text-[12.5px] font-medium hover:bg-[#A93D18]">Add</button>
+              <button type="submit" className="h-8 px-3 rounded-md bg-[#8B2E3A] text-white text-[12.5px] font-medium hover:bg-[#70232E]">Add</button>
             </form>
           )}
         </div>

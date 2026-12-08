@@ -14,10 +14,10 @@ export function Btn({ children, variant = "outline", icon: Icon, onClick, disabl
       className={cx(
         "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap",
         size === "sm" ? "h-8 px-3 text-[12.5px]" : "h-10 px-4 text-[13.5px]",
-        variant === "primary" && "bg-[#C94C1E] text-white hover:bg-[#A93D18] shadow-sm",
+        variant === "primary" && "bg-[#8B2E3A] text-white hover:bg-[#70232E] shadow-sm",
         variant === "dark" && "bg-slate-900 text-white hover:bg-slate-800 shadow-sm",
         variant === "outline" && "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50",
-        variant === "soft" && "bg-[#FEF3EE] border border-[#FDDECB] text-[#C94C1E] hover:bg-[#FDDECB]/60",
+        variant === "soft" && "bg-[#FAEFF1] border border-[#F2D6DA] text-[#8B2E3A] hover:bg-[#F2D6DA]/60",
         variant === "ghost" && "text-slate-600 hover:bg-slate-100",
         variant === "danger" && "bg-white border border-rose-200 text-rose-600 hover:bg-rose-50",
         className,
@@ -53,13 +53,13 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
 export function Label({ children, hint, required }: { children: ReactNode; hint?: string; required?: boolean }) {
   return (
     <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-700 mb-1.5">
-      {children}{required && <span className="text-[#C94C1E]">*</span>}
+      {children}{required && <span className="text-[#8B2E3A]">*</span>}
       {hint && <span title={hint} className="text-slate-400 cursor-help"><Info size={12} /></span>}
     </span>
   );
 }
 
-export const inputCls = "w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 disabled:bg-slate-50 disabled:text-slate-500";
+export const inputCls = "w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15 disabled:bg-slate-50 disabled:text-slate-500";
 
 export function Input({ value, onChange, placeholder, type = "text", className, invalid, disabled, autoFocus, ariaLabel }: { value: string; onChange: (v: string) => void; placeholder?: string; type?: string; className?: string; invalid?: boolean; disabled?: boolean; autoFocus?: boolean; ariaLabel?: string }) {
   return <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} disabled={disabled} autoFocus={autoFocus} aria-label={ariaLabel}
@@ -84,7 +84,7 @@ export function Select({ value, onChange, options, placeholder, className, inval
 export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={cx("relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50", on ? "bg-[#C94C1E]" : "bg-slate-300")}>
+      className={cx("relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50", on ? "bg-[#8B2E3A]" : "bg-slate-300")}>
       <span className={cx("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform", on ? "translate-x-[18px]" : "translate-x-0.5")} />
     </button>
   );
@@ -128,7 +128,7 @@ export function Confirm({ open, title, body, confirm, tone = "primary", busy, on
 export function Empty({ icon: Icon, title, body, action }: { icon: LucideIcon; title: string; body: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center text-center py-14 px-6">
-      <span className="w-12 h-12 rounded-2xl bg-[#FEF3EE] text-[#C94C1E] grid place-items-center mb-4"><Icon size={22} /></span>
+      <span className="w-12 h-12 rounded-2xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center mb-4"><Icon size={22} /></span>
       <h3 className="text-[15px] font-bold text-slate-900">{title}</h3>
       <p className="text-[13px] text-slate-500 mt-1.5 max-w-md leading-relaxed">{body}</p>
       {action && <div className="mt-5">{action}</div>}
@@ -224,7 +224,7 @@ export function LeadForm({ value, onChange, fields = TEST_FIELDS, highlight = []
         const hl = highlight.includes(k);
         return (
           <label key={k} className="block">
-            <Label hint={f.hint}>{f.label}{hl && <span className="ml-1 text-[10.5px] font-bold uppercase tracking-wide text-[#C94C1E]">Used by rules</span>}</Label>
+            <Label hint={f.hint}>{f.label}{hl && <span className="ml-1 text-[10.5px] font-bold uppercase tracking-wide text-[#8B2E3A]">Used by rules</span>}</Label>
             {k === "region" ? <Select value={value[k] || ""} onChange={(v) => set(k, v)} placeholder="Detect from country and state" options={REGIONS.map((r) => ({ value: r, label: r }))} />
               : k === "seniority" ? <Select value={value[k] || ""} onChange={(v) => set(k, v)} placeholder="Detect from job title" options={SENIORITY.map((r) => ({ value: r, label: r }))} />
                 : <Input value={value[k] || ""} onChange={(v) => set(k, v)} type={f.type === "number" ? "text" : "text"} placeholder={f.type === "number" ? "e.g. 250" : ""} />}

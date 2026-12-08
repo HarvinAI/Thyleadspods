@@ -286,7 +286,7 @@ export default function HeadCallLogs({ actorEmail }: { actorEmail: string }) {
                 <div className="min-w-0">
                   <p className="text-[15px] font-semibold text-slate-900 truncate">{open.name || "Unknown contact"}</p>
                   <p className="text-[13px] text-slate-500 truncate">{[open.title, open.company].filter(Boolean).join(" · ") || "No company on record"}</p>
-                  <button type="button" onClick={() => copy(open.number)} className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-slate-700 hover:text-[#C94C1E]">
+                  <button type="button" onClick={() => copy(open.number)} className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-slate-700 hover:text-[#8B2E3A]">
                     {open.number} <Copy size={12} />
                   </button>
                 </div>

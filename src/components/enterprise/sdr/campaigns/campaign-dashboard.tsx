@@ -38,7 +38,7 @@ const CONF: Record<SdrChannel, Conf> = {
   },
   email: {
     kpis: [
-      { label: "Active campaigns", icon: Mail, tone: "bg-orange-50", fg: "text-[#C94C1E]" },
+      { label: "Active campaigns", icon: Mail, tone: "bg-orange-50", fg: "text-[#8B2E3A]" },
       { label: "Emails sent", icon: Send, tone: "bg-blue-50", fg: "text-blue-600" },
       { label: "Replies", icon: Reply, tone: "bg-emerald-50", fg: "text-emerald-600" },
       { label: "Positive replies", icon: Smile, tone: "bg-violet-50", fg: "text-violet-600" },
@@ -77,7 +77,7 @@ function Funnel({ stages }: { stages: Array<{ label: string; value: number; colo
         <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-white">
           {(["count", "conv"] as const).map((m) => (
             <button key={m} type="button" onClick={() => setMode(m)}
-              className={cx("h-8 px-3 rounded-md text-[12.5px] font-semibold", mode === m ? "bg-[#C94C1E] text-white" : "text-slate-600 hover:text-slate-900")}>
+              className={cx("h-8 px-3 rounded-md text-[12.5px] font-semibold", mode === m ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:text-slate-900")}>
               {m === "count" ? "Count" : "Conversion %"}
             </button>
           ))}
@@ -167,7 +167,7 @@ function RateCell({ num, den }: { num: number; den: number }) {
   return (
     <div className="flex items-center gap-2.5 min-w-[150px]">
       <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-        <div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${ratio * 100}%` }} />
+        <div className="h-full rounded-full bg-[#8B2E3A]" style={{ width: `${ratio * 100}%` }} />
       </div>
       <span className="w-12 text-right tabular-nums text-slate-700">{pct(num, den)}</span>
     </div>
@@ -239,8 +239,8 @@ export default function CampaignDashboard({ channel, data, demo, tab, onTab, onA
             <tr key={x.c.id} className="hover:bg-slate-50/50">
               <td className="px-5 py-3 font-semibold text-slate-900 min-w-[180px] max-w-[260px]">
                 {x.c.channel === "email"
-                  ? <Link href={`/campaigns/${encodeURIComponent(x.c.id)}`} className="hover:text-[#C94C1E] line-clamp-2">{x.c.name.replace(/^LinkedIn\s+[—-]\s+/i, "")}</Link>
-                  : <button type="button" onClick={() => onAction(x.c, "open")} className="text-left hover:text-[#C94C1E] line-clamp-2">{x.c.name.replace(/^LinkedIn\s+[—-]\s+/i, "")}</button>}
+                  ? <Link href={`/campaigns/${encodeURIComponent(x.c.id)}`} className="hover:text-[#8B2E3A] line-clamp-2">{x.c.name.replace(/^LinkedIn\s+[—-]\s+/i, "")}</Link>
+                  : <button type="button" onClick={() => onAction(x.c, "open")} className="text-left hover:text-[#8B2E3A] line-clamp-2">{x.c.name.replace(/^LinkedIn\s+[—-]\s+/i, "")}</button>}
               </td>
               <td className="px-3 py-3"><StatusDot status={x.c.status} /></td>
               {cells(x).map((v, i) => <td key={i} className="px-3 py-3 text-slate-700 tabular-nums whitespace-nowrap">{v}</td>)}
@@ -342,7 +342,7 @@ export default function CampaignDashboard({ channel, data, demo, tab, onTab, onA
             return (
               <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => onTab(t.key)}
                 className={cx("px-3.5 py-3 text-[13.5px] font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors",
-                  on ? "border-[#C94C1E] text-[#C94C1E]" : "border-transparent text-slate-500 hover:text-slate-800")}>
+                  on ? "border-[#8B2E3A] text-[#8B2E3A]" : "border-transparent text-slate-500 hover:text-slate-800")}>
                 {t.label}
               </button>
             );

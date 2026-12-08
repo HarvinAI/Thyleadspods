@@ -72,7 +72,7 @@ export default function AvailabilityGrid({
         <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm border border-slate-300 bg-white" />Free</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[repeating-linear-gradient(135deg,#CBD5E1_0_3px,#F1F5F9_3px_6px)]" />Busy in calendar</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-violet-200 border border-violet-300" />Meeting in Harvin</span>
-        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#C94C1E]" />Selected</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#8B2E3A]" />Selected</span>
         <span className="ml-auto">
           {!hasAe ? <span className="text-amber-700">Choose an AE to see their availability</span>
             : calendar === "loading" ? <span className="text-slate-500">Checking {aeName || "the AE"}&apos;s calendar…</span>
@@ -86,9 +86,9 @@ export default function AvailabilityGrid({
         {days.map((d) => {
           const isToday = new Date(d).toDateString() === new Date(now).toDateString();
           return (
-            <div key={d} className={cx("px-2 py-2 text-center border-l border-slate-200", isToday && "bg-[#FEF3EE]")}>
-              <p className={cx("text-[12px] font-semibold uppercase tracking-wide", isToday ? "text-[#C94C1E]" : "text-slate-500")}>{new Date(d).toLocaleDateString("en-US", { weekday: "short" })}</p>
-              <p className={cx("text-[17px] font-bold leading-tight", isToday ? "text-[#C94C1E]" : "text-slate-900")}>{new Date(d).getDate()}</p>
+            <div key={d} className={cx("px-2 py-2 text-center border-l border-slate-200", isToday && "bg-[#FAEFF1]")}>
+              <p className={cx("text-[12px] font-semibold uppercase tracking-wide", isToday ? "text-[#8B2E3A]" : "text-slate-500")}>{new Date(d).toLocaleDateString("en-US", { weekday: "short" })}</p>
+              <p className={cx("text-[17px] font-bold leading-tight", isToday ? "text-[#8B2E3A]" : "text-slate-900")}>{new Date(d).getDate()}</p>
             </div>
           );
         })}
@@ -105,7 +105,7 @@ export default function AvailabilityGrid({
             const isToday = new Date(d).toDateString() === new Date(now).toDateString();
             const dayBlocks = blocks.filter((b) => b.end > d + START_HOUR * 3_600_000 && b.start < d + END_HOUR * 3_600_000);
             return (
-              <div key={d} className={cx("relative border-l border-slate-200", isToday && "bg-[#FEF3EE]/40")}>
+              <div key={d} className={cx("relative border-l border-slate-200", isToday && "bg-[#FAEFF1]/40")}>
                 {Array.from({ length: SLOTS }, (_, i) => {
                   const t = d + (START_HOUR * 60 + i * 30) * 60_000;
                   const past = t < now + 15 * 60_000;
@@ -119,9 +119,9 @@ export default function AvailabilityGrid({
                       title={busy ? `${aeName || "The AE"} is busy at ${timeLabel(t)}` : past ? "This time has passed" : `Book ${timeLabel(t)} – ${timeLabel(t + STEP)}`}
                       className={cx("absolute left-0 right-0 border-t text-left px-2 transition-colors",
                         i % 2 === 0 ? "border-slate-200" : "border-slate-100 border-dashed",
-                        past ? "bg-slate-50/80 cursor-not-allowed" : busy ? "cursor-not-allowed" : "hover:bg-[#FEF3EE] cursor-pointer")}
+                        past ? "bg-slate-50/80 cursor-not-allowed" : busy ? "cursor-not-allowed" : "hover:bg-[#FAEFF1] cursor-pointer")}
                       style={{ top: i * SLOT_PX, height: SLOT_PX }}>
-                      {!disabled && hover === t && !on && <span className="text-[11px] font-semibold text-[#C94C1E]">{timeLabel(t)}</span>}
+                      {!disabled && hover === t && !on && <span className="text-[11px] font-semibold text-[#8B2E3A]">{timeLabel(t)}</span>}
                     </button>
                   );
                 })}
@@ -141,7 +141,7 @@ export default function AvailabilityGrid({
                   );
                 })}
                 {slot >= d + START_HOUR * 3_600_000 && slot < d + END_HOUR * 3_600_000 && (
-                  <div className="absolute left-1 right-1 rounded-md bg-[#C94C1E] text-white px-2 py-1 shadow-md pointer-events-none"
+                  <div className="absolute left-1 right-1 rounded-md bg-[#8B2E3A] text-white px-2 py-1 shadow-md pointer-events-none"
                     style={{ top: ((slot - (d + START_HOUR * 3_600_000)) / STEP) * SLOT_PX + 1, height: SLOT_PX - 2 }}>
                     <p className="text-[11px] font-semibold truncate inline-flex items-center gap-1"><CalendarClock size={11} />{timeLabel(slot)} – {timeLabel(slot + STEP)}</p>
                   </div>

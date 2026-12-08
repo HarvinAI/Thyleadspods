@@ -25,14 +25,14 @@ const STAGE_ACCENT: Record<string, string> = {
   amber: "bg-amber-100 text-amber-700 ring-amber-200",
   slate: "bg-slate-100 text-slate-600 ring-slate-200",
   sky: "bg-sky-100 text-sky-700 ring-sky-200",
-  violet: "bg-[#FDDECB] text-[#832F13] ring-[#FBBA93]",
+  violet: "bg-[#F2D6DA] text-[#561C24] ring-[#E7B2B9]",
   emerald: "bg-emerald-100 text-emerald-700 ring-emerald-200",
   rose: "bg-rose-100 text-rose-700 ring-rose-200",
 };
 
 function LeadAvatar({ name }: { name: string }) {
   const initials = (name || "?").trim().split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?";
-  return <span className="w-7 h-7 rounded-full bg-[#FDDECB] text-[#C94C1E] text-[10px] font-bold flex items-center justify-center shrink-0">{initials}</span>;
+  return <span className="w-7 h-7 rounded-full bg-[#F2D6DA] text-[#8B2E3A] text-[10px] font-bold flex items-center justify-center shrink-0">{initials}</span>;
 }
 
 type SheetTab = { title: string; sheetId: number; rowCount: number; columnCount: number };
@@ -52,7 +52,7 @@ type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; 
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
-  violet: "bg-[#FDDECB] text-[#832F13]",
+  violet: "bg-[#F2D6DA] text-[#561C24]",
   sky: "bg-sky-100 text-sky-700",
   amber: "bg-amber-100 text-amber-800",
   slate: "bg-slate-100 text-slate-600",
@@ -91,13 +91,13 @@ function effectiveLeadStatus(r: LeadRow): LeadStatusView {
   }
   if (r.inboxDnc) return { key: "inbox_dnc", label: "Inbox DNC", cls: "bg-rose-600 text-white", dot: "bg-white" };
   if (r.accountDnc) return { key: "dnc", label: "DNC", cls: "bg-rose-100 text-rose-700", dot: "bg-rose-500" };
-  if (r.inCampaign) return { key: "in_campaign", label: "In Campaign", cls: "bg-[#FDDECB] text-[#832F13]", dot: "bg-[#C94C1E]" };
+  if (r.inCampaign) return { key: "in_campaign", label: "In Campaign", cls: "bg-[#F2D6DA] text-[#561C24]", dot: "bg-[#8B2E3A]" };
   return { key: "none", label: "No reply", cls: "bg-slate-100 text-slate-500", dot: "bg-slate-300" };
 }
 
 const STATUS_DOT: Record<string, string> = {
   emerald: "bg-emerald-500",
-  violet: "bg-[#C94C1E]",
+  violet: "bg-[#8B2E3A]",
   sky: "bg-sky-500",
   amber: "bg-amber-500",
   slate: "bg-slate-400",
@@ -109,7 +109,7 @@ const CARD_TONE: Record<string, { chip: string; bar: string }> = {
   amber: { chip: "bg-amber-100 text-amber-700", bar: "bg-amber-500" },
   slate: { chip: "bg-slate-100 text-slate-600", bar: "bg-slate-400" },
   sky: { chip: "bg-sky-100 text-sky-700", bar: "bg-sky-500" },
-  violet: { chip: "bg-[#FDDECB] text-[#832F13]", bar: "bg-[#C94C1E]" },
+  violet: { chip: "bg-[#F2D6DA] text-[#561C24]", bar: "bg-[#8B2E3A]" },
   rose: { chip: "bg-rose-100 text-rose-700", bar: "bg-rose-500" },
 };
 
@@ -884,14 +884,14 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             title="Show all leads"
             className="flex items-center gap-2 rounded-lg -mx-1 px-1 hover:bg-slate-50 transition-colors"
           >
-            {verifiedOnly ? <BadgeCheck size={18} className="text-emerald-600" /> : <Users size={18} className="text-[#C94C1E]" />}
+            {verifiedOnly ? <BadgeCheck size={18} className="text-emerald-600" /> : <Users size={18} className="text-[#8B2E3A]" />}
             <h2 className="text-[18px] font-bold text-slate-900">{verifiedOnly ? "Verified Leads" : "Leads"}</h2>
             <span className="text-[13px] font-semibold text-slate-400">{(verifiedOnly ? rows.filter((r) => r.leadVerified).length : rows.length).toLocaleString()}</span>
           </button>
           <p className="text-[11.5px] text-slate-500 mt-0.5">
             {verifiedOnly ? "Verified leads — campaigns run from here" : clientName ? `Leads for ${clientName}` : "All leads in this project"}
             {!importOnly && data?.googleSheet && (
-              <span className="ml-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#C94C1E]">
+              <span className="ml-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#8B2E3A]">
                 <Link2 size={9} /> {data.googleSheet.tabTitle}
               </span>
             )}
@@ -910,7 +910,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search lead, name, email…"
-              className="w-full h-9 pl-8 pr-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+              className="w-full h-9 pl-8 pr-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
             />
           </div>
           <div className="inline-flex items-center gap-1 h-9 px-2.5 bg-white border border-slate-200 rounded-lg shrink-0" title="Filter by the date leads were added">
@@ -933,7 +933,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           </button>
           {!pickMode && !readOnly && (
             <div className="relative shrink-0">
-              <button onClick={() => setAddLeadsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">
+              <button onClick={() => setAddLeadsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg">
                 <Plus size={12} /> Add Leads <ChevronDown size={11} />
               </button>
               {addLeadsMenuOpen && (
@@ -1004,7 +1004,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       )}
 
       {uploadScope && (
-        <div className="mb-3 text-xs px-3 py-2 rounded-lg border border-[#C94C1E]/25 bg-[#FEF3EE] text-slate-700 flex items-center justify-between gap-3 flex-wrap">
+        <div className="mb-3 text-xs px-3 py-2 rounded-lg border border-[#8B2E3A]/25 bg-[#FAEFF1] text-slate-700 flex items-center justify-between gap-3 flex-wrap">
           <span>
             Showing <b>{filtered.length.toLocaleString()}</b> of {uploadScope.ids.size.toLocaleString()} lead{uploadScope.ids.size === 1 ? "" : "s"} from <b>{uploadScope.label}</b>
             {filtered.length < uploadScope.ids.size ? " (the rest are hidden by other filters)" : ""}.
@@ -1012,7 +1012,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           </span>
           <span className="flex items-center gap-2 shrink-0">
             {selectableIds.length > 0 && !allVisibleSelected && (
-              <button onClick={toggleAllVisible} className="px-2.5 py-1 font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-md">Select all {selectableIds.length.toLocaleString()}</button>
+              <button onClick={toggleAllVisible} className="px-2.5 py-1 font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-md">Select all {selectableIds.length.toLocaleString()}</button>
             )}
             <button onClick={() => setUploadScope(null)} className="px-2.5 py-1 font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-md">Show every upload</button>
           </span>
@@ -1041,7 +1041,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               <button
                 onClick={() => setStageFilter("all")}
                 title="Every lead in this project"
-                className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15" : "border-slate-200 hover:border-slate-300"}`}
+                className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 hover:border-slate-300"}`}
               >
                 <div className="flex items-start justify-between">
                   <span className="w-8 h-8 rounded-md flex items-center justify-center bg-slate-100 text-slate-600"><Users size={15} /></span>
@@ -1074,7 +1074,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               </>
             );
             return card.clickable ? (
-              <button key={card.key} onClick={() => setStageFilter(on ? "all" : card.key)} className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#C94C1E] ring-2 ring-[#C94C1E]/15" : "border-slate-200 hover:border-slate-300"}`}>{content}</button>
+              <button key={card.key} onClick={() => setStageFilter(on ? "all" : card.key)} className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 hover:border-slate-300"}`}>{content}</button>
             ) : (
               <div key={card.key} className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5">{content}</div>
             );
@@ -1095,7 +1095,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-nowrap">
         <button onClick={() => setFiltersOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
           <Filter size={12} /> Filters
-          {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#C94C1E] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
+          {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#8B2E3A] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
         </button>
         <div className="flex shrink-0 items-center gap-2">
           <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline whitespace-nowrap">Showing <span className="font-semibold text-slate-700">{filtered.length.toLocaleString()}</span> of {(verifiedOnly ? rows.filter((r) => r.leadVerified).length : rows.length).toLocaleString()}</span>
@@ -1106,19 +1106,19 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-3rem)] max-w-5xl">
           <div className="w-full bg-white/95 backdrop-blur border border-slate-200 rounded-2xl shadow-xl ring-1 ring-black/5 px-4 py-2.5 flex items-center gap-x-4 gap-y-2 flex-wrap justify-between">
             <div className="flex items-center gap-2.5 shrink-0">
-              <span className="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-lg bg-[#C94C1E] text-white text-[11px] font-bold tabular-nums shrink-0">{selected.size.toLocaleString()}</span>
+              <span className="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-lg bg-[#8B2E3A] text-white text-[11px] font-bold tabular-nums shrink-0">{selected.size.toLocaleString()}</span>
               <span className="text-[12.5px] font-semibold text-slate-800">lead{selected.size === 1 ? "" : "s"} selected</span>
               <button onClick={clearSelection} className="text-[11.5px] font-semibold text-slate-400 hover:text-slate-700 border-l border-slate-200 pl-2.5 transition-colors">Clear</button>
             </div>
             <div className="flex items-center gap-2 flex-wrap justify-end">
             {pickMode ? (
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#C94C1E]"><Check size={12} /> {selectedLeadInputs.length} staged for this campaign</span>
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#8B2E3A]"><Check size={12} /> {selectedLeadInputs.length} staged for this campaign</span>
             ) : verifiedOnly ? (
               <>
-                <button onClick={createCampaignFromSelection} disabled={creatingCampaign || selectedLeadInputs.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50" title={selectedLeadInputs.length === 0 ? "Select leads with an email" : "Create a new campaign from the selected leads"}>
+                <button onClick={createCampaignFromSelection} disabled={creatingCampaign || selectedLeadInputs.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50" title={selectedLeadInputs.length === 0 ? "Select leads with an email" : "Create a new campaign from the selected leads"}>
                   {creatingCampaign ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Create Campaign{selectedLeadInputs.length > 0 ? ` (${selectedLeadInputs.length})` : ""}
                 </button>
-                <button onClick={() => setCampaignOpen(true)} disabled={selectedEmails.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#C94C1E] bg-white border border-[#C94C1E]/40 hover:bg-[#FEF3EE] rounded-lg disabled:opacity-50" title={selectedEmails.length === 0 ? "Selected leads have no email" : "Add to an existing campaign"}>
+                <button onClick={() => setCampaignOpen(true)} disabled={selectedEmails.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#8B2E3A] bg-white border border-[#8B2E3A]/40 hover:bg-[#FAEFF1] rounded-lg disabled:opacity-50" title={selectedEmails.length === 0 ? "Selected leads have no email" : "Add to an existing campaign"}>
                   <Zap size={12} /> Add to Campaign{selectedEmails.length > 0 ? ` (${selectedEmails.length})` : ""}
                 </button>
                 {canRemoveVerified && (
@@ -1346,7 +1346,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     checked={allVisibleSelected}
                     ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }}
                     onChange={toggleAllVisible}
-                    className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]"
+                    className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]"
                   />
                   )}
                 </th>
@@ -1363,7 +1363,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     onDragEnd={() => { dragColIdx.current = null; setDragOverIdx(null); }}
                     title="Drag to reorder column"
                     style={w ? { width: w, minWidth: w, maxWidth: w } : undefined}
-                    className={`relative px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-r border-slate-200 cursor-move select-none whitespace-nowrap ${idx === 0 ? "sticky left-10 z-30 bg-white w-[230px] min-w-[230px] max-w-[230px]" : (w ? "" : "min-w-[160px]")} ${dragOverIdx === idx ? "bg-[#FEF3EE] border-l-2 border-l-[#C94C1E]" : ""}`}
+                    className={`relative px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-r border-slate-200 cursor-move select-none whitespace-nowrap ${idx === 0 ? "sticky left-10 z-30 bg-white w-[230px] min-w-[230px] max-w-[230px]" : (w ? "" : "min-w-[160px]")} ${dragOverIdx === idx ? "bg-[#FAEFF1] border-l-2 border-l-[#8B2E3A]" : ""}`}
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <GripVertical size={11} className="text-slate-300 shrink-0" />
@@ -1379,7 +1379,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                         draggable={false}
                         onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
                         title="Drag to resize column"
-                        className="absolute top-0 right-0 h-full w-1.5 cursor-col-resize hover:bg-[#C94C1E]/40 z-10"
+                        className="absolute top-0 right-0 h-full w-1.5 cursor-col-resize hover:bg-[#8B2E3A]/40 z-10"
                       />
                     )}
                   </th>
@@ -1405,9 +1405,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <tr
                   key={r.id || i}
                   ref={(el) => { if (el && r.id) rowRefs.current.set(r.id, el); }}
-                  className={`group transition-colors ${isFocused ? "bg-[#FEF3EE] ring-2 ring-inset ring-[#C94C1E]" : isSelected ? "bg-[#FEF3EE]/40" : "hover:bg-slate-50/70"} ${noLinkedin ? "opacity-55" : ""}`}
+                  className={`group transition-colors ${isFocused ? "bg-[#FAEFF1] ring-2 ring-inset ring-[#8B2E3A]" : isSelected ? "bg-[#FAEFF1]/40" : "hover:bg-slate-50/70"} ${noLinkedin ? "opacity-55" : ""}`}
                 >
-                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 border-r-slate-200 ${isSelected || isFocused ? "bg-[#FEF3EE]" : "bg-white group-hover:bg-slate-50"}`}>
+                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 border-r-slate-200 ${isSelected || isFocused ? "bg-[#FAEFF1]" : "bg-white group-hover:bg-slate-50"}`}>
                     {!readOnly && (
                     <input
                       type="checkbox"
@@ -1416,7 +1416,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       disabled={noLinkedin}
                       onChange={() => toggleRow(r.id)}
                       title={noLinkedin ? "No LinkedIn profile URL — can't be added to a LinkedIn campaign" : undefined}
-                      className={`w-3.5 h-3.5 accent-[#C94C1E] ${noLinkedin ? "cursor-not-allowed" : "cursor-pointer"}`}
+                      className={`w-3.5 h-3.5 accent-[#8B2E3A] ${noLinkedin ? "cursor-not-allowed" : "cursor-pointer"}`}
                     />
                     )}
                   </td>
@@ -1428,7 +1428,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       const st = effectiveLeadStatus(r);
                       return (
                         <Fragment key={c.key}>
-                        <td className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[230px] min-w-[230px] max-w-[230px] ${isSelected || isFocused ? "bg-[#FEF3EE]" : "bg-white group-hover:bg-slate-50"}`}>
+                        <td className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[230px] min-w-[230px] max-w-[230px] ${isSelected || isFocused ? "bg-[#FAEFF1]" : "bg-white group-hover:bg-slate-50"}`}>
                           <div className="flex items-center gap-2.5 min-w-0">
                             <LeadAvatar name={v} />
                             <div className="min-w-0 flex-1">
@@ -1441,13 +1441,13 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                               </span>
                             </div>
             {canEditRows && (
-                              <button onClick={(e) => { e.stopPropagation(); setEditLead(r); }} title="Edit this lead" className="shrink-0 p-1 rounded-md text-slate-400 hover:text-[#C94C1E] hover:bg-[#FEF3EE] transition-colors">
+                              <button onClick={(e) => { e.stopPropagation(); setEditLead(r); }} title="Edit this lead" className="shrink-0 p-1 rounded-md text-slate-400 hover:text-[#8B2E3A] hover:bg-[#FAEFF1] transition-colors">
                                 <Pencil size={13} />
                               </button>
                             )}
                           </div>
                         </td>
-                        <td className={`sticky left-[270px] z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[124px] min-w-[124px] max-w-[124px] ${isSelected || isFocused ? "bg-[#FEF3EE]" : "bg-white group-hover:bg-slate-50"}`}>
+                        <td className={`sticky left-[270px] z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[124px] min-w-[124px] max-w-[124px] ${isSelected || isFocused ? "bg-[#FAEFF1]" : "bg-white group-hover:bg-slate-50"}`}>
                           <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${st.cls}`} title={r.replyStatus?.repliedAt ? `${st.label} · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : st.label}>
                             <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} /> {st.label}
                           </span>
@@ -1456,7 +1456,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                           {(r.campaigns && r.campaigns.length > 0) ? (
                             <div className="flex flex-wrap gap-1">
                               {r.campaigns.map((c, ci2) => (
-                                <span key={ci2} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEF3EE] text-[#832F13] whitespace-nowrap max-w-[200px] truncate" title={c}>
+                                <span key={ci2} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FAEFF1] text-[#561C24] whitespace-nowrap max-w-[200px] truncate" title={c}>
                                   <Zap size={9} className="shrink-0" /> {c}
                                 </span>
                               ))}
@@ -1470,7 +1470,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     if (c.type === "url") {
                       const href = v.startsWith("http") ? v : `https://${v}`;
                       return (
-                        <td key={c.key} style={cwStyle} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-[#C94C1E] truncate max-w-[280px]">
+                        <td key={c.key} style={cwStyle} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-[#8B2E3A] truncate max-w-[280px]">
                           <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
                         </td>
                       );
@@ -1725,7 +1725,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
       <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Link2 size={15} /></span>
+            <span className="w-8 h-8 rounded-md bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center"><Link2 size={15} /></span>
             <div>
               <h2 className="text-[14px] font-bold text-slate-900">Connect Google Sheet · Leads</h2>
               <p className="text-[11px] text-slate-500">
@@ -1744,7 +1744,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
             const active = step === s;
             return (
               <div key={s} className="flex items-center gap-2 flex-1">
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? "bg-[#C94C1E] text-white" : reached ? "bg-[#FEF3EE] text-[#C94C1E]" : "bg-slate-200 text-slate-500"}`}>{idx + 1}</span>
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? "bg-[#8B2E3A] text-white" : reached ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-200 text-slate-500"}`}>{idx + 1}</span>
                 <span className={`text-[11px] font-semibold ${active ? "text-slate-900" : reached ? "text-slate-600" : "text-slate-400"}`}>
                   {s === "url" ? "Sheet URL" : s === "tab" ? "Pick tab" : "Map columns"}
                 </span>
@@ -1768,7 +1768,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
                     value={sheetUrl}
                     onChange={(e) => setSheetUrl(e.target.value)}
                     placeholder="https://docs.google.com/spreadsheets/d/…"
-                    className="flex-1 px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+                    className="flex-1 px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
                   />
                   <button onClick={loadTabs} disabled={loadingTabs || !sheetUrl.trim()} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition-colors disabled:opacity-50">
                     {loadingTabs ? <Loader2 size={12} className="animate-spin" /> : null} Load tabs
@@ -1842,9 +1842,9 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
                 <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{tabs.length} {tabs.length === 1 ? "tab" : "tabs"} found in this sheet.</p>
                 <div className="space-y-1.5 max-h-72 overflow-y-auto">
                   {tabs.map((t) => (
-                    <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 hover:bg-slate-50"}`}>
+                    <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 hover:bg-slate-50"}`}>
                       <span className="flex items-center gap-2 min-w-0">
-                        <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[#C94C1E] bg-[#C94C1E]" : "border-slate-300"}`} />
+                        <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[#8B2E3A] bg-[#8B2E3A]" : "border-slate-300"}`} />
                         <span className="text-[13px] font-semibold text-slate-900 truncate">{t.title}</span>
                       </span>
                       <span className="text-[10px] text-slate-500 tabular-nums shrink-0">{t.rowCount} rows · {t.columnCount} cols</span>
@@ -1864,7 +1864,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
               <div className="flex items-center justify-between px-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{fields.filter((f) => f.include).length} of {fields.length} columns selected</span>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setFields((prev) => prev.map((f) => ({ ...f, include: true })))} className="text-[10.5px] font-semibold text-[#C94C1E] hover:underline">Select all</button>
+                  <button onClick={() => setFields((prev) => prev.map((f) => ({ ...f, include: true })))} className="text-[10.5px] font-semibold text-[#8B2E3A] hover:underline">Select all</button>
                   <button onClick={() => setFields((prev) => prev.map((f) => (f.role !== "none" ? f : { ...f, include: false })))} className="text-[10.5px] font-semibold text-slate-500 hover:underline">Clear</button>
                 </div>
               </div>
@@ -1872,20 +1872,20 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
                 {fields.map((f) => {
                   const sample = String(samplePreview[f.header] ?? "");
                   return (
-                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role !== "none" ? "border-[#C94C1E]/50 bg-[#FEF3EE]/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
-                      <button type="button" onClick={() => patchField(f.header, { include: !f.include })} className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${f.include ? "bg-[#C94C1E] border-[#C94C1E]" : "border-slate-300 bg-white"}`} aria-label={f.include ? "Exclude column" : "Include column"}>
+                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role !== "none" ? "border-[#8B2E3A]/50 bg-[#FAEFF1]/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
+                      <button type="button" onClick={() => patchField(f.header, { include: !f.include })} className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${f.include ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300 bg-white"}`} aria-label={f.include ? "Exclude column" : "Include column"}>
                         {f.include && <Check size={10} className="text-white" strokeWidth={3} />}
                       </button>
                       <div className="min-w-0 w-[30%]">
                         <p className="text-[12.5px] font-semibold text-slate-800 truncate" title={f.header}>{f.header}</p>
                         {sample && <p className="text-[10px] text-slate-400 truncate" title={sample}>e.g. {sample}</p>}
                       </div>
-                      <input value={f.label} onChange={(e) => patchField(f.header, { label: e.target.value })} disabled={!f.include} placeholder="Field label" className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] disabled:bg-slate-100 disabled:text-slate-400" />
-                      <select value={f.type} onChange={(e) => patchField(f.header, { type: e.target.value as LeadSheetField["type"] })} disabled={!f.include} className="px-2 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] disabled:bg-slate-100 shrink-0">
+                      <input value={f.label} onChange={(e) => patchField(f.header, { label: e.target.value })} disabled={!f.include} placeholder="Field label" className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] disabled:bg-slate-100 disabled:text-slate-400" />
+                      <select value={f.type} onChange={(e) => patchField(f.header, { type: e.target.value as LeadSheetField["type"] })} disabled={!f.include} className="px-2 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] disabled:bg-slate-100 shrink-0">
                         <option value="text">Text</option>
                         <option value="url">URL</option>
                       </select>
-                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as LeadSheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#C94C1E] shrink-0 ${f.role !== "none" ? "border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 bg-white text-slate-500"}`}>
+                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as LeadSheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#8B2E3A] shrink-0 ${f.role !== "none" ? "border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 bg-white text-slate-500"}`}>
                         <option value="none">Field</option>
                         <option value="email">Email ✉</option>
                         <option value="website">Website</option>
@@ -1949,17 +1949,17 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
           <div className="flex items-center gap-2">
             <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
             {step === "url" && (
-              <button onClick={loadTabs} disabled={loadingTabs || !sheetUrl.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
+              <button onClick={loadTabs} disabled={loadingTabs || !sheetUrl.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 rounded-lg">
                 {loadingTabs ? <Loader2 size={12} className="animate-spin" /> : null} Continue →
               </button>
             )}
             {step === "tab" && (
-              <button onClick={loadPreview} disabled={previewLoading || !selectedTab} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
+              <button onClick={loadPreview} disabled={previewLoading || !selectedTab} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 rounded-lg">
                 {previewLoading ? <Loader2 size={12} className="animate-spin" /> : null} Continue →
               </button>
             )}
             {step === "map" && (
-              <button onClick={connect} disabled={saving || !selectedTab} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
+              <button onClick={connect} disabled={saving || !selectedTab} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 rounded-lg">
                 {saving ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
                 {saving ? "Syncing…" : "Connect & sync"}
               </button>
@@ -2049,7 +2049,7 @@ function LeadsColumnsModal({ actor, projectId, current, initialHidden, onClose, 
       <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Settings2 size={15} /></span>
+            <span className="w-8 h-8 rounded-md bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center"><Settings2 size={15} /></span>
             <div>
               <h2 className="text-[14px] font-bold text-slate-900">Manage columns · Leads</h2>
               <p className="text-[11px] text-slate-500">Toggle default columns on/off, plus add your own custom fields.</p>
@@ -2062,7 +2062,7 @@ function LeadsColumnsModal({ actor, projectId, current, initialHidden, onClose, 
             <div className="flex items-center justify-between mb-2">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Default columns ({visibleDefaultCount}/{defaults.length} visible)</p>
               {hidden.size > 0 && (
-                <button onClick={() => setHidden(new Set())} className="text-[10.5px] font-semibold text-[#C94C1E] hover:underline">Show all</button>
+                <button onClick={() => setHidden(new Set())} className="text-[10.5px] font-semibold text-[#8B2E3A] hover:underline">Show all</button>
               )}
             </div>
             <p className="text-[10.5px] text-slate-500 mb-2">Click a column to hide it from the Leads table. Hidden defaults are not deleted — they&apos;ll skip auto-detect and won&apos;t show in the table, but you can re-enable them anytime.</p>
@@ -2078,10 +2078,10 @@ function LeadsColumnsModal({ actor, projectId, current, initialHidden, onClose, 
                     className={`px-2.5 py-1.5 rounded-lg border text-[12px] truncate text-left transition-colors flex items-center gap-1.5 ${
                       isHidden
                         ? "bg-white border-slate-200 text-slate-400 line-through hover:border-slate-300"
-                        : "bg-[#FEF3EE] border-[#C94C1E]/30 text-[#C94C1E] hover:bg-[#FDDECB]"
+                        : "bg-[#FAEFF1] border-[#8B2E3A]/30 text-[#8B2E3A] hover:bg-[#F2D6DA]"
                     }`}
                   >
-                    <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#C94C1E] bg-[#C94C1E] text-white"}`}>
+                    <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#8B2E3A] bg-[#8B2E3A] text-white"}`}>
                       {!isHidden && <Check size={9} strokeWidth={3} />}
                     </span>
                     <span className="truncate">{c.label}</span>
@@ -2119,12 +2119,12 @@ function LeadsColumnsModal({ actor, projectId, current, initialHidden, onClose, 
                 value={customLabel}
                 onChange={(e) => setCustomLabel(e.target.value)}
                 placeholder="Column label (e.g. Phone)"
-                className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
+                className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
               />
               <select
                 value={customType}
                 onChange={(e) => setCustomType(e.target.value as "text" | "url")}
-                className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
+                className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]"
               >
                 <option value="text">Text</option>
                 <option value="url">URL</option>
@@ -2134,7 +2134,7 @@ function LeadsColumnsModal({ actor, projectId, current, initialHidden, onClose, 
               value={customNeedles}
               onChange={(e) => setCustomNeedles(e.target.value)}
               placeholder="Header aliases, comma separated (e.g. phone, mobile, contact number)"
-              className="w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 mb-2"
+              className="w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10 mb-2"
             />
             <button onClick={addCustom} disabled={!customLabel.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-50">
               <Plus size={12} /> Add column
@@ -2144,7 +2144,7 @@ function LeadsColumnsModal({ actor, projectId, current, initialHidden, onClose, 
         </div>
         <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-end gap-2">
           <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
-          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg transition-colors">
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 rounded-lg transition-colors">
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save & re-sync
           </button>
         </div>
@@ -2203,14 +2203,14 @@ function LeadsCampaignModal({ actor, projectId, emails, creating, onCreateNew, o
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-md" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
           <div>
-            <h3 className="text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5"><Zap size={15} className="text-[#C94C1E]" /> Add to Campaign</h3>
+            <h3 className="text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5"><Zap size={15} className="text-[#8B2E3A]" /> Add to Campaign</h3>
             <p className="text-[11px] text-slate-500 mt-0.5">Pushing {emails.length} verified lead{emails.length === 1 ? "" : "s"} to a campaign.</p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
         </div>
         <div className="px-5 py-4 space-y-2">
           {onCreateNew && (
-            <button onClick={onCreateNew} disabled={creating} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#C94C1E]/50 text-[#C94C1E] hover:bg-[#FEF3EE] text-[12.5px] font-semibold disabled:opacity-50">
+            <button onClick={onCreateNew} disabled={creating} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#8B2E3A]/50 text-[#8B2E3A] hover:bg-[#FAEFF1] text-[12.5px] font-semibold disabled:opacity-50">
               {creating ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Create a new campaign from these leads
             </button>
           )}
@@ -2221,9 +2221,9 @@ function LeadsCampaignModal({ actor, projectId, emails, creating, onCreateNew, o
           ) : (
             <div className="space-y-1 max-h-[300px] overflow-y-auto">
               {campaigns.map((c) => (
-                <button key={c.smartleadCampaignId} onClick={() => setPicked(c.smartleadCampaignId ?? null)} className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left ${picked === c.smartleadCampaignId ? "border-[#C94C1E] bg-[#FEF3EE]/50" : "border-slate-200 hover:border-slate-300"}`}>
+                <button key={c.smartleadCampaignId} onClick={() => setPicked(c.smartleadCampaignId ?? null)} className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left ${picked === c.smartleadCampaignId ? "border-[#8B2E3A] bg-[#FAEFF1]/50" : "border-slate-200 hover:border-slate-300"}`}>
                   <span className="text-[13px] font-semibold text-slate-800 truncate">{c.name || "Untitled campaign"}</span>
-                  {picked === c.smartleadCampaignId && <Check size={14} className="text-[#C94C1E] shrink-0" />}
+                  {picked === c.smartleadCampaignId && <Check size={14} className="text-[#8B2E3A] shrink-0" />}
                 </button>
               ))}
             </div>
@@ -2232,7 +2232,7 @@ function LeadsCampaignModal({ actor, projectId, emails, creating, onCreateNew, o
         </div>
         <div className="px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
           <button onClick={onClose} className="px-3 py-2 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50 rounded-lg">Cancel</button>
-          <button onClick={push} disabled={!picked || pushing || emails.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50">{pushing ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />} Push to Campaign</button>
+          <button onClick={push} disabled={!picked || pushing || emails.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50">{pushing ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />} Push to Campaign</button>
         </div>
       </div>
     </div>

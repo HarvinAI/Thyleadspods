@@ -103,7 +103,7 @@ export function KpiRow({ kpis, comparison }: { kpis: Kpi[]; comparison: string }
             key={k.key}
             href={k.href}
             title={k.hint}
-            className={`${CARD} group relative p-3.5 transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(16,24,40,0.08)] hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/30`}
+            className={`${CARD} group relative p-3.5 transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(16,24,40,0.08)] hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/30`}
           >
             <div className="flex items-start gap-2.5">
               <span className={`shrink-0 grid place-items-center w-9 h-9 rounded-xl ${style.bg}`}>

@@ -54,7 +54,7 @@ export default function NewWatchlistModal({ actor, onClose, onCreated, initial, 
         <>
           {error && <p className="mr-auto text-[12.5px] text-rose-600">{error}</p>}
           <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="button" disabled={saving} onClick={() => void create()} className="h-10 px-5 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-60 inline-flex items-center gap-2">
+          <button type="button" disabled={saving} onClick={() => void create()} className="h-10 px-5 rounded-xl bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] disabled:opacity-60 inline-flex items-center gap-2">
             {saving && <Loader2 size={15} className="animate-spin" />}Create watchlist{listType === "accounts" && picked.size > 0 ? ` (${picked.size})` : ""}
           </button>
         </>
@@ -64,21 +64,21 @@ export default function NewWatchlistModal({ actor, onClose, onCreated, initial, 
         <label className="grid gap-1.5">
           <span className="text-[12.5px] font-semibold text-slate-700">Name</span>
           <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={listType === "people" ? "e.g. Fintech CFOs" : "e.g. SaaS and fintech accounts"}
-            className="h-10 px-3.5 rounded-xl border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
+            className="h-10 px-3.5 rounded-xl border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#8B2E3A]" />
         </label>
         <label className="grid gap-1.5">
           <span className="text-[12.5px] font-semibold text-slate-700">Description <span className="font-normal text-slate-400">(optional)</span></span>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={400} rows={2} placeholder={listType === "people" ? "What ties these people together?" : "What ties these accounts together?"}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#C94C1E]" />
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#8B2E3A]" />
         </label>
         {listType === "accounts" && <div>
           <p className="text-[12.5px] font-semibold text-slate-700 mb-1.5">Accounts</p>
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-3 max-h-24 overflow-y-auto">
               {chips.map((a) => (
-                <span key={a.ref} className="inline-flex items-center gap-1 pl-2.5 pr-1 h-7 rounded-lg bg-[#FEF3EE] border border-[#FDDECB] text-[12px] font-medium text-[#A93D18]">
+                <span key={a.ref} className="inline-flex items-center gap-1 pl-2.5 pr-1 h-7 rounded-lg bg-[#FAEFF1] border border-[#F2D6DA] text-[12px] font-medium text-[#70232E]">
                   {a.company}
-                  <button type="button" aria-label={`Remove ${a.company}`} onClick={() => toggle(a)} className="w-5 h-5 grid place-items-center rounded hover:bg-[#FDDECB]"><X size={12} /></button>
+                  <button type="button" aria-label={`Remove ${a.company}`} onClick={() => toggle(a)} className="w-5 h-5 grid place-items-center rounded hover:bg-[#F2D6DA]"><X size={12} /></button>
                 </span>
               ))}
             </div>

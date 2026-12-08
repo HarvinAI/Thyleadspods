@@ -131,14 +131,14 @@ export async function POST(req: NextRequest) {
       subject: `Join ${companyName} on Harvin`,
       html: `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5;color:#0f172a;background:#f8fafc;padding:24px">
   <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden">
-    <div style="background:#C94C1E;padding:24px 28px;color:#fff">
+    <div style="background:#8B2E3A;padding:24px 28px;color:#fff">
       <p style="margin:0;font-size:12px;opacity:.85;letter-spacing:.04em;text-transform:uppercase;font-weight:700">${escapeHtml(companyName)}</p>
       <h1 style="margin:6px 0 0;font-size:22px;font-weight:700">You've been added to the team</h1>
     </div>
     <div style="padding:24px 28px">
       <p style="margin:0 0 12px">${escapeHtml(actor.name || actor.email)} has added you to <strong>${escapeHtml(companyName)}</strong> on Harvin as ${targetRole === "ent_admin" ? "an admin" : DATA_BUILDING_ONLY ? "a member" : targetRole === "ae" ? "an Account Executive" : "an SDR"}${region && targetRole !== "ent_admin" && !DATA_BUILDING_ONLY ? ` for ${escapeHtml(region)}` : ""}.</p>
       ${monthlyTarget && targetRole !== "ent_admin" && !DATA_BUILDING_ONLY ? `<p style="margin:0 0 12px">Your monthly target is <strong>${monthlyTarget}</strong> meetings${region ? ` for <strong>${escapeHtml(region)}</strong>` : ""}.</p>` : ""}
-      <p style="margin:0 0 18px"><a href="${url}" style="display:inline-block;background:#C94C1E;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:8px">Set up your account &rarr;</a></p>
+      <p style="margin:0 0 18px"><a href="${url}" style="display:inline-block;background:#8B2E3A;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:8px">Set up your account &rarr;</a></p>
       <p style="margin:0;font-size:11px;font-family:ui-monospace,Menlo,monospace;color:#475569;word-break:break-all">${url}</p>
     </div>
   </div></body></html>`,

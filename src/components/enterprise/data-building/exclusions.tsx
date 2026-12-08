@@ -69,7 +69,7 @@ function AddModal({ ctx, kind, label, onClose, onDone }: { ctx: Ctx; kind: strin
     <Modal title={`Add to ${label}`} subtitle="Paste one domain per line, such as acme.com, or upload a CSV or Excel file. Company names aren't accepted because many companies share one." onClose={onClose} width={620}
       footer={<><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn onClick={() => void save()} disabled={busy || lines.length === 0}>{busy ? "Adding…" : `Add ${lines.length ? lines.length.toLocaleString() : ""} ${lines.length === 1 ? "account" : "accounts"}`}</PrimaryBtn></>}>
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} placeholder={"acme.com\nglobex.com\ninitech.io"}
-        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] font-mono focus:outline-none focus:border-[#C94C1E]" />
+        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] font-mono focus:outline-none focus:border-[#8B2E3A]" />
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <input ref={ref} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => void take(e.target.files?.[0])} />
         <button type="button" onClick={() => ref.current?.click()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"><FileUp size={15} />Upload a file</button>
@@ -107,8 +107,8 @@ function DomainDrop({ ctx, compact, onDone }: { ctx: Ctx; compact: boolean; onDo
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files?.[0]); }}
         className={cx("w-full flex items-center gap-4 rounded-xl border border-dashed text-left transition-colors disabled:cursor-wait",
           compact ? "px-4 py-3" : "flex-col sm:flex-row px-6 py-7",
-          over ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-300 bg-slate-50/60 hover:border-slate-400 hover:bg-slate-50")}>
-        <span className={cx("grid place-items-center shrink-0 rounded-xl bg-white border border-slate-200 text-[#C94C1E]", compact ? "w-10 h-10" : "w-14 h-14")}>
+          over ? "border-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-300 bg-slate-50/60 hover:border-slate-400 hover:bg-slate-50")}>
+        <span className={cx("grid place-items-center shrink-0 rounded-xl bg-white border border-slate-200 text-[#8B2E3A]", compact ? "w-10 h-10" : "w-14 h-14")}>
           {busy ? <Loader2 size={compact ? 18 : 24} className="animate-spin" /> : <UploadCloud size={compact ? 18 : 24} />}
         </span>
         <span className="min-w-0 flex-1">
@@ -150,7 +150,7 @@ function Rules({ ctx, data, onChange }: { ctx: Ctx; data: Resp | null; onChange:
           {rules.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={r.active} onChange={() => void call({ action: "saveRule", id: r.id, field: r.field, op: r.op, value: r.value, active: !r.active })} className="w-4 h-4 accent-[#C94C1E]" />
+                <input type="checkbox" checked={r.active} onChange={() => void call({ action: "saveRule", id: r.id, field: r.field, op: r.op, value: r.value, active: !r.active })} className="w-4 h-4 accent-[#8B2E3A]" />
                 <span className={cx("text-[13.5px] font-semibold", r.active ? "text-slate-900" : "text-slate-400 line-through")}>{r.label}</span>
               </label>
               <span className="text-[12px] text-slate-400">{r.by}{r.at ? ` · ${fmtAgo(r.at)}` : ""}</span>
@@ -200,7 +200,7 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
       <div className="flex flex-wrap items-center gap-2 mb-4">
         {TABS.map((t) => (
           <button key={t.key} type="button" onClick={() => { setTab(t.key); setPage(1); setChecked(new Map()); }}
-            className={cx("h-10 px-4 rounded-xl border text-[13.5px] font-semibold", tab === t.key ? "border-[#E9B8A3] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50")}>
+            className={cx("h-10 px-4 rounded-xl border text-[13.5px] font-semibold", tab === t.key ? "border-[#DDB5BB] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50")}>
             {t.label} <sup className="tabular-nums opacity-70">{(data?.counts[t.key] || 0).toLocaleString()}</sup>
           </button>
         ))}
@@ -217,7 +217,7 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
           <>
             {tab === "existing" && data && <DomainDrop ctx={ctx} compact={(data.counts.existing || 0) > 0} onDone={() => setV((x) => x + 1)} />}
             {!(tab === "existing" && data && !(data.counts.existing || 0)) && <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
-              <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[400px] focus-within:border-[#C94C1E]">
+              <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[400px] focus-within:border-[#8B2E3A]">
                 <Search size={16} className="text-slate-400 shrink-0" />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${meta.label.toLowerCase()}…`} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
                 {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={15} /></button>}
