@@ -30,3 +30,8 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
   });
   return true;
 });
+
+chrome.runtime.onUpdateAvailable.addListener(async () => {
+  const open = await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] }).catch(() => []);
+  if (!open.length) chrome.runtime.reload();
+});
