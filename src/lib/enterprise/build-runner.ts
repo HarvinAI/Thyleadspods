@@ -15,7 +15,7 @@ import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sel
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { scopeFor } from "@/lib/enterprise/credit-allocation";
-import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, HIDDEN_RANK_COMPANIES, MAX_LEADS_PER_COMPANY, scoringCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, HIDDEN_RANK_COMPANIES, MAX_LEADS_PER_COMPANY, lookalikeCredits, scoringCredits } from "@/lib/enterprise/pricing";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { gemini, geminiReady } from "@/lib/enterprise/gemini";
@@ -827,6 +827,22 @@ async function continueDiscovery(run: Run, t: Task) {
 
 const LOOKALIKE_STEP = 200;
 
+async function chargeLookalike(run: Run, n: number): Promise<number> {
+  if (n <= 0) return 0;
+  const billed = run.counts.lookalikeBilled || 0, creditsSoFar = run.counts.lookalikeCredits || 0;
+  const want = lookalikeCredits(billed + n) - creditsSoFar;
+  const got = want > 0 ? await spendUpTo(run.companyId, want, run.actor || "") : 0;
+  const blocks = Math.floor((creditsSoFar + got) / CREDIT_RATES.lookalikeBlock);
+  const keep = blocks * CREDIT_RATES.lookalikeBlock - creditsSoFar;
+  if (got > keep) await refundCredits(run.companyId, 0, got - keep, run.actor || "");
+  const paid = Math.max(0, keep);
+  const covered = Math.max(0, Math.min(n, blocks * CREDIT_RATES.companiesPerLookalikeBlock - billed));
+  run.counts.lookalikeBilled = billed + covered;
+  run.counts.lookalikeCredits = creditsSoFar + paid;
+  run.counts.creditsUsed = (run.counts.creditsUsed || 0) + paid;
+  return covered;
+}
+
 async function lookalikeBatch(run: Run, t: Task, companyName: string) {
   const seed = lookalikeOf(run)!;
   const state = (unpackState(run.discoverState) || {}) as { solrOffset?: number; task?: string; taken?: number };
@@ -852,6 +868,13 @@ async function lookalikeBatch(run: Run, t: Task, companyName: string) {
   run.discoverTotal = Math.max(run.discoverTotal || 0, found.total);
   await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: packState(run.discoverState), discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
   if (found.companies.length === 0) { t.status = "done"; t.endedAt = new Date(); t.progress = ""; return; }
+  const covered = await chargeLookalike(run, found.companies.length);
+  if (covered < found.companies.length) {
+    run.counts.creditsShort = (run.counts.creditsShort || 0) + (found.companies.length - covered);
+    run.discoverExhausted = true;
+    found.companies = found.companies.slice(0, covered);
+    if (covered === 0) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; t.progress = ""; return; }
+  }
   const companies: LeadgenCompany[] = found.companies.map((c, i) => ({
     company_name: c.name, domain: c.domain, industry: c.industry || null, employee_count: c.employees,
     location: c.country ? countryName(c.country) : null, profile_estimated: true, company_linkedin: c.linkedin || null,

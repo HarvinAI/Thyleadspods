@@ -10,12 +10,16 @@ export const CREDIT_RATES = {
   leadExport: 1,
   accountExport: 0,
   signalMonitorMonth: 5,
+  lookalikeBlock: 5,
+  companiesPerLookalikeBlock: 1000,
 } as const;
 
 export const creditsLabel = (n: number) => `${n.toLocaleString("en-US")} credit${n === 1 ? "" : "s"}`;
 
 export const scoringCredits = (companies: number) => (companies > 0 ? Math.ceil(companies / CREDIT_RATES.companiesPerScoringCredit) : 0);
 export const SCORING_RATE_TEXT = `1 credit per ${CREDIT_RATES.companiesPerScoringCredit} companies scored, rounded up per list`;
+export const lookalikeCredits = (companies: number) => (companies > 0 ? Math.ceil(companies / CREDIT_RATES.companiesPerLookalikeBlock) * CREDIT_RATES.lookalikeBlock : 0);
+export const LOOKALIKE_RATE_TEXT = `${CREDIT_RATES.lookalikeBlock} credits per ${CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} look-alike companies found, rounded up per list`;
 export const HIDDEN_RANK_COMPANIES = 100;
 
 export const PREVIEW_COMPANIES = 25;
@@ -103,6 +107,7 @@ export const FEATURE_LABEL: Record<Feature, string> = {
 export const CREDIT_RULES_TEXT = [
   `Finding companies and decision-makers is free: up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and up to ${MAX_LEADS_PER_COMPANY} on paid plans.`,
   `Company Fit scoring is optional and uses 1 credit for every ${CREDIT_RATES.companiesPerScoringCredit} companies scored.`,
+  `A look-alike list (companies like one you pick) uses ${CREDIT_RATES.lookalikeBlock} credits for every ${CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} companies it finds, rounded up. Previewing look-alikes before you start the list is free.`,
   `A standard research field (category, business model, funding, tech stack) uses ${creditsLabel(CREDIT_RATES.standardField)} per company and a deep-research field (store count, monthly active users, location count) ${creditsLabel(CREDIT_RATES.deepField)}. Industry, employee size, annual revenue, headquarters and country are free.`,
   `A work email found uses ${creditsLabel(CREDIT_RATES.verifiedEmail)} and a phone number ${creditsLabel(CREDIT_RATES.phone)}, only when found. Invalid contacts are refunded automatically.`,
   `Researched companies, and people with a revealed email or phone, export free. A person exported without a revealed contact uses ${CREDIT_RATES.leadExport} credit, once. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  @font-face { font-family: 'Geist'; src: url('../../fonts/geist-latin.woff2') format('woff2'); font-weight: 100 900; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 800px; overflow: hidden; }
+  body { font-family: 'Geist', -apple-system, sans-serif; background: #F7F3EB; color: #1A1714; display: flex; align-items: center; gap: 56px; padding: 0 0 0 72px; -webkit-font-smoothing: antialiased; }
+  body.dark { background: #121418; color: #ECEEF2; }
+  .copy { width: 400px; flex-shrink: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 44px; }
+  .brand img { width: 34px; height: 34px; }
+  .brand span { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+  h1 { font-size: 44px; line-height: 1.08; font-weight: 650; letter-spacing: -0.025em; }
+  h1 em { font-style: normal; color: #8B2E3A; }
+  body.dark h1 em { color: #D98A95; }
+  p.sub { margin-top: 20px; font-size: 18px; line-height: 1.5; color: #4A433C; }
+  body.dark p.sub { color: #959CAB; }
+  .points { margin-top: 28px; display: grid; gap: 12px; }
+  .points div { display: flex; gap: 10px; align-items: center; font-size: 15px; color: #4A433C; }
+  body.dark .points div { color: #C9CED8; }
+  .points i { width: 8px; height: 8px; border-radius: 50%; background: #8B2E3A; flex-shrink: 0; }
+  .win { width: 752px; height: 700px; border-radius: 14px 0 0 14px; background: #fff; box-shadow: 0 30px 80px rgba(26, 23, 20, 0.18), 0 2px 8px rgba(26, 23, 20, 0.08); overflow: hidden; display: flex; flex-direction: column; border: 1px solid #E6DBCB; border-right: 0; }
+  body.dark .win { background: #0F1114; border-color: #2B2F37; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+  .bar { height: 44px; background: #EFEFED; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid #E2E0DC; flex-shrink: 0; }
+  body.dark .bar { background: #1B1E24; border-color: #2B2F37; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #D6D3CD; }
+  body.dark .dot { background: #3A3F49; }
+  .url { margin-left: 14px; flex: 1; height: 26px; border-radius: 13px; background: #fff; font-size: 12.5px; color: #64748B; display: flex; align-items: center; padding: 0 14px; }
+  body.dark .url { background: #121418; color: #959CAB; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .page { flex: 1; padding: 22px 20px; background: #F4F2EE; overflow: hidden; }
+  body.dark .page { background: #16181D; }
+  .panel { width: 392px; border-left: 1px solid #E2E0DC; flex-shrink: 0; }
+  body.dark .panel { border-color: #2B2F37; }
+  .panel iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .card { background: #fff; border-radius: 10px; border: 1px solid #E7E5E1; overflow: hidden; margin-bottom: 14px; }
+  body.dark .card { background: #1B1E24; border-color: #2B2F37; }
+  .banner { height: 64px; background: linear-gradient(120deg, #E7DCCB, #D6CBB8); }
+  body.dark .banner { background: linear-gradient(120deg, #2B2F37, #22252C); }
+  .av { width: 64px; height: 64px; border-radius: 50%; background: #F2D6DA; border: 3px solid #fff; margin: -32px 0 0 16px; display: grid; place-items: center; color: #8B2E3A; font-weight: 700; font-size: 22px; }
+  body.dark .av { border-color: #1B1E24; background: #3D151A; color: #D98A95; }
+  .ln { height: 10px; border-radius: 5px; background: #E7E5E1; margin: 10px 16px 0; }
+  body.dark .ln { background: #2B2F37; }
+  .ln.b { height: 14px; background: #D6D3CD; }
+  body.dark .ln.b { background: #3A3F49; }
+  .pad { padding-bottom: 16px; }
+  .hero { height: 190px; border-radius: 10px; background: linear-gradient(135deg, #1A1714, #3D2A2E); padding: 26px 22px; margin-bottom: 14px; }
+  .hero .h { width: 70%; height: 18px; border-radius: 6px; background: rgba(255,255,255,.85); }
+  .hero .s { width: 55%; height: 10px; border-radius: 5px; background: rgba(255,255,255,.4); margin-top: 12px; }
+  .hero .btn { width: 110px; height: 30px; border-radius: 8px; background: #fff; margin-top: 26px; }
+  .nav { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .nav b { font-size: 14px; font-weight: 700; color: #1A1714; }
+  body.dark .nav b { color: #ECEEF2; }
+  .nav span { width: 44px; height: 8px; border-radius: 4px; background: #D6D3CD; }
+  body.dark .nav span { background: #3A3F49; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid .card { height: 120px; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <div class="brand"><img src="../../icons/icon128.png" alt="" /><span>Harvin AI</span></div>
+    <h1 id="title"></h1>
+    <p class="sub" id="sub"></p>
+    <div class="points" id="points"></div>
+  </div>
+  <div class="win">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url" id="url"></span></div>
+    <div class="body">
+      <div class="page" id="page"></div>
+      <div class="panel"><iframe id="panel" title="Harvin AI"></iframe></div>
+    </div>
+  </div>
+<script>
+  const scene = new URLSearchParams(location.search).get('scene') || 'contact';
+  const S = {
+    contact: { t: 'Email and phone for <em>anyone on LinkedIn</em>', s: 'Open a profile and Harvin AI shows their work email, phone number and full career history, right beside the page.', p: ['Verified work email and direct dial', 'Role, tenure, education and skills', 'Their company at a glance'], person: true },
+    'people-wl': { t: 'Save people to a <em>watchlist</em>', s: 'Add the person you are viewing to one of your people watchlists in Harvin AI, or start a new one.', p: ['Your watchlists, one click away', 'Create a new list without leaving the page', 'Revealed email and phone are saved too'], person: true },
+    company: { t: 'See the company <em>behind any website</em>', s: 'Category, business model, region and the full tech stack of the site you are on.', p: ['What the company does, in one line', 'Business model, apps and region', 'Technologies grouped by type'], person: false },
+    'company-wl': { t: 'Track companies in <em>account watchlists</em>', s: 'Save the company behind any website straight into Harvin AI to research and reach later.', p: ['Add to an existing watchlist', 'Or create a new one on the spot', 'Open the list in Harvin AI anytime'], person: false },
+    'contact-dark': { t: 'Built for <em>light and dark</em>', s: 'Harvin AI follows your theme and opens only on the tab where you click it.', p: ['Opens in Chrome’s side panel', 'Reads a page only when you ask', 'Sign in once with your Harvin AI account'], person: true },
+  }[scene];
+  document.body.classList.toggle('dark', scene.endsWith('-dark'));
+  document.getElementById('title').innerHTML = S.t;
+  document.getElementById('sub').textContent = S.s;
+  document.getElementById('points').innerHTML = S.p.map((x) => `<div><i></i>${x}</div>`).join('');
+  document.getElementById('url').textContent = S.person ? 'linkedin.com/in/maya-chen-ops' : 'northwindpayments.com';
+  document.getElementById('page').innerHTML = S.person
+    ? '<div class="card pad"><div class="banner"></div><div class="av">MC</div><div class="ln b" style="width:45%;margin-top:14px"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:55%"></div></div>'
+      + '<div class="card pad"><div class="ln b" style="width:30%;margin-top:16px"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:60%"></div></div>'
+      + '<div class="card pad"><div class="ln b" style="width:35%;margin-top:16px"></div><div class="ln" style="width:75%"></div><div class="ln" style="width:65%"></div></div>'
+    : '<div class="nav"><b>Northwind</b><span></span><span></span><span></span></div><div class="hero"><div class="h"></div><div class="s"></div><div class="s" style="width:40%"></div><div class="btn"></div></div><div class="grid"><div class="card"></div><div class="card"></div><div class="card"></div><div class="card"></div></div>';
+  document.getElementById('panel').src = `panel-shot.html?scene=${scene}`;
+</script>
+</body>
+</html>

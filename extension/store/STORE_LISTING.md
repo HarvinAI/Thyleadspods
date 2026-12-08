@@ -74,7 +74,7 @@ Certify: not sold, not used for unrelated purposes, not used for credit decision
 
 ## Images
 - Icon: `icons/icon128.png`
-- Screenshots (1280×800): take new ones: a LinkedIn profile with the side panel showing email, phone and profile details; and a website with its tech stack. The PNGs in this folder are older designs.
+- Screenshots (1280×800, no alpha): `store/shots/1-contact.png` … `5-contact-dark.png`, in that order. Regenerate after UI changes with `node store/shots/make.mjs` (renders the real panel with sample data; needs Google Chrome). The older PNGs directly in `store/` are out of date.
 
 ## URLs
 - Privacy policy: https://www.harvin.ai/privacy (check it covers contact lookups and the data listed above)

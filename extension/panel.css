@@ -327,6 +327,7 @@ a.tech-name:hover { color: var(--brand); text-decoration-color: var(--brand); }
 
 .company-text, .person-text { flex: 1; }
 .wl-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; align-self: flex-start; white-space: nowrap; margin-left: auto; }
+.wl-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
 .wl-btn.saved { color: var(--ink); }
 .wl-btn.saved svg { color: #16A34A; }
 body.dark .wl-btn.saved svg { color: #4ADE80; }

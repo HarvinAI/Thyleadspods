@@ -18,6 +18,7 @@ export function anyAware(prev: string[], next: string[]): string[] {
   return next.length > 1 ? next.filter((x) => !isAny(x)) : next;
 }
 import { TITLE_SUGGESTIONS, premiumPrice } from "@/lib/enterprise/build-fields";
+import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 import { ALL_KNOWN_TITLES } from "@/lib/enterprise/sdr-watchlist-icp";
 
 export type CriterionKey = "size" | "geography" | "revenue" | "mau" | "technologies" | "stores" | "funding" | "business" | "category";
@@ -377,6 +378,7 @@ function LookalikeCard({ actor, value, onPick }: { actor: string; value: Lookali
             </div>
           )}
           {value.source && SOURCE_LABEL[value.source] && <p className="text-[11.5px] text-slate-400 mt-1.5">{SOURCE_LABEL[value.source]}</p>}
+          <p className="text-[11.5px] text-slate-500 mt-1.5">Preview is free. The list uses {CREDIT_RATES.lookalikeBlock} credits per {CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} look-alike companies it finds.</p>
           {!lookalikeReady(value) && <p className="text-[12.5px] text-rose-600 mt-1">Harvin couldn&apos;t find companies like {who}. Edit what it sells below, pick another company, or choose industries instead.</p>}
         </div>
         <button type="button" onClick={() => onPick(null)} aria-label="Change company" title="Change company" className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>
