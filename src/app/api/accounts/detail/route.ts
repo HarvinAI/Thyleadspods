@@ -172,13 +172,21 @@ export async function GET(req: NextRequest) {
 
   await ensureProjectAccounts(projectId);
 
-  const [account, sheet] = await Promise.all([
+  const [saved, sheet] = await Promise.all([
     ProjectAccount.findOne({ projectId, domain }).lean<{
       domain: string; company?: string; tags?: string[]; leadCount?: number; leadList?: LeadRef[];
       score?: number | null; addedOn?: string; extras?: Record<string, string>; createdAt?: Date;
     }>(),
     AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: ColumnConfig[] }>(),
   ]);
+  let account = saved;
+  if (!account) {
+    const wantList = (req.nextUrl.searchParams.get("list") || "").trim();
+    const fromBuild = await BuildAccount.findOne({ projectId, domain: normalizeDomain(domain), ...(wantList ? { runId: wantList } : {}) }).sort({ updatedAt: -1 })
+      .select("domain name input.company_name score createdAt").lean<{ domain: string; name?: string; input?: { company_name?: string }; score?: number | null; createdAt?: Date } | null>().catch(() => null)
+      || (wantList ? await BuildAccount.findOne({ projectId, domain: normalizeDomain(domain) }).sort({ updatedAt: -1 }).select("domain name input.company_name score createdAt").lean<{ domain: string; name?: string; input?: { company_name?: string }; score?: number | null; createdAt?: Date } | null>().catch(() => null) : null);
+    if (fromBuild) account = { domain: fromBuild.domain, company: fromBuild.name || fromBuild.input?.company_name || fromBuild.domain, tags: [], leadCount: 0, leadList: [], score: typeof fromBuild.score === "number" ? fromBuild.score : null, extras: {}, createdAt: fromBuild.createdAt };
+  }
   if (!account) return NextResponse.json({ error: "account not found" }, { status: 404 });
 
   const extras = account.extras || {};

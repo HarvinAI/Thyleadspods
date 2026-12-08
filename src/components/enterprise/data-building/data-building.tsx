@@ -130,7 +130,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
     <div className="px-8 pt-2 pb-10 max-w-[1680px] @container">
       {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
       {section === "building" && mode === "company" && <CompanyProfile ctx={ctx} onDone={() => go("overview")} onBack={() => go("overview")} />}
-      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }))} />}
+      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} lookalike={params.get("lookalike") || ""} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }))} />}
       {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("builds")} />}
       {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("builds")} />}
 

@@ -31,14 +31,17 @@ import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/ti
 import { ensurePoolProject, ensureSdrProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, accountFilterQuery, placeOf, stateOf, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
-import { LIST_EXCLUDED } from "@/lib/enterprise/exclusions";
+import { KIND_LABEL, LIST_EXCLUDED, entryKey } from "@/lib/enterprise/exclusions";
+import { EXCLUSION_KINDS, Exclusion, type ExclusionKind } from "@/lib/models/exclusion";
+import { editsIn, type FingerprintEdits } from "@/lib/search/lookalike-fingerprint";
 
-const lookalikeIn = (v: unknown): { domain: string; name: string; terms: string[] } | null => {
+const lookalikeIn = (v: unknown): { domain: string; name: string; terms: string[]; edits: FingerprintEdits; removed: string[] } | null => {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const domain = normalizeDomain(String(o.domain || ""));
   if (!domain) return null;
-  const terms = Array.isArray(o.terms) ? o.terms.map((t) => String(t || "").trim().slice(0, 80)).filter(Boolean).slice(0, 8) : [];
-  return { domain, name: String(o.name || "").trim().slice(0, 120), terms };
+  const terms = Array.isArray(o.terms) ? o.terms.map((t) => String(t || "").trim().slice(0, 80)).filter(Boolean).slice(0, 20) : [];
+  const removed = Array.isArray(o.removed) ? o.removed.map((d) => normalizeDomain(String(d || ""))).filter(Boolean).slice(0, 500) : [];
+  return { domain, name: String(o.name || "").trim().slice(0, 120), terms, edits: editsIn(o.edits), removed };
 };
 const peopleCapFor = async (companyId: string) => ((await isFreePlan(companyId)) ? FREE_LEADS_PER_COMPANY : MAX_LEADS_PER_COMPANY);
 
@@ -400,9 +403,15 @@ export async function GET(req: NextRequest) {
     if (facetOn) colClauses.push({ domain: { $in: passing.map((r) => r.domain) } });
     const facets = facetsExcludingSelf(projected.filter((r) => !r.excluded).map((r) => r.row), facetFilters);
     and.push(...colClauses);
-    if (filter === "fit" || filter === "strong") base.passed = true;
-    if (filter === "medium") { base.passed = { $ne: true }; and.push({ $or: [{ score: { $gte: 40 } }, { score: null }] }); }
-    if (filter === "low") { base.passed = { $ne: true }; base.score = { $lt: 40 }; }
+    const fits = filter === "fit" ? ["strong"] : filter.split(",").filter((x) => x === "strong" || x === "medium" || x === "low");
+    if (fits.length && fits.length < 3) {
+      const fitClause: Record<string, Array<Record<string, unknown>>> = {
+        strong: [{ passed: true }],
+        medium: [{ passed: { $ne: true }, score: { $gte: 40 } }, { passed: { $ne: true }, score: null }],
+        low: [{ passed: { $ne: true }, score: { $lt: 40 } }],
+      };
+      and.push({ $or: fits.flatMap((k) => fitClause[k]) });
+    }
     if (filter === "not_relevant") { base.passed = { $ne: true }; base.score = { $lt: 20 }; }
     if (filter === "review") base.score = null;
     if (filter === "excluded") base.excluded = { $in: LIST_EXCLUDED };
@@ -939,6 +948,30 @@ async function handlePost(req: NextRequest) {
     if (!r.ok) return bad(r.error || "Could not start the lead search.");
     runOnce(`build:${id}`, 3000, () => advance(id));
     return NextResponse.json({ ok: true, queued: r.queued, message: `Finding leads for ${r.queued.toLocaleString()} account${r.queued === 1 ? "" : "s"}. They appear here as they're found.` });
+  }
+
+  if (action === "exclude") {
+    const id = str(body.id, 80);
+    const run = await BuildRun.findOne({ id }).lean<RunDoc | null>();
+    if (!run || !canSee(m, run)) return bad("Build not found", 404);
+    const kind = str(body.kind, 20) as ExclusionKind;
+    if (!EXCLUSION_KINDS.includes(kind)) return bad("Choose where to add these companies.");
+    const domains = Array.from(new Set((Array.isArray(body.domains) ? body.domains : []).map((d) => normalizeDomain(String(d || ""))).filter(Boolean))).slice(0, 5000);
+    if (domains.length === 0) return bad("Select companies to exclude.");
+    const rows = await BuildAccount.find({ runId: id, domain: { $in: domains } }).select("domain name input.company_name").lean<Array<{ domain: string; name?: string; input?: { company_name?: string } }>>();
+    const nameOf = new Map(rows.map((r) => [r.domain, r.name || r.input?.company_name || ""]));
+    const ops = domains.map((domain) => {
+      const key = entryKey(domain)?.key || domain;
+      return { updateOne: { filter: { companyId: m.companyId, kind, key }, update: { $set: { domain, name: nameOf.get(domain) || "" }, $setOnInsert: { companyId: m.companyId, kind, key, addedBy: m.name || m.email } }, upsert: true } };
+    });
+    await Exclusion.bulkWrite(ops as Parameters<typeof Exclusion.bulkWrite>[0], { ordered: false });
+    const label = KIND_LABEL[kind];
+    const moved = await BuildAccount.updateMany({ runId: id, domain: { $in: domains }, addedToTal: { $ne: true } }, { $set: { excluded: label } });
+    const counted = await BuildAccount.countDocuments({ runId: id, excluded: { $in: LIST_EXCLUDED } });
+    await BuildRun.updateOne({ id }, { $set: { "counts.excluded": counted } });
+    const where = { customer: "Active customers", existing: "Existing domains", opportunity: "Active opportunities", dnc: "DNC", competitor: "Competitors", rejected: "Rejected companies" }[kind];
+    const n = domains.length;
+    return NextResponse.json({ ok: true, moved: moved.modifiedCount || 0, message: `${n.toLocaleString()} compan${n === 1 ? "y" : "ies"} added to ${where} and moved to Excluded.` });
   }
 
   if (action === "addToTal") {

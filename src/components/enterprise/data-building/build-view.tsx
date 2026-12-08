@@ -5,10 +5,11 @@ import { FREE_LEADS_PER_COMPANY, creditsLabel, scoringCredits } from "@/lib/ente
 import { PeoplePerCompany, peopleCap } from "@/components/enterprise/data-building/people-per-company";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { countriesFromProfile, titlesFromProfile } from "@/components/enterprise/data-building/build-wizard";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useFloating } from "@/components/enterprise/data-building/dropdown";
 import { createPortal } from "react-dom";
 import {
-  ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, Gauge, Loader2, RotateCw, Play, Search, Square, UserCog, Users, X,
+  ArrowLeft, Ban, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, Gauge, Loader2, RotateCw, Play, Search, Square, UserCog, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { CellLoading } from "@/components/enterprise/cell-loading";
@@ -329,6 +330,15 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     ctx.say(!!r?.ok, j.message || j.error || "Couldn't start scoring. Try again.");
     if (r?.ok) { setPicked(new Map()); onReopened(); }
   }
+  const [excluding, setExcluding] = useState(false);
+  async function exclude(kind: string) {
+    setExcluding(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "exclude", id, kind, domains: Array.from(picked.keys()) }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setExcluding(false);
+    ctx.say(!!r?.ok, j.message || j.error || "Couldn't exclude these companies. Try again.");
+    if (r?.ok) { setPicked(new Map()); onReopened(); }
+  }
   const leadsFound = run.counts.leadsFound || 0;
   const acctFiltered = !!debQ || !!fParam;
   const leadFiltered = Object.values(leadF).some(Boolean) || !!leadAfParam;
@@ -416,12 +426,13 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={filter === "leads" ? "Search leads, titles or accounts…" : "Search accounts or domains…"} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
           </label>
           {filter !== "leads" && showFit && (() => {
-            const fitVal = FIT_OPTIONS.some(([k]) => k === filter) ? filter : "all";
+            const fitVals = filter.split(",").filter((k) => k === "strong" || k === "medium" || k === "low");
             const count: Record<string, number | undefined> = { all: c?.all, strong: c?.fit, medium: c?.medium, low: c?.low };
             return (
-              <Dropdown variant="custom" value={fitVal} onChange={pick} ariaLabel="Fit" searchable={false}
+              <Dropdown variant="custom" value={fitVals.length ? fitVals.join(",") : "all"} onChange={pick} ariaLabel="Fit" searchable={false}
+                multi={{ values: fitVals, allValue: "all", onChange: (v) => pick(v.length ? v.join(",") : "all") }}
                 prefix={<span className="pr-1 font-normal text-slate-500 whitespace-nowrap">Fit:</span>}
-                className={cx("h-10 w-[200px] pl-3 rounded-xl text-[13px] font-semibold", fitVal !== "all" ? "!border-[#E9B8A3] !bg-[#FFFAF7] text-[#C94C1E]" : "")}
+                className={cx("h-10 w-[230px] pl-3 rounded-xl text-[13px] font-semibold", fitVals.length ? "!border-[#E9B8A3] !bg-[#FFFAF7] text-[#C94C1E]" : "")}
                 options={FIT_OPTIONS.map(([k, l]) => ({ value: k, label: l, count: count[k] ?? null }))} />
             );
           })()}
@@ -502,7 +513,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                   <FragmentRow key={a.domain}>
                     <tr className={cx("group border-b border-slate-100 align-middle", on ? "bg-[#FFFAF7]" : "hover:bg-slate-50")}>
                       <td className={cx("sticky left-0 z-[5] w-12 min-w-[48px] max-w-[48px] px-4 py-3", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")}>{can ? <Checkbox label={`Select ${a.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (on) n.delete(a.domain); else n.set(a.domain, a.leads.length); return n; })} /> : <span className="w-[18px] inline-block" />}</td>
-                      <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_var(--color-slate-200)]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><span className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px]">{a.name}</span><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} />{a.inTal && !DATA_BUILDING_ONLY && <span title="In Target List" className="inline-flex items-center h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">TAL</span>}{a.excluded && <span title={a.excluded} className="inline-flex items-center h-5 px-1.5 rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold shrink-0">Excluded</span>}</span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
+                      <td className={cx("sticky left-12 z-[5] px-4 py-3 shadow-[inset_-1px_0_0_var(--color-slate-200)]", on ? "bg-[#FFFAF7]" : "bg-white group-hover:bg-slate-50")} style={cw.colStyle("company")}><span className="flex items-center gap-3 min-w-0"><Logo domain={a.domain} name={a.name} size={32} rounded="rounded-lg" /><span className="min-w-0"><span className="flex items-center gap-1.5"><button type="button" onClick={() => ctx.openAccount({ domain: a.domain, projectId: run.projectId || "" })} title={`Open ${a.name}`} className="text-[14px] font-semibold text-slate-900 truncate max-w-[220px] text-left hover:text-[#C94C1E] hover:underline underline-offset-2">{a.name}</button><CompanyLinks linkedin={a.fields.company_linkedin_url?.value} domain={a.domain} name={a.name} />{a.inTal && !DATA_BUILDING_ONLY && <span title="In Target List" className="inline-flex items-center h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold shrink-0">TAL</span>}{a.excluded && <span title={a.excluded} className="inline-flex items-center h-5 px-1.5 rounded bg-rose-50 text-rose-600 text-[10.5px] font-bold shrink-0">Excluded</span>}</span>{a.source === "from_leads" && <span className="block text-[11.5px] text-slate-400">From your leads</span>}</span></span></td>
                       {showFit && <td className="px-4 py-3" style={cw.colStyle("fit")}><ScorePill n={a.score} reason={a.reason || ""} /></td>}
                       {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} k={f.key} domain={a.domain} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-4 py-3" style={cw.colStyle("people")}>
@@ -563,14 +574,15 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
       {leadForm && <LeadDetailsModal run={run} count={picked.size} free={!!companyCtx.plan.free} profile={companyCtx.profiles.find((p) => p.id === (run.forCompanyId || "own"))?.context} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
       {filter !== "leads" && picked.size > 0 && (
         <div className="sticky bottom-4 z-30 mt-5 flex justify-center" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-          <div role="toolbar" aria-label="Selected accounts" className="w-full max-w-[880px] flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-[0_10px_30px_rgba(15,23,42,0.12),0_1px_3px_rgba(15,23,42,0.06)]">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div role="toolbar" aria-label="Selected accounts" className="w-full max-w-[1240px] flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-[0_10px_30px_rgba(15,23,42,0.12),0_1px_3px_rgba(15,23,42,0.06)]">
+            <div className="flex items-center gap-3 shrink-0">
               <span className="h-9 min-w-9 px-2.5 rounded-xl bg-[#FEF3EE] text-[#C94C1E] text-[13.5px] font-bold grid place-items-center tabular-nums">{picked.size.toLocaleString()}</span>
               <span className="text-[13.5px] font-semibold text-slate-900 whitespace-nowrap">{picked.size === 1 ? "account" : "accounts"} selected</span>
               <span className="w-px h-5 bg-slate-200" />
               <button type="button" onClick={() => setPicked(new Map())} className="text-[13px] font-semibold text-slate-500 hover:text-[#C94C1E]">Clear</button>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+              <ExcludeMenu onPick={(kind) => void exclude(kind)} busy={excluding} />
               <EnrichCompanies actor={ctx.actor} label="Monitor signals" companies={Array.from(picked.keys()).map((d) => ({ domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} className="h-10 px-4 text-[13px]" />
               <WatchlistButton actor={ctx.actor} size="md" className="h-10 px-4 text-[13px] rounded-md" rows={Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} onDone={(text) => { setPicked(new Map()); ctx.say(true, text); }} />
               {DATA_BUILDING_ONLY && <Btn onClick={() => setAssign(Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d })))} icon={<UserCog size={15} />} className="h-10 px-4 text-[13px]">Assign</Btn>}
@@ -584,6 +596,51 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     </div>
     </RetryCell.Provider>
     </Filling.Provider>
+  );
+}
+
+const EXCLUDE_KINDS: Array<{ kind: string; label: string; hint: string }> = [
+  { kind: "customer", label: "Active customer", hint: "Already buys from you" },
+  { kind: "existing", label: "Existing domain", hint: "Already in your CRM or data" },
+  { kind: "opportunity", label: "Active opportunity", hint: "An open deal is in progress" },
+  { kind: "dnc", label: "DNC", hint: "Never contact this company" },
+  { kind: "competitor", label: "Competitor", hint: "Sells what you sell" },
+  { kind: "rejected", label: "Rejected company", hint: "Not a fit for your lists" },
+];
+
+function ExcludeMenu({ onPick, busy }: { onPick: (kind: string) => void; busy: boolean }) {
+  const [open, setOpen] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const style = useFloating(open, btn, 250, 360);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { const t = e.target as Node; if (btn.current?.contains(t) || menu.current?.contains(t)) return; setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+  return (
+    <>
+      <button ref={btn} type="button" disabled={busy} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-slate-200 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-60">
+        {busy ? <Loader2 size={15} className="animate-spin" /> : <Ban size={15} />}Add to excluded<ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && typeof document !== "undefined" && createPortal(
+        <div ref={menu} role="menu" aria-label="Add to excluded" style={style} className="overflow-y-auto rounded-xl border border-slate-300 bg-white p-1 shadow-[0_16px_40px_rgba(15,23,42,0.28)] ring-1 ring-black/5">
+          <p className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Exclude as</p>
+          {EXCLUDE_KINDS.map((k) => (
+            <button key={k.kind} type="button" role="menuitem" onClick={() => { setOpen(false); onPick(k.kind); }}
+              className="flex w-full flex-col items-start rounded-lg px-2.5 py-2 text-left hover:bg-slate-100 focus:bg-slate-100 focus:outline-none">
+              <span className="text-[13px] font-semibold text-slate-800">{k.label}</span>
+              <span className="text-[11.5px] text-slate-400">{k.hint}</span>
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 

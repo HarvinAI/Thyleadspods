@@ -1,6 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 
-export const EXCLUSION_KINDS = ["customer", "existing", "opportunity", "dnc", "competitor"] as const;
+export const EXCLUSION_KINDS = ["customer", "existing", "opportunity", "dnc", "competitor", "rejected"] as const;
 export type ExclusionKind = (typeof EXCLUSION_KINDS)[number];
 
 const ExclusionSchema = new Schema({

@@ -2,7 +2,7 @@
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Plus, ThumbsDown, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, fmtCompact, isAny, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
@@ -30,10 +30,12 @@ export type IcpDraft = {
   lookalike?: LookalikePick | null;
 };
 
-export type LookalikeCompany = { name: string; domain: string; industry: string; country: string; employees: number | null };
+export type LookalikeCompany = { name: string; domain: string; industry: string; country: string; employees: number | null; match?: number; reason?: string; verdict?: string };
+export type LookalikeEdits = { offerings?: string[]; terms?: string[]; avoid?: string[]; buyers?: string[] };
 export type LookalikePick = {
   name: string; domain: string; industry: string; country: string; employees: number | null; profile?: string; summary?: string;
   knownFor?: string; businessModel?: string; category?: string; subCategory?: string; terms?: string[]; similar?: LookalikeCompany[]; similarTotal?: number;
+  offerings?: string[]; buyers?: string[]; buyerType?: string; avoid?: string[]; source?: string; edits?: LookalikeEdits; removed?: string[];
 };
 const lookalikeReady = (l: LookalikePick | null | undefined) => !!l && (!!l.industry || !!l.similar?.length);
 
@@ -302,7 +304,132 @@ function CriterionRow({ label, onRemove, children, error, premium, price }: { la
 
 const fmtEmployees = (n: number | null) => (n == null ? "" : `${n.toLocaleString("en-US")} employees`);
 
-function LookalikeInput({ actor, value, onPick, invalid }: { actor: string; value: LookalikePick | null; onPick: (h: LookalikePick | null) => void; invalid?: boolean }) {
+const READING_STEPS = ["Reading the company's website", "Working out what it sells and who it sells to", "Searching the Harvin database", "Checking each match"];
+
+function ReadingSteps({ label }: { label?: string }) {
+  const [i, setI] = useState(0);
+  useEffect(() => { const t = setInterval(() => setI((x) => Math.min(x + 1, READING_STEPS.length - 1)), 3500); return () => clearInterval(t); }, []);
+  return (
+    <div className="py-1.5" role="status" aria-live="polite">
+      {label && <p className="text-[12.5px] font-medium text-slate-700 mb-1.5">{label}</p>}
+      <ol className="space-y-1">
+        {READING_STEPS.map((step, n) => (
+          <li key={step} className={cx("flex items-center gap-2 text-[12.5px]", n < i ? "text-slate-400" : n === i ? "text-slate-800 font-medium" : "text-slate-300")}>
+            <span className={cx("w-1.5 h-1.5 rounded-full", n < i ? "bg-emerald-500" : n === i ? "bg-[#C94C1E] animate-pulse" : "bg-slate-200")} />
+            {step}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+const SOURCE_LABEL: Record<string, string> = { website: "Read from its website", extension: "Read by the Harvin extension", database: "From the Harvin database" };
+
+function MatchPill({ n }: { n: number }) {
+  const tone = n >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : n >= 55 ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-slate-50 text-slate-600 border-slate-200";
+  return <span className={cx("shrink-0 text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded border", tone)}>{n}%</span>;
+}
+
+function ChipGroup({ label, hint, value, onChange, placeholder }: { label: string; hint: string; value: string[]; onChange: (v: string[]) => void; placeholder: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[12px] font-medium text-slate-700">{label}<span className="font-normal text-slate-400"> · {hint}</span></p>
+      <div className="mt-1"><TagInput value={value} onChange={onChange} options={[]} placeholder={placeholder} addLabel="Add" /></div>
+    </div>
+  );
+}
+
+const sameList = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+function LookalikeCard({ actor, value, onPick }: { actor: string; value: LookalikePick; onPick: (h: LookalikePick | null) => void }) {
+  const who = value.name || value.domain;
+  const [offerings, setOfferings] = useState<string[]>(value.offerings || []);
+  const [buyers, setBuyers] = useState<string[]>(value.buyers || []);
+  const [terms, setTerms] = useState<string[]>(value.terms || []);
+  const [avoid, setAvoid] = useState<string[]>(value.avoid || []);
+  const [removed, setRemoved] = useState<string[]>(value.removed || []);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const similar = (value.similar || []).filter((c) => !removed.includes(c.domain));
+  const dirty = !sameList(offerings, value.offerings) || !sameList(buyers, value.buyers) || !sameList(terms, value.terms) || !sameList(avoid, value.avoid) || !sameList(removed, value.removed || []);
+  const refresh = async () => {
+    setBusy(true); setErr("");
+    const edits: LookalikeEdits = { offerings, buyers, terms, avoid };
+    const r = await fetch("/api/data-building/lookalike", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, domain: value.domain, edits, removed }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) as { hit?: LookalikePick; error?: string } : {};
+    setBusy(false);
+    if (!r?.ok || !j.hit) { setErr(j.error || "Couldn't update the matches. Try again."); return; }
+    onPick({ ...value, ...j.hit, edits, removed });
+  };
+  const reject = (domain: string) => setRemoved((r) => (r.includes(domain) ? r : [...r, domain]));
+  const facts = [value.subCategory, value.businessModel, value.buyerType && value.buyerType !== "Unknown" ? value.buyerType : "", value.industry].filter(Boolean) as string[];
+  return (
+    <div className="rounded-md border border-slate-200 bg-white">
+      <div className="flex items-start justify-between gap-3 px-3 py-2.5">
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-medium text-slate-900 truncate">{who}{value.domain && <span className="font-normal text-slate-500"> · {value.domain}</span>}</p>
+          {value.knownFor && <p className="text-[12.5px] text-slate-700 mt-0.5">{value.knownFor}</p>}
+          {facts.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-1.5">
+              {facts.map((f) => <span key={f} className="text-[11.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{f}</span>)}
+            </div>
+          )}
+          {value.source && SOURCE_LABEL[value.source] && <p className="text-[11.5px] text-slate-400 mt-1.5">{SOURCE_LABEL[value.source]}</p>}
+          {!lookalikeReady(value) && <p className="text-[12.5px] text-rose-600 mt-1">Harvin couldn&apos;t find companies like {who}. Edit what it sells below, pick another company, or choose industries instead.</p>}
+        </div>
+        <button type="button" onClick={() => onPick(null)} aria-label="Change company" title="Change company" className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>
+      </div>
+      <div className="border-t border-slate-100 px-3 py-2.5">
+        <button type="button" onClick={() => setEditing((e) => !e)} className="text-[12.5px] font-medium text-[#C94C1E] hover:underline" aria-expanded={editing}>
+          {editing ? "Hide what Harvin matches on" : "Edit what Harvin matches on"}
+        </button>
+        {!editing && offerings.length > 0 && <p className="text-[12px] text-slate-500 mt-1 truncate">Matching on: {offerings.slice(0, 5).join(", ")}{buyers.length ? ` · for ${buyers.slice(0, 2).join(", ")}` : ""}</p>}
+        {editing && (
+          <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-3 mt-2">
+            <ChipGroup label="What it sells" hint="products and services" value={offerings} onChange={setOfferings} placeholder="Add a product or service" />
+            <ChipGroup label="Sells to" hint="kinds of customers" value={buyers} onChange={setBuyers} placeholder="Add a customer type" />
+            <ChipGroup label="Search terms" hint="words its competitors use" value={terms} onChange={setTerms} placeholder="Add a search term" />
+            <ChipGroup label="Not a match" hint="look similar but aren't" value={avoid} onChange={setAvoid} placeholder="e.g. staffing agency" />
+          </div>
+        )}
+        {(dirty || busy) && (
+          <div className="flex items-center gap-2 mt-2.5">
+            <button type="button" onClick={refresh} disabled={busy} className="h-8 px-3 rounded-md bg-[#C94C1E] text-white text-[12.5px] font-medium disabled:opacity-60">{busy ? "Updating matches…" : "Update matches"}</button>
+            {!busy && <button type="button" onClick={() => { setOfferings(value.offerings || []); setBuyers(value.buyers || []); setTerms(value.terms || []); setAvoid(value.avoid || []); setRemoved(value.removed || []); }} className="h-8 px-2 text-[12.5px] text-slate-500 hover:text-slate-800">Undo changes</button>}
+          </div>
+        )}
+        {err && <p className="text-[12.5px] text-rose-600 mt-1.5">{err}</p>}
+      </div>
+      {busy ? <div className="border-t border-slate-100 px-3 py-2.5"><ReadingSteps /></div> : similar.length > 0 && (
+        <div className="border-t border-slate-100 px-3 py-2.5">
+          <p className="text-[12px] font-medium text-slate-600">Companies like {who}{value.similarTotal && value.similarTotal > similar.length ? <span className="font-normal text-slate-400"> · about {value.similarTotal.toLocaleString("en-US")} found</span> : null}</p>
+          <ul className="mt-1.5 divide-y divide-slate-100">
+            {similar.slice(0, 12).map((c) => (
+              <li key={c.domain} className="group flex items-start gap-2.5 py-1.5 min-w-0">
+                {typeof c.match === "number" && <MatchPill n={c.match} />}
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12.5px] truncate" title={[c.name, c.domain, c.industry, c.country, fmtEmployees(c.employees)].filter(Boolean).join(" · ")}>
+                    <span className="text-slate-900 font-medium">{c.name || c.domain}</span>
+                    <span className="text-slate-400"> · {[c.domain, c.country, fmtEmployees(c.employees)].filter(Boolean).join(" · ")}</span>
+                  </p>
+                  {c.reason && <p className="text-[12px] text-slate-500 truncate" title={c.reason}>{c.reason}</p>}
+                </div>
+                <button type="button" onClick={() => reject(c.domain)} title="Not like this" aria-label={`${c.name || c.domain} is not like ${who}`}
+                  className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-slate-300 hover:bg-rose-50 hover:text-rose-600 opacity-60 group-hover:opacity-100"><ThumbsDown size={13} /></button>
+              </li>
+            ))}
+          </ul>
+          {removed.length > 0 && <p className="text-[12px] text-slate-500 mt-1.5">{removed.length} marked as not alike. Click Update matches so Harvin skips companies like {removed.length === 1 ? "it" : "them"}.</p>}
+          <p className="text-[12px] text-slate-500 mt-2">Harvin builds the list from companies like these, checks each one against {who} and ranks them by match.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LookalikeInput({ actor, value, onPick, invalid, seedDomain }: { actor: string; value: LookalikePick | null; onPick: (h: LookalikePick | null) => void; invalid?: boolean; seedDomain?: string }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<LookalikePick[]>([]);
   const [busy, setBusy] = useState(false);
@@ -329,54 +456,25 @@ function LookalikeInput({ actor, value, onPick, invalid }: { actor: string; valu
     }, 250);
     return () => { live = false; clearTimeout(t); };
   }, [q, actor]);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState("");
   const pick = async (h: LookalikePick) => {
-    setOpen(false); setReading(true);
+    setOpen(false); setReading(h.name || h.domain);
     const r = await fetch(`/api/data-building/lookalike?${new URLSearchParams({ actor, profileDomain: h.domain, profileName: h.domain ? "" : h.name })}`, { cache: "no-store" }).catch(() => null);
     const j = r?.ok ? await r.json().catch(() => ({})) as { hit?: LookalikePick } : {};
-    setReading(false);
+    setReading("");
     onPick(j.hit ? { ...h, ...j.hit, name: j.hit.name || h.name, industry: j.hit.industry || h.industry } : h);
     setQ(""); setHits([]);
   };
-  if (reading) return <p className="h-9 flex items-center text-[13px] text-slate-500">Reading what this company does and finding companies like it…</p>;
-  if (value) {
-    const who = value.name || value.domain;
-    const similar = value.similar || [];
-    const facts = [value.subCategory, value.businessModel].filter(Boolean);
-    return (
-      <div className="rounded-md border border-slate-200 bg-white">
-        <div className="flex items-start justify-between gap-3 px-3 py-2.5">
-          <div className="min-w-0">
-            <p className="text-[13.5px] font-medium text-slate-900 truncate">{who}{value.domain && <span className="font-normal text-slate-500"> · {value.domain}</span>}</p>
-            {value.knownFor && <p className="text-[12.5px] text-slate-700 mt-0.5">{value.knownFor}</p>}
-            {facts.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-1.5">
-                {value.subCategory && <span className="text-[11.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{value.subCategory}</span>}
-                {value.businessModel && <span className="text-[11.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{value.businessModel}</span>}
-                {value.industry && <span className="text-[11.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">{value.industry}</span>}
-              </div>
-            )}
-            {!lookalikeReady(value) && <p className="text-[12.5px] text-rose-600 mt-1">Harvin couldn&apos;t find companies like {who}. Pick another company or choose industries instead.</p>}
-          </div>
-          <button type="button" onClick={() => onPick(null)} aria-label="Change company" title="Change company" className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>
-        </div>
-        {similar.length > 0 && (
-          <div className="border-t border-slate-100 px-3 py-2.5">
-            <p className="text-[12px] font-medium text-slate-600">Companies like {who}{value.similarTotal && value.similarTotal > similar.length ? <span className="font-normal text-slate-400"> · {value.similarTotal.toLocaleString("en-US")} found</span> : null}</p>
-            <ul className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
-              {similar.slice(0, 10).map((c) => (
-                <li key={c.domain} className="min-w-0 text-[12.5px] truncate" title={[c.name, c.domain, c.industry, c.country, fmtEmployees(c.employees)].filter(Boolean).join(" · ")}>
-                  <span className="text-slate-900">{c.name || c.domain}</span>
-                  <span className="text-slate-400"> · {[c.country, fmtEmployees(c.employees)].filter(Boolean).join(" · ") || c.domain}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="text-[12px] text-slate-500 mt-2">Harvin builds this list from companies like these{value.profile ? ` and scores each one on how closely it matches ${who}` : ""}.</p>
-          </div>
-        )}
-      </div>
-    );
-  }
+  const seeded = useRef("");
+  useEffect(() => {
+    if (!seedDomain || value || seeded.current === seedDomain) return;
+    seeded.current = seedDomain;
+    const t = setTimeout(() => { void pick({ name: "", domain: seedDomain, industry: "", country: "", employees: null }); }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seedDomain, value]);
+  if (reading) return <ReadingSteps label={`Finding companies like ${reading}`} />;
+  if (value) return <LookalikeCard key={`${value.domain}:${(value.similar || []).map((c) => c.domain).join(",")}`} actor={actor} value={value} onPick={onPick} />;
   const term = q.trim();
   return (
     <div ref={ref} className="relative">
@@ -418,13 +516,14 @@ export function targetingErrors(d: IcpDraft): Record<string, string> {
   return e;
 }
 
-export default function IcpForm({ value, onChange, errors, profiles, onPickProfile, options, variant = "full", noCredits = false, actor = "" }: {
+export default function IcpForm({ value, onChange, errors, profiles, onPickProfile, options, variant = "full", noCredits = false, actor = "", lookalikeSeed = "" }: {
   value: IcpDraft; onChange: (v: IcpDraft) => void; errors: Record<string, string>;
   profiles?: Array<{ id: string; name: string }>; onPickProfile?: (id: string) => void;
   options?: { industries?: string[]; locations?: string[]; tech?: string[] }; variant?: "full" | "targeting";
   // Harvest Search (superadmin test page): same form, without credit prices or "charged per account" text.
   noCredits?: boolean;
   actor?: string;
+  lookalikeSeed?: string;
 }) {
   const set = <K extends keyof IcpDraft>(k: K, v: IcpDraft[K]) => onChange({ ...value, [k]: v });
   const merge = (a: string[] = [], b: string[]) => Array.from(new Set([...a, ...b]));
@@ -515,7 +614,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                     </div>
                     <div className={pane(usingLookalike)}>
                       {heading("Lookalike company", "Find companies like one you already know.", usingLookalike)}
-                      <LookalikeInput actor={actor} value={value.lookalike || null} invalid={!!errors.industries}
+                      <LookalikeInput actor={actor} value={value.lookalike || null} invalid={!!errors.industries} seedDomain={lookalikeSeed}
                         onPick={(h) => onChange(h ? { ...value, lookalike: h, industries: h.industry ? [h.industry] : [], customerProfile: h.profile || value.customerProfile } : { ...value, lookalike: null, industries: [], ...(fromLookalike ? { customerProfile: "" } : {}) })} />
                     </div>
                   </div>

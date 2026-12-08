@@ -21,7 +21,7 @@ const TABS = [
   { key: "opportunities", label: "Active opportunities", kind: "opportunity", empty: "Companies with an open opportunity are kept out of new lists and appear here automatically." },
   { key: "dnc", label: "DNC", kind: "dnc", empty: "Do Not Contact companies are never recommended or emailed." },
   { key: "competitors", label: "Competitors", kind: "competitor", empty: "Competitors are kept out of every list Harvin builds." },
-  { key: "rejected", label: "Rejected companies", kind: "", empty: "Companies you reject, archive or replace appear here, so you can see why a company isn't in your Target List." },
+  { key: "rejected", label: "Rejected companies", kind: "rejected", empty: "Companies you reject, archive or replace appear here, so you can see why a company isn't in your Target List." },
   { key: "rules", label: "Custom rules", kind: "", empty: "Rules exclude entire groups, such as companies with fewer than 10 employees or any .gov domain." },
 ] as const;
 

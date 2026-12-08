@@ -100,7 +100,7 @@ function Stepper({ steps, step, maxStep, locked, onGo, openFrom = Infinity }: { 
 }
 
 
-export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStarted }: { ctx: Ctx; journey: "enrich" | "generate"; fromRun?: string; onExit: () => void; onStarted: (id: string) => void }) {
+export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = "", onExit, onStarted }: { ctx: Ctx; journey: "enrich" | "generate"; fromRun?: string; lookalike?: string; onExit: () => void; onStarted: (id: string) => void }) {
   const [step, setStep] = useState(0);
   const [maxStep, setMaxStep] = useState(0);
   const [icp, setIcp] = useState<IcpDraft>(journey === "generate" ? { ...EMPTY_ICP, criteria: [] } : EMPTY_ICP);
@@ -419,7 +419,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", onExit, onStar
         )}
 
         {cur === "target" && (
-          <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} actor={ctx.actor} />
+          <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} actor={ctx.actor} lookalikeSeed={journey === "generate" ? lookalike : ""} />
         )}
 
         {cur === "pick" && runId && (journey === "generate"

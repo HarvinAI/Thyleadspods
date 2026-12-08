@@ -6,14 +6,16 @@ import { masterCompanies } from "@/lib/models/master-company";
 import { harvestDbConfigured } from "@/lib/harvest-db";
 import { harvinSearchConfigured, harvinSuggest } from "@/lib/search/harvin-search";
 import { escapeRegex } from "@/lib/search/harvest-criteria";
-import { findLookalikes, lookalikeTerms, suggestCompanies, understandCompany, type LookalikeCompany } from "@/lib/search/lookalike";
-import type { SiteFacts } from "@/lib/site-profile-core";
+import { findLookalikes, suggestCompanies, type LookalikeCompany } from "@/lib/search/lookalike";
+import { applyEdits, buildFingerprint, editsIn, type BuyerType, type Fingerprint, type FingerprintEdits } from "@/lib/search/lookalike-fingerprint";
+import { solrConfigured } from "@/lib/search/solr";
 
 export const dynamic = "force-dynamic";
 
 export type LookalikeHit = {
   name: string; domain: string; industry: string; country: string; employees: number | null; profile?: string; summary?: string;
   knownFor?: string; businessModel?: string; category?: string; subCategory?: string; terms?: string[]; similar?: LookalikeCompany[]; similarTotal?: number;
+  offerings?: string[]; buyers?: string[]; buyerType?: BuyerType; avoid?: string[]; source?: string; edits?: FingerprintEdits; removed?: string[];
 };
 
 type Row = { name?: string; domain?: string; industry?: string; employeesOnLinkedin?: number | null; hq?: { countryCode?: string } };
@@ -51,45 +53,40 @@ async function byName(q: string): Promise<LookalikeHit[]> {
   return rows.map(hitOf).sort((a, b) => (b.employees || 0) - (a.employees || 0)).slice(0, 8);
 }
 
-type ProfileRow = Row & { about?: string; specialties?: string[]; keywords?: { list?: string[] } };
-
 const clip = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, n).replace(/\s+\S*$/, "")}…`);
 
-function profileOf(r: ProfileRow, facts: SiteFacts | null = null): { profile: string; summary: string } {
-  const name = facts?.name || r.name || r.domain || "this company";
-  const about = clip((r.about || "").replace(/\s+/g, " ").trim(), 700);
-  const terms = Array.from(new Set([...(r.specialties || []), ...(r.keywords?.list || [])].map((x) => String(x || "").trim()).filter(Boolean))).slice(0, 15);
-  const known = (v: string | undefined) => (v && v !== "Unknown" ? v : "");
-  const summary = [known(facts?.knownFor) || about, known(facts?.businessModel) ? `Business model: ${facts!.businessModel}.` : "", terms.length ? `Focus: ${terms.join(", ")}.` : ""].filter(Boolean).join(" ");
+function profileOf(fp: Fingerprint): { profile: string; summary: string } {
+  const name = fp.name || fp.domain;
+  const known = (v: string) => (v && v !== "Unknown" ? v : "");
+  const summary = [fp.whatItDoes, fp.offerings.length ? `Offers: ${fp.offerings.join(", ")}.` : "", fp.buyers.length ? `Sells to: ${fp.buyers.join(", ")}.` : ""].filter(Boolean).join(" ");
   const profile = [
-    `Companies like ${name}${r.domain ? ` (${r.domain})` : ""}${r.industry ? `, in the ${r.industry} industry` : ""}.`,
-    known(facts?.knownFor) ? `${name} is known for: ${facts!.knownFor}` : "",
-    known(facts?.subCategory) ? `What it offers: ${facts!.subCategory}${known(facts?.category) ? ` (${facts!.category})` : ""}.` : "",
-    known(facts?.businessModel) ? `Business model: ${facts!.businessModel}.` : "",
-    about ? `What ${name} does: ${about}` : "",
-    terms.length ? `Its focus: ${terms.join(", ")}.` : "",
-    `Score each company on how closely its business, customers and offering match ${name}. Companies that only share the broad industry but do something different score low.`,
+    `Companies like ${name} (${fp.domain})${fp.industry ? `, in the ${fp.industry} industry` : ""}.`,
+    fp.whatItDoes ? `${name}: ${clip(fp.whatItDoes, 200)}` : "",
+    known(fp.subCategory) ? `Main offering: ${fp.subCategory}${known(fp.category) ? ` (${fp.category})` : ""}.` : "",
+    fp.offerings.length ? `Products and services: ${fp.offerings.join(", ")}.` : "",
+    fp.buyers.length ? `Sells to: ${fp.buyers.join(", ")}${fp.buyerType !== "Unknown" ? ` (${fp.buyerType})` : ""}.` : "",
+    known(fp.businessModel) ? `Business model: ${fp.businessModel}.` : "",
+    fp.avoid.length ? `Not a match: ${fp.avoid.join(", ")}.` : "",
+    `Score each company on how closely its offering and customers match ${name}. Companies that only share the broad industry but do something different score low.`,
   ].filter(Boolean).join(" ");
   return { profile, summary };
 }
 
-async function lookalikeProfile(domain: string, name: string): Promise<LookalikeHit | null> {
-  const MC = await masterCompanies();
-  const q = domain ? { domain } : { name };
-  const rows = await MC.find(q).select(`${FIELDS} about specialties keywords.list`).sort({ employeesOnLinkedin: -1 }).limit(5).maxTimeMS(5_000).lean<ProfileRow[]>();
-  const seedDomain = domain || rows[0]?.domain || "";
-  const facts = seedDomain ? await understandCompany(seedDomain).catch(() => null) : null;
-  const squash = (t: string | undefined) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const brand = squash(seedDomain.split(".")[0]);
-  const wanted = [squash(facts?.name), squash(name), brand].filter((x) => x.length >= 3);
-  const related = (x: ProfileRow) => { const n = squash(x.name); return !!n && wanted.some((w) => n.startsWith(w) || w.startsWith(n)); };
-  const r: ProfileRow | undefined = (name && rows.find((x) => x.name === name)) || rows.find((x) => related(x) && x.industry) || rows.find(related) || (wanted.length ? undefined : rows[0]);
-  if (!r && !facts) return null;
-  const base: ProfileRow = r || { name: facts?.name || "", domain: seedDomain };
-  const terms = lookalikeTerms(facts);
-  const found = seedDomain ? await findLookalikes({ domain: seedDomain, name: facts?.name || base.name, terms }, { limit: 12 }).catch(() => null) : null;
+async function companyIdOf(actor: string): Promise<string> {
+  const id = await sdrIdentity(actor, { allowHead: true }).catch(() => null);
+  return id?.companyId || "";
+}
+
+async function lookalikeProfile(actor: string, domain: string, name: string, edits: FingerprintEdits = {}, removed: string[] = []): Promise<LookalikeHit | null> {
+  let seedDomain = domain;
+  if (!seedDomain && name) seedDomain = (await byName(name).catch(() => []))[0]?.domain || "";
+  if (!seedDomain) return null;
+  const base = await buildFingerprint(seedDomain).catch(() => null);
+  if (!base) return null;
+  const fp = applyEdits(base, edits);
+  const found = await findLookalikes({ domain: seedDomain, name: fp.name, edits, removed }, { limit: 12, companyId: await companyIdOf(actor), fingerprint: base }).catch(() => null);
   const similar = found?.companies || [];
-  let industry = base.industry || "";
+  let industry = fp.industry;
   if (!industry && similar.length) {
     const tally = new Map<string, number>();
     for (const c of similar) if (c.industry) tally.set(c.industry, (tally.get(c.industry) || 0) + 1);
@@ -97,23 +94,39 @@ async function lookalikeProfile(domain: string, name: string): Promise<Lookalike
   }
   const known = (v: string | undefined) => (v && v !== "Unknown" ? v : undefined);
   return {
-    ...hitOf({ ...base, industry }), name: facts?.name || base.name || seedDomain, domain: seedDomain,
-    ...profileOf({ ...base, industry }, facts),
-    knownFor: known(facts?.knownFor), businessModel: known(facts?.businessModel), category: known(facts?.category), subCategory: known(facts?.subCategory),
-    terms, similar, similarTotal: found?.total || 0,
+    name: fp.name || seedDomain, domain: seedDomain, industry, country: fp.country, employees: fp.employees,
+    ...profileOf({ ...fp, industry }),
+    knownFor: known(fp.whatItDoes), businessModel: known(fp.businessModel), category: known(fp.category), subCategory: known(fp.subCategory),
+    terms: fp.terms, offerings: fp.offerings, buyers: fp.buyers, buyerType: fp.buyerType, avoid: fp.avoid, source: fp.source,
+    edits, removed, similar, similarTotal: found?.total || 0,
   };
+}
+
+async function allowedActor(actor: string): Promise<boolean> {
+  return !!(await sdrIdentity(actor, { allowHead: true }).catch(() => null)) || (await actorRole(actor)) === "superadmin";
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({})) as { actor?: string; domain?: string; edits?: unknown; removed?: unknown };
+  const actor = String(body.actor || "");
+  if (!(await allowedActor(actor))) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
+  if (!solrConfigured()) return NextResponse.json({ error: "The company database isn't connected." }, { status: 503 });
+  const domain = normalizeDomain(String(body.domain || ""));
+  if (!domain) return NextResponse.json({ error: "Pick a company first." }, { status: 400 });
+  const removed = Array.isArray(body.removed) ? body.removed.map((d) => normalizeDomain(String(d || ""))).filter(Boolean).slice(0, 500) : [];
+  const hit = await lookalikeProfile(actor, domain, "", editsIn(body.edits), removed).catch(() => null);
+  return hit ? NextResponse.json({ hit }) : NextResponse.json({ error: "Couldn't read that company." }, { status: 404 });
 }
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const actor = sp.get("actor") || "";
   const q = (sp.get("q") || "").trim().slice(0, 200);
-  const allowed = (await sdrIdentity(actor, { allowHead: true }).catch(() => null)) || (await actorRole(actor)) === "superadmin";
-  if (!allowed) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
+  if (!(await allowedActor(actor))) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   if (!harvestDbConfigured()) return NextResponse.json({ error: "The company database isn't connected." }, { status: 503 });
   const pd = normalizeDomain(sp.get("profileDomain") || ""), pn = (sp.get("profileName") || "").trim().slice(0, 200);
   if (pd || pn) {
-    const hit = await lookalikeProfile(pd, pn).catch(() => null);
+    const hit = await lookalikeProfile(actor, pd, pn).catch(() => null);
     return hit ? NextResponse.json({ hit }) : NextResponse.json({ error: "Couldn't read that company." }, { status: 404 });
   }
   if (q.length < 2) return NextResponse.json({ hits: [] });

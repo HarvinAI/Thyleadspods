@@ -25,6 +25,7 @@ import { LIST_EXCLUDED, loadExclusions } from "@/lib/enterprise/exclusions";
 import { detectTechnologies } from "@/lib/techscan";
 import { blitzCompany, blitzPerson, blitzReady } from "@/lib/enterprise/blitz";
 import { findLookalikes } from "@/lib/search/lookalike";
+import type { FingerprintEdits } from "@/lib/search/lookalike-fingerprint";
 import { criteriaFrom } from "@/lib/search/harvest-criteria";
 import { solrConfigured } from "@/lib/search/solr";
 import { countryName } from "@/lib/enterprise/countries";
@@ -86,7 +87,7 @@ type Icp = {
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
   storesMin?: number | null; storesMax?: number | null; categories?: string[]; leadLocations?: string[]; leadsPerAccount?: number; fallbacks?: Record<string, string[]>;
-  lookalike?: { domain: string; name?: string; terms?: string[] };
+  lookalike?: { domain: string; name?: string; terms?: string[]; edits?: FingerprintEdits; removed?: string[] };
 };
 
 export function roleGroups(titles: string[] | undefined): string {
@@ -824,24 +825,29 @@ async function continueDiscovery(run: Run, t: Task) {
   }
 }
 
+const LOOKALIKE_STEP = 200;
+
 async function lookalikeBatch(run: Run, t: Task, companyName: string) {
   const seed = lookalikeOf(run)!;
-  const state = (unpackState(run.discoverState) || {}) as { solrOffset?: number };
+  const state = (unpackState(run.discoverState) || {}) as { solrOffset?: number; task?: string; taken?: number };
   const offset = Number(state.solrOffset) || 0;
+  const taken = state.task === t.id ? Number(state.taken) || 0 : 0;
   const first = offset === 0 && (run.counts.discovered || 0) === 0;
   const room = await isFreePlan(run.companyId) ? Math.max(1, FREE_PLAN.discoverAccounts - (run.counts.discovered || 0)) : DISCOVER_BATCH;
-  const limit = Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : run.scoring ? CHUNK : DISCOVER_BATCH)));
+  const quota = Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : run.scoring ? CHUNK : DISCOVER_BATCH)));
+  const limit = run.scoring ? quota : Math.max(1, Math.min(LOOKALIKE_STEP, quota - taken));
   t.attempts += 1;
   let found: Awaited<ReturnType<typeof findLookalikes>>;
   try {
-    found = await findLookalikes(seed, { offset, limit, countries: criteriaFrom({ locations: withoutAny(run.icp.locations) }).countries, sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
+    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, countries: criteriaFrom({ locations: withoutAny(run.icp.locations) }).countries, sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
   } catch (e) {
     t.error = e instanceof Error ? e.message : String(e);
     if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`fresh: ${t.error}`); }
     return;
   }
   run.counts.searched = (run.counts.searched || 0) + found.companies.length;
-  run.discoverState = { solrOffset: offset + limit, via: found.via };
+  const nowTaken = taken + found.companies.length;
+  run.discoverState = { solrOffset: offset + found.companies.length, via: found.via, task: t.id, taken: nowTaken };
   run.discoverExhausted = found.companies.length < limit;
   run.discoverTotal = Math.max(run.discoverTotal || 0, found.total);
   await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: packState(run.discoverState), discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
@@ -849,7 +855,8 @@ async function lookalikeBatch(run: Run, t: Task, companyName: string) {
   const companies: LeadgenCompany[] = found.companies.map((c, i) => ({
     company_name: c.name, domain: c.domain, industry: c.industry || null, employee_count: c.employees,
     location: c.country ? countryName(c.country) : null, profile_estimated: true, company_linkedin: c.linkedin || null,
-    ...(run.scoring ? {} : { score: Math.max(1, 100 - Math.floor((offset + i) / 10)) }),
+    ...(run.scoring ? {} : { score: typeof c.match === "number" ? Math.max(1, c.match) : Math.max(1, 100 - Math.floor((offset + i) / 10)) }),
+    ...(c.reason ? { reason: c.reason } : {}),
   }));
   if (run.scoring) {
     const body = { ...icpBody(run, companyName), companies: companies.map((c) => ({ company_name: c.company_name, domain: c.domain })), min_score: MIN_SCORE, find_leads: false, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: leadsPerAccount(run.icp) } };
@@ -869,6 +876,12 @@ async function lookalikeBatch(run: Run, t: Task, companyName: string) {
   }
   t.status = "running"; t.startedAt = t.startedAt || new Date();
   await applyResults(run, t, [], companies);
+  if (!run.discoverExhausted && nowTaken < quota) {
+    t.status = "pending";
+    t.attempts = 0;
+    t.progress = `Found ${nowTaken.toLocaleString("en-US")} companies like the one you picked`;
+    return;
+  }
   await continueDiscovery(run, t);
   t.status = "done"; t.endedAt = new Date(); t.progress = "";
 }

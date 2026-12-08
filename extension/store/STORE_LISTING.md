@@ -1,8 +1,8 @@
-# Chrome Web Store listing: Harvin (v6.0.0)
+# Chrome Web Store listing: Harvin (v6.1.0)
 
-Use this copy when you upload `harvin-extension-6.0.0.zip` (built by `npm run build` in this folder, see ../README.md).
+Use this copy when you upload `harvin-extension-6.1.0.zip` (built by `npm run build` in this folder, see ../README.md).
 
-Upload only after the portal deploy that adds `/api/extension/auth` and `/api/extension/contact` is live; older portals answer those calls with 404.
+Upload only after the portal deploy that adds `/api/extension/auth`, `/api/extension/contact` and `/api/extension/lookalike` is live; older portals answer those calls with 404.
 
 ## Visibility
 
@@ -30,6 +30,7 @@ ON LINKEDIN
 ON ANY WEBSITE
 • The company behind the site: category, business model, app presence, stores and region
 • Its full tech stack, grouped by type, with logos
+• One click to find similar companies and start a list in Harvin
 
 FREE TO TRY
 • 10 lookups, 5 emails and 2 phone numbers without an account

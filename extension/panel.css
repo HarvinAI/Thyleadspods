@@ -323,3 +323,6 @@ a.tech-name:hover { color: var(--brand); text-decoration-color: var(--brand); }
 .co-links a { color: var(--muted); text-decoration: none; }
 .co-links a:hover { color: var(--brand); }
 .details .card .facts { margin-top: 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+
+.lookalike { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; }
+.lookalike-note { margin: 0; font-size: 12px; color: var(--muted); flex: 1; min-width: 160px; }

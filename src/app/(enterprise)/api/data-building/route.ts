@@ -1058,10 +1058,10 @@ async function handleGet(req: NextRequest) {
       opportunities: [...manual("opportunity"), ...opps.map((o, i) => ({ id: `o${i}`, domain: normalizeDomain(o.domain || ""), name: cleanCompanyName(o.company || "") || o.domain || "", source: `Opportunity · ${String(o.stage || "").replace(/_/g, " ")}`, note: "", at: iso(o.updatedAt), removable: false }))],
       dnc: [...fromProfile("dnc"), ...manual("dnc"), ...dnc.map((d) => ({ id: `w${d.projectId}|${d.domain}`, domain: d.domain, name: cleanCompanyName(d.company || "") || d.domain, source: d.dnc ? `Workspace DNC${me.head ? ` · ${ws.get(d.projectId) || ""}` : ""}` : "Junk", note: "", at: iso(d.updatedAt), removable: false }))],
       competitors: manual("competitor"),
-      rejected: recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).map((r) => ({
+      rejected: [...manual("rejected"), ...recs.filter((r) => universe.has(keyOf(r.projectId, r.domain))).map((r) => ({
         id: `${r.projectId}|${r.domain}`, projectId: r.projectId, domain: r.domain, name: cleanCompanyName(r.name || "") || r.domain, source: r.state === "rejected" ? "Rejected" : r.stateNote === "Replaced" ? "Replaced" : "Archived",
         note: r.stateNote || "", at: iso(r.updatedAt), removable: false, restorable: true, score: r.score ?? null,
-      })),
+      }))],
     };
     const counts: Record<string, number> = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length]));
     counts.rules = rules.length;
@@ -1445,7 +1445,7 @@ async function handlePost(req: NextRequest) {
     if (docs.size === 0) return bad(noDomain ? "Add company domains (e.g. acme.com), not names. The same name can belong to many companies." : "Add at least one company domain.");
     const ops = Array.from(docs.entries()).map(([key, d]) => ({ updateOne: { filter: { companyId: me.companyId, kind, key }, update: { $set: { domain: d.domain, name: d.name }, $setOnInsert: { companyId: me.companyId, kind, key, addedBy: me.name || me.email } }, upsert: true } }));
     const res = await Exclusion.bulkWrite(ops as Parameters<typeof Exclusion.bulkWrite>[0], { ordered: false });
-    const label = { customer: "Active customers", existing: "Existing domains", opportunity: "Active Opportunities", dnc: "Do Not Contact", competitor: "Competitors" }[kind];
+    const label = { customer: "Active customers", existing: "Existing domains", opportunity: "Active Opportunities", dnc: "Do Not Contact", competitor: "Competitors", rejected: "Rejected companies" }[kind];
     await logActivity(me, "dnc", `${plural(docs.size)} added to ${label}`, Array.from(docs.values()).slice(0, 3).map((d) => d.domain || d.name).join(", "));
     return NextResponse.json({ ok: true, added: res.upsertedCount || 0, message: `${plural(res.upsertedCount || 0)} added to ${label}.${docs.size - (res.upsertedCount || 0) ? ` ${docs.size - (res.upsertedCount || 0)} were already there.` : ""}${noDomain ? ` ${noDomain} line${noDomain === 1 ? "" : "s"} without a domain skipped.` : ""}` });
   }

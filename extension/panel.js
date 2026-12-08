@@ -583,6 +583,27 @@ function renderCompany(data) {
   body.append(...cols);
 }
 
+let lastScan = null;
+
+async function findSimilar() {
+  if (!lastScan?.domain) return;
+  if (!session.token) return askSignin('Sign in to Harvin to find similar companies.');
+  const btn = $('find-similar');
+  btn.disabled = true;
+  $('similar-note').textContent = 'Reading what this company sells…';
+  try {
+    await call('/api/extension/lookalike', { evidence: lastScan.evidence }, 60000);
+    await openPortal(`/data-building?mode=generate&lookalike=${encodeURIComponent(lastScan.domain)}`);
+    $('similar-note').textContent = 'Opened in Harvin. Review the matches there and start the list.';
+  } catch (e) {
+    if (e instanceof SignedOut) return handle(e);
+    $('similar-note').textContent = String(e?.message || 'Couldn\'t open similar companies.').split('|')[0];
+  } finally {
+    btn.disabled = false;
+  }
+}
+$('find-similar').addEventListener('click', findSimilar);
+
 async function scanSite(auto) {
   if (!session.token) return askSignin('Sign in to Harvin to look up companies and their tech stack.');
   const my = ++seq;
@@ -592,6 +613,7 @@ async function scanSite(auto) {
     const { tab, evidence } = await readTab();
     const res = await call('/api/extension/scan', { evidence });
     if (my !== seq) return;
+    lastScan = { domain: res.domain, evidence };
     current = { kind: 'result', tabId: tab.id, url: tab.url };
     renderCompany(res);
     show('result');

@@ -3,7 +3,7 @@
   "name": "Harvin: Contact & Company Lookup",
   "short_name": "Harvin",
   "description": "Find the email and phone number of anyone on LinkedIn, and see the company and tech stack behind any website.",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon16.png",
