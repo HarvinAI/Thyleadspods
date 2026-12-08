@@ -346,14 +346,14 @@ export function writeSession(key: string, value: unknown) {
   try { window.sessionStorage.setItem(key, JSON.stringify(value)); } catch { return; }
 }
 
-export function WlTitle({ name, count, starred, onStar }: { name: string; count: number; starred: boolean; onStar: () => void }) {
+export function WlTitle({ name, count, starred, onStar, noun }: { name: string; count: number; starred: boolean; onStar: () => void; noun?: [string, string] }) {
   return (
     <div className="flex items-center gap-3 min-w-0 flex-wrap">
       <button type="button" aria-label={starred ? "Unstar watchlist" : "Star watchlist"} onClick={onStar} className="w-9 h-9 grid place-items-center rounded-lg hover:bg-amber-50 shrink-0">
         <Star size={26} strokeWidth={1.8} className={starred ? "text-amber-400 fill-amber-400" : "text-amber-400"} />
       </button>
       <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight min-w-0 break-words">{name}</h1>
-      <span className="inline-flex items-center h-8 px-3 rounded-lg bg-slate-100 text-[13.5px] text-slate-600 whitespace-nowrap">{count.toLocaleString("en-US")} account{count === 1 ? "" : "s"}</span>
+      <span className="inline-flex items-center h-8 px-3 rounded-lg bg-slate-100 text-[13.5px] text-slate-600 whitespace-nowrap">{count.toLocaleString("en-US")} {count === 1 ? (noun?.[0] || "account") : (noun?.[1] || "accounts")}</span>
     </div>
   );
 }

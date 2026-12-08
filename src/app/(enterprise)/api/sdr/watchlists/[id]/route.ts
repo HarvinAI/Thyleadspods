@@ -8,8 +8,8 @@ import { DEMO_WATCHLISTS, DEMO_WL_ACCOUNTS, DEMO_WL_PROJECT, isDemoWatchlistId }
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { extraColsOf, extraValues, takenSlugs, type Col } from "@/lib/enterprise/export-columns";
 import {
-  countryOf, employeesNum, employeesOf, industryOf, inScope, iso, itemsOf, itemsUpdate, loadAccounts, mergeItems,
-  pageArgs, parseRef, pick, refOf, resolveRefs, wlName, type WlDoc, type WlItem,
+  CAPTURED_PREFIX, capturedOf, countryOf, employeesNum, employeesOf, industryOf, inScope, iso, itemsOf, itemsUpdate, listTypeOf, loadAccounts, mergeItems,
+  pageArgs, parseRef, pick, refOf, resolveRefs, wlCount, wlName, type CapturedItem, type WlDoc, type WlItem,
 } from "../shared";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +18,59 @@ const WL_ACCOUNT_COLS: Col[] = [
   { key: "company", label: "Account" }, { key: "domain", label: "Domain" }, { key: "industry", label: "Industry / Segment" }, { key: "country", label: "Country" },
   { key: "employees", label: "Employee Count" }, { key: "leads", label: "Total Leads" }, { key: "fit", label: "Fit Score" }, { key: "status", label: "Status" }, { key: "added", label: "Date Added" },
 ];
+
+type PersonRow = {
+  ref: string; name: string; headline: string; title: string; company: string; companyDomain: string; location: string;
+  linkedin: string; email: string; phone: string; photo: string; addedAt: string | null;
+};
+
+const str = (v: unknown) => String(v ?? "").trim();
+
+function personRow(c: CapturedItem, fallback: unknown): PersonRow {
+  const d = c.data || {};
+  return {
+    ref: CAPTURED_PREFIX + c.key, name: str(d.name) || "LinkedIn member", headline: str(d.headline), title: str(d.title), company: str(d.company),
+    companyDomain: str(d.companyDomain), location: str(d.location), linkedin: str(d.linkedin), email: str(d.email), phone: str(d.phone), photo: str(d.photo),
+    addedAt: iso(c.addedAt || fallback),
+  };
+}
+
+function capturedAccountRow(c: CapturedItem, fallback: unknown): { row: Row; raw: Record<string, unknown> } {
+  const d = c.data || {};
+  const industry = [str(d.category), str(d.subCategory)].filter((v) => v && v !== "Unknown").join(" / ");
+  const raw: Record<string, unknown> = {
+    Category: str(d.category), "Sub-category": str(d.subCategory), "Business model": str(d.businessModel), "App presence": str(d.appPresence),
+    "Offline stores": str(d.offlineStores), Region: str(d.region), "Known for": str(d.knownFor),
+    "Tech stack": Array.isArray(d.tech) ? (d.tech as unknown[]).map(str).filter(Boolean).join(", ") : "", Source: "Harvin AI extension",
+  };
+  return {
+    raw,
+    row: {
+      ref: CAPTURED_PREFIX + c.key, projectId: "", domain: c.key, company: str(d.name) || c.key, industry, country: str(d.region) === "Unknown" ? "" : str(d.region),
+      employees: "", employeesNum: 0, leads: 0,
+      fit: accountDemoScore({ mau: "", category: str(d.category), subCategory: str(d.subCategory), leadCount: 0 }),
+      status: "Not Started", addedAt: iso(c.addedAt || fallback),
+    },
+  };
+}
+
+function peopleResponse(w: WlDoc, me: { email: string }, sp: URLSearchParams) {
+  const rows = capturedOf(w).map((c) => personRow(c, w.createdAt));
+  const owner = (w.ownerEmail || w.createdBy || "").toLowerCase();
+  const watchlist = { id: String(w._id), name: wlName(w), description: w.description || "", starred: !!w.starred, count: rows.length, icp: null, mine: owner === me.email, createdAt: iso(w.createdAt), listType: "people" as const };
+  const companies = Array.from(new Set(rows.map((r) => r.company).filter(Boolean))).sort();
+  const q = (sp.get("q") || "").trim().toLowerCase();
+  const company = sp.get("company") || "";
+  let shown = rows.filter((r) => (!q || `${r.name} ${r.title} ${r.headline} ${r.company} ${r.location} ${r.email}`.toLowerCase().includes(q)) && (!company || r.company === company));
+  const sort = sp.get("sort") || "added";
+  const dir = sp.get("dir") === "asc" ? 1 : -1;
+  const key = (r: PersonRow): string | number => sort === "name" ? r.name.toLowerCase() : sort === "title" ? r.title.toLowerCase() : sort === "company" ? r.company.toLowerCase() : sort === "location" ? r.location.toLowerCase() : (r.addedAt ? new Date(r.addedAt).getTime() : 0);
+  shown = [...shown].sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * dir || a.name.localeCompare(b.name); });
+  const total = shown.length;
+  if (sp.get("all") === "1") return { demo: false, watchlist, total, rows: shown.slice(0, 5000), facets: { companies } };
+  const { page, limit } = pageArgs(sp);
+  return { demo: false, watchlist, total, page, limit, rows: shown.slice((page - 1) * limit, page * limit), facets: { companies } };
+}
 
 type Row = {
   ref: string; projectId: string; domain: string; company: string; industry: string; country: string;
@@ -65,7 +118,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!me) return NextResponse.json({ error: "Not an SDR" }, { status: 403 });
 
   let demo = false;
-  let meta: { id: string; name: string; description: string; starred: boolean; count: number; icp: unknown; mine: boolean; createdAt: string | null };
+  let meta: { id: string; name: string; description: string; starred: boolean; count: number; icp: unknown; mine: boolean; createdAt: string | null; listType?: "accounts" | "people" };
   let rows: Row[];
   const rawBy = new Map<string, Record<string, unknown>>();
   if (isDemoWatchlistId(id)) {
@@ -78,6 +131,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     await connectDB();
     const w = await Watchlist.findById(id).lean<WlDoc | null>().catch(() => null);
     if (!w || !inScope(w, me)) return NextResponse.json({ error: "Watchlist not found" }, { status: 404 });
+    if (listTypeOf(w) === "people") return NextResponse.json(peopleResponse(w, me, sp));
     const items = itemsOf(w, me);
     const accts = await loadAccounts(items);
     rows = [];
@@ -103,8 +157,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         addedAt: iso(it.addedAt || w.createdAt),
       });
     }
+    for (const c of capturedOf(w)) {
+      const { row, raw } = capturedAccountRow(c, w.createdAt);
+      rawBy.set(row.ref, raw);
+      rows.push(row);
+    }
     const owner = (w.ownerEmail || w.createdBy || "").toLowerCase();
-    meta = { id: String(w._id), name: wlName(w), description: w.description || "", starred: !!w.starred, count: rows.length, icp: w.icp || null, mine: owner === me.email, createdAt: iso(w.createdAt) };
+    meta = { id: String(w._id), name: wlName(w), description: w.description || "", starred: !!w.starred, count: rows.length, icp: w.icp || null, mine: owner === me.email, createdAt: iso(w.createdAt), listType: "accounts" };
   }
 
   const countries = Array.from(new Set(rows.map((r) => r.country).filter(Boolean))).sort();
@@ -162,6 +221,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const arr = (v: unknown) => (Array.isArray(v) ? v.map(String).map((s) => s.trim()).filter(Boolean) : []);
     set.icp = { categories: arr(body.icp.categories).slice(0, 20), titles: arr(body.icp.titles).slice(0, 100), refs: arr(body.icp.refs).filter((r) => { const p = parseRef(r); return !!p && me.projectIds.includes(p.projectId); }).slice(0, 5000), updatedAt: new Date() };
   }
+  if (Array.isArray(body.remove)) {
+    const drop = new Set(body.remove.map(String).filter((r: string) => r.startsWith(CAPTURED_PREFIX)).map((r: string) => r.slice(CAPTURED_PREFIX.length)));
+    if (drop.size) set.captured = capturedOf(w).filter((c) => !drop.has(c.key));
+  }
+  if (listTypeOf(w) === "people" && (Array.isArray(body.add) || Array.isArray(body.set))) return NextResponse.json({ error: "Add people from the Harvin AI extension on LinkedIn." }, { status: 400 });
   if (Array.isArray(body.add) || Array.isArray(body.remove) || Array.isArray(body.set)) {
     let mine: WlItem[] = itemsOf(w, me);
     if (Array.isArray(body.set)) {
@@ -183,7 +247,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (Object.keys(set).length === 0) return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
   await Watchlist.updateOne({ _id: id }, { $set: set });
   const fresh = await Watchlist.findById(id).lean<WlDoc | null>();
-  return NextResponse.json({ ok: true, count: fresh ? itemsOf(fresh, me).length : 0, name: fresh?.name, description: fresh?.description || "", starred: !!fresh?.starred });
+  return NextResponse.json({ ok: true, count: fresh ? wlCount(fresh, me) : 0, name: fresh?.name, description: fresh?.description || "", starred: !!fresh?.starred });
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

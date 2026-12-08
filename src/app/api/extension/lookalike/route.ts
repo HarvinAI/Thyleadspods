@@ -17,7 +17,7 @@ type Evidence = { url?: string; title?: string; meta?: Record<string, string>; h
 export async function POST(req: NextRequest) {
   const cors = extensionCors(req);
   const email = await extensionEmail(req);
-  if (!email) return NextResponse.json({ error: "Sign in to Harvin to find similar companies." }, { status: 401, headers: cors });
+  if (!email) return NextResponse.json({ error: "Sign in to Harvin AI to find similar companies." }, { status: 401, headers: cors });
   const allowed = (await actorIsStaff(email)) || !!(await enterpriseActor(email))?.companyId;
   if (!allowed) return NextResponse.json({ error: "This account can't build lists." }, { status: 403, headers: cors });
   const body = await req.json().catch(() => ({})) as { evidence?: Evidence };

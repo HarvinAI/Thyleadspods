@@ -1,6 +1,6 @@
-# Harvin Chrome extension
+# Harvin AI Chrome extension
 
-"Harvin: Contact & Company Lookup" opens as a Chrome side panel (full height, right side of the window; drag its
+"Harvin AI: Contact & Company Lookup" opens as a Chrome side panel (full height, right side of the window; drag its
 edge to make it wider). Click the Harvin icon in the toolbar to open it.
 
 - **LinkedIn profiles** (`linkedin.com/in/…`): shows the person (name, headline, current title and company,

@@ -18,7 +18,9 @@ type Row = {
   employees: string; employeesNum: number; leads: number; fit: number; status: "In Progress" | "Not Started"; addedAt: string | null;
   fields?: Record<string, string | number>;
 };
-type Meta = { id: string; name: string; description: string; starred: boolean; count: number; mine: boolean };
+type Meta = { id: string; name: string; description: string; starred: boolean; count: number; mine: boolean; listType?: "accounts" | "people" };
+
+const accountHref = (r: Row, id: string) => (r.projectId ? `/accounts/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}&from=${encodeURIComponent(`/watchlists/${id}`)}` : `https://${r.domain}`);
 
 const ALL_C = "All countries";
 const ALL_I = "All industries";
@@ -70,6 +72,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
       if (r.status === 404 || r.status === 403) { setNotFound(await readError(r, "Watchlist not found")); return; }
       if (!r.ok) throw new Error(await readError(r, "Couldn't load this watchlist. Try again."));
       const j = await r.json();
+      if (j.watchlist?.listType === "people") { router.replace(`/watchlists/${encodeURIComponent(id)}?type=people`); return; }
       setMeta(j.watchlist);
       setRows(j.rows || []);
       setTotal(Number(j.total) || 0);
@@ -80,7 +83,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
     } finally {
       setLoading(false);
     }
-  }, [actor, query, page, limit, toast]);
+  }, [actor, query, page, limit, toast, router, id]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { writeSession(selKey(id), Array.from(selected)); }, [id, selected]);
@@ -306,9 +309,10 @@ export default function WatchlistAccounts({ id }: { id: string }) {
                   <tr key={r.ref} className={cx("hover:bg-slate-50/70", on && "bg-[#FEF3EE]/50")}>
                     <td className="pl-5 pr-2 py-3"><Checkbox checked={on} onChange={() => toggleOne(r.ref)} label={`Select ${r.company}`} /></td>
                     <td className="px-3 py-3">
-                      <Link href={`/accounts/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}&from=${encodeURIComponent(`/watchlists/${id}`)}`} className="inline-flex items-center gap-3 min-w-0 max-w-[220px] group">
+                      <Link href={accountHref(r, id)} target={r.projectId ? undefined : "_blank"} rel={r.projectId ? undefined : "noopener noreferrer"} className="inline-flex items-center gap-3 min-w-0 max-w-[260px] group">
                         <Logo domain={r.domain} name={r.company} size={32} rounded="rounded-lg" />
                         <span className="font-semibold text-slate-900 truncate group-hover:text-[#C94C1E]">{r.company}</span>
+                        {!r.projectId && <span title="Saved from the Harvin AI extension" className="shrink-0 h-5 px-1.5 rounded-md bg-violet-50 text-violet-600 text-[10.5px] font-semibold leading-5">Extension</span>}
                       </Link>
                     </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.domain}</td>
@@ -323,7 +327,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{fmtDate(r.addedAt)}</td>
                     <td className="pr-4 py-3 text-right">
                       <Kebab items={[
-                        { label: "View account", icon: Eye, href: `/accounts/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}&from=${encodeURIComponent(`/watchlists/${id}`)}` },
+                        { label: r.projectId ? "View account" : "Open website", icon: Eye, href: accountHref(r, id) },
                         { label: "Remove from watchlist", icon: Trash2, danger: true, confirm: `Remove ${r.company} from this watchlist?`, onClick: () => void removeRow(r) },
                       ]} />
                     </td>

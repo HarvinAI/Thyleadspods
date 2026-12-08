@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   const allowed = tokenEmail
     ? (await actorIsStaff(tokenEmail)) || !!(await enterpriseActor(tokenEmail))?.companyId
     : await actorIsStaff(String(body.actor || "").toLowerCase().trim());
-  if (!allowed) return NextResponse.json({ error: tokenEmail ? "This account can't use the company lookup." : "This email isn't a Harvin team account." }, { status: 403, headers: cors(req) });
+  if (!allowed) return NextResponse.json({ error: tokenEmail ? "This account can't use the company lookup." : "This email isn't a Harvin AI team account." }, { status: 403, headers: cors(req) });
   if (!evidence?.url || !/^https?:/i.test(evidence.url)) return NextResponse.json({ error: "No page to scan." }, { status: 400, headers: cors(req) });
 
   const domain = normalizeScanDomain(evidence.url);

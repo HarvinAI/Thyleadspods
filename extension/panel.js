@@ -59,13 +59,13 @@ async function call(path, body, timeoutMs = 60000) {
     const json = await res.json().catch(() => ({}));
     if (res.status === 401 && session.token) throw new SignedOut(json.error || 'Signed out');
     if (json.trial) setTrial(json.trial);
-    if (json.needLogin) throw new NeedLogin(json.error || 'Sign in to Harvin to keep going.');
-    if (res.status === 404 && !json.error) throw new Error('Harvin is updating.|Try again in a minute.');
+    if (json.needLogin) throw new NeedLogin(json.error || 'Sign in to Harvin AI to keep going.');
+    if (res.status === 404 && !json.error) throw new Error('Harvin AI is updating.|Try again in a minute.');
     if (!res.ok) throw new Error(json.error || `The portal answered ${res.status}.`);
     return json;
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error('Harvin took too long to answer.|Try again in a moment.');
-    if (e instanceof TypeError) throw new Error('Couldn\'t reach Harvin.|Check your connection, then try again.');
+    if (e.name === 'AbortError') throw new Error('Harvin AI took too long to answer.|Try again in a moment.');
+    if (e instanceof TypeError) throw new Error('Couldn\'t reach Harvin AI.|Check your connection, then try again.');
     throw e;
   } finally {
     clearTimeout(timer);
@@ -227,7 +227,7 @@ function rowHtml(kind, st, cost, busy) {
     return `${blurred}<div class="r-actions"><button class="btn primary sm" data-reveal="${kind}">Reveal · Free (${n} left)</button></div>`;
   }
   if (!session.reveals) {
-    return `<div class="r-icon">${icon}</div><div class="r-body"><div class="r-label">${label}</div><div class="r-value dim">Needs a Harvin workspace account</div></div>`;
+    return `<div class="r-icon">${icon}</div><div class="r-body"><div class="r-label">${label}</div><div class="r-value dim">Needs a Harvin AI workspace account</div></div>`;
   }
   return `${blurred}<div class="r-actions"><button class="btn primary sm" data-reveal="${kind}">Reveal${cost ? ` · ${creditsText(cost)}` : ''}</button></div>`;
 }
@@ -271,7 +271,7 @@ async function doReveal(kinds, retry) {
       current.state.revealed = current.state.revealed || {};
       current.state.revealed[kind] = { status: r.status, value: r.value || '', flag: '' };
       if (session.token && typeof r.balance === 'number') setCredits({ balance: r.balance, freeReveals: current.state.wallet && current.state.wallet.freeReveals });
-      if (r.status === 'no_credits') $('contact-note').textContent = r.message || 'Your workspace is out of credits. Top up in Harvin to reveal more.';
+      if (r.status === 'no_credits') $('contact-note').textContent = r.message || 'Your workspace is out of credits. Top up in Harvin AI to reveal more.';
     } catch (e) {
       if (e instanceof SignedOut) return signOut(true);
       if (e instanceof NeedLogin) { delete busy[kind]; renderReveals(busy); return askSignin(e.message); }
@@ -380,7 +380,9 @@ function mergePerson(p, d) {
     companyUrl: (cur && cur.companyLinkedin) || p.companyUrl || '',
     location: p.location || d.location,
     photo: p.photo || d.photo,
+    companyDomain: (cur && cur.domain) || '',
   };
+  if (current.kind === 'contact') current.person = next;
   renderPerson(next);
   if (d.connections) $('p-meta').insertAdjacentHTML('beforeend', `<div class="meta-row">${ICONS.people}<span>${num(d.connections)} connections</span></div>`);
 }
@@ -390,7 +392,7 @@ async function loadDetails(p, profile, my) {
   try {
     const r = await call('/api/extension/contact', { action: 'details', profile });
     if (my !== seq) return;
-    if (!r.profile) { $('p-details').innerHTML = '<p class="note">Harvin has no more details on this person yet.</p>'; return; }
+    if (!r.profile) { $('p-details').innerHTML = '<p class="note">Harvin AI has no more details on this person yet.</p>'; return; }
     mergePerson(p, r.profile);
     renderDetails(r.profile);
   } catch (e) {
@@ -412,19 +414,21 @@ async function showContact(tab) {
   const my = ++seq;
   const slug = slugOf(tab.url);
   if (current.kind === 'contact' && current.slug === slug && !$('contact').classList.contains('hidden')) return;
-  loading('Reading this profile…', 'Checking what Harvin already has for this person');
+  loading('Reading this profile…', 'Checking what Harvin AI already has for this person');
   try {
     const p = await scrapeProfile(tab);
     if (my !== seq) return;
     const profile = { linkedin: p.url, name: p.name, title: p.title || p.headline, company: p.company, location: p.location };
-    current = { kind: 'contact', slug, key: `${slug}`, profile, state: { revealed: {}, costs: {} } };
+    current = { kind: 'contact', slug, key: `${slug}`, profile, person: p, state: { revealed: {}, costs: {} } };
+    $('wl-person-done').replaceChildren();
+    wlSaved('people', false);
     renderPerson(p);
     $('p-details').innerHTML = '';
     $('contact-note').textContent = '';
     renderReveals();
     show('contact');
     if (session.token && !session.reveals) {
-      $('contact-note').textContent = 'Email and phone reveals need a Harvin workspace account. Sign in with your workspace email to use them.';
+      $('contact-note').textContent = 'Email and phone reveals need a Harvin AI workspace account. Sign in with your workspace email to use them.';
       return loadDetails(p, profile, my);
     }
     const s = await call('/api/extension/contact', { action: 'lookup', profile });
@@ -450,9 +454,9 @@ function showIdle(title, sub, scanButton) {
 
 async function route(auto) {
   const tab = await activeTab();
-  if (!tab) return showIdle('Open a LinkedIn profile', 'Go to anyone\'s profile on LinkedIn and Harvin shows their email and phone number here.', false);
+  if (!tab) return showIdle('Open a LinkedIn profile', 'Go to anyone\'s profile on LinkedIn and Harvin AI shows their email and phone number here.', false);
   if (isProfile(tab.url)) return showContact(tab);
-  if (isLinkedIn(tab.url)) return showIdle('Open a LinkedIn profile', 'Open someone\'s profile (linkedin.com/in/…) and Harvin shows their email and phone number here.', false);
+  if (isLinkedIn(tab.url)) return showIdle('Open a LinkedIn profile', 'Open someone\'s profile (linkedin.com/in/…) and Harvin AI shows their email and phone number here.', false);
   if (current.kind === 'result' && current.tabId === tab.id && current.url === tab.url) return;
   if (session.token && /^https?:/.test(tab.url || '') && (await canReadSites())) return scanSite();
   if (auto === 'first' && session.token) return scanSite(true);
@@ -496,9 +500,9 @@ async function readTab() {
       },
     });
   } catch (e) {
-    throw new Error('Harvin can\'t read this page.|Chrome pages, the Web Store and some protected sites can\'t be read. On a normal website, press Look up this website and choose Allow.');
+    throw new Error('Harvin AI can\'t read this page.|Chrome pages, the Web Store and some protected sites can\'t be read. On a normal website, press Look up this website and choose Allow.');
   }
-  if (!hit || !hit.result || !/^https?:/.test(hit.result.url || '')) throw new Error('Open a website to look it up.|Harvin reads http and https pages.');
+  if (!hit || !hit.result || !/^https?:/.test(hit.result.url || '')) throw new Error('Open a website to look it up.|Harvin AI reads http and https pages.');
   return { tab, evidence: hit.result };
 }
 
@@ -587,14 +591,14 @@ let lastScan = null;
 
 async function findSimilar() {
   if (!lastScan?.domain) return;
-  if (!session.token) return askSignin('Sign in to Harvin to find similar companies.');
+  if (!session.token) return askSignin('Sign in to Harvin AI to find similar companies.');
   const btn = $('find-similar');
   btn.disabled = true;
   $('similar-note').textContent = 'Reading what this company sells…';
   try {
     await call('/api/extension/lookalike', { evidence: lastScan.evidence }, 60000);
     await openPortal(`/data-building?mode=generate&lookalike=${encodeURIComponent(lastScan.domain)}`);
-    $('similar-note').textContent = 'Opened in Harvin. Review the matches there and start the list.';
+    $('similar-note').textContent = 'Opened in Harvin AI. Review the matches there and start the list.';
   } catch (e) {
     if (e instanceof SignedOut) return handle(e);
     $('similar-note').textContent = String(e?.message || 'Couldn\'t open similar companies.').split('|')[0];
@@ -605,7 +609,7 @@ async function findSimilar() {
 $('find-similar').addEventListener('click', findSimilar);
 
 async function scanSite(auto) {
-  if (!session.token) return askSignin('Sign in to Harvin to look up companies and their tech stack.');
+  if (!session.token) return askSignin('Sign in to Harvin AI to look up companies and their tech stack.');
   const my = ++seq;
   clearTimeout(pollTimer);
   loading('Looking up this website…', 'Reading the company and its tech stack');
@@ -613,23 +617,183 @@ async function scanSite(auto) {
     const { tab, evidence } = await readTab();
     const res = await call('/api/extension/scan', { evidence });
     if (my !== seq) return;
-    lastScan = { domain: res.domain, evidence };
+    lastScan = { domain: res.domain, evidence, res };
     current = { kind: 'result', tabId: tab.id, url: tab.url };
+    $('wl-company-done').replaceChildren();
+    wlSaved('accounts', false);
     renderCompany(res);
     show('result');
   } catch (e) {
-    if (my === seq && auto && !(e instanceof SignedOut)) return showIdle('Look up this website', 'See the company behind this site and its tech stack. Harvin asks once for permission to read websites.', true);
+    if (my === seq && auto && !(e instanceof SignedOut)) return showIdle('Look up this website', 'See the company behind this site and its tech stack. Harvin AI asks once for permission to read websites.', true);
     if (my === seq) handle(e);
   }
 }
 $('scan-site').addEventListener('click', async () => {
-  if (!session.token) return askSignin('Sign in to Harvin to look up companies and their tech stack.');
+  if (!session.token) return askSignin('Sign in to Harvin AI to look up companies and their tech stack.');
   if (!(await canReadSites())) {
     const ok = await chrome.permissions.request({ origins: SITES }).catch(() => false);
-    if (!ok) return fail('Harvin needs permission to read websites.', 'Press Look up this website again and choose Allow.');
+    if (!ok) return fail('Harvin AI needs permission to read websites.', 'Press Look up this website again and choose Allow.');
   }
   scanSite();
 });
+
+let wl = null;
+
+function wlItem(type) {
+  if (type === 'accounts') {
+    const r = lastScan && lastScan.res;
+    if (!r) return null;
+    const f = r.facts || {};
+    const known = (v) => (v && v !== 'Unknown' ? v : '');
+    const tech = [];
+    for (const g of (r.tech && r.tech.groups) || []) for (const t of g.items || []) if (t.name) tech.push(t.name);
+    return {
+      label: f.name || r.domain,
+      item: {
+        domain: r.domain, name: f.name || '', knownFor: f.knownFor || '', category: known(f.category), subCategory: known(f.subCategory),
+        businessModel: known(f.businessModel), appPresence: known(f.appPresence), offlineStores: known(f.offlineStores), region: known(f.region), tech,
+      },
+    };
+  }
+  const p = current.kind === 'contact' && current.person;
+  if (!p) return null;
+  const rev = (current.state && current.state.revealed) || {};
+  const val = (k) => (rev[k] && rev[k].status === 'revealed' ? rev[k].value || '' : '');
+  return {
+    label: p.name || 'This person',
+    item: {
+      linkedin: p.url, name: p.name || '', headline: p.headline || '', title: p.title || '', company: p.company || '', companyDomain: p.companyDomain || '',
+      companyLinkedin: p.companyUrl || '', location: p.location || '', photo: p.photo || '', email: val('email'), phone: val('phone'),
+    },
+  };
+}
+
+function wlMsg(text, bad, openId) {
+  const el = $('wl-msg');
+  el.classList.toggle('bad', !!bad);
+  el.textContent = text || '';
+  if (openId) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Open in Harvin AI';
+    b.addEventListener('click', () => openWatchlist(openId, wl ? wl.type : 'accounts'));
+    el.append(' ', b);
+  }
+}
+
+function openWatchlist(id, type) {
+  return openPortal(`/watchlists/${encodeURIComponent(id)}${type === 'people' ? '?type=people' : ''}`);
+}
+
+function renderWl() {
+  const lists = wl.lists || [];
+  const noun = wl.type === 'people' ? ['person', 'people'] : ['account', 'accounts'];
+  $('wl-list').innerHTML = lists.length
+    ? lists.map((w, i) => `<button type="button" class="wl-item" data-wl="${i}"${wl.busy ? ' disabled' : ''}><span class="wl-item-text"><span class="wl-item-name">${esc(w.name)}</span><span class="wl-item-count">${num(w.count)} ${w.count === 1 ? noun[0] : noun[1]}</span></span>${wl.busy === w.id ? '<span class="mini-spin" style="color:var(--brand)"></span>' : `<span class="wl-item-state${w.has ? ' on' : ''}">${w.has ? '✓ Added' : 'Add'}</span>`}</button>`).join('')
+    : `<p class="sheet-empty">No ${wl.type === 'people' ? 'people' : 'account'} watchlists yet. Create one below.</p>`;
+  $('wl-create').disabled = !!wl.busy;
+}
+
+function wlSaved(type, on) {
+  const b = $(type === 'people' ? 'wl-person' : 'wl-company');
+  b.classList.toggle('saved', on);
+  b.lastChild.textContent = on ? 'Saved' : 'Add to watchlist';
+}
+
+function placeWl(type) {
+  const r = $(type === 'people' ? 'wl-person' : 'wl-company').getBoundingClientRect();
+  const box = document.querySelector('#wl-sheet .sheet');
+  const top = Math.max(8, Math.round(r.bottom + 6));
+  box.style.top = `${top}px`;
+  box.style.right = `${Math.max(8, Math.round(window.innerWidth - r.right))}px`;
+  box.style.maxHeight = `${Math.max(220, window.innerHeight - top - 12)}px`;
+}
+
+function closeWl() {
+  wl = null;
+  $('wl-sheet').classList.add('hidden');
+}
+
+async function openWatchlists(type) {
+  if (!session.token) return askSignin('Sign in to Harvin AI to save to watchlists.');
+  const got = wlItem(type);
+  if (!got) return;
+  const my = { type, label: got.label, item: got.item, lists: null, busy: '' };
+  wl = my;
+  $('wl-title').textContent = type === 'people' ? 'Add person to a watchlist' : 'Add company to a watchlist';
+  $('wl-sub').textContent = got.label;
+  $('wl-label').textContent = type === 'people' ? 'Your people watchlists' : 'Your account watchlists';
+  $('wl-name').value = '';
+  $('wl-name').placeholder = type === 'people' ? 'New people watchlist name' : 'New account watchlist name';
+  $('wl-create').disabled = false;
+  wlMsg('');
+  $('wl-list').innerHTML = '<p class="sheet-empty"><span class="mini-spin" style="display:inline-block;color:var(--brand)"></span></p>';
+  $('wl-sheet').classList.remove('hidden');
+  placeWl(type);
+  try {
+    const r = await call('/api/extension/watchlists', { action: 'list', type, item: got.item }, 20000);
+    if (wl !== my) return;
+    my.lists = r.watchlists || [];
+    renderWl();
+    if (!my.lists.length) $('wl-name').focus();
+  } catch (e) {
+    if (e instanceof SignedOut) { closeWl(); return signOut(true); }
+    if (wl !== my) return;
+    $('wl-list').innerHTML = '';
+    wlMsg(splitMsg(e).message, true);
+  }
+}
+
+async function wlAdd(target) {
+  const my = wl;
+  if (!my || my.busy) return;
+  my.busy = target.id || 'new';
+  wlMsg('');
+  if (my.lists) renderWl();
+  try {
+    const r = await call('/api/extension/watchlists', { action: 'add', type: my.type, item: my.item, ...target }, 20000);
+    if (wl !== my) return;
+    my.lists = my.lists || [];
+    let w = my.lists.find((x) => x.id === r.id);
+    if (!w) { w = { id: r.id, name: r.name, count: r.count, has: true }; my.lists.unshift(w); }
+    else { w.count = r.count; w.has = true; }
+    if (r.created) $('wl-name').value = '';
+    wlMsg(`${r.updated ? 'Updated in' : r.created ? 'Created' : 'Added to'} ${r.name}.`, false, r.id);
+    const done = $(my.type === 'people' ? 'wl-person-done' : 'wl-company-done');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Open';
+    b.addEventListener('click', () => openWatchlist(r.id, my.type));
+    done.replaceChildren(`Saved to ${r.name} · `, b);
+    wlSaved(my.type, true);
+  } catch (e) {
+    if (e instanceof SignedOut) { closeWl(); return signOut(true); }
+    if (wl === my) wlMsg(splitMsg(e).message, true);
+  } finally {
+    my.busy = '';
+    if (wl === my && my.lists) renderWl();
+  }
+}
+
+$('wl-company').addEventListener('click', () => openWatchlists('accounts'));
+$('wl-person').addEventListener('click', () => openWatchlists('people'));
+$('wl-close').addEventListener('click', closeWl);
+$('wl-sheet').addEventListener('click', (e) => {
+  if (e.target === $('wl-sheet')) return closeWl();
+  const row = e.target.closest('[data-wl]');
+  if (!row || !wl || !wl.lists) return;
+  const w = wl.lists[Number(row.getAttribute('data-wl'))];
+  if (w) void wlAdd({ id: w.id });
+});
+$('wl-new').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('wl-name').value.trim();
+  if (!name) { wlMsg('Enter a name for the new watchlist.', true); return $('wl-name').focus(); }
+  void wlAdd({ name });
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wl) closeWl(); });
+window.addEventListener('resize', () => { if (wl) placeWl(wl.type); });
+document.querySelector('.main').addEventListener('scroll', () => { if (wl) closeWl(); }, { passive: true });
 
 function signinError(text) {
   $('signin-error').textContent = text || '';
@@ -709,6 +873,7 @@ function signedIn() {
 
 let routeTimer = null;
 function reroute() {
+  closeWl();
   clearTimeout(routeTimer);
   routeTimer = setTimeout(() => route(), 350);
 }

@@ -49,12 +49,12 @@ const counted = (status: string) => status === "revealed" || status === "pending
 
 async function guest(req: NextRequest, headers: Record<string, string>, body: { action?: string; kind?: string; retry?: boolean }, input: RevealInput, key: string) {
   const device = trialDevice(req);
-  if (!device) return NextResponse.json({ error: "Sign in to Harvin to look people up.", needLogin: true }, { status: 401, headers });
+  if (!device) return NextResponse.json({ error: "Sign in to Harvin AI to look people up.", needLogin: true }, { status: 401, headers });
   const costs = { email: costOf("email"), phone: costOf("phone") };
 
   if (body.action === "details") {
     const usage = await trialUsage(device);
-    if (!usage.searchKeys.includes(key)) return NextResponse.json({ error: "Sign in to Harvin to see this profile.", needLogin: true, trial: trialSummary(usage) }, { status: 402, headers });
+    if (!usage.searchKeys.includes(key)) return NextResponse.json({ error: "Sign in to Harvin AI to see this profile.", needLogin: true, trial: trialSummary(usage) }, { status: 402, headers });
     return details(input, key, headers);
   }
 
@@ -63,7 +63,7 @@ async function guest(req: NextRequest, headers: Record<string, string>, body: { 
     const bucket = kind === "phone" ? "phones" : "emails";
     const taken = await takeTrial(req, device, bucket, key);
     if (taken === "exhausted") {
-      return NextResponse.json({ error: `You've used your free ${kind === "phone" ? "phone numbers" : "emails"}. Sign in to Harvin to keep revealing.`, needLogin: true, trial: trialSummary(await trialUsage(device)) }, { status: 402, headers });
+      return NextResponse.json({ error: `You've used your free ${kind === "phone" ? "phone numbers" : "emails"}. Sign in to Harvin AI to keep revealing.`, needLogin: true, trial: trialSummary(await trialUsage(device)) }, { status: 402, headers });
     }
     await ensureTrialWallet();
     const result = await reveal({ companyId: TRIAL_COMPANY, actor: `device:${device}`, kind, input, retry: body.retry === true, via: "pipecorn" });
@@ -74,7 +74,7 @@ async function guest(req: NextRequest, headers: Record<string, string>, body: { 
   const taken = await takeTrial(req, device, "searches", key);
   const usage = await trialUsage(device);
   if (taken === "exhausted") {
-    return NextResponse.json({ error: "You've used your 10 free lookups. Sign in to Harvin to keep going.", needLogin: true, trial: trialSummary(usage) }, { status: 402, headers });
+    return NextResponse.json({ error: "You've used your 10 free lookups. Sign in to Harvin AI to keep going.", needLogin: true, trial: trialSummary(usage) }, { status: 402, headers });
   }
   const rows = await revealedFor(TRIAL_COMPANY, [key]);
   for (const r of rows) {
@@ -103,12 +103,12 @@ export async function POST(req: NextRequest) {
 
   const authed = !!(req.headers.get("authorization") || "").trim();
   const email = authed ? await extensionEmail(req) : "";
-  if (authed && !email) return NextResponse.json({ error: "Your Harvin sign-in expired. Sign in again." }, { status: 401, headers });
+  if (authed && !email) return NextResponse.json({ error: "Your Harvin AI sign-in expired. Sign in again." }, { status: 401, headers });
   if (!email) return guest(req, headers, body, input, key);
   if (body.action === "details") return details(input, key, headers);
 
   const me = await enterpriseActor(email);
-  if (!me?.companyId) return NextResponse.json({ error: "Email and phone reveals need a Harvin workspace account." }, { status: 403, headers });
+  if (!me?.companyId) return NextResponse.json({ error: "Email and phone reveals need a Harvin AI workspace account." }, { status: 403, headers });
 
   if (body.action === "reveal") {
     const kind: RevealKind = body.kind === "phone" ? "phone" : "email";

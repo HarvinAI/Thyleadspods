@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Harvin: Contact & Company Lookup",
-  "short_name": "Harvin",
+  "name": "Harvin AI: Contact & Company Lookup",
+  "short_name": "Harvin AI",
   "description": "Find the email and phone number of anyone on LinkedIn, and see the company and tech stack behind any website.",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon16.png",
@@ -15,7 +15,7 @@
       "16": "icons/icon16.png",
       "48": "icons/icon48.png"
     },
-    "default_title": "Open Harvin"
+    "default_title": "Open Harvin AI"
   },
   "background": {
     "service_worker": "background.js"

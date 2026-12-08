@@ -16,9 +16,33 @@ export type WlDoc = {
   starred?: boolean;
   items?: WlItem[];
   icp?: { categories?: string[]; titles?: string[]; refs?: string[] } | null;
+  listType?: string;
+  captured?: CapturedItem[];
   createdAt?: Date;
   updatedAt?: Date;
 };
+
+export type WlType = "accounts" | "people";
+export type CapturedItem = { key: string; addedAt?: Date | string | null; data?: Record<string, unknown> };
+
+export const CAPTURED_PREFIX = "ext|";
+
+export function listTypeOf(w: WlDoc): WlType {
+  return w.listType === "people" ? "people" : "accounts";
+}
+
+export function capturedOf(w: WlDoc): CapturedItem[] {
+  return (w.captured || []).filter((c) => c && c.key);
+}
+
+export function wlCount(w: WlDoc, me: SdrIdentity): number {
+  const captured = capturedOf(w).length;
+  return listTypeOf(w) === "people" ? captured : itemsOf(w, me).length + captured;
+}
+
+export function parseType(v: unknown): WlType | "" {
+  return v === "people" ? "people" : v === "accounts" ? "accounts" : "";
+}
 
 export type PaDoc = {
   projectId: string; domain: string; acctKey?: string; company?: string; extras?: Record<string, unknown>;

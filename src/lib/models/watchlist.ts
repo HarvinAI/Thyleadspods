@@ -15,6 +15,8 @@ const WatchlistSchema = new Schema({
   starred: { type: Boolean, default: false },
   items: { type: [new Schema({ projectId: String, acctKey: String, addedAt: Date }, { _id: false })], default: [] },
   icp: { type: Schema.Types.Mixed, default: null },
+  listType: { type: String, default: "accounts" },
+  captured: { type: [new Schema({ key: String, addedAt: Date, data: { type: Schema.Types.Mixed, default: {} } }, { _id: false })], default: [] },
 }, { timestamps: true });
 
 WatchlistSchema.index({ projectId: 1, createdAt: -1 });

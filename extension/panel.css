@@ -326,3 +326,46 @@ a.tech-name:hover { color: var(--brand); text-decoration-color: var(--brand); }
 
 .lookalike { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; }
 .lookalike-note { margin: 0; font-size: 12px; color: var(--muted); flex: 1; min-width: 160px; }
+
+.company-text, .person-text { flex: 1; }
+.wl-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; align-self: flex-start; white-space: nowrap; margin-left: auto; }
+.wl-btn.saved { color: var(--ink); }
+.wl-btn.saved svg { color: #16A34A; }
+body.dark .wl-btn.saved svg { color: #4ADE80; }
+.wl-done { font-size: 12px; color: var(--muted); margin: 8px 0 2px; }
+.wl-done:empty { display: none; }
+.wl-done button { font: inherit; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; }
+.wl-done button:hover { text-decoration: underline; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: transparent; }
+.sheet-backdrop.hidden { display: none; }
+.sheet { position: absolute; top: 60px; right: 12px; width: min(300px, calc(100vw - 24px)); max-height: calc(100vh - 80px); display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06); overflow: hidden; transform-origin: top right; animation: drop-down .14s ease-out; }
+body.dark .sheet { box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3); }
+@keyframes drop-down { from { transform: translateY(-4px) scale(.985); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 12px 10px 10px 14px; border-bottom: 1px solid var(--line); }
+.sheet-text { min-width: 0; }
+.sheet-title { font-size: 13.5px; font-weight: 650; color: var(--ink); }
+.sheet-sub { font-size: 12px; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-head .icon-btn { width: 26px; height: 26px; border-color: transparent; background: transparent; }
+.sheet-head .icon-btn:hover { background: var(--hover); border-color: transparent; }
+.sheet-label { font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); padding: 10px 14px 4px; }
+.sheet-list { overflow-y: auto; padding: 0 6px 6px; min-height: 40px; }
+.wl-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; background: none; border: 0; border-radius: 8px; text-align: left; cursor: pointer; font: inherit; color: var(--ink-2); }
+.wl-item:hover { background: var(--hover); }
+.wl-item[disabled] { cursor: default; }
+.wl-item-text { flex: 1; min-width: 0; }
+.wl-item-name { display: block; font-size: 13px; font-weight: 550; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-item-count { display: block; font-size: 11.5px; color: var(--muted); }
+.wl-item-state { font-size: 12px; font-weight: 500; color: var(--faint); white-space: nowrap; }
+.wl-item:hover .wl-item-state:not(.on) { color: var(--ink); }
+.wl-item-state.on { color: var(--muted); }
+.wl-item-state.on::first-letter { color: #16A34A; }
+body.dark .wl-item-state.on::first-letter { color: #4ADE80; }
+.sheet-empty { padding: 12px 8px; font-size: 12.5px; color: var(--muted); text-align: center; }
+.sheet-new { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--sunken); }
+.sheet-new input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--ink); font: inherit; font-size: 12.5px; }
+.sheet-new input:focus { outline: none; border-color: var(--line-strong); }
+.sheet-new .btn { height: 30px; padding: 0 12px; }
+.sheet-msg { font-size: 12px; padding: 0 14px 10px; color: var(--muted); background: var(--sunken); }
+.sheet-msg:empty { display: none; }
+.sheet-msg.bad { color: var(--bad); }
+.sheet-msg button { font: inherit; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

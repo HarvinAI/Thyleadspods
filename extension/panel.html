@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Harvin</title>
+  <title>Harvin AI</title>
   <link rel="stylesheet" href="panel.css" />
 </head>
 <body>
   <header class="header">
     <div class="brand">
       <img src="icons/icon48.png" alt="" class="brand-logo" />
-      <span class="brand-name">Harvin</span>
+      <span class="brand-name">Harvin AI</span>
     </div>
     <div class="header-actions">
       <span class="credits hidden" id="credits" title="Credits left for your workspace"></span>
@@ -48,7 +48,7 @@
     <section class="pane hidden" id="signin">
       <div class="hero">
         <img src="icons/icon128.png" alt="" class="hero-logo" />
-        <p class="title">Sign in to Harvin</p>
+        <p class="title">Sign in to Harvin AI</p>
         <p class="reason hidden" id="signin-reason"></p>
         <p class="sub">Find emails and phone numbers on LinkedIn, and see the company behind any website.</p>
       </div>
@@ -56,16 +56,16 @@
         <button id="signin-back" class="btn ghost hidden">Not now</button>
         <button id="signin-btn" class="btn primary big">
           <img src="icons/icon48.png" alt="" class="btn-logo" />
-          Sign in with Harvin
+          Sign in with Harvin AI
         </button>
-        <p class="hint">Opens the Harvin login in a new tab. Use Google, Microsoft or your email and password, just like the Harvin app.</p>
-        <p class="hint">New to Harvin? <button id="signup-link" class="link-btn">Create a free account</button></p>
+        <p class="hint">Opens the Harvin AI login in a new tab. Use Google, Microsoft or your email and password, just like the Harvin AI app.</p>
+        <p class="hint">New to Harvin AI? <button id="signup-link" class="link-btn">Create a free account</button></p>
       </div>
       <div id="signin-wait" class="stack-form hidden">
         <div class="wait">
           <span class="mini-spin"></span>
           <div>
-            <p class="wait-title">Finish signing in in the Harvin tab</p>
+            <p class="wait-title">Finish signing in in the Harvin AI tab</p>
             <p class="hint">This panel connects on its own once you're in.</p>
           </div>
         </div>
@@ -84,8 +84,10 @@
           <p class="person-name" id="p-name"></p>
           <p class="person-headline" id="p-headline"></p>
         </div>
+        <button id="wl-person" class="btn ghost sm wl-btn" title="Add to watchlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-4.5L5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/></svg>Add to watchlist</button>
       </div>
       <div class="meta" id="p-meta"></div>
+      <p class="wl-done" id="wl-person-done"></p>
 
       <div class="card">
         <div class="card-head">
@@ -105,7 +107,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
         </div>
         <p class="title" id="idle-title">Open a LinkedIn profile</p>
-        <p class="sub" id="idle-sub">Go to anyone's profile on LinkedIn and Harvin shows their email and phone number here.</p>
+        <p class="sub" id="idle-sub">Go to anyone's profile on LinkedIn and Harvin AI shows their email and phone number here.</p>
         <button id="scan-site" class="btn ghost hidden">Look up this website</button>
       </div>
     </section>
@@ -117,12 +119,14 @@
           <p class="company-name" id="c-name"></p>
           <a class="company-domain" id="c-domain" target="_blank" rel="noopener"></a>
         </div>
+        <button id="wl-company" class="btn ghost sm wl-btn" title="Add to watchlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-4.5L5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/></svg>Add to watchlist</button>
       </div>
       <p class="known" id="c-known"></p>
       <div class="facts" id="facts"></div>
+      <p class="wl-done" id="wl-company-done"></p>
       <div class="lookalike">
         <button id="find-similar" class="btn primary sm">Find similar companies</button>
-        <p class="lookalike-note" id="similar-note">Opens a new list in Harvin with companies like this one.</p>
+        <p class="lookalike-note" id="similar-note">Opens a new list in Harvin AI with companies like this one.</p>
       </div>
       <div class="stack">
         <div class="stack-head">
@@ -133,6 +137,27 @@
       </div>
     </section>
   </main>
+
+  <div class="sheet-backdrop hidden" id="wl-sheet">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wl-title">
+      <div class="sheet-head">
+        <div class="sheet-text">
+          <p class="sheet-title" id="wl-title">Add to watchlist</p>
+          <p class="sheet-sub" id="wl-sub"></p>
+        </div>
+        <button class="icon-btn" id="wl-close" title="Close" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="sheet-label" id="wl-label">Your watchlists</p>
+      <div class="sheet-list" id="wl-list"></div>
+      <form class="sheet-new" id="wl-new">
+        <input id="wl-name" maxlength="120" autocomplete="off" placeholder="New watchlist name" aria-label="New watchlist name" />
+        <button class="btn primary sm" type="submit" id="wl-create">Create</button>
+      </form>
+      <p class="sheet-msg" id="wl-msg"></p>
+    </div>
+  </div>
 
   <footer class="footer">
     <span id="who"></span>

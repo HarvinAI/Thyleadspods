@@ -2,15 +2,15 @@
 
 import { peekJson, rememberJson } from "@/lib/client-swr";
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Building2, Copy, ExternalLink, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Building2, Copy, ExternalLink, Loader2, Pencil, Plus, Star, Trash2, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import NewWatchlistModal from "./new-watchlist-modal";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Kebab, Pager, SortHead, fmtDate, readError, useToast } from "./ui";
 
-type Row = { id: string; name: string; description: string; count: number; updatedAt: string | null; createdBy: string; createdByEmail: string; starred: boolean; mine: boolean };
+type Row = { id: string; name: string; description: string; count: number; listType?: "accounts" | "people"; updatedAt: string | null; createdBy: string; createdByEmail: string; starred: boolean; mine: boolean };
 
 const TILES = [
   "bg-orange-50 text-orange-600", "bg-violet-50 text-violet-600", "bg-emerald-50 text-emerald-600",
@@ -27,6 +27,9 @@ export default function SdrWatchlists() {
   const { user } = useAuth();
   const actor = user?.email || "";
   const router = useRouter();
+  const params = useSearchParams();
+  const [type, setType] = useState<"accounts" | "people">(params.get("type") === "people" ? "people" : "accounts");
+  const [counts, setCounts] = useState<{ accounts: number; people: number } | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [demo, setDemo] = useState(false);
@@ -41,9 +44,10 @@ export default function SdrWatchlists() {
 
   const load = useCallback(async () => {
     if (!actor) return;
-    const url = `/api/sdr/watchlists?actor=${encodeURIComponent(actor)}&page=${page}&limit=${limit}&sort=${sort}&dir=${dir}`;
-    const apply = (j: { watchlists?: Row[]; total?: number; demo?: boolean }) => { setRows(j.watchlists || []); setTotal(Number(j.total) || 0); setDemo(!!j.demo); };
-    const hit = peekJson<{ watchlists?: Row[]; total?: number; demo?: boolean }>(url);
+    const url = `/api/sdr/watchlists?actor=${encodeURIComponent(actor)}&type=${type}&page=${page}&limit=${limit}&sort=${sort}&dir=${dir}`;
+    type Res = { watchlists?: Row[]; total?: number; demo?: boolean; counts?: { accounts: number; people: number } };
+    const apply = (j: Res) => { setRows(j.watchlists || []); setTotal(Number(j.total) || 0); setDemo(!!j.demo); if (j.counts) setCounts(j.counts); };
+    const hit = peekJson<Res>(url);
     if (hit) { apply(hit); setLoading(false); } else setLoading(true);
     try {
       const r = await fetch(url, { cache: "no-store" });
@@ -56,7 +60,17 @@ export default function SdrWatchlists() {
     } finally {
       setLoading(false);
     }
-  }, [actor, page, limit, sort, dir, toast]);
+  }, [actor, type, page, limit, sort, dir, toast]);
+
+  function switchType(next: "accounts" | "people") {
+    if (next === type) return;
+    setType(next);
+    setPage(1);
+    setRows([]);
+    const url = new URL(window.location.href);
+    if (next === "people") url.searchParams.set("type", "people"); else url.searchParams.delete("type");
+    window.history.replaceState(window.history.state, "", url.toString());
+  }
 
   useEffect(() => { void load(); }, [load]);
 
@@ -90,7 +104,8 @@ export default function SdrWatchlists() {
     if (rows.length === 1 && page > 1) setPage(page - 1); else void load();
   }
 
-  const open = (id: string) => router.push(`/watchlists/${encodeURIComponent(id)}`);
+  const open = (id: string, kind: "accounts" | "people" = type) => router.push(`/watchlists/${encodeURIComponent(id)}${kind === "people" ? "?type=people" : ""}`);
+  const people = type === "people";
 
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
@@ -98,11 +113,21 @@ export default function SdrWatchlists() {
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div className="min-w-0">
           <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Watchlists</h1>
-          <p className="text-[15px] text-slate-500 mt-1">Group target accounts and find the decision makers worth reaching.</p>
+          <p className="text-[15px] text-slate-500 mt-1">{people ? "People you saved from LinkedIn with the Harvin AI extension." : "Group target accounts and find the decision makers worth reaching."}</p>
+        </div>
+        <div className="flex items-center gap-3 flex-wrap">
+        <div role="tablist" aria-label="Watchlist type" className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+          {([["accounts", "Accounts", Building2], ["people", "People", Users]] as const).map(([k, label, Icon]) => (
+            <button key={k} type="button" role="tab" aria-selected={type === k} onClick={() => switchType(k)}
+              className={cx("inline-flex items-center gap-2 h-9 px-4 rounded-lg text-[13.5px] font-semibold", type === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
+              <Icon size={15} />{label}{counts ? <span className={cx("text-[12px] font-medium tabular-nums", type === k ? "text-slate-500" : "text-slate-400")}>{counts[k]}</span> : null}
+            </button>
+          ))}
         </div>
         <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C94C1E] text-white text-[14px] font-semibold hover:bg-[#A93D18] shadow-sm">
           <Plus size={17} />New watchlist
         </button>
+        </div>
       </div>
 
       {demo && !loading && (
@@ -117,7 +142,7 @@ export default function SdrWatchlists() {
             <thead>
               <tr className="text-left text-[12px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
                 <th className="pl-6 pr-3 py-4 w-[46%]"><SortHead label="Watchlist name" active={sort === "name"} dir={dir} onClick={() => sortBy("name")} className="uppercase" /></th>
-                <th className="px-3 py-4"><SortHead label="Accounts" active={sort === "accounts"} dir={dir} onClick={() => sortBy("accounts")} className="uppercase" /></th>
+                <th className="px-3 py-4"><SortHead label={people ? "People" : "Accounts"} active={sort === "accounts"} dir={dir} onClick={() => sortBy("accounts")} className="uppercase" /></th>
                 <th className="px-3 py-4"><SortHead label="Last updated" active={sort === "updated"} dir={dir} onClick={() => sortBy("updated")} className="uppercase" /></th>
                 <th className="px-3 py-4"><SortHead label="Created by" active={sort === "creator"} dir={dir} onClick={() => sortBy("creator")} className="uppercase" /></th>
                 <th className="pr-5 py-4 w-14" />
@@ -128,14 +153,14 @@ export default function SdrWatchlists() {
                 <tr><td colSpan={5} className="py-16 text-center text-slate-400"><Loader2 size={20} className="inline animate-spin" /></td></tr>
               ) : rows.length === 0 ? (
                 <tr><td colSpan={5} className="py-16 text-center">
-                  <p className="text-[14px] font-semibold text-slate-800">No watchlists yet</p>
-                  <p className="text-[13px] text-slate-500 mt-1">Create a watchlist to start tracking a set of target accounts.</p>
+                  <p className="text-[14px] font-semibold text-slate-800">{people ? "No people watchlists yet" : "No watchlists yet"}</p>
+                  <p className="text-[13px] text-slate-500 mt-1">{people ? "Open a LinkedIn profile with the Harvin AI extension and choose Add to watchlist." : "Create a watchlist to start tracking a set of target accounts."}</p>
                 </td></tr>
               ) : rows.map((w) => (
-                <tr key={w.id} onClick={() => renaming?.id !== w.id && open(w.id)} className="hover:bg-slate-50/70 cursor-pointer">
+                <tr key={w.id} onClick={() => renaming?.id !== w.id && open(w.id, w.listType || type)} className="hover:bg-slate-50/70 cursor-pointer">
                   <td className="pl-6 pr-3 py-5">
                     <div className="flex items-center gap-4 min-w-0">
-                      <span className={cx("w-14 h-14 rounded-xl grid place-items-center shrink-0", tileFor(w.id))}><Building2 size={26} strokeWidth={1.7} /></span>
+                      <span className={cx("w-14 h-14 rounded-xl grid place-items-center shrink-0", tileFor(w.id))}>{(w.listType || type) === "people" ? <Users size={26} strokeWidth={1.7} /> : <Building2 size={26} strokeWidth={1.7} />}</span>
                       <div className="min-w-0">
                         {renaming?.id === w.id ? (
                           <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void rename(w.id, renaming.name); }} className="flex items-center gap-2">
@@ -153,14 +178,14 @@ export default function SdrWatchlists() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-5 text-slate-800 whitespace-nowrap">{w.count.toLocaleString("en-US")} account{w.count === 1 ? "" : "s"}</td>
+                  <td className="px-3 py-5 text-slate-800 whitespace-nowrap">{w.count.toLocaleString("en-US")} {(w.listType || type) === "people" ? (w.count === 1 ? "person" : "people") : `account${w.count === 1 ? "" : "s"}`}</td>
                   <td className="px-3 py-5 text-slate-800 whitespace-nowrap">{fmtDate(w.updatedAt)}</td>
                   <td className="px-3 py-5">
                     <span className="inline-flex items-center gap-2.5 min-w-0"><Avatar name={w.createdBy} size={34} /><span className="text-slate-700 truncate">{w.createdBy}</span></span>
                   </td>
                   <td className="pr-5 py-5 text-right" onClick={(e) => e.stopPropagation()}>
                     <Kebab items={[
-                      { label: "Open", icon: ExternalLink, onClick: () => open(w.id) },
+                      { label: "Open", icon: ExternalLink, onClick: () => open(w.id, w.listType || type) },
                       { label: "Rename", icon: Pencil, onClick: () => (demo ? toast(false, "Sample watchlists can't be renamed. Create your own with New watchlist.") : setRenaming({ id: w.id, name: w.name })) },
                       { label: "Duplicate", icon: Copy, onClick: () => void duplicate(w) },
                       { label: "Delete", icon: Trash2, danger: true, confirm: `Delete “${w.name}”? This can't be undone.`, onClick: () => void remove(w) },
@@ -177,7 +202,7 @@ export default function SdrWatchlists() {
       </section>
 
       {creating && actor && (
-        <NewWatchlistModal actor={actor} onClose={() => setCreating(false)} onCreated={(id, name) => { setCreating(false); toast(true, `Created “${name}”`); open(id); }} />
+        <NewWatchlistModal actor={actor} listType={type} onClose={() => setCreating(false)} onCreated={(id, name) => { setCreating(false); toast(true, `Created “${name}”`); open(id); }} />
       )}
       {toastNode}
     </div>

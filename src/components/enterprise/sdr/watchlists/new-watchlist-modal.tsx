@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { AccountPicker, Modal, readError, type PickAccount } from "./ui";
 
-export default function NewWatchlistModal({ actor, onClose, onCreated, initial }: {
+export default function NewWatchlistModal({ actor, onClose, onCreated, initial, listType = "accounts" }: {
   actor: string;
+  listType?: "accounts" | "people";
   onClose: () => void;
   onCreated: (id: string, name: string) => void;
   initial?: PickAccount[];
@@ -30,7 +31,7 @@ export default function NewWatchlistModal({ actor, onClose, onCreated, initial }
     try {
       const r = await fetch("/api/sdr/watchlists", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor, name: name.trim(), description: description.trim(), refs: Array.from(picked.keys()) }),
+        body: JSON.stringify({ actor, listType, name: name.trim(), description: description.trim(), refs: listType === "people" ? [] : Array.from(picked.keys()) }),
       });
       if (!r.ok) throw new Error(await readError(r, "Couldn't create the watchlist. Try again."));
       const j = await r.json();
@@ -46,15 +47,15 @@ export default function NewWatchlistModal({ actor, onClose, onCreated, initial }
   return (
     <Modal
       title="New watchlist"
-      subtitle="Group target accounts to find their decision makers and run outreach."
+      subtitle={listType === "people" ? "Save people here from LinkedIn with the Harvin AI extension." : "Group target accounts to find their decision makers and run outreach."}
       onClose={onClose}
-      width={720}
+      width={listType === "people" ? 520 : 720}
       footer={(
         <>
           {error && <p className="mr-auto text-[12.5px] text-rose-600">{error}</p>}
           <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl border border-slate-200 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
           <button type="button" disabled={saving} onClick={() => void create()} className="h-10 px-5 rounded-xl bg-[#C94C1E] text-white text-[13.5px] font-semibold hover:bg-[#A93D18] disabled:opacity-60 inline-flex items-center gap-2">
-            {saving && <Loader2 size={15} className="animate-spin" />}Create watchlist{picked.size > 0 ? ` (${picked.size})` : ""}
+            {saving && <Loader2 size={15} className="animate-spin" />}Create watchlist{listType === "accounts" && picked.size > 0 ? ` (${picked.size})` : ""}
           </button>
         </>
       )}
@@ -62,15 +63,15 @@ export default function NewWatchlistModal({ actor, onClose, onCreated, initial }
       <div className="grid gap-4">
         <label className="grid gap-1.5">
           <span className="text-[12.5px] font-semibold text-slate-700">Name</span>
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="e.g. SaaS and fintech accounts"
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={listType === "people" ? "e.g. Fintech CFOs" : "e.g. SaaS and fintech accounts"}
             className="h-10 px-3.5 rounded-xl border border-slate-200 text-[13.5px] focus:outline-none focus:border-[#C94C1E]" />
         </label>
         <label className="grid gap-1.5">
           <span className="text-[12.5px] font-semibold text-slate-700">Description <span className="font-normal text-slate-400">(optional)</span></span>
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={400} rows={2} placeholder="What ties these accounts together?"
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={400} rows={2} placeholder={listType === "people" ? "What ties these people together?" : "What ties these accounts together?"}
             className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] resize-none focus:outline-none focus:border-[#C94C1E]" />
         </label>
-        <div>
+        {listType === "accounts" && <div>
           <p className="text-[12.5px] font-semibold text-slate-700 mb-1.5">Accounts</p>
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-3 max-h-24 overflow-y-auto">
@@ -83,7 +84,7 @@ export default function NewWatchlistModal({ actor, onClose, onCreated, initial }
             </div>
           )}
           <AccountPicker actor={actor} selected={new Set(picked.keys())} onToggle={toggle} onToggleMany={toggleMany} />
-        </div>
+        </div>}
       </div>
     </Modal>
   );
