@@ -103,6 +103,7 @@ const BuildAccountSchema = new Schema({
 BuildAccountSchema.index({ runId: 1, domain: 1 }, { unique: true });
 BuildAccountSchema.index({ runId: 1, score: -1 });
 BuildAccountSchema.index({ runId: 1, score: -1, rank: -1 });
+BuildAccountSchema.index({ runId: 1, excluded: 1 });
 
 const BuildLeadSchema = new Schema({
   runId: { type: String, required: true, index: true },

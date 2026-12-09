@@ -615,7 +615,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                       <span className="flex-1 h-px @min-[900px]:h-auto @min-[900px]:w-px bg-slate-200" />
                     </div>
                     <div className={pane(usingLookalike)}>
-                      {heading("Lookalike company", "Find companies like one you already know.", usingLookalike)}
+                      {heading("Lookalike company", `Find companies like one you already know. ${CREDIT_RATES.lookalikeBlock} credits per ${CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} companies found; preview is free.`, usingLookalike)}
                       <LookalikeInput actor={actor} value={value.lookalike || null} invalid={!!errors.industries} seedDomain={lookalikeSeed}
                         onPick={(h) => onChange(h ? { ...value, lookalike: h, industries: h.industry ? [h.industry] : [], customerProfile: h.profile || value.customerProfile } : { ...value, lookalike: null, industries: [], ...(fromLookalike ? { customerProfile: "" } : {}) })} />
                     </div>

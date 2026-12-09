@@ -14,7 +14,7 @@ import Exclusions from "@/components/enterprise/data-building/exclusions";
 import ActivityTab from "@/components/enterprise/data-building/activity";
 import BuildWizard from "@/components/enterprise/data-building/build-wizard";
 import BuildView from "@/components/enterprise/data-building/build-view";
-import BuildsList from "@/components/enterprise/data-building/builds-list";
+import BuildsList, { prefetchRuns } from "@/components/enterprise/data-building/builds-list";
 import JourneyPicker from "@/components/enterprise/data-building/journeys";
 import ProfileEditor from "@/components/enterprise/data-building/profile-editor";
 import CompanyProfile from "@/components/enterprise/data-building/company-profile";
@@ -85,6 +85,8 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const [toast, say] = useToast();
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const ov = useDb<OverviewResp>(actor, { view: "overview" }, version);
+
+  useEffect(() => { prefetchRuns(actor); }, [actor]);
 
   useEffect(() => {
     if (!actor) return;

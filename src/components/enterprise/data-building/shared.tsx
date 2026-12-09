@@ -45,10 +45,41 @@ export function dbQuery(actor: string, params: DbParams): string {
   return sp.toString();
 }
 
+const DB_STORE_KEY = "db-cache-v1";
+const DB_STORE_MAX = 12;
+const DB_STORE_ENTRY_MAX = 400_000;
+
+function restoreDbCache() {
+  if (typeof window === "undefined" || DB_CACHE.size) return;
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(DB_STORE_KEY) || "[]") as Array<[string, { at: number; data: unknown }]>;
+    for (const [q, v] of saved) if (!DB_CACHE.has(q)) DB_CACHE.set(q, { at: 0, data: v.data });
+  } catch {}
+}
+
+let persistTimer = 0;
+function persistDbCache() {
+  if (typeof window === "undefined" || persistTimer) return;
+  persistTimer = window.setTimeout(() => {
+    persistTimer = 0;
+    const out: Array<[string, { at: number; data: unknown }]> = [];
+    let size = 0;
+    for (const [q, v] of Array.from(DB_CACHE.entries()).reverse()) {
+      if (out.length >= DB_STORE_MAX) break;
+      const json = JSON.stringify(v.data);
+      if (json.length > DB_STORE_ENTRY_MAX || size + json.length > 3_000_000) continue;
+      size += json.length;
+      out.push([q, { at: v.at, data: v.data }]);
+    }
+    try { window.sessionStorage.setItem(DB_STORE_KEY, JSON.stringify(out.reverse())); } catch {}
+  }, 1500);
+}
+
 function remember(query: string, data: unknown) {
   DB_CACHE.delete(query);
   DB_CACHE.set(query, { at: Date.now(), data });
   if (DB_CACHE.size > DB_CACHE_MAX) { const first = DB_CACHE.keys().next().value; if (first) DB_CACHE.delete(first); }
+  persistDbCache();
 }
 
 const DB_LISTENERS = new Map<string, Set<(data: unknown) => void>>();
@@ -94,6 +125,7 @@ function loadDb(query: string, fresh: boolean): Promise<DbResult> {
 
 export function prefetchDb(actor: string, params: DbParams): Promise<unknown> {
   if (!actor) return Promise.resolve();
+  restoreDbCache();
   const query = dbQuery(actor, params);
   const hit = DB_CACHE.get(query);
   if (hit && Date.now() - hit.at < PREFETCH_FRESH_MS) return Promise.resolve();
@@ -112,6 +144,9 @@ export function useDb<T>(actor: string, params: DbParams, version: number) {
     let cancelled = false;
     const wantFresh = fresh.current;
     fresh.current = false;
+    restoreDbCache();
+    const hit = DB_CACHE.get(query);
+    if (hit) void Promise.resolve().then(() => { if (!cancelled) setState((s) => (s.query === query && s.data != null ? s : { ...s, query, data: hit.data as T })); });
     loadDb(query, wantFresh).then((r) => {
       if (cancelled) return;
       setState((s) => (r.ok ? { query, data: r.data as T, error: "", loadedKey: key } : { ...s, error: r.error, loadedKey: key }));
@@ -127,7 +162,9 @@ export function useDb<T>(actor: string, params: DbParams, version: number) {
   }, [query]);
   const markFresh = useCallback(() => { fresh.current = true; }, []);
   const cached = state.query === query ? null : (DB_CACHE.get(query)?.data as T | undefined) ?? null;
-  return { data: cached ?? state.data, error: state.error, loading: state.loadedKey !== key, markFresh };
+  const pending = state.loadedKey !== key;
+  const current = (state.query === query && state.data != null) || cached != null;
+  return { data: cached ?? state.data, error: state.error, loading: pending && !current, refreshing: pending, markFresh };
 }
 
 export function SortLabel({ label, sortKey, sort, onSort, numeric }: { label: ReactNode; sortKey: string; sort: string; onSort: (next: string) => void; numeric?: boolean }) {
