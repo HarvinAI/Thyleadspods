@@ -32,8 +32,8 @@ export default function WorkforceSweepPanel({ actor }: { actor: string }) {
     if (!actor) return;
     try {
       const r = await fetch(`/api/admin/workforce-sweep?actor=${encodeURIComponent(actor)}`, { cache: "no-store" });
-      const j = await r.json();
-      if (!r.ok) { setErr(j.error || "Couldn't load the workforce sweep."); return; }
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) { setErr(j?.error || `Couldn't load the workforce sweep (server answered ${r.status}${r.status === 504 || r.status === 502 ? ", timed out" : ""}).`); return; }
       setS(j); setErr("");
       setCountry((v) => v || j.state.country);
       setMinEmp((v) => v || String(j.state.minEmployees));

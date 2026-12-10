@@ -11,7 +11,11 @@ const NO_DB = "Data Harvest has no database configured yet. Set HARVEST_MONGO_UR
 export async function GET(req: NextRequest) {
   if ((await actorRole(req.nextUrl.searchParams.get("actor") || "")) !== "superadmin") return bad("Forbidden", 403);
   if (!harvestDbConfigured()) return bad(NO_DB, 503);
-  return NextResponse.json(await sweepStatus());
+  try {
+    return NextResponse.json(await sweepStatus());
+  } catch (e) {
+    return bad(`Couldn't read the workforce sweep: ${e instanceof Error ? e.message : String(e)}`, 500);
+  }
 }
 
 // { actor, action: "start" | "pause" | "settings", country?, minEmployees?, refreshDays?, dailyCap? }

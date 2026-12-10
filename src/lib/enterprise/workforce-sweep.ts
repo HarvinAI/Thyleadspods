@@ -89,11 +89,17 @@ async function meta() {
   if (!conn.db) throw new Error("Harvest database not connected");
   return conn.db.collection<SweepState & { _id: string }>(META);
 }
+// A step's writes go only to the sweep it started on: if the sweep was restarted (new country or lowest band)
+// while the step ran, they match nothing. Writing into the new sweep's slices by index padded its list with nulls.
+const ours = (st: Pick<SweepState, "startedAt">) => ({ _id: META_ID, startedAt: st.startedAt ?? null });
 async function load(): Promise<SweepState> {
   const doc = await (await meta()).findOne({ _id: META_ID });
   const { _id, ...rest } = { ...EMPTY, ...(doc || {}), _id: META_ID };
   void _id;
   const st = rest as SweepState;
+  // A slot that isn't a slice (a null, or a stray write from a replaced sweep) is kept as an inert placeholder:
+  // dropping it would shift the indexes that `parent` / `children` point at.
+  st.slices = (st.slices || []).map((x) => (x && typeof x.band === "number" && Array.isArray(x.emp) ? x : ({ band: -1, state: "done", total: 0, fetched: 0, cursor: null, parent: -1, emp: [0, 0] } as unknown as SweepSlice)));
   // Docs from before per-row control: step 1 was finished when the phase had moved on to search.
   if (doc && doc.dbDone === undefined) st.dbDone = doc.phase === "search";
   st.order = queue(st);
@@ -325,7 +331,7 @@ async function record(st: SweepState, used: { search: number; workforce: number 
   if (usage?.records_remaining !== undefined) set.recordsRemaining = usage.records_remaining;
   if (usage?.next_reset_at) set.nextResetAt = usage.next_reset_at;
   if (wf.stop) set.status = "paused";
-  await (await meta()).updateOne({ _id: META_ID }, { $set: set, $inc: inc });
+  await (await meta()).updateOne(ours(st), { $set: set, $inc: inc });
 }
 
 // ---------- phase A: companies already in the database ----------
@@ -358,11 +364,11 @@ async function dbStep(st: SweepState, room: number): Promise<number> {
   if (st.dbTotal === null) {
     const MC = await masterCompanies();
     const total = await MC.countDocuments(dbScope(st)).maxTimeMS(120_000).catch(() => null);
-    if (total !== null) await m.updateOne({ _id: META_ID }, { $set: { dbTotal: total } });
+    if (total !== null) await m.updateOne(ours(st), { $set: { dbTotal: total } });
   }
   const rows = await dbBatch(st, Math.min(DB_BATCH, Math.max(1, room)));
   if (!rows.length) {
-    await m.updateOne({ _id: META_ID }, { $set: { dbDone: true, phase: "search", dbCursor: null, lastStepAt: new Date() } });
+    await m.updateOne(ours(st), { $set: { dbDone: true, phase: "search", dbCursor: null, lastStepAt: new Date() } });
     return 0;
   }
   const last = rows[rows.length - 1];
@@ -437,7 +443,7 @@ async function searchStep(st: SweepState, room: number, band: number): Promise<n
     set[`slices.${i}.cursor`] = done ? null : next;
     if (done) set[`slices.${i}.state`] = "done";
   }
-  if (push.length) await m.updateOne({ _id: META_ID }, { $push: { slices: { $each: push } } } as Record<string, unknown>);
+  if (push.length) await m.updateOne(ours(st), { $push: { slices: { $each: push } } } as Record<string, unknown>);
   await record(st, { search: searchUsed, workforce: wf.used }, wf, wf.usage || json.fair_usage, { set, inc });
   return 0;
 }
