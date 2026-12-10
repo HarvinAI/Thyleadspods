@@ -17,6 +17,7 @@ import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf }
 import { scopeFor } from "@/lib/enterprise/credit-allocation";
 import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, HIDDEN_RANK_COMPANIES, MAX_LEADS_PER_COMPANY, lookalikeCredits, scoringCredits } from "@/lib/enterprise/pricing";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
+import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
 import { gemini, geminiReady } from "@/lib/enterprise/gemini";
 import { rangeOf, type NumKind } from "@/lib/enterprise/account-filters";
@@ -382,6 +383,7 @@ const RESEARCH_KEY = "research";
 export async function keepDiscovering(run: Run): Promise<boolean> {
   if (!(await stillLive(run.id))) return false;
   const found = run.counts.discovered || 0;
+  if (await unlimitedLookalike(run)) return true;
   if (await isFreePlan(run.companyId)) return found < FREE_PLAN.discoverAccounts;
   if (found >= BACKGROUND_TARGET + DISCOVER_BATCH * Math.max(0, (run.batchesRequested || 1) - 1)) return false;
   return !run.scoring || (await walletOf(run.companyId, run.actor || "")).balance >= 1;
@@ -816,9 +818,10 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
 const compact = (n: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 
 const lookalikeOf = (run: Run) => (run.journey === "generate" && run.icp?.lookalike?.domain && solrConfigured() ? run.icp.lookalike : null);
+const unlimitedLookalike = async (run: Run) => lookalikeOf(run) != null && (await hasUnlimitedLookalikes(run.companyId));
 
 async function continueDiscovery(run: Run, t: Task) {
-  if (t.kind === "fresh" && !run.discoverExhausted && (run.batches || 1) < MAX_DISCOVER_BATCHES && await keepDiscovering(run)) {
+  if (t.kind === "fresh" && !run.discoverExhausted && ((run.batches || 1) < MAX_DISCOVER_BATCHES || (await unlimitedLookalike(run))) && await keepDiscovering(run)) {
     run.batches = (run.batches || 1) + 1;
     await BuildRun.updateOne({ id: run.id }, { $set: { batches: run.batches } });
     run.tasks.push({ id: uid(), kind: "fresh", domains: [], jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
@@ -829,6 +832,7 @@ const LOOKALIKE_STEP = 200;
 
 async function chargeLookalike(run: Run, n: number): Promise<number> {
   if (n <= 0) return 0;
+  if (await hasUnlimitedLookalikes(run.companyId)) return n;
   const billed = run.counts.lookalikeBilled || 0, creditsSoFar = run.counts.lookalikeCredits || 0;
   const want = lookalikeCredits(billed + n) - creditsSoFar;
   const got = want > 0 ? await spendUpTo(run.companyId, want, run.actor || "") : 0;
@@ -849,7 +853,7 @@ async function lookalikeBatch(run: Run, t: Task, companyName: string) {
   const offset = Number(state.solrOffset) || 0;
   const taken = state.task === t.id ? Number(state.taken) || 0 : 0;
   const first = offset === 0 && (run.counts.discovered || 0) === 0;
-  const room = await isFreePlan(run.companyId) ? Math.max(1, FREE_PLAN.discoverAccounts - (run.counts.discovered || 0)) : DISCOVER_BATCH;
+  const room = !(await unlimitedLookalike(run)) && await isFreePlan(run.companyId) ? Math.max(1, FREE_PLAN.discoverAccounts - (run.counts.discovered || 0)) : DISCOVER_BATCH;
   const quota = Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : run.scoring ? CHUNK : DISCOVER_BATCH)));
   const limit = run.scoring ? quota : Math.max(1, Math.min(LOOKALIKE_STEP, quota - taken));
   t.attempts += 1;

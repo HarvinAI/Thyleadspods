@@ -5,6 +5,7 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { solrConfigured, solrFetch } from "@/lib/search/solr";
 import { countryCode } from "@/lib/enterprise/countries";
 import { loadExclusions } from "@/lib/enterprise/exclusions";
+import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
 import { applyEdits, askJson, bestRecord, buildFingerprint, type Fingerprint, type FingerprintEdits } from "@/lib/search/lookalike-fingerprint";
 
 export type LookalikeSeed = { domain: string; name?: string; terms?: string[]; edits?: FingerprintEdits; removed?: string[] };
@@ -118,13 +119,14 @@ export function ruleScore(fp: Fingerprint, c: { text: string; industry: string; 
   return { score, hits };
 }
 
-function poolKey(fp: Fingerprint, opts: LookalikeOptions, removed: string[]): string {
-  const raw = JSON.stringify({ v: 1, c: opts.companyId || "", d: fp.domain, o: fp.offerings, t: fp.terms, a: fp.avoid, b: fp.buyers, cc: opts.countries || [], lo: opts.sizeMin ?? null, hi: opts.sizeMax ?? null, r: [...removed].sort() });
+function poolKey(fp: Fingerprint, opts: LookalikeOptions, removed: string[], all: boolean): string {
+  const raw = JSON.stringify({ v: all ? 2 : 1, c: opts.companyId || "", d: fp.domain, o: fp.offerings, t: fp.terms, a: fp.avoid, b: fp.buyers, cc: opts.countries || [], lo: opts.sizeMin ?? null, hi: opts.sizeMax ?? null, r: [...removed].sort() });
   return createHash("sha1").update(raw).digest("hex");
 }
 
-async function gatherCandidates(fp: Fingerprint, opts: LookalikeOptions, removed: string[]): Promise<{ list: Candidate[]; total: number; rejected: string[] }> {
+async function gatherCandidates(fp: Fingerprint, opts: LookalikeOptions, removed: string[], all: boolean): Promise<{ list: Candidate[]; total: number; rejected: string[] }> {
   const doc = await seedDoc({ domain: fp.domain, name: fp.name }).catch(() => null);
+  const wait = all ? 90_000 : undefined;
   const base = fp.sizeGuess || doc?.size || 0;
   const lo = opts.sizeMin ?? (base ? Math.max(5, Math.floor(base / 25)) : null);
   const hi = opts.sizeMax ?? (base ? base * 25 + 100 : null);
@@ -141,17 +143,17 @@ async function gatherCandidates(fp: Fingerprint, opts: LookalikeOptions, removed
   const phrases = Array.from(new Set([...fp.offerings, ...fp.terms, fp.subCategory].map((x) => String(x || "").trim()).filter((x) => x.length > 2))).slice(0, 24);
   const queries: Array<Promise<{ docs: Doc[]; total: number }>> = [];
   if (doc) {
-    const p = new URLSearchParams({ q: `{!mlt qf=${TEXT_FIELDS} mintf=1 mindf=5 maxqt=40}${doc.id}`, rows: "800" });
-    queries.push(select(filters(p)).catch(() => ({ docs: [], total: 0 })));
+    const p = new URLSearchParams({ q: `{!mlt qf=${TEXT_FIELDS} mintf=1 mindf=5 maxqt=40}${doc.id}`, rows: all ? "4000" : "800" });
+    queries.push(select(filters(p), wait).catch(() => ({ docs: [], total: 0 })));
   }
   if (phrases.length) {
-    const p = new URLSearchParams({ defType: "edismax", q: phrases.map((t, i) => (i < 3 ? `${quote(t)}^2` : quote(t))).join(" OR "), qf: "kw_txtm^4 spec_txtm^3 site_txtm^2 about_txtm ind_txtm", pf: "kw_txtm^3 spec_txtm^2 site_txtm^2 about_txtm", rows: "1200" });
-    queries.push(select(filters(p)).catch(() => ({ docs: [], total: 0 })));
+    const p = new URLSearchParams({ defType: "edismax", q: phrases.map((t, i) => (i < 3 ? `${quote(t)}^2` : quote(t))).join(" OR "), qf: "kw_txtm^4 spec_txtm^3 site_txtm^2 about_txtm ind_txtm", pf: "kw_txtm^3 spec_txtm^2 site_txtm^2 about_txtm", rows: all ? "6000" : "1200" });
+    queries.push(select(filters(p), wait).catch(() => ({ docs: [], total: 0 })));
   }
   if (fp.industry || fp.subCategory) {
     const parts = [fp.industry ? `industry_s:${quote(fp.industry)}^2` : "", fp.subCategory ? `site_txtm:(${quote(fp.subCategory)}) about_txtm:(${quote(fp.subCategory)})` : ""].filter(Boolean).join(" OR ");
-    const p = new URLSearchParams({ q: parts, rows: "600" });
-    queries.push(select(filters(p)).catch(() => ({ docs: [], total: 0 })));
+    const p = new URLSearchParams({ q: parts, rows: all ? "3000" : "600" });
+    queries.push(select(filters(p), wait).catch(() => ({ docs: [], total: 0 })));
   }
   const results = await Promise.all(queries);
   const seen = new Map<string, Candidate>();
@@ -223,10 +225,10 @@ async function aiCheck(fp: Fingerprint, list: Candidate[], rejected: string[] = 
 
 const ruleReason = (c: Candidate) => (c.hits.length ? `Matches ${c.hits.slice(0, 3).join(", ")}` : c.industry ? `Same space: ${c.industry}` : "");
 
-async function extendAccepted(fp: Fingerprint, pool: PoolDoc, want: number): Promise<void> {
+async function extendAccepted(fp: Fingerprint, pool: PoolDoc, want: number, checkAll = false): Promise<void> {
   while (pool.accepted.length < want && pool.cursor < pool.candidates.length) {
     const need = want - pool.accepted.length;
-    const checking = pool.accepted.length < AI_CHECK_LIMIT;
+    const checking = checkAll || pool.accepted.length < AI_CHECK_LIMIT;
     const take = checking ? Math.min(pool.candidates.length - pool.cursor, Math.max(AI_CHUNK, Math.ceil(need * 1.5 / AI_CHUNK) * AI_CHUNK)) : need;
     const slice = pool.candidates.slice(pool.cursor, pool.cursor + take);
     pool.cursor += slice.length;
@@ -266,16 +268,17 @@ export async function findLookalikes(seedIn: LookalikeSeed, opts: LookalikeOptio
   if (!fp) return none;
   const removed = (seed.removed || []).map((d) => normalizeDomain(d)).filter(Boolean);
   await connectDB();
-  const key = poolKey(fp, opts, removed);
+  const all = await hasUnlimitedLookalikes(opts.companyId);
+  const key = poolKey(fp, opts, removed, all);
   let pool = await Pool.findOne({ key }).lean<PoolDoc | null>();
   if (!pool) {
-    const g = await gatherCandidates(fp, opts, removed);
+    const g = await gatherCandidates(fp, opts, removed, all);
     pool = { key, candidates: g.list, accepted: [], cursor: 0, total: g.total, rejected: g.rejected };
   }
   const offset = Math.max(0, opts.offset || 0);
   const limit = Math.min(1000, Math.max(1, opts.limit || 25));
   const before = pool.accepted.length;
-  await extendAccepted(fp, pool, offset + limit);
+  await extendAccepted(fp, pool, offset + limit, all);
   if (pool.accepted.length !== before || pool.cursor === 0) {
     await Pool.updateOne({ key }, { $set: { candidates: pool.candidates, accepted: pool.accepted, cursor: pool.cursor, total: pool.total, rejected: pool.rejected || [] }, $setOnInsert: { createdAt: new Date() } }, { upsert: true }).catch(() => undefined);
   }
