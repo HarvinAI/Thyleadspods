@@ -76,6 +76,7 @@ RevealRecordSchema.index({ flagStatus: 1, flaggedAt: -1 });
 RevealRecordSchema.index({ companyId: 1, createdAt: -1 });
 RevealRecordSchema.index({ status: 1, createdAt: 1 });
 RevealRecordSchema.index({ kind: 1, value: 1 });
+RevealRecordSchema.index({ contactKey: 1, kind: 1, status: 1 });
 
 const CreditGrantSchema = new Schema({
   companyId: { type: String, required: true, index: true },

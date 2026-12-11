@@ -253,6 +253,13 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
 
   if (hit) return charge(kind === "email" ? String(hit.email) : String(hit.phone), "database");
 
+  if (viaPipecorn) {
+    const shared = await RevealRecord.find({ contactKey: key, kind, status: { $in: ["revealed", "invalid"] } }).select("status value source updatedAt").sort({ updatedAt: -1 }).limit(50).lean<Array<{ status: string; value: string; source?: string }>>();
+    const bad = new Set(shared.filter((r) => r.status === "invalid").map((r) => String(r.value || "").toLowerCase()));
+    const found = shared.find((r) => r.status === "revealed" && r.source === "pipecorn" && r.value && !bad.has(String(r.value).toLowerCase()));
+    if (found) return charge(found.value, "pipecorn");
+  }
+
   const notFoundAt = dir.map((d) => (kind === "email" ? d.emailNotFoundAt : d.phoneNotFoundAt)).find(Boolean);
   if (!opts.retry && notFoundAt && Date.now() - new Date(notFoundAt).getTime() < NOT_FOUND_TTL) {
     return out("not_found", "", 0, kind === "email" ? "No email found for this person. No credits used." : "No phone number found for this person. No credits used.", wallet.balance);
