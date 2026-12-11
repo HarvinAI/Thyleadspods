@@ -514,7 +514,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                   </>
                 ) : (
                   <>
-                    <Row k="Accounts" v={`Every company that matches your Target Profile${scoreAccounts ? ", each scored 0–100" : ""}. Companies already found by earlier lists for this Target Profile are skipped.`} />
+                    <Row k="Accounts" v={`Every company that matches your Target Profile${scoreAccounts ? ", each scored 0–100" : ""}. Companies found by your other lists can appear again.`} />
                     <Row k="Leads" v="None yet. After Harvin finds the accounts, you pick the ones you want and choose the job titles, people location and lead details." />
                     <Row k="Excluded" v="Active customers, existing domains, Do Not Contact and your own company" />
                   </>

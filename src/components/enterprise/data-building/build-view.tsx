@@ -809,7 +809,7 @@ export default function BuildView({ ctx, id, onBack }: { ctx: Ctx; id: string; o
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
               {!running && run.stoppedByUser && (run.profileId || run.journey === "generate") ? (
                 <Btn variant="primary" onClick={() => ctx.go("overview", { mode: "generate", from: run.id })} icon={<RotateCw size={15} />}
-                  title="Start a new list with the same Target Profile. Companies already found are skipped.">
+                  title="Start a new list with the same Target Profile.">
                   Rerun to find more
                 </Btn>
               ) : null}

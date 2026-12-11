@@ -10,6 +10,7 @@ import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
 import { inScope, logActivity, talScope } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, sellsToOf, type IcpBasics } from "@/lib/enterprise/data-building-rules";
+import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
 import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_MENU_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
 import { DISCOVER_BATCH, advance, currentStages, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, scoreRun, stagesFor } from "@/lib/enterprise/build-runner";
@@ -779,8 +780,9 @@ async function handlePost(req: NextRequest) {
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
     const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });
     const planCredits = 0;
+    const lookalikeAll = journey === "generate" && !!icp.lookalike?.domain && (await hasUnlimitedLookalikes(m.companyId));
     await BuildRun.create({
-      id, companyId: m.companyId, planCredits, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context, scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
+      id, companyId: m.companyId, planCredits, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context: lookalikeAll ? { ...context, sellsTo: "" } : context, lookalikeAll, scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
       uploads: {
         accounts: accounts.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName, 200), rows: accounts.length, kept: acctDocs.length, invalid, duplicates: dupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.missing) } : null,
         leads: leads.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 200), rows: leads.length, kept: leadDocs.length, invalid: leadInvalid, duplicates: leadDupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.missing) } : null,

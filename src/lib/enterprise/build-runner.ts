@@ -193,7 +193,7 @@ type Run = {
   startedAt: Date | null; uploads: Record<string, unknown>; leadsBlocked?: boolean; leadRetries?: number; leadMode?: "" | "all" | "selected" | "none";
   fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; leadCustomFields?: Array<{ key: string; label: string }>;
   profileFields?: { leads?: string[]; accounts?: string[] };
-  batches?: number; batchesRequested?: number; discoverState?: Record<string, unknown> | null; discoverExhausted?: boolean; discoverTotal?: number;
+  batches?: number; batchesRequested?: number; discoverState?: Record<string, unknown> | null; discoverExhausted?: boolean; discoverTotal?: number; lookalikeAll?: boolean;
 };
 
 const PREMIUM = new Set<string>(PREMIUM_KEYS);
@@ -321,6 +321,7 @@ function applyCompany(a: AcctDoc, c: LeadgenCompany, run?: Run, scoreNow = false
     if (c.reason) a.reason = String(c.reason);
     if (typeof c.passed_threshold === "boolean") a.passed = c.passed_threshold;
     else if (typeof c.score === "number") a.passed = c.score >= MIN_SCORE;
+    if (run?.lookalikeAll && typeof c.score === "number") a.passed = true;
   }
   if (c.contact_status) a.contactStatus = c.contact_status;
   if (c.contact_status && c.contact_status !== "not_searched" && c.contact_status !== BLOCKED) a.leadSearched = true;
@@ -779,8 +780,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
     const icp = icpBody(run, companyName);
     delete icp.role_groups;
     delete icp.region;
-    const same = await BuildRun.find({ companyId: run.companyId, journey: "generate", $or: [...(run.profileId ? [{ profileId: run.profileId }] : []), { name: run.name }] }).select("id").lean<Array<{ id: string }>>();
-    const known = (await BuildAccount.distinct("domain", { runId: { $in: Array.from(new Set([run.id, ...same.map((x) => x.id)])) } })).map(String).filter(Boolean).slice(0, 50000);
+    const known = (await BuildAccount.distinct("domain", { runId: run.id })).map(String).filter(Boolean).slice(0, 50000);
     const first = (run.batches || 1) === 1 && !run.discoverState && (run.counts.discovered || 0) === 0;
     const room = await isFreePlan(run.companyId) ? Math.max(1, FREE_PLAN.discoverAccounts - (run.counts.discovered || 0)) : DISCOVER_BATCH;
     const limit = Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : DISCOVER_BATCH)));

@@ -67,6 +67,7 @@ const BuildRunSchema = new Schema({
   discoverState: { type: Schema.Types.Mixed, default: null },
   discoverExhausted: { type: Boolean, default: false },
   discoverTotal: { type: Number, default: 0 },
+  lookalikeAll: { type: Boolean, default: false },
   queuedLeads: { type: [String], default: [] },
 }, { timestamps: true, minimize: false });
 
