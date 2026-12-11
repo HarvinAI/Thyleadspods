@@ -135,6 +135,50 @@ export async function solrCount(): Promise<number> {
 }
 
 
+export type DomainFacts = { revenue: string; staff: string[]; hq: string; city: string };
+export async function solrFactsByDomain(domains: string[]): Promise<Map<string, DomainFacts>> {
+  const out = new Map<string, DomainFacts>();
+  const list = Array.from(new Set(domains.map((d) => String(d || "").trim().toLowerCase()).filter(Boolean)));
+  for (let i = 0; i < list.length; i += 400) {
+    const part = list.slice(i, i + 400);
+    const p = new URLSearchParams({ q: "*:*", fl: "domain_s,rev_s,staff_ss,hq_country_s,hq_city_s", rows: String(part.length * 3), sort: "emp_i desc", wt: "json" });
+    p.append("fq", terms("domain_s", part));
+    const j = await solrFetch(`/select`, { method: "POST", body: p.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeoutMs: 15_000 });
+    for (const d of ((j.response as { docs?: Array<{ domain_s?: string; rev_s?: string; staff_ss?: string[]; hq_country_s?: string; hq_city_s?: string }> } | undefined)?.docs || [])) {
+      const dom = String(d.domain_s || "").toLowerCase();
+      if (!dom) continue;
+      const cur = out.get(dom) || { revenue: "", staff: [], hq: "", city: "" };
+      if (!cur.revenue && d.rev_s) cur.revenue = String(d.rev_s).trim();
+      if (!cur.staff.length && d.staff_ss?.length) cur.staff = d.staff_ss.map(String);
+      if (!cur.hq && d.hq_country_s) { cur.hq = String(d.hq_country_s); cur.city = String(d.hq_city_s || ""); }
+      out.set(dom, cur);
+    }
+  }
+  return out;
+}
+
+export function geoFilter(p: URLSearchParams, countries: string[], places: Array<{ cc: string; cities: string[] }>): string {
+  const cc = countries.filter((x) => /^[A-Z]{2}$/.test(x));
+  const pl = places.filter((x) => /^[A-Z]{2}$/.test(x.cc) && x.cities.length);
+  if (pl.length === 0) return cc.length ? terms("hq_country_s", cc) : "";
+  const should: string[] = [];
+  if (cc.length) { p.set("geo_c", terms("hq_country_s", cc)); should.push("should=$geo_c"); }
+  pl.forEach((x, i) => {
+    p.set(`geo_${i}_c`, `hq_country_s:${x.cc}`);
+    p.set(`geo_${i}_t`, terms("hq_city_s", x.cities));
+    p.set(`geo_${i}`, `{!bool must=$geo_${i}_c must=$geo_${i}_t}`);
+    should.push(`should=$geo_${i}`);
+  });
+  return `{!bool ${should.join(" ")}}`;
+}
+
+export const staffFilter = (codes: string[]) => {
+  const c = codes.filter((x) => /^[A-Z]{2}$/.test(x)).join(" OR ");
+  return c ? `staff_ss:(${c}) OR (hq_country_s:(${c}) AND -staff_ss:[* TO *])` : "";
+};
+export const staffMatches = (codes: string[], f: Pick<DomainFacts, "staff" | "hq"> | undefined) =>
+  !codes.length || (!!f && (f.staff.length ? f.staff.some((x) => codes.includes(x)) : codes.includes(f.hq)));
+
 const terms = (field: string, values: string[]) => `{!terms f=${field} separator="|"}${values.map((v) => v.replace(/\|/g, " ")).join("|")}`;
 const range = (field: string, min: number | null, max: number | null) => `${field}:[${min ?? "*"} TO ${max ?? "*"}]`;
 const phrase = (t: string) => `"${t.replace(/["\\]/g, " ").trim()}"`;
@@ -146,7 +190,8 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number, le
   const textFields = (fs: string[]) => fs.filter((f) => !(legacy && f.startsWith("ind_"))).map((f) => { const [n, b] = f.split("^"); return b ? `${tx(n)}^${b}` : tx(n); }).join(" ");
   const fq: string[] = [];
   if (c.industries.length) fq.push(terms("industry_s", c.industries));
-  if (c.countries.length) fq.push(terms("hq_country_s", c.countries));
+  const geo = geoFilter(p, c.countries, c.places || []);
+  if (geo) fq.push(geo);
   if (c.empMin !== null || c.empMax !== null) fq.push(range("emp_i", c.empMin, c.empMax));
   if (c.revMin !== null) fq.push(`rev_max_l:{${c.revMin} TO *]`);
   if (c.revMax !== null) fq.push(`rev_min_l:[* TO ${c.revMax}}`);
@@ -154,6 +199,7 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number, le
   const codes = (v?: string[]) => (v || []).filter((x) => /^[A-Z]{2}$/.test(x));
   if (codes(c.excludeCountries).length) fq.push(`-hq_country_s:(${codes(c.excludeCountries).join(" OR ")})`);
   if (codes(c.avoidStaffIn).length) fq.push(`-staff_ss:(${codes(c.avoidStaffIn).join(" OR ")})`);
+  if (staffFilter(c.staffIn || [])) fq.push(staffFilter(c.staffIn || []));
   if (c.excludeJunk) fq.push("-junk_b:true");
   const ex = (c.excludeTerms || []).map(phrase).filter((x) => x !== '""');
   if (ex.length) fq.push(`-(${textFields(["ind_txtm", "name_txtm", "kw_txtm", "spec_txtm"]).split(" ").map((f) => `${f}:(${ex.join(" OR ")})`).join(" OR ")})`);

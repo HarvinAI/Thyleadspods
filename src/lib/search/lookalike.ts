@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import mongoose, { Schema } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { normalizeDomain } from "@/lib/accounts-domain";
-import { solrConfigured, solrFetch } from "@/lib/search/solr";
+import { geoFilter, solrConfigured, solrFetch, staffFilter } from "@/lib/search/solr";
 import { countryCode } from "@/lib/enterprise/countries";
 import { loadExclusions } from "@/lib/enterprise/exclusions";
 import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
@@ -13,7 +13,7 @@ export type LookalikeCompany = {
   name: string; domain: string; industry: string; country: string; employees: number | null; linkedin: string;
   match?: number; reason?: string; verdict?: "yes" | "partly" | "unchecked";
 };
-export type LookalikeOptions = { offset?: number; limit?: number; countries?: string[]; sizeMin?: number | null; sizeMax?: number | null; companyId?: string; fingerprint?: Fingerprint | null };
+export type LookalikeOptions = { offset?: number; limit?: number; countries?: string[]; places?: Array<{ cc: string; label?: string; cities: string[] }>; staffIn?: string[]; sizeMin?: number | null; sizeMax?: number | null; companyId?: string; fingerprint?: Fingerprint | null };
 
 const TEXT_FIELDS = "kw_txtm,spec_txtm,ind_txtm,site_txtm,about_txtm";
 const FL = "id,name_s,domain_s,industry_s,hq_country_s,emp_i,emp_eff_i,linkedin_s,tech_lc_ss,kw_txtm,spec_txtm,site_txtm,about_txtm,ind_txtm";
@@ -120,7 +120,7 @@ export function ruleScore(fp: Fingerprint, c: { text: string; industry: string; 
 }
 
 function poolKey(fp: Fingerprint, opts: LookalikeOptions, removed: string[], all: boolean): string {
-  const raw = JSON.stringify({ v: all ? 2 : 1, c: opts.companyId || "", d: fp.domain, o: fp.offerings, t: fp.terms, a: fp.avoid, b: fp.buyers, cc: opts.countries || [], lo: opts.sizeMin ?? null, hi: opts.sizeMax ?? null, r: [...removed].sort() });
+  const raw = JSON.stringify({ v: all ? 2 : 1, c: opts.companyId || "", d: fp.domain, o: fp.offerings, t: fp.terms, a: fp.avoid, b: fp.buyers, cc: opts.countries || [], ...(opts.places?.length ? { pl: opts.places.map((x) => `${x.cc}:${x.cities.length}:${x.cities[0]}`) } : {}), ...(opts.staffIn?.length ? { si: opts.staffIn } : {}), lo: opts.sizeMin ?? null, hi: opts.sizeMax ?? null, r: [...removed].sort() });
   return createHash("sha1").update(raw).digest("hex");
 }
 
@@ -135,7 +135,9 @@ async function gatherCandidates(fp: Fingerprint, opts: LookalikeOptions, removed
     p.append("fq", "-junk_b:true");
     p.append("fq", `-domain_s:${quote(fp.domain)}`);
     if (lo !== null || hi !== null) p.append("fq", `emp_eff_i:[${lo ?? "*"} TO ${hi ?? "*"}]`);
-    if (countries.length) p.append("fq", `hq_country_s:(${countries.join(" OR ")})`);
+    const geo = geoFilter(p, countries, opts.places || []);
+    if (geo) p.append("fq", geo);
+    if (staffFilter(opts.staffIn || [])) p.append("fq", staffFilter(opts.staffIn || []));
     p.append("fq", "{!collapse field=domain_s nullPolicy=ignore sort='emp_eff_i desc'}");
     p.set("fl", FL);
     return p;

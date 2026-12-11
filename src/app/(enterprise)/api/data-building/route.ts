@@ -1481,7 +1481,7 @@ async function handlePost(req: NextRequest) {
     const doc = {
       name,
       description: String(p.description || "").slice(0, 2000),
-      industries, locations,
+      industries, locations, staffLocations: strList(p.staffLocations),
       sizeMin: numOrNull(p.sizeMin), sizeMax: numOrNull(p.sizeMax),
       revenueMin: numOrNull(p.revenueMin), revenueMax: numOrNull(p.revenueMax),
       technologies: strList(p.technologies),

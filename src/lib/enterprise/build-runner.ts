@@ -27,9 +27,10 @@ import { detectTechnologies } from "@/lib/techscan";
 import { blitzCompany, blitzPerson, blitzReady } from "@/lib/enterprise/blitz";
 import { findLookalikes } from "@/lib/search/lookalike";
 import type { FingerprintEdits } from "@/lib/search/lookalike-fingerprint";
-import { criteriaFrom } from "@/lib/search/harvest-criteria";
-import { solrConfigured } from "@/lib/search/solr";
-import { countryName } from "@/lib/enterprise/countries";
+import { countryCodesOf, geographyOf } from "@/lib/search/harvest-criteria";
+import { cityMatches } from "@/lib/enterprise/place-resolve";
+import { solrConfigured, solrFactsByDomain, staffMatches, type DomainFacts } from "@/lib/search/solr";
+import { countryCode, countryName } from "@/lib/enterprise/countries";
 
 export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "extras" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
 
@@ -84,7 +85,7 @@ export function leadsPerAccount(icp: { leadsPerAccount?: number } | undefined, c
 }
 
 type Icp = {
-  name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[];
+  name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[]; staffLocations?: string[];
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
   storesMin?: number | null; storesMax?: number | null; categories?: string[]; leadLocations?: string[]; leadsPerAccount?: number; fallbacks?: Record<string, string[]>;
@@ -514,9 +515,9 @@ async function research(run: Run, t: Task) {
     const scanned = await scanning;
     if (scanned) { await chargePremium(run, accts); await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + scanned; }
   };
-  if (wantAcct(run, "annual_revenue") && want("annual_revenue") && blitzReady()) {
-    let got = 0;
-    await pool(accts.filter((a) => !a.excluded && !String(a.input.annual_revenue || a.enriched.annual_revenue || "").trim()), 5, async (a) => {
+  if (wantAcct(run, "annual_revenue") && want("annual_revenue") && (blitzReady() || solrConfigured())) {
+    let got = revenueFrom(accts, await indexFacts(accts.filter((a) => !a.excluded && !String(a.input.annual_revenue || a.enriched.annual_revenue || "").trim())));
+    if (blitzReady()) await pool(accts.filter((a) => !a.excluded && !String(a.input.annual_revenue || a.enriched.annual_revenue || "").trim()), 5, async (a) => {
       const c = await blitzCompany(a.domain, a.input.company_linkedin_url || a.enriched.company_linkedin_url || "").catch(() => null);
       if (c?.annual_revenue) { a.enriched.annual_revenue = c.annual_revenue; got += 1; }
       if (c?.company_linkedin_url && !a.input.company_linkedin_url && !a.enriched.company_linkedin_url) a.enriched.company_linkedin_url = c.company_linkedin_url;
@@ -789,7 +790,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
       body: {
         ...icp, limit, min_score: MIN_SCORE, exclude_domains: known,
         ...(run.scoring ? {} : { score_top: Math.max(0, HIDDEN_RANK_COMPANIES - (run.counts.ranked || 0)) }),
-        ...(withoutAny(run.icp.locations).length ? { company_countries: withoutAny(run.icp.locations) } : {}),
+        ...(withoutAny(run.icp.locations).length ? { company_countries: backendCountries(withoutAny(run.icp.locations)) } : {}),
         ...(run.discoverState ? { state: unpackState(run.discoverState) } : {}),
       },
     };
@@ -859,7 +860,7 @@ async function lookalikeBatch(run: Run, t: Task, companyName: string) {
   t.attempts += 1;
   let found: Awaited<ReturnType<typeof findLookalikes>>;
   try {
-    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, countries: criteriaFrom({ locations: withoutAny(run.icp.locations) }).countries, sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
+    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, ...geographyOf(withoutAny(run.icp.locations)), staffIn: countryCodesOf(withoutAny(run.icp.staffLocations)), sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
   } catch (e) {
     t.error = e instanceof Error ? e.message : String(e);
     if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`fresh: ${t.error}`); }
@@ -990,6 +991,66 @@ export function outOfRange(icp: Icp | undefined, a: Pick<AcctDoc, "input" | "enr
   return "";
 }
 
+async function indexFacts(accts: AcctDoc[]): Promise<Map<string, DomainFacts>> {
+  if (!solrConfigured() || accts.length === 0) return new Map();
+  return solrFactsByDomain(accts.map((a) => a.domain)).catch(() => new Map<string, DomainFacts>());
+}
+
+function revenueFrom(accts: AcctDoc[], facts: Map<string, DomainFacts>): number {
+  let n = 0;
+  for (const a of accts) {
+    if (a.excluded || String(a.input.annual_revenue || a.enriched.annual_revenue || "").trim()) continue;
+    const rev = facts.get(a.domain)?.revenue;
+    if (rev) { a.enriched.annual_revenue = rev; n += 1; }
+  }
+  return n;
+}
+
+function backendCountries(locations: string[]): string[] {
+  return Array.from(new Set(locations.map((l) => { const p = geographyOf([l]).places[0]; return p ? countryName(p.cc) : l; }).filter(Boolean)));
+}
+
+function gatePlaces(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>): string[] {
+  const names = withoutAny(run.icp?.locations);
+  const { countries, places } = geographyOf(names);
+  if (run.journey !== "generate" || places.length === 0) return [];
+  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const out: string[] = [];
+  for (const a of accts) {
+    if (a.excluded) continue;
+    const f = facts.get(a.domain);
+    if (f?.hq) {
+      if (countries.includes(f.hq) || cityMatches(places, f.hq, f.city)) continue;
+    } else {
+      const text = ` ${norm(String(a.input.location || a.enriched.location || ""))} `;
+      const cc = countryCode(String(a.input.country || a.enriched.country || "").trim());
+      if (cc && countries.includes(cc)) continue;
+      if (places.some((p) => p.cities.some((c) => norm(c) && text.includes(` ${norm(c)} `)))) continue;
+    }
+    a.excluded = `Company is not located in ${names.join(" or ")}`;
+    a.passed = false;
+    out.push(a.domain);
+  }
+  return out;
+}
+
+function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>): string[] {
+  const names = withoutAny(run.icp?.staffLocations);
+  const codes = countryCodesOf(names);
+  if (run.journey !== "generate" || codes.length === 0) return [];
+  const out: string[] = [];
+  for (const a of accts) {
+    if (a.excluded) continue;
+    const f = facts.get(a.domain);
+    const own = countryCode(String(a.input.country || a.enriched.country || a.input.location || a.enriched.location || "").split(",").pop()?.trim() || "");
+    if (staffMatches(codes, f || (own ? { staff: [], hq: own } : undefined))) continue;
+    a.excluded = `Workforce is not in ${names.join(" or ")}`;
+    a.passed = false;
+    out.push(a.domain);
+  }
+  return out;
+}
+
 function gateRanges(run: Run, accts: AcctDoc[]): string[] {
   if (run.journey !== "generate") return [];
   const out: string[] = [];
@@ -1033,8 +1094,10 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
       applyCompany(a, c, run);
       docs.push(a);
     }
+    const facts = await indexFacts(docs);
+    revenueFrom(docs, facts);
     const sold = await guardSellsTo(run, docs);
-    const dropped = new Set([...gateRanges(run, docs), ...sold]);
+    const dropped = new Set([...gateRanges(run, docs), ...gateWorkforce(run, docs, facts), ...gatePlaces(run, docs, facts), ...sold]);
     if (docs.length) {
       await BuildAccount.bulkWrite(docs.map((a) => ({
         updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input, batch: run.batches || 1 }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched, buyer: a.buyer || "", ...(typeof a.rank === "number" ? { rank: a.rank } : {}), ...(a.excluded ? { excluded: a.excluded } : {}) } }, upsert: true },
@@ -1171,7 +1234,7 @@ async function analyse(run: Run) {
   const task = (kind: Task["kind"], domains: string[]): Task => ({ id: uid(), kind, domains, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
   for (const c of firstFast(allDomains)) run.tasks.push(task("score", c));
   if (wantAcct(run, "mau")) for (const c of chunks(allDomains, CHUNK)) run.tasks.push(task("mau", c));
-  if (researchFields(run).length || (wantAcct(run, "annual_revenue") && blitzReady())) for (const c of chunks(allDomains, RESEARCH_CHUNK)) run.tasks.push(task("extras", c));
+  if (researchFields(run).length || (wantAcct(run, "annual_revenue") && (blitzReady() || solrConfigured()))) for (const c of chunks(allDomains, RESEARCH_CHUNK)) run.tasks.push(task("extras", c));
   if (wantLead(run, "linkedin_url")) {
     const gapDomains = Array.from(new Set(leads.filter((l) => !l.input.linkedin_url && l.accountDomain && (l.input.full_name || l.input.first_name) && l.input.job_title).map((l) => l.accountDomain)));
     run.counts.linkedinGaps = leads.filter((l) => !l.input.linkedin_url).length;

@@ -1,9 +1,10 @@
 import { countryCode } from "@/lib/enterprise/countries";
+import { resolvePlace, type Place } from "@/lib/enterprise/place-resolve";
 import { isAny } from "@/lib/enterprise/data-building-rules";
 
 
 export type IcpLike = {
-  name?: string; industries?: string[]; locations?: string[];
+  name?: string; industries?: string[]; locations?: string[]; staffLocations?: string[];
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   mauMin?: number | null; mauMax?: number | null; storesMin?: number | null; storesMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; categories?: string[]; criteria?: string[];
@@ -20,6 +21,8 @@ export type HarvestCriteria = {
   unknownLocations: string[];
   excludeCountries?: string[];
   avoidStaffIn?: string[];
+  staffIn?: string[];
+  places?: Place[];
   boostTerms?: string[];
   excludeTerms?: string[];
   excludeJunk?: boolean;
@@ -39,16 +42,37 @@ export const REGION_COUNTRIES: Record<string, string[]> = {
 const clean = (arr?: string[]) => (arr || []).map((x) => String(x || "").trim()).filter((x) => x && !isAny(x));
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-export function criteriaFrom(icp: IcpLike): HarvestCriteria {
-  const on = (k: string) => !icp.criteria || icp.criteria.includes(k);
+export function countryCodesOf(locations: string[] | undefined, unknown: string[] = []): string[] {
+  const out = new Set<string>();
+  for (const loc of clean(locations)) {
+    const region = REGION_COUNTRIES[loc.toLowerCase()];
+    if (region) { region.forEach((c) => out.add(c)); continue; }
+    const cc = countryCode(loc) || resolvePlace(loc)?.cc || "";
+    if (cc) out.add(cc); else unknown.push(loc);
+  }
+  return Array.from(out);
+}
+
+export function geographyOf(locations: string[] | undefined, unknown: string[] = []): { countries: string[]; places: Place[] } {
   const countries = new Set<string>();
-  const unknownLocations: string[] = [];
-  for (const loc of on("geography") ? clean(icp.locations) : []) {
+  const places: Place[] = [];
+  for (const loc of clean(locations)) {
     const region = REGION_COUNTRIES[loc.toLowerCase()];
     if (region) { region.forEach((c) => countries.add(c)); continue; }
     const cc = countryCode(loc);
-    if (cc) countries.add(cc); else unknownLocations.push(loc);
+    if (cc) { countries.add(cc); continue; }
+    const place = resolvePlace(loc);
+    if (place) places.push(place); else unknown.push(loc);
   }
+  return { countries: Array.from(countries), places: places.filter((p) => !countries.has(p.cc)) };
+}
+
+export function criteriaFrom(icp: IcpLike): HarvestCriteria {
+  const on = (k: string) => !icp.criteria || icp.criteria.includes(k);
+  const unknownLocations: string[] = [];
+  const geo = geographyOf(on("geography") ? icp.locations : [], unknownLocations);
+  const countries = new Set(geo.countries);
+  const staffIn = countryCodesOf(on("workforce") ? icp.staffLocations : [], unknownLocations);
   const ignored: string[] = [];
   if (on("mau") && (num(icp.mauMin) !== null || num(icp.mauMax) !== null)) ignored.push("Monthly active users");
   if (on("stores") && (num(icp.storesMin) !== null || num(icp.storesMax) !== null)) ignored.push("Store count");
@@ -65,6 +89,8 @@ export function criteriaFrom(icp: IcpLike): HarvestCriteria {
     terms: on("category") ? clean(icp.categories) : [],
     ignored,
     unknownLocations,
+    ...(staffIn.length ? { staffIn } : {}),
+    ...(geo.places.length ? { places: geo.places } : {}),
   };
 }
 

@@ -26,7 +26,7 @@ export type UniverseEntry = {
 };
 
 export type ProfileDoc = {
-  id: string; companyId: string; name: string; description?: string; industries?: string[]; locations?: string[];
+  id: string; companyId: string; name: string; description?: string; industries?: string[]; locations?: string[]; staffLocations?: string[];
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; rules?: IcpRule[]; status?: "active" | "paused";
   titles?: string[]; customerProfile?: string; fundingStages?: string[]; mauMin?: number | null; mauMax?: number | null; storesMin?: number | null; storesMax?: number | null; categories?: string[];
@@ -190,6 +190,7 @@ export function toProfileDto(d: ProfileDoc, active = 0): IcpProfileDto {
     description: d.description || "",
     industries: d.industries || [],
     locations: d.locations || [],
+    staffLocations: d.staffLocations || [],
     sizeMin: d.sizeMin ?? null,
     sizeMax: d.sizeMax ?? null,
     revenueMin: d.revenueMin ?? null,

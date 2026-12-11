@@ -20,6 +20,7 @@ const IcpProfileSchema = new Schema({
   description: { type: String, default: "" },
   industries: { type: [String], default: [] },
   locations: { type: [String], default: [] },
+  staffLocations: { type: [String], default: [] },
   sizeMin: { type: Number, default: null },
   sizeMax: { type: Number, default: null },
   revenueMin: { type: Number, default: null },

@@ -34,6 +34,7 @@ export type IcpBasics = {
 
 export type IcpProfileDto = IcpBasics & {
   id: string;
+  staffLocations?: string[];
   titles: string[];
   customerProfile: string;
   fundingStages: string[];

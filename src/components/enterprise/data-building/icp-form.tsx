@@ -8,6 +8,7 @@ import { TagInput } from "@/components/enterprise/data-building/shared";
 import { MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, fmtCompact, isAny, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
 import { INDUSTRY_OPTIONS } from "@/lib/enterprise/industries";
 import { COUNTRIES } from "@/lib/enterprise/countries";
+import placeOptions from "@/lib/enterprise/place-options.json";
 import { KNOWN_TECHNOLOGIES } from "@/lib/techscan/tech-icons";
 
 const STORE_STEPS = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000];
@@ -21,10 +22,10 @@ import { TITLE_SUGGESTIONS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES } from "@/lib/enterprise/pricing";
 import { ALL_KNOWN_TITLES } from "@/lib/enterprise/sdr-watchlist-icp";
 
-export type CriterionKey = "size" | "geography" | "revenue" | "mau" | "technologies" | "stores" | "funding" | "business" | "category";
+export type CriterionKey = "size" | "geography" | "workforce" | "revenue" | "mau" | "technologies" | "stores" | "funding" | "business" | "category";
 
 export type IcpDraft = {
-  profileId: string; name: string; customerProfile: string; industries: string[]; locations: string[];
+  profileId: string; name: string; customerProfile: string; industries: string[]; locations: string[]; staffLocations: string[];
   sizeMin: number | null; sizeMax: number | null; revenueMin: number | null; revenueMax: number | null; mauMin: number | null; mauMax: number | null;
   storesMin: number | null; storesMax: number | null;
   technologies: string[]; businessModel: string; fundingStages: string[]; titles: string[]; criteria: CriterionKey[]; categories: string[];
@@ -42,7 +43,7 @@ const lookalikeReady = (l: LookalikePick | null | undefined) => !!l && (!!l.indu
 
 export const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business", "category"]);
 export const CRITERION_ADDON: Partial<Record<CriterionKey, string>> = { category: "category", business: "business_type", mau: "mau", stores: "store_count", funding: "funding_stage" };
-export const FREE_CRITERIA: CriterionKey[] = ["size", "geography", "revenue"];
+export const FREE_CRITERIA: CriterionKey[] = ["size", "geography", "workforce", "revenue"];
 export const withFreeCriteria = (d: IcpDraft): IcpDraft => ({ ...d, criteria: Array.from(new Set([...FREE_CRITERIA, ...d.criteria.filter((k) => PREMIUM_CRITERIA.has(k))])) });
 const priceLabel = (k: CriterionKey) => { const n = premiumPrice(CRITERION_ADDON[k] || ""); return `${n} credit${n === 1 ? "" : "s"} / account`; };
 
@@ -52,7 +53,8 @@ function PremiumBadge() {
 
 export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }> = [
   { key: "size", label: "Company size", hint: "Number of employees" },
-  { key: "geography", label: "Geography", hint: "Countries or regions" },
+  { key: "geography", label: "Company Location", hint: "Country, state or city where the company is headquartered" },
+  { key: "workforce", label: "Workforce location", hint: "Where the company's employees work" },
   { key: "revenue", label: "Annual revenue", hint: "Revenue range" },
   { key: "mau", label: "Monthly active users (MAU)", hint: "Product usage range" },
   { key: "stores", label: "Store count", hint: "Number of offline stores" },
@@ -61,7 +63,7 @@ export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }>
 ];
 
 export const EMPTY_ICP: IcpDraft = {
-  profileId: "", name: "", customerProfile: "", industries: [], locations: [], sizeMin: null, sizeMax: null, revenueMin: null, revenueMax: null,
+  profileId: "", name: "", customerProfile: "", industries: [], locations: [], staffLocations: [], sizeMin: null, sizeMax: null, revenueMin: null, revenueMax: null,
   mauMin: null, mauMax: null, storesMin: null, storesMax: null, technologies: [], businessModel: "", fundingStages: [], titles: ["CEO", "CTO", "Head of Marketing", "VP of Sales"],
   criteria: ["size", "geography"], categories: [],
 };
@@ -70,13 +72,14 @@ type ProfileLike = IcpProfileDto & { mauMin?: number | null; mauMax?: number | n
 
 export function draftFromProfile(p: ProfileLike): IcpDraft {
   const d: IcpDraft = {
-    profileId: p.id, name: p.name, customerProfile: p.customerProfile || p.description || "", industries: p.industries, locations: p.locations,
+    profileId: p.id, name: p.name, customerProfile: p.customerProfile || p.description || "", industries: p.industries, locations: p.locations, staffLocations: p.staffLocations || [],
     sizeMin: p.sizeMin, sizeMax: p.sizeMax, revenueMin: p.revenueMin, revenueMax: p.revenueMax, mauMin: p.mauMin ?? null, mauMax: p.mauMax ?? null, storesMin: p.storesMin ?? null, storesMax: p.storesMax ?? null,
     technologies: p.technologies, businessModel: p.businessModel || "", fundingStages: p.fundingStages || [], titles: p.titles?.length ? p.titles : EMPTY_ICP.titles, criteria: [], categories: p.categories || [],
   };
   const on: CriterionKey[] = [];
   if (d.sizeMin != null || d.sizeMax != null) on.push("size");
   if (d.locations.length) on.push("geography");
+  if (d.staffLocations.length) on.push("workforce");
   if (d.revenueMin != null || d.revenueMax != null) on.push("revenue");
   if (d.mauMin != null || d.mauMax != null) on.push("mau");
   if (d.storesMin != null || d.storesMax != null) on.push("stores");
@@ -92,6 +95,7 @@ export function cleanDraft(d: IcpDraft): IcpDraft {
     ...d,
     sizeMin: on.has("size") ? d.sizeMin : null, sizeMax: on.has("size") ? d.sizeMax : null,
     locations: on.has("geography") ? d.locations : [],
+    staffLocations: on.has("workforce") ? d.staffLocations : [],
     revenueMin: on.has("revenue") ? d.revenueMin : null, revenueMax: on.has("revenue") ? d.revenueMax : null,
     mauMin: on.has("mau") ? d.mauMin : null, mauMax: on.has("mau") ? d.mauMax : null,
     technologies: on.has("technologies") ? d.technologies : [],
@@ -113,6 +117,18 @@ export function icpErrors(d: IcpDraft): Record<string, string> {
   if (d.criteria.includes("mau") && bad(d.mauMin, d.mauMax)) e.mau = "Minimum must be less than maximum.";
   if (d.criteria.includes("stores") && bad(d.storesMin, d.storesMax)) e.stores = "Minimum must be less than maximum.";
   return e;
+}
+
+const PLACES = placeOptions.options as string[];
+const PLACE_ALIASES = placeOptions.aliases as Record<string, string>;
+const placeNorm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export function resolveLocation(text: string): string {
+  const t = text.trim();
+  if (!t || t.includes(",")) return t;
+  const k = placeNorm(t);
+  if (COUNTRIES.some((c) => placeNorm(c.name) === k) || LOCATIONS.some((l) => placeNorm(l) === k)) return t;
+  const target = placeNorm(PLACE_ALIASES[k] || t);
+  return PLACES.find((o) => placeNorm(o.split(",")[0]) === target) || t;
 }
 
 const LOCATIONS = ["India", "United States", "United Kingdom", "Singapore", "United Arab Emirates", "Germany", "Canada", "Australia", "Europe", "Southeast Asia", "Middle East"];
@@ -542,7 +558,8 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         {key === "size" && <RangeRow min={value.sizeMin} max={value.sizeMax} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={SIZE_STEPS} />}
         {key === "revenue" && <RangeRow min={value.revenueMin} max={value.revenueMax} onMin={(v) => set("revenueMin", v)} onMax={(v) => set("revenueMax", v)} steps={REVENUE_STEPS} money />}
         {key === "mau" && <RangeRow min={value.mauMin} max={value.mauMax} onMin={(v) => set("mauMin", v)} onMax={(v) => set("mauMax", v)} steps={MAU_STEPS} />}
-        {key === "geography" && <TagInput value={value.locations} onChange={(v) => set("locations", anyAware(value.locations, v))} options={merge(options?.locations, ["Any", ...LOCATIONS, ...COUNTRIES.map((x) => x.name)])} placeholder="Add countries or regions" addLabel="Add location" />}
+        {key === "geography" && <TagInput value={value.locations} onChange={(v) => set("locations", anyAware(value.locations, v))} options={merge(options?.locations, ["Any", ...LOCATIONS, ...COUNTRIES.map((x) => x.name), ...PLACES])} resolve={resolveLocation} placeholder="Add countries, states or cities" addLabel="Add location" />}
+        {key === "workforce" && <TagInput value={value.staffLocations} onChange={(v) => set("staffLocations", anyAware(value.staffLocations, v))} options={merge(options?.locations, ["Any", ...LOCATIONS, ...COUNTRIES.map((x) => x.name)])} placeholder="Add countries where their team works" addLabel="Add workforce location" />}
         {key === "technologies" && <TagInput value={value.technologies} onChange={(v) => set("technologies", v)} options={merge(options?.tech, [...TECH, ...KNOWN_TECHNOLOGIES])} placeholder="Add technologies" addLabel="Add technology" />}
         {key === "stores" && <RangeRow min={value.storesMin} max={value.storesMax} onMin={(v) => set("storesMin", v)} onMax={(v) => set("storesMax", v)} steps={STORE_STEPS} />}
         {key === "category" && <TagInput value={value.categories} onChange={(v) => set("categories", v)} options={CATEGORY_SUGGESTIONS} placeholder="Add categories" addLabel="Add category" />}

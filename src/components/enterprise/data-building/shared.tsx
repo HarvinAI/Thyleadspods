@@ -273,8 +273,9 @@ export function Checkbox({ checked, onChange, label, indeterminate }: { checked:
   );
 }
 
-export function TagInput({ value, onChange, options = [], placeholder = "Add", invalid, addLabel, counts }: {
+export function TagInput({ value, onChange, options = [], placeholder = "Add", invalid, addLabel, counts, resolve }: {
   value: string[]; onChange: (v: string[]) => void; options?: string[]; placeholder?: string; invalid?: boolean; addLabel?: string; counts?: Record<string, number>;
+  resolve?: (text: string) => string;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -291,15 +292,16 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
   }, [open]);
   const has = (o: string) => value.some((v) => v.toLowerCase() === o.toLowerCase());
   const toggle = (o: string) => {
-    const t = o.trim();
+    const t = (resolve ? resolve(o) : o).trim();
     if (!t) return;
     onChange(has(t) ? value.filter((v) => v.toLowerCase() !== t.toLowerCase()) : [...value, t]);
     setQ("");
     input.current?.focus();
   };
   const needle = q.trim().toLowerCase();
-  const list = options.filter((o) => !needle || o.toLowerCase().includes(needle)).slice(0, 400);
-  const canAdd = !!needle && !options.some((o) => o.toLowerCase() === needle) && !has(q);
+  const alt = needle && resolve ? resolve(q).trim().toLowerCase() : "";
+  const list = options.filter((o) => !needle || o.toLowerCase().includes(needle) || (alt && o.toLowerCase() === alt)).slice(0, 400);
+  const canAdd = !!needle && !options.some((o) => o.toLowerCase() === needle || (alt && o.toLowerCase() === alt)) && !has(q);
   const rows = (canAdd ? 1 : 0) + list.length;
   useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active, open]);
   const pickActive = () => { if (canAdd && active === 0) toggle(q); else { const o = list[active - (canAdd ? 1 : 0)]; if (o) toggle(o); } };

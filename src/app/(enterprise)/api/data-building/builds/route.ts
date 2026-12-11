@@ -660,7 +660,7 @@ async function handlePost(req: NextRequest) {
     const peopleCap = await peopleCapFor(m.companyId);
     const icp = {
       name: str(icpIn.name, 120), description: str(icpIn.description, 2000), customerProfile: str(icpIn.customerProfile, 2000),
-      industries: list(icpIn.industries), locations: list(icpIn.locations), technologies: [] as string[], fundingStages: list(icpIn.fundingStages),
+      industries: list(icpIn.industries), locations: list(icpIn.locations), staffLocations: list(icpIn.staffLocations), technologies: [] as string[], fundingStages: list(icpIn.fundingStages),
       sizeMin: num(icpIn.sizeMin), sizeMax: num(icpIn.sizeMax), revenueMin: num(icpIn.revenueMin), revenueMax: num(icpIn.revenueMax),
       mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(icpIn.leadsPerAccount) ?? undefined }, peopleCap),
       businessModel: "", titles: list(icpIn.titles, 25), categories: list(icpIn.categories, 20),
@@ -691,7 +691,7 @@ async function handlePost(req: NextRequest) {
       const titles = icp.titles.length ? icp.titles : list(prof.titles, 25);
       Object.assign(icp, {
         name: str(prof.name, 120), description: str(prof.description, 2000), customerProfile: str(prof.customerProfile, 2000),
-        industries: list(prof.industries), locations: list(prof.locations), technologies: [] as string[], fundingStages: list(prof.fundingStages),
+        industries: list(prof.industries), locations: list(prof.locations), staffLocations: list(prof.staffLocations), technologies: [] as string[], fundingStages: list(prof.fundingStages),
         sizeMin: num(prof.sizeMin), sizeMax: num(prof.sizeMax), revenueMin: num(prof.revenueMin), revenueMax: num(prof.revenueMax), mauMin: num(prof.mauMin), mauMax: num(prof.mauMax), storesMin: num(prof.storesMin), storesMax: num(prof.storesMax),
         businessModel: "", titles, categories: list(prof.categories, 20),
       });
@@ -758,7 +758,7 @@ async function handlePost(req: NextRequest) {
       businessModel: businessModels(icp.businessModel).join(","),
     };
     let profileId = usesProfile ? str(body.profileId, 60) : "";
-    const profileFields = { ...basics, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, mauMin: icp.mauMin, mauMax: icp.mauMax, storesMin: icp.storesMin, storesMax: icp.storesMax, categories: icp.categories, rules: rulesFromBasics(basics) };
+    const profileFields = { ...basics, staffLocations: icp.staffLocations, titles: icp.titles, customerProfile: icp.customerProfile, fundingStages: icp.fundingStages, mauMin: icp.mauMin, mauMax: icp.mauMax, storesMin: icp.storesMin, storesMax: icp.storesMax, categories: icp.categories, rules: rulesFromBasics(basics) };
     if (profileId) {
       const upd = await IcpProfile.updateOne({ id: profileId, companyId: m.companyId }, { $set: journey === "enrich" ? (icp.titles.length ? { titles: icp.titles } : {}) : profileFields });
       if (upd.matchedCount === 0) profileId = "";
